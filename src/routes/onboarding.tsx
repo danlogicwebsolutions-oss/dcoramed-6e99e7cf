@@ -1,0 +1,237 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { EmergencyBanner } from "@/components/emergency-banner";
+import { SiteHeader, SiteFooter } from "@/components/site-header";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { UserRound, Stethoscope, Building2, Upload, Shield } from "lucide-react";
+
+export const Route = createFileRoute("/onboarding")({
+  head: () => ({
+    meta: [
+      { title: "Register on Polycare — Patient, Doctor or Hospital Portal" },
+      { name: "description", content: "Register as a Nigerian patient, MDCN-licensed independent doctor, or SMOH/HEFAMAA-licensed hospital facility on Polycare's secure telemedicine marketplace." },
+    ],
+  }),
+  component: Onboarding,
+});
+
+const NUBAN_BANKS = [
+  { code: "044", name: "Access Bank" },
+  { code: "058", name: "Guaranty Trust Bank (GTB)" },
+  { code: "057", name: "Zenith Bank" },
+  { code: "011", name: "First Bank of Nigeria" },
+  { code: "033", name: "United Bank for Africa (UBA)" },
+  { code: "070", name: "Fidelity Bank" },
+  { code: "232", name: "Sterling Bank" },
+  { code: "032", name: "Union Bank" },
+  { code: "221", name: "Stanbic IBTC" },
+  { code: "215", name: "Unity Bank" },
+  { code: "076", name: "Polaris Bank" },
+  { code: "50211", name: "Kuda Microfinance Bank" },
+  { code: "999992", name: "Opay Digital Services" },
+  { code: "50515", name: "Moniepoint MFB" },
+  { code: "50746", name: "PalmPay" },
+];
+
+function Onboarding() {
+  return (
+    <div className="min-h-screen bg-background">
+      <EmergencyBanner />
+      <SiteHeader />
+      <main className="mx-auto max-w-3xl px-4 py-12">
+        <div className="text-center mb-8">
+          <h1 className="text-4xl font-bold text-primary tracking-tight">Create your Polycare account</h1>
+          <p className="text-muted-foreground mt-2">Select the portal that best describes you.</p>
+        </div>
+
+        <Tabs defaultValue="patient" className="w-full">
+          <TabsList className="grid grid-cols-3 w-full mb-6">
+            <TabsTrigger value="patient"><UserRound className="h-4 w-4 mr-1.5" />Patient</TabsTrigger>
+            <TabsTrigger value="doctor"><Stethoscope className="h-4 w-4 mr-1.5" />Independent Doctor</TabsTrigger>
+            <TabsTrigger value="hospital"><Building2 className="h-4 w-4 mr-1.5" />Hospital Facility</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="patient"><PatientForm /></TabsContent>
+          <TabsContent value="doctor"><ProviderForm type="independent_doctor" /></TabsContent>
+          <TabsContent value="hospital"><ProviderForm type="hospital_facility" /></TabsContent>
+        </Tabs>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
+
+function FormCard({ children }: { children: React.ReactNode }) {
+  return <div className="bg-card rounded-2xl border border-border shadow-soft p-6 md:p-8 space-y-4">{children}</div>;
+}
+
+function PatientForm() {
+  const [loading, setLoading] = useState(false);
+  const [form, setForm] = useState({ full_name: "", email: "", phone: "", password: "" });
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    const { error } = await supabase.from("patients").insert({
+      full_name: form.full_name, email: form.email, phone: form.phone,
+    });
+    setLoading(false);
+    if (error) {
+      if (error.code === "23505") toast.error("Registration Alert: An account with this email is already active on our servers.");
+      else toast.error(error.message);
+      return;
+    }
+    toast.success("Patient account created. You may now proceed to book a consultation.");
+    setForm({ full_name: "", email: "", phone: "", password: "" });
+  }
+
+  return (
+    <FormCard>
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Full Name" id="p_name" value={form.full_name} onChange={(v) => setForm({ ...form, full_name: v })} required />
+        <Field label="Email" id="p_email" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} required />
+        <Field label="Contact Number" id="p_phone" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} required />
+        <Field label="Password" id="p_pass" type="password" value={form.password} onChange={(v) => setForm({ ...form, password: v })} required />
+        <Button type="submit" disabled={loading} className="w-full">{loading ? "Creating account..." : "Create Patient Account"}</Button>
+      </form>
+    </FormCard>
+  );
+}
+
+function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facility" }) {
+  const [loading, setLoading] = useState(false);
+  const [form, setForm] = useState<any>({
+    full_name: "", email: "", bank_code: "", nuban_account_number: "",
+    mdcn_folio: "", smoh_license_number: "", cac_rc_number: "",
+    medical_director_name: "", medical_director_mdcn: "",
+    license_document_url: "", photo_url: "", signature_url: "",
+  });
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    const bank = NUBAN_BANKS.find(b => b.code === form.bank_code);
+    const payload: any = {
+      provider_type: type,
+      full_name: form.full_name,
+      email: form.email,
+      bank_code: form.bank_code,
+      bank_name: bank?.name ?? null,
+      nuban_account_number: form.nuban_account_number,
+      license_document_url: form.license_document_url || null,
+      photo_url: form.photo_url || null,
+      signature_url: form.signature_url || null,
+    };
+    if (type === "independent_doctor") {
+      payload.mdcn_folio = form.mdcn_folio;
+    } else {
+      payload.smoh_license_number = form.smoh_license_number;
+      payload.cac_rc_number = form.cac_rc_number;
+      payload.medical_director_name = form.medical_director_name;
+      payload.medical_director_mdcn = form.medical_director_mdcn;
+    }
+
+    const { error } = await supabase.from("providers").insert(payload);
+    setLoading(false);
+    if (error) {
+      if (error.code === "23505") toast.error("Registration Alert: This medical credential is already active on our servers.");
+      else toast.error(error.message);
+      return;
+    }
+    toast.success("Application submitted. Our admin team will verify your credentials against the MDCN portal.");
+  }
+
+  return (
+    <FormCard>
+      <div className="flex items-start gap-3 p-4 rounded-xl bg-accent/10 border border-accent/30 text-sm">
+        <Shield className="h-5 w-5 text-accent shrink-0 mt-0.5" />
+        <p className="text-primary">
+          Your credentials will be verified against the official MDCN register before activation. Please ensure all
+          details exactly match your practicing license.
+        </p>
+      </div>
+
+      <form onSubmit={submit} className="space-y-4">
+        <Field label={type === "hospital_facility" ? "Facility Name" : "Full Name (as on MDCN register)"} id="pr_name"
+               value={form.full_name} onChange={(v) => setForm({ ...form, full_name: v })} required />
+        <Field label="Email" id="pr_email" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} required />
+
+        {type === "independent_doctor" ? (
+          <Field label="MDCN Folio Number (Format: FM/XXXXX or M/XXXXX)" id="pr_mdcn"
+                 value={form.mdcn_folio} onChange={(v) => setForm({ ...form, mdcn_folio: v.toUpperCase() })}
+                 pattern="^(FM|M)\/[A-Z0-9]{3,}$" placeholder="FM/12345" required />
+        ) : (
+          <>
+            <Field label="SMOH / HEFAMAA License Number" id="pr_smoh"
+                   value={form.smoh_license_number} onChange={(v) => setForm({ ...form, smoh_license_number: v })} required />
+            <Field label="CAC RC Number" id="pr_cac"
+                   value={form.cac_rc_number} onChange={(v) => setForm({ ...form, cac_rc_number: v })} required />
+            <div className="grid md:grid-cols-2 gap-4">
+              <Field label="Medical Director's Full Name" id="pr_md_name"
+                     value={form.medical_director_name} onChange={(v) => setForm({ ...form, medical_director_name: v })} required />
+              <Field label="Director's MDCN Folio" id="pr_md_mdcn"
+                     value={form.medical_director_mdcn} onChange={(v) => setForm({ ...form, medical_director_mdcn: v.toUpperCase() })}
+                     pattern="^(FM|M)\/[A-Z0-9]{3,}$" placeholder="FM/12345" required />
+            </div>
+          </>
+        )}
+
+        <div>
+          <Label>Bank</Label>
+          <Select value={form.bank_code} onValueChange={(v) => setForm({ ...form, bank_code: v })}>
+            <SelectTrigger><SelectValue placeholder="Choose NUBAN-compatible bank" /></SelectTrigger>
+            <SelectContent>
+              {NUBAN_BANKS.map((b) => <SelectItem key={b.code} value={b.code}>{b.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <Field label="Local Bank Account Number (NUBAN)" id="pr_acct"
+               value={form.nuban_account_number} onChange={(v) => setForm({ ...form, nuban_account_number: v.replace(/\D/g, "") })}
+               pattern="^\d{10}$" placeholder="0123456789" required />
+
+        <UploadField label="Practicing License (PDF/JPG URL)" value={form.license_document_url}
+                     onChange={(v) => setForm({ ...form, license_document_url: v })} />
+        <UploadField label="Profile Photo URL" value={form.photo_url}
+                     onChange={(v) => setForm({ ...form, photo_url: v })} />
+        <UploadField label="Signed Signature Photo URL" value={form.signature_url}
+                     onChange={(v) => setForm({ ...form, signature_url: v })} />
+
+        <Button type="submit" disabled={loading} className="w-full">{loading ? "Submitting..." : "Submit for Verification"}</Button>
+        <p className="text-xs text-muted-foreground text-center">
+          By submitting you consent to NDPA-compliant processing of your credentials for verification purposes only.
+        </p>
+      </form>
+    </FormCard>
+  );
+}
+
+function Field(props: { id: string; label: string; value: string; onChange: (v: string) => void; type?: string; required?: boolean; pattern?: string; placeholder?: string }) {
+  return (
+    <div>
+      <Label htmlFor={props.id}>{props.label}</Label>
+      <Input id={props.id} type={props.type ?? "text"} value={props.value}
+             onChange={(e) => props.onChange(e.target.value)} required={props.required}
+             pattern={props.pattern} placeholder={props.placeholder} />
+    </div>
+  );
+}
+
+function UploadField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div>
+      <Label>{label}</Label>
+      <div className="flex gap-2">
+        <div className="flex items-center gap-2 px-3 rounded-md border border-input bg-muted text-muted-foreground text-xs">
+          <Upload className="h-4 w-4" />
+        </div>
+        <Input placeholder="Paste a secure document URL" value={value} onChange={(e) => onChange(e.target.value)} />
+      </div>
+    </div>
+  );
+}

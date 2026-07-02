@@ -1,0 +1,368 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.5"
+  }
+  public: {
+    Tables: {
+      bookings: {
+        Row: {
+          consent_agreed: boolean
+          created_at: string
+          id: string
+          patient_id: string
+          payment_status: string
+          paystack_reference: string | null
+          platform_commission_kobo: number
+          provider_id: string
+          provider_share_kobo: number
+          session_fee_kobo: number
+        }
+        Insert: {
+          consent_agreed: boolean
+          created_at?: string
+          id?: string
+          patient_id: string
+          payment_status?: string
+          paystack_reference?: string | null
+          platform_commission_kobo: number
+          provider_id: string
+          provider_share_kobo: number
+          session_fee_kobo: number
+        }
+        Update: {
+          consent_agreed?: boolean
+          created_at?: string
+          id?: string
+          patient_id?: string
+          payment_status?: string
+          paystack_reference?: string | null
+          platform_commission_kobo?: number
+          provider_id?: string
+          provider_share_kobo?: number
+          session_fee_kobo?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bookings_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "providers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      consultation_logs: {
+        Row: {
+          booking_id: string
+          chat_history: Json
+          clinical_notes: string | null
+          created_at: string
+          id: string
+          patient_id: string
+          prescribed_medications: string[] | null
+          provider_id: string
+        }
+        Insert: {
+          booking_id: string
+          chat_history?: Json
+          clinical_notes?: string | null
+          created_at?: string
+          id?: string
+          patient_id: string
+          prescribed_medications?: string[] | null
+          provider_id: string
+        }
+        Update: {
+          booking_id?: string
+          chat_history?: Json
+          clinical_notes?: string | null
+          created_at?: string
+          id?: string
+          patient_id?: string
+          prescribed_medications?: string[] | null
+          provider_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consultation_logs_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultation_logs_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultation_logs_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "providers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      patients: {
+        Row: {
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          phone: string | null
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          full_name: string
+          id?: string
+          phone?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
+          phone?: string | null
+        }
+        Relationships: []
+      }
+      providers: {
+        Row: {
+          bank_code: string
+          bank_name: string | null
+          cac_rc_number: string | null
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          license_document_url: string | null
+          mdcn_folio: string | null
+          medical_director_mdcn: string | null
+          medical_director_name: string | null
+          nuban_account_number: string
+          paystack_subaccount_code: string | null
+          photo_url: string | null
+          provider_type: string
+          signature_url: string | null
+          smoh_license_number: string | null
+          verification_status: string
+        }
+        Insert: {
+          bank_code: string
+          bank_name?: string | null
+          cac_rc_number?: string | null
+          created_at?: string
+          email: string
+          full_name: string
+          id?: string
+          license_document_url?: string | null
+          mdcn_folio?: string | null
+          medical_director_mdcn?: string | null
+          medical_director_name?: string | null
+          nuban_account_number: string
+          paystack_subaccount_code?: string | null
+          photo_url?: string | null
+          provider_type: string
+          signature_url?: string | null
+          smoh_license_number?: string | null
+          verification_status?: string
+        }
+        Update: {
+          bank_code?: string
+          bank_name?: string | null
+          cac_rc_number?: string | null
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
+          license_document_url?: string | null
+          mdcn_folio?: string | null
+          medical_director_mdcn?: string | null
+          medical_director_name?: string | null
+          nuban_account_number?: string
+          paystack_subaccount_code?: string | null
+          photo_url?: string | null
+          provider_type?: string
+          signature_url?: string | null
+          smoh_license_number?: string | null
+          verification_status?: string
+        }
+        Relationships: []
+      }
+      system_settings: {
+        Row: {
+          id: string
+          platform_commission_percent: number
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          platform_commission_percent?: number
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          platform_commission_percent?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const

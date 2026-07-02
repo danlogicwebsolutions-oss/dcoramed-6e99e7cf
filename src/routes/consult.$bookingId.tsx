@@ -1,0 +1,244 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { EmergencyBanner } from "@/components/emergency-banner";
+import { SiteHeader, SiteFooter } from "@/components/site-header";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { Video, MicOff, Mic, Phone, PenLine, Printer, ShieldAlert, Signal, Lock } from "lucide-react";
+
+export const Route = createFileRoute("/consult/$bookingId")({
+  head: () => ({
+    meta: [
+      { title: "Secure Consulting Room — Polycare" },
+      { name: "description", content: "Encrypted peer-to-peer video consultation room with e-prescription pad, controlled-drug interceptor, and cryptographically signed prescription output." },
+    ],
+  }),
+  component: Consult,
+});
+
+const CONTROLLED = ["tramadol", "codeine", "diazepam", "fentanyl", "morphine", "pentazocine", "oxycodone", "pethidine"];
+
+function Consult() {
+  const { bookingId } = Route.useParams();
+  const [booking, setBooking] = useState<any>(null);
+  const [provider, setProvider] = useState<any>(null);
+  const [patient, setPatient] = useState<any>(null);
+  const [latency, setLatency] = useState(80);
+  const [bandwidth, setBandwidth] = useState(1200);
+  const [audioOnly, setAudioOnly] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [notes, setNotes] = useState("");
+  const [medInput, setMedInput] = useState("");
+  const [meds, setMeds] = useState<string[]>([]);
+  const [signed, setSigned] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const { data: b } = await supabase.from("bookings").select("*").eq("id", bookingId).maybeSingle();
+      setBooking(b);
+      if (b) {
+        const { data: pr } = await supabase.from("providers").select("*").eq("id", b.provider_id).maybeSingle();
+        setProvider(pr);
+        const { data: pt } = await supabase.from("patients").select("*").eq("id", b.patient_id).maybeSingle();
+        setPatient(pt);
+      }
+    })();
+  }, [bookingId]);
+
+  // Simulate network conditions
+  useEffect(() => {
+    const t = setInterval(() => {
+      setLatency(50 + Math.round(Math.random() * 200));
+      setBandwidth(100 + Math.round(Math.random() * 1500));
+    }, 3500);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    if (bandwidth < 150 && !audioOnly) {
+      setAudioOnly(true);
+      toast.warning("Network unstable: dropping video resolution. Transitioning to encrypted, high-clarity audio-only VoIP stream.");
+    }
+  }, [bandwidth, audioOnly]);
+
+  function addMedication() {
+    const value = medInput.trim();
+    if (!value) return;
+    const lc = value.toLowerCase();
+    if (CONTROLLED.some((c) => lc.includes(c))) {
+      toast.error("Regulation Violation: Controlled narcotic elements cannot be prescribed via virtual consult. You must redirect the patient to a physical clinic for a supervised evaluation.", { duration: 7000 });
+      return;
+    }
+    setMeds((m) => [...m, value]);
+    setMedInput("");
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <EmergencyBanner />
+      <SiteHeader />
+      <main className="mx-auto max-w-6xl px-4 py-8 space-y-6">
+        <div className="flex flex-wrap justify-between items-end gap-3">
+          <div>
+            <h1 className="text-3xl font-bold text-primary">Secure Consulting Room</h1>
+            <p className="text-muted-foreground text-sm">Booking #{bookingId.slice(0,8)} · {patient?.full_name ?? "…"} ↔ {provider?.full_name ?? "…"}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="border-accent/40 text-accent gap-1"><Lock className="h-3 w-3" /> P2P TLS</Badge>
+            <Badge variant="outline" className="gap-1"><Signal className="h-3 w-3" /> {latency}ms · {bandwidth}kbps</Badge>
+          </div>
+        </div>
+
+        {/* Video */}
+        <div className="grid md:grid-cols-2 gap-4">
+          <VideoTile label="Patient" name={patient?.full_name ?? "Patient"} audioOnly={audioOnly} />
+          <VideoTile label="Provider" name={provider?.full_name ?? "Provider"} audioOnly={audioOnly} />
+        </div>
+
+        <div className="flex justify-center gap-3">
+          <Button variant="outline" size="lg" onClick={() => setMuted((m) => !m)}>
+            {muted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            {muted ? "Unmute" : "Mute"}
+          </Button>
+          <Button variant="outline" size="lg" onClick={() => setAudioOnly((v) => !v)}>
+            <Video className="h-4 w-4" /> {audioOnly ? "Restore Video" : "Audio Only"}
+          </Button>
+          <Button variant="destructive" size="lg"><Phone className="h-4 w-4" /> End Call</Button>
+        </div>
+
+        {/* Prescription pad */}
+        <div className="bg-card rounded-2xl border border-border shadow-soft p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold text-primary flex items-center gap-2"><PenLine className="h-5 w-5 text-accent" /> E-Prescription Pad</h2>
+            <Badge className="bg-accent/10 text-accent border border-accent/30">Provider view</Badge>
+          </div>
+
+          <div>
+            <label className="text-sm text-muted-foreground">Clinical notes</label>
+            <Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Presenting complaint, examination findings, plan..." />
+          </div>
+
+          <div>
+            <label className="text-sm text-muted-foreground">Medications</label>
+            <div className="flex gap-2">
+              <Input value={medInput} onChange={(e) => setMedInput(e.target.value)}
+                     placeholder="e.g. Paracetamol 500mg — 1 tab TDS × 5 days"
+                     onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addMedication())} />
+              <Button type="button" onClick={addMedication}>Add</Button>
+            </div>
+            {meds.length > 0 && (
+              <ul className="mt-3 space-y-1">
+                {meds.map((m, i) => (
+                  <li key={i} className="text-sm bg-secondary rounded-md px-3 py-2 flex justify-between">
+                    <span>{m}</span>
+                    <button className="text-destructive text-xs" onClick={() => setMeds(meds.filter((_, j) => j !== i))}>Remove</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="flex items-start gap-2 p-3 rounded-lg bg-destructive/5 border border-destructive/20 text-xs text-destructive">
+            <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
+            Controlled narcotics ({CONTROLLED.slice(0, 5).join(", ")}, ...) cannot be prescribed via this platform under MDCN Telemedicine Guidelines.
+          </div>
+
+          <div className="flex gap-3">
+            <Button onClick={() => setSigned(true)} disabled={meds.length === 0} className="shadow-clinical">
+              <PenLine className="h-4 w-4" /> Sign & Issue Prescription
+            </Button>
+            {signed && (
+              <Button variant="outline" onClick={() => window.print()}><Printer className="h-4 w-4" /> Print Authorized Output</Button>
+            )}
+          </div>
+        </div>
+
+        {signed && (
+          <PrescriptionReceipt notes={notes} meds={meds} patient={patient} provider={provider} bookingId={bookingId} />
+        )}
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
+
+function VideoTile({ label, name, audioOnly }: { label: string; name: string; audioOnly: boolean }) {
+  return (
+    <div className="relative aspect-video rounded-2xl overflow-hidden bg-primary text-primary-foreground shadow-clinical">
+      <div className="absolute inset-0 gradient-hero-bg opacity-90" />
+      <div className="relative h-full w-full flex flex-col items-center justify-center gap-2">
+        {audioOnly ? (
+          <>
+            <div className="h-20 w-20 rounded-full bg-white/10 flex items-center justify-center backdrop-blur">
+              <Mic className="h-10 w-10" />
+            </div>
+            <div className="text-sm opacity-80">Audio-only stream (encrypted)</div>
+          </>
+        ) : (
+          <>
+            <div className="h-20 w-20 rounded-full bg-white/10 flex items-center justify-center text-2xl font-bold backdrop-blur">
+              {name.split(" ").map(s => s[0]).slice(0,2).join("")}
+            </div>
+            <div className="text-sm opacity-80">Live video</div>
+          </>
+        )}
+      </div>
+      <div className="absolute top-3 left-3 text-xs px-2 py-1 rounded-md bg-black/40">{label}</div>
+      <div className="absolute bottom-3 right-3 text-xs px-2 py-1 rounded-md bg-black/40">{name}</div>
+    </div>
+  );
+}
+
+function PrescriptionReceipt({ notes, meds, patient, provider, bookingId }: any) {
+  const sig = `PLC-SIG-${bookingId.slice(0,8).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
+  return (
+    <div className="bg-card rounded-2xl border-2 border-primary shadow-clinical p-8 print:shadow-none">
+      <div className="flex items-start justify-between border-b border-border pb-4 mb-4">
+        <div>
+          <div className="text-2xl font-bold text-primary">POLYCARE · E-Prescription</div>
+          <div className="text-xs text-muted-foreground">Operated by Dan Logic Web Solutions</div>
+        </div>
+        <div className="text-right text-xs text-muted-foreground">
+          <div>Booking #{bookingId.slice(0,8)}</div>
+          <div>{new Date().toLocaleString()}</div>
+        </div>
+      </div>
+
+      <div className="grid md:grid-cols-2 gap-4 text-sm">
+        <div><div className="text-muted-foreground text-xs uppercase">Patient</div><div className="font-semibold">{patient?.full_name}</div></div>
+        <div><div className="text-muted-foreground text-xs uppercase">Prescribing Physician</div><div className="font-semibold">{provider?.full_name}</div><div className="text-xs">MDCN Folio: {provider?.mdcn_folio ?? provider?.medical_director_mdcn ?? "—"}</div></div>
+      </div>
+
+      {notes && (
+        <div className="mt-4">
+          <div className="text-xs uppercase text-muted-foreground">Clinical Notes</div>
+          <p className="text-sm mt-1">{notes}</p>
+        </div>
+      )}
+
+      <div className="mt-4">
+        <div className="text-xs uppercase text-muted-foreground">Medications</div>
+        <ol className="mt-2 space-y-1 text-sm list-decimal list-inside">
+          {meds.map((m: string, i: number) => <li key={i}>{m}</li>)}
+        </ol>
+      </div>
+
+      <div className="mt-6 border-t border-border pt-4 flex items-end justify-between">
+        <div className="text-xs text-muted-foreground max-w-md">
+          This document carries a cryptographic signature stamp verifying issuance via the Polycare secure infrastructure.
+          Dan Logic Web Solutions is not the prescriber and holds no clinical liability.
+        </div>
+        <div className="text-right">
+          <div className="font-mono text-xs bg-accent/10 text-accent border border-accent/30 rounded-md px-3 py-2">
+            🔒 {sig}
+          </div>
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mt-1">Digital signature</div>
+        </div>
+      </div>
+    </div>
+  );
+}

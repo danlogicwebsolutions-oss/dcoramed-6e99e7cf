@@ -1,0 +1,38 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { EmergencyBanner } from "@/components/emergency-banner";
+import { SiteHeader, SiteFooter } from "@/components/site-header";
+
+export const Route = createFileRoute("/terms")({
+  head: () => ({
+    meta: [
+      { title: "Terms of Service — Polycare" },
+      { name: "description", content: "Polycare marketplace terms of service. Dan Logic Web Solutions is an IT intermediary; clinical services are provided by MDCN-licensed independent practitioners." },
+    ],
+  }),
+  component: Terms,
+});
+
+function Terms() {
+  return (
+    <div className="min-h-screen bg-background">
+      <EmergencyBanner />
+      <SiteHeader />
+      <main className="mx-auto max-w-3xl px-4 py-12">
+        <h1 className="text-4xl font-bold text-primary tracking-tight">Terms of Service</h1>
+        <p className="text-sm text-muted-foreground mt-2">Maintained by Dan Logic Web Solutions.</p>
+
+        <div className="mt-6 space-y-4 text-sm leading-relaxed text-foreground">
+          <p><strong>1. Nature of Polycare.</strong> Polycare is a technology marketplace. Dan Logic Web Solutions provides software infrastructure only and is not a healthcare provider. Clinical services are provided by independent MDCN-licensed practitioners or SMOH-licensed facilities.</p>
+          <p><strong>2. Zero clinical liability.</strong> Dan Logic Web Solutions accepts no responsibility for clinical judgement, diagnosis, prescription, or outcome. Providers act as independent data controllers and clinical decision-makers.</p>
+          <p><strong>3. Emergency exclusion.</strong> Polycare is not an emergency service. Users experiencing life-threatening symptoms must attend a physical hospital immediately.</p>
+          <p><strong>4. Payments.</strong> Payments are processed through Paystack under a split-transaction model. Dan Logic Web Solutions collects a platform commission (default 20%, adjustable 5–40%) automatically on the payment network.</p>
+          <p><strong>5. Prohibited prescriptions.</strong> Controlled narcotics may not be prescribed via the platform, in line with MDCN Telemedicine Guidelines.</p>
+          <p><strong>6. Provider obligations.</strong> Providers warrant that their MDCN folio / SMOH license is current and that they carry appropriate professional indemnity insurance.</p>
+          <p><strong>7. Suspension.</strong> Dan Logic may suspend any account that violates these terms, MDCN rules, or NDPA obligations.</p>
+          <p><strong>8. Governing law.</strong> Federal Republic of Nigeria.</p>
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
