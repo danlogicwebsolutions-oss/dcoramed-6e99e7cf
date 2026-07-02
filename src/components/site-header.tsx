@@ -1,0 +1,78 @@
+import { Link } from "@tanstack/react-router";
+import logo from "@/assets/polycare-logo.png";
+import { Button } from "@/components/ui/button";
+
+export function SiteHeader() {
+  return (
+    <header className="sticky top-[52px] z-40 w-full border-b border-border bg-background/85 backdrop-blur">
+      <div className="mx-auto max-w-7xl px-4 h-16 flex items-center justify-between">
+        <Link to="/" className="flex items-center gap-2.5">
+          <img src={logo} alt="Polycare" className="h-9 w-9 object-contain" />
+          <div className="leading-tight">
+            <div className="font-bold text-primary tracking-tight text-lg">POLYCARE</div>
+            <div className="text-[10px] uppercase tracking-widest text-accent font-semibold -mt-0.5">Telemedicine</div>
+          </div>
+        </Link>
+        <nav className="hidden md:flex items-center gap-2">
+          <Link to="/onboarding" className="text-sm text-muted-foreground hover:text-primary px-3 py-2 rounded-md">
+            Register
+          </Link>
+          <Link to="/booking" className="text-sm text-muted-foreground hover:text-primary px-3 py-2 rounded-md">
+            Book a Consult
+          </Link>
+          <Link to="/admin" className="text-sm text-muted-foreground hover:text-primary px-3 py-2 rounded-md">
+            Admin
+          </Link>
+          <Button asChild size="sm" className="ml-2">
+            <Link to="/booking">Start Care</Link>
+          </Button>
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+export function SiteFooter() {
+  return (
+    <footer className="border-t border-border mt-24">
+      <div className="mx-auto max-w-7xl px-4 py-12 grid md:grid-cols-4 gap-8 text-sm">
+        <div>
+          <div className="flex items-center gap-2 mb-3">
+            <img src={logo} alt="Polycare" className="h-8 w-8" />
+            <span className="font-bold text-primary">POLYCARE</span>
+          </div>
+          <p className="text-muted-foreground text-xs leading-relaxed">
+            An independent SaaS marketplace by Dan Logic Web Solutions. Zero clinical liability — we provide
+            secure IT infrastructure connecting NDPA-covered patients with MDCN-verified providers.
+          </p>
+        </div>
+        <div>
+          <h4 className="font-semibold text-primary mb-3">Platform</h4>
+          <ul className="space-y-2 text-muted-foreground">
+            <li><Link to="/onboarding">Join as Provider</Link></li>
+            <li><Link to="/booking">Book a Consult</Link></li>
+            <li><Link to="/admin">Admin Console</Link></li>
+          </ul>
+        </div>
+        <div>
+          <h4 className="font-semibold text-primary mb-3">Legal</h4>
+          <ul className="space-y-2 text-muted-foreground">
+            <li><Link to="/privacy">Privacy Policy (NDPA)</Link></li>
+            <li><Link to="/terms">Terms of Service</Link></li>
+          </ul>
+        </div>
+        <div>
+          <h4 className="font-semibold text-primary mb-3">Contact</h4>
+          <ul className="space-y-1 text-muted-foreground text-xs">
+            <li>Dan Logic Web Solutions</li>
+            <li>09077329120 / 08114567946</li>
+            <li>danlogicwebsolutions@gmail.com</li>
+          </ul>
+        </div>
+      </div>
+      <div className="border-t border-border py-4 text-center text-xs text-muted-foreground">
+        © {new Date().getFullYear()} Polycare by Dan Logic Web Solutions. All rights reserved.
+      </div>
+    </footer>
+  );
+}
