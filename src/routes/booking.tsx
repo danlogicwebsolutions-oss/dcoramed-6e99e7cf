@@ -1,0 +1,232 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { EmergencyBanner } from "@/components/emergency-banner";
+import { SiteHeader, SiteFooter } from "@/components/site-header";
+import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { CreditCard, Lock, ShieldCheck } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+
+export const Route = createFileRoute("/booking")({
+  head: () => ({
+    meta: [
+      { title: "Book a Consultation — Polycare Telemedicine" },
+      { name: "description", content: "Schedule your online consultation with a verified Nigerian doctor. Transparent pricing, mandatory informed consent, and secure Paystack split payment." },
+    ],
+  }),
+  component: Booking,
+});
+
+const NGN = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 });
+
+function Booking() {
+  const [fee, setFee] = useState(15000);
+  const [commissionPct, setCommissionPct] = useState(20);
+  const [providers, setProviders] = useState<any[]>([]);
+  const [selectedProvider, setSelectedProvider] = useState<string>("");
+  const [patient, setPatient] = useState({ full_name: "", email: "", phone: "" });
+  const [consentOpen, setConsentOpen] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const { data: settings } = await supabase.from("system_settings").select("platform_commission_percent").limit(1).maybeSingle();
+      if (settings) setCommissionPct(settings.platform_commission_percent);
+      const { data: provs } = await supabase.from("providers").select("id,full_name,provider_type,verification_status").eq("verification_status", "active");
+      setProviders(provs ?? []);
+    })();
+  }, []);
+
+  const commission = Math.round(fee * (commissionPct / 100));
+  const payout = fee - commission;
+
+  return (
+    <div className="min-h-screen bg-background">
+      <EmergencyBanner />
+      <SiteHeader />
+      <main className="mx-auto max-w-4xl px-4 py-10 space-y-8">
+        <div>
+          <h1 className="text-4xl font-bold text-primary tracking-tight">Book your consultation</h1>
+          <p className="text-muted-foreground mt-2">Transparent, real-time pricing. NDPA-compliant. MDCN-verified providers only.</p>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-6">
+          <div className="bg-card rounded-2xl border border-border shadow-soft p-6 space-y-5">
+            <h2 className="font-semibold text-primary">Patient details</h2>
+            <div>
+              <Label>Full Name</Label>
+              <Input value={patient.full_name} onChange={(e) => setPatient({ ...patient, full_name: e.target.value })} />
+            </div>
+            <div>
+              <Label>Email</Label>
+              <Input type="email" value={patient.email} onChange={(e) => setPatient({ ...patient, email: e.target.value })} />
+            </div>
+            <div>
+              <Label>Phone</Label>
+              <Input value={patient.phone} onChange={(e) => setPatient({ ...patient, phone: e.target.value })} />
+            </div>
+            <div>
+              <Label>Choose a verified provider</Label>
+              <Select value={selectedProvider} onValueChange={setSelectedProvider}>
+                <SelectTrigger><SelectValue placeholder={providers.length ? "Select a provider" : "No active providers yet — approve one in Admin Console"} /></SelectTrigger>
+                <SelectContent>
+                  {providers.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.full_name} · {p.provider_type === "independent_doctor" ? "Doctor" : "Hospital"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="bg-card rounded-2xl border border-border shadow-soft p-6">
+            <h2 className="font-semibold text-primary">Interactive session fee</h2>
+            <div className="mt-6">
+              <div className="text-center">
+                <div className="text-4xl font-bold text-primary">{NGN.format(fee)}</div>
+                <div className="text-xs text-muted-foreground mt-1">Drag to set your budget</div>
+              </div>
+              <div className="mt-6">
+                <Slider value={[fee]} min={5000} max={50000} step={500} onValueChange={(v) => setFee(v[0])} />
+                <div className="flex justify-between text-xs text-muted-foreground mt-2">
+                  <span>{NGN.format(5000)}</span><span>{NGN.format(50000)}</span>
+                </div>
+              </div>
+
+              <div className="mt-6 space-y-2 text-sm">
+                <SplitRow label={`Dan Logic Web Solutions Fee (${commissionPct}%)`} amount={commission} tone="muted" />
+                <SplitRow label="Doctor / Hospital Direct Payout" amount={payout} tone="accent" />
+                <div className="border-t border-border pt-2 flex justify-between font-semibold text-primary">
+                  <span>You Pay</span><span>{NGN.format(fee)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <Button size="lg" onClick={() => setConsentOpen(true)} disabled={!patient.full_name || !patient.email || !selectedProvider} className="shadow-clinical">
+            <CreditCard className="h-5 w-5" /> Proceed to Checkout
+          </Button>
+        </div>
+
+        <ConsentModal open={consentOpen} onOpenChange={setConsentOpen} fee={fee} commission={commission} payout={payout}
+                      patient={patient} providerId={selectedProvider} />
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
+
+function SplitRow({ label, amount, tone }: { label: string; amount: number; tone: "muted" | "accent" }) {
+  return (
+    <div className="flex justify-between">
+      <span className={tone === "accent" ? "text-accent" : "text-muted-foreground"}>{label}</span>
+      <span className="font-medium">{NGN.format(amount)}</span>
+    </div>
+  );
+}
+
+function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, providerId }: {
+  open: boolean; onOpenChange: (o: boolean) => void;
+  fee: number; commission: number; payout: number;
+  patient: { full_name: string; email: string; phone: string };
+  providerId: string;
+}) {
+  const [scrolledToEnd, setScrolledToEnd] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+
+  useEffect(() => { if (!open) { setScrolledToEnd(false); setAgreed(false); } }, [open]);
+
+  function onScroll() {
+    const el = scrollRef.current;
+    if (!el) return;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) setScrolledToEnd(true);
+  }
+
+  async function authorize() {
+    if (!agreed) return;
+    setSubmitting(true);
+    // Insert patient (or reuse by email)
+    const { data: existing } = await supabase.from("patients").select("id").eq("email", patient.email).maybeSingle();
+    let patientId = existing?.id;
+    if (!patientId) {
+      const { data: created, error } = await supabase.from("patients").insert({
+        full_name: patient.full_name, email: patient.email, phone: patient.phone,
+      }).select("id").single();
+      if (error || !created) { toast.error(error?.message ?? "Could not create patient"); setSubmitting(false); return; }
+      patientId = created.id;
+    }
+    const paystackRef = `PLC-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const { data: booking, error: bErr } = await supabase.from("bookings").insert({
+      patient_id: patientId, provider_id: providerId,
+      session_fee_kobo: fee * 100,
+      platform_commission_kobo: commission * 100,
+      provider_share_kobo: payout * 100,
+      payment_status: "successful", // simulated Paystack success
+      paystack_reference: paystackRef,
+      consent_agreed: true,
+    }).select("id").single();
+    setSubmitting(false);
+    if (bErr || !booking) { toast.error(bErr?.message ?? "Booking failed"); return; }
+    toast.success("Secure Paystack split transaction authorized.");
+    onOpenChange(false);
+    navigate({ to: "/consult", search: { booking: booking.id } });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="text-primary flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-accent" /> Polycare Telehealth Informed Consent
+          </DialogTitle>
+        </DialogHeader>
+
+        <div ref={scrollRef} onScroll={onScroll}
+             className="h-64 overflow-y-auto rounded-xl border border-border bg-secondary/40 p-4 text-sm leading-relaxed space-y-3">
+          <p><strong>1. Nature of Service.</strong> Polycare, operated by Dan Logic Web Solutions, is a technology marketplace connecting patients with independently licensed medical practitioners registered with the Medical and Dental Council of Nigeria (MDCN). Dan Logic Web Solutions is a pure IT intermediary and assumes zero clinical liability.</p>
+          <p><strong>2. Limitations of Telemedicine.</strong> Remote consultations cannot replace physical examination. Diagnoses may be limited. If your symptoms worsen or become severe, seek in-person care immediately.</p>
+          <p><strong>3. Emergency Disclaimer.</strong> Polycare is <strong>not</strong> an emergency service. Do not use this platform for chest pain, heavy bleeding, breathing difficulty, or any life-threatening condition. Proceed directly to the nearest hospital emergency department.</p>
+          <p><strong>4. Controlled Substances.</strong> Controlled narcotics (including tramadol, codeine, diazepam, fentanyl, morphine) will <strong>not</strong> be prescribed via this platform. You will be referred to a physical clinic for supervised evaluation.</p>
+          <p><strong>5. NDPA Data Processing.</strong> Your data is processed under the Nigeria Data Protection Act 2023. Clinical logs are protected by row-level security — only you and your assigned provider may view them; Dan Logic administrators cannot access clinical dialogue.</p>
+          <p><strong>6. Payment & Split.</strong> You authorise a secure Paystack transaction of {NGN.format(fee)}, split as: {NGN.format(commission)} platform fee to Dan Logic Web Solutions and {NGN.format(payout)} direct payout to your provider's Paystack subaccount.</p>
+          <p><strong>7. Consent to Record.</strong> The consultation may be logged (chat, clinical notes, prescriptions) for regulatory and continuity-of-care purposes, protected by NDPA safeguards.</p>
+          <p><strong>8. Right to Withdraw.</strong> You may terminate the consultation at any time. Refund policy follows the provider's discretion and MDCN telemedicine guidelines.</p>
+          <p className="text-primary font-semibold">You must scroll to the very bottom of this notice before you can agree.</p>
+        </div>
+
+        <div className={`rounded-xl border p-4 transition ${scrolledToEnd ? "border-accent/40 bg-accent/5" : "border-border bg-muted opacity-70"}`}>
+          <div className="flex items-start gap-3">
+            <Checkbox id="agree" disabled={!scrolledToEnd} checked={agreed} onCheckedChange={(v) => setAgreed(v === true)} />
+            <label htmlFor="agree" className={`text-sm ${scrolledToEnd ? "text-primary" : "text-muted-foreground"}`}>
+              I have read and understood the Polycare Telehealth Informed Consent and Emergency Disclaimer, and I agree to proceed.
+            </label>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          {!scrolledToEnd && (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Lock className="h-3.5 w-3.5" /> Controls unlock after you scroll through the full consent text.
+            </div>
+          )}
+          <Button size="lg" onClick={authorize} disabled={!agreed || submitting} className="w-full shadow-clinical">
+            <CreditCard className="h-5 w-5" />
+            {submitting ? "Authorizing..." : `Authorize Secure Paystack Transaction · ${NGN.format(fee)}`}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
