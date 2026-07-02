@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as BookingRouteImport } from './routes/booking'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ConsultBookingIdRouteImport } from './routes/consult.$bookingId'
 
 const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
@@ -28,35 +29,44 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConsultBookingIdRoute = ConsultBookingIdRouteImport.update({
+  id: '/consult/$bookingId',
+  path: '/consult/$bookingId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/booking': typeof BookingRoute
   '/onboarding': typeof OnboardingRoute
+  '/consult/$bookingId': typeof ConsultBookingIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/booking': typeof BookingRoute
   '/onboarding': typeof OnboardingRoute
+  '/consult/$bookingId': typeof ConsultBookingIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/booking': typeof BookingRoute
   '/onboarding': typeof OnboardingRoute
+  '/consult/$bookingId': typeof ConsultBookingIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/booking' | '/onboarding'
+  fullPaths: '/' | '/booking' | '/onboarding' | '/consult/$bookingId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/booking' | '/onboarding'
-  id: '__root__' | '/' | '/booking' | '/onboarding'
+  to: '/' | '/booking' | '/onboarding' | '/consult/$bookingId'
+  id: '__root__' | '/' | '/booking' | '/onboarding' | '/consult/$bookingId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BookingRoute: typeof BookingRoute
   OnboardingRoute: typeof OnboardingRoute
+  ConsultBookingIdRoute: typeof ConsultBookingIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +92,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/consult/$bookingId': {
+      id: '/consult/$bookingId'
+      path: '/consult/$bookingId'
+      fullPath: '/consult/$bookingId'
+      preLoaderRoute: typeof ConsultBookingIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +106,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BookingRoute: BookingRoute,
   OnboardingRoute: OnboardingRoute,
+  ConsultBookingIdRoute: ConsultBookingIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
