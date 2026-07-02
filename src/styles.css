@@ -150,5 +150,32 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Inter", sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
+}
+
+@keyframes emergency-pulse {
+  0%, 100% { background-color: var(--emergency); box-shadow: 0 0 0 0 color-mix(in oklab, var(--emergency) 60%, transparent); }
+  50% { background-color: oklch(0.48 0.24 27); box-shadow: 0 0 0 8px color-mix(in oklab, var(--emergency) 0%, transparent); }
+}
+
+@utility emergency-banner {
+  animation: emergency-pulse 1.8s ease-in-out infinite;
+}
+
+@utility gradient-hero-bg {
+  background: var(--gradient-hero);
+}
+
+@utility gradient-wellness-bg {
+  background: var(--gradient-wellness);
+}
+
+@utility shadow-clinical {
+  box-shadow: var(--shadow-clinical);
+}
+
+@utility shadow-soft {
+  box-shadow: var(--shadow-soft);
 }
