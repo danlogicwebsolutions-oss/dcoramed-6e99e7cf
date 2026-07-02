@@ -181,7 +181,7 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
     if (bErr || !booking) { toast.error(bErr?.message ?? "Booking failed"); return; }
     toast.success("Secure Paystack split transaction authorized.");
     onOpenChange(false);
-    navigate({ to: "/consult", search: { booking: booking.id } });
+    navigate({ to: "/consult/$bookingId", params: { bookingId: booking.id } });
   }
 
   return (
