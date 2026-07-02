@@ -9,12 +9,18 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as BookingRouteImport } from './routes/booking'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConsultBookingIdRouteImport } from './routes/consult.$bookingId'
 
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
@@ -46,6 +52,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/booking': typeof BookingRoute
   '/onboarding': typeof OnboardingRoute
+  '/privacy': typeof PrivacyRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
 }
 export interface FileRoutesByTo {
@@ -53,6 +60,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/booking': typeof BookingRoute
   '/onboarding': typeof OnboardingRoute
+  '/privacy': typeof PrivacyRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
 }
 export interface FileRoutesById {
@@ -61,19 +69,33 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/booking': typeof BookingRoute
   '/onboarding': typeof OnboardingRoute
+  '/privacy': typeof PrivacyRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/booking' | '/onboarding' | '/consult/$bookingId'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/booking'
+    | '/onboarding'
+    | '/privacy'
+    | '/consult/$bookingId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/booking' | '/onboarding' | '/consult/$bookingId'
+  to:
+    | '/'
+    | '/admin'
+    | '/booking'
+    | '/onboarding'
+    | '/privacy'
+    | '/consult/$bookingId'
   id:
     | '__root__'
     | '/'
     | '/admin'
     | '/booking'
     | '/onboarding'
+    | '/privacy'
     | '/consult/$bookingId'
   fileRoutesById: FileRoutesById
 }
@@ -82,11 +104,19 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   BookingRoute: typeof BookingRoute
   OnboardingRoute: typeof OnboardingRoute
+  PrivacyRoute: typeof PrivacyRoute
   ConsultBookingIdRoute: typeof ConsultBookingIdRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/onboarding': {
       id: '/onboarding'
       path: '/onboarding'
@@ -130,6 +160,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   BookingRoute: BookingRoute,
   OnboardingRoute: OnboardingRoute,
+  PrivacyRoute: PrivacyRoute,
   ConsultBookingIdRoute: ConsultBookingIdRoute,
 }
 export const routeTree = rootRouteImport
