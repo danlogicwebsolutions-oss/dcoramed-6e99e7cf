@@ -14,7 +14,220 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      bookings: {
+        Row: {
+          consent_agreed: boolean
+          created_at: string
+          id: string
+          patient_id: string
+          payment_status: string
+          paystack_reference: string | null
+          platform_commission_kobo: number
+          provider_id: string
+          provider_share_kobo: number
+          session_fee_kobo: number
+        }
+        Insert: {
+          consent_agreed: boolean
+          created_at?: string
+          id?: string
+          patient_id: string
+          payment_status?: string
+          paystack_reference?: string | null
+          platform_commission_kobo: number
+          provider_id: string
+          provider_share_kobo: number
+          session_fee_kobo: number
+        }
+        Update: {
+          consent_agreed?: boolean
+          created_at?: string
+          id?: string
+          patient_id?: string
+          payment_status?: string
+          paystack_reference?: string | null
+          platform_commission_kobo?: number
+          provider_id?: string
+          provider_share_kobo?: number
+          session_fee_kobo?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bookings_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "providers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      consultation_logs: {
+        Row: {
+          booking_id: string
+          chat_history: Json
+          clinical_notes: string | null
+          created_at: string
+          id: string
+          patient_id: string
+          prescribed_medications: string[] | null
+          provider_id: string
+        }
+        Insert: {
+          booking_id: string
+          chat_history?: Json
+          clinical_notes?: string | null
+          created_at?: string
+          id?: string
+          patient_id: string
+          prescribed_medications?: string[] | null
+          provider_id: string
+        }
+        Update: {
+          booking_id?: string
+          chat_history?: Json
+          clinical_notes?: string | null
+          created_at?: string
+          id?: string
+          patient_id?: string
+          prescribed_medications?: string[] | null
+          provider_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consultation_logs_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultation_logs_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultation_logs_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "providers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      patients: {
+        Row: {
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          phone: string | null
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          full_name: string
+          id?: string
+          phone?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
+          phone?: string | null
+        }
+        Relationships: []
+      }
+      providers: {
+        Row: {
+          bank_code: string
+          bank_name: string | null
+          cac_rc_number: string | null
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          license_document_url: string | null
+          mdcn_folio: string | null
+          medical_director_mdcn: string | null
+          medical_director_name: string | null
+          nuban_account_number: string
+          paystack_subaccount_code: string | null
+          photo_url: string | null
+          provider_type: string
+          signature_url: string | null
+          smoh_license_number: string | null
+          verification_status: string
+        }
+        Insert: {
+          bank_code: string
+          bank_name?: string | null
+          cac_rc_number?: string | null
+          created_at?: string
+          email: string
+          full_name: string
+          id?: string
+          license_document_url?: string | null
+          mdcn_folio?: string | null
+          medical_director_mdcn?: string | null
+          medical_director_name?: string | null
+          nuban_account_number: string
+          paystack_subaccount_code?: string | null
+          photo_url?: string | null
+          provider_type: string
+          signature_url?: string | null
+          smoh_license_number?: string | null
+          verification_status?: string
+        }
+        Update: {
+          bank_code?: string
+          bank_name?: string | null
+          cac_rc_number?: string | null
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
+          license_document_url?: string | null
+          mdcn_folio?: string | null
+          medical_director_mdcn?: string | null
+          medical_director_name?: string | null
+          nuban_account_number?: string
+          paystack_subaccount_code?: string | null
+          photo_url?: string | null
+          provider_type?: string
+          signature_url?: string | null
+          smoh_license_number?: string | null
+          verification_status?: string
+        }
+        Relationships: []
+      }
+      system_settings: {
+        Row: {
+          id: string
+          platform_commission_percent: number
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          platform_commission_percent?: number
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          platform_commission_percent?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
