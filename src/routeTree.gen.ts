@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as BookingRouteImport } from './routes/booking'
@@ -20,6 +21,11 @@ import { Route as ConsultBookingIdRouteImport } from './routes/consult.$bookingI
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   '/booking': typeof BookingRoute
   '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
+  '/profile': typeof ProfileRoute
   '/terms': typeof TermsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
 }
@@ -68,6 +75,7 @@ export interface FileRoutesByTo {
   '/booking': typeof BookingRoute
   '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
+  '/profile': typeof ProfileRoute
   '/terms': typeof TermsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
 }
@@ -78,6 +86,7 @@ export interface FileRoutesById {
   '/booking': typeof BookingRoute
   '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
+  '/profile': typeof ProfileRoute
   '/terms': typeof TermsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
 }
@@ -89,6 +98,7 @@ export interface FileRouteTypes {
     | '/booking'
     | '/onboarding'
     | '/privacy'
+    | '/profile'
     | '/terms'
     | '/consult/$bookingId'
   fileRoutesByTo: FileRoutesByTo
@@ -98,6 +108,7 @@ export interface FileRouteTypes {
     | '/booking'
     | '/onboarding'
     | '/privacy'
+    | '/profile'
     | '/terms'
     | '/consult/$bookingId'
   id:
@@ -107,6 +118,7 @@ export interface FileRouteTypes {
     | '/booking'
     | '/onboarding'
     | '/privacy'
+    | '/profile'
     | '/terms'
     | '/consult/$bookingId'
   fileRoutesById: FileRoutesById
@@ -117,6 +129,7 @@ export interface RootRouteChildren {
   BookingRoute: typeof BookingRoute
   OnboardingRoute: typeof OnboardingRoute
   PrivacyRoute: typeof PrivacyRoute
+  ProfileRoute: typeof ProfileRoute
   TermsRoute: typeof TermsRoute
   ConsultBookingIdRoute: typeof ConsultBookingIdRoute
 }
@@ -128,6 +141,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -181,6 +201,7 @@ const rootRouteChildren: RootRouteChildren = {
   BookingRoute: BookingRoute,
   OnboardingRoute: OnboardingRoute,
   PrivacyRoute: PrivacyRoute,
+  ProfileRoute: ProfileRoute,
   TermsRoute: TermsRoute,
   ConsultBookingIdRoute: ConsultBookingIdRoute,
 }

@@ -67,7 +67,8 @@ function PhotoEditor({ table, folder }: { table: "patients" | "providers"; folde
 
   async function savePhoto(path: string) {
     if (!record) return;
-    const { error } = await supabase.from(table).update({ [column]: path }).eq("id", record.id);
+    const update: any = { [column]: path };
+    const { error } = await (supabase.from(table) as any).update(update).eq("id", record.id);
     if (error) return toast.error(error.message);
     setRecord({ ...record, [column]: path });
     const url = await getSignedFileUrl(path);
