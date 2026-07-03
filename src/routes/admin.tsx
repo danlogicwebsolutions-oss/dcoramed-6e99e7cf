@@ -5,15 +5,17 @@ import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { ShieldCheck, ExternalLink, CheckCircle2, Building2, Stethoscope, Percent } from "lucide-react";
+import { ShieldCheck, ExternalLink, CheckCircle2, Building2, Stethoscope, Percent, FileText, Eye } from "lucide-react";
+import { getSignedFileUrl } from "@/components/file-upload";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
     meta: [
       { title: "Admin Console — Polycare Platform (Dan Logic Web Solutions)" },
-      { name: "description", content: "Provider vetting queue, MDCN verification, Paystack subaccount activation, and global commission controller for the Polycare marketplace." },
+      { name: "description", content: "Provider vetting queue, MDCN/CAC/NDPC verification checklist, Paystack subaccount activation, and global commission controller." },
     ],
   }),
   component: Admin,
@@ -35,7 +37,6 @@ function Admin() {
   useEffect(() => { load(); }, []);
 
   async function approve(p: any) {
-    // Simulated Paystack subaccount creation
     const subacct = `ACCT_${Math.random().toString(36).slice(2, 12).toUpperCase()}`;
     const { error } = await supabase.from("providers").update({
       verification_status: "active",
@@ -64,7 +65,6 @@ function Admin() {
           <p className="text-muted-foreground mt-2">Dan Logic Web Solutions · Platform Operations</p>
         </div>
 
-        {/* Commission slider */}
         <div className="bg-card rounded-2xl border border-border shadow-soft p-6">
           <div className="flex items-center gap-2 mb-4">
             <Percent className="h-5 w-5 text-accent" />
@@ -75,16 +75,11 @@ function Admin() {
             <div className="text-xs text-muted-foreground mt-1">Platform commission on every booking</div>
           </div>
           <div className="mt-6 max-w-lg mx-auto">
-            <Slider value={[commission]} min={5} max={40} step={1}
-                    onValueChange={(v) => updateCommission(v[0])} />
+            <Slider value={[commission]} min={5} max={40} step={1} onValueChange={(v) => updateCommission(v[0])} />
             <div className="flex justify-between text-xs text-muted-foreground mt-2"><span>5%</span><span>40%</span></div>
           </div>
-          <p className="text-xs text-center text-muted-foreground mt-4">
-            Changes save immediately and update the patient checkout calculator globally.
-          </p>
         </div>
 
-        {/* Vetting queue */}
         <div className="bg-card rounded-2xl border border-border shadow-soft p-6">
           <h2 className="font-semibold text-primary mb-4 flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-accent" /> Provider Vetting Queue
@@ -93,13 +88,12 @@ function Admin() {
           {pending.length === 0 ? (
             <p className="text-sm text-muted-foreground">No pending applications.</p>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {pending.map((p) => <ProviderRow key={p.id} p={p} onApprove={() => approve(p)} />)}
             </div>
           )}
         </div>
 
-        {/* Active providers */}
         <div className="bg-card rounded-2xl border border-border shadow-soft p-6">
           <h2 className="font-semibold text-primary mb-4">Active Providers <Badge className="bg-accent text-accent-foreground">{active.length}</Badge></h2>
           {active.length === 0 ? (
@@ -126,10 +120,21 @@ function Admin() {
 }
 
 function ProviderRow({ p, onApprove }: { p: any; onApprove: () => void }) {
+  const [checks, setChecks] = useState({
+    mdcn: false, license: false, cac: false, ndpc: false, photo: false, bank: false,
+  });
+  const allChecked = Object.values(checks).every(Boolean);
+
+  async function openSigned(path: string | null | undefined, label: string) {
+    const url = await getSignedFileUrl(path, 300);
+    if (!url) return toast.error(`${label} not uploaded.`);
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
   return (
     <div className="rounded-xl border border-border p-4">
       <div className="flex flex-wrap justify-between items-start gap-3">
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             {p.provider_type === "hospital_facility" ? <Building2 className="h-4 w-4 text-accent" /> : <Stethoscope className="h-4 w-4 text-accent" />}
             <span className="font-semibold text-primary">{p.full_name}</span>
@@ -140,21 +145,80 @@ function ProviderRow({ p, onApprove }: { p: any; onApprove: () => void }) {
             {p.mdcn_folio && <div><span className="text-muted-foreground">MDCN:</span> {p.mdcn_folio}</div>}
             {p.smoh_license_number && <div><span className="text-muted-foreground">SMOH:</span> {p.smoh_license_number}</div>}
             {p.cac_rc_number && <div><span className="text-muted-foreground">CAC RC:</span> {p.cac_rc_number}</div>}
+            {p.ndpc_registration_number && <div><span className="text-muted-foreground">NDPC:</span> {p.ndpc_registration_number}</div>}
             {p.medical_director_name && <div><span className="text-muted-foreground">Med. Director:</span> {p.medical_director_name}</div>}
             <div><span className="text-muted-foreground">Bank:</span> {p.bank_name ?? p.bank_code}</div>
             <div><span className="text-muted-foreground">Account:</span> {p.nuban_account_number}</div>
           </div>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            <DocBtn ok={!!p.license_document_url} label="MDCN License" icon={<FileText className="h-3 w-3" />}
+                    onClick={() => openSigned(p.license_document_url, "MDCN license")} />
+            <DocBtn ok={!!p.cac_document_url} label="CAC Certificate" icon={<FileText className="h-3 w-3" />}
+                    onClick={() => openSigned(p.cac_document_url, "CAC certificate")} />
+            <DocBtn ok={!!p.ndpc_document_url} label="NDPC Cert" icon={<FileText className="h-3 w-3" />}
+                    onClick={() => openSigned(p.ndpc_document_url, "NDPC document")} />
+            <DocBtn ok={!!p.photo_url} label="Profile Photo" icon={<Eye className="h-3 w-3" />}
+                    onClick={() => openSigned(p.photo_url, "Profile photo")} />
+            <DocBtn ok={!!p.signature_url} label="Signature" icon={<Eye className="h-3 w-3" />}
+                    onClick={() => openSigned(p.signature_url, "Signature")} />
+          </div>
         </div>
-        <div className="flex flex-col gap-2 min-w-[200px]">
+        <div className="flex flex-col gap-2 min-w-[220px]">
           <a href="https://portal.mdcn.gov.ng" target="_blank" rel="noreferrer"
              className="inline-flex items-center justify-center gap-1.5 text-xs rounded-md border border-border px-3 py-2 hover:bg-secondary">
-            <ExternalLink className="h-3.5 w-3.5" /> Check MDCN Portal
+            <ExternalLink className="h-3.5 w-3.5" /> MDCN Portal
           </a>
-          <Button size="sm" onClick={onApprove}>
+          <a href="https://search.cac.gov.ng" target="_blank" rel="noreferrer"
+             className="inline-flex items-center justify-center gap-1.5 text-xs rounded-md border border-border px-3 py-2 hover:bg-secondary">
+            <ExternalLink className="h-3.5 w-3.5" /> CAC Registry
+          </a>
+          <a href="https://ndpc.gov.ng" target="_blank" rel="noreferrer"
+             className="inline-flex items-center justify-center gap-1.5 text-xs rounded-md border border-border px-3 py-2 hover:bg-secondary">
+            <ExternalLink className="h-3.5 w-3.5" /> NDPC Portal
+          </a>
+          <Button size="sm" onClick={onApprove} disabled={!allChecked}
+                  title={allChecked ? "" : "Complete the vetting checklist first"}>
             <CheckCircle2 className="h-4 w-4" /> Approve & Activate
           </Button>
         </div>
       </div>
+
+      <div className="mt-4 pt-3 border-t border-border">
+        <div className="text-xs font-semibold text-primary mb-2">Credential Vetting Checklist (all required)</div>
+        <div className="grid md:grid-cols-2 gap-2 text-xs">
+          <CheckRow id={`mdcn-${p.id}`} checked={checks.mdcn} onChange={(v) => setChecks({ ...checks, mdcn: v })}
+                    label="MDCN folio verified on portal.mdcn.gov.ng" />
+          <CheckRow id={`lic-${p.id}`} checked={checks.license} onChange={(v) => setChecks({ ...checks, license: v })}
+                    label="Practicing license document reviewed" />
+          <CheckRow id={`cac-${p.id}`} checked={checks.cac} onChange={(v) => setChecks({ ...checks, cac: v })}
+                    label="CAC RC confirmed active on search.cac.gov.ng" />
+          <CheckRow id={`ndpc-${p.id}`} checked={checks.ndpc} onChange={(v) => setChecks({ ...checks, ndpc: v })}
+                    label="NDPC registration verified (or exemption noted)" />
+          <CheckRow id={`photo-${p.id}`} checked={checks.photo} onChange={(v) => setChecks({ ...checks, photo: v })}
+                    label="Profile photo matches license identity" />
+          <CheckRow id={`bank-${p.id}`} checked={checks.bank} onChange={(v) => setChecks({ ...checks, bank: v })}
+                    label="NUBAN account validated with bank" />
+        </div>
+      </div>
     </div>
+  );
+}
+
+function DocBtn({ ok, label, icon, onClick }: { ok: boolean; label: string; icon: React.ReactNode; onClick: () => void }) {
+  return (
+    <button onClick={onClick} disabled={!ok}
+            className="inline-flex items-center gap-1 text-[11px] rounded border border-border px-2 py-1 hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed">
+      {icon} {label} {!ok && <span className="text-muted-foreground">(missing)</span>}
+    </button>
+  );
+}
+
+function CheckRow({ id, checked, onChange, label }: { id: string; checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label htmlFor={id} className="flex items-start gap-2 cursor-pointer">
+      <Checkbox id={id} checked={checked} onCheckedChange={(v) => onChange(Boolean(v))} className="mt-0.5" />
+      <span className={checked ? "text-primary" : "text-muted-foreground"}>{label}</span>
+    </label>
   );
 }

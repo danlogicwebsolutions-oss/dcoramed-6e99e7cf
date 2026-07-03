@@ -125,6 +125,7 @@ export type Database = {
       }
       patients: {
         Row: {
+          avatar_url: string | null
           created_at: string
           email: string
           full_name: string
@@ -132,6 +133,7 @@ export type Database = {
           phone: string | null
         }
         Insert: {
+          avatar_url?: string | null
           created_at?: string
           email: string
           full_name: string
@@ -139,6 +141,7 @@ export type Database = {
           phone?: string | null
         }
         Update: {
+          avatar_url?: string | null
           created_at?: string
           email?: string
           full_name?: string
@@ -151,6 +154,7 @@ export type Database = {
         Row: {
           bank_code: string
           bank_name: string | null
+          cac_document_url: string | null
           cac_rc_number: string | null
           created_at: string
           email: string
@@ -160,6 +164,8 @@ export type Database = {
           mdcn_folio: string | null
           medical_director_mdcn: string | null
           medical_director_name: string | null
+          ndpc_document_url: string | null
+          ndpc_registration_number: string | null
           nuban_account_number: string
           paystack_subaccount_code: string | null
           photo_url: string | null
@@ -171,6 +177,7 @@ export type Database = {
         Insert: {
           bank_code: string
           bank_name?: string | null
+          cac_document_url?: string | null
           cac_rc_number?: string | null
           created_at?: string
           email: string
@@ -180,6 +187,8 @@ export type Database = {
           mdcn_folio?: string | null
           medical_director_mdcn?: string | null
           medical_director_name?: string | null
+          ndpc_document_url?: string | null
+          ndpc_registration_number?: string | null
           nuban_account_number: string
           paystack_subaccount_code?: string | null
           photo_url?: string | null
@@ -191,6 +200,7 @@ export type Database = {
         Update: {
           bank_code?: string
           bank_name?: string | null
+          cac_document_url?: string | null
           cac_rc_number?: string | null
           created_at?: string
           email?: string
@@ -200,6 +210,8 @@ export type Database = {
           mdcn_folio?: string | null
           medical_director_mdcn?: string | null
           medical_director_name?: string | null
+          ndpc_document_url?: string | null
+          ndpc_registration_number?: string | null
           nuban_account_number?: string
           paystack_subaccount_code?: string | null
           photo_url?: string | null
