@@ -9,7 +9,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { UserRound, Stethoscope, Building2, Upload, Shield } from "lucide-react";
+import { UserRound, Stethoscope, Building2, Shield } from "lucide-react";
+import { FileUpload } from "@/components/file-upload";
 
 export const Route = createFileRoute("/onboarding")({
   head: () => ({
@@ -73,13 +74,13 @@ function FormCard({ children }: { children: React.ReactNode }) {
 
 function PatientForm() {
   const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({ full_name: "", email: "", phone: "", password: "" });
+  const [form, setForm] = useState({ full_name: "", email: "", phone: "", password: "", avatar_url: "" });
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     const { error } = await supabase.from("patients").insert({
-      full_name: form.full_name, email: form.email, phone: form.phone,
+      full_name: form.full_name, email: form.email, phone: form.phone, avatar_url: form.avatar_url || null,
     });
     setLoading(false);
     if (error) {
@@ -88,7 +89,7 @@ function PatientForm() {
       return;
     }
     toast.success("Patient account created. You may now proceed to book a consultation.");
-    setForm({ full_name: "", email: "", phone: "", password: "" });
+    setForm({ full_name: "", email: "", phone: "", password: "", avatar_url: "" });
   }
 
   return (
@@ -98,6 +99,8 @@ function PatientForm() {
         <Field label="Email" id="p_email" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} required />
         <Field label="Contact Number" id="p_phone" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} required />
         <Field label="Password" id="p_pass" type="password" value={form.password} onChange={(v) => setForm({ ...form, password: v })} required />
+        <FileUpload bucket="avatars" folder="patients" label="Profile Photo (optional)" accept="image/*"
+                    value={form.avatar_url} onChange={(v) => setForm({ ...form, avatar_url: v })} />
         <Button type="submit" disabled={loading} className="w-full">{loading ? "Creating account..." : "Create Patient Account"}</Button>
       </form>
     </FormCard>
@@ -108,9 +111,10 @@ function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facilit
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState<any>({
     full_name: "", email: "", bank_code: "", nuban_account_number: "",
-    mdcn_folio: "", smoh_license_number: "", cac_rc_number: "",
+    mdcn_folio: "", smoh_license_number: "", cac_rc_number: "", ndpc_registration_number: "",
     medical_director_name: "", medical_director_mdcn: "",
     license_document_url: "", photo_url: "", signature_url: "",
+    cac_document_url: "", ndpc_document_url: "",
   });
 
   async function submit(e: React.FormEvent) {
@@ -127,6 +131,9 @@ function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facilit
       license_document_url: form.license_document_url || null,
       photo_url: form.photo_url || null,
       signature_url: form.signature_url || null,
+      cac_document_url: form.cac_document_url || null,
+      ndpc_document_url: form.ndpc_document_url || null,
+      ndpc_registration_number: form.ndpc_registration_number || null,
     };
     if (type === "independent_doctor") {
       payload.mdcn_folio = form.mdcn_folio;
@@ -140,8 +147,13 @@ function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facilit
     const { error } = await supabase.from("providers").insert(payload);
     setLoading(false);
     if (error) {
-      if (error.code === "23505") toast.error("Registration Alert: This medical credential is already active on our servers.");
-      else toast.error(error.message);
+      if (error.code === "23505") {
+        const msg = (error.message || "").toLowerCase();
+        if (msg.includes("mdcn_folio")) toast.error("Registration Alert: This MDCN Folio number is already active on our servers. Duplicate credentials are not permitted.");
+        else if (msg.includes("smoh_license")) toast.error("Registration Alert: This SMOH / HEFAMAA license number is already active on our servers.");
+        else if (msg.includes("email")) toast.error("Registration Alert: An account with this email is already registered.");
+        else toast.error("Registration Alert: This medical credential is already active on our servers.");
+      } else toast.error(error.message);
       return;
     }
     toast.success("Application submitted. Our admin team will verify your credentials against the MDCN portal.");
@@ -195,12 +207,27 @@ function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facilit
                value={form.nuban_account_number} onChange={(v) => setForm({ ...form, nuban_account_number: v.replace(/\D/g, "") })}
                pattern="^\d{10}$" placeholder="0123456789" required />
 
-        <UploadField label="Practicing License (PDF/JPG URL)" value={form.license_document_url}
-                     onChange={(v) => setForm({ ...form, license_document_url: v })} />
-        <UploadField label="Profile Photo URL" value={form.photo_url}
-                     onChange={(v) => setForm({ ...form, photo_url: v })} />
-        <UploadField label="Signed Signature Photo URL" value={form.signature_url}
-                     onChange={(v) => setForm({ ...form, signature_url: v })} />
+        <div className="pt-2 border-t border-border">
+          <h3 className="font-semibold text-primary text-sm mb-3">Credential Documents</h3>
+          <div className="grid md:grid-cols-2 gap-4">
+            <FileUpload bucket="credentials" folder="mdcn" label="Current MDCN Practicing License (PDF/JPG)"
+                        value={form.license_document_url} onChange={(v) => setForm({ ...form, license_document_url: v })} />
+            <FileUpload bucket="avatars" folder="providers" label="Profile Photo" accept="image/*"
+                        value={form.photo_url} onChange={(v) => setForm({ ...form, photo_url: v })} />
+            <FileUpload bucket="credentials" folder="signature" label="Signed Signature Photo" accept="image/*"
+                        value={form.signature_url} onChange={(v) => setForm({ ...form, signature_url: v })} />
+            <FileUpload bucket="credentials" folder="cac" label="CAC Certificate (PDF/JPG)"
+                        value={form.cac_document_url} onChange={(v) => setForm({ ...form, cac_document_url: v })} />
+          </div>
+          <div className="grid md:grid-cols-2 gap-4 mt-4">
+            <Field label="NDPC Registration Number (optional)" id="pr_ndpc_num"
+                   value={form.ndpc_registration_number}
+                   onChange={(v) => setForm({ ...form, ndpc_registration_number: v })}
+                   placeholder="NDPC/DCP/XXXXX" />
+            <FileUpload bucket="credentials" folder="ndpc" label="NDPC Registration Document (PDF/JPG)"
+                        value={form.ndpc_document_url} onChange={(v) => setForm({ ...form, ndpc_document_url: v })} />
+          </div>
+        </div>
 
         <Button type="submit" disabled={loading} className="w-full">{loading ? "Submitting..." : "Submit for Verification"}</Button>
         <p className="text-xs text-muted-foreground text-center">
@@ -222,16 +249,3 @@ function Field(props: { id: string; label: string; value: string; onChange: (v: 
   );
 }
 
-function UploadField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  return (
-    <div>
-      <Label>{label}</Label>
-      <div className="flex gap-2">
-        <div className="flex items-center gap-2 px-3 rounded-md border border-input bg-muted text-muted-foreground text-xs">
-          <Upload className="h-4 w-4" />
-        </div>
-        <Input placeholder="Paste a secure document URL" value={value} onChange={(e) => onChange(e.target.value)} />
-      </div>
-    </div>
-  );
-}
