@@ -22,6 +22,9 @@ export function SiteHeader() {
           <Link to="/booking" className="text-sm text-muted-foreground hover:text-primary px-3 py-2 rounded-md">
             Book a Consult
           </Link>
+          <Link to="/profile" className="text-sm text-muted-foreground hover:text-primary px-3 py-2 rounded-md">
+            Profile
+          </Link>
           <Link to="/admin" className="text-sm text-muted-foreground hover:text-primary px-3 py-2 rounded-md">
             Admin
           </Link>
@@ -59,6 +62,7 @@ export function SiteFooter() {
         <div>
           <h4 className="font-semibold text-primary mb-3">Legal</h4>
           <ul className="space-y-2 text-muted-foreground">
+            <li><Link to="/privacy-and-terms-and-compliance">Privacy, Terms & Compliance</Link></li>
             <li><Link to="/privacy">Privacy Policy (NDPA)</Link></li>
             <li><Link to="/terms">Terms of Service</Link></li>
           </ul>

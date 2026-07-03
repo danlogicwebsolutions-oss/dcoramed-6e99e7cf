@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as PrivacyAndTermsAndComplianceRouteImport } from './routes/privacy-and-terms-and-compliance'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as BookingRouteImport } from './routes/booking'
@@ -28,6 +29,12 @@ const ProfileRoute = ProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyAndTermsAndComplianceRoute =
+  PrivacyAndTermsAndComplianceRouteImport.update({
+    id: '/privacy-and-terms-and-compliance',
+    path: '/privacy-and-terms-and-compliance',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
@@ -65,6 +72,7 @@ export interface FileRoutesByFullPath {
   '/booking': typeof BookingRoute
   '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
+  '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
   '/terms': typeof TermsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
@@ -75,6 +83,7 @@ export interface FileRoutesByTo {
   '/booking': typeof BookingRoute
   '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
+  '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
   '/terms': typeof TermsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
@@ -86,6 +95,7 @@ export interface FileRoutesById {
   '/booking': typeof BookingRoute
   '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
+  '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
   '/terms': typeof TermsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
@@ -98,6 +108,7 @@ export interface FileRouteTypes {
     | '/booking'
     | '/onboarding'
     | '/privacy'
+    | '/privacy-and-terms-and-compliance'
     | '/profile'
     | '/terms'
     | '/consult/$bookingId'
@@ -108,6 +119,7 @@ export interface FileRouteTypes {
     | '/booking'
     | '/onboarding'
     | '/privacy'
+    | '/privacy-and-terms-and-compliance'
     | '/profile'
     | '/terms'
     | '/consult/$bookingId'
@@ -118,6 +130,7 @@ export interface FileRouteTypes {
     | '/booking'
     | '/onboarding'
     | '/privacy'
+    | '/privacy-and-terms-and-compliance'
     | '/profile'
     | '/terms'
     | '/consult/$bookingId'
@@ -129,6 +142,7 @@ export interface RootRouteChildren {
   BookingRoute: typeof BookingRoute
   OnboardingRoute: typeof OnboardingRoute
   PrivacyRoute: typeof PrivacyRoute
+  PrivacyAndTermsAndComplianceRoute: typeof PrivacyAndTermsAndComplianceRoute
   ProfileRoute: typeof ProfileRoute
   TermsRoute: typeof TermsRoute
   ConsultBookingIdRoute: typeof ConsultBookingIdRoute
@@ -148,6 +162,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy-and-terms-and-compliance': {
+      id: '/privacy-and-terms-and-compliance'
+      path: '/privacy-and-terms-and-compliance'
+      fullPath: '/privacy-and-terms-and-compliance'
+      preLoaderRoute: typeof PrivacyAndTermsAndComplianceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -201,6 +222,7 @@ const rootRouteChildren: RootRouteChildren = {
   BookingRoute: BookingRoute,
   OnboardingRoute: OnboardingRoute,
   PrivacyRoute: PrivacyRoute,
+  PrivacyAndTermsAndComplianceRoute: PrivacyAndTermsAndComplianceRoute,
   ProfileRoute: ProfileRoute,
   TermsRoute: TermsRoute,
   ConsultBookingIdRoute: ConsultBookingIdRoute,
