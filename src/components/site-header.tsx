@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import logo from "@/assets/polycare-logo.png";
+import cacLogo from "@/assets/cac-logo.png.asset.json";
+import ndpcLogo from "@/assets/ndpc-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
 
 export function SiteHeader() {
@@ -68,6 +70,24 @@ export function SiteFooter() {
             <li>09077329120 / 08114567946</li>
             <li>danlogicwebsolutions@gmail.com</li>
           </ul>
+        </div>
+      </div>
+      <div className="border-t border-border">
+        <div className="mx-auto max-w-7xl px-4 py-6 flex flex-col md:flex-row items-center justify-center gap-6 md:gap-12">
+          <div className="flex items-center gap-3">
+            <img src={cacLogo.url} alt="Corporate Affairs Commission — Registered Nigerian Business" className="h-14 w-14 object-contain rounded-full bg-white p-0.5" />
+            <div className="text-xs">
+              <div className="font-semibold text-primary">CAC Registered</div>
+              <div className="text-muted-foreground">BNR: 9473019</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <img src={ndpcLogo.url} alt="Nigeria Data Protection Commission — NDPA Compliant" className="h-14 object-contain bg-white p-1 rounded" />
+            <div className="text-xs">
+              <div className="font-semibold text-primary">NDPC Licensed</div>
+              <div className="text-muted-foreground">NDPC/DCP/12884</div>
+            </div>
+          </div>
         </div>
       </div>
       <div className="border-t border-border py-4 text-center text-xs text-muted-foreground">
