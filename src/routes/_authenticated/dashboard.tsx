@@ -1,0 +1,108 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Stethoscope, CalendarDays, ShieldCheck, Pill, FlaskConical, FileText, Users, Building2, ClipboardList,
+} from "lucide-react";
+
+export const Route = createFileRoute("/_authenticated/dashboard")({
+  head: () => ({ meta: [{ title: "Dashboard — Polycare" }, { name: "robots", content: "noindex" }] }),
+  component: Dashboard,
+});
+
+function Dashboard() {
+  const { profile, user, roles, primaryRole } = useAuth();
+  const name = profile?.full_name ?? user?.email ?? "there";
+
+  return (
+    <div className="mx-auto max-w-6xl px-6 py-8 space-y-6">
+      <div className="flex items-start justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-primary">Welcome, {name}</h1>
+          <p className="text-sm text-muted-foreground">Your role-tailored workspace on Polycare Telemedicine.</p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {roles.length === 0 && <Badge variant="outline">No role assigned</Badge>}
+          {roles.map((r) => (
+            <Badge key={r} variant={r === "platform_admin" ? "default" : "secondary"}>{ROLE_LABEL[r]}</Badge>
+          ))}
+        </div>
+      </div>
+
+      <RoleCards role={primaryRole} />
+    </div>
+  );
+}
+
+function RoleCards({ role }: { role: AppRole | null }) {
+  const cards = getCardsForRole(role);
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {cards.map((c) => (
+        <Card key={c.title}>
+          <CardHeader className="flex flex-row items-center gap-3">
+            <div className="h-10 w-10 rounded-md bg-primary/10 text-primary flex items-center justify-center">
+              <c.icon className="h-5 w-5" />
+            </div>
+            <div>
+              <CardTitle className="text-base">{c.title}</CardTitle>
+              <CardDescription className="text-xs">{c.desc}</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <Button asChild size="sm" variant="outline">
+              <Link to={c.to}>{c.cta}</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function getCardsForRole(role: AppRole | null) {
+  switch (role) {
+    case "platform_admin":
+      return [
+        { title: "Vetting queue", desc: "Approve MDCN/SMOH/CAC credentials.", to: "/admin", cta: "Open queue", icon: ShieldCheck },
+        { title: "Institutions", desc: "Hospitals, pharmacies, labs, HMOs.", to: "/admin", cta: "Manage", icon: Building2 },
+        { title: "Compliance hub", desc: "NDPA, MDCN & accreditation docs.", to: "/privacy-and-terms-and-compliance", cta: "View", icon: FileText },
+      ];
+    case "doctor":
+    case "nurse":
+      return [
+        { title: "Today's consults", desc: "Your upcoming sessions.", to: "/dashboard", cta: "View schedule", icon: CalendarDays },
+        { title: "My patients", desc: "Patients you've cared for.", to: "/dashboard", cta: "Open list", icon: Users },
+        { title: "Enter consult room", desc: "Secure video / notes / e-Rx.", to: "/dashboard", cta: "Room lobby", icon: Stethoscope },
+      ];
+    case "hospital_admin":
+      return [
+        { title: "Staff", desc: "Doctors & nurses under your license.", to: "/dashboard", cta: "Manage", icon: Users },
+        { title: "Consultations", desc: "Activity across your practice.", to: "/dashboard", cta: "Open", icon: Stethoscope },
+        { title: "Credentials", desc: "MDCN folios and renewals.", to: "/dashboard", cta: "Review", icon: ShieldCheck },
+      ];
+    case "pharmacy_admin":
+      return [
+        { title: "Prescription queue", desc: "Inbound e-Rx to fulfil.", to: "/dashboard", cta: "Open", icon: ClipboardList },
+        { title: "Inventory", desc: "Stock, batch, expiry.", to: "/dashboard", cta: "Manage", icon: Pill },
+      ];
+    case "lab_admin":
+      return [
+        { title: "Test orders", desc: "Sample collection & results.", to: "/dashboard", cta: "Open", icon: FlaskConical },
+      ];
+    case "hmo_admin":
+      return [
+        { title: "Claims", desc: "Adjudicate incoming claims.", to: "/dashboard", cta: "Review", icon: FileText },
+        { title: "Members", desc: "Enrolment & benefits.", to: "/dashboard", cta: "Manage", icon: Users },
+      ];
+    case "patient":
+    default:
+      return [
+        { title: "Book a consult", desc: "Speak to a verified provider.", to: "/booking", cta: "Book now", icon: CalendarDays },
+        { title: "My records", desc: "NDPA-secured medical file.", to: "/profile", cta: "Open records", icon: FileText },
+        { title: "Compliance", desc: "Your data rights on Polycare.", to: "/privacy-and-terms-and-compliance", cta: "Learn more", icon: ShieldCheck },
+      ];
+  }
+}
