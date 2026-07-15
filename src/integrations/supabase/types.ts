@@ -123,6 +123,39 @@ export type Database = {
           },
         ]
       }
+      institutions: {
+        Row: {
+          address: string | null
+          contact_email: string | null
+          contact_phone: string | null
+          created_at: string
+          id: string
+          kind: Database["public"]["Enums"]["institution_kind"]
+          name: string
+          verification_status: string
+        }
+        Insert: {
+          address?: string | null
+          contact_email?: string | null
+          contact_phone?: string | null
+          created_at?: string
+          id?: string
+          kind: Database["public"]["Enums"]["institution_kind"]
+          name: string
+          verification_status?: string
+        }
+        Update: {
+          address?: string | null
+          contact_email?: string | null
+          contact_phone?: string | null
+          created_at?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["institution_kind"]
+          name?: string
+          verification_status?: string
+        }
+        Relationships: []
+      }
       patients: {
         Row: {
           avatar_url: string | null
@@ -131,6 +164,7 @@ export type Database = {
           full_name: string
           id: string
           phone: string | null
+          user_id: string | null
         }
         Insert: {
           avatar_url?: string | null
@@ -139,6 +173,7 @@ export type Database = {
           full_name: string
           id?: string
           phone?: string | null
+          user_id?: string | null
         }
         Update: {
           avatar_url?: string | null
@@ -147,8 +182,47 @@ export type Database = {
           full_name?: string
           id?: string
           phone?: string | null
+          user_id?: string | null
         }
         Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          full_name: string | null
+          id: string
+          institution_id: string | null
+          phone: string | null
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string | null
+          id: string
+          institution_id?: string | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          institution_id?: string | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profiles_institution_id_fkey"
+            columns: ["institution_id"]
+            isOneToOne: false
+            referencedRelation: "institutions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       providers: {
         Row: {
@@ -172,6 +246,7 @@ export type Database = {
           provider_type: string
           signature_url: string | null
           smoh_license_number: string | null
+          user_id: string | null
           verification_status: string
         }
         Insert: {
@@ -195,6 +270,7 @@ export type Database = {
           provider_type: string
           signature_url?: string | null
           smoh_license_number?: string | null
+          user_id?: string | null
           verification_status?: string
         }
         Update: {
@@ -218,6 +294,7 @@ export type Database = {
           provider_type?: string
           signature_url?: string | null
           smoh_license_number?: string | null
+          user_id?: string | null
           verification_status?: string
         }
         Relationships: []
@@ -240,15 +317,51 @@ export type Database = {
         }
         Relationships: []
       }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role:
+        | "patient"
+        | "doctor"
+        | "nurse"
+        | "hospital_admin"
+        | "pharmacy_admin"
+        | "lab_admin"
+        | "hmo_admin"
+        | "platform_admin"
+      institution_kind: "hospital" | "clinic" | "pharmacy" | "lab" | "hmo"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -375,6 +488,18 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: [
+        "patient",
+        "doctor",
+        "nurse",
+        "hospital_admin",
+        "pharmacy_admin",
+        "lab_admin",
+        "hmo_admin",
+        "platform_admin",
+      ],
+      institution_kind: ["hospital", "clinic", "pharmacy", "lab", "hmo"],
+    },
   },
 } as const
