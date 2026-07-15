@@ -3,8 +3,11 @@ import logo from "@/assets/polycare-logo.png";
 import cacLogo from "@/assets/cac-logo.png.asset.json";
 import ndpcLogo from "@/assets/ndpc-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/use-auth";
+import { LayoutDashboard, LogOut } from "lucide-react";
 
 export function SiteHeader() {
+  const { session, signOut, loading } = useAuth();
   return (
     <header className="sticky top-[52px] z-40 w-full border-b border-border bg-background/85 backdrop-blur">
       <div className="mx-auto max-w-7xl px-4 h-16 flex items-center justify-between">
@@ -22,15 +25,25 @@ export function SiteHeader() {
           <Link to="/booking" className="text-sm text-muted-foreground hover:text-primary px-3 py-2 rounded-md">
             Book a Consult
           </Link>
-          <Link to="/profile" className="text-sm text-muted-foreground hover:text-primary px-3 py-2 rounded-md">
-            Profile
-          </Link>
-          <Link to="/admin" className="text-sm text-muted-foreground hover:text-primary px-3 py-2 rounded-md">
-            Admin
-          </Link>
-          <Button asChild size="sm" className="ml-2">
-            <Link to="/booking">Start Care</Link>
-          </Button>
+          {loading ? null : session ? (
+            <>
+              <Button asChild size="sm" variant="outline">
+                <Link to="/dashboard"><LayoutDashboard className="h-4 w-4" /> Dashboard</Link>
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => signOut()}>
+                <LogOut className="h-4 w-4" /> Sign out
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button asChild size="sm" variant="ghost">
+                <Link to="/auth">Sign in</Link>
+              </Button>
+              <Button asChild size="sm" className="ml-1">
+                <Link to="/auth">Get started</Link>
+              </Button>
+            </>
+          )}
         </nav>
       </div>
     </header>
