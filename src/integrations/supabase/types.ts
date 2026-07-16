@@ -18,6 +18,7 @@ export type Database = {
         Row: {
           consent_agreed: boolean
           created_at: string
+          duration_minutes: number
           id: string
           patient_id: string
           payment_status: string
@@ -25,11 +26,15 @@ export type Database = {
           platform_commission_kobo: number
           provider_id: string
           provider_share_kobo: number
+          reason: string | null
+          scheduled_at: string | null
           session_fee_kobo: number
+          status: string
         }
         Insert: {
           consent_agreed: boolean
           created_at?: string
+          duration_minutes?: number
           id?: string
           patient_id: string
           payment_status?: string
@@ -37,11 +42,15 @@ export type Database = {
           platform_commission_kobo: number
           provider_id: string
           provider_share_kobo: number
+          reason?: string | null
+          scheduled_at?: string | null
           session_fee_kobo: number
+          status?: string
         }
         Update: {
           consent_agreed?: boolean
           created_at?: string
+          duration_minutes?: number
           id?: string
           patient_id?: string
           payment_status?: string
@@ -49,7 +58,10 @@ export type Database = {
           platform_commission_kobo?: number
           provider_id?: string
           provider_share_kobo?: number
+          reason?: string | null
+          scheduled_at?: string | null
           session_fee_kobo?: number
+          status?: string
         }
         Relationships: [
           {
@@ -116,6 +128,67 @@ export type Database = {
           },
           {
             foreignKeyName: "consultation_logs_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "providers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ehr_records: {
+        Row: {
+          attachment_url: string | null
+          booking_id: string | null
+          content: Json
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          patient_id: string
+          provider_id: string | null
+          title: string
+        }
+        Insert: {
+          attachment_url?: string | null
+          booking_id?: string | null
+          content?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind: string
+          patient_id: string
+          provider_id?: string | null
+          title: string
+        }
+        Update: {
+          attachment_url?: string | null
+          booking_id?: string | null
+          content?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          patient_id?: string
+          provider_id?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ehr_records_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ehr_records_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ehr_records_provider_id_fkey"
             columns: ["provider_id"]
             isOneToOne: false
             referencedRelation: "providers"
@@ -220,6 +293,47 @@ export type Database = {
             columns: ["institution_id"]
             isOneToOne: false
             referencedRelation: "institutions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      provider_availability: {
+        Row: {
+          active: boolean
+          created_at: string
+          day_of_week: number
+          end_time: string
+          id: string
+          provider_id: string
+          slot_minutes: number
+          start_time: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          day_of_week: number
+          end_time: string
+          id?: string
+          provider_id: string
+          slot_minutes?: number
+          start_time: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          day_of_week?: number
+          end_time?: string
+          id?: string
+          provider_id?: string
+          slot_minutes?: number
+          start_time?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provider_availability_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "providers"
             referencedColumns: ["id"]
           },
         ]
