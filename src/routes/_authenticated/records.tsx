@@ -1,0 +1,122 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { FileText, Plus, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/_authenticated/records")({
+  head: () => ({ meta: [{ title: "My Health Records — Polycare" }, { name: "robots", content: "noindex" }] }),
+  component: RecordsPage,
+});
+
+const KINDS = ["note", "diagnosis", "vitals", "allergy", "medication", "attachment"] as const;
+type Kind = (typeof KINDS)[number];
+type EHR = { id: string; kind: Kind; title: string; content: any; created_at: string; provider_id: string | null };
+
+function RecordsPage() {
+  const { user } = useAuth();
+  const [patientId, setPatientId] = useState<string | null>(null);
+  const [records, setRecords] = useState<EHR[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [draft, setDraft] = useState<{ kind: Kind; title: string; body: string }>({ kind: "note", title: "", body: "" });
+
+  async function ensurePatient(uid: string) {
+    const { data } = await supabase.from("patients").select("id").eq("user_id", uid).maybeSingle();
+    if (data) return data.id as string;
+    const email = user?.email ?? "";
+    const { data: created, error } = await supabase.from("patients").insert({
+      user_id: uid, email, full_name: user?.user_metadata?.full_name ?? email.split("@")[0],
+    }).select("id").single();
+    if (error) { toast.error(error.message); return null; }
+    return created.id as string;
+  }
+
+  async function load() {
+    if (!user) return;
+    const pid = await ensurePatient(user.id);
+    if (!pid) { setLoading(false); return; }
+    setPatientId(pid);
+    const { data } = await supabase.from("ehr_records").select("*").eq("patient_id", pid).order("created_at", { ascending: false });
+    setRecords((data as EHR[]) ?? []);
+    setLoading(false);
+  }
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [user?.id]);
+
+  async function addRecord() {
+    if (!patientId || !draft.title) return;
+    const { error } = await supabase.from("ehr_records").insert({
+      patient_id: patientId, kind: draft.kind, title: draft.title,
+      content: { body: draft.body }, created_by: user!.id,
+    });
+    if (error) return toast.error(error.message);
+    toast.success("Record added");
+    setDraft({ kind: "note", title: "", body: "" });
+    load();
+  }
+
+  if (loading) return <div className="p-6 text-muted-foreground">Loading…</div>;
+
+  return (
+    <div className="mx-auto max-w-4xl p-6 space-y-6">
+      <div className="flex items-center gap-2">
+        <FileText className="h-5 w-5 text-primary" />
+        <h1 className="text-2xl font-semibold text-primary">My health records</h1>
+        <Badge variant="outline" className="ml-2"><ShieldCheck className="h-3 w-3 mr-1" /> NDPA-protected</Badge>
+      </div>
+      <p className="text-xs text-muted-foreground">Only you and providers you have booked can view these entries. Platform admins cannot.</p>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">Add an entry</CardTitle></CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-4 items-start">
+          <div>
+            <Label>Type</Label>
+            <Select value={draft.kind} onValueChange={(v) => setDraft({ ...draft, kind: v as Kind })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>{KINDS.map((k) => <SelectItem key={k} value={k}>{k}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div className="sm:col-span-3">
+            <Label>Title</Label>
+            <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="e.g. Penicillin allergy" />
+          </div>
+          <div className="sm:col-span-4">
+            <Label>Details</Label>
+            <Textarea value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} rows={3} />
+          </div>
+          <div className="sm:col-span-4 flex justify-end">
+            <Button onClick={addRecord} disabled={!draft.title}><Plus className="h-4 w-4" /> Add record</Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="space-y-2">
+        {records.length === 0 ? (
+          <Card><CardContent className="p-6 text-sm text-muted-foreground">No records yet.</CardContent></Card>
+        ) : records.map((r) => (
+          <Card key={r.id}>
+            <CardHeader className="pb-2 flex flex-row justify-between items-start">
+              <div>
+                <CardTitle className="text-sm">{r.title}</CardTitle>
+                <div className="text-[11px] text-muted-foreground mt-0.5">
+                  {new Date(r.created_at).toLocaleString()} · {r.provider_id ? "Provider entry" : "Self-reported"}
+                </div>
+              </div>
+              <Badge variant="secondary">{r.kind}</Badge>
+            </CardHeader>
+            {r.content?.body && (
+              <CardContent className="text-sm whitespace-pre-wrap">{r.content.body}</CardContent>
+            )}
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}

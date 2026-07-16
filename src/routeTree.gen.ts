@@ -20,7 +20,11 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConsultBookingIdRouteImport } from './routes/consult.$bookingId'
+import { Route as AuthenticatedRecordsRouteImport } from './routes/_authenticated/records'
+import { Route as AuthenticatedPatientsRouteImport } from './routes/_authenticated/patients'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedAvailabilityRouteImport } from './routes/_authenticated/availability'
+import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authenticated/appointments'
 
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
@@ -77,11 +81,33 @@ const ConsultBookingIdRoute = ConsultBookingIdRouteImport.update({
   path: '/consult/$bookingId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedRecordsRoute = AuthenticatedRecordsRouteImport.update({
+  id: '/records',
+  path: '/records',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPatientsRoute = AuthenticatedPatientsRouteImport.update({
+  id: '/patients',
+  path: '/patients',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAvailabilityRoute =
+  AuthenticatedAvailabilityRouteImport.update({
+    id: '/availability',
+    path: '/availability',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAppointmentsRoute =
+  AuthenticatedAppointmentsRouteImport.update({
+    id: '/appointments',
+    path: '/appointments',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -93,7 +119,11 @@ export interface FileRoutesByFullPath {
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
   '/terms': typeof TermsRoute
+  '/appointments': typeof AuthenticatedAppointmentsRoute
+  '/availability': typeof AuthenticatedAvailabilityRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/patients': typeof AuthenticatedPatientsRoute
+  '/records': typeof AuthenticatedRecordsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
 }
 export interface FileRoutesByTo {
@@ -106,7 +136,11 @@ export interface FileRoutesByTo {
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
   '/terms': typeof TermsRoute
+  '/appointments': typeof AuthenticatedAppointmentsRoute
+  '/availability': typeof AuthenticatedAvailabilityRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/patients': typeof AuthenticatedPatientsRoute
+  '/records': typeof AuthenticatedRecordsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
 }
 export interface FileRoutesById {
@@ -121,7 +155,11 @@ export interface FileRoutesById {
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
   '/terms': typeof TermsRoute
+  '/_authenticated/appointments': typeof AuthenticatedAppointmentsRoute
+  '/_authenticated/availability': typeof AuthenticatedAvailabilityRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/patients': typeof AuthenticatedPatientsRoute
+  '/_authenticated/records': typeof AuthenticatedRecordsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
 }
 export interface FileRouteTypes {
@@ -136,7 +174,11 @@ export interface FileRouteTypes {
     | '/privacy-and-terms-and-compliance'
     | '/profile'
     | '/terms'
+    | '/appointments'
+    | '/availability'
     | '/dashboard'
+    | '/patients'
+    | '/records'
     | '/consult/$bookingId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -149,7 +191,11 @@ export interface FileRouteTypes {
     | '/privacy-and-terms-and-compliance'
     | '/profile'
     | '/terms'
+    | '/appointments'
+    | '/availability'
     | '/dashboard'
+    | '/patients'
+    | '/records'
     | '/consult/$bookingId'
   id:
     | '__root__'
@@ -163,7 +209,11 @@ export interface FileRouteTypes {
     | '/privacy-and-terms-and-compliance'
     | '/profile'
     | '/terms'
+    | '/_authenticated/appointments'
+    | '/_authenticated/availability'
     | '/_authenticated/dashboard'
+    | '/_authenticated/patients'
+    | '/_authenticated/records'
     | '/consult/$bookingId'
   fileRoutesById: FileRoutesById
 }
@@ -260,6 +310,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsultBookingIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/records': {
+      id: '/_authenticated/records'
+      path: '/records'
+      fullPath: '/records'
+      preLoaderRoute: typeof AuthenticatedRecordsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/patients': {
+      id: '/_authenticated/patients'
+      path: '/patients'
+      fullPath: '/patients'
+      preLoaderRoute: typeof AuthenticatedPatientsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/dashboard': {
       id: '/_authenticated/dashboard'
       path: '/dashboard'
@@ -267,15 +331,37 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/availability': {
+      id: '/_authenticated/availability'
+      path: '/availability'
+      fullPath: '/availability'
+      preLoaderRoute: typeof AuthenticatedAvailabilityRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/appointments': {
+      id: '/_authenticated/appointments'
+      path: '/appointments'
+      fullPath: '/appointments'
+      preLoaderRoute: typeof AuthenticatedAppointmentsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAppointmentsRoute: typeof AuthenticatedAppointmentsRoute
+  AuthenticatedAvailabilityRoute: typeof AuthenticatedAvailabilityRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedPatientsRoute: typeof AuthenticatedPatientsRoute
+  AuthenticatedRecordsRoute: typeof AuthenticatedRecordsRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAppointmentsRoute: AuthenticatedAppointmentsRoute,
+  AuthenticatedAvailabilityRoute: AuthenticatedAvailabilityRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedPatientsRoute: AuthenticatedPatientsRoute,
+  AuthenticatedRecordsRoute: AuthenticatedRecordsRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -297,13 +383,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

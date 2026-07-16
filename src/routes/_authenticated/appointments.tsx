@@ -1,0 +1,89 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { CalendarDays, Stethoscope, User } from "lucide-react";
+
+export const Route = createFileRoute("/_authenticated/appointments")({
+  head: () => ({ meta: [{ title: "Appointments — Polycare" }, { name: "robots", content: "noindex" }] }),
+  component: Appointments,
+});
+
+type Row = {
+  id: string;
+  scheduled_at: string | null;
+  duration_minutes: number;
+  status: string;
+  reason: string | null;
+  payment_status: string;
+  patient: { full_name: string | null; email: string | null } | null;
+  provider: { full_name: string | null; provider_type: string | null } | null;
+};
+
+function Appointments() {
+  const { user, primaryRole } = useAuth();
+  const [rows, setRows] = useState<Row[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      if (!user) return;
+      const { data } = await supabase
+        .from("bookings")
+        .select("id, scheduled_at, duration_minutes, status, reason, payment_status, patient:patient_id(full_name,email), provider:provider_id(full_name,provider_type)")
+        .order("scheduled_at", { ascending: true, nullsFirst: false });
+      setRows((data as unknown as Row[]) ?? []);
+      setLoading(false);
+    })();
+  }, [user?.id]);
+
+  const asProvider = primaryRole === "doctor" || primaryRole === "nurse" || primaryRole === "hospital_admin";
+
+  return (
+    <div className="mx-auto max-w-5xl p-6 space-y-6">
+      <div className="flex items-center gap-2">
+        <CalendarDays className="h-5 w-5 text-primary" />
+        <h1 className="text-2xl font-semibold text-primary">Appointments</h1>
+      </div>
+      {loading ? (
+        <div className="text-muted-foreground text-sm">Loading…</div>
+      ) : rows.length === 0 ? (
+        <Card><CardContent className="p-8 text-center text-muted-foreground">
+          No appointments yet.{" "}
+          {!asProvider && <Link to="/booking" className="text-accent underline">Book a consult</Link>}
+        </CardContent></Card>
+      ) : (
+        <div className="grid gap-3">
+          {rows.map((r) => (
+            <Card key={r.id}>
+              <CardHeader className="pb-2 flex flex-row items-start justify-between">
+                <div>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    {asProvider ? <User className="h-4 w-4" /> : <Stethoscope className="h-4 w-4" />}
+                    {asProvider ? (r.patient?.full_name ?? r.patient?.email ?? "Patient") : (r.provider?.full_name ?? "Provider")}
+                  </CardTitle>
+                  <div className="text-xs text-muted-foreground mt-1">
+                    {r.scheduled_at ? new Date(r.scheduled_at).toLocaleString() : "Unscheduled"} · {r.duration_minutes} min
+                  </div>
+                  {r.reason && <div className="text-xs mt-1">Reason: {r.reason}</div>}
+                </div>
+                <div className="flex gap-1.5 flex-wrap justify-end">
+                  <Badge variant={r.status === "completed" ? "secondary" : "default"}>{r.status}</Badge>
+                  <Badge variant={r.payment_status === "successful" ? "secondary" : "outline"}>{r.payment_status}</Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="pt-0 flex justify-end">
+                <Button size="sm" variant="outline" asChild>
+                  <Link to="/consult/$bookingId" params={{ bookingId: r.id }}>Open consult room</Link>
+                </Button>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -73,14 +73,14 @@ function getCardsForRole(role: AppRole | null) {
     case "doctor":
     case "nurse":
       return [
-        { title: "Today's consults", desc: "Your upcoming sessions.", to: "/dashboard", cta: "View schedule", icon: CalendarDays },
-        { title: "My patients", desc: "Patients you've cared for.", to: "/dashboard", cta: "Open list", icon: Users },
-        { title: "Enter consult room", desc: "Secure video / notes / e-Rx.", to: "/dashboard", cta: "Room lobby", icon: Stethoscope },
+        { title: "My schedule", desc: "Upcoming appointments.", to: "/appointments", cta: "View schedule", icon: CalendarDays },
+        { title: "Availability", desc: "Publish your weekly slots.", to: "/availability", cta: "Manage slots", icon: CalendarDays },
+        { title: "My patients", desc: "Patients you've cared for.", to: "/patients", cta: "Open list", icon: Users },
       ];
     case "hospital_admin":
       return [
-        { title: "Staff", desc: "Doctors & nurses under your license.", to: "/dashboard", cta: "Manage", icon: Users },
-        { title: "Consultations", desc: "Activity across your practice.", to: "/dashboard", cta: "Open", icon: Stethoscope },
+        { title: "Appointments", desc: "Activity across your practice.", to: "/appointments", cta: "Open", icon: Stethoscope },
+        { title: "Patients", desc: "Everyone under your license.", to: "/patients", cta: "Open list", icon: Users },
         { title: "Credentials", desc: "MDCN folios and renewals.", to: "/dashboard", cta: "Review", icon: ShieldCheck },
       ];
     case "pharmacy_admin":
@@ -101,7 +101,8 @@ function getCardsForRole(role: AppRole | null) {
     default:
       return [
         { title: "Book a consult", desc: "Speak to a verified provider.", to: "/booking", cta: "Book now", icon: CalendarDays },
-        { title: "My records", desc: "NDPA-secured medical file.", to: "/profile", cta: "Open records", icon: FileText },
+        { title: "My appointments", desc: "Upcoming and past sessions.", to: "/appointments", cta: "View", icon: CalendarDays },
+        { title: "My records", desc: "NDPA-secured medical file.", to: "/records", cta: "Open records", icon: FileText },
         { title: "Compliance", desc: "Your data rights on Polycare.", to: "/privacy-and-terms-and-compliance", cta: "Learn more", icon: ShieldCheck },
       ];
   }

@@ -1,0 +1,141 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Trash2, Plus, CalendarDays } from "lucide-react";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/_authenticated/availability")({
+  head: () => ({ meta: [{ title: "My Availability — Polycare" }, { name: "robots", content: "noindex" }] }),
+  component: AvailabilityPage,
+});
+
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+type Slot = {
+  id: string;
+  provider_id: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  slot_minutes: number;
+  active: boolean;
+};
+
+function AvailabilityPage() {
+  const { user } = useAuth();
+  const [providerId, setProviderId] = useState<string | null>(null);
+  const [slots, setSlots] = useState<Slot[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [draft, setDraft] = useState({ day_of_week: 1, start_time: "09:00", end_time: "17:00", slot_minutes: 30 });
+
+  async function load() {
+    if (!user) return;
+    const { data: prov } = await supabase.from("providers").select("id").eq("user_id", user.id).maybeSingle();
+    if (!prov) { setLoading(false); return; }
+    setProviderId(prov.id);
+    const { data } = await supabase.from("provider_availability").select("*").eq("provider_id", prov.id).order("day_of_week");
+    setSlots((data as Slot[]) ?? []);
+    setLoading(false);
+  }
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [user?.id]);
+
+  async function addSlot() {
+    if (!providerId) return;
+    if (draft.end_time <= draft.start_time) { toast.error("End must be after start"); return; }
+    const { error } = await supabase.from("provider_availability").insert({ provider_id: providerId, ...draft });
+    if (error) return toast.error(error.message);
+    toast.success("Slot added");
+    load();
+  }
+  async function removeSlot(id: string) {
+    const { error } = await supabase.from("provider_availability").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    load();
+  }
+  async function toggleActive(s: Slot) {
+    await supabase.from("provider_availability").update({ active: !s.active }).eq("id", s.id);
+    load();
+  }
+
+  if (loading) return <div className="p-6 text-muted-foreground">Loading…</div>;
+  if (!providerId) return (
+    <div className="mx-auto max-w-2xl p-8">
+      <Card>
+        <CardHeader><CardTitle>No provider profile</CardTitle></CardHeader>
+        <CardContent className="text-sm text-muted-foreground">
+          Only vetted providers can publish availability. Complete provider onboarding first.
+        </CardContent>
+      </Card>
+    </div>
+  );
+
+  return (
+    <div className="mx-auto max-w-4xl p-6 space-y-6">
+      <div className="flex items-center gap-2">
+        <CalendarDays className="h-5 w-5 text-primary" />
+        <h1 className="text-2xl font-semibold text-primary">My weekly availability</h1>
+      </div>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">Add a recurring block</CardTitle></CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-5 items-end">
+          <div>
+            <Label>Day</Label>
+            <Select value={String(draft.day_of_week)} onValueChange={(v) => setDraft({ ...draft, day_of_week: Number(v) })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {DAYS.map((d, i) => <SelectItem key={i} value={String(i)}>{d}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Start</Label>
+            <Input type="time" value={draft.start_time} onChange={(e) => setDraft({ ...draft, start_time: e.target.value })} />
+          </div>
+          <div>
+            <Label>End</Label>
+            <Input type="time" value={draft.end_time} onChange={(e) => setDraft({ ...draft, end_time: e.target.value })} />
+          </div>
+          <div>
+            <Label>Slot (min)</Label>
+            <Input type="number" min={10} step={5} value={draft.slot_minutes}
+                   onChange={(e) => setDraft({ ...draft, slot_minutes: Number(e.target.value) })} />
+          </div>
+          <Button onClick={addSlot}><Plus className="h-4 w-4" /> Add</Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">Current schedule</CardTitle></CardHeader>
+        <CardContent>
+          {slots.length === 0 ? (
+            <div className="text-sm text-muted-foreground">No slots yet. Patients cannot book until you add availability.</div>
+          ) : (
+            <div className="divide-y divide-border">
+              {slots.map((s) => (
+                <div key={s.id} className="py-3 flex items-center gap-4">
+                  <div className="w-14 font-semibold text-primary">{DAYS[s.day_of_week]}</div>
+                  <div className="flex-1 text-sm">{s.start_time.slice(0,5)} – {s.end_time.slice(0,5)} · {s.slot_minutes}-min slots</div>
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="text-muted-foreground">{s.active ? "Active" : "Paused"}</span>
+                    <Switch checked={s.active} onCheckedChange={() => toggleActive(s)} />
+                  </div>
+                  <Button size="icon" variant="ghost" onClick={() => removeSlot(s.id)}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

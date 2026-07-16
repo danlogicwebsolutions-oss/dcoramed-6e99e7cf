@@ -24,9 +24,11 @@ const ALL_ITEMS: { label: string; items: Item[] }[] = [
     label: "Care",
     items: [
       { title: "Book a consult", to: "/booking", icon: CalendarDays, roles: ["patient"] },
-      { title: "My records", to: "/profile", icon: FileText, roles: ["patient"] },
-      { title: "My schedule", to: "/dashboard", icon: CalendarDays, roles: ["doctor", "nurse"] },
-      { title: "My patients", to: "/dashboard", icon: Users, roles: ["doctor", "nurse"] },
+      { title: "My appointments", to: "/appointments", icon: CalendarDays, roles: ["patient"] },
+      { title: "My records", to: "/records", icon: FileText, roles: ["patient"] },
+      { title: "My schedule", to: "/appointments", icon: CalendarDays, roles: ["doctor", "nurse", "hospital_admin"] },
+      { title: "Availability", to: "/availability", icon: CalendarDays, roles: ["doctor", "nurse"] },
+      { title: "My patients", to: "/patients", icon: Users, roles: ["doctor", "nurse", "hospital_admin"] },
     ],
   },
   {

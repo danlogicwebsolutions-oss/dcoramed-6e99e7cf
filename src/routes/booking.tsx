@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { CreditCard, Lock, ShieldCheck } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
+import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/booking")({
   head: () => ({
@@ -33,6 +34,22 @@ function Booking() {
   const [selectedProvider, setSelectedProvider] = useState<string>("");
   const [patient, setPatient] = useState({ full_name: "", email: "", phone: "" });
   const [consentOpen, setConsentOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [date, setDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [availability, setAvailability] = useState<any[]>([]);
+  const [taken, setTaken] = useState<Set<string>>(new Set());
+  const [slot, setSlot] = useState<string>("");
+  const { user, profile } = useAuth();
+
+  useEffect(() => {
+    if (user) {
+      setPatient((p) => ({
+        full_name: p.full_name || profile?.full_name || "",
+        email: p.email || user.email || "",
+        phone: p.phone || profile?.phone || "",
+      }));
+    }
+  }, [user?.id, profile?.full_name]);
 
   useEffect(() => {
     (async () => {
@@ -42,6 +59,24 @@ function Booking() {
       setProviders(provs ?? []);
     })();
   }, []);
+
+  useEffect(() => {
+    if (!selectedProvider) { setAvailability([]); setTaken(new Set()); return; }
+    (async () => {
+      const [{ data: av }, { data: bk }] = await Promise.all([
+        supabase.from("provider_availability").select("*").eq("provider_id", selectedProvider).eq("active", true),
+        supabase.from("bookings").select("scheduled_at,duration_minutes")
+          .eq("provider_id", selectedProvider)
+          .gte("scheduled_at", `${date}T00:00:00Z`)
+          .lte("scheduled_at", `${date}T23:59:59Z`),
+      ]);
+      setAvailability(av ?? []);
+      setTaken(new Set((bk ?? []).map((b: any) => b.scheduled_at)));
+      setSlot("");
+    })();
+  }, [selectedProvider, date]);
+
+  const slots = buildSlots(date, availability, taken);
 
   const commission = Math.round(fee * (commissionPct / 100));
   const payout = fee - commission;
@@ -84,6 +119,32 @@ function Booking() {
                 </SelectContent>
               </Select>
             </div>
+            <div>
+              <Label>Reason for consult</Label>
+              <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. persistent cough, follow-up" />
+            </div>
+            <div>
+              <Label>Date</Label>
+              <Input type="date" value={date} min={new Date().toISOString().slice(0,10)} onChange={(e) => setDate(e.target.value)} />
+            </div>
+            {selectedProvider && (
+              <div>
+                <Label>Available time slots</Label>
+                {slots.length === 0 ? (
+                  <div className="text-xs text-muted-foreground mt-1">No availability on this day. Try another date.</div>
+                ) : (
+                  <div className="grid grid-cols-4 gap-2 mt-1">
+                    {slots.map((s) => (
+                      <Button key={s.iso} type="button" size="sm" variant={slot === s.iso ? "default" : "outline"}
+                              disabled={s.taken} onClick={() => setSlot(s.iso)}
+                              className="h-8 text-xs">
+                        {s.label}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="bg-card rounded-2xl border border-border shadow-soft p-6">
@@ -112,17 +173,38 @@ function Booking() {
         </div>
 
         <div className="flex justify-end">
-          <Button size="lg" onClick={() => setConsentOpen(true)} disabled={!patient.full_name || !patient.email || !selectedProvider} className="shadow-clinical">
+          <Button size="lg" onClick={() => setConsentOpen(true)}
+                  disabled={!patient.full_name || !patient.email || !selectedProvider || !slot}
+                  className="shadow-clinical">
             <CreditCard className="h-5 w-5" /> Proceed to Checkout
           </Button>
         </div>
 
         <ConsentModal open={consentOpen} onOpenChange={setConsentOpen} fee={fee} commission={commission} payout={payout}
-                      patient={patient} providerId={selectedProvider} />
+                      patient={patient} providerId={selectedProvider}
+                      scheduledAt={slot} reason={reason} userId={user?.id ?? null} />
       </main>
       <SiteFooter />
     </div>
   );
+}
+
+function buildSlots(dateStr: string, availability: any[], taken: Set<string>) {
+  const d = new Date(dateStr + "T00:00:00");
+  const dow = d.getDay();
+  const blocks = availability.filter((a) => a.day_of_week === dow);
+  const out: { iso: string; label: string; taken: boolean }[] = [];
+  for (const b of blocks) {
+    const [sh, sm] = b.start_time.split(":").map(Number);
+    const [eh, em] = b.end_time.split(":").map(Number);
+    const start = new Date(d); start.setHours(sh, sm, 0, 0);
+    const end = new Date(d); end.setHours(eh, em, 0, 0);
+    for (let t = new Date(start); t < end; t = new Date(t.getTime() + b.slot_minutes * 60000)) {
+      const iso = t.toISOString();
+      out.push({ iso, label: t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), taken: taken.has(iso) || t < new Date() });
+    }
+  }
+  return out;
 }
 
 function SplitRow({ label, amount, tone }: { label: string; amount: number; tone: "muted" | "accent" }) {
@@ -134,11 +216,14 @@ function SplitRow({ label, amount, tone }: { label: string; amount: number; tone
   );
 }
 
-function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, providerId }: {
+function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, providerId, scheduledAt, reason, userId }: {
   open: boolean; onOpenChange: (o: boolean) => void;
   fee: number; commission: number; payout: number;
   patient: { full_name: string; email: string; phone: string };
   providerId: string;
+  scheduledAt: string;
+  reason: string;
+  userId: string | null;
 }) {
   const [scrolledToEnd, setScrolledToEnd] = useState(false);
   const [agreed, setAgreed] = useState(false);
@@ -158,11 +243,14 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
     if (!agreed) return;
     setSubmitting(true);
     // Insert patient (or reuse by email)
-    const { data: existing } = await supabase.from("patients").select("id").eq("email", patient.email).maybeSingle();
+    let query = supabase.from("patients").select("id");
+    query = userId ? query.eq("user_id", userId) : query.eq("email", patient.email);
+    const { data: existing } = await query.maybeSingle();
     let patientId = existing?.id;
     if (!patientId) {
       const { data: created, error } = await supabase.from("patients").insert({
         full_name: patient.full_name, email: patient.email, phone: patient.phone,
+        user_id: userId,
       }).select("id").single();
       if (error || !created) { toast.error(error?.message ?? "Could not create patient"); setSubmitting(false); return; }
       patientId = created.id;
@@ -176,6 +264,9 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
       payment_status: "successful", // simulated Paystack success
       paystack_reference: paystackRef,
       consent_agreed: true,
+      scheduled_at: scheduledAt || null,
+      reason: reason || null,
+      status: "scheduled",
     }).select("id").single();
     setSubmitting(false);
     if (bErr || !booking) { toast.error(bErr?.message ?? "Booking failed"); return; }
