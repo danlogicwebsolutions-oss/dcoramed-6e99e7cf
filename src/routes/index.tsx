@@ -3,7 +3,7 @@ import { Shield, Lock, Stethoscope, CheckCircle2, HeartPulse, Users, Building2, 
 import { EmergencyBanner } from "@/components/emergency-banner";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
-import logo from "@/assets/d-coramed-logo.png";
+import logo from "@/assets/polycare-logo.png";
 
 export const Route = createFileRoute("/")({
   head: () => ({
