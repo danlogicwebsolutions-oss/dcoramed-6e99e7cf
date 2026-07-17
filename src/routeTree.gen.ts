@@ -21,10 +21,16 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConsultBookingIdRouteImport } from './routes/consult.$bookingId'
 import { Route as AuthenticatedRecordsRouteImport } from './routes/_authenticated/records'
+import { Route as AuthenticatedPrescriptionsRouteImport } from './routes/_authenticated/prescriptions'
+import { Route as AuthenticatedPharmacyRouteImport } from './routes/_authenticated/pharmacy'
+import { Route as AuthenticatedPaymentsRouteImport } from './routes/_authenticated/payments'
 import { Route as AuthenticatedPatientsRouteImport } from './routes/_authenticated/patients'
+import { Route as AuthenticatedLabOrdersRouteImport } from './routes/_authenticated/lab-orders'
+import { Route as AuthenticatedHmoClaimsRouteImport } from './routes/_authenticated/hmo-claims'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedAvailabilityRouteImport } from './routes/_authenticated/availability'
 import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authenticated/appointments'
+import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
 
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
@@ -86,9 +92,35 @@ const AuthenticatedRecordsRoute = AuthenticatedRecordsRouteImport.update({
   path: '/records',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedPrescriptionsRoute =
+  AuthenticatedPrescriptionsRouteImport.update({
+    id: '/prescriptions',
+    path: '/prescriptions',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPharmacyRoute = AuthenticatedPharmacyRouteImport.update({
+  id: '/pharmacy',
+  path: '/pharmacy',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPaymentsRoute = AuthenticatedPaymentsRouteImport.update({
+  id: '/payments',
+  path: '/payments',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedPatientsRoute = AuthenticatedPatientsRouteImport.update({
   id: '/patients',
   path: '/patients',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedLabOrdersRoute = AuthenticatedLabOrdersRouteImport.update({
+  id: '/lab-orders',
+  path: '/lab-orders',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedHmoClaimsRoute = AuthenticatedHmoClaimsRouteImport.update({
+  id: '/hmo-claims',
+  path: '/hmo-claims',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
@@ -108,6 +140,12 @@ const AuthenticatedAppointmentsRoute =
     path: '/appointments',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicPaystackWebhookRoute =
+  ApiPublicPaystackWebhookRouteImport.update({
+    id: '/api/public/paystack-webhook',
+    path: '/api/public/paystack-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -122,9 +160,15 @@ export interface FileRoutesByFullPath {
   '/appointments': typeof AuthenticatedAppointmentsRoute
   '/availability': typeof AuthenticatedAvailabilityRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/hmo-claims': typeof AuthenticatedHmoClaimsRoute
+  '/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/patients': typeof AuthenticatedPatientsRoute
+  '/payments': typeof AuthenticatedPaymentsRoute
+  '/pharmacy': typeof AuthenticatedPharmacyRoute
+  '/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/records': typeof AuthenticatedRecordsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
+  '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -139,9 +183,15 @@ export interface FileRoutesByTo {
   '/appointments': typeof AuthenticatedAppointmentsRoute
   '/availability': typeof AuthenticatedAvailabilityRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/hmo-claims': typeof AuthenticatedHmoClaimsRoute
+  '/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/patients': typeof AuthenticatedPatientsRoute
+  '/payments': typeof AuthenticatedPaymentsRoute
+  '/pharmacy': typeof AuthenticatedPharmacyRoute
+  '/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/records': typeof AuthenticatedRecordsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
+  '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -158,9 +208,15 @@ export interface FileRoutesById {
   '/_authenticated/appointments': typeof AuthenticatedAppointmentsRoute
   '/_authenticated/availability': typeof AuthenticatedAvailabilityRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/hmo-claims': typeof AuthenticatedHmoClaimsRoute
+  '/_authenticated/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/_authenticated/patients': typeof AuthenticatedPatientsRoute
+  '/_authenticated/payments': typeof AuthenticatedPaymentsRoute
+  '/_authenticated/pharmacy': typeof AuthenticatedPharmacyRoute
+  '/_authenticated/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/_authenticated/records': typeof AuthenticatedRecordsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
+  '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -177,9 +233,15 @@ export interface FileRouteTypes {
     | '/appointments'
     | '/availability'
     | '/dashboard'
+    | '/hmo-claims'
+    | '/lab-orders'
     | '/patients'
+    | '/payments'
+    | '/pharmacy'
+    | '/prescriptions'
     | '/records'
     | '/consult/$bookingId'
+    | '/api/public/paystack-webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -194,9 +256,15 @@ export interface FileRouteTypes {
     | '/appointments'
     | '/availability'
     | '/dashboard'
+    | '/hmo-claims'
+    | '/lab-orders'
     | '/patients'
+    | '/payments'
+    | '/pharmacy'
+    | '/prescriptions'
     | '/records'
     | '/consult/$bookingId'
+    | '/api/public/paystack-webhook'
   id:
     | '__root__'
     | '/'
@@ -212,9 +280,15 @@ export interface FileRouteTypes {
     | '/_authenticated/appointments'
     | '/_authenticated/availability'
     | '/_authenticated/dashboard'
+    | '/_authenticated/hmo-claims'
+    | '/_authenticated/lab-orders'
     | '/_authenticated/patients'
+    | '/_authenticated/payments'
+    | '/_authenticated/pharmacy'
+    | '/_authenticated/prescriptions'
     | '/_authenticated/records'
     | '/consult/$bookingId'
+    | '/api/public/paystack-webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -229,6 +303,7 @@ export interface RootRouteChildren {
   ProfileRoute: typeof ProfileRoute
   TermsRoute: typeof TermsRoute
   ConsultBookingIdRoute: typeof ConsultBookingIdRoute
+  ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -317,11 +392,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRecordsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/prescriptions': {
+      id: '/_authenticated/prescriptions'
+      path: '/prescriptions'
+      fullPath: '/prescriptions'
+      preLoaderRoute: typeof AuthenticatedPrescriptionsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/pharmacy': {
+      id: '/_authenticated/pharmacy'
+      path: '/pharmacy'
+      fullPath: '/pharmacy'
+      preLoaderRoute: typeof AuthenticatedPharmacyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/payments': {
+      id: '/_authenticated/payments'
+      path: '/payments'
+      fullPath: '/payments'
+      preLoaderRoute: typeof AuthenticatedPaymentsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/patients': {
       id: '/_authenticated/patients'
       path: '/patients'
       fullPath: '/patients'
       preLoaderRoute: typeof AuthenticatedPatientsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/lab-orders': {
+      id: '/_authenticated/lab-orders'
+      path: '/lab-orders'
+      fullPath: '/lab-orders'
+      preLoaderRoute: typeof AuthenticatedLabOrdersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hmo-claims': {
+      id: '/_authenticated/hmo-claims'
+      path: '/hmo-claims'
+      fullPath: '/hmo-claims'
+      preLoaderRoute: typeof AuthenticatedHmoClaimsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/dashboard': {
@@ -345,6 +455,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppointmentsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/paystack-webhook': {
+      id: '/api/public/paystack-webhook'
+      path: '/api/public/paystack-webhook'
+      fullPath: '/api/public/paystack-webhook'
+      preLoaderRoute: typeof ApiPublicPaystackWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -352,7 +469,12 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAppointmentsRoute: typeof AuthenticatedAppointmentsRoute
   AuthenticatedAvailabilityRoute: typeof AuthenticatedAvailabilityRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedHmoClaimsRoute: typeof AuthenticatedHmoClaimsRoute
+  AuthenticatedLabOrdersRoute: typeof AuthenticatedLabOrdersRoute
   AuthenticatedPatientsRoute: typeof AuthenticatedPatientsRoute
+  AuthenticatedPaymentsRoute: typeof AuthenticatedPaymentsRoute
+  AuthenticatedPharmacyRoute: typeof AuthenticatedPharmacyRoute
+  AuthenticatedPrescriptionsRoute: typeof AuthenticatedPrescriptionsRoute
   AuthenticatedRecordsRoute: typeof AuthenticatedRecordsRoute
 }
 
@@ -360,7 +482,12 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAppointmentsRoute: AuthenticatedAppointmentsRoute,
   AuthenticatedAvailabilityRoute: AuthenticatedAvailabilityRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedHmoClaimsRoute: AuthenticatedHmoClaimsRoute,
+  AuthenticatedLabOrdersRoute: AuthenticatedLabOrdersRoute,
   AuthenticatedPatientsRoute: AuthenticatedPatientsRoute,
+  AuthenticatedPaymentsRoute: AuthenticatedPaymentsRoute,
+  AuthenticatedPharmacyRoute: AuthenticatedPharmacyRoute,
+  AuthenticatedPrescriptionsRoute: AuthenticatedPrescriptionsRoute,
   AuthenticatedRecordsRoute: AuthenticatedRecordsRoute,
 }
 
@@ -379,6 +506,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   TermsRoute: TermsRoute,
   ConsultBookingIdRoute: ConsultBookingIdRoute,
+  ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

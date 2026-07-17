@@ -9,6 +9,11 @@ import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Video, MicOff, Mic, Phone, PenLine, Printer, ShieldAlert, Signal, Lock } from "lucide-react";
+import { ConsultChat } from "@/components/consult-chat";
+import { useAuth } from "@/hooks/use-auth";
+import { useServerFn } from "@tanstack/react-start";
+import { verifyPaystackTransaction } from "@/lib/paystack.functions";
+import { useSearch } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/consult/$bookingId")({
   head: () => ({
@@ -17,6 +22,7 @@ export const Route = createFileRoute("/consult/$bookingId")({
       { name: "description", content: "Encrypted peer-to-peer video consultation room with e-prescription pad, controlled-drug interceptor, and cryptographically signed prescription output." },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>) => ({ reference: typeof s.reference === "string" ? s.reference : undefined, trxref: typeof s.trxref === "string" ? s.trxref : undefined }),
   component: Consult,
 });
 
@@ -24,6 +30,9 @@ const CONTROLLED = ["tramadol", "codeine", "diazepam", "fentanyl", "morphine", "
 
 function Consult() {
   const { bookingId } = Route.useParams();
+  const search = Route.useSearch();
+  const { user } = useAuth();
+  const verify = useServerFn(verifyPaystackTransaction);
   const [booking, setBooking] = useState<any>(null);
   const [provider, setProvider] = useState<any>(null);
   const [patient, setPatient] = useState<any>(null);
@@ -35,6 +44,16 @@ function Consult() {
   const [medInput, setMedInput] = useState("");
   const [meds, setMeds] = useState<string[]>([]);
   const [signed, setSigned] = useState(false);
+  const [labTests, setLabTests] = useState("");
+
+  useEffect(() => {
+    const ref = search.reference || search.trxref;
+    if (!ref) return;
+    verify({ data: { reference: ref } }).then((r) => {
+      if (r.paid) toast.success("Payment confirmed");
+      else toast.warning(`Payment status: ${r.status}`);
+    }).catch(() => {});
+  }, [search.reference, search.trxref]);
 
   useEffect(() => {
     (async () => {
@@ -77,6 +96,45 @@ function Consult() {
     setMedInput("");
   }
 
+  async function persistPrescriptions() {
+    if (!user || !booking) return;
+    const rows = meds.map((m) => {
+      const parts = m.split(/[—-]/);
+      return {
+        booking_id: bookingId,
+        patient_id: booking.patient_id,
+        provider_id: booking.provider_id,
+        patient_user_id: patient?.user_id ?? null,
+        provider_user_id: user.id,
+        medication: parts[0]?.trim() || m,
+        dosage: parts[1]?.trim() || "as directed",
+        frequency: parts[2]?.trim() || "as directed",
+        duration: parts[3]?.trim() || "as directed",
+        instructions: notes || null,
+        is_controlled: false,
+      };
+    });
+    if (rows.length) {
+      const { error } = await supabase.from("prescriptions").insert(rows);
+      if (error) { toast.error(error.message); return; }
+    }
+    setSigned(true);
+    toast.success("Prescription saved to patient record");
+  }
+
+  async function orderLabs() {
+    if (!user || !booking || !labTests.trim()) return;
+    const tests = labTests.split(",").map((s) => s.trim()).filter(Boolean);
+    const { error } = await supabase.from("lab_orders").insert({
+      booking_id: bookingId,
+      patient_user_id: patient?.user_id ?? null,
+      provider_user_id: user.id,
+      tests, clinical_notes: notes || null,
+    });
+    if (error) toast.error(error.message);
+    else { toast.success("Lab order sent"); setLabTests(""); }
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <EmergencyBanner />
@@ -109,6 +167,8 @@ function Consult() {
           </Button>
           <Button variant="destructive" size="lg"><Phone className="h-4 w-4" /> End Call</Button>
         </div>
+
+        <ConsultChat bookingId={bookingId} />
 
         {/* Prescription pad */}
         <div className="bg-card rounded-2xl border border-border shadow-soft p-6 space-y-4">
@@ -148,12 +208,20 @@ function Consult() {
           </div>
 
           <div className="flex gap-3">
-            <Button onClick={() => setSigned(true)} disabled={meds.length === 0} className="shadow-clinical">
+            <Button onClick={persistPrescriptions} disabled={meds.length === 0} className="shadow-clinical">
               <PenLine className="h-4 w-4" /> Sign & Issue Prescription
             </Button>
             {signed && (
               <Button variant="outline" onClick={() => window.print()}><Printer className="h-4 w-4" /> Print Authorized Output</Button>
             )}
+          </div>
+        </div>
+
+        <div className="bg-card rounded-2xl border border-border shadow-soft p-6 space-y-3">
+          <h2 className="font-semibold text-primary">Lab Order</h2>
+          <div className="flex gap-2">
+            <Input value={labTests} onChange={(e) => setLabTests(e.target.value)} placeholder="e.g. FBC, U&E, Malaria RDT (comma separated)" />
+            <Button onClick={orderLabs} disabled={!labTests.trim()}>Send to Lab</Button>
           </div>
         </div>
 

@@ -14,6 +14,8 @@ import { toast } from "sonner";
 import { CreditCard, Lock, ShieldCheck } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
+import { initPaystackTransaction } from "@/lib/paystack.functions";
+import { useServerFn } from "@tanstack/react-start";
 
 export const Route = createFileRoute("/booking")({
   head: () => ({
@@ -230,6 +232,7 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
   const [submitting, setSubmitting] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const initPaystack = useServerFn(initPaystackTransaction);
 
   useEffect(() => { if (!open) { setScrolledToEnd(false); setAgreed(false); } }, [open]);
 
@@ -255,24 +258,33 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
       if (error || !created) { toast.error(error?.message ?? "Could not create patient"); setSubmitting(false); return; }
       patientId = created.id;
     }
-    const paystackRef = `PLC-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
     const { data: booking, error: bErr } = await supabase.from("bookings").insert({
       patient_id: patientId, provider_id: providerId,
       session_fee_kobo: fee * 100,
       platform_commission_kobo: commission * 100,
       provider_share_kobo: payout * 100,
-      payment_status: "successful", // simulated Paystack success
-      paystack_reference: paystackRef,
+      payment_status: "pending",
       consent_agreed: true,
       scheduled_at: scheduledAt || null,
       reason: reason || null,
-      status: "scheduled",
+      status: "pending_payment",
     }).select("id").single();
-    setSubmitting(false);
-    if (bErr || !booking) { toast.error(bErr?.message ?? "Booking failed"); return; }
-    toast.success("Secure Paystack split transaction authorized.");
-    onOpenChange(false);
-    navigate({ to: "/consult/$bookingId", params: { bookingId: booking.id } });
+    if (bErr || !booking) { setSubmitting(false); toast.error(bErr?.message ?? "Booking failed"); return; }
+    if (!userId) { setSubmitting(false); toast.error("Please sign in to complete payment"); return; }
+    try {
+      const { authorizationUrl } = await initPaystack({
+        data: {
+          bookingId: booking.id,
+          email: patient.email,
+          amountNgn: fee,
+          callbackUrl: `${window.location.origin}/consult/${booking.id}`,
+        },
+      });
+      window.location.href = authorizationUrl;
+    } catch (e: any) {
+      setSubmitting(false);
+      toast.error(e?.message ?? "Paystack init failed");
+    }
   }
 
   return (
