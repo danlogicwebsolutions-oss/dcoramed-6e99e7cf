@@ -3,7 +3,7 @@ import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter, useSidebar,
 } from "@/components/ui/sidebar";
-import logo from "@/assets/d-coramed-logo.png";
+import logo from "@/assets/polycare-logo.png";
 import {
   LayoutDashboard, CalendarDays, Stethoscope, Users, ClipboardList, FlaskConical,
   Pill, ShieldCheck, Settings, LogOut, FileText, Building2,
