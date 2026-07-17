@@ -23,6 +23,7 @@ import { Route as ConsultBookingIdRouteImport } from './routes/consult.$bookingI
 import { Route as AuthenticatedRecordsRouteImport } from './routes/_authenticated/records'
 import { Route as AuthenticatedPaymentsRouteImport } from './routes/_authenticated/payments'
 import { Route as AuthenticatedPatientsRouteImport } from './routes/_authenticated/patients'
+import { Route as AuthenticatedHmoClaimsRouteImport } from './routes/_authenticated/hmo-claims'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedAvailabilityRouteImport } from './routes/_authenticated/availability'
 import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authenticated/appointments'
@@ -98,6 +99,11 @@ const AuthenticatedPatientsRoute = AuthenticatedPatientsRouteImport.update({
   path: '/patients',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedHmoClaimsRoute = AuthenticatedHmoClaimsRouteImport.update({
+  id: '/hmo-claims',
+  path: '/hmo-claims',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -135,6 +141,7 @@ export interface FileRoutesByFullPath {
   '/appointments': typeof AuthenticatedAppointmentsRoute
   '/availability': typeof AuthenticatedAvailabilityRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/hmo-claims': typeof AuthenticatedHmoClaimsRoute
   '/patients': typeof AuthenticatedPatientsRoute
   '/payments': typeof AuthenticatedPaymentsRoute
   '/records': typeof AuthenticatedRecordsRoute
@@ -154,6 +161,7 @@ export interface FileRoutesByTo {
   '/appointments': typeof AuthenticatedAppointmentsRoute
   '/availability': typeof AuthenticatedAvailabilityRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/hmo-claims': typeof AuthenticatedHmoClaimsRoute
   '/patients': typeof AuthenticatedPatientsRoute
   '/payments': typeof AuthenticatedPaymentsRoute
   '/records': typeof AuthenticatedRecordsRoute
@@ -175,6 +183,7 @@ export interface FileRoutesById {
   '/_authenticated/appointments': typeof AuthenticatedAppointmentsRoute
   '/_authenticated/availability': typeof AuthenticatedAvailabilityRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/hmo-claims': typeof AuthenticatedHmoClaimsRoute
   '/_authenticated/patients': typeof AuthenticatedPatientsRoute
   '/_authenticated/payments': typeof AuthenticatedPaymentsRoute
   '/_authenticated/records': typeof AuthenticatedRecordsRoute
@@ -196,6 +205,7 @@ export interface FileRouteTypes {
     | '/appointments'
     | '/availability'
     | '/dashboard'
+    | '/hmo-claims'
     | '/patients'
     | '/payments'
     | '/records'
@@ -215,6 +225,7 @@ export interface FileRouteTypes {
     | '/appointments'
     | '/availability'
     | '/dashboard'
+    | '/hmo-claims'
     | '/patients'
     | '/payments'
     | '/records'
@@ -235,6 +246,7 @@ export interface FileRouteTypes {
     | '/_authenticated/appointments'
     | '/_authenticated/availability'
     | '/_authenticated/dashboard'
+    | '/_authenticated/hmo-claims'
     | '/_authenticated/patients'
     | '/_authenticated/payments'
     | '/_authenticated/records'
@@ -357,6 +369,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPatientsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/hmo-claims': {
+      id: '/_authenticated/hmo-claims'
+      path: '/hmo-claims'
+      fullPath: '/hmo-claims'
+      preLoaderRoute: typeof AuthenticatedHmoClaimsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/dashboard': {
       id: '/_authenticated/dashboard'
       path: '/dashboard'
@@ -392,6 +411,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAppointmentsRoute: typeof AuthenticatedAppointmentsRoute
   AuthenticatedAvailabilityRoute: typeof AuthenticatedAvailabilityRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedHmoClaimsRoute: typeof AuthenticatedHmoClaimsRoute
   AuthenticatedPatientsRoute: typeof AuthenticatedPatientsRoute
   AuthenticatedPaymentsRoute: typeof AuthenticatedPaymentsRoute
   AuthenticatedRecordsRoute: typeof AuthenticatedRecordsRoute
@@ -401,6 +421,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAppointmentsRoute: AuthenticatedAppointmentsRoute,
   AuthenticatedAvailabilityRoute: AuthenticatedAvailabilityRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedHmoClaimsRoute: AuthenticatedHmoClaimsRoute,
   AuthenticatedPatientsRoute: AuthenticatedPatientsRoute,
   AuthenticatedPaymentsRoute: AuthenticatedPaymentsRoute,
   AuthenticatedRecordsRoute: AuthenticatedRecordsRoute,
