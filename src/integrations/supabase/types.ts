@@ -80,6 +80,41 @@ export type Database = {
           },
         ]
       }
+      consult_messages: {
+        Row: {
+          body: string
+          booking_id: string
+          created_at: string
+          id: string
+          sender_role: string
+          sender_user_id: string
+        }
+        Insert: {
+          body: string
+          booking_id: string
+          created_at?: string
+          id?: string
+          sender_role: string
+          sender_user_id: string
+        }
+        Update: {
+          body?: string
+          booking_id?: string
+          created_at?: string
+          id?: string
+          sender_role?: string
+          sender_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consult_messages_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       consultation_logs: {
         Row: {
           booking_id: string
@@ -196,6 +231,62 @@ export type Database = {
           },
         ]
       }
+      hmo_claims: {
+        Row: {
+          amount_ngn: number
+          booking_id: string | null
+          created_at: string
+          diagnosis_code: string | null
+          hmo_provider: string
+          hmo_reference: string | null
+          id: string
+          member_number: string
+          notes: string | null
+          patient_user_id: string | null
+          provider_user_id: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          amount_ngn: number
+          booking_id?: string | null
+          created_at?: string
+          diagnosis_code?: string | null
+          hmo_provider: string
+          hmo_reference?: string | null
+          id?: string
+          member_number: string
+          notes?: string | null
+          patient_user_id?: string | null
+          provider_user_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_ngn?: number
+          booking_id?: string | null
+          created_at?: string
+          diagnosis_code?: string | null
+          hmo_provider?: string
+          hmo_reference?: string | null
+          id?: string
+          member_number?: string
+          notes?: string | null
+          patient_user_id?: string | null
+          provider_user_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hmo_claims_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       institutions: {
         Row: {
           address: string | null
@@ -229,6 +320,56 @@ export type Database = {
         }
         Relationships: []
       }
+      lab_orders: {
+        Row: {
+          booking_id: string | null
+          clinical_notes: string | null
+          created_at: string
+          id: string
+          patient_user_id: string | null
+          provider_user_id: string | null
+          result_notes: string | null
+          result_url: string | null
+          status: string
+          tests: string[]
+          updated_at: string
+        }
+        Insert: {
+          booking_id?: string | null
+          clinical_notes?: string | null
+          created_at?: string
+          id?: string
+          patient_user_id?: string | null
+          provider_user_id?: string | null
+          result_notes?: string | null
+          result_url?: string | null
+          status?: string
+          tests: string[]
+          updated_at?: string
+        }
+        Update: {
+          booking_id?: string | null
+          clinical_notes?: string | null
+          created_at?: string
+          id?: string
+          patient_user_id?: string | null
+          provider_user_id?: string | null
+          result_notes?: string | null
+          result_url?: string | null
+          status?: string
+          tests?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lab_orders_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       patients: {
         Row: {
           avatar_url: string | null
@@ -258,6 +399,185 @@ export type Database = {
           user_id?: string | null
         }
         Relationships: []
+      }
+      payments: {
+        Row: {
+          amount_ngn: number
+          booking_id: string | null
+          channel: string | null
+          created_at: string
+          id: string
+          paid_at: string | null
+          patient_user_id: string | null
+          paystack_reference: string
+          platform_amount_ngn: number | null
+          provider_amount_ngn: number | null
+          raw_event: Json | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          amount_ngn: number
+          booking_id?: string | null
+          channel?: string | null
+          created_at?: string
+          id?: string
+          paid_at?: string | null
+          patient_user_id?: string | null
+          paystack_reference: string
+          platform_amount_ngn?: number | null
+          provider_amount_ngn?: number | null
+          raw_event?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_ngn?: number
+          booking_id?: string | null
+          channel?: string | null
+          created_at?: string
+          id?: string
+          paid_at?: string | null
+          patient_user_id?: string | null
+          paystack_reference?: string
+          platform_amount_ngn?: number | null
+          provider_amount_ngn?: number | null
+          raw_event?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pharmacy_orders: {
+        Row: {
+          amount_ngn: number | null
+          created_at: string
+          delivery_address: string | null
+          id: string
+          patient_user_id: string | null
+          paystack_reference: string | null
+          prescription_id: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          amount_ngn?: number | null
+          created_at?: string
+          delivery_address?: string | null
+          id?: string
+          patient_user_id?: string | null
+          paystack_reference?: string | null
+          prescription_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_ngn?: number | null
+          created_at?: string
+          delivery_address?: string | null
+          id?: string
+          patient_user_id?: string | null
+          paystack_reference?: string | null
+          prescription_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pharmacy_orders_prescription_id_fkey"
+            columns: ["prescription_id"]
+            isOneToOne: false
+            referencedRelation: "prescriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prescriptions: {
+        Row: {
+          booking_id: string | null
+          created_at: string
+          dosage: string
+          duration: string
+          frequency: string
+          id: string
+          instructions: string | null
+          is_controlled: boolean
+          medication: string
+          patient_id: string | null
+          patient_user_id: string | null
+          provider_id: string | null
+          provider_user_id: string | null
+          signed_at: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          booking_id?: string | null
+          created_at?: string
+          dosage: string
+          duration: string
+          frequency: string
+          id?: string
+          instructions?: string | null
+          is_controlled?: boolean
+          medication: string
+          patient_id?: string | null
+          patient_user_id?: string | null
+          provider_id?: string | null
+          provider_user_id?: string | null
+          signed_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          booking_id?: string | null
+          created_at?: string
+          dosage?: string
+          duration?: string
+          frequency?: string
+          id?: string
+          instructions?: string | null
+          is_controlled?: boolean
+          medication?: string
+          patient_id?: string | null
+          patient_user_id?: string | null
+          provider_id?: string | null
+          provider_user_id?: string | null
+          signed_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prescriptions_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prescriptions_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prescriptions_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "providers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
