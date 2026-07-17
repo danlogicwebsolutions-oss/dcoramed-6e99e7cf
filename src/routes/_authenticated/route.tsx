@@ -33,7 +33,7 @@ function AuthenticatedLayout() {
         <div className="flex-1 flex flex-col">
           <header className="h-12 flex items-center border-b border-border px-2 gap-2">
             <SidebarTrigger />
-            <div className="text-sm font-medium text-primary">Polycare Console</div>
+            <div className="text-sm font-medium text-primary">D-Coramed Console</div>
           </header>
           <main className="flex-1"><Outlet /></main>
         </div>

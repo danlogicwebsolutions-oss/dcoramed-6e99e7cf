@@ -3,7 +3,7 @@ import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter, useSidebar,
 } from "@/components/ui/sidebar";
-import logo from "@/assets/polycare-logo.png";
+import logo from "@/assets/d-coramed-logo.png";
 import {
   LayoutDashboard, CalendarDays, Stethoscope, Users, ClipboardList, FlaskConical,
   Pill, ShieldCheck, Settings, LogOut, FileText, Building2,
@@ -74,7 +74,7 @@ export function AppSidebar() {
           <img src={logo} alt="" className="h-8 w-8 shrink-0" />
           {!collapsed && (
             <div className="leading-tight">
-              <div className="font-bold text-primary text-sm">POLYCARE</div>
+              <div className="font-bold text-primary text-sm">D-CORAMED</div>
               <div className="text-[10px] uppercase tracking-widest text-accent">
                 {primaryRole ? ROLE_LABEL[primaryRole] : "Account"}
               </div>

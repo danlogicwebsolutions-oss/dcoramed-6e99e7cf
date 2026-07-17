@@ -16,8 +16,8 @@ import { Loader2, ShieldCheck } from "lucide-react";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Sign in — Polycare Telemedicine" },
-      { name: "description", content: "Sign in or create your Polycare account — patients, doctors, hospitals, pharmacies, labs and HMOs." },
+      { title: "Sign in — D-Coramed Telemedicine" },
+      { name: "description", content: "Sign in or create your D-Coramed account — patients, doctors, hospitals, pharmacies, labs and HMOs." },
       { name: "robots", content: "noindex" },
     ],
   }),
@@ -46,7 +46,7 @@ function AuthPage() {
         </div>
         <Card>
           <CardHeader>
-            <CardTitle>Access your Polycare account</CardTitle>
+            <CardTitle>Access your D-Coramed account</CardTitle>
             <CardDescription>Sign in with email & password. New here? Create an account below.</CardDescription>
           </CardHeader>
           <CardContent>

@@ -13,7 +13,7 @@ import { FileText, Plus, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/records")({
-  head: () => ({ meta: [{ title: "My Health Records — Polycare" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "My Health Records — D-Coramed" }, { name: "robots", content: "noindex" }] }),
   component: RecordsPage,
 });
 

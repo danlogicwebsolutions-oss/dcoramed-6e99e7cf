@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import logo from "@/assets/polycare-logo.png";
+import logo from "@/assets/d-coramed-logo.png";
 import cacLogo from "@/assets/cac-logo.png.asset.json";
 import ndpcLogo from "@/assets/ndpc-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
@@ -12,9 +12,9 @@ export function SiteHeader() {
     <header className="sticky top-[52px] z-40 w-full border-b border-border bg-background/85 backdrop-blur">
       <div className="mx-auto max-w-7xl px-4 h-16 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2.5">
-          <img src={logo} alt="Polycare" className="h-9 w-9 object-contain" />
+          <img src={logo} alt="D-Coramed" className="h-9 w-9 object-contain" />
           <div className="leading-tight">
-            <div className="font-bold text-primary tracking-tight text-lg">POLYCARE</div>
+            <div className="font-bold text-primary tracking-tight text-lg">D-CORAMED</div>
             <div className="text-[10px] uppercase tracking-widest text-accent font-semibold -mt-0.5">Telemedicine</div>
           </div>
         </Link>
@@ -56,8 +56,8 @@ export function SiteFooter() {
       <div className="mx-auto max-w-7xl px-4 py-12 grid md:grid-cols-4 gap-8 text-sm">
         <div>
           <div className="flex items-center gap-2 mb-3">
-            <img src={logo} alt="Polycare" className="h-8 w-8" />
-            <span className="font-bold text-primary">POLYCARE</span>
+            <img src={logo} alt="D-Coramed" className="h-8 w-8" />
+            <span className="font-bold text-primary">D-CORAMED</span>
           </div>
           <p className="text-muted-foreground text-xs leading-relaxed">
             An independent SaaS marketplace by Dan Logic Web Solutions. Zero clinical liability — we provide
@@ -108,7 +108,7 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="border-t border-border py-4 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} Polycare by Dan Logic Web Solutions. All rights reserved.
+        © {new Date().getFullYear()} D-Coramed by Dan Logic Web Solutions. All rights reserved.
       </div>
     </footer>
   );

@@ -3,12 +3,12 @@ import { Shield, Lock, Stethoscope, CheckCircle2, HeartPulse, Users, Building2, 
 import { EmergencyBanner } from "@/components/emergency-banner";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
-import logo from "@/assets/polycare-logo.png";
+import logo from "@/assets/d-coramed-logo.png";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Polycare Telemedicine — Nigeria's NDPA-Compliant Care Marketplace" },
+      { title: "D-Coramed Telemedicine — Nigeria's NDPA-Compliant Care Marketplace" },
       { name: "description", content: "Book NDPA-compliant online consultations with MDCN-verified Nigerian doctors and licensed hospitals. Secure Paystack payments. Operated by Dan Logic Web Solutions." },
     ],
   }),
@@ -34,7 +34,7 @@ function Landing() {
               <span className="bg-clip-text text-transparent gradient-wellness-bg">telemedicine marketplace</span>.
             </h1>
             <p className="mt-6 text-lg text-muted-foreground max-w-xl leading-relaxed">
-              Polycare — by <span className="font-semibold text-primary">Dan Logic Web Solutions</span> — connects patients
+              D-Coramed — by <span className="font-semibold text-primary">Dan Logic Web Solutions</span> — connects patients
               with independently licensed doctors and partner hospitals over a secure, encrypted platform. We are the IT
               infrastructure; care is delivered by verified MDCN-registered practitioners.
             </p>
@@ -61,7 +61,7 @@ function Landing() {
           <div className="relative">
             <div className="absolute -inset-8 gradient-wellness-bg opacity-10 blur-3xl rounded-full" />
             <div className="relative bg-card rounded-3xl shadow-clinical border border-border p-8">
-              <img src={logo} alt="Polycare shield logo" className="w-full max-w-sm mx-auto" />
+              <img src={logo} alt="D-Coramed shield logo" className="w-full max-w-sm mx-auto" />
               <div className="mt-6 grid grid-cols-2 gap-3 text-xs">
                 <div className="rounded-xl bg-secondary p-4">
                   <div className="text-muted-foreground">Platform Role</div>

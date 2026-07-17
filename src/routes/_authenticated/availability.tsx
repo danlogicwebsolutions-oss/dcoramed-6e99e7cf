@@ -12,7 +12,7 @@ import { Trash2, Plus, CalendarDays } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/availability")({
-  head: () => ({ meta: [{ title: "My Availability — Polycare" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "My Availability — D-Coramed" }, { name: "robots", content: "noindex" }] }),
   component: AvailabilityPage,
 });
 
