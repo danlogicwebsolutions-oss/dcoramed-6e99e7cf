@@ -14,8 +14,8 @@ import { UserRound, Stethoscope, ShieldCheck } from "lucide-react";
 export const Route = createFileRoute("/profile")({
   head: () => ({
     meta: [
-      { title: "My Profile — Update your photo · Polycare" },
-      { name: "description", content: "Patients, doctors, and administrators can upload and update their profile photo on Polycare." },
+      { title: "My Profile — Update your photo · D-Coramed" },
+      { name: "description", content: "Patients, doctors, and administrators can upload and update their profile photo on D-Coramed." },
     ],
   }),
   component: Profile,

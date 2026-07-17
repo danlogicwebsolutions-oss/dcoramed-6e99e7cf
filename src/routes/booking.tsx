@@ -18,7 +18,7 @@ import { useAuth } from "@/hooks/use-auth";
 export const Route = createFileRoute("/booking")({
   head: () => ({
     meta: [
-      { title: "Book a Consultation — Polycare Telemedicine" },
+      { title: "Book a Consultation — D-Coramed Telemedicine" },
       { name: "description", content: "Schedule your online consultation with a verified Nigerian doctor. Transparent pricing, mandatory informed consent, and secure Paystack split payment." },
     ],
   }),
@@ -280,15 +280,15 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="text-primary flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-accent" /> Polycare Telehealth Informed Consent
+            <ShieldCheck className="h-5 w-5 text-accent" /> D-Coramed Telehealth Informed Consent
           </DialogTitle>
         </DialogHeader>
 
         <div ref={scrollRef} onScroll={onScroll}
              className="h-64 overflow-y-auto rounded-xl border border-border bg-secondary/40 p-4 text-sm leading-relaxed space-y-3">
-          <p><strong>1. Nature of Service.</strong> Polycare, operated by Dan Logic Web Solutions, is a technology marketplace connecting patients with independently licensed medical practitioners registered with the Medical and Dental Council of Nigeria (MDCN). Dan Logic Web Solutions is a pure IT intermediary and assumes zero clinical liability.</p>
+          <p><strong>1. Nature of Service.</strong> D-Coramed, operated by Dan Logic Web Solutions, is a technology marketplace connecting patients with independently licensed medical practitioners registered with the Medical and Dental Council of Nigeria (MDCN). Dan Logic Web Solutions is a pure IT intermediary and assumes zero clinical liability.</p>
           <p><strong>2. Limitations of Telemedicine.</strong> Remote consultations cannot replace physical examination. Diagnoses may be limited. If your symptoms worsen or become severe, seek in-person care immediately.</p>
-          <p><strong>3. Emergency Disclaimer.</strong> Polycare is <strong>not</strong> an emergency service. Do not use this platform for chest pain, heavy bleeding, breathing difficulty, or any life-threatening condition. Proceed directly to the nearest hospital emergency department.</p>
+          <p><strong>3. Emergency Disclaimer.</strong> D-Coramed is <strong>not</strong> an emergency service. Do not use this platform for chest pain, heavy bleeding, breathing difficulty, or any life-threatening condition. Proceed directly to the nearest hospital emergency department.</p>
           <p><strong>4. Controlled Substances.</strong> Controlled narcotics (including tramadol, codeine, diazepam, fentanyl, morphine) will <strong>not</strong> be prescribed via this platform. You will be referred to a physical clinic for supervised evaluation.</p>
           <p><strong>5. NDPA Data Processing.</strong> Your data is processed under the Nigeria Data Protection Act 2023. Clinical logs are protected by row-level security — only you and your assigned provider may view them; Dan Logic administrators cannot access clinical dialogue.</p>
           <p><strong>6. Payment & Split.</strong> You authorise a secure Paystack transaction of {NGN.format(fee)}, split as: {NGN.format(commission)} platform fee to Dan Logic Web Solutions and {NGN.format(payout)} direct payout to your provider's Paystack subaccount.</p>
@@ -301,7 +301,7 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
           <div className="flex items-start gap-3">
             <Checkbox id="agree" disabled={!scrolledToEnd} checked={agreed} onCheckedChange={(v) => setAgreed(v === true)} />
             <label htmlFor="agree" className={`text-sm ${scrolledToEnd ? "text-primary" : "text-muted-foreground"}`}>
-              I have read and understood the Polycare Telehealth Informed Consent and Emergency Disclaimer, and I agree to proceed.
+              I have read and understood the D-Coramed Telehealth Informed Consent and Emergency Disclaimer, and I agree to proceed.
             </label>
           </div>
         </div>

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { CalendarDays, Stethoscope, User } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/appointments")({
-  head: () => ({ meta: [{ title: "Appointments — Polycare" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Appointments — D-Coramed" }, { name: "robots", content: "noindex" }] }),
   component: Appointments,
 });
 

@@ -14,7 +14,7 @@ import { getSignedFileUrl } from "@/components/file-upload";
 export const Route = createFileRoute("/admin")({
   head: () => ({
     meta: [
-      { title: "Admin Console — Polycare Platform (Dan Logic Web Solutions)" },
+      { title: "Admin Console — D-Coramed Platform (Dan Logic Web Solutions)" },
       { name: "description", content: "Provider vetting queue, MDCN/CAC/NDPC verification checklist, Paystack subaccount activation, and global commission controller." },
     ],
   }),

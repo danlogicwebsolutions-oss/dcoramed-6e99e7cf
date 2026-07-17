@@ -8,9 +8,9 @@ import { ShieldCheck, ExternalLink } from "lucide-react";
 export const Route = createFileRoute("/privacy-and-terms-and-compliance")({
   head: () => ({
     meta: [
-      { title: "Privacy, Terms & Compliance — Polycare (CAC & NDPC Accredited)" },
-      { name: "description", content: "Polycare's combined Privacy Policy, Terms of Service, and regulatory compliance page. Operated by Dan Logic Web Solutions — CAC BNR:9473019, NDPC/DCP/12884." },
-      { property: "og:title", content: "Polycare Privacy, Terms & Compliance" },
+      { title: "Privacy, Terms & Compliance — D-Coramed (CAC & NDPC Accredited)" },
+      { name: "description", content: "D-Coramed's combined Privacy Policy, Terms of Service, and regulatory compliance page. Operated by Dan Logic Web Solutions — CAC BNR:9473019, NDPC/DCP/12884." },
+      { property: "og:title", content: "D-Coramed Privacy, Terms & Compliance" },
       { property: "og:description", content: "CAC and NDPC accredited Nigerian telemedicine marketplace." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -31,7 +31,7 @@ function Compliance() {
         </div>
         <h1 className="text-4xl md:text-5xl font-bold text-primary tracking-tight">Privacy, Terms & Compliance</h1>
         <p className="text-muted-foreground mt-3 text-sm max-w-2xl">
-          Polycare is an IT marketplace operated by <strong className="text-primary">Dan Logic Web Solutions</strong>.
+          D-Coramed is an IT marketplace operated by <strong className="text-primary">Dan Logic Web Solutions</strong>.
           This page is maintained by the app owner and consolidates our regulatory standing, data-protection posture,
           and platform terms.
         </p>
@@ -92,7 +92,7 @@ function Compliance() {
               <figcaption className="p-4 text-xs">
                 <div className="font-semibold text-primary mb-1">"NDPC and the Task of Deepening Data Protection"</div>
                 <div className="text-muted-foreground">
-                  Source: News Agency of Nigeria (via Google image cache). Polycare is registered with the NDPC under
+                  Source: News Agency of Nigeria (via Google image cache). D-Coramed is registered with the NDPC under
                   certificate NDPC/DCP/12884.
                 </div>
               </figcaption>
@@ -106,7 +106,7 @@ function Compliance() {
             <h2 className="text-2xl font-bold text-primary mb-3">1. Privacy Policy (NDPA 2023)</h2>
             <div className="space-y-2">
               <p><strong>Data Controller:</strong> Dan Logic Web Solutions (danlogicwebsolutions@gmail.com · 09077329120 / 08114567946).</p>
-              <p><strong>Role.</strong> Polycare is an IT marketplace. Independent MDCN-licensed providers are separate data controllers of clinical information they collect during consultations.</p>
+              <p><strong>Role.</strong> D-Coramed is an IT marketplace. Independent MDCN-licensed providers are separate data controllers of clinical information they collect during consultations.</p>
               <p><strong>What we collect.</strong> Account identifiers, verification credentials (MDCN folio, SMOH/HEFAMAA license, CAC RC, NDPC number), banking details for Paystack payouts, booking metadata, and encrypted clinical logs.</p>
               <p><strong>Lawful basis (NDPA §25).</strong> Consent, contract performance, and legitimate interest for platform integrity and fraud prevention.</p>
               <p><strong>Access control.</strong> Clinical logs are protected by database row-level security. Only the patient and the assigned provider can access them.</p>
@@ -118,7 +118,7 @@ function Compliance() {
           <div>
             <h2 className="text-2xl font-bold text-primary mb-3">2. Terms of Service</h2>
             <div className="space-y-2">
-              <p><strong>Marketplace model.</strong> Polycare is neither a hospital nor a clinical provider. All medical services are rendered by independent, MDCN-licensed practitioners and SMOH/HEFAMAA-licensed facilities listed on the platform.</p>
+              <p><strong>Marketplace model.</strong> D-Coramed is neither a hospital nor a clinical provider. All medical services are rendered by independent, MDCN-licensed practitioners and SMOH/HEFAMAA-licensed facilities listed on the platform.</p>
               <p><strong>Zero clinical liability.</strong> Dan Logic Web Solutions provides IT infrastructure only. Clinical outcomes, diagnoses, prescriptions, and follow-up care are the sole responsibility of the treating provider.</p>
               <p><strong>Payments.</strong> Consultation fees are collected via Paystack's split-payment engine. The platform commission is disclosed transparently on every booking.</p>
               <p><strong>Controlled substances.</strong> Prescription of narcotics and controlled drugs (e.g., Tramadol, Fentanyl, Morphine) via this platform is prohibited and technically blocked at the prescription layer.</p>

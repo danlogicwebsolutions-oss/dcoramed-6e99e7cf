@@ -8,7 +8,7 @@ import { Users, ChevronDown, ChevronRight, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/patients")({
-  head: () => ({ meta: [{ title: "My Patients — Polycare" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "My Patients — D-Coramed" }, { name: "robots", content: "noindex" }] }),
   component: PatientsPage,
 });
 

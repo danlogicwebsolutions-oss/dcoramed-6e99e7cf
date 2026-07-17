@@ -11,7 +11,7 @@ export function EmergencyBanner() {
         <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
         <p className="leading-snug">
           <span className="font-bold">🚨 EMERGENCY WARNING:</span> If you are experiencing severe chest pain, heavy bleeding,
-          shortness of breath, or any life-threatening symptoms, <span className="underline">do not use Polycare</span>. Please
+          shortness of breath, or any life-threatening symptoms, <span className="underline">do not use D-Coramed</span>. Please
           proceed immediately to your nearest physical hospital emergency room.
         </p>
       </div>

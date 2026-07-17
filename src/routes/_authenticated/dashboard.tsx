@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  head: () => ({ meta: [{ title: "Dashboard — Polycare" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Dashboard — D-Coramed" }, { name: "robots", content: "noindex" }] }),
   component: Dashboard,
 });
 
@@ -21,7 +21,7 @@ function Dashboard() {
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-primary">Welcome, {name}</h1>
-          <p className="text-sm text-muted-foreground">Your role-tailored workspace on Polycare Telemedicine.</p>
+          <p className="text-sm text-muted-foreground">Your role-tailored workspace on D-Coramed Telemedicine.</p>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {roles.length === 0 && <Badge variant="outline">No role assigned</Badge>}
@@ -103,7 +103,7 @@ function getCardsForRole(role: AppRole | null) {
         { title: "Book a consult", desc: "Speak to a verified provider.", to: "/booking", cta: "Book now", icon: CalendarDays },
         { title: "My appointments", desc: "Upcoming and past sessions.", to: "/appointments", cta: "View", icon: CalendarDays },
         { title: "My records", desc: "NDPA-secured medical file.", to: "/records", cta: "Open records", icon: FileText },
-        { title: "Compliance", desc: "Your data rights on Polycare.", to: "/privacy-and-terms-and-compliance", cta: "Learn more", icon: ShieldCheck },
+        { title: "Compliance", desc: "Your data rights on D-Coramed.", to: "/privacy-and-terms-and-compliance", cta: "Learn more", icon: ShieldCheck },
       ];
   }
 }

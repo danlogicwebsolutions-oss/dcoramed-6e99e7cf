@@ -5,8 +5,8 @@ import { SiteHeader, SiteFooter } from "@/components/site-header";
 export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
-      { title: "Privacy Policy (NDPA 2023) — Polycare" },
-      { name: "description", content: "How Polycare and Dan Logic Web Solutions process personal and health data under the Nigeria Data Protection Act 2023." },
+      { title: "Privacy Policy (NDPA 2023) — D-Coramed" },
+      { name: "description", content: "How D-Coramed and Dan Logic Web Solutions process personal and health data under the Nigeria Data Protection Act 2023." },
     ],
   }),
   component: Privacy,
@@ -19,11 +19,11 @@ function Privacy() {
       <SiteHeader />
       <main className="mx-auto max-w-3xl px-4 py-12">
         <h1 className="text-4xl font-bold text-primary tracking-tight">Privacy Policy (NDPA 2023)</h1>
-        <p className="text-sm text-muted-foreground mt-2">Maintained by Dan Logic Web Solutions, operator of the Polycare marketplace.</p>
+        <p className="text-sm text-muted-foreground mt-2">Maintained by Dan Logic Web Solutions, operator of the D-Coramed marketplace.</p>
 
         <div className="mt-6 space-y-4 text-sm leading-relaxed text-foreground">
           <p><strong>Data Controller:</strong> Dan Logic Web Solutions (danlogicwebsolutions@gmail.com · 09077329120 / 08114567946).</p>
-          <p><strong>Role.</strong> Polycare is an IT marketplace. Independent MDCN-licensed providers are separate data controllers of clinical information they collect during consultations.</p>
+          <p><strong>Role.</strong> D-Coramed is an IT marketplace. Independent MDCN-licensed providers are separate data controllers of clinical information they collect during consultations.</p>
           <p><strong>What we collect.</strong> Account identifiers, verification credentials (MDCN folio, SMOH/HEFAMAA license, CAC RC), banking details for Paystack payouts, booking metadata, and encrypted clinical logs.</p>
           <p><strong>Lawful basis (NDPA §25).</strong> Consent, contract performance, and legitimate interest for platform integrity and fraud prevention.</p>
           <p><strong>Access control.</strong> Clinical logs are protected by database row-level security. Only the patient and the assigned provider can access them. Dan Logic administrators are technically blocked from viewing consultation dialogue.</p>

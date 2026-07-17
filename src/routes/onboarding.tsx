@@ -15,8 +15,8 @@ import { FileUpload } from "@/components/file-upload";
 export const Route = createFileRoute("/onboarding")({
   head: () => ({
     meta: [
-      { title: "Register on Polycare — Patient, Doctor or Hospital Portal" },
-      { name: "description", content: "Register as a Nigerian patient, MDCN-licensed independent doctor, or SMOH/HEFAMAA-licensed hospital facility on Polycare's secure telemedicine marketplace." },
+      { title: "Register on D-Coramed — Patient, Doctor or Hospital Portal" },
+      { name: "description", content: "Register as a Nigerian patient, MDCN-licensed independent doctor, or SMOH/HEFAMAA-licensed hospital facility on D-Coramed's secure telemedicine marketplace." },
     ],
   }),
   component: Onboarding,
@@ -47,7 +47,7 @@ function Onboarding() {
       <SiteHeader />
       <main className="mx-auto max-w-3xl px-4 py-12">
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-primary tracking-tight">Create your Polycare account</h1>
+          <h1 className="text-4xl font-bold text-primary tracking-tight">Create your D-Coramed account</h1>
           <p className="text-muted-foreground mt-2">Select the portal that best describes you.</p>
         </div>
 

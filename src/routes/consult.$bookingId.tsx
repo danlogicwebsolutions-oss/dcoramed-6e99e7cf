@@ -13,7 +13,7 @@ import { Video, MicOff, Mic, Phone, PenLine, Printer, ShieldAlert, Signal, Lock 
 export const Route = createFileRoute("/consult/$bookingId")({
   head: () => ({
     meta: [
-      { title: "Secure Consulting Room — Polycare" },
+      { title: "Secure Consulting Room — D-Coramed" },
       { name: "description", content: "Encrypted peer-to-peer video consultation room with e-prescription pad, controlled-drug interceptor, and cryptographically signed prescription output." },
     ],
   }),
@@ -199,7 +199,7 @@ function PrescriptionReceipt({ notes, meds, patient, provider, bookingId }: any)
     <div className="bg-card rounded-2xl border-2 border-primary shadow-clinical p-8 print:shadow-none">
       <div className="flex items-start justify-between border-b border-border pb-4 mb-4">
         <div>
-          <div className="text-2xl font-bold text-primary">POLYCARE · E-Prescription</div>
+          <div className="text-2xl font-bold text-primary">D-CORAMED · E-Prescription</div>
           <div className="text-xs text-muted-foreground">Operated by Dan Logic Web Solutions</div>
         </div>
         <div className="text-right text-xs text-muted-foreground">
@@ -229,7 +229,7 @@ function PrescriptionReceipt({ notes, meds, patient, provider, bookingId }: any)
 
       <div className="mt-6 border-t border-border pt-4 flex items-end justify-between">
         <div className="text-xs text-muted-foreground max-w-md">
-          This document carries a cryptographic signature stamp verifying issuance via the Polycare secure infrastructure.
+          This document carries a cryptographic signature stamp verifying issuance via the D-Coramed secure infrastructure.
           Dan Logic Web Solutions is not the prescriber and holds no clinical liability.
         </div>
         <div className="text-right">

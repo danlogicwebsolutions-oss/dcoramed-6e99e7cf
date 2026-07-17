@@ -5,8 +5,8 @@ import { SiteHeader, SiteFooter } from "@/components/site-header";
 export const Route = createFileRoute("/terms")({
   head: () => ({
     meta: [
-      { title: "Terms of Service — Polycare" },
-      { name: "description", content: "Polycare marketplace terms of service. Dan Logic Web Solutions is an IT intermediary; clinical services are provided by MDCN-licensed independent practitioners." },
+      { title: "Terms of Service — D-Coramed" },
+      { name: "description", content: "D-Coramed marketplace terms of service. Dan Logic Web Solutions is an IT intermediary; clinical services are provided by MDCN-licensed independent practitioners." },
     ],
   }),
   component: Terms,
@@ -22,9 +22,9 @@ function Terms() {
         <p className="text-sm text-muted-foreground mt-2">Maintained by Dan Logic Web Solutions.</p>
 
         <div className="mt-6 space-y-4 text-sm leading-relaxed text-foreground">
-          <p><strong>1. Nature of Polycare.</strong> Polycare is a technology marketplace. Dan Logic Web Solutions provides software infrastructure only and is not a healthcare provider. Clinical services are provided by independent MDCN-licensed practitioners or SMOH-licensed facilities.</p>
+          <p><strong>1. Nature of D-Coramed.</strong> D-Coramed is a technology marketplace. Dan Logic Web Solutions provides software infrastructure only and is not a healthcare provider. Clinical services are provided by independent MDCN-licensed practitioners or SMOH-licensed facilities.</p>
           <p><strong>2. Zero clinical liability.</strong> Dan Logic Web Solutions accepts no responsibility for clinical judgement, diagnosis, prescription, or outcome. Providers act as independent data controllers and clinical decision-makers.</p>
-          <p><strong>3. Emergency exclusion.</strong> Polycare is not an emergency service. Users experiencing life-threatening symptoms must attend a physical hospital immediately.</p>
+          <p><strong>3. Emergency exclusion.</strong> D-Coramed is not an emergency service. Users experiencing life-threatening symptoms must attend a physical hospital immediately.</p>
           <p><strong>4. Payments.</strong> Payments are processed through Paystack under a split-transaction model. Dan Logic Web Solutions collects a platform commission (default 20%, adjustable 5–40%) automatically on the payment network.</p>
           <p><strong>5. Prohibited prescriptions.</strong> Controlled narcotics may not be prescribed via the platform, in line with MDCN Telemedicine Guidelines.</p>
           <p><strong>6. Provider obligations.</strong> Providers warrant that their MDCN folio / SMOH license is current and that they carry appropriate professional indemnity insurance.</p>
