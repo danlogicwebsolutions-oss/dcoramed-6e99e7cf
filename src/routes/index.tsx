@@ -181,7 +181,7 @@ function ShieldIcon(props: any) { return <Shield {...props} />; }
 // Kept for TrustBadge/CheckCircle2/Lock references removed above — leave imports pruned.
 void CheckCircle2; void Lock;
 
-function PortalCard({ icon: Icon, title, desc, cta, to, tone }: { icon: any; title: string; desc: string; cta: string; to: string; tone: "primary" | "accent" }) {
+function PortalCard({ icon: Icon, title, desc, to, tone }: { icon: any; title: string; desc: string; to: string; tone: "primary" | "accent" }) {
   return (
     <Link to={to} className="group block">
       <div className="h-full rounded-3xl bg-card border border-border p-8 shadow-soft hover:shadow-clinical transition-all hover:-translate-y-1">
