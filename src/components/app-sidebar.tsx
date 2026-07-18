@@ -31,6 +31,7 @@ const ALL_ITEMS: { label: string; items: Item[] }[] = [
       { title: "Pharmacy", to: "/pharmacy", icon: Pill, roles: ["patient"] },
       { title: "Payments", to: "/payments", icon: FileText, roles: ["patient"] },
       { title: "HMO claims", to: "/hmo-claims", icon: FileText, roles: ["patient"] },
+      { title: "Download records", to: "/download-records", icon: FileText, roles: ["patient"] },
       { title: "My schedule", to: "/appointments", icon: CalendarDays, roles: ["doctor", "nurse", "hospital_admin"] },
       { title: "Availability", to: "/availability", icon: CalendarDays, roles: ["doctor", "nurse"] },
       { title: "My patients", to: "/patients", icon: Users, roles: ["doctor", "nurse", "hospital_admin"] },
