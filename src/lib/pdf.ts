@@ -1,0 +1,121 @@
+import { jsPDF } from "jspdf";
+
+function header(doc: jsPDF, title: string, patientName: string) {
+  doc.setFillColor(26, 54, 93);
+  doc.rect(0, 0, 210, 24, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(16);
+  doc.text("D-CORAMED", 12, 12);
+  doc.setFontSize(9);
+  doc.text("Operated by Dan Logic Web Solutions", 12, 18);
+  doc.setTextColor(0, 0, 0);
+  doc.setFontSize(14);
+  doc.text(title, 12, 34);
+  doc.setFontSize(10);
+  doc.setTextColor(90, 90, 90);
+  doc.text(`Patient: ${patientName}`, 12, 41);
+  doc.text(`Generated: ${new Date().toLocaleString()}`, 12, 46);
+  doc.setTextColor(0, 0, 0);
+  doc.setDrawColor(16, 185, 129);
+  doc.setLineWidth(0.6);
+  doc.line(12, 49, 198, 49);
+}
+
+function footer(doc: jsPDF) {
+  const pages = doc.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8);
+    doc.setTextColor(120, 120, 120);
+    doc.text(
+      "NDPA-protected. This document was generated from your D-Coramed record. Clinical liability rests with the prescribing provider.",
+      12, 290,
+    );
+    doc.text(`Page ${i} / ${pages}`, 180, 290);
+  }
+}
+
+function block(doc: jsPDF, lines: string[], y: number): number {
+  doc.setFontSize(10);
+  doc.setTextColor(0, 0, 0);
+  for (const l of lines) {
+    if (y > 275) { doc.addPage(); y = 20; }
+    const wrapped = doc.splitTextToSize(l, 186);
+    doc.text(wrapped, 12, y);
+    y += wrapped.length * 5 + 1;
+  }
+  return y + 3;
+}
+
+export function downloadPrescriptionsPdf(patientName: string, rows: any[]) {
+  const doc = new jsPDF();
+  header(doc, "Prescription History", patientName);
+  let y = 58;
+  if (!rows.length) y = block(doc, ["No prescriptions on file."], y);
+  for (const r of rows) {
+    y = block(doc, [
+      `• ${r.medication}  —  ${r.dosage ?? ""} / ${r.frequency ?? ""} / ${r.duration ?? ""}`,
+      `   Prescribed by: ${r.providers?.full_name ?? "—"}`,
+      `   Instructions: ${r.instructions ?? "—"}`,
+      `   Issued: ${new Date(r.created_at).toLocaleString()}${r.is_controlled ? "   [CONTROLLED]" : ""}`,
+      " ",
+    ], y);
+  }
+  footer(doc);
+  doc.save(`d-coramed-prescriptions-${Date.now()}.pdf`);
+}
+
+export function downloadLabResultsPdf(patientName: string, rows: any[]) {
+  const doc = new jsPDF();
+  header(doc, "Laboratory Results", patientName);
+  let y = 58;
+  if (!rows.length) y = block(doc, ["No lab orders on file."], y);
+  for (const r of rows) {
+    y = block(doc, [
+      `Order #${String(r.id).slice(0, 8)}  —  Status: ${r.status}`,
+      `Tests: ${(r.tests ?? []).join(", ") || "—"}`,
+      `Clinical notes: ${r.clinical_notes ?? "—"}`,
+      `Results: ${r.results ? JSON.stringify(r.results) : "Pending"}`,
+      `Ordered: ${new Date(r.created_at).toLocaleString()}`,
+      " ",
+    ], y);
+  }
+  footer(doc);
+  doc.save(`d-coramed-lab-results-${Date.now()}.pdf`);
+}
+
+export function downloadVisitSummaryPdf(patientName: string, bookings: any[]) {
+  const doc = new jsPDF();
+  header(doc, "Visit Summary", patientName);
+  let y = 58;
+  if (!bookings.length) y = block(doc, ["No consultations on file."], y);
+  for (const b of bookings) {
+    y = block(doc, [
+      `Consultation #${String(b.id).slice(0, 8)}`,
+      `Provider: ${b.providers?.full_name ?? "—"}`,
+      `Scheduled: ${b.scheduled_at ? new Date(b.scheduled_at).toLocaleString() : "On-demand"}`,
+      `Status: ${b.status}   |   Payment: ${b.payment_status}`,
+      `Reason: ${b.reason ?? "—"}`,
+      " ",
+    ], y);
+  }
+  footer(doc);
+  doc.save(`d-coramed-visits-${Date.now()}.pdf`);
+}
+
+export function downloadRecordsPdf(patientName: string, records: any[]) {
+  const doc = new jsPDF();
+  header(doc, "Personal Health Records", patientName);
+  let y = 58;
+  if (!records.length) y = block(doc, ["No records on file."], y);
+  for (const r of records) {
+    y = block(doc, [
+      `[${r.kind.toUpperCase()}] ${r.title}`,
+      r.content?.body ? `   ${r.content.body}` : "",
+      `   ${new Date(r.created_at).toLocaleString()}`,
+      " ",
+    ].filter(Boolean), y);
+  }
+  footer(doc);
+  doc.save(`d-coramed-records-${Date.now()}.pdf`);
+}

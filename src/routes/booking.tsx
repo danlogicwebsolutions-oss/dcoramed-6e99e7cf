@@ -280,10 +280,26 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
           callbackUrl: `${window.location.origin}/consult/${booking.id}`,
         },
       });
+      // Log a payment attempt (best-effort; RLS scoped to patient)
+      const ref = (() => {
+        try { return new URL(authorizationUrl).searchParams.get("reference") ?? authorizationUrl.split("/").pop() ?? ""; }
+        catch { return authorizationUrl.split("/").pop() ?? ""; }
+      })();
+      await supabase.from("payment_attempts").insert({
+        booking_id: booking.id, patient_user_id: userId,
+        reference: ref || `attempt-${Date.now()}`,
+        amount_kobo: fee * 100, status: "initialized",
+      });
       window.location.href = authorizationUrl;
     } catch (e: any) {
       setSubmitting(false);
-      toast.error(e?.message ?? "Paystack init failed");
+      const reason = e?.message ?? "Paystack init failed";
+      await supabase.from("payment_attempts").insert({
+        booking_id: booking.id, patient_user_id: userId,
+        reference: `failed-${Date.now()}`, amount_kobo: fee * 100,
+        status: "failed", failure_reason: reason,
+      });
+      toast.error(`${reason}. You can retry from your appointments list.`, { duration: 8000 });
     }
   }
 

@@ -12,7 +12,7 @@ import { Video, MicOff, Mic, Phone, PenLine, Printer, ShieldAlert, Signal, Lock 
 import { ConsultChat } from "@/components/consult-chat";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
-import { verifyPaystackTransaction } from "@/lib/paystack.functions";
+import { verifyPaystackTransaction, initPaystackTransaction } from "@/lib/paystack.functions";
 import { useSearch } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/consult/$bookingId")({
@@ -33,9 +33,12 @@ function Consult() {
   const search = Route.useSearch();
   const { user } = useAuth();
   const verify = useServerFn(verifyPaystackTransaction);
+  const initPay = useServerFn(initPaystackTransaction);
   const [booking, setBooking] = useState<any>(null);
   const [provider, setProvider] = useState<any>(null);
   const [patient, setPatient] = useState<any>(null);
+  const [paymentFailed, setPaymentFailed] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const [latency, setLatency] = useState(80);
   const [bandwidth, setBandwidth] = useState(1200);
   const [audioOnly, setAudioOnly] = useState(false);
@@ -50,10 +53,38 @@ function Consult() {
     const ref = search.reference || search.trxref;
     if (!ref) return;
     verify({ data: { reference: ref } }).then((r) => {
-      if (r.paid) toast.success("Payment confirmed");
-      else toast.warning(`Payment status: ${r.status}`);
+      if (r.paid) { toast.success("Payment confirmed"); setPaymentFailed(null); }
+      else {
+        setPaymentFailed(r.status ?? "not paid");
+        toast.warning(`Payment status: ${r.status}. You can retry below.`);
+      }
     }).catch(() => {});
   }, [search.reference, search.trxref]);
+
+  async function retryPayment() {
+    if (!booking || !patient?.email || !user) return;
+    setRetrying(true);
+    try {
+      const { authorizationUrl } = await initPay({
+        data: {
+          bookingId,
+          email: patient.email,
+          amountNgn: Math.round((booking.session_fee_kobo ?? 0) / 100),
+          callbackUrl: `${window.location.origin}/consult/${bookingId}`,
+        },
+      });
+      await supabase.from("payment_attempts").insert({
+        booking_id: bookingId, patient_user_id: user.id,
+        reference: `retry-${Date.now()}`,
+        amount_kobo: booking.session_fee_kobo ?? 0,
+        status: "initialized",
+      });
+      window.location.href = authorizationUrl;
+    } catch (e: any) {
+      setRetrying(false);
+      toast.error(e?.message ?? "Retry failed");
+    }
+  }
 
   useEffect(() => {
     (async () => {
@@ -140,6 +171,21 @@ function Consult() {
       <EmergencyBanner />
       <SiteHeader />
       <main className="mx-auto max-w-6xl px-4 py-8 space-y-6">
+        {paymentFailed && (
+          <div className="rounded-2xl border-2 border-destructive/40 bg-destructive/5 p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="font-semibold text-destructive flex items-center gap-2">
+                <ShieldAlert className="h-4 w-4" /> Payment not confirmed
+              </div>
+              <div className="text-xs text-muted-foreground mt-1">
+                Paystack reported status: <strong>{paymentFailed}</strong>. Your consultation will unlock once payment succeeds.
+              </div>
+            </div>
+            <Button onClick={retryPayment} disabled={retrying}>
+              {retrying ? "Redirecting…" : "Retry payment"}
+            </Button>
+          </div>
+        )}
         <div className="flex flex-wrap justify-between items-end gap-3">
           <div>
             <h1 className="text-3xl font-bold text-primary">Secure Consulting Room</h1>

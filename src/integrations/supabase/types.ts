@@ -80,6 +80,51 @@ export type Database = {
           },
         ]
       }
+      clinical_audit_logs: {
+        Row: {
+          action: string
+          actor_role: string | null
+          actor_user_id: string | null
+          after_data: Json | null
+          before_data: Json | null
+          booking_id: string | null
+          created_at: string
+          entity_id: string
+          entity_type: string
+          id: string
+          patient_user_id: string | null
+          provider_user_id: string | null
+        }
+        Insert: {
+          action: string
+          actor_role?: string | null
+          actor_user_id?: string | null
+          after_data?: Json | null
+          before_data?: Json | null
+          booking_id?: string | null
+          created_at?: string
+          entity_id: string
+          entity_type: string
+          id?: string
+          patient_user_id?: string | null
+          provider_user_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_role?: string | null
+          actor_user_id?: string | null
+          after_data?: Json | null
+          before_data?: Json | null
+          booking_id?: string | null
+          created_at?: string
+          entity_id?: string
+          entity_type?: string
+          id?: string
+          patient_user_id?: string | null
+          provider_user_id?: string | null
+        }
+        Relationships: []
+      }
       consult_messages: {
         Row: {
           body: string
@@ -397,6 +442,42 @@ export type Database = {
           id?: string
           phone?: string | null
           user_id?: string | null
+        }
+        Relationships: []
+      }
+      payment_attempts: {
+        Row: {
+          amount_kobo: number
+          booking_id: string
+          created_at: string
+          failure_reason: string | null
+          id: string
+          patient_user_id: string
+          reference: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          amount_kobo: number
+          booking_id: string
+          created_at?: string
+          failure_reason?: string | null
+          id?: string
+          patient_user_id: string
+          reference: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_kobo?: number
+          booking_id?: string
+          created_at?: string
+          failure_reason?: string | null
+          id?: string
+          patient_user_id?: string
+          reference?: string
+          status?: string
+          updated_at?: string
         }
         Relationships: []
       }

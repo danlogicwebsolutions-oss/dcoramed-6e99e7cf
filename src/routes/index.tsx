@@ -1,5 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Shield, Lock, Stethoscope, CheckCircle2, HeartPulse, Users, Building2, CreditCard, ArrowRight } from "lucide-react";
+import {
+  Shield, Lock, Stethoscope, CheckCircle2, HeartPulse, Users, Building2,
+  CreditCard, ArrowRight, Activity, Video, Pill, FlaskConical, FileCheck2,
+  Sparkles,
+} from "lucide-react";
 import { EmergencyBanner } from "@/components/emergency-banner";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
@@ -22,104 +26,129 @@ function Landing() {
       <SiteHeader />
 
       {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div className="absolute inset-0 gradient-hero-bg opacity-[0.04]" />
-        <div className="mx-auto max-w-7xl px-4 pt-20 pb-16 grid lg:grid-cols-2 gap-12 items-center relative">
+      <section className="relative overflow-hidden bg-[#0a1120] text-slate-100">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(16,185,129,0.25),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(26,54,93,0.7),transparent_60%)]" />
+        <div className="absolute inset-0 opacity-[0.06] bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2260%22 height=%2260%22><path d=%22M0 30h60M30 0v60%22 stroke=%22white%22 stroke-width=%221%22/></svg>')]" />
+        <div className="mx-auto max-w-7xl px-4 pt-24 pb-20 grid lg:grid-cols-2 gap-12 items-center relative">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-accent/10 text-accent text-xs font-semibold mb-6 border border-accent/20">
-              <Shield className="h-3.5 w-3.5" /> NDPA-Compliant · MDCN-Verified · Secure Paystack Split Payments
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-400 text-[11px] font-semibold mb-6 border border-emerald-500/30 uppercase tracking-widest">
+              <Shield className="h-3.5 w-3.5" /> NDPA-Compliant · MDCN-Verified · Paystack Split
             </div>
-            <h1 className="text-4xl md:text-6xl font-bold text-primary tracking-tight leading-[1.05]">
-              Nigeria's trusted{" "}
-              <span className="bg-clip-text text-transparent gradient-wellness-bg">telemedicine marketplace</span>.
+            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-[1.02] text-white">
+              Clinical-grade telemedicine,
+              <br />
+              <span className="bg-clip-text text-transparent bg-gradient-to-r from-emerald-300 via-emerald-400 to-sky-400">
+                built for Nigeria.
+              </span>
             </h1>
-            <p className="mt-6 text-lg text-muted-foreground max-w-xl leading-relaxed">
+            <p className="mt-6 text-lg text-slate-300 max-w-xl leading-relaxed">
               D-Coramed — by <span className="font-semibold text-primary">Dan Logic Web Solutions</span> — connects patients
-              with independently licensed doctors and partner hospitals over a secure, encrypted platform. We are the IT
-              infrastructure; care is delivered by verified MDCN-registered practitioners.
+              with MDCN-licensed doctors, HMO-vetted hospitals, pharmacies and laboratories over an encrypted,
+              NDPA-compliant infrastructure. We're the technology; care is delivered by regulated practitioners.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Button asChild size="lg" className="shadow-clinical">
-                <Link to="/booking">
-                  <HeartPulse className="h-5 w-5" /> Access Online Care (Patient Portal)
+              <Button asChild size="lg" className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold shadow-[0_10px_40px_-10px_rgba(16,185,129,0.55)]">
+                <Link to="/auth">
+                  <HeartPulse className="h-5 w-5" /> Enter Patient Portal
                 </Link>
               </Button>
-              <Button asChild size="lg" variant="outline">
+              <Button asChild size="lg" variant="outline" className="border-white/20 text-white hover:bg-white/10 hover:text-white">
                 <Link to="/onboarding">
-                  <Stethoscope className="h-5 w-5" /> Join as an Independent Practitioner
+                  <Stethoscope className="h-5 w-5" /> Join as a Practitioner
                 </Link>
               </Button>
             </div>
 
-            <div className="mt-10 grid grid-cols-3 gap-4 max-w-lg">
-              <TrustBadge icon={Shield} label="NDPA 2023" sub="Compliant" />
-              <TrustBadge icon={CheckCircle2} label="MDCN" sub="Verified Only" />
-              <TrustBadge icon={Lock} label="TLS Encrypted" sub="P2P VoIP" />
+            <div className="mt-12 grid grid-cols-3 gap-4 max-w-lg">
+              <Stat value="MDCN" sub="verified doctors" />
+              <Stat value="NDPA" sub="2023 compliant" />
+              <Stat value="24/7" sub="encrypted portal" />
             </div>
           </div>
 
           <div className="relative">
-            <div className="absolute -inset-8 gradient-wellness-bg opacity-10 blur-3xl rounded-full" />
-            <div className="relative bg-card rounded-3xl shadow-clinical border border-border p-8">
-              <img src={logo} alt="D-Coramed shield logo" className="w-full max-w-sm mx-auto" />
+            <div className="absolute -inset-10 bg-gradient-to-br from-emerald-500/30 to-sky-500/20 opacity-40 blur-3xl rounded-full" />
+            <div className="relative rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-md p-8 shadow-2xl">
+              <img src={logo} alt="D-Coramed shield logo" className="w-full max-w-sm mx-auto drop-shadow-2xl" />
               <div className="mt-6 grid grid-cols-2 gap-3 text-xs">
-                <div className="rounded-xl bg-secondary p-4">
-                  <div className="text-muted-foreground">Platform Role</div>
-                  <div className="font-semibold text-primary mt-1">IT Intermediary</div>
-                </div>
-                <div className="rounded-xl bg-secondary p-4">
-                  <div className="text-muted-foreground">Clinical Liability</div>
-                  <div className="font-semibold text-accent mt-1">Zero (Provider-Owned)</div>
-                </div>
+                <MiniStat label="Platform Role" value="IT Intermediary" tone="sky" />
+                <MiniStat label="Clinical Liability" value="Zero (Provider-Owned)" tone="emerald" />
+                <MiniStat label="CAC" value="BNR: 9473019" tone="slate" />
+                <MiniStat label="NDPC" value="DCP/12884" tone="slate" />
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Two portals */}
-      <section className="mx-auto max-w-7xl px-4 py-16">
-        <h2 className="text-3xl font-bold text-primary text-center mb-3">Choose your portal</h2>
-        <p className="text-center text-muted-foreground mb-12 max-w-2xl mx-auto">
-          Two clearly separated entry paths — one for patients seeking care, one for licensed providers offering care.
-        </p>
-        <div className="grid md:grid-cols-2 gap-6">
-          <PortalCard
-            icon={HeartPulse}
-            title="Patient Portal"
-            desc="Book verified doctors, complete secure consent, pay via Paystack, and enter your encrypted consulting room."
-            cta="Access Online Care"
-            to="/onboarding"
-            tone="primary"
-          />
-          <PortalCard
-            icon={Stethoscope}
-            title="Provider Portal"
-            desc="Independent doctors and licensed hospital facilities: register with your MDCN / SMOH credentials to receive Paystack subaccount payouts."
-            cta="Join as Practitioner"
-            to="/onboarding"
-            tone="accent"
-          />
+      {/* Capability strip */}
+      <section className="border-y border-border bg-secondary/30">
+        <div className="mx-auto max-w-7xl px-4 py-10 grid grid-cols-2 md:grid-cols-6 gap-6 text-center">
+          {[
+            { i: Video,       t: "Encrypted video" },
+            { i: Pill,        t: "E-prescriptions" },
+            { i: FlaskConical,t: "Lab orders" },
+            { i: CreditCard,  t: "Split payouts" },
+            { i: FileCheck2,  t: "HMO claims" },
+            { i: Activity,    t: "Live records" },
+          ].map((c) => (
+            <div key={c.t} className="flex flex-col items-center gap-2">
+              <div className="h-11 w-11 rounded-xl bg-primary/5 border border-primary/20 flex items-center justify-center">
+                <c.i className="h-5 w-5 text-primary" />
+              </div>
+              <div className="text-xs font-semibold text-primary">{c.t}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Portals */}
+      <section className="mx-auto max-w-7xl px-4 py-20">
+        <div className="text-center max-w-2xl mx-auto mb-14">
+          <div className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.3em] text-accent font-semibold mb-3">
+            <Sparkles className="h-3 w-3" /> One platform, six portals
+          </div>
+          <h2 className="text-4xl font-bold text-primary">Every stakeholder, one secure workspace</h2>
+          <p className="text-muted-foreground mt-3">
+            From patient booking to HMO adjudication — D-Coramed unifies the full clinical chain
+            under NDPA-scoped row-level security.
+          </p>
+        </div>
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <PortalCard icon={HeartPulse}  title="Patient"    desc="Book, consult, receive e-prescriptions, download NDPA-safe PDF records." to="/auth" tone="primary" />
+          <PortalCard icon={Stethoscope} title="Provider"   desc="MDCN-verified doctors & nurses: run consults, sign prescriptions, order labs." to="/auth" tone="accent" />
+          <PortalCard icon={Building2}   title="HMO"        desc="Adjudicate claims, manage pre-authorisations, oversee partner hospitals." to="/auth" tone="primary" />
+          <PortalCard icon={Pill}        title="Pharmacy"   desc="Receive dispatched prescriptions, fulfil & track patient orders." to="/auth" tone="accent" />
+          <PortalCard icon={FlaskConical}title="Laboratory" desc="Accept lab orders, post structured results back to the patient record." to="/auth" tone="primary" />
+          <PortalCard icon={ShieldIcon}  title="Admin"      desc="Verify MDCN & SMOH credentials, control commission & platform integrity." to="/auth" tone="accent" />
         </div>
       </section>
 
       {/* How it works */}
-      <section className="bg-secondary/40 border-y border-border">
-        <div className="mx-auto max-w-7xl px-4 py-16">
-          <h2 className="text-3xl font-bold text-primary text-center mb-12">A marketplace built on trust</h2>
+      <section className="bg-primary text-primary-foreground">
+        <div className="mx-auto max-w-7xl px-4 py-20">
+          <h2 className="text-4xl font-bold text-center mb-4">A marketplace built on regulated trust</h2>
+          <p className="text-center text-primary-foreground/70 mb-14 max-w-2xl mx-auto">
+            Four gates from sign-up to consult. Every one auditable, every one NDPA-scoped.
+          </p>
           <div className="grid md:grid-cols-4 gap-6">
             {[
-              { icon: Users, title: "1. Register", desc: "Patients or MDCN-licensed providers create an account." },
-              { icon: Shield, title: "2. We Verify", desc: "Admins check every MDCN folio and SMOH license." },
-              { icon: CreditCard, title: "3. Book & Pay", desc: "Paystack splits fees between provider and platform." },
-              { icon: Lock, title: "4. Consult Securely", desc: "Encrypted VoIP room with e-prescription pad." },
+              { icon: Users, title: "01 · Register", desc: "Patients, doctors, hospitals, HMOs, pharmacies or labs create a portal account." },
+              { icon: Shield, title: "02 · We Verify", desc: "Every MDCN folio, SMOH license and CAC/NDPC filing is manually reviewed." },
+              { icon: CreditCard, title: "03 · Book & Pay", desc: "Paystack subaccounts split each fee into commission and provider payout." },
+              { icon: Lock, title: "04 · Consult Securely", desc: "Encrypted room with e-prescription pad, controlled-drug interceptor and audit log." },
             ].map((s) => (
-              <div key={s.title} className="bg-card rounded-2xl p-6 border border-border shadow-soft">
-                <s.icon className="h-8 w-8 text-accent mb-3" />
-                <div className="font-semibold text-primary">{s.title}</div>
-                <p className="text-sm text-muted-foreground mt-1">{s.desc}</p>
+              <div key={s.title} className="rounded-2xl p-6 border border-white/10 bg-white/[0.04] backdrop-blur">
+                <s.icon className="h-8 w-8 text-emerald-300 mb-3" />
+                <div className="font-semibold text-white text-lg">{s.title}</div>
+                <p className="text-sm text-primary-foreground/70 mt-2 leading-relaxed">{s.desc}</p>
               </div>
             ))}
+          </div>
+          <div className="mt-14 text-center">
+            <Button asChild size="lg" className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold">
+              <Link to="/auth"><ArrowRight className="h-5 w-5" /> Access your portal</Link>
+            </Button>
           </div>
         </div>
       </section>
@@ -129,17 +158,30 @@ function Landing() {
   );
 }
 
-function TrustBadge({ icon: Icon, label, sub }: { icon: any; label: string; sub: string }) {
+function Stat({ value, sub }: { value: string; sub: string }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-3 text-center shadow-soft">
-      <Icon className="h-5 w-5 text-accent mx-auto mb-1" />
-      <div className="text-xs font-semibold text-primary">{label}</div>
-      <div className="text-[10px] text-muted-foreground uppercase tracking-wider">{sub}</div>
+    <div>
+      <div className="text-2xl font-bold text-emerald-300">{value}</div>
+      <div className="text-[11px] uppercase tracking-widest text-slate-400 mt-1">{sub}</div>
     </div>
   );
 }
 
-function PortalCard({ icon: Icon, title, desc, cta, to, tone }: { icon: any; title: string; desc: string; cta: string; to: string; tone: "primary" | "accent" }) {
+function MiniStat({ label, value, tone }: { label: string; value: string; tone: "sky" | "emerald" | "slate" }) {
+  const color = tone === "sky" ? "text-sky-300" : tone === "emerald" ? "text-emerald-300" : "text-slate-300";
+  return (
+    <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3">
+      <div className="text-[10px] uppercase tracking-widest text-slate-400">{label}</div>
+      <div className={`font-semibold mt-1 ${color}`}>{value}</div>
+    </div>
+  );
+}
+
+function ShieldIcon(props: any) { return <Shield {...props} />; }
+// Kept for TrustBadge/CheckCircle2/Lock references removed above — leave imports pruned.
+void CheckCircle2; void Lock;
+
+function PortalCard({ icon: Icon, title, desc, to, tone }: { icon: any; title: string; desc: string; to: string; tone: "primary" | "accent" }) {
   return (
     <Link to={to} className="group block">
       <div className="h-full rounded-3xl bg-card border border-border p-8 shadow-soft hover:shadow-clinical transition-all hover:-translate-y-1">
@@ -149,7 +191,7 @@ function PortalCard({ icon: Icon, title, desc, cta, to, tone }: { icon: any; tit
         <h3 className="text-2xl font-bold text-primary">{title}</h3>
         <p className="text-muted-foreground mt-3 leading-relaxed">{desc}</p>
         <div className="mt-6 inline-flex items-center gap-2 font-semibold text-primary group-hover:gap-3 transition-all">
-          {cta} <ArrowRight className="h-4 w-4" />
+          Enter portal <ArrowRight className="h-4 w-4" />
         </div>
       </div>
     </Link>
