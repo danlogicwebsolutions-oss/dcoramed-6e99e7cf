@@ -26,7 +26,7 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
-const SIGNUP_ROLES: AppRole[] = ["patient", "doctor", "nurse", "hospital_admin", "pharmacy_admin", "lab_admin", "hmo_admin"];
+// Roles are now scoped per portal (see SignUpForm).
 
 type Portal = {
   key: "patient" | "provider" | "hmo" | "pharmacy" | "lab" | "admin";
