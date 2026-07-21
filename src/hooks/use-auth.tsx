@@ -19,6 +19,7 @@ export type Profile = {
   phone: string | null;
   avatar_url: string | null;
   institution_id: string | null;
+  profile_number: string | null;
 };
 
 type Ctx = {
