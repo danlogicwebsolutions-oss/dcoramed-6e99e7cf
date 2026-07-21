@@ -755,6 +755,7 @@ export type Database = {
           id: string
           institution_id: string | null
           phone: string | null
+          profile_number: string | null
           updated_at: string
         }
         Insert: {
@@ -764,6 +765,7 @@ export type Database = {
           id: string
           institution_id?: string | null
           phone?: string | null
+          profile_number?: string | null
           updated_at?: string
         }
         Update: {
@@ -773,6 +775,7 @@ export type Database = {
           id?: string
           institution_id?: string | null
           phone?: string | null
+          profile_number?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -832,6 +835,7 @@ export type Database = {
           bank_name: string | null
           cac_document_url: string | null
           cac_rc_number: string | null
+          consultation_fee_kobo: number
           created_at: string
           email: string
           full_name: string
@@ -856,6 +860,7 @@ export type Database = {
           bank_name?: string | null
           cac_document_url?: string | null
           cac_rc_number?: string | null
+          consultation_fee_kobo?: number
           created_at?: string
           email: string
           full_name: string
@@ -880,6 +885,7 @@ export type Database = {
           bank_name?: string | null
           cac_document_url?: string | null
           cac_rc_number?: string | null
+          consultation_fee_kobo?: number
           created_at?: string
           email?: string
           full_name?: string
