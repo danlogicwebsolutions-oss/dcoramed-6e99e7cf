@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { EmergencyBanner } from "@/components/emergency-banner";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
-import { Slider } from "@/components/ui/slider";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -11,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { CreditCard, Lock, ShieldCheck } from "lucide-react";
+import { CreditCard, Lock, ShieldCheck, Zap } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { initPaystackTransaction } from "@/lib/paystack.functions";
@@ -30,7 +29,6 @@ export const Route = createFileRoute("/booking")({
 const NGN = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 });
 
 function Booking() {
-  const [fee, setFee] = useState(15000);
   const [commissionPct, setCommissionPct] = useState(20);
   const [providers, setProviders] = useState<any[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<string>("");
@@ -42,6 +40,11 @@ function Booking() {
   const [taken, setTaken] = useState<Set<string>>(new Set());
   const [slot, setSlot] = useState<string>("");
   const { user, profile } = useAuth();
+  const [quickPn, setQuickPn] = useState("");
+  const [quickBusy, setQuickBusy] = useState(false);
+
+  const activeProvider = providers.find((p) => p.id === selectedProvider);
+  const fee = activeProvider ? Math.round((activeProvider.consultation_fee_kobo ?? 1500000) / 100) : 0;
 
   useEffect(() => {
     if (user) {
@@ -57,7 +60,7 @@ function Booking() {
     (async () => {
       const { data: settings } = await supabase.from("system_settings").select("platform_commission_percent").limit(1).maybeSingle();
       if (settings) setCommissionPct(settings.platform_commission_percent);
-      const { data: provs } = await supabase.from("providers").select("id,full_name,provider_type,verification_status").eq("verification_status", "active");
+      const { data: provs } = await supabase.from("providers").select("id,full_name,provider_type,verification_status,consultation_fee_kobo").eq("verification_status", "active");
       setProviders(provs ?? []);
     })();
   }, []);
@@ -83,6 +86,19 @@ function Booking() {
   const commission = Math.round(fee * (commissionPct / 100));
   const payout = fee - commission;
 
+  async function quickBookByProfile() {
+    const pn = quickPn.trim().toUpperCase();
+    if (!pn) return toast.error("Enter your profile number, e.g. DCM-001234");
+    if (!user) return toast.error("Please sign in first to use quick booking.");
+    setQuickBusy(true);
+    const { data: prof } = await supabase.from("profiles").select("id,full_name,phone,profile_number").eq("profile_number", pn).maybeSingle();
+    setQuickBusy(false);
+    if (!prof) return toast.error("No profile found for that number.");
+    if (prof.id !== user.id) return toast.error("That profile number belongs to a different account.");
+    setPatient({ full_name: prof.full_name ?? "", email: user.email ?? "", phone: prof.phone ?? "" });
+    toast.success(`Profile ${prof.profile_number} loaded — pick a provider to continue.`);
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <EmergencyBanner />
@@ -91,6 +107,22 @@ function Booking() {
         <div>
           <h1 className="text-4xl font-bold text-primary tracking-tight">Book your consultation</h1>
           <p className="text-muted-foreground mt-2">Transparent, real-time pricing. NDPA-compliant. MDCN-verified providers only.</p>
+          {profile?.profile_number && (
+            <div className="mt-2 inline-flex items-center gap-2 rounded-full bg-accent/10 text-accent text-xs px-3 py-1">
+              <ShieldCheck className="h-3 w-3" /> Your profile number: <strong>{profile.profile_number}</strong>
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-2xl border border-accent/30 bg-accent/5 p-5 flex flex-col md:flex-row md:items-end gap-3">
+          <div className="flex-1">
+            <Label className="text-primary font-semibold flex items-center gap-2"><Zap className="h-4 w-4" /> Quick consultation by profile number</Label>
+            <p className="text-xs text-muted-foreground mt-1">Enter your D-Coramed profile number to pre-fill your details and drop into a doctor's waiting room instantly.</p>
+            <Input value={quickPn} onChange={(e) => setQuickPn(e.target.value)} placeholder="DCM-001234" className="mt-2 uppercase" />
+          </div>
+          <Button variant="secondary" onClick={quickBookByProfile} disabled={quickBusy}>
+            {quickBusy ? "Loading…" : "Load my profile"}
+          </Button>
         </div>
 
         <div className="grid md:grid-cols-2 gap-6">
@@ -115,7 +147,7 @@ function Booking() {
                 <SelectContent>
                   {providers.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
-                      {p.full_name} · {p.provider_type === "independent_doctor" ? "Doctor" : "Hospital"}
+                      {p.full_name} · {p.provider_type === "independent_doctor" ? "Doctor" : "Hospital"} · {NGN.format(Math.round((p.consultation_fee_kobo ?? 1500000)/100))}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -150,36 +182,35 @@ function Booking() {
           </div>
 
           <div className="bg-card rounded-2xl border border-border shadow-soft p-6">
-            <h2 className="font-semibold text-primary">Interactive session fee</h2>
-            <div className="mt-6">
-              <div className="text-center">
-                <div className="text-4xl font-bold text-primary">{NGN.format(fee)}</div>
-                <div className="text-xs text-muted-foreground mt-1">Drag to set your budget</div>
+            <h2 className="font-semibold text-primary">Provider consultation fee</h2>
+            {!activeProvider ? (
+              <div className="mt-8 text-center text-sm text-muted-foreground py-10 border-2 border-dashed border-border rounded-xl">
+                Select a verified provider to see their consultation fee.
               </div>
+            ) : (
               <div className="mt-6">
-                <Slider value={[fee]} min={5000} max={50000} step={500} onValueChange={(v) => setFee(v[0])} />
-                <div className="flex justify-between text-xs text-muted-foreground mt-2">
-                  <span>{NGN.format(5000)}</span><span>{NGN.format(50000)}</span>
+                <div className="text-center">
+                  <div className="text-[11px] uppercase tracking-widest text-muted-foreground">Fee set by {activeProvider.full_name}</div>
+                  <div className="text-4xl font-bold text-primary mt-1">{NGN.format(fee)}</div>
+                </div>
+                <div className="mt-6 space-y-2 text-sm">
+                  <SplitRow label={`Dan Logic Web Solutions Fee (${commissionPct}%)`} amount={commission} tone="muted" />
+                  <SplitRow label="Doctor / Hospital Direct Payout" amount={payout} tone="accent" />
+                  <div className="border-t border-border pt-2 flex justify-between font-semibold text-primary">
+                    <span>You Pay</span><span>{NGN.format(fee)}</span>
+                  </div>
                 </div>
               </div>
-
-              <div className="mt-6 space-y-2 text-sm">
-                <SplitRow label={`Dan Logic Web Solutions Fee (${commissionPct}%)`} amount={commission} tone="muted" />
-                <SplitRow label="Doctor / Hospital Direct Payout" amount={payout} tone="accent" />
-                <div className="border-t border-border pt-2 flex justify-between font-semibold text-primary">
-                  <span>You Pay</span><span>{NGN.format(fee)}</span>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
         <div className="flex justify-end">
-          <Button size="lg" onClick={() => setConsentOpen(true)}
-                  disabled={!patient.full_name || !patient.email || !selectedProvider || !slot}
-                  className="shadow-clinical">
-            <CreditCard className="h-5 w-5" /> Proceed to Checkout
-          </Button>
+          {selectedProvider && slot && patient.full_name && patient.email && (
+            <Button size="lg" onClick={() => setConsentOpen(true)} className="shadow-clinical">
+              <CreditCard className="h-5 w-5" /> Proceed to Checkout · {NGN.format(fee)}
+            </Button>
+          )}
         </div>
 
         <ConsentModal open={consentOpen} onOpenChange={setConsentOpen} fee={fee} commission={commission} payout={payout}
