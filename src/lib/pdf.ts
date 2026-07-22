@@ -47,6 +47,35 @@ function block(doc: jsPDF, lines: string[], y: number): number {
   return y + 3;
 }
 
+function auditSection(doc: jsPDF, y: number, logs: any[], scope: string): number {
+  if (y > 250) { doc.addPage(); y = 20; }
+  doc.setDrawColor(20, 184, 166);
+  doc.setLineWidth(0.4);
+  doc.line(12, y, 198, y);
+  y += 6;
+  doc.setFontSize(11);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`Immutable clinical audit trail — ${scope}`, 12, y);
+  y += 5;
+  doc.setFontSize(8);
+  doc.setTextColor(90, 90, 90);
+  doc.text(
+    "Append-only log per NDPA 2023 & MDCN record-keeping standards. Entries cannot be modified or deleted.",
+    12, y,
+  );
+  y += 6;
+  if (!logs.length) return block(doc, ["No audit entries recorded for this scope."], y);
+  for (const l of logs) {
+    const when = l.created_at ? new Date(l.created_at).toLocaleString() : "—";
+    y = block(doc, [
+      `• [${(l.action ?? "").toUpperCase()}] ${l.entity_type} #${String(l.entity_id ?? "").slice(0, 8)}`,
+      `   Actor: ${l.actor_role ?? "—"}   |   When: ${when}`,
+      l.booking_id ? `   Booking: ${String(l.booking_id).slice(0, 8)}` : "",
+    ].filter(Boolean), y);
+  }
+  return y;
+}
+
 export function downloadPrescriptionsPdf(patientName: string, rows: any[]) {
   const doc = new jsPDF();
   header(doc, "Prescription History", patientName);
@@ -61,6 +90,7 @@ export function downloadPrescriptionsPdf(patientName: string, rows: any[]) {
       " ",
     ], y);
   }
+  y = auditSection(doc, y + 4, (arguments[2] as any[]) ?? [], "Prescriptions");
   footer(doc);
   doc.save(`d-coramed-prescriptions-${Date.now()}.pdf`);
 }
