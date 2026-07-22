@@ -76,7 +76,7 @@ function auditSection(doc: jsPDF, y: number, logs: any[], scope: string): number
   return y;
 }
 
-export function downloadPrescriptionsPdf(patientName: string, rows: any[]) {
+export function downloadPrescriptionsPdf(patientName: string, rows: any[], audit: any[] = []) {
   const doc = new jsPDF();
   header(doc, "Prescription History", patientName);
   let y = 58;
@@ -90,12 +90,12 @@ export function downloadPrescriptionsPdf(patientName: string, rows: any[]) {
       " ",
     ], y);
   }
-  y = auditSection(doc, y + 4, (arguments[2] as any[]) ?? [], "Prescriptions");
+  y = auditSection(doc, y + 4, audit, "Prescriptions");
   footer(doc);
   doc.save(`d-coramed-prescriptions-${Date.now()}.pdf`);
 }
 
-export function downloadLabResultsPdf(patientName: string, rows: any[]) {
+export function downloadLabResultsPdf(patientName: string, rows: any[], audit: any[] = []) {
   const doc = new jsPDF();
   header(doc, "Laboratory Results", patientName);
   let y = 58;
@@ -110,11 +110,12 @@ export function downloadLabResultsPdf(patientName: string, rows: any[]) {
       " ",
     ], y);
   }
+  y = auditSection(doc, y + 4, audit, "Lab orders");
   footer(doc);
   doc.save(`d-coramed-lab-results-${Date.now()}.pdf`);
 }
 
-export function downloadVisitSummaryPdf(patientName: string, bookings: any[]) {
+export function downloadVisitSummaryPdf(patientName: string, bookings: any[], audit: any[] = []) {
   const doc = new jsPDF();
   header(doc, "Visit Summary", patientName);
   let y = 58;
@@ -129,11 +130,12 @@ export function downloadVisitSummaryPdf(patientName: string, bookings: any[]) {
       " ",
     ], y);
   }
+  y = auditSection(doc, y + 4, audit, "Consultations & messages");
   footer(doc);
   doc.save(`d-coramed-visits-${Date.now()}.pdf`);
 }
 
-export function downloadRecordsPdf(patientName: string, records: any[]) {
+export function downloadRecordsPdf(patientName: string, records: any[], audit: any[] = []) {
   const doc = new jsPDF();
   header(doc, "Personal Health Records", patientName);
   let y = 58;
@@ -146,6 +148,7 @@ export function downloadRecordsPdf(patientName: string, records: any[]) {
       " ",
     ].filter(Boolean), y);
   }
+  y = auditSection(doc, y + 4, audit, "Health records");
   footer(doc);
   doc.save(`d-coramed-records-${Date.now()}.pdf`);
 }
