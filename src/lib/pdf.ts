@@ -47,7 +47,36 @@ function block(doc: jsPDF, lines: string[], y: number): number {
   return y + 3;
 }
 
-export function downloadPrescriptionsPdf(patientName: string, rows: any[]) {
+function auditSection(doc: jsPDF, y: number, logs: any[], scope: string): number {
+  if (y > 250) { doc.addPage(); y = 20; }
+  doc.setDrawColor(20, 184, 166);
+  doc.setLineWidth(0.4);
+  doc.line(12, y, 198, y);
+  y += 6;
+  doc.setFontSize(11);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`Immutable clinical audit trail — ${scope}`, 12, y);
+  y += 5;
+  doc.setFontSize(8);
+  doc.setTextColor(90, 90, 90);
+  doc.text(
+    "Append-only log per NDPA 2023 & MDCN record-keeping standards. Entries cannot be modified or deleted.",
+    12, y,
+  );
+  y += 6;
+  if (!logs.length) return block(doc, ["No audit entries recorded for this scope."], y);
+  for (const l of logs) {
+    const when = l.created_at ? new Date(l.created_at).toLocaleString() : "—";
+    y = block(doc, [
+      `• [${(l.action ?? "").toUpperCase()}] ${l.entity_type} #${String(l.entity_id ?? "").slice(0, 8)}`,
+      `   Actor: ${l.actor_role ?? "—"}   |   When: ${when}`,
+      l.booking_id ? `   Booking: ${String(l.booking_id).slice(0, 8)}` : "",
+    ].filter(Boolean), y);
+  }
+  return y;
+}
+
+export function downloadPrescriptionsPdf(patientName: string, rows: any[], audit: any[] = []) {
   const doc = new jsPDF();
   header(doc, "Prescription History", patientName);
   let y = 58;
@@ -61,11 +90,12 @@ export function downloadPrescriptionsPdf(patientName: string, rows: any[]) {
       " ",
     ], y);
   }
+  y = auditSection(doc, y + 4, audit, "Prescriptions");
   footer(doc);
   doc.save(`d-coramed-prescriptions-${Date.now()}.pdf`);
 }
 
-export function downloadLabResultsPdf(patientName: string, rows: any[]) {
+export function downloadLabResultsPdf(patientName: string, rows: any[], audit: any[] = []) {
   const doc = new jsPDF();
   header(doc, "Laboratory Results", patientName);
   let y = 58;
@@ -80,11 +110,12 @@ export function downloadLabResultsPdf(patientName: string, rows: any[]) {
       " ",
     ], y);
   }
+  y = auditSection(doc, y + 4, audit, "Lab orders");
   footer(doc);
   doc.save(`d-coramed-lab-results-${Date.now()}.pdf`);
 }
 
-export function downloadVisitSummaryPdf(patientName: string, bookings: any[]) {
+export function downloadVisitSummaryPdf(patientName: string, bookings: any[], audit: any[] = []) {
   const doc = new jsPDF();
   header(doc, "Visit Summary", patientName);
   let y = 58;
@@ -99,11 +130,12 @@ export function downloadVisitSummaryPdf(patientName: string, bookings: any[]) {
       " ",
     ], y);
   }
+  y = auditSection(doc, y + 4, audit, "Consultations & messages");
   footer(doc);
   doc.save(`d-coramed-visits-${Date.now()}.pdf`);
 }
 
-export function downloadRecordsPdf(patientName: string, records: any[]) {
+export function downloadRecordsPdf(patientName: string, records: any[], audit: any[] = []) {
   const doc = new jsPDF();
   header(doc, "Personal Health Records", patientName);
   let y = 58;
@@ -116,6 +148,7 @@ export function downloadRecordsPdf(patientName: string, records: any[]) {
       " ",
     ].filter(Boolean), y);
   }
+  y = auditSection(doc, y + 4, audit, "Health records");
   footer(doc);
   doc.save(`d-coramed-records-${Date.now()}.pdf`);
 }

@@ -35,20 +35,32 @@ function DownloadRecords() {
     if (!user) return;
     setBusy(kind);
     try {
+      // Fetch RLS-scoped immutable audit trail for this patient (best-effort; may be empty)
+      const auditFor = async (entityTypes: string[]) => {
+        const { data } = await supabase
+          .from("clinical_audit_logs")
+          .select("action, entity_type, entity_id, actor_role, booking_id, created_at")
+          .eq("patient_user_id", user.id)
+          .in("entity_type", entityTypes)
+          .order("created_at", { ascending: false })
+          .limit(200);
+        return data ?? [];
+      };
+
       if (kind === "prescriptions") {
         const { data, error } = await supabase.from("prescriptions")
           .select("*, providers(full_name)")
           .eq("patient_user_id", user.id)
           .order("created_at", { ascending: false });
         if (error) throw error;
-        downloadPrescriptionsPdf(name, data ?? []);
+        downloadPrescriptionsPdf(name, data ?? [], await auditFor(["prescription"]));
       } else if (kind === "labs") {
         const { data, error } = await supabase.from("lab_orders")
           .select("*")
           .eq("patient_user_id", user.id)
           .order("created_at", { ascending: false });
         if (error) throw error;
-        downloadLabResultsPdf(name, data ?? []);
+        downloadLabResultsPdf(name, data ?? [], await auditFor(["lab_order"]));
       } else if (kind === "visits") {
         if (!patientId) throw new Error("No patient profile yet");
         const { data, error } = await supabase.from("bookings")
@@ -56,7 +68,7 @@ function DownloadRecords() {
           .eq("patient_id", patientId)
           .order("created_at", { ascending: false });
         if (error) throw error;
-        downloadVisitSummaryPdf(name, data ?? []);
+        downloadVisitSummaryPdf(name, data ?? [], await auditFor(["booking", "consult_message", "consultation_log"]));
       } else {
         if (!patientId) throw new Error("No patient profile yet");
         const { data, error } = await supabase.from("ehr_records")
@@ -64,7 +76,7 @@ function DownloadRecords() {
           .eq("patient_id", patientId)
           .order("created_at", { ascending: false });
         if (error) throw error;
-        downloadRecordsPdf(name, data ?? []);
+        downloadRecordsPdf(name, data ?? [], await auditFor(["ehr_record"]));
       }
       toast.success("PDF downloaded");
     } catch (e: any) {
