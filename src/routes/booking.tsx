@@ -14,6 +14,7 @@ import { CreditCard, Lock, ShieldCheck, Zap } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { initPaystackTransaction } from "@/lib/paystack.functions";
+import { sendBookingReminder } from "@/lib/notifications.functions";
 import { useServerFn } from "@tanstack/react-start";
 
 export const Route = createFileRoute("/booking")({
@@ -264,6 +265,7 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
   const scrollRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const initPaystack = useServerFn(initPaystackTransaction);
+  const notify = useServerFn(sendBookingReminder);
 
   useEffect(() => { if (!open) { setScrolledToEnd(false); setAgreed(false); } }, [open]);
 
@@ -302,6 +304,9 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
     }).select("id").single();
     if (bErr || !booking) { setSubmitting(false); toast.error(bErr?.message ?? "Booking failed"); return; }
     if (!userId) { setSubmitting(false); toast.error("Please sign in to complete payment"); return; }
+    // Fire NDPA-safe booking-confirmed reminder (email + SMS). Failures are
+    // recorded in notification_log; never block checkout on delivery.
+    notify({ data: { bookingId: booking.id, kind: "booking_confirmed" } }).catch(() => {});
     try {
       const { authorizationUrl } = await initPaystack({
         data: {
