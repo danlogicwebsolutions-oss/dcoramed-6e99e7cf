@@ -75,6 +75,13 @@ export type Database = {
             foreignKeyName: "bookings_provider_id_fkey"
             columns: ["provider_id"]
             isOneToOne: false
+            referencedRelation: "provider_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
             referencedRelation: "providers"
             referencedColumns: ["id"]
           },
@@ -210,6 +217,13 @@ export type Database = {
             foreignKeyName: "consultation_logs_provider_id_fkey"
             columns: ["provider_id"]
             isOneToOne: false
+            referencedRelation: "provider_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultation_logs_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
             referencedRelation: "providers"
             referencedColumns: ["id"]
           },
@@ -265,6 +279,13 @@ export type Database = {
             columns: ["patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ehr_records_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "provider_directory"
             referencedColumns: ["id"]
           },
           {
@@ -495,6 +516,62 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "lab_orders_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification_log: {
+        Row: {
+          attempted_at: string
+          booking_id: string | null
+          channel: string
+          created_at: string
+          delivered_at: string | null
+          error: string | null
+          id: string
+          provider: string
+          provider_message_id: string | null
+          recipient: string
+          recipient_user_id: string | null
+          status: string
+          template: string
+        }
+        Insert: {
+          attempted_at?: string
+          booking_id?: string | null
+          channel: string
+          created_at?: string
+          delivered_at?: string | null
+          error?: string | null
+          id?: string
+          provider: string
+          provider_message_id?: string | null
+          recipient: string
+          recipient_user_id?: string | null
+          status: string
+          template: string
+        }
+        Update: {
+          attempted_at?: string
+          booking_id?: string | null
+          channel?: string
+          created_at?: string
+          delivered_at?: string | null
+          error?: string | null
+          id?: string
+          provider?: string
+          provider_message_id?: string | null
+          recipient?: string
+          recipient_user_id?: string | null
+          status?: string
+          template?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_log_booking_id_fkey"
             columns: ["booking_id"]
             isOneToOne: false
             referencedRelation: "bookings"
@@ -742,6 +819,13 @@ export type Database = {
             foreignKeyName: "prescriptions_provider_id_fkey"
             columns: ["provider_id"]
             isOneToOne: false
+            referencedRelation: "provider_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prescriptions_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
             referencedRelation: "providers"
             referencedColumns: ["id"]
           },
@@ -820,6 +904,13 @@ export type Database = {
           start_time?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "provider_availability_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "provider_directory"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "provider_availability_provider_id_fkey"
             columns: ["provider_id"]
@@ -972,7 +1063,36 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      provider_directory: {
+        Row: {
+          consultation_fee_kobo: number | null
+          full_name: string | null
+          id: string | null
+          photo_url: string | null
+          provider_type: string | null
+          user_id: string | null
+          verification_status: string | null
+        }
+        Insert: {
+          consultation_fee_kobo?: number | null
+          full_name?: string | null
+          id?: string | null
+          photo_url?: string | null
+          provider_type?: string | null
+          user_id?: string | null
+          verification_status?: string | null
+        }
+        Update: {
+          consultation_fee_kobo?: number | null
+          full_name?: string | null
+          id?: string | null
+          photo_url?: string | null
+          provider_type?: string | null
+          user_id?: string | null
+          verification_status?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       delete_email: {
