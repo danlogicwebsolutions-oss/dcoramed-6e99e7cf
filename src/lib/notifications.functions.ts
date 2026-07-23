@@ -26,6 +26,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
       .eq("id", data.bookingId)
       .maybeSingle();
     if (!booking) throw new Error("Booking not found");
+    const b = booking;
 
     const { data: patient } = await supabaseAdmin
       .from("patients").select("user_id, full_name, email, phone")
@@ -43,8 +44,8 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
       ? "Your D-Coramed consultation is confirmed"
       : "Your D-Coramed consultation is starting";
     const bodyText = data.kind === "booking_confirmed"
-      ? `Hi ${patientName}, your consultation with ${providerName} is confirmed for ${when}. Join at https://dcoramed.com/consult/${booking.id}. This message contains no clinical details (NDPA 2023).`
-      : `Hi ${patientName}, your consultation with ${providerName} is starting now. Join at https://dcoramed.com/consult/${booking.id}. No clinical details are shared here (NDPA 2023).`;
+      ? `Hi ${patientName}, your consultation with ${providerName} is confirmed for ${when}. Join at https://dcoramed.com/consult/${b.id}. This message contains no clinical details (NDPA 2023).`
+      : `Hi ${patientName}, your consultation with ${providerName} is starting now. Join at https://dcoramed.com/consult/${b.id}. No clinical details are shared here (NDPA 2023).`;
 
     const results: Array<{ channel: string; status: string; error?: string }> = [];
 
@@ -57,7 +58,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
       error?: string | null;
     }) {
       await supabaseAdmin.from("notification_log").insert({
-        booking_id: booking.id,
+        booking_id: b.id,
         recipient_user_id: patient?.user_id ?? null,
         template: data.kind,
         ...row,
