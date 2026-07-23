@@ -61,7 +61,7 @@ function Booking() {
     (async () => {
       const { data: settings } = await supabase.from("system_settings").select("platform_commission_percent").limit(1).maybeSingle();
       if (settings) setCommissionPct(settings.platform_commission_percent);
-      const { data: provs } = await supabase.from("providers").select("id,full_name,provider_type,verification_status,consultation_fee_kobo").eq("verification_status", "active");
+      const { data: provs } = await supabase.from("provider_directory").select("id,full_name,provider_type,verification_status,consultation_fee_kobo");
       setProviders(provs ?? []);
     })();
   }, []);
