@@ -13,6 +13,8 @@ import { ConsultChat } from "@/components/consult-chat";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { verifyPaystackTransaction, initPaystackTransaction } from "@/lib/paystack.functions";
+import { sendBookingReminder } from "@/lib/notifications.functions";
+import { WebRTCConsult } from "@/components/webrtc-consult";
 import { useSearch } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/consult/$bookingId")({
@@ -34,6 +36,7 @@ function Consult() {
   const { user } = useAuth();
   const verify = useServerFn(verifyPaystackTransaction);
   const initPay = useServerFn(initPaystackTransaction);
+  const notify = useServerFn(sendBookingReminder);
   const [booking, setBooking] = useState<any>(null);
   const [provider, setProvider] = useState<any>(null);
   const [patient, setPatient] = useState<any>(null);
@@ -95,6 +98,8 @@ function Consult() {
         setProvider(pr);
         const { data: pt } = await supabase.from("patients").select("*").eq("id", b.patient_id).maybeSingle();
         setPatient(pt);
+        // Fire the consult-starting reminder once; failures land in notification_log.
+        notify({ data: { bookingId, kind: "consult_starting" } }).catch(() => {});
       }
     })();
   }, [bookingId]);
@@ -197,21 +202,13 @@ function Consult() {
           </div>
         </div>
 
-        {/* Video */}
-        <div className="grid md:grid-cols-2 gap-4">
-          <VideoTile label="Patient" name={patient?.full_name ?? "Patient"} audioOnly={audioOnly} />
-          <VideoTile label="Provider" name={provider?.full_name ?? "Provider"} audioOnly={audioOnly} />
-        </div>
-
-        <div className="flex justify-center gap-3">
-          <Button variant="outline" size="lg" onClick={() => setMuted((m) => !m)}>
-            {muted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-            {muted ? "Unmute" : "Mute"}
-          </Button>
-          <Button variant="outline" size="lg" onClick={() => setAudioOnly((v) => !v)}>
-            <Video className="h-4 w-4" /> {audioOnly ? "Restore Video" : "Audio Only"}
-          </Button>
-          <Button variant="destructive" size="lg"><Phone className="h-4 w-4" /> End Call</Button>
+        {/* Video — real WebRTC via Supabase Realtime signalling */}
+        <div className="bg-card rounded-2xl border border-border shadow-soft p-6">
+          <WebRTCConsult
+            bookingId={bookingId}
+            role={user?.id === provider?.user_id ? "provider" : "patient"}
+            peerName={user?.id === provider?.user_id ? (patient?.full_name ?? "Patient") : (provider?.full_name ?? "Provider")}
+          />
         </div>
 
         <ConsultChat bookingId={bookingId} />
