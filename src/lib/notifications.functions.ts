@@ -30,12 +30,12 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
 
     const { data: patient } = await supabaseAdmin
       .from("patients").select("user_id, full_name, email, phone")
-      .eq("id", booking.patient_id).maybeSingle();
+      .eq("id", b.patient_id).maybeSingle();
     const { data: provider } = await supabaseAdmin
-      .from("providers").select("full_name").eq("id", booking.provider_id).maybeSingle();
+      .from("providers").select("full_name").eq("id", b.provider_id).maybeSingle();
 
-    const when = booking.scheduled_at
-      ? new Date(booking.scheduled_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos" })
+    const when = b.scheduled_at
+      ? new Date(b.scheduled_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos" })
       : "your scheduled time";
     const providerName = provider?.full_name ?? "your D-Coramed provider";
     const patientName = patient?.full_name ?? "Patient";
