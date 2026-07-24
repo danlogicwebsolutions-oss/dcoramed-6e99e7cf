@@ -88,8 +88,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "D-Coramed Telemedicine — Nigeria's NDPA-Compliant Care Marketplace" },
       { name: "twitter:description", content: "Book NDPA-compliant online consultations with MDCN-verified Nigerian doctors and licensed hospitals. Secure Paystack payments. Operated by Dan Logic Web Solutions." },
-      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/ngNauq16Z1NXzsZykyV99vcbOkS2/social-images/social-1784885758410-Gemini_Generated_Image_ls8m27ls8m27ls8m.webp" },
-      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/ngNauq16Z1NXzsZykyV99vcbOkS2/social-images/social-1784885758410-Gemini_Generated_Image_ls8m27ls8m27ls8m.webp" },
+      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/ngNauq16Z1NXzsZykyV99vcbOkS2/social-images/social-1784885819890-Gemini_Generated_Image_ls8m27ls8m27ls8m.webp" },
+      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/ngNauq16Z1NXzsZykyV99vcbOkS2/social-images/social-1784885819890-Gemini_Generated_Image_ls8m27ls8m27ls8m.webp" },
     ],
     links: [
       {
