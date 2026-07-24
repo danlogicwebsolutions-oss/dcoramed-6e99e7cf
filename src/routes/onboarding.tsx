@@ -11,6 +11,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { UserRound, Stethoscope, Building2, Shield } from "lucide-react";
 import { FileUpload } from "@/components/file-upload";
+import { createPaystackSubaccount } from "@/lib/paystack.functions";
+import { useServerFn } from "@tanstack/react-start";
+import { CheckCircle2, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/onboarding")({
   head: () => ({
@@ -116,9 +119,48 @@ function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facilit
     license_document_url: "", photo_url: "", signature_url: "",
     cac_document_url: "", ndpc_document_url: "",
   });
+  const [subaccount, setSubaccount] = useState<{ code: string; accountName: string; bankName: string | null } | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+  const createSubaccount = useServerFn(createPaystackSubaccount);
+
+  const canVerify = form.full_name.trim().length >= 2 && !!form.bank_code && /^\d{10}$/.test(form.nuban_account_number);
+
+  // Any bank-field edit invalidates the previously verified subaccount so the
+  // user cannot submit stale bank details bound to a different NUBAN.
+  function updateBankField(patch: any) {
+    setSubaccount(null);
+    setVerifyError(null);
+    setForm({ ...form, ...patch });
+  }
+
+  async function verifyBank() {
+    setVerifying(true);
+    setVerifyError(null);
+    try {
+      const res = await createSubaccount({ data: {
+        business_name: form.full_name.trim(),
+        bank_code: form.bank_code,
+        account_number: form.nuban_account_number,
+        primary_contact_email: form.email || undefined,
+      }});
+      setSubaccount({ code: res.subaccountCode, accountName: res.accountName, bankName: res.bankName });
+      toast.success(`Bank verified: ${res.accountName}`);
+    } catch (e: any) {
+      const msg = e?.message || "Bank verification failed";
+      setVerifyError(msg);
+      toast.error(msg);
+    } finally {
+      setVerifying(false);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!subaccount) {
+      toast.error("You must verify your bank account with Paystack before submitting.");
+      return;
+    }
     setLoading(true);
     const bank = NUBAN_BANKS.find(b => b.code === form.bank_code);
     const payload: any = {
@@ -128,6 +170,7 @@ function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facilit
       bank_code: form.bank_code,
       bank_name: bank?.name ?? null,
       nuban_account_number: form.nuban_account_number,
+      paystack_subaccount_code: subaccount.code,
       license_document_url: form.license_document_url || null,
       photo_url: form.photo_url || null,
       signature_url: form.signature_url || null,
