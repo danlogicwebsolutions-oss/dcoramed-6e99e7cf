@@ -28,6 +28,20 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
     if (!booking) throw new Error("Booking not found");
     const b = booking;
 
+    // SECURITY: only the booking's patient or provider (or a platform admin)
+    // may trigger reminders. Without this, any signed-in user could spam
+    // SMS/email to another patient by guessing a booking id.
+    const [{ data: patientOwner }, { data: providerOwner }, { data: adminCheck }] = await Promise.all([
+      supabaseAdmin.from("patients").select("user_id").eq("id", b.patient_id).maybeSingle(),
+      supabaseAdmin.from("providers").select("user_id").eq("id", b.provider_id).maybeSingle(),
+      supabaseAdmin.rpc("has_role", { _user_id: context.userId, _role: "platform_admin" }),
+    ]);
+    const isParty =
+      patientOwner?.user_id === context.userId ||
+      providerOwner?.user_id === context.userId ||
+      adminCheck === true;
+    if (!isParty) throw new Error("Forbidden");
+
     const { data: patient } = await supabaseAdmin
       .from("patients").select("user_id, full_name, email, phone")
       .eq("id", b.patient_id).maybeSingle();
