@@ -111,7 +111,7 @@ function PatientForm() {
         <Field label="Password" id="p_pass" type="password" value={form.password} onChange={(v) => setForm({ ...form, password: v })} required />
         <FileUpload bucket="avatars" folder="patients" label="Profile Photo (optional)" accept="image/*"
                     value={form.avatar_url} onChange={(v) => setForm({ ...form, avatar_url: v })} />
-        <Button type="submit" disabled={loading} className="w-full">{loading ? "Creating account..." : "Create Patient Account"}</Button>
+        <Button type="submit" disabled={loading} className="w-full btn-gradient rounded-xl h-11 text-base">{loading ? "Creating account..." : "Create Patient Account"}</Button>
       </form>
     </FormCard>
   );
