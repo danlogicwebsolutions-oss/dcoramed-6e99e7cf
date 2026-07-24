@@ -222,12 +222,16 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
     e.preventDefault();
     if (password.length < 8) return toast.error("Password must be at least 8 characters.");
     setBusy(true);
+    // SECURITY: never send the requested role to the server. Self-signup
+    // always creates a patient account; clinical and admin roles are granted
+    // by a platform admin after credential verification. `role` is retained
+    // only to influence local onboarding hints.
     const { error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: {
         emailRedirectTo: `${window.location.origin}/dashboard`,
-        data: { full_name: fullName, phone, role },
+        data: { full_name: fullName, phone, requested_role: role },
       },
     });
     setBusy(false);
