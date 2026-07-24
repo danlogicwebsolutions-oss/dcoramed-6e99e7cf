@@ -76,17 +76,6 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "D-Coramed Telemedicine — Secure Online Care in Nigeria" },
-      { name: "description", content: "D-Coramed by Dan Logic Web Solutions — NDPA-compliant telemedicine marketplace connecting Nigerian patients with MDCN-verified doctors and licensed hospitals." },
-      { name: "author", content: "Dan Logic Web Solutions" },
-      { property: "og:title", content: "D-Coramed Telemedicine" },
-      { property: "og:description", content: "NDPA-compliant telemedicine marketplace. MDCN-verified providers. Secure Paystack payments." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
     links: [
       {
         rel: "stylesheet",
