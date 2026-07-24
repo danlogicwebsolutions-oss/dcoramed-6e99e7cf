@@ -239,7 +239,7 @@ function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facilit
 
         <div>
           <Label>Bank</Label>
-          <Select value={form.bank_code} onValueChange={(v) => setForm({ ...form, bank_code: v })}>
+          <Select value={form.bank_code} onValueChange={(v) => updateBankField({ bank_code: v })}>
             <SelectTrigger><SelectValue placeholder="Choose NUBAN-compatible bank" /></SelectTrigger>
             <SelectContent>
               {NUBAN_BANKS.map((b) => <SelectItem key={b.code} value={b.code}>{b.name}</SelectItem>)}
@@ -247,8 +247,32 @@ function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facilit
           </Select>
         </div>
         <Field label="Local Bank Account Number (NUBAN)" id="pr_acct"
-               value={form.nuban_account_number} onChange={(v) => setForm({ ...form, nuban_account_number: v.replace(/\D/g, "") })}
+               value={form.nuban_account_number} onChange={(v) => updateBankField({ nuban_account_number: v.replace(/\D/g, "") })}
                pattern="^\d{10}$" placeholder="0123456789" required />
+
+        <div className="rounded-xl border border-accent/30 bg-accent/5 p-4 space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-primary">Verify Paystack settlement account</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                We verify your NUBAN with Paystack and create your settlement subaccount before you can submit. Split payouts will be sent here on every consultation.
+              </p>
+            </div>
+            <Button type="button" onClick={verifyBank} disabled={!canVerify || verifying || !!subaccount} variant={subaccount ? "outline" : "default"}>
+              {verifying ? (<><Loader2 className="h-4 w-4 animate-spin" /> Verifying…</>) : subaccount ? (<><CheckCircle2 className="h-4 w-4" /> Verified</>) : "Verify bank account"}
+            </Button>
+          </div>
+          {subaccount && (
+            <div className="rounded-lg bg-background/70 border border-accent/40 px-3 py-2 text-xs text-primary">
+              <div className="flex items-center gap-2 font-medium"><CheckCircle2 className="h-3.5 w-3.5 text-accent" /> Account holder: <span>{subaccount.accountName}</span></div>
+              {subaccount.bankName && <div className="text-muted-foreground mt-0.5">{subaccount.bankName}</div>}
+              <div className="text-muted-foreground mt-0.5">Subaccount: <code className="font-mono">{subaccount.code}</code></div>
+            </div>
+          )}
+          {verifyError && !subaccount && (
+            <div className="rounded-lg bg-destructive/10 border border-destructive/40 px-3 py-2 text-xs text-destructive">{verifyError}</div>
+          )}
+        </div>
 
         <div className="pt-2 border-t border-border">
           <h3 className="font-semibold text-primary text-sm mb-3">Credential Documents</h3>
@@ -272,7 +296,9 @@ function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facilit
           </div>
         </div>
 
-        <Button type="submit" disabled={loading} className="w-full">{loading ? "Submitting..." : "Submit for Verification"}</Button>
+        <Button type="submit" disabled={loading || !subaccount} className="w-full">
+          {loading ? "Submitting..." : subaccount ? "Submit for Verification" : "Verify bank account to continue"}
+        </Button>
         <p className="text-xs text-muted-foreground text-center">
           By submitting you consent to NDPA-compliant processing of your credentials for verification purposes only.
         </p>
