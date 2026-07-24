@@ -45,26 +45,33 @@ const NUBAN_BANKS = [
 
 function Onboarding() {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen premium-backdrop">
       <EmergencyBanner />
       <SiteHeader />
-      <main className="mx-auto max-w-3xl px-4 py-12">
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-primary tracking-tight">Create your D-Coramed account</h1>
-          <p className="text-muted-foreground mt-2">Select the portal that best describes you.</p>
+      <main className="mx-auto max-w-3xl px-4 py-14">
+        <div className="text-center mb-10">
+          <div className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-white/60 backdrop-blur px-3 py-1 text-[11px] uppercase tracking-widest text-primary/80 shadow-soft">
+            <Shield className="h-3 w-3" /> NDPA-compliant · MDCN-verified
+          </div>
+          <h1 className="mt-4 text-5xl md:text-6xl font-bold tracking-tight gradient-text">Create your D-Coramed account</h1>
+          <p className="text-muted-foreground mt-3 text-lg">Select the portal that best describes you.</p>
         </div>
 
         <Tabs defaultValue="patient" className="w-full">
-          <TabsList className="grid grid-cols-3 w-full mb-6">
-            <TabsTrigger value="patient"><UserRound className="h-4 w-4 mr-1.5" />Patient</TabsTrigger>
-            <TabsTrigger value="doctor"><Stethoscope className="h-4 w-4 mr-1.5" />Independent Doctor</TabsTrigger>
-            <TabsTrigger value="hospital"><Building2 className="h-4 w-4 mr-1.5" />Hospital Facility</TabsTrigger>
+          <TabsList className="grid grid-cols-3 w-full mb-6 h-auto p-1.5 bg-white/60 backdrop-blur border border-white/60 shadow-soft rounded-2xl">
+            <TabsTrigger value="patient" className="rounded-xl data-[state=active]:btn-gradient data-[state=active]:text-white py-2.5"><UserRound className="h-4 w-4 mr-1.5" />Patient</TabsTrigger>
+            <TabsTrigger value="doctor" className="rounded-xl data-[state=active]:btn-gradient data-[state=active]:text-white py-2.5"><Stethoscope className="h-4 w-4 mr-1.5" />Independent Doctor</TabsTrigger>
+            <TabsTrigger value="hospital" className="rounded-xl data-[state=active]:btn-gradient data-[state=active]:text-white py-2.5"><Building2 className="h-4 w-4 mr-1.5" />Hospital Facility</TabsTrigger>
           </TabsList>
 
           <TabsContent value="patient"><PatientForm /></TabsContent>
           <TabsContent value="doctor"><ProviderForm type="independent_doctor" /></TabsContent>
           <TabsContent value="hospital"><ProviderForm type="hospital_facility" /></TabsContent>
         </Tabs>
+
+        <p className="text-center text-xs text-muted-foreground mt-6">
+          Transparent, real-time pricing. NDPA-compliant. MDCN-verified providers only.
+        </p>
       </main>
       <SiteFooter />
     </div>
@@ -72,7 +79,7 @@ function Onboarding() {
 }
 
 function FormCard({ children }: { children: React.ReactNode }) {
-  return <div className="bg-card rounded-2xl border border-border shadow-soft p-6 md:p-8 space-y-4">{children}</div>;
+  return <div className="glass-panel rounded-3xl p-6 md:p-8 space-y-4">{children}</div>;
 }
 
 function PatientForm() {
