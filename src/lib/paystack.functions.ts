@@ -7,7 +7,6 @@ const initSchema = z.object({
   email: z.string().email(),
   amountNgn: z.number().int().positive().max(10_000_000),
   callbackUrl: z.string().url(),
-  subaccountCode: z.string().trim().min(3).max(64).optional(),
 });
 
 export const initPaystackTransaction = createServerFn({ method: "POST" })
@@ -18,6 +17,21 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
     if (!secret) throw new Error("Paystack not configured");
 
     const reference = `DCM-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+
+    // Look up the provider's Paystack subaccount server-side so Paystack can
+    // split the fee automatically. The providers table has locked RLS, so we
+    // read it via the admin client after authorizing the caller.
+    let subaccountCode: string | null = null;
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: bk } = await supabaseAdmin
+        .from("bookings").select("provider_id, patient_id").eq("id", data.bookingId).maybeSingle();
+      if (bk?.provider_id) {
+        const { data: prov } = await supabaseAdmin
+          .from("providers").select("paystack_subaccount_code").eq("id", bk.provider_id).maybeSingle();
+        subaccountCode = prov?.paystack_subaccount_code ?? null;
+      }
+    } catch { /* fall back to platform-only charge */ }
 
     const res = await fetch("https://api.paystack.co/transaction/initialize", {
       method: "POST",
@@ -31,8 +45,8 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
         reference,
         callback_url: data.callbackUrl,
         metadata: { booking_id: data.bookingId, patient_user_id: context.userId },
-        ...(data.subaccountCode
-          ? { subaccount: data.subaccountCode, bearer: "subaccount" }
+        ...(subaccountCode
+          ? { subaccount: subaccountCode, bearer: "subaccount" }
           : {}),
       }),
     });
