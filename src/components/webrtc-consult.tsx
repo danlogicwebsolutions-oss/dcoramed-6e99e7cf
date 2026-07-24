@@ -72,7 +72,7 @@ export function WebRTCConsult({
       stream.getTracks().forEach((t) => pc.addTrack(t, stream));
 
       const channel = supabase.channel(`consult:${bookingId}`, {
-        config: { broadcast: { self: false } },
+        config: { broadcast: { self: false }, private: true },
       });
       channelRef.current = channel;
 
