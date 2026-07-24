@@ -7,6 +7,7 @@ const initSchema = z.object({
   email: z.string().email(),
   amountNgn: z.number().int().positive().max(10_000_000),
   callbackUrl: z.string().url(),
+  subaccountCode: z.string().trim().min(3).max(64).optional(),
 });
 
 export const initPaystackTransaction = createServerFn({ method: "POST" })
@@ -30,6 +31,9 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
         reference,
         callback_url: data.callbackUrl,
         metadata: { booking_id: data.bookingId, patient_user_id: context.userId },
+        ...(data.subaccountCode
+          ? { subaccount: data.subaccountCode, bearer: "subaccount" }
+          : {}),
       }),
     });
 
