@@ -101,33 +101,36 @@ function Booking() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen premium-backdrop">
       <EmergencyBanner />
       <SiteHeader />
       <main className="mx-auto max-w-4xl px-4 py-10 space-y-8">
-        <div>
-          <h1 className="text-4xl font-bold text-primary tracking-tight">Book your consultation</h1>
-          <p className="text-muted-foreground mt-2">Transparent, real-time pricing. NDPA-compliant. MDCN-verified providers only.</p>
+        <div className="text-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-white/60 backdrop-blur px-3 py-1 text-[11px] uppercase tracking-widest text-primary/80 shadow-soft">
+            <ShieldCheck className="h-3 w-3" /> Verified providers · Split-payment secure
+          </div>
+          <h1 className="mt-4 text-5xl md:text-6xl font-bold tracking-tight gradient-text">Book your consultation</h1>
+          <p className="text-muted-foreground mt-3 text-lg">Transparent, real-time pricing. NDPA-compliant. MDCN-verified providers only.</p>
           {profile?.profile_number && (
-            <div className="mt-2 inline-flex items-center gap-2 rounded-full bg-accent/10 text-accent text-xs px-3 py-1">
+            <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-accent/10 text-accent text-xs px-3 py-1">
               <ShieldCheck className="h-3 w-3" /> Your profile number: <strong>{profile.profile_number}</strong>
             </div>
           )}
         </div>
 
-        <div className="rounded-2xl border border-accent/30 bg-accent/5 p-5 flex flex-col md:flex-row md:items-end gap-3">
+        <div className="glass-panel rounded-3xl p-6 flex flex-col md:flex-row md:items-end gap-3">
           <div className="flex-1">
             <Label className="text-primary font-semibold flex items-center gap-2"><Zap className="h-4 w-4" /> Quick consultation by profile number</Label>
             <p className="text-xs text-muted-foreground mt-1">Enter your D-Coramed profile number to pre-fill your details and drop into a doctor's waiting room instantly.</p>
-            <Input value={quickPn} onChange={(e) => setQuickPn(e.target.value)} placeholder="DCM-001234" className="mt-2 uppercase" />
+            <Input value={quickPn} onChange={(e) => setQuickPn(e.target.value)} placeholder="DCM-001234" className="mt-2 uppercase bg-white/70" />
           </div>
-          <Button variant="secondary" onClick={quickBookByProfile} disabled={quickBusy}>
+          <Button onClick={quickBookByProfile} disabled={quickBusy} className="btn-gradient rounded-xl">
             {quickBusy ? "Loading…" : "Load my profile"}
           </Button>
         </div>
 
         <div className="grid md:grid-cols-2 gap-6">
-          <div className="bg-card rounded-2xl border border-border shadow-soft p-6 space-y-5">
+          <div className="glass-panel rounded-3xl p-6 space-y-5">
             <h2 className="font-semibold text-primary">Patient details</h2>
             <div>
               <Label>Full Name</Label>
@@ -182,7 +185,7 @@ function Booking() {
             )}
           </div>
 
-          <div className="bg-card rounded-2xl border border-border shadow-soft p-6">
+          <div className="glass-panel rounded-3xl p-6">
             <h2 className="font-semibold text-primary">Provider consultation fee</h2>
             {!activeProvider ? (
               <div className="mt-8 text-center text-sm text-muted-foreground py-10 border-2 border-dashed border-border rounded-xl">
@@ -208,7 +211,7 @@ function Booking() {
 
         <div className="flex justify-end">
           {selectedProvider && slot && patient.full_name && patient.email && (
-            <Button size="lg" onClick={() => setConsentOpen(true)} className="shadow-clinical">
+            <Button size="lg" onClick={() => setConsentOpen(true)} className="btn-gradient rounded-2xl h-12 px-6">
               <CreditCard className="h-5 w-5" /> Proceed to Checkout · {NGN.format(fee)}
             </Button>
           )}

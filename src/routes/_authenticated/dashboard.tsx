@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  Stethoscope, CalendarDays, ShieldCheck, Pill, FlaskConical, FileText, Users, Building2, ClipboardList,
+  Stethoscope, CalendarDays, ShieldCheck, Pill, FlaskConical, FileText, Users, Building2, ClipboardList, Sparkles,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -31,7 +33,39 @@ function Dashboard() {
         </div>
       </div>
 
+      {(primaryRole === "doctor" || primaryRole === "nurse") && <ProviderFirstRunPrompt userId={user?.id ?? null} />}
+
       <RoleCards role={primaryRole} />
+    </div>
+  );
+}
+
+function ProviderFirstRunPrompt({ userId }: { userId: string | null }) {
+  const [needsSetup, setNeedsSetup] = useState(false);
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    (async () => {
+      const { count } = await supabase
+        .from("provider_availability")
+        .select("id", { head: true, count: "exact" })
+        .eq("provider_id", userId)
+        .eq("active", true);
+      if (!cancelled) setNeedsSetup((count ?? 0) === 0);
+    })();
+    return () => { cancelled = true; };
+  }, [userId]);
+  if (!needsSetup) return null;
+  return (
+    <div className="relative overflow-hidden rounded-2xl border border-accent/40 bg-gradient-to-r from-primary/10 via-accent/10 to-primary/5 p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+      <div className="h-10 w-10 rounded-xl bg-accent/20 text-accent flex items-center justify-center shrink-0">
+        <Sparkles className="h-5 w-5" />
+      </div>
+      <div className="flex-1">
+        <h2 className="font-semibold text-primary">Publish your first availability</h2>
+        <p className="text-sm text-muted-foreground">Patients cannot book you until you set weekly slots. Takes under a minute.</p>
+      </div>
+      <Button asChild><Link to="/availability">Add your first availability</Link></Button>
     </div>
   );
 }

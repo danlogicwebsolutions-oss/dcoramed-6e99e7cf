@@ -76,23 +76,31 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "D-Coramed Telemedicine — Secure Online Care in Nigeria" },
-      { name: "description", content: "D-Coramed by Dan Logic Web Solutions — NDPA-compliant telemedicine marketplace connecting Nigerian patients with MDCN-verified doctors and licensed hospitals." },
-      { name: "author", content: "Dan Logic Web Solutions" },
-      { property: "og:title", content: "D-Coramed Telemedicine" },
-      { property: "og:description", content: "NDPA-compliant telemedicine marketplace. MDCN-verified providers. Secure Paystack payments." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
     links: [
       {
         rel: "stylesheet",
         href: appCss,
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/icons/icon-192.png" },
+    ],
+    meta: [
+      { charSet: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { title: "D-Coramed Telemedicine — Secure Online Care in Nigeria" },
+      { name: "description", content: "D-Coramed by Dan Logic Web Solutions — NDPA-compliant telemedicine marketplace connecting Nigerian patients with MDCN-verified doctors and licensed hospitals." },
+      { name: "author", content: "Dan Logic Web Solutions" },
+      { name: "theme-color", content: "#0F172A" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+      { name: "apple-mobile-web-app-title", content: "D-Coramed" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "application-name", content: "D-Coramed" },
+      { property: "og:title", content: "D-Coramed Telemedicine" },
+      { property: "og:description", content: "NDPA-compliant telemedicine marketplace. MDCN-verified providers. Secure Paystack payments." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   shellComponent: RootShell,

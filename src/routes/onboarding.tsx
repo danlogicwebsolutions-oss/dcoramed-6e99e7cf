@@ -11,6 +11,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { UserRound, Stethoscope, Building2, Shield } from "lucide-react";
 import { FileUpload } from "@/components/file-upload";
+import { createPaystackSubaccount } from "@/lib/paystack.functions";
+import { useServerFn } from "@tanstack/react-start";
+import { CheckCircle2, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/onboarding")({
   head: () => ({
@@ -42,26 +45,33 @@ const NUBAN_BANKS = [
 
 function Onboarding() {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen premium-backdrop">
       <EmergencyBanner />
       <SiteHeader />
-      <main className="mx-auto max-w-3xl px-4 py-12">
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-primary tracking-tight">Create your D-Coramed account</h1>
-          <p className="text-muted-foreground mt-2">Select the portal that best describes you.</p>
+      <main className="mx-auto max-w-3xl px-4 py-14">
+        <div className="text-center mb-10">
+          <div className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-white/60 backdrop-blur px-3 py-1 text-[11px] uppercase tracking-widest text-primary/80 shadow-soft">
+            <Shield className="h-3 w-3" /> NDPA-compliant · MDCN-verified
+          </div>
+          <h1 className="mt-4 text-5xl md:text-6xl font-bold tracking-tight gradient-text">Create your D-Coramed account</h1>
+          <p className="text-muted-foreground mt-3 text-lg">Select the portal that best describes you.</p>
         </div>
 
         <Tabs defaultValue="patient" className="w-full">
-          <TabsList className="grid grid-cols-3 w-full mb-6">
-            <TabsTrigger value="patient"><UserRound className="h-4 w-4 mr-1.5" />Patient</TabsTrigger>
-            <TabsTrigger value="doctor"><Stethoscope className="h-4 w-4 mr-1.5" />Independent Doctor</TabsTrigger>
-            <TabsTrigger value="hospital"><Building2 className="h-4 w-4 mr-1.5" />Hospital Facility</TabsTrigger>
+          <TabsList className="grid grid-cols-3 w-full mb-6 h-auto p-1.5 bg-white/60 backdrop-blur border border-white/60 shadow-soft rounded-2xl">
+            <TabsTrigger value="patient" className="rounded-xl data-[state=active]:btn-gradient data-[state=active]:text-white py-2.5"><UserRound className="h-4 w-4 mr-1.5" />Patient</TabsTrigger>
+            <TabsTrigger value="doctor" className="rounded-xl data-[state=active]:btn-gradient data-[state=active]:text-white py-2.5"><Stethoscope className="h-4 w-4 mr-1.5" />Independent Doctor</TabsTrigger>
+            <TabsTrigger value="hospital" className="rounded-xl data-[state=active]:btn-gradient data-[state=active]:text-white py-2.5"><Building2 className="h-4 w-4 mr-1.5" />Hospital Facility</TabsTrigger>
           </TabsList>
 
           <TabsContent value="patient"><PatientForm /></TabsContent>
           <TabsContent value="doctor"><ProviderForm type="independent_doctor" /></TabsContent>
           <TabsContent value="hospital"><ProviderForm type="hospital_facility" /></TabsContent>
         </Tabs>
+
+        <p className="text-center text-xs text-muted-foreground mt-6">
+          Transparent, real-time pricing. NDPA-compliant. MDCN-verified providers only.
+        </p>
       </main>
       <SiteFooter />
     </div>
@@ -69,7 +79,7 @@ function Onboarding() {
 }
 
 function FormCard({ children }: { children: React.ReactNode }) {
-  return <div className="bg-card rounded-2xl border border-border shadow-soft p-6 md:p-8 space-y-4">{children}</div>;
+  return <div className="glass-panel rounded-3xl p-6 md:p-8 space-y-4">{children}</div>;
 }
 
 function PatientForm() {
@@ -101,7 +111,7 @@ function PatientForm() {
         <Field label="Password" id="p_pass" type="password" value={form.password} onChange={(v) => setForm({ ...form, password: v })} required />
         <FileUpload bucket="avatars" folder="patients" label="Profile Photo (optional)" accept="image/*"
                     value={form.avatar_url} onChange={(v) => setForm({ ...form, avatar_url: v })} />
-        <Button type="submit" disabled={loading} className="w-full">{loading ? "Creating account..." : "Create Patient Account"}</Button>
+        <Button type="submit" disabled={loading} className="w-full btn-gradient rounded-xl h-11 text-base">{loading ? "Creating account..." : "Create Patient Account"}</Button>
       </form>
     </FormCard>
   );
@@ -116,9 +126,48 @@ function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facilit
     license_document_url: "", photo_url: "", signature_url: "",
     cac_document_url: "", ndpc_document_url: "",
   });
+  const [subaccount, setSubaccount] = useState<{ code: string; accountName: string; bankName: string | null } | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+  const createSubaccount = useServerFn(createPaystackSubaccount);
+
+  const canVerify = form.full_name.trim().length >= 2 && !!form.bank_code && /^\d{10}$/.test(form.nuban_account_number);
+
+  // Any bank-field edit invalidates the previously verified subaccount so the
+  // user cannot submit stale bank details bound to a different NUBAN.
+  function updateBankField(patch: any) {
+    setSubaccount(null);
+    setVerifyError(null);
+    setForm({ ...form, ...patch });
+  }
+
+  async function verifyBank() {
+    setVerifying(true);
+    setVerifyError(null);
+    try {
+      const res = await createSubaccount({ data: {
+        business_name: form.full_name.trim(),
+        bank_code: form.bank_code,
+        account_number: form.nuban_account_number,
+        primary_contact_email: form.email || undefined,
+      }});
+      setSubaccount({ code: res.subaccountCode, accountName: res.accountName, bankName: res.bankName });
+      toast.success(`Bank verified: ${res.accountName}`);
+    } catch (e: any) {
+      const msg = e?.message || "Bank verification failed";
+      setVerifyError(msg);
+      toast.error(msg);
+    } finally {
+      setVerifying(false);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!subaccount) {
+      toast.error("You must verify your bank account with Paystack before submitting.");
+      return;
+    }
     setLoading(true);
     const bank = NUBAN_BANKS.find(b => b.code === form.bank_code);
     const payload: any = {
@@ -128,6 +177,7 @@ function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facilit
       bank_code: form.bank_code,
       bank_name: bank?.name ?? null,
       nuban_account_number: form.nuban_account_number,
+      paystack_subaccount_code: subaccount.code,
       license_document_url: form.license_document_url || null,
       photo_url: form.photo_url || null,
       signature_url: form.signature_url || null,
@@ -196,7 +246,7 @@ function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facilit
 
         <div>
           <Label>Bank</Label>
-          <Select value={form.bank_code} onValueChange={(v) => setForm({ ...form, bank_code: v })}>
+          <Select value={form.bank_code} onValueChange={(v) => updateBankField({ bank_code: v })}>
             <SelectTrigger><SelectValue placeholder="Choose NUBAN-compatible bank" /></SelectTrigger>
             <SelectContent>
               {NUBAN_BANKS.map((b) => <SelectItem key={b.code} value={b.code}>{b.name}</SelectItem>)}
@@ -204,8 +254,32 @@ function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facilit
           </Select>
         </div>
         <Field label="Local Bank Account Number (NUBAN)" id="pr_acct"
-               value={form.nuban_account_number} onChange={(v) => setForm({ ...form, nuban_account_number: v.replace(/\D/g, "") })}
+               value={form.nuban_account_number} onChange={(v) => updateBankField({ nuban_account_number: v.replace(/\D/g, "") })}
                pattern="^\d{10}$" placeholder="0123456789" required />
+
+        <div className="rounded-xl border border-accent/30 bg-accent/5 p-4 space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-primary">Verify Paystack settlement account</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                We verify your NUBAN with Paystack and create your settlement subaccount before you can submit. Split payouts will be sent here on every consultation.
+              </p>
+            </div>
+            <Button type="button" onClick={verifyBank} disabled={!canVerify || verifying || !!subaccount} variant={subaccount ? "outline" : "default"}>
+              {verifying ? (<><Loader2 className="h-4 w-4 animate-spin" /> Verifying…</>) : subaccount ? (<><CheckCircle2 className="h-4 w-4" /> Verified</>) : "Verify bank account"}
+            </Button>
+          </div>
+          {subaccount && (
+            <div className="rounded-lg bg-background/70 border border-accent/40 px-3 py-2 text-xs text-primary">
+              <div className="flex items-center gap-2 font-medium"><CheckCircle2 className="h-3.5 w-3.5 text-accent" /> Account holder: <span>{subaccount.accountName}</span></div>
+              {subaccount.bankName && <div className="text-muted-foreground mt-0.5">{subaccount.bankName}</div>}
+              <div className="text-muted-foreground mt-0.5">Subaccount: <code className="font-mono">{subaccount.code}</code></div>
+            </div>
+          )}
+          {verifyError && !subaccount && (
+            <div className="rounded-lg bg-destructive/10 border border-destructive/40 px-3 py-2 text-xs text-destructive">{verifyError}</div>
+          )}
+        </div>
 
         <div className="pt-2 border-t border-border">
           <h3 className="font-semibold text-primary text-sm mb-3">Credential Documents</h3>
@@ -229,7 +303,9 @@ function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facilit
           </div>
         </div>
 
-        <Button type="submit" disabled={loading} className="w-full">{loading ? "Submitting..." : "Submit for Verification"}</Button>
+        <Button type="submit" disabled={loading || !subaccount} className="w-full">
+          {loading ? "Submitting..." : subaccount ? "Submit for Verification" : "Verify bank account to continue"}
+        </Button>
         <p className="text-xs text-muted-foreground text-center">
           By submitting you consent to NDPA-compliant processing of your credentials for verification purposes only.
         </p>
