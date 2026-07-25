@@ -218,12 +218,11 @@
   color: white;
   box-shadow: 0 12px 30px -12px color-mix(in oklab, oklch(0.55 0.15 255) 60%, transparent);
   transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
-}
-
-@utility btn-gradient:hover {
-  filter: brightness(1.05);
-  transform: translateY(-1px);
-  box-shadow: 0 18px 40px -16px color-mix(in oklab, oklch(0.55 0.15 255) 70%, transparent);
+  &:hover {
+    filter: brightness(1.05);
+    transform: translateY(-1px);
+    box-shadow: 0 18px 40px -16px color-mix(in oklab, oklch(0.55 0.15 255) 70%, transparent);
+  }
 }
 
 @utility role-card-gradient {
