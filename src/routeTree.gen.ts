@@ -27,6 +27,7 @@ import { Route as AuthenticatedPaymentsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedPatientsRouteImport } from './routes/_authenticated/patients'
 import { Route as AuthenticatedLabOrdersRouteImport } from './routes/_authenticated/lab-orders'
 import { Route as AuthenticatedHmoClaimsRouteImport } from './routes/_authenticated/hmo-claims'
+import { Route as AuthenticatedEarningsRouteImport } from './routes/_authenticated/earnings'
 import { Route as AuthenticatedDownloadRecordsRouteImport } from './routes/_authenticated/download-records'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedAvailabilityRouteImport } from './routes/_authenticated/availability'
@@ -125,6 +126,11 @@ const AuthenticatedHmoClaimsRoute = AuthenticatedHmoClaimsRouteImport.update({
   path: '/hmo-claims',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedEarningsRoute = AuthenticatedEarningsRouteImport.update({
+  id: '/earnings',
+  path: '/earnings',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedDownloadRecordsRoute =
   AuthenticatedDownloadRecordsRouteImport.update({
     id: '/download-records',
@@ -175,6 +181,7 @@ export interface FileRoutesByFullPath {
   '/availability': typeof AuthenticatedAvailabilityRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/download-records': typeof AuthenticatedDownloadRecordsRoute
+  '/earnings': typeof AuthenticatedEarningsRoute
   '/hmo-claims': typeof AuthenticatedHmoClaimsRoute
   '/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/patients': typeof AuthenticatedPatientsRoute
@@ -200,6 +207,7 @@ export interface FileRoutesByTo {
   '/availability': typeof AuthenticatedAvailabilityRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/download-records': typeof AuthenticatedDownloadRecordsRoute
+  '/earnings': typeof AuthenticatedEarningsRoute
   '/hmo-claims': typeof AuthenticatedHmoClaimsRoute
   '/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/patients': typeof AuthenticatedPatientsRoute
@@ -227,6 +235,7 @@ export interface FileRoutesById {
   '/_authenticated/availability': typeof AuthenticatedAvailabilityRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/download-records': typeof AuthenticatedDownloadRecordsRoute
+  '/_authenticated/earnings': typeof AuthenticatedEarningsRoute
   '/_authenticated/hmo-claims': typeof AuthenticatedHmoClaimsRoute
   '/_authenticated/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/_authenticated/patients': typeof AuthenticatedPatientsRoute
@@ -254,6 +263,7 @@ export interface FileRouteTypes {
     | '/availability'
     | '/dashboard'
     | '/download-records'
+    | '/earnings'
     | '/hmo-claims'
     | '/lab-orders'
     | '/patients'
@@ -279,6 +289,7 @@ export interface FileRouteTypes {
     | '/availability'
     | '/dashboard'
     | '/download-records'
+    | '/earnings'
     | '/hmo-claims'
     | '/lab-orders'
     | '/patients'
@@ -305,6 +316,7 @@ export interface FileRouteTypes {
     | '/_authenticated/availability'
     | '/_authenticated/dashboard'
     | '/_authenticated/download-records'
+    | '/_authenticated/earnings'
     | '/_authenticated/hmo-claims'
     | '/_authenticated/lab-orders'
     | '/_authenticated/patients'
@@ -461,6 +473,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHmoClaimsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/earnings': {
+      id: '/_authenticated/earnings'
+      path: '/earnings'
+      fullPath: '/earnings'
+      preLoaderRoute: typeof AuthenticatedEarningsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/download-records': {
       id: '/_authenticated/download-records'
       path: '/download-records'
@@ -511,6 +530,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAvailabilityRoute: typeof AuthenticatedAvailabilityRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDownloadRecordsRoute: typeof AuthenticatedDownloadRecordsRoute
+  AuthenticatedEarningsRoute: typeof AuthenticatedEarningsRoute
   AuthenticatedHmoClaimsRoute: typeof AuthenticatedHmoClaimsRoute
   AuthenticatedLabOrdersRoute: typeof AuthenticatedLabOrdersRoute
   AuthenticatedPatientsRoute: typeof AuthenticatedPatientsRoute
@@ -525,6 +545,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAvailabilityRoute: AuthenticatedAvailabilityRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDownloadRecordsRoute: AuthenticatedDownloadRecordsRoute,
+  AuthenticatedEarningsRoute: AuthenticatedEarningsRoute,
   AuthenticatedHmoClaimsRoute: AuthenticatedHmoClaimsRoute,
   AuthenticatedLabOrdersRoute: AuthenticatedLabOrdersRoute,
   AuthenticatedPatientsRoute: AuthenticatedPatientsRoute,
