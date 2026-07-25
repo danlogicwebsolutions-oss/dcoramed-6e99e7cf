@@ -72,7 +72,6 @@ function Consult() {
         data: {
           bookingId,
           email: patient.email,
-          amountNgn: Math.round((booking.session_fee_kobo ?? 0) / 100),
           callbackUrl: `${window.location.origin}/consult/${bookingId}`,
         },
       });
