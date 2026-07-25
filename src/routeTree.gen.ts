@@ -27,6 +27,7 @@ import { Route as AuthenticatedPaymentsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedPatientsRouteImport } from './routes/_authenticated/patients'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedLabOrdersRouteImport } from './routes/_authenticated/lab-orders'
+import { Route as AuthenticatedInventoryRouteImport } from './routes/_authenticated/inventory'
 import { Route as AuthenticatedHmoClaimsRouteImport } from './routes/_authenticated/hmo-claims'
 import { Route as AuthenticatedEarningsRouteImport } from './routes/_authenticated/earnings'
 import { Route as AuthenticatedDownloadRecordsRouteImport } from './routes/_authenticated/download-records'
@@ -34,6 +35,9 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAvailabilityRouteImport } from './routes/_authenticated/availability'
 import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authenticated/appointments'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
+import { Route as AuthenticatedPharmacyPendingRouteImport } from './routes/_authenticated/pharmacy.pending'
+import { Route as AuthenticatedPharmacyNewRouteImport } from './routes/_authenticated/pharmacy.new'
+import { Route as AuthenticatedPharmacyCompletedRouteImport } from './routes/_authenticated/pharmacy.completed'
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 
 const TermsRoute = TermsRouteImport.update({
@@ -127,6 +131,11 @@ const AuthenticatedLabOrdersRoute = AuthenticatedLabOrdersRouteImport.update({
   path: '/lab-orders',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedInventoryRoute = AuthenticatedInventoryRouteImport.update({
+  id: '/inventory',
+  path: '/inventory',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedHmoClaimsRoute = AuthenticatedHmoClaimsRouteImport.update({
   id: '/hmo-claims',
   path: '/hmo-claims',
@@ -166,6 +175,24 @@ const ApiPublicPaystackWebhookRoute =
     path: '/api/public/paystack-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AuthenticatedPharmacyPendingRoute =
+  AuthenticatedPharmacyPendingRouteImport.update({
+    id: '/pending',
+    path: '/pending',
+    getParentRoute: () => AuthenticatedPharmacyRoute,
+  } as any)
+const AuthenticatedPharmacyNewRoute =
+  AuthenticatedPharmacyNewRouteImport.update({
+    id: '/new',
+    path: '/new',
+    getParentRoute: () => AuthenticatedPharmacyRoute,
+  } as any)
+const AuthenticatedPharmacyCompletedRoute =
+  AuthenticatedPharmacyCompletedRouteImport.update({
+    id: '/completed',
+    path: '/completed',
+    getParentRoute: () => AuthenticatedPharmacyRoute,
+  } as any)
 const LovableEmailQueueProcessRoute =
   LovableEmailQueueProcessRouteImport.update({
     id: '/lovable/email/queue/process',
@@ -189,14 +216,18 @@ export interface FileRoutesByFullPath {
   '/download-records': typeof AuthenticatedDownloadRecordsRoute
   '/earnings': typeof AuthenticatedEarningsRoute
   '/hmo-claims': typeof AuthenticatedHmoClaimsRoute
+  '/inventory': typeof AuthenticatedInventoryRoute
   '/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/patients': typeof AuthenticatedPatientsRoute
   '/payments': typeof AuthenticatedPaymentsRoute
-  '/pharmacy': typeof AuthenticatedPharmacyRoute
+  '/pharmacy': typeof AuthenticatedPharmacyRouteWithChildren
   '/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/records': typeof AuthenticatedRecordsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
+  '/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
+  '/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
+  '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
 }
@@ -216,14 +247,18 @@ export interface FileRoutesByTo {
   '/download-records': typeof AuthenticatedDownloadRecordsRoute
   '/earnings': typeof AuthenticatedEarningsRoute
   '/hmo-claims': typeof AuthenticatedHmoClaimsRoute
+  '/inventory': typeof AuthenticatedInventoryRoute
   '/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/patients': typeof AuthenticatedPatientsRoute
   '/payments': typeof AuthenticatedPaymentsRoute
-  '/pharmacy': typeof AuthenticatedPharmacyRoute
+  '/pharmacy': typeof AuthenticatedPharmacyRouteWithChildren
   '/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/records': typeof AuthenticatedRecordsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
+  '/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
+  '/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
+  '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
 }
@@ -245,14 +280,18 @@ export interface FileRoutesById {
   '/_authenticated/download-records': typeof AuthenticatedDownloadRecordsRoute
   '/_authenticated/earnings': typeof AuthenticatedEarningsRoute
   '/_authenticated/hmo-claims': typeof AuthenticatedHmoClaimsRoute
+  '/_authenticated/inventory': typeof AuthenticatedInventoryRoute
   '/_authenticated/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
   '/_authenticated/patients': typeof AuthenticatedPatientsRoute
   '/_authenticated/payments': typeof AuthenticatedPaymentsRoute
-  '/_authenticated/pharmacy': typeof AuthenticatedPharmacyRoute
+  '/_authenticated/pharmacy': typeof AuthenticatedPharmacyRouteWithChildren
   '/_authenticated/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/_authenticated/records': typeof AuthenticatedRecordsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
+  '/_authenticated/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
+  '/_authenticated/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
+  '/_authenticated/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
 }
@@ -274,6 +313,7 @@ export interface FileRouteTypes {
     | '/download-records'
     | '/earnings'
     | '/hmo-claims'
+    | '/inventory'
     | '/lab-orders'
     | '/messages'
     | '/patients'
@@ -282,6 +322,9 @@ export interface FileRouteTypes {
     | '/prescriptions'
     | '/records'
     | '/consult/$bookingId'
+    | '/pharmacy/completed'
+    | '/pharmacy/new'
+    | '/pharmacy/pending'
     | '/api/public/paystack-webhook'
     | '/lovable/email/queue/process'
   fileRoutesByTo: FileRoutesByTo
@@ -301,6 +344,7 @@ export interface FileRouteTypes {
     | '/download-records'
     | '/earnings'
     | '/hmo-claims'
+    | '/inventory'
     | '/lab-orders'
     | '/messages'
     | '/patients'
@@ -309,6 +353,9 @@ export interface FileRouteTypes {
     | '/prescriptions'
     | '/records'
     | '/consult/$bookingId'
+    | '/pharmacy/completed'
+    | '/pharmacy/new'
+    | '/pharmacy/pending'
     | '/api/public/paystack-webhook'
     | '/lovable/email/queue/process'
   id:
@@ -329,6 +376,7 @@ export interface FileRouteTypes {
     | '/_authenticated/download-records'
     | '/_authenticated/earnings'
     | '/_authenticated/hmo-claims'
+    | '/_authenticated/inventory'
     | '/_authenticated/lab-orders'
     | '/_authenticated/messages'
     | '/_authenticated/patients'
@@ -337,6 +385,9 @@ export interface FileRouteTypes {
     | '/_authenticated/prescriptions'
     | '/_authenticated/records'
     | '/consult/$bookingId'
+    | '/_authenticated/pharmacy/completed'
+    | '/_authenticated/pharmacy/new'
+    | '/_authenticated/pharmacy/pending'
     | '/api/public/paystack-webhook'
     | '/lovable/email/queue/process'
   fileRoutesById: FileRoutesById
@@ -485,6 +536,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedLabOrdersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/inventory': {
+      id: '/_authenticated/inventory'
+      path: '/inventory'
+      fullPath: '/inventory'
+      preLoaderRoute: typeof AuthenticatedInventoryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/hmo-claims': {
       id: '/_authenticated/hmo-claims'
       path: '/hmo-claims'
@@ -534,6 +592,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaystackWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/pharmacy/pending': {
+      id: '/_authenticated/pharmacy/pending'
+      path: '/pending'
+      fullPath: '/pharmacy/pending'
+      preLoaderRoute: typeof AuthenticatedPharmacyPendingRouteImport
+      parentRoute: typeof AuthenticatedPharmacyRoute
+    }
+    '/_authenticated/pharmacy/new': {
+      id: '/_authenticated/pharmacy/new'
+      path: '/new'
+      fullPath: '/pharmacy/new'
+      preLoaderRoute: typeof AuthenticatedPharmacyNewRouteImport
+      parentRoute: typeof AuthenticatedPharmacyRoute
+    }
+    '/_authenticated/pharmacy/completed': {
+      id: '/_authenticated/pharmacy/completed'
+      path: '/completed'
+      fullPath: '/pharmacy/completed'
+      preLoaderRoute: typeof AuthenticatedPharmacyCompletedRouteImport
+      parentRoute: typeof AuthenticatedPharmacyRoute
+    }
     '/lovable/email/queue/process': {
       id: '/lovable/email/queue/process'
       path: '/lovable/email/queue/process'
@@ -544,6 +623,23 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedPharmacyRouteChildren {
+  AuthenticatedPharmacyCompletedRoute: typeof AuthenticatedPharmacyCompletedRoute
+  AuthenticatedPharmacyNewRoute: typeof AuthenticatedPharmacyNewRoute
+  AuthenticatedPharmacyPendingRoute: typeof AuthenticatedPharmacyPendingRoute
+}
+
+const AuthenticatedPharmacyRouteChildren: AuthenticatedPharmacyRouteChildren = {
+  AuthenticatedPharmacyCompletedRoute: AuthenticatedPharmacyCompletedRoute,
+  AuthenticatedPharmacyNewRoute: AuthenticatedPharmacyNewRoute,
+  AuthenticatedPharmacyPendingRoute: AuthenticatedPharmacyPendingRoute,
+}
+
+const AuthenticatedPharmacyRouteWithChildren =
+  AuthenticatedPharmacyRoute._addFileChildren(
+    AuthenticatedPharmacyRouteChildren,
+  )
+
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAppointmentsRoute: typeof AuthenticatedAppointmentsRoute
   AuthenticatedAvailabilityRoute: typeof AuthenticatedAvailabilityRoute
@@ -551,11 +647,12 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDownloadRecordsRoute: typeof AuthenticatedDownloadRecordsRoute
   AuthenticatedEarningsRoute: typeof AuthenticatedEarningsRoute
   AuthenticatedHmoClaimsRoute: typeof AuthenticatedHmoClaimsRoute
+  AuthenticatedInventoryRoute: typeof AuthenticatedInventoryRoute
   AuthenticatedLabOrdersRoute: typeof AuthenticatedLabOrdersRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
   AuthenticatedPatientsRoute: typeof AuthenticatedPatientsRoute
   AuthenticatedPaymentsRoute: typeof AuthenticatedPaymentsRoute
-  AuthenticatedPharmacyRoute: typeof AuthenticatedPharmacyRoute
+  AuthenticatedPharmacyRoute: typeof AuthenticatedPharmacyRouteWithChildren
   AuthenticatedPrescriptionsRoute: typeof AuthenticatedPrescriptionsRoute
   AuthenticatedRecordsRoute: typeof AuthenticatedRecordsRoute
 }
@@ -567,11 +664,12 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDownloadRecordsRoute: AuthenticatedDownloadRecordsRoute,
   AuthenticatedEarningsRoute: AuthenticatedEarningsRoute,
   AuthenticatedHmoClaimsRoute: AuthenticatedHmoClaimsRoute,
+  AuthenticatedInventoryRoute: AuthenticatedInventoryRoute,
   AuthenticatedLabOrdersRoute: AuthenticatedLabOrdersRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
   AuthenticatedPatientsRoute: AuthenticatedPatientsRoute,
   AuthenticatedPaymentsRoute: AuthenticatedPaymentsRoute,
-  AuthenticatedPharmacyRoute: AuthenticatedPharmacyRoute,
+  AuthenticatedPharmacyRoute: AuthenticatedPharmacyRouteWithChildren,
   AuthenticatedPrescriptionsRoute: AuthenticatedPrescriptionsRoute,
   AuthenticatedRecordsRoute: AuthenticatedRecordsRoute,
 }
@@ -597,3 +695,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
