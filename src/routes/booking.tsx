@@ -315,7 +315,6 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
         data: {
           bookingId: booking.id,
           email: patient.email,
-          amountNgn: fee,
           callbackUrl: `${window.location.origin}/consult/${booking.id}`,
         },
       });
