@@ -67,7 +67,7 @@ function AuthenticatedLayout() {
               </div>
             </div>
           </header>
-          <main className="flex-1"><Outlet /></main>
+          <main className="flex-1 premium-backdrop"><Outlet /></main>
         </div>
       </div>
     </SidebarProvider>
