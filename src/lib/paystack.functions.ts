@@ -5,7 +5,6 @@ import { z } from "zod";
 const initSchema = z.object({
   bookingId: z.string().uuid(),
   email: z.string().email(),
-  amountNgn: z.number().int().positive().max(10_000_000),
   callbackUrl: z.string().url(),
 });
 
@@ -18,20 +17,43 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
 
     const reference = `DCM-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
-    // Look up the provider's Paystack subaccount server-side so Paystack can
-    // split the fee automatically. The providers table has locked RLS, so we
-    // read it via the admin client after authorizing the caller.
-    let subaccountCode: string | null = null;
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: bk } = await supabaseAdmin
-        .from("bookings").select("provider_id, patient_id").eq("id", data.bookingId).maybeSingle();
-      if (bk?.provider_id) {
-        const { data: prov } = await supabaseAdmin
-          .from("providers").select("paystack_subaccount_code").eq("id", bk.provider_id).maybeSingle();
-        subaccountCode = prov?.paystack_subaccount_code ?? null;
-      }
-    } catch { /* fall back to platform-only charge */ }
+    // Load booking + provider + patient server-side. We ignore any amount the
+    // client may have sent and re-derive the authoritative fee from the
+    // provider's stored consultation_fee_kobo and the platform commission
+    // setting. We also verify the caller is the booking's patient.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: bk } = await supabaseAdmin
+      .from("bookings")
+      .select("id, provider_id, patient_id")
+      .eq("id", data.bookingId)
+      .maybeSingle();
+    if (!bk) throw new Error("Booking not found");
+    const { data: pat } = await supabaseAdmin
+      .from("patients").select("user_id").eq("id", bk.patient_id).maybeSingle();
+    if (!pat || pat.user_id !== context.userId) throw new Error("Forbidden");
+
+    const { data: prov } = await supabaseAdmin
+      .from("providers")
+      .select("paystack_subaccount_code, consultation_fee_kobo")
+      .eq("id", bk.provider_id)
+      .maybeSingle();
+    if (!prov) throw new Error("Provider not found");
+    const subaccountCode = prov.paystack_subaccount_code ?? null;
+
+    const { data: settings } = await supabaseAdmin
+      .from("system_settings").select("platform_commission_percent").limit(1).maybeSingle();
+    const commissionPct = settings?.platform_commission_percent ?? 20;
+    const feeKobo = prov.consultation_fee_kobo ?? 1_500_000;
+    const commissionKobo = Math.round((feeKobo * commissionPct) / 100);
+    const providerShareKobo = feeKobo - commissionKobo;
+    const amountNgn = Math.round(feeKobo / 100);
+
+    // Overwrite any client-supplied fee columns with authoritative server values.
+    await supabaseAdmin.from("bookings").update({
+      session_fee_kobo: feeKobo,
+      platform_commission_kobo: commissionKobo,
+      provider_share_kobo: providerShareKobo,
+    }).eq("id", data.bookingId);
 
     const res = await fetch("https://api.paystack.co/transaction/initialize", {
       method: "POST",
@@ -41,7 +63,7 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
       },
       body: JSON.stringify({
         email: data.email,
-        amount: data.amountNgn * 100, // kobo
+        amount: feeKobo, // kobo — authoritative, server-derived
         reference,
         callback_url: data.callbackUrl,
         metadata: { booking_id: data.bookingId, patient_user_id: context.userId },
@@ -62,12 +84,12 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
       booking_id: data.bookingId,
       patient_user_id: context.userId,
       paystack_reference: reference,
-      amount_ngn: data.amountNgn,
+      amount_ngn: amountNgn,
       status: "pending",
     });
     await context.supabase.from("bookings").update({ paystack_reference: reference, payment_status: "pending" }).eq("id", data.bookingId);
 
-    return { authorizationUrl: json.data.authorization_url, reference };
+    return { authorizationUrl: json.data.authorization_url, reference, amountNgn };
   });
 
 export const verifyPaystackTransaction = createServerFn({ method: "POST" })
@@ -76,6 +98,23 @@ export const verifyPaystackTransaction = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const secret = process.env.PAYSTACK_SECRET_KEY;
     if (!secret) throw new Error("Paystack not configured");
+
+    // Verify caller is a party to the booking tied to this reference before
+    // trusting them enough to trigger a Paystack verify + status write.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: bk } = await supabaseAdmin
+      .from("bookings")
+      .select("id, provider_id, patient_id")
+      .eq("paystack_reference", data.reference)
+      .maybeSingle();
+    if (!bk) throw new Error("Reference not found");
+    const [{ data: pat }, { data: prov }] = await Promise.all([
+      supabaseAdmin.from("patients").select("user_id").eq("id", bk.patient_id).maybeSingle(),
+      supabaseAdmin.from("providers").select("user_id").eq("id", bk.provider_id).maybeSingle(),
+    ]);
+    const isParty = pat?.user_id === context.userId || prov?.user_id === context.userId;
+    if (!isParty) throw new Error("Forbidden");
+
     const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(data.reference)}`, {
       headers: { Authorization: `Bearer ${secret}` },
     });
@@ -84,7 +123,6 @@ export const verifyPaystackTransaction = createServerFn({ method: "POST" })
     const paid = json.data.status === "success";
 
     if (paid) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       await supabaseAdmin.from("payments").update({
         status: "successful",
         channel: json.data.channel,
