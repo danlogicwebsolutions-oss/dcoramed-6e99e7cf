@@ -4,7 +4,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { useAuth, ROLE_LABEL } from "@/hooks/use-auth";
 import { Loader2, Bell, Search } from "lucide-react";
-import logo from "@/assets/polycare-logo.png";
+import logo from "@/assets/dcoramed-logo.png";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,

@@ -7,7 +7,7 @@ import {
 import { EmergencyBanner } from "@/components/emergency-banner";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
-import logo from "@/assets/polycare-logo.png";
+import logo from "@/assets/dcoramed-logo.png";
 
 export const Route = createFileRoute("/")({
   head: () => ({

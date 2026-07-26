@@ -13,7 +13,7 @@ import {
   Loader2, ShieldCheck, Stethoscope, HeartPulse, Building2, FlaskConical, Pill,
   Users, ArrowLeft, ArrowRight,
 } from "lucide-react";
-import logo from "@/assets/polycare-logo.png";
+import logo from "@/assets/dcoramed-logo.png";
 import { lovable } from "@/integrations/lovable";
 
 export const Route = createFileRoute("/auth")({
