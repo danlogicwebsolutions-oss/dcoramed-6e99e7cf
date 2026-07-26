@@ -8,6 +8,54 @@ import { EmergencyBanner } from "@/components/emergency-banner";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import logo from "@/assets/dcoramed-logo.png";
+import hero1 from "@/assets/hero-consult-1.jpg";
+import hero2 from "@/assets/hero-consult-2.jpg";
+import hero3 from "@/assets/hero-consult-3.jpg";
+import hero4 from "@/assets/hero-consult-4.jpg";
+import { useEffect, useState } from "react";
+
+const HERO_SLIDES = [
+  { src: hero1, alt: "Nigerian doctor consulting an adult patient in a modern clinic", caption: "In-clinic consultations, patient-first." },
+  { src: hero2, alt: "Nigerian physician on a telemedicine video call", caption: "Encrypted telemedicine, from anywhere." },
+  { src: hero3, alt: "Pharmacist handing medication to a patient at a bright pharmacy counter", caption: "E-prescriptions filled by verified pharmacies." },
+  { src: hero4, alt: "Nigerian medical team reviewing a patient chart together", caption: "Coordinated care across regulated providers." },
+];
+
+function HeroSlider() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setI((n) => (n + 1) % HERO_SLIDES.length), 4500);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <div className="relative w-full aspect-[16/10] overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] shadow-2xl">
+      {HERO_SLIDES.map((s, idx) => (
+        <img
+          key={s.src}
+          src={s.src}
+          alt={s.alt}
+          width={1600}
+          height={1000}
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${idx === i ? "opacity-100" : "opacity-0"}`}
+          loading={idx === 0 ? "eager" : "lazy"}
+        />
+      ))}
+      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-transparent" />
+      <div className="absolute bottom-0 left-0 right-0 p-6 flex items-end justify-between gap-3">
+        <div>
+          <div className="text-[10px] uppercase tracking-[0.3em] text-emerald-300/90 font-semibold mb-1">Real care, real people</div>
+          <div className="text-white text-lg md:text-xl font-semibold drop-shadow">{HERO_SLIDES[i].caption}</div>
+        </div>
+        <div className="flex gap-1.5">
+          {HERO_SLIDES.map((_, idx) => (
+            <button key={idx} onClick={() => setI(idx)} aria-label={`Show slide ${idx + 1}`}
+              className={`h-1.5 rounded-full transition-all ${idx === i ? "w-6 bg-emerald-400" : "w-3 bg-white/40 hover:bg-white/70"}`} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -68,14 +116,12 @@ function Landing() {
 
           <div className="relative">
             <div className="absolute -inset-10 bg-gradient-to-br from-emerald-500/30 to-sky-500/20 opacity-40 blur-3xl rounded-full" />
-            <div className="relative rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-md p-8 shadow-2xl">
-              <img src={logo} alt="D-Coramed shield logo" className="w-full max-w-sm mx-auto drop-shadow-2xl" />
-              <div className="mt-6 grid grid-cols-2 gap-3 text-xs">
-                <MiniStat label="Platform Role" value="IT Intermediary" tone="sky" />
-                <MiniStat label="Clinical Liability" value="Zero (Provider-Owned)" tone="emerald" />
-                <MiniStat label="CAC" value="BNR: 9473019" tone="slate" />
-                <MiniStat label="NDPC" value="DCP/12884" tone="slate" />
-              </div>
+            <HeroSlider />
+            <div className="relative mt-4 grid grid-cols-2 gap-3 text-xs">
+              <MiniStat label="Platform Role" value="IT Intermediary" tone="sky" />
+              <MiniStat label="Clinical Liability" value="Zero (Provider-Owned)" tone="emerald" />
+              <MiniStat label="CAC" value="BNR: 9473019" tone="slate" />
+              <MiniStat label="NDPC" value="DCP/12884" tone="slate" />
             </div>
           </div>
         </div>
