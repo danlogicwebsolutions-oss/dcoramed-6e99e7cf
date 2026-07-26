@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import logo from "@/assets/polycare-logo.png";
+import logo from "@/assets/dcoramed-logo.png";
 import cacLogo from "@/assets/cac-logo.png.asset.json";
 import ndpcLogo from "@/assets/ndpc-logo.png.asset.json";
 import { Button } from "@/components/ui/button";

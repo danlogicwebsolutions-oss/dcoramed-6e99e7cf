@@ -31,15 +31,17 @@ type Slot = {
 function AvailabilityPage() {
   const { user } = useAuth();
   const [providerId, setProviderId] = useState<string | null>(null);
+  const [verificationStatus, setVerificationStatus] = useState<string | null>(null);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState({ day_of_week: 1, start_time: "09:00", end_time: "17:00", slot_minutes: 30 });
 
   async function load() {
     if (!user) return;
-    const { data: prov } = await supabase.from("providers").select("id").eq("user_id", user.id).maybeSingle();
+    const { data: prov } = await supabase.from("providers").select("id, verification_status").eq("user_id", user.id).maybeSingle();
     if (!prov) { setLoading(false); return; }
     setProviderId(prov.id);
+    setVerificationStatus((prov as any).verification_status ?? "pending");
     const { data } = await supabase.from("provider_availability").select("*").eq("provider_id", prov.id).order("day_of_week");
     setSlots((data as Slot[]) ?? []);
     setLoading(false);
@@ -71,6 +73,17 @@ function AvailabilityPage() {
         <CardHeader><CardTitle>No provider profile</CardTitle></CardHeader>
         <CardContent className="text-sm text-muted-foreground">
           Only vetted providers can publish availability. Complete provider onboarding first.
+        </CardContent>
+      </Card>
+    </div>
+  );
+  if (verificationStatus !== "active") return (
+    <div className="mx-auto max-w-2xl p-8">
+      <Card className="border-amber-400/40 bg-amber-50/60 dark:bg-amber-500/5">
+        <CardHeader><CardTitle className="text-amber-900 dark:text-amber-300">Pending admin approval</CardTitle></CardHeader>
+        <CardContent className="text-sm text-amber-900/80 dark:text-amber-200/80 space-y-2">
+          <p>Your credentials are being reviewed by a D-Coramed super admin. You cannot publish availability or accept bookings until your account is <strong>Active</strong>.</p>
+          <p className="text-xs opacity-80">Status: <span className="font-mono uppercase">{verificationStatus ?? "pending"}</span></p>
         </CardContent>
       </Card>
     </div>
