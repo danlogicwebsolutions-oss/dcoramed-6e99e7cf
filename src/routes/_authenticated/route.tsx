@@ -1,8 +1,8 @@
-import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
-import { useAuth, ROLE_LABEL } from "@/hooks/use-auth";
+import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { Loader2, Bell, Search } from "lucide-react";
 import logo from "@/assets/dcoramed-logo.png";
 
@@ -11,13 +11,42 @@ export const Route = createFileRoute("/_authenticated")({
   component: AuthenticatedLayout,
 });
 
+// Strict role → allowed URL prefixes. Direct-URL access to another portal's
+// pages is intercepted here and redirected to the role's default landing.
+const ROLE_ALLOW: Record<string, string[]> = {
+  patient:  ["/booking", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/download-records", "/profile", "/consult"],
+  doctor:   ["/dashboard", "/appointments", "/patients", "/prescriptions", "/availability", "/earnings", "/messages", "/profile", "/consult"],
+  facility: ["/dashboard", "/pharmacy", "/inventory", "/earnings", "/messages", "/profile"],
+  admin:    ["/dashboard", "/admin", "/privacy-and-terms-and-compliance", "/profile"],
+};
+const ROLE_HOME: Record<string, string> = {
+  patient: "/booking", doctor: "/dashboard", facility: "/dashboard", admin: "/dashboard",
+};
+function menuKeyFor(role: AppRole | null): keyof typeof ROLE_ALLOW {
+  if (role === "platform_admin") return "admin";
+  if (role === "doctor" || role === "nurse") return "doctor";
+  if (role === "pharmacy_admin" || role === "hospital_admin" || role === "lab_admin" || role === "hmo_admin") return "facility";
+  return "patient";
+}
+
 function AuthenticatedLayout() {
   const { session, loading, profile, user, primaryRole } = useAuth();
   const nav = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   useEffect(() => {
     if (!loading && !session) nav({ to: "/auth", replace: true });
   }, [loading, session, nav]);
+
+  // Strict cross-role guard: if the current URL is not allowed for this
+  // user's role, bounce them to their own portal's home.
+  useEffect(() => {
+    if (loading || !session) return;
+    const key = menuKeyFor(primaryRole);
+    const allowed = ROLE_ALLOW[key];
+    const ok = allowed.some((p) => pathname === p || pathname.startsWith(p + "/"));
+    if (!ok) nav({ to: ROLE_HOME[key], replace: true });
+  }, [loading, session, primaryRole, pathname, nav]);
 
   if (loading || !session) {
     return (
