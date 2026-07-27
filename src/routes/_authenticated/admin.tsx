@@ -43,7 +43,11 @@ function Admin() {
     const { data: settings } = await supabase.from("system_settings").select("*").limit(1).maybeSingle();
     if (settings) { setCommission(settings.platform_commission_percent); setSettingsId(settings.id); }
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    if (primaryRole === "platform_admin") load();
+  }, [primaryRole]);
+
+  if (authLoading || primaryRole !== "platform_admin") return null;
 
   async function approve(p: any) {
     const subacct = `ACCT_${Math.random().toString(36).slice(2, 12).toUpperCase()}`;
