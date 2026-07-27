@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { ShieldCheck, ExternalLink, CheckCircle2, Building2, Stethoscope, Percent, FileText, Eye } from "lucide-react";
 import { getSignedFileUrl } from "@/components/file-upload";
 
-export const Route = createFileRoute("/admin")({
+export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
     meta: [
       { title: "Admin Console — D-Coramed Platform (Dan Logic Web Solutions)" },
