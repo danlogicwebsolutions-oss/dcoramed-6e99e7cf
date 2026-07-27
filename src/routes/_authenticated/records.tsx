@@ -65,15 +65,21 @@ function RecordsPage() {
   if (loading) return <div className="p-6 text-muted-foreground">Loading…</div>;
 
   return (
-    <div className="mx-auto max-w-4xl p-6 space-y-6">
-      <div className="flex items-center gap-2">
-        <FileText className="h-5 w-5 text-primary" />
-        <h1 className="text-2xl font-semibold text-primary">My health records</h1>
-        <Badge variant="outline" className="ml-2"><ShieldCheck className="h-3 w-3 mr-1" /> NDPA-protected</Badge>
+    <div className="premium-backdrop min-h-screen">
+     <div className="mx-auto max-w-4xl p-6 space-y-6">
+      <div className="glass-panel rounded-2xl p-6 flex items-center gap-4">
+        <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-primary to-accent text-primary-foreground grid place-items-center shadow-clinical">
+          <FileText className="h-6 w-6" />
+        </div>
+        <div className="flex-1">
+          <div className="text-[11px] uppercase tracking-[0.25em] text-accent font-semibold">Personal EHR</div>
+          <h1 className="text-2xl md:text-3xl font-bold gradient-text">My Health Records</h1>
+          <p className="text-xs text-muted-foreground mt-1">Only you and providers you have booked can view these entries. Platform admins cannot.</p>
+        </div>
+        <Badge variant="outline"><ShieldCheck className="h-3 w-3 mr-1" /> NDPA-protected</Badge>
       </div>
-      <p className="text-xs text-muted-foreground">Only you and providers you have booked can view these entries. Platform admins cannot.</p>
 
-      <Card>
+      <Card className="glass-panel border-0">
         <CardHeader><CardTitle className="text-base">Add an entry</CardTitle></CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-4 items-start">
           <div>
@@ -99,9 +105,9 @@ function RecordsPage() {
 
       <div className="space-y-2">
         {records.length === 0 ? (
-          <Card><CardContent className="p-6 text-sm text-muted-foreground">No records yet.</CardContent></Card>
+          <Card className="glass-panel border-0"><CardContent className="p-6 text-sm text-muted-foreground">No records yet.</CardContent></Card>
         ) : records.map((r) => (
-          <Card key={r.id}>
+          <Card key={r.id} className="glass-panel border-0">
             <CardHeader className="pb-2 flex flex-row justify-between items-start">
               <div>
                 <CardTitle className="text-sm">{r.title}</CardTitle>
@@ -117,6 +123,7 @@ function RecordsPage() {
           </Card>
         ))}
       </div>
+     </div>
     </div>
   );
 }

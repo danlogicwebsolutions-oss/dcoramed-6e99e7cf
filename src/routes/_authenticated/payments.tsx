@@ -20,19 +20,28 @@ function Payments() {
     })();
   }, []);
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-4">
-      <h1 className="text-2xl font-bold text-primary flex items-center gap-2"><CreditCard className="h-6 w-6" /> Payments</h1>
+    <div className="premium-backdrop min-h-screen">
+     <div className="p-6 max-w-4xl mx-auto space-y-6">
+      <div className="glass-panel rounded-2xl p-6 flex items-center gap-4">
+        <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-primary to-accent text-primary-foreground grid place-items-center shadow-clinical">
+          <CreditCard className="h-6 w-6" />
+        </div>
+        <div>
+          <div className="text-[11px] uppercase tracking-[0.25em] text-accent font-semibold">Billing</div>
+          <h1 className="text-2xl md:text-3xl font-bold gradient-text">Payments</h1>
+        </div>
+      </div>
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No payments yet.</p>
+        <div className="glass-panel rounded-2xl p-8 text-center text-sm text-muted-foreground">No payments yet.</div>
       ) : (
-        <div className="bg-card rounded-xl border border-border overflow-hidden">
+        <div className="glass-panel rounded-2xl overflow-hidden">
           <table className="w-full text-sm">
-            <thead className="bg-secondary text-xs uppercase text-muted-foreground">
+            <thead className="bg-white/5 text-xs uppercase text-muted-foreground">
               <tr><th className="text-left p-3">Reference</th><th className="text-left p-3">Amount</th><th className="text-left p-3">Status</th><th className="text-left p-3">When</th></tr>
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="border-t border-border">
+                <tr key={r.id} className="border-t border-white/10">
                   <td className="p-3 font-mono text-xs">{r.paystack_reference}</td>
                   <td className="p-3 font-semibold">{NGN.format(r.amount_ngn)}</td>
                   <td className="p-3"><Badge variant={r.status === "successful" ? "default" : "outline"}>{r.status}</Badge></td>
@@ -43,6 +52,7 @@ function Payments() {
           </table>
         </div>
       )}
+     </div>
     </div>
   );
 }

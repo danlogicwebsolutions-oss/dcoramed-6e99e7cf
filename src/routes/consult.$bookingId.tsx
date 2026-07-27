@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { EmergencyBanner } from "@/components/emergency-banner";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -172,7 +171,6 @@ function Consult() {
 
   return (
     <div className="min-h-screen bg-background">
-      <EmergencyBanner />
       <SiteHeader />
       <main className="mx-auto max-w-6xl px-4 py-8 space-y-6">
         {paymentFailed && (

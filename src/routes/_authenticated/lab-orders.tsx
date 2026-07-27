@@ -33,12 +33,21 @@ function LabOrders() {
   }
 
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-4">
-      <h1 className="text-2xl font-bold text-primary flex items-center gap-2"><FlaskConical className="h-6 w-6" /> Lab Orders</h1>
-      {rows.length === 0 ? <p className="text-sm text-muted-foreground">No lab orders yet.</p> : (
+    <div className="premium-backdrop min-h-screen">
+     <div className="p-6 max-w-4xl mx-auto space-y-6">
+      <div className="glass-panel rounded-2xl p-6 flex items-center gap-4">
+        <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-primary to-accent text-primary-foreground grid place-items-center shadow-clinical">
+          <FlaskConical className="h-6 w-6" />
+        </div>
+        <div>
+          <div className="text-[11px] uppercase tracking-[0.25em] text-accent font-semibold">Diagnostics</div>
+          <h1 className="text-2xl md:text-3xl font-bold gradient-text">Lab Orders</h1>
+        </div>
+      </div>
+      {rows.length === 0 ? <div className="glass-panel rounded-2xl p-8 text-center text-sm text-muted-foreground">No lab orders yet.</div> : (
         <div className="space-y-3">
           {rows.map((r) => (
-            <div key={r.id} className="bg-card border border-border rounded-xl p-5">
+            <div key={r.id} className="glass-panel rounded-2xl p-5">
               <div className="flex items-center justify-between">
                 <div className="font-semibold text-primary">{r.tests.join(", ")}</div>
                 <Badge variant={r.status === "completed" ? "default" : "outline"}>{r.status}</Badge>
@@ -56,6 +65,7 @@ function LabOrders() {
           ))}
         </div>
       )}
+     </div>
     </div>
   );
 }

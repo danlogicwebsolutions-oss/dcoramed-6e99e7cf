@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { EmergencyBanner } from "@/components/emergency-banner";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,14 +22,21 @@ export const Route = createFileRoute("/profile")({
 
 function Profile() {
   return (
-    <div className="min-h-screen bg-background">
-      <EmergencyBanner />
+    <div className="min-h-screen premium-backdrop">
       <SiteHeader />
-      <main className="mx-auto max-w-2xl px-4 py-12">
-        <h1 className="text-4xl font-bold text-primary tracking-tight">Profile Photo</h1>
-        <p className="text-muted-foreground mt-2 text-sm">Look up your account by email and upload or replace your photo. Photos are stored securely in Lovable Cloud storage.</p>
+      <main className="mx-auto max-w-2xl px-4 py-12 space-y-6">
+        <div className="glass-panel rounded-2xl p-6 flex items-center gap-4">
+          <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-primary to-accent text-primary-foreground grid place-items-center shadow-clinical">
+            <UserRound className="h-7 w-7" />
+          </div>
+          <div>
+            <div className="text-[11px] uppercase tracking-[0.25em] text-accent font-semibold">Account</div>
+            <h1 className="text-3xl md:text-4xl font-bold gradient-text tracking-tight">Profile Photo</h1>
+            <p className="text-muted-foreground mt-1 text-sm">Securely upload or replace your photo — stored in Lovable Cloud.</p>
+          </div>
+        </div>
 
-        <Tabs defaultValue="patient" className="mt-8">
+        <Tabs defaultValue="patient">
           <TabsList className="grid grid-cols-3 w-full">
             <TabsTrigger value="patient"><UserRound className="h-4 w-4 mr-1.5" />Patient</TabsTrigger>
             <TabsTrigger value="provider"><Stethoscope className="h-4 w-4 mr-1.5" />Doctor/Facility</TabsTrigger>
@@ -77,7 +83,7 @@ function PhotoEditor({ table, folder }: { table: "patients" | "providers"; folde
   }
 
   return (
-    <div className="bg-card border border-border rounded-2xl p-6 mt-4 space-y-4">
+    <div className="glass-panel rounded-2xl p-6 mt-4 space-y-4">
       <div>
         <Label>Account Email</Label>
         <div className="flex gap-2">
@@ -107,7 +113,7 @@ function PhotoEditor({ table, folder }: { table: "patients" | "providers"; folde
 
 function AdminPhotoNote() {
   return (
-    <div className="bg-card border border-border rounded-2xl p-6 mt-4 text-sm text-muted-foreground">
+    <div className="glass-panel rounded-2xl p-6 mt-4 text-sm text-muted-foreground">
       Administrator profile photos are managed alongside the internal admin identity. Once full authentication is enabled, administrators will upload their photo here using the same secure storage bucket.
     </div>
   );

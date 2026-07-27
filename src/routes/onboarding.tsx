@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { EmergencyBanner } from "@/components/emergency-banner";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,7 +45,6 @@ const NUBAN_BANKS = [
 function Onboarding() {
   return (
     <div className="min-h-screen premium-backdrop">
-      <EmergencyBanner />
       <SiteHeader />
       <main className="mx-auto max-w-3xl px-4 py-14">
         <div className="text-center mb-10">

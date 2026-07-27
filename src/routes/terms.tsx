@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { EmergencyBanner } from "@/components/emergency-banner";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 
 export const Route = createFileRoute("/terms")({
@@ -15,7 +14,6 @@ export const Route = createFileRoute("/terms")({
 function Terms() {
   return (
     <div className="min-h-screen bg-background">
-      <EmergencyBanner />
       <SiteHeader />
       <main className="mx-auto max-w-3xl px-4 py-12">
         <h1 className="text-4xl font-bold text-primary tracking-tight">Terms of Service</h1>

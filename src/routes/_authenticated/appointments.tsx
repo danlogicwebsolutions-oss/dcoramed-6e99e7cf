@@ -43,22 +43,28 @@ function Appointments() {
   const asProvider = primaryRole === "doctor" || primaryRole === "nurse" || primaryRole === "hospital_admin";
 
   return (
-    <div className="mx-auto max-w-5xl p-6 space-y-6">
-      <div className="flex items-center gap-2">
-        <CalendarDays className="h-5 w-5 text-primary" />
-        <h1 className="text-2xl font-semibold text-primary">Appointments</h1>
+    <div className="premium-backdrop min-h-screen">
+      <div className="mx-auto max-w-5xl p-6 space-y-6">
+      <div className="glass-panel rounded-2xl p-6 flex items-center gap-4">
+        <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-primary to-accent text-primary-foreground grid place-items-center shadow-clinical">
+          <CalendarDays className="h-6 w-6" />
+        </div>
+        <div>
+          <div className="text-[11px] uppercase tracking-[0.25em] text-accent font-semibold">Schedule</div>
+          <h1 className="text-2xl md:text-3xl font-bold gradient-text">Appointments</h1>
+        </div>
       </div>
       {loading ? (
-        <div className="text-muted-foreground text-sm">Loading…</div>
+        <div className="glass-panel rounded-2xl p-6 text-muted-foreground text-sm">Loading…</div>
       ) : rows.length === 0 ? (
-        <Card><CardContent className="p-8 text-center text-muted-foreground">
+        <Card className="glass-panel border-0"><CardContent className="p-8 text-center text-muted-foreground">
           No appointments yet.{" "}
           {!asProvider && <Link to="/booking" className="text-accent underline">Book a consult</Link>}
         </CardContent></Card>
       ) : (
         <div className="grid gap-3">
           {rows.map((r) => (
-            <Card key={r.id}>
+            <Card key={r.id} className="glass-panel border-0">
               <CardHeader className="pb-2 flex flex-row items-start justify-between">
                 <div>
                   <CardTitle className="text-base flex items-center gap-2">
@@ -84,6 +90,7 @@ function Appointments() {
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 }
