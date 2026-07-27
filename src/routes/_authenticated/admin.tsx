@@ -68,21 +68,27 @@ function Admin() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen premium-backdrop">
       <SiteHeader />
       <main className="mx-auto max-w-6xl px-4 py-10 space-y-8">
-        <div>
-          <h1 className="text-4xl font-bold text-primary tracking-tight">Administrator Command Console</h1>
-          <p className="text-muted-foreground mt-2">Dan Logic Web Solutions · Platform Operations</p>
+        <div className="glass-panel rounded-2xl p-6 flex items-center gap-4">
+          <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-primary to-accent text-primary-foreground grid place-items-center shadow-clinical">
+            <ShieldCheck className="h-7 w-7" />
+          </div>
+          <div>
+            <div className="text-[11px] uppercase tracking-[0.25em] text-accent font-semibold">Platform Operations</div>
+            <h1 className="text-3xl md:text-4xl font-bold gradient-text tracking-tight">Administrator Command Console</h1>
+            <p className="text-muted-foreground mt-1 text-sm">Dan Logic Web Solutions</p>
+          </div>
         </div>
 
-        <div className="bg-card rounded-2xl border border-border shadow-soft p-6">
+        <div className="glass-panel rounded-2xl p-6">
           <div className="flex items-center gap-2 mb-4">
             <Percent className="h-5 w-5 text-accent" />
             <h2 className="font-semibold text-primary">Global Commission Controller</h2>
           </div>
           <div className="text-center">
-            <div className="text-6xl font-bold text-primary">{commission}%</div>
+            <div className="text-6xl font-bold gradient-text">{commission}%</div>
             <div className="text-xs text-muted-foreground mt-1">Platform commission on every booking</div>
           </div>
           <div className="mt-6 max-w-lg mx-auto">
@@ -91,7 +97,7 @@ function Admin() {
           </div>
         </div>
 
-        <div className="bg-card rounded-2xl border border-border shadow-soft p-6">
+        <div className="glass-panel rounded-2xl p-6">
           <h2 className="font-semibold text-primary mb-4 flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-accent" /> Provider Vetting Queue
             <Badge variant="secondary">{pending.length} pending</Badge>
@@ -105,7 +111,7 @@ function Admin() {
           )}
         </div>
 
-        <div className="bg-card rounded-2xl border border-border shadow-soft p-6">
+        <div className="glass-panel rounded-2xl p-6">
           <h2 className="font-semibold text-primary mb-4">Active Providers <Badge className="bg-accent text-accent-foreground">{active.length}</Badge></h2>
           {active.length === 0 ? (
             <p className="text-sm text-muted-foreground">No active providers yet.</p>
