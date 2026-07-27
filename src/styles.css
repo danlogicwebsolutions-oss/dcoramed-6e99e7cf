@@ -86,8 +86,8 @@
   --border: oklch(0.92 0.012 245);
   --input: oklch(0.92 0.012 245);
   --ring: oklch(0.55 0.15 255);
-  --emergency: oklch(0.58 0.24 27);
-  --emergency-foreground: oklch(0.99 0.005 240);
+  --emergency: oklch(0.55 0.24 300);
+  --emergency-foreground: oklch(0.99 0.005 300);
   --gradient-hero: linear-gradient(135deg, oklch(0.33 0.09 255), oklch(0.55 0.15 255));
   --gradient-wellness: linear-gradient(135deg, oklch(0.55 0.15 255), oklch(0.72 0.16 165));
   --shadow-clinical: 0 10px 40px -12px color-mix(in oklab, oklch(0.33 0.09 255) 25%, transparent);
@@ -156,13 +156,25 @@
   }
 }
 
-@keyframes emergency-pulse {
-  0%, 100% { background-color: var(--emergency); box-shadow: 0 0 0 0 color-mix(in oklab, var(--emergency) 60%, transparent); }
-  50% { background-color: oklch(0.48 0.24 27); box-shadow: 0 0 0 8px color-mix(in oklab, var(--emergency) 0%, transparent); }
+@keyframes emergency-marquee {
+  0%   { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
 }
 
-@utility emergency-banner {
-  animation: emergency-pulse 1.8s ease-in-out infinite;
+@utility emergency-marquee {
+  animation: emergency-marquee 38s linear infinite;
+  will-change: transform;
+}
+
+@utility emergency-strip {
+  background: linear-gradient(90deg,
+    oklch(0.42 0.22 300),
+    oklch(0.55 0.24 300) 40%,
+    oklch(0.60 0.22 320) 70%,
+    oklch(0.42 0.22 300));
+  box-shadow:
+    0 -10px 30px -12px color-mix(in oklab, oklch(0.55 0.24 300) 70%, transparent),
+    inset 0 1px 0 color-mix(in oklab, white 22%, transparent);
 }
 
 @utility gradient-hero-bg {
