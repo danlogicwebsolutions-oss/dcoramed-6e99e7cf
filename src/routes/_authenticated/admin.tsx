@@ -1,5 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useAuth } from "@/hooks/use-auth";
 import { EmergencyBanner } from "@/components/emergency-banner";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,7 @@ import { toast } from "sonner";
 import { ShieldCheck, ExternalLink, CheckCircle2, Building2, Stethoscope, Percent, FileText, Eye } from "lucide-react";
 import { getSignedFileUrl } from "@/components/file-upload";
 
-export const Route = createFileRoute("/admin")({
+export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
     meta: [
       { title: "Admin Console — D-Coramed Platform (Dan Logic Web Solutions)" },
@@ -22,10 +23,18 @@ export const Route = createFileRoute("/admin")({
 });
 
 function Admin() {
+  const { primaryRole, loading: authLoading } = useAuth();
+  const nav = useNavigate();
   const [pending, setPending] = useState<any[]>([]);
   const [active, setActive] = useState<any[]>([]);
   const [commission, setCommission] = useState(20);
   const [settingsId, setSettingsId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authLoading && primaryRole !== "platform_admin") {
+      nav({ to: "/dashboard", replace: true });
+    }
+  }, [authLoading, primaryRole, nav]);
 
   async function load() {
     const { data: prov } = await supabase.from("providers").select("*").order("created_at", { ascending: false });
@@ -34,7 +43,11 @@ function Admin() {
     const { data: settings } = await supabase.from("system_settings").select("*").limit(1).maybeSingle();
     if (settings) { setCommission(settings.platform_commission_percent); setSettingsId(settings.id); }
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    if (primaryRole === "platform_admin") load();
+  }, [primaryRole]);
+
+  if (authLoading || primaryRole !== "platform_admin") return null;
 
   async function approve(p: any) {
     const subacct = `ACCT_${Math.random().toString(36).slice(2, 12).toUpperCase()}`;
