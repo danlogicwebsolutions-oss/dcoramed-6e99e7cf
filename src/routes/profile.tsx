@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { EmergencyBanner } from "@/components/emergency-banner";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +23,6 @@ export const Route = createFileRoute("/profile")({
 function Profile() {
   return (
     <div className="min-h-screen bg-background">
-      <EmergencyBanner />
       <SiteHeader />
       <main className="mx-auto max-w-2xl px-4 py-12">
         <h1 className="text-4xl font-bold text-primary tracking-tight">Profile Photo</h1>

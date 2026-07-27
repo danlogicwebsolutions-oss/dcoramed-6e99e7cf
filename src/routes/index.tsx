@@ -4,7 +4,6 @@ import {
   CreditCard, ArrowRight, Activity, Video, Pill, FlaskConical, FileCheck2,
   Sparkles,
 } from "lucide-react";
-import { EmergencyBanner } from "@/components/emergency-banner";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import logo from "@/assets/dcoramed-logo.png";
@@ -70,7 +69,6 @@ export const Route = createFileRoute("/")({
 function Landing() {
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      <EmergencyBanner />
       <SiteHeader />
 
       {/* Hero */}

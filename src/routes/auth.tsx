@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { EmergencyBanner } from "@/components/emergency-banner";
 import {
   Loader2, ShieldCheck, Stethoscope, HeartPulse, Building2, FlaskConical, Pill,
   Users, ArrowLeft, ArrowRight,
@@ -55,7 +54,6 @@ function AuthPage() {
     <div className="min-h-screen bg-[#0a1120] text-slate-100 relative overflow-hidden">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.15),transparent_55%),radial-gradient(ellipse_at_bottom,rgba(26,54,93,0.6),transparent_60%)]" />
       <div className="absolute inset-0 bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2260%22 height=%2260%22><path d=%22M0 30h60M30 0v60%22 stroke=%22%23ffffff08%22 stroke-width=%221%22/></svg>')]" />
-      <EmergencyBanner />
 
       <header className="relative z-10 mx-auto max-w-6xl px-4 pt-8 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2">

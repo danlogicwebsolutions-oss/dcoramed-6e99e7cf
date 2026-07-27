@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { EmergencyBanner } from "@/components/emergency-banner";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import cacLogo from "@/assets/cac-logo.png.asset.json";
 import ndpcLogo from "@/assets/ndpc-logo.png.asset.json";
@@ -22,7 +21,6 @@ export const Route = createFileRoute("/privacy-and-terms-and-compliance")({
 function Compliance() {
   return (
     <div className="min-h-screen bg-background">
-      <EmergencyBanner />
       <SiteHeader />
       <main className="mx-auto max-w-4xl px-4 py-12">
         <div className="flex items-center gap-3 mb-2">

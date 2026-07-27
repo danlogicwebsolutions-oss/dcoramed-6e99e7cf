@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { EmergencyBanner } from "@/components/emergency-banner";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -102,7 +101,6 @@ function Booking() {
 
   return (
     <div className="min-h-screen premium-backdrop">
-      <EmergencyBanner />
       <SiteHeader />
       <main className="mx-auto max-w-4xl px-4 py-10 space-y-8">
         <div className="text-center">

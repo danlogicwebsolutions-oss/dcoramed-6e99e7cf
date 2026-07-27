@@ -1,7 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { EmergencyBanner } from "@/components/emergency-banner";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -70,7 +69,6 @@ function Admin() {
 
   return (
     <div className="min-h-screen bg-background">
-      <EmergencyBanner />
       <SiteHeader />
       <main className="mx-auto max-w-6xl px-4 py-10 space-y-8">
         <div>
