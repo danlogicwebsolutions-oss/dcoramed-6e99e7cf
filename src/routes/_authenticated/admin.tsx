@@ -1,5 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useAuth } from "@/hooks/use-auth";
 import { EmergencyBanner } from "@/components/emergency-banner";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
@@ -22,10 +23,18 @@ export const Route = createFileRoute("/_authenticated/admin")({
 });
 
 function Admin() {
+  const { primaryRole, loading: authLoading } = useAuth();
+  const nav = useNavigate();
   const [pending, setPending] = useState<any[]>([]);
   const [active, setActive] = useState<any[]>([]);
   const [commission, setCommission] = useState(20);
   const [settingsId, setSettingsId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authLoading && primaryRole !== "platform_admin") {
+      nav({ to: "/dashboard", replace: true });
+    }
+  }, [authLoading, primaryRole, nav]);
 
   async function load() {
     const { data: prov } = await supabase.from("providers").select("*").order("created_at", { ascending: false });
