@@ -645,6 +645,45 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_audit_log: {
+        Row: {
+          actor: string | null
+          amount_kobo: number | null
+          booking_id: string | null
+          created_at: string
+          event_type: string
+          id: string
+          metadata: Json | null
+          new_status: string | null
+          paystack_reference: string | null
+          previous_status: string | null
+        }
+        Insert: {
+          actor?: string | null
+          amount_kobo?: number | null
+          booking_id?: string | null
+          created_at?: string
+          event_type: string
+          id?: string
+          metadata?: Json | null
+          new_status?: string | null
+          paystack_reference?: string | null
+          previous_status?: string | null
+        }
+        Update: {
+          actor?: string | null
+          amount_kobo?: number | null
+          booking_id?: string | null
+          created_at?: string
+          event_type?: string
+          id?: string
+          metadata?: Json | null
+          new_status?: string | null
+          paystack_reference?: string | null
+          previous_status?: string | null
+        }
+        Relationships: []
+      }
       payments: {
         Row: {
           amount_ngn: number
@@ -1058,6 +1097,36 @@ export type Database = {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
+        }
+        Relationships: []
+      }
+      webhook_events: {
+        Row: {
+          event_id: string
+          event_type: string | null
+          id: string
+          processed_at: string
+          provider: string
+          raw: Json | null
+          reference: string | null
+        }
+        Insert: {
+          event_id: string
+          event_type?: string | null
+          id?: string
+          processed_at?: string
+          provider: string
+          raw?: Json | null
+          reference?: string | null
+        }
+        Update: {
+          event_id?: string
+          event_type?: string | null
+          id?: string
+          processed_at?: string
+          provider?: string
+          raw?: Json | null
+          reference?: string | null
         }
         Relationships: []
       }
