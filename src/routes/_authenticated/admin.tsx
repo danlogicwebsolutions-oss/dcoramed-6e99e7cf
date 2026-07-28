@@ -137,7 +137,7 @@ function Admin() {
             <p className="text-sm text-muted-foreground">No pending applications.</p>
           ) : (
             <div className="space-y-4">
-              {pending.map((p) => <ProviderRow key={p.id} p={p} onApprove={() => approve(p)} />)}
+              {pending.map((p) => <ProviderRow key={p.id} p={p} onApprove={() => approve(p)} onReject={() => reject(p)} />)}
             </div>
           )}
         </div>
