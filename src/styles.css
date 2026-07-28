@@ -243,3 +243,43 @@
     linear-gradient(135deg, var(--tw-role-a, oklch(0.55 0.15 255)), var(--tw-role-b, oklch(0.72 0.16 165)));
   border: 1px solid color-mix(in oklab, white 60%, transparent);
 }
+
+/* ---- Accessibility overrides (preserve glassmorphism, boost legibility) ---- */
+html.a11y-reduced-motion *,
+html.a11y-reduced-motion *::before,
+html.a11y-reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+html.a11y-high-contrast {
+  --color-foreground: #000000;
+  --color-muted-foreground: #1f2937;
+  --color-primary: #0b1220;
+  --color-accent: #0f766e;
+  --color-border: #0b1220;
+}
+html.a11y-high-contrast .glass-panel {
+  background: #ffffff !important;
+  border: 2px solid #0b1220 !important;
+  backdrop-filter: none !important;
+  box-shadow: 0 0 0 1px #0b1220 !important;
+}
+html.a11y-high-contrast.dark {
+  --color-foreground: #ffffff;
+  --color-muted-foreground: #e5e7eb;
+  --color-primary: #ffffff;
+  --color-accent: #5eead4;
+  --color-border: #ffffff;
+}
+html.a11y-high-contrast.dark .glass-panel {
+  background: #0a0f1c !important;
+  border: 2px solid #ffffff !important;
+  backdrop-filter: none !important;
+}
+html.a11y-high-contrast :focus-visible {
+  outline: 3px solid #f59e0b !important;
+  outline-offset: 2px !important;
+}
