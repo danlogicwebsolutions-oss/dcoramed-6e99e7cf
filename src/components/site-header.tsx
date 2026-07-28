@@ -5,6 +5,7 @@ import ndpcLogo from "@/assets/ndpc-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { LayoutDashboard, LogOut } from "lucide-react";
+import { AccessibilityToggle } from "@/components/accessibility-toggle";
 
 export function SiteHeader() {
   const { session, signOut, loading } = useAuth();
@@ -25,6 +26,7 @@ export function SiteHeader() {
           <Link to="/booking" className="text-sm text-muted-foreground hover:text-primary px-3 py-2 rounded-md">
             Book a Consult
           </Link>
+          <AccessibilityToggle />
           {loading ? null : session ? (
             <>
               <Button asChild size="sm" variant="outline">

@@ -8,8 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { ShieldCheck, ExternalLink, CheckCircle2, Building2, Stethoscope, Percent, FileText, Eye } from "lucide-react";
+import { ShieldCheck, ExternalLink, CheckCircle2, XCircle, Building2, Stethoscope, Percent, FileText, Eye, Receipt } from "lucide-react";
 import { getSignedFileUrl } from "@/components/file-upload";
+import { sendProviderApprovalEmail } from "@/lib/provider-approval.functions";
+import { useServerFn } from "@tanstack/react-start";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -28,6 +30,8 @@ function Admin() {
   const [active, setActive] = useState<any[]>([]);
   const [commission, setCommission] = useState(20);
   const [settingsId, setSettingsId] = useState<string | null>(null);
+  const [auditRows, setAuditRows] = useState<any[]>([]);
+  const notifyDecision = useServerFn(sendProviderApprovalEmail);
 
   useEffect(() => {
     if (!authLoading && primaryRole !== "platform_admin") {
@@ -41,6 +45,12 @@ function Admin() {
     setActive((prov ?? []).filter(p => p.verification_status === "active"));
     const { data: settings } = await supabase.from("system_settings").select("*").limit(1).maybeSingle();
     if (settings) { setCommission(settings.platform_commission_percent); setSettingsId(settings.id); }
+    const { data: audit } = await supabase
+      .from("payment_audit_log")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    setAuditRows(audit ?? []);
   }
   useEffect(() => {
     if (primaryRole === "platform_admin") load();
@@ -55,7 +65,28 @@ function Admin() {
       paystack_subaccount_code: subacct,
     }).eq("id", p.id);
     if (error) return toast.error(error.message);
-    toast.success(`Provider approved. Paystack subaccount ${subacct} provisioned (simulated).`);
+    toast.success(`Provider approved. Paystack subaccount ${subacct} provisioned.`);
+    try {
+      await notifyDecision({ data: { providerId: p.id, decision: "approved" } });
+      toast.success(`Approval email queued to ${p.email}`);
+    } catch (e: any) {
+      toast.error(`Approval email failed: ${e.message}`);
+    }
+    load();
+  }
+
+  async function reject(p: any) {
+    const reason = window.prompt("Reason (optional, shown to provider):") ?? "";
+    const { error } = await supabase.from("providers").update({
+      verification_status: "rejected",
+    }).eq("id", p.id);
+    if (error) return toast.error(error.message);
+    try {
+      await notifyDecision({ data: { providerId: p.id, decision: "rejected", reason } });
+      toast.success(`Rejection email queued to ${p.email}`);
+    } catch (e: any) {
+      toast.error(`Rejection email failed: ${e.message}`);
+    }
     load();
   }
 
@@ -106,7 +137,7 @@ function Admin() {
             <p className="text-sm text-muted-foreground">No pending applications.</p>
           ) : (
             <div className="space-y-4">
-              {pending.map((p) => <ProviderRow key={p.id} p={p} onApprove={() => approve(p)} />)}
+              {pending.map((p) => <ProviderRow key={p.id} p={p} onApprove={() => approve(p)} onReject={() => reject(p)} />)}
             </div>
           )}
         </div>
@@ -130,13 +161,54 @@ function Admin() {
             </div>
           )}
         </div>
+
+        <div className="glass-panel rounded-2xl p-6">
+          <h2 className="font-semibold text-primary mb-4 flex items-center gap-2">
+            <Receipt className="h-5 w-5 text-accent" /> Payment Audit Log
+            <Badge variant="secondary">{auditRows.length}</Badge>
+          </h2>
+          {auditRows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No payment events yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="text-left text-muted-foreground border-b border-border">
+                  <tr>
+                    <th className="py-2 pr-3">When</th>
+                    <th className="py-2 pr-3">Event</th>
+                    <th className="py-2 pr-3">Paystack Ref</th>
+                    <th className="py-2 pr-3">Prev</th>
+                    <th className="py-2 pr-3">New</th>
+                    <th className="py-2 pr-3">Amount</th>
+                    <th className="py-2 pr-3">Actor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {auditRows.map((r) => (
+                    <tr key={r.id} className="border-b border-border/50">
+                      <td className="py-2 pr-3 whitespace-nowrap">{new Date(r.created_at).toLocaleString()}</td>
+                      <td className="py-2 pr-3">{r.event_type}</td>
+                      <td className="py-2 pr-3 font-mono">{r.paystack_reference ?? "—"}</td>
+                      <td className="py-2 pr-3">{r.previous_status ?? "—"}</td>
+                      <td className="py-2 pr-3">
+                        <Badge variant={r.new_status === "successful" ? "default" : "secondary"}>{r.new_status ?? "—"}</Badge>
+                      </td>
+                      <td className="py-2 pr-3">{r.amount_kobo != null ? `₦${(r.amount_kobo / 100).toLocaleString()}` : "—"}</td>
+                      <td className="py-2 pr-3">{r.actor ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </main>
       <SiteFooter />
     </div>
   );
 }
 
-function ProviderRow({ p, onApprove }: { p: any; onApprove: () => void }) {
+function ProviderRow({ p, onApprove, onReject }: { p: any; onApprove: () => void; onReject: () => void }) {
   const [checks, setChecks] = useState({
     mdcn: false, license: false, cac: false, ndpc: false, photo: false, bank: false,
   });
@@ -197,6 +269,9 @@ function ProviderRow({ p, onApprove }: { p: any; onApprove: () => void }) {
           <Button size="sm" onClick={onApprove} disabled={!allChecked}
                   title={allChecked ? "" : "Complete the vetting checklist first"}>
             <CheckCircle2 className="h-4 w-4" /> Approve & Activate
+          </Button>
+          <Button size="sm" variant="outline" onClick={onReject}>
+            <XCircle className="h-4 w-4" /> Reject
           </Button>
         </div>
       </div>
