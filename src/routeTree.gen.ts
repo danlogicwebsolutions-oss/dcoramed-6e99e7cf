@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as PrivacyAndTermsAndComplianceRouteImport } from './routes/privacy-and-terms-and-compliance'
@@ -46,6 +47,11 @@ import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/e
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 
+const UnsubscribeRoute = UnsubscribeRouteImport.update({
+  id: '/unsubscribe',
+  path: '/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
@@ -247,6 +253,7 @@ export interface FileRoutesByFullPath {
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
   '/terms': typeof TermsRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/appointments': typeof AuthenticatedAppointmentsRoute
   '/availability': typeof AuthenticatedAvailabilityRoute
@@ -284,6 +291,7 @@ export interface FileRoutesByTo {
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
   '/terms': typeof TermsRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/appointments': typeof AuthenticatedAppointmentsRoute
   '/availability': typeof AuthenticatedAvailabilityRoute
@@ -323,6 +331,7 @@ export interface FileRoutesById {
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
   '/terms': typeof TermsRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/appointments': typeof AuthenticatedAppointmentsRoute
   '/_authenticated/availability': typeof AuthenticatedAvailabilityRoute
@@ -362,6 +371,7 @@ export interface FileRouteTypes {
     | '/privacy-and-terms-and-compliance'
     | '/profile'
     | '/terms'
+    | '/unsubscribe'
     | '/admin'
     | '/appointments'
     | '/availability'
@@ -399,6 +409,7 @@ export interface FileRouteTypes {
     | '/privacy-and-terms-and-compliance'
     | '/profile'
     | '/terms'
+    | '/unsubscribe'
     | '/admin'
     | '/appointments'
     | '/availability'
@@ -437,6 +448,7 @@ export interface FileRouteTypes {
     | '/privacy-and-terms-and-compliance'
     | '/profile'
     | '/terms'
+    | '/unsubscribe'
     | '/_authenticated/admin'
     | '/_authenticated/appointments'
     | '/_authenticated/availability'
@@ -476,6 +488,7 @@ export interface RootRouteChildren {
   PrivacyAndTermsAndComplianceRoute: typeof PrivacyAndTermsAndComplianceRoute
   ProfileRoute: typeof ProfileRoute
   TermsRoute: typeof TermsRoute
+  UnsubscribeRoute: typeof UnsubscribeRoute
   ConsultBookingIdRoute: typeof ConsultBookingIdRoute
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
@@ -489,6 +502,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/unsubscribe': {
+      id: '/unsubscribe'
+      path: '/unsubscribe'
+      fullPath: '/unsubscribe'
+      preLoaderRoute: typeof UnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/terms': {
       id: '/terms'
       path: '/terms'
@@ -810,6 +830,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyAndTermsAndComplianceRoute: PrivacyAndTermsAndComplianceRoute,
   ProfileRoute: ProfileRoute,
   TermsRoute: TermsRoute,
+  UnsubscribeRoute: UnsubscribeRoute,
   ConsultBookingIdRoute: ConsultBookingIdRoute,
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
