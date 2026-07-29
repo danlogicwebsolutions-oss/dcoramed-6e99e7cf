@@ -59,13 +59,17 @@ function Admin() {
   if (authLoading || primaryRole !== "platform_admin") return null;
 
   async function approve(p: any) {
-    const subacct = `ACCT_${Math.random().toString(36).slice(2, 12).toUpperCase()}`;
+    // Never fabricate a subaccount code — the real ACCT_ code comes from
+    // Paystack when the provider verifies their NUBAN.
     const { error } = await supabase.from("providers").update({
       verification_status: "active",
-      paystack_subaccount_code: subacct,
     }).eq("id", p.id);
     if (error) return toast.error(error.message);
-    toast.success(`Provider approved. Paystack subaccount ${subacct} provisioned.`);
+    toast.success(
+      p.paystack_subaccount_code
+        ? `Provider approved. Payouts split to ${p.paystack_subaccount_code}.`
+        : "Provider approved. They must verify their bank account to enable payouts.",
+    );
     try {
       await notifyDecision({ data: { providerId: p.id, decision: "approved" } });
       toast.success(`Approval email queued to ${p.email}`);

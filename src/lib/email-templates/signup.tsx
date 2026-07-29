@@ -51,7 +51,7 @@ export const SignupEmail = ({
           <Button style={button} href={confirmationUrl}>Verify email</Button>
           <Text style={footer}>
             Didn't create an account? You can safely ignore this email.<br />
-            D-Coramed · Dan Logic Web Solutions · notify@dcoramed.com
+            D-Coramed · Dan Logic Web Solutions · danlogicwebsolutions@dcoramed.com
           </Text>
         </Section>
       </Container>

@@ -872,6 +872,8 @@ export type Database = {
       }
       profiles: {
         Row: {
+          a11y_high_contrast: boolean
+          a11y_reduced_motion: boolean
           avatar_url: string | null
           created_at: string
           full_name: string | null
@@ -882,6 +884,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          a11y_high_contrast?: boolean
+          a11y_reduced_motion?: boolean
           avatar_url?: string | null
           created_at?: string
           full_name?: string | null
@@ -892,6 +896,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          a11y_high_contrast?: boolean
+          a11y_reduced_motion?: boolean
           avatar_url?: string | null
           created_at?: string
           full_name?: string | null
