@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import logo from "@/assets/dcoramed-logo.png";
 import { lovable } from "@/integrations/lovable";
+import { friendlyAuthError } from "@/lib/auth-errors";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -145,22 +146,38 @@ function SignInForm() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [needsVerify, setNeedsVerify] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error) {
+      setNeedsVerify(/not confirmed/i.test(error.message));
+      return toast.error(friendlyAuthError(error.message));
+    }
+    setNeedsVerify(false);
     toast.success("Welcome back.");
   }
 
   async function google() {
     setGoogleBusy(true);
     const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
-    if (result.error) { setGoogleBusy(false); toast.error(result.error.message ?? "Google sign-in failed"); return; }
+    if (result.error) { setGoogleBusy(false); toast.error(friendlyAuthError(result.error.message)); return; }
     if (result.redirected) return;
     toast.success("Signed in with Google.");
+  }
+
+  async function resendVerification() {
+    if (!email) return toast.error("Enter your email above first.");
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: email.trim(),
+      options: { emailRedirectTo: `${window.location.origin}/dashboard` },
+    });
+    if (error) return toast.error(friendlyAuthError(error.message));
+    toast.success("Verification email sent — check your inbox.");
   }
 
   async function forgot() {
@@ -168,7 +185,7 @@ function SignInForm() {
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: `${window.location.origin}/auth`,
     });
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(friendlyAuthError(error.message));
     toast.success("Password reset link sent.");
   }
 
@@ -192,6 +209,14 @@ function SignInForm() {
       <Button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold" disabled={busy}>
         {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Sign in
       </Button>
+      {needsVerify && (
+        <div className="rounded-lg border border-teal-400/30 bg-teal-400/10 p-3 text-xs text-teal-200">
+          Your email isn't verified yet. We sent a link when you registered.{" "}
+          <button type="button" onClick={resendVerification} className="underline font-semibold">
+            Send it again
+          </button>
+        </div>
+      )}
       <button type="button" onClick={forgot} className="text-xs text-slate-400 hover:text-slate-200 underline w-full text-center">
         Forgot password?
       </button>
