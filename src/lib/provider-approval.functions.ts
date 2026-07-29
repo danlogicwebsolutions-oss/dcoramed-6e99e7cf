@@ -42,7 +42,7 @@ export const sendProviderApprovalEmail = createServerFn({ method: "POST" })
       : rejectedHtml({ name: prov.full_name ?? "Provider", reason: data.reason ?? "" });
     const text = data.decision === "approved"
       ? `Hello ${prov.full_name ?? "Provider"},\n\nYour D-Coramed provider account has been approved. You can now publish availability and receive bookings. Sign in at https://dcoramed.com/dashboard.\n\n— D-Coramed`
-      : `Hello ${prov.full_name ?? "Provider"},\n\nYour D-Coramed provider application needs attention.${data.reason ? `\n\nReviewer notes: ${data.reason}` : ""}\n\nPlease contact support@dcoramed.com.\n\n— D-Coramed`;
+      : `Hello ${prov.full_name ?? "Provider"},\n\nYour D-Coramed provider application needs attention.${data.reason ? `\n\nReviewer notes: ${data.reason}` : ""}\n\nPlease contact danlogicwebsolutions@dcoramed.com.\n\n— D-Coramed`;
 
     const messageId = crypto.randomUUID();
     await supabaseAdmin.from("email_send_log").insert({
@@ -109,7 +109,7 @@ function rejectedHtml(p: { name: string; reason: string }) {
       <p>Hello ${escape(p.name)},</p>
       <p>Your provider application needs additional review before we can activate your account.</p>
       ${p.reason ? `<p style="background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:12px;font-size:13px"><strong>Reviewer notes:</strong> ${escape(p.reason)}</p>` : ""}
-      <p>Please reply to <a href="mailto:support@dcoramed.com">support@dcoramed.com</a> with any updated documentation.</p>
+      <p>Please reply to <a href="mailto:danlogicwebsolutions@dcoramed.com">danlogicwebsolutions@dcoramed.com</a> with any updated documentation.</p>
       <p style="color:#64748b;font-size:12px;margin-top:24px">D-Coramed — Dan Logic Web Solutions.</p>
     </div>
   </div></body></html>`;
