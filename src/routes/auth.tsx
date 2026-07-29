@@ -258,8 +258,8 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
       },
     });
     setBusy(false);
-    if (error) return toast.error(error.message);
-    toast.success("Account created — signing you in…");
+    if (error) return toast.error(friendlyAuthError(error.message));
+    toast.success("Account created — check your inbox to verify your email address.");
   }
 
   return (
