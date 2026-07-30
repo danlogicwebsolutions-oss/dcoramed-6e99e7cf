@@ -41,7 +41,9 @@ function makeFakeDb(bookings: Array<{ id: string; paystack_reference: string; pa
             return chain;
           },
           maybeSingle() {
-            return Promise.resolve({ data: chain._rows?.[0] ?? null, error: null });
+            // PostgREST returns a detached snapshot, not a live row reference.
+            const row = chain._rows?.[0];
+            return Promise.resolve({ data: row ? { ...row } : null, error: null });
           },
         };
         chain._rows = tables[table] ?? [];
