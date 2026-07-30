@@ -1,0 +1,202 @@
+import { describe, expect, it } from "vitest";
+import { processPaystackEvent, webhookEventId, type PaystackEvent } from "./paystack-webhook.core";
+
+/**
+ * In-memory stand-in for the Supabase admin client.
+ *
+ * Enforces the real UNIQUE (provider, event_id) constraint on `webhook_events`
+ * so retries are rejected the same way Postgres rejects them (error 23505).
+ */
+function makeFakeDb(bookings: Array<{ id: string; paystack_reference: string; payment_status: string }> = []) {
+  const tables: Record<string, any[]> = {
+    webhook_events: [],
+    payment_audit_log: [],
+    payments: [],
+    bookings: [...bookings],
+  };
+  const updates: Array<{ table: string; patch: any; where: [string, any] }> = [];
+
+  function from(table: string) {
+    const api: any = {
+      insert(row: any) {
+        if (table === "webhook_events") {
+          const clash = tables.webhook_events.some(
+            (r) => r.provider === row.provider && r.event_id === row.event_id,
+          );
+          if (clash) {
+            return Promise.resolve({
+              data: null,
+              error: { code: "23505", message: "duplicate key value violates unique constraint" },
+            });
+          }
+        }
+        tables[table] = tables[table] ?? [];
+        tables[table].push(row);
+        return Promise.resolve({ data: [row], error: null });
+      },
+      select() {
+        const chain: any = {
+          eq(col: string, val: any) {
+            chain._rows = (tables[table] ?? []).filter((r) => r[col] === val);
+            return chain;
+          },
+          maybeSingle() {
+            // PostgREST returns a detached snapshot, not a live row reference.
+            const row = chain._rows?.[0];
+            return Promise.resolve({ data: row ? { ...row } : null, error: null });
+          },
+        };
+        chain._rows = tables[table] ?? [];
+        return chain;
+      },
+      update(patch: any) {
+        return {
+          eq(col: string, val: any) {
+            updates.push({ table, patch, where: [col, val] });
+            for (const row of tables[table] ?? []) {
+              if (row[col] === val) Object.assign(row, patch);
+            }
+            return Promise.resolve({ data: null, error: null });
+          },
+        };
+      },
+    };
+    return api;
+  }
+
+  return { from, tables, updates };
+}
+
+const successEvent: PaystackEvent = {
+  event: "charge.success",
+  id: 4021398765,
+  data: {
+    id: 3099887,
+    reference: "DCM-REF-0001",
+    status: "success",
+    channel: "card",
+    paid_at: "2026-07-30T09:00:00.000Z",
+    amount: 1500000,
+  },
+};
+
+describe("webhookEventId", () => {
+  it("prefers the top-level Paystack event id", () => {
+    expect(webhookEventId(successEvent)).toBe("4021398765");
+  });
+
+  it("falls back to the transaction id when the event id is absent", () => {
+    const { id, ...rest } = successEvent;
+    void id;
+    expect(webhookEventId(rest as PaystackEvent)).toBe("3099887");
+  });
+
+  it("falls back to event:reference when both ids are absent", () => {
+    const e: PaystackEvent = { event: "charge.success", data: { reference: "DCM-REF-0001" } };
+    expect(webhookEventId(e)).toBe("charge.success:DCM-REF-0001");
+  });
+
+  it("is stable across identical retries", () => {
+    expect(webhookEventId(successEvent)).toBe(webhookEventId(JSON.parse(JSON.stringify(successEvent))));
+  });
+});
+
+describe("paystack webhook idempotency on (reference, event_id)", () => {
+  it("processes a first delivery and records exactly one audit row", async () => {
+    const db = makeFakeDb([{ id: "b1", paystack_reference: "DCM-REF-0001", payment_status: "pending" }]);
+
+    const out = await processPaystackEvent(db, successEvent);
+
+    expect(out).toEqual({ kind: "processed", eventType: "charge.success", newStatus: "successful" });
+    expect(db.tables.webhook_events).toHaveLength(1);
+    expect(db.tables.payment_audit_log).toHaveLength(1);
+    expect(db.tables.payment_audit_log[0]).toMatchObject({
+      paystack_reference: "DCM-REF-0001",
+      previous_status: "pending",
+      new_status: "successful",
+      actor: "paystack_webhook",
+      amount_kobo: 1500000,
+    });
+    expect(db.tables.bookings[0].payment_status).toBe("successful");
+  });
+
+  it("acks a retry of the same event without writing a second audit row", async () => {
+    const db = makeFakeDb([{ id: "b1", paystack_reference: "DCM-REF-0001", payment_status: "pending" }]);
+
+    await processPaystackEvent(db, successEvent);
+    const retry = await processPaystackEvent(db, JSON.parse(JSON.stringify(successEvent)));
+
+    expect(retry).toEqual({ kind: "duplicate" });
+    expect(db.tables.webhook_events).toHaveLength(1);
+    expect(db.tables.payment_audit_log).toHaveLength(1);
+  });
+
+  it("stays idempotent across five Paystack retry attempts", async () => {
+    const db = makeFakeDb([{ id: "b1", paystack_reference: "DCM-REF-0001", payment_status: "pending" }]);
+
+    const outcomes = [];
+    for (let i = 0; i < 5; i++) outcomes.push(await processPaystackEvent(db, successEvent));
+
+    expect(outcomes[0].kind).toBe("processed");
+    expect(outcomes.slice(1).every((o) => o.kind === "duplicate")).toBe(true);
+    expect(db.tables.payment_audit_log).toHaveLength(1);
+    // Only the first delivery mutated payments/bookings.
+    expect(db.updates.filter((u) => u.table === "bookings")).toHaveLength(1);
+    expect(db.updates.filter((u) => u.table === "payments")).toHaveLength(1);
+  });
+
+  it("does not confuse two different events that share one reference", async () => {
+    const db = makeFakeDb([{ id: "b1", paystack_reference: "DCM-REF-0001", payment_status: "pending" }]);
+
+    const failed: PaystackEvent = {
+      event: "charge.failed",
+      id: 4021398799,
+      data: { reference: "DCM-REF-0001", status: "failed", amount: 1500000 },
+    };
+
+    const first = await processPaystackEvent(db, failed);
+    const second = await processPaystackEvent(db, successEvent);
+
+    expect(first.kind).toBe("processed");
+    expect(second.kind).toBe("processed");
+    expect(db.tables.webhook_events).toHaveLength(2);
+    expect(db.tables.payment_audit_log).toHaveLength(2);
+    expect(db.tables.bookings[0].payment_status).toBe("successful");
+  });
+
+  it("dedupes id-less retries on the event:reference fallback key", async () => {
+    const db = makeFakeDb([{ id: "b1", paystack_reference: "DCM-REF-0002", payment_status: "pending" }]);
+    const idless: PaystackEvent = {
+      event: "charge.success",
+      data: { reference: "DCM-REF-0002", channel: "bank", paid_at: "2026-07-30T09:05:00.000Z", amount: 500000 },
+    };
+
+    expect((await processPaystackEvent(db, idless)).kind).toBe("processed");
+    expect((await processPaystackEvent(db, idless)).kind).toBe("duplicate");
+    expect(db.tables.payment_audit_log).toHaveLength(1);
+  });
+
+  it("surfaces non-unique-violation database errors instead of acking", async () => {
+    const db = {
+      from: () => ({
+        insert: () => Promise.resolve({ data: null, error: { code: "08006", message: "connection failure" } }),
+      }),
+    };
+
+    const out = await processPaystackEvent(db as any, successEvent);
+    expect(out.kind).toBe("db_error");
+  });
+
+  it("records unrelated event types for dedupe but takes no payment action", async () => {
+    const db = makeFakeDb();
+    const out = await processPaystackEvent(db, {
+      event: "transfer.success",
+      id: 991,
+      data: { reference: "TRF-1" },
+    });
+
+    expect(out).toEqual({ kind: "ignored", eventType: "transfer.success" });
+    expect(db.tables.webhook_events).toHaveLength(1);
+    expect(db.tables.payment_audit_log).toHaveLength(0);
+  });
+});
