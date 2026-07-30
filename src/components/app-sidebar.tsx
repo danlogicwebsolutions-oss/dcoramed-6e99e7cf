@@ -7,7 +7,7 @@ import logo from "@/assets/dcoramed-logo.png";
 import {
   LayoutDashboard, CalendarDays, Users, FlaskConical, Pill, ShieldCheck,
   Settings, LogOut, FileText, Wallet, MessageSquare, ClipboardList, Package,
-  CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse,
+  CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse, BadgeCheck,
 } from "lucide-react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,7 @@ const MENUS: Record<string, Group[]> = {
     ]},
     { label: "Business", items: [
       { title: "Earnings & Payouts", to: "/earnings", icon: Wallet },
+      { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
   ],
@@ -53,6 +54,7 @@ const MENUS: Record<string, Group[]> = {
     ]},
     { label: "Business", items: [
       { title: "Earnings & Payouts", to: "/earnings", icon: Wallet },
+      { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
   ],

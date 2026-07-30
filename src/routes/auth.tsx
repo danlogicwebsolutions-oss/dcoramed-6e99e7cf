@@ -147,6 +147,14 @@ function SignInForm() {
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [needsVerify, setNeedsVerify] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -170,14 +178,25 @@ function SignInForm() {
   }
 
   async function resendVerification() {
-    if (!email) return toast.error("Enter your email above first.");
+    if (!email.trim()) return toast.error("Enter your email address above first.");
+    if (resending || cooldown > 0) return;
+    setResending(true);
     const { error } = await supabase.auth.resend({
       type: "signup",
       email: email.trim(),
       options: { emailRedirectTo: `${window.location.origin}/dashboard` },
     });
-    if (error) return toast.error(friendlyAuthError(error.message));
-    toast.success("Verification email sent — check your inbox.");
+    setResending(false);
+    if (error) {
+      // Already-confirmed accounts return an error here; that is good news.
+      if (/already confirmed|already registered/i.test(error.message)) {
+        setNeedsVerify(false);
+        return toast.success("This email is already verified — go ahead and sign in.");
+      }
+      return toast.error(friendlyAuthError(error.message));
+    }
+    setCooldown(45);
+    toast.success("Verification email sent — check your inbox and spam folder.");
   }
 
   async function forgot() {
@@ -210,13 +229,20 @@ function SignInForm() {
         {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Sign in
       </Button>
       {needsVerify && (
-        <div className="rounded-lg border border-teal-400/30 bg-teal-400/10 p-3 text-xs text-teal-200">
-          Your email isn't verified yet. We sent a link when you registered.{" "}
-          <button type="button" onClick={resendVerification} className="underline font-semibold">
-            Send it again
-          </button>
+        <div className="rounded-lg border border-teal-400/30 bg-teal-400/10 p-3 text-xs text-teal-100">
+          Your email address isn't verified yet. We sent a confirmation link when you registered.
         </div>
       )}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={resendVerification}
+        disabled={resending || cooldown > 0}
+        className="w-full border-white/20 bg-transparent text-slate-200 hover:bg-white/10 hover:text-white"
+      >
+        {resending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+        {cooldown > 0 ? `Resend verification email (${cooldown}s)` : "Resend verification email"}
+      </Button>
       <button type="button" onClick={forgot} className="text-xs text-slate-400 hover:text-slate-200 underline w-full text-center">
         Forgot password?
       </button>
