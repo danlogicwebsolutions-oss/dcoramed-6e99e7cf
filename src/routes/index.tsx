@@ -1,10 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
-  Shield, Lock, Stethoscope, CheckCircle2, HeartPulse, Users, Building2,
-  CreditCard, ArrowRight, Activity, Video, Pill, FlaskConical, FileCheck2,
-  Sparkles,
+  Stethoscope, HeartPulse, Building2, ArrowRight, Video, Pill, FlaskConical,
+  CreditCard, FileCheck2, Activity, Menu, X, ShieldCheck, Users, CalendarCheck,
 } from "lucide-react";
-import { SiteHeader, SiteFooter } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import logo from "@/assets/dcoramed-logo.png";
 import hero1 from "@/assets/hero-consult-1.jpg";
@@ -14,53 +13,28 @@ import hero4 from "@/assets/hero-consult-4.jpg";
 import { useEffect, useState } from "react";
 
 const HERO_SLIDES = [
-  { src: hero1, alt: "Nigerian doctor consulting an adult patient in a modern clinic", caption: "In-clinic consultations, patient-first." },
-  { src: hero2, alt: "Nigerian physician on a telemedicine video call", caption: "Encrypted telemedicine, from anywhere." },
-  { src: hero3, alt: "Pharmacist handing medication to a patient at a bright pharmacy counter", caption: "E-prescriptions filled by verified pharmacies." },
-  { src: hero4, alt: "Nigerian medical team reviewing a patient chart together", caption: "Coordinated care across regulated providers." },
+  { src: hero1, alt: "Nigerian doctor consulting an adult patient in a modern clinic" },
+  { src: hero2, alt: "Nigerian physician on a telemedicine video call" },
+  { src: hero3, alt: "Pharmacist handing medication to a patient at a bright pharmacy counter" },
+  { src: hero4, alt: "Nigerian medical team reviewing a patient chart together" },
 ];
 
-function HeroSlider() {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setI((n) => (n + 1) % HERO_SLIDES.length), 4500);
-    return () => clearInterval(t);
-  }, []);
-  return (
-    <div className="relative w-full aspect-[16/10] overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] shadow-2xl">
-      {HERO_SLIDES.map((s, idx) => (
-        <img
-          key={s.src}
-          src={s.src}
-          alt={s.alt}
-          width={1600}
-          height={1000}
-          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${idx === i ? "opacity-100" : "opacity-0"}`}
-          loading={idx === 0 ? "eager" : "lazy"}
-        />
-      ))}
-      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-transparent" />
-      <div className="absolute bottom-0 left-0 right-0 p-6 flex items-end justify-between gap-3">
-        <div>
-          <div className="text-[10px] uppercase tracking-[0.3em] text-emerald-300/90 font-semibold mb-1">Real care, real people</div>
-          <div className="text-white text-lg md:text-xl font-semibold drop-shadow">{HERO_SLIDES[i].caption}</div>
-        </div>
-        <div className="flex gap-1.5">
-          {HERO_SLIDES.map((_, idx) => (
-            <button key={idx} onClick={() => setI(idx)} aria-label={`Show slide ${idx + 1}`}
-              className={`h-1.5 rounded-full transition-all ${idx === i ? "w-6 bg-emerald-400" : "w-3 bg-white/40 hover:bg-white/70"}`} />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
+const NAV = [
+  { label: "Home", to: "/" as const },
+  { label: "Services", to: "/booking" as const },
+  { label: "Providers", to: "/onboarding" as const },
+  { label: "Contact Us", to: "/privacy-and-terms-and-compliance" as const },
+];
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "D-Coramed Telemedicine — Nigeria's NDPA-Compliant Care Marketplace" },
-      { name: "description", content: "Book NDPA-compliant online consultations with MDCN-verified Nigerian doctors and licensed hospitals. Secure Paystack payments. Operated by Dan Logic Web Solutions." },
+      { title: "D-Coramed — Trusted Telemedicine & Healthcare Management in Nigeria" },
+      { name: "description", content: "D-Coramed connects Nigerian patients with verified doctors, hospitals, pharmacies and laboratories. Book consultations, get e-prescriptions and pay securely — round the clock." },
+      { property: "og:title", content: "D-Coramed — Trusted Telemedicine & Healthcare Management" },
+      { property: "og:description", content: "Book verified Nigerian doctors, get e-prescriptions and manage your care in one secure portal. Round-the-clock support." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Landing,
@@ -68,176 +42,288 @@ export const Route = createFileRoute("/")({
 
 function Landing() {
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <SiteHeader />
-
-      {/* Hero */}
-      <section className="relative overflow-hidden bg-[#0a1120] text-slate-100">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(16,185,129,0.25),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(26,54,93,0.7),transparent_60%)]" />
-        <div className="absolute inset-0 opacity-[0.06] bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2260%22 height=%2260%22><path d=%22M0 30h60M30 0v60%22 stroke=%22white%22 stroke-width=%221%22/></svg>')]" />
-        <div className="mx-auto max-w-7xl px-4 pt-24 pb-20 grid lg:grid-cols-2 gap-12 items-center relative">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-400 text-[11px] font-semibold mb-6 border border-emerald-500/30 uppercase tracking-widest">
-              <Shield className="h-3.5 w-3.5" /> NDPA-Compliant · MDCN-Verified · Paystack Split
-            </div>
-            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-[1.02] text-white">
-              Clinical-grade telemedicine,
-              <br />
-              <span className="bg-clip-text text-transparent bg-gradient-to-r from-emerald-300 via-emerald-400 to-sky-400">
-                built for Nigeria.
-              </span>
-            </h1>
-            <p className="mt-6 text-lg text-slate-300 max-w-xl leading-relaxed">
-              D-Coramed — by <span className="font-semibold text-primary">Dan Logic Web Solutions</span> — connects patients
-              with MDCN-licensed doctors, HMO-vetted hospitals, pharmacies and laboratories over an encrypted,
-              NDPA-compliant infrastructure. We're the technology; care is delivered by regulated practitioners.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Button asChild size="lg" className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold shadow-[0_10px_40px_-10px_rgba(16,185,129,0.55)]">
-                <Link to="/auth">
-                  <HeartPulse className="h-5 w-5" /> Enter Patient Portal
-                </Link>
-              </Button>
-              <Button asChild size="lg" variant="outline" className="border-white/20 text-white hover:bg-white/10 hover:text-white">
-                <Link to="/onboarding">
-                  <Stethoscope className="h-5 w-5" /> Join as a Practitioner
-                </Link>
-              </Button>
-            </div>
-
-            <div className="mt-12 grid grid-cols-3 gap-4 max-w-lg">
-              <Stat value="MDCN" sub="verified doctors" />
-              <Stat value="NDPA" sub="2023 compliant" />
-              <Stat value="24/7" sub="encrypted portal" />
-            </div>
-          </div>
-
-          <div className="relative">
-            <div className="absolute -inset-10 bg-gradient-to-br from-emerald-500/30 to-sky-500/20 opacity-40 blur-3xl rounded-full" />
-            <HeroSlider />
-            <div className="relative mt-4 grid grid-cols-2 gap-3 text-xs">
-              <MiniStat label="Platform Role" value="IT Intermediary" tone="sky" />
-              <MiniStat label="Clinical Liability" value="Zero (Provider-Owned)" tone="emerald" />
-              <MiniStat label="CAC" value="BNR: 9473019" tone="slate" />
-              <MiniStat label="NDPC" value="DCP/12884" tone="slate" />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Capability strip */}
-      <section className="border-y border-border bg-secondary/30">
-        <div className="mx-auto max-w-7xl px-4 py-10 grid grid-cols-2 md:grid-cols-6 gap-6 text-center">
-          {[
-            { i: Video,       t: "Encrypted video" },
-            { i: Pill,        t: "E-prescriptions" },
-            { i: FlaskConical,t: "Lab orders" },
-            { i: CreditCard,  t: "Split payouts" },
-            { i: FileCheck2,  t: "HMO claims" },
-            { i: Activity,    t: "Live records" },
-          ].map((c) => (
-            <div key={c.t} className="flex flex-col items-center gap-2">
-              <div className="h-11 w-11 rounded-xl bg-primary/5 border border-primary/20 flex items-center justify-center">
-                <c.i className="h-5 w-5 text-primary" />
-              </div>
-              <div className="text-xs font-semibold text-primary">{c.t}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Portals */}
-      <section className="mx-auto max-w-7xl px-4 py-20">
-        <div className="text-center max-w-2xl mx-auto mb-14">
-          <div className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.3em] text-accent font-semibold mb-3">
-            <Sparkles className="h-3 w-3" /> One platform, six portals
-          </div>
-          <h2 className="text-4xl font-bold text-primary">Every stakeholder, one secure workspace</h2>
-          <p className="text-muted-foreground mt-3">
-            From patient booking to HMO adjudication — D-Coramed unifies the full clinical chain
-            under NDPA-scoped row-level security.
-          </p>
-        </div>
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-          <PortalCard icon={HeartPulse}  title="Patient"    desc="Book, consult, receive e-prescriptions, download NDPA-safe PDF records." to="/auth" tone="primary" />
-          <PortalCard icon={Stethoscope} title="Provider"   desc="MDCN-verified doctors & nurses: run consults, sign prescriptions, order labs." to="/auth" tone="accent" />
-          <PortalCard icon={Building2}   title="HMO"        desc="Adjudicate claims, manage pre-authorisations, oversee partner hospitals." to="/auth" tone="primary" />
-          <PortalCard icon={Pill}        title="Pharmacy"   desc="Receive dispatched prescriptions, fulfil & track patient orders." to="/auth" tone="accent" />
-          <PortalCard icon={FlaskConical}title="Laboratory" desc="Accept lab orders, post structured results back to the patient record." to="/auth" tone="primary" />
-          <PortalCard icon={ShieldIcon}  title="Admin"      desc="Verify MDCN & SMOH credentials, control commission & platform integrity." to="/auth" tone="accent" />
-        </div>
-      </section>
-
-      {/* How it works */}
-      <section className="bg-primary text-primary-foreground">
-        <div className="mx-auto max-w-7xl px-4 py-20">
-          <h2 className="text-4xl font-bold text-center mb-4">A marketplace built on regulated trust</h2>
-          <p className="text-center text-primary-foreground/70 mb-14 max-w-2xl mx-auto">
-            Four gates from sign-up to consult. Every one auditable, every one NDPA-scoped.
-          </p>
-          <div className="grid md:grid-cols-4 gap-6">
-            {[
-              { icon: Users, title: "01 · Register", desc: "Patients, doctors, hospitals, HMOs, pharmacies or labs create a portal account." },
-              { icon: Shield, title: "02 · We Verify", desc: "Every MDCN folio, SMOH license and CAC/NDPC filing is manually reviewed." },
-              { icon: CreditCard, title: "03 · Book & Pay", desc: "Paystack subaccounts split each fee into commission and provider payout." },
-              { icon: Lock, title: "04 · Consult Securely", desc: "Encrypted room with e-prescription pad, controlled-drug interceptor and audit log." },
-            ].map((s) => (
-              <div key={s.title} className="rounded-2xl p-6 border border-white/10 bg-white/[0.04] backdrop-blur">
-                <s.icon className="h-8 w-8 text-emerald-300 mb-3" />
-                <div className="font-semibold text-white text-lg">{s.title}</div>
-                <p className="text-sm text-primary-foreground/70 mt-2 leading-relaxed">{s.desc}</p>
-              </div>
-            ))}
-          </div>
-          <div className="mt-14 text-center">
-            <Button asChild size="lg" className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold">
-              <Link to="/auth"><ArrowRight className="h-5 w-5" /> Access your portal</Link>
-            </Button>
-          </div>
-        </div>
-      </section>
-
+    <div className="min-h-screen bg-brand-cream flex flex-col">
+      <LandingNav />
+      <Hero />
+      <ServicesStrip />
+      <PortalGrid />
+      <HowItWorks />
       <SiteFooter />
     </div>
   );
 }
 
-function Stat({ value, sub }: { value: string; sub: string }) {
+/* ------------------------------- Navigation ------------------------------ */
+
+function LandingNav() {
+  const [open, setOpen] = useState(false);
   return (
-    <div>
-      <div className="text-2xl font-bold text-emerald-300">{value}</div>
-      <div className="text-[11px] uppercase tracking-widest text-slate-400 mt-1">{sub}</div>
+    <header className="bg-brand-cream text-brand-cream-foreground">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 h-20 flex items-center justify-between gap-4">
+        <Link to="/" className="flex items-center gap-3 shrink-0">
+          <img src={logo} alt="D-Coramed" className="h-11 w-11 object-contain" />
+          <div className="leading-tight">
+            <div className="font-extrabold tracking-tight text-lg">D-CORAMED</div>
+            <div className="text-[9px] uppercase tracking-[0.18em] opacity-70">Your Health… We Care</div>
+          </div>
+        </Link>
+
+        <nav className="hidden lg:flex items-center gap-1">
+          {NAV.map((n, i) => (
+            <Link
+              key={n.label}
+              to={n.to}
+              className={`px-5 py-2.5 rounded-full text-sm font-medium transition ${
+                i === 0
+                  ? "bg-brand-cream-foreground/[0.07] shadow-inner"
+                  : "hover:bg-brand-cream-foreground/[0.06]"
+              }`}
+            >
+              {n.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="hidden md:flex items-center gap-2">
+          <Button asChild variant="ghost" className="rounded-full px-6 text-brand-cream-foreground hover:bg-brand-cream-foreground/[0.07]">
+            <Link to="/onboarding">Enroll</Link>
+          </Button>
+          <Button asChild className="rounded-full px-6 bg-brand-navy-deep text-brand-navy-foreground hover:bg-brand-navy">
+            <Link to="/auth">Care Portal</Link>
+          </Button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-label={open ? "Close menu" : "Open menu"}
+          aria-expanded={open}
+          className="md:hidden h-10 w-10 grid place-items-center rounded-full hover:bg-brand-cream-foreground/[0.07]"
+        >
+          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </button>
+      </div>
+
+      {open && (
+        <div className="md:hidden border-t border-brand-cream-foreground/10 px-4 pb-4 pt-2 space-y-1">
+          {NAV.map((n) => (
+            <Link key={n.label} to={n.to} onClick={() => setOpen(false)} className="block px-4 py-2.5 rounded-xl text-sm hover:bg-brand-cream-foreground/[0.07]">
+              {n.label}
+            </Link>
+          ))}
+          <div className="flex gap-2 pt-2">
+            <Button asChild variant="outline" className="flex-1 rounded-full"><Link to="/onboarding">Enroll</Link></Button>
+            <Button asChild className="flex-1 rounded-full bg-brand-navy-deep text-brand-navy-foreground"><Link to="/auth">Care Portal</Link></Button>
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}
+
+/* ---------------------------------- Hero --------------------------------- */
+
+function Hero() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setI((n) => (n + 1) % HERO_SLIDES.length), 5000);
+    return () => clearInterval(t);
+  }, []);
+
+  return (
+    <section className="bg-brand-cream pb-16 sm:pb-24">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="relative overflow-hidden rounded-[2rem] bg-brand-navy text-brand-navy-foreground">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(255,255,255,0.14),transparent_60%)]" />
+          <div className="absolute inset-0 opacity-[0.05] bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22><path d=%22M0 24h48M24 0v48%22 stroke=%22white%22 stroke-width=%221%22/></svg>')]" />
+
+          <div className="relative grid lg:grid-cols-[1.05fr_0.95fr] gap-10 lg:gap-12 items-center px-6 sm:px-10 lg:px-14 pt-14 pb-10 lg:pt-20">
+            <div>
+              <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.22em] text-brand-navy-foreground/80">
+                Trusted Healthcare Management
+              </p>
+              <h1 className="mt-4 text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.05]">
+                Welcome to <span className="text-brand-gold">D-Coramed</span>
+              </h1>
+              <p className="mt-6 text-base sm:text-lg leading-relaxed text-brand-navy-foreground/85 max-w-xl">
+                At D-Coramed, we recognise the demands and challenges of everyday life. Whether you're at home,
+                at work or on the move, we offer tailored healthcare, round-the-clock support (24/7) and coverage
+                built around your needs — because quality care is something everyone deserves.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Button asChild size="lg" className="rounded-full px-8 bg-brand-navy-foreground text-brand-navy-deep hover:bg-brand-navy-foreground/90 font-semibold">
+                  <Link to="/booking">Learn More</Link>
+                </Button>
+                <Button asChild size="lg" variant="ghost" className="rounded-full px-8 text-brand-navy-foreground hover:bg-brand-navy-foreground/10 font-semibold">
+                  <Link to="/auth">Get Registered <ArrowRight className="h-4 w-4" /></Link>
+                </Button>
+              </div>
+            </div>
+
+            <div className="relative rounded-3xl border border-white/15 bg-white/[0.07] p-3 backdrop-blur-sm">
+              <div className="grid sm:grid-cols-[1fr_1fr] gap-3 items-stretch">
+                <div className="relative overflow-hidden rounded-2xl aspect-[4/5] sm:aspect-auto sm:min-h-[240px]">
+                  {HERO_SLIDES.map((s, idx) => (
+                    <img
+                      key={s.src}
+                      src={s.src}
+                      alt={s.alt}
+                      width={800}
+                      height={1000}
+                      loading={idx === 0 ? "eager" : "lazy"}
+                      className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${idx === i ? "opacity-100" : "opacity-0"}`}
+                    />
+                  ))}
+                </div>
+                <div className="rounded-2xl bg-card text-card-foreground p-5 flex flex-col justify-center">
+                  <h2 className="text-lg font-bold text-primary leading-snug">Comprehensive Healthcare</h2>
+                  <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+                    Efficient, effective and convenient healthcare delivery for individuals, families,
+                    employers and communities across Nigeria.
+                  </p>
+                  <div className="mt-4 flex gap-1.5">
+                    {HERO_SLIDES.map((_, idx) => (
+                      <button
+                        key={idx}
+                        onClick={() => setI(idx)}
+                        aria-label={`Show image ${idx + 1}`}
+                        className={`h-1.5 rounded-full transition-all ${idx === i ? "w-6 bg-accent" : "w-3 bg-border hover:bg-muted-foreground/50"}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Stat band */}
+          <div className="relative px-6 sm:px-10 lg:px-14 pb-10">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <HeroStat value="24/7" label="Care access" />
+              <HeroStat value="2,000+" label="Patients served" />
+              <HeroStat value="36" label="States covered" />
+              <HeroStat value="100%" label="Verified providers" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function HeroStat({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="rounded-2xl bg-white/[0.08] border border-white/10 px-5 py-4">
+      <div className="text-2xl sm:text-3xl font-extrabold text-brand-gold">{value}</div>
+      <div className="text-xs mt-1 text-brand-navy-foreground/75">{label}</div>
     </div>
   );
 }
 
-function MiniStat({ label, value, tone }: { label: string; value: string; tone: "sky" | "emerald" | "slate" }) {
-  const color = tone === "sky" ? "text-sky-300" : tone === "emerald" ? "text-emerald-300" : "text-slate-300";
+/* -------------------------------- Services ------------------------------- */
+
+function ServicesStrip() {
+  const items = [
+    { i: Video, t: "Video consults" },
+    { i: Pill, t: "E-prescriptions" },
+    { i: FlaskConical, t: "Lab orders" },
+    { i: CreditCard, t: "Secure payments" },
+    { i: FileCheck2, t: "HMO claims" },
+    { i: Activity, t: "Health records" },
+  ];
   return (
-    <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3">
-      <div className="text-[10px] uppercase tracking-widest text-slate-400">{label}</div>
-      <div className={`font-semibold mt-1 ${color}`}>{value}</div>
-    </div>
+    <section className="bg-background border-y border-border">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12 grid grid-cols-2 md:grid-cols-6 gap-6 text-center">
+        {items.map((c) => (
+          <div key={c.t} className="flex flex-col items-center gap-2">
+            <div className="h-12 w-12 rounded-2xl bg-primary/5 border border-primary/15 flex items-center justify-center">
+              <c.i className="h-5 w-5 text-primary" />
+            </div>
+            <div className="text-xs font-semibold text-primary">{c.t}</div>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
-function ShieldIcon(props: any) { return <Shield {...props} />; }
-// Kept for TrustBadge/CheckCircle2/Lock references removed above — leave imports pruned.
-void CheckCircle2; void Lock;
+/* --------------------------------- Portals -------------------------------- */
 
-function PortalCard({ icon: Icon, title, desc, to, tone }: { icon: any; title: string; desc: string; to: string; tone: "primary" | "accent" }) {
+function PortalGrid() {
+  return (
+    <section className="bg-background">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-20">
+        <div className="max-w-2xl mb-12">
+          <p className="text-[11px] uppercase tracking-[0.22em] text-accent font-bold">Our services</p>
+          <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold text-primary tracking-tight">
+            One platform for everyone in your care journey
+          </h2>
+          <p className="text-muted-foreground mt-3">
+            Patients, doctors, hospitals, pharmacies, laboratories and health plans all work inside the same
+            secure D-Coramed workspace.
+          </p>
+        </div>
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <PortalCard icon={HeartPulse} title="Patients" desc="Book verified doctors, join encrypted consultations and keep every record in one place." to="/auth" />
+          <PortalCard icon={Stethoscope} title="Doctors & Nurses" desc="Run consultations, issue e-prescriptions, order labs and get paid automatically." to="/onboarding" />
+          <PortalCard icon={Building2} title="Hospitals & Health Plans" desc="Manage partner facilities, review claims and coordinate enrollee care." to="/onboarding" />
+          <PortalCard icon={Pill} title="Pharmacies" desc="Receive dispatched prescriptions, fulfil orders and track deliveries." to="/onboarding" />
+          <PortalCard icon={FlaskConical} title="Laboratories" desc="Accept test orders and publish structured results straight to the patient record." to="/onboarding" />
+          <PortalCard icon={ShieldCheck} title="Administrators" desc="Verify practitioner credentials, monitor payments and keep the platform trustworthy." to="/auth" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PortalCard({ icon: Icon, title, desc, to }: { icon: any; title: string; desc: string; to: string }) {
   return (
     <Link to={to} className="group block">
-      <div className="h-full rounded-3xl bg-card border border-border p-8 shadow-soft hover:shadow-clinical transition-all hover:-translate-y-1">
-        <div className={`inline-flex h-14 w-14 items-center justify-center rounded-2xl mb-5 ${tone === "primary" ? "bg-primary text-primary-foreground" : "bg-accent text-accent-foreground"}`}>
-          <Icon className="h-7 w-7" />
+      <div className="h-full rounded-3xl bg-card border border-border p-7 shadow-soft hover:shadow-clinical transition-all hover:-translate-y-1">
+        <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl mb-5 bg-brand-navy text-brand-navy-foreground">
+          <Icon className="h-6 w-6" />
         </div>
-        <h3 className="text-2xl font-bold text-primary">{title}</h3>
-        <p className="text-muted-foreground mt-3 leading-relaxed">{desc}</p>
-        <div className="mt-6 inline-flex items-center gap-2 font-semibold text-primary group-hover:gap-3 transition-all">
-          Enter portal <ArrowRight className="h-4 w-4" />
+        <h3 className="text-xl font-bold text-primary">{title}</h3>
+        <p className="text-muted-foreground mt-2.5 text-sm leading-relaxed">{desc}</p>
+        <div className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-accent group-hover:gap-3 transition-all">
+          Continue <ArrowRight className="h-4 w-4" />
         </div>
       </div>
     </Link>
+  );
+}
+
+/* ------------------------------- How it works ----------------------------- */
+
+function HowItWorks() {
+  const steps = [
+    { icon: Users, title: "01 · Register", desc: "Create your D-Coramed account in minutes as a patient or as a healthcare provider." },
+    { icon: ShieldCheck, title: "02 · Get verified", desc: "Practitioners submit credentials and photos; our team reviews every application." },
+    { icon: CalendarCheck, title: "03 · Book & pay", desc: "Choose a provider, pick a time slot and pay securely — no hidden charges." },
+    { icon: Video, title: "04 · Get care", desc: "Meet your doctor in an encrypted room and receive prescriptions and lab orders instantly." },
+  ];
+  return (
+    <section className="bg-brand-navy text-brand-navy-foreground">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-20">
+        <h2 className="text-3xl sm:text-4xl font-extrabold text-center tracking-tight">How D-Coramed works</h2>
+        <p className="text-center text-brand-navy-foreground/75 mt-3 mb-14 max-w-2xl mx-auto">
+          Four simple steps from sign-up to seeing a doctor.
+        </p>
+        <div className="grid md:grid-cols-4 gap-5">
+          {steps.map((s) => (
+            <div key={s.title} className="rounded-2xl p-6 border border-white/10 bg-white/[0.06]">
+              <s.icon className="h-7 w-7 text-brand-gold mb-3" />
+              <div className="font-bold text-lg">{s.title}</div>
+              <p className="text-sm text-brand-navy-foreground/75 mt-2 leading-relaxed">{s.desc}</p>
+            </div>
+          ))}
+        </div>
+        <div className="mt-14 text-center">
+          <Button asChild size="lg" className="rounded-full px-8 bg-brand-navy-foreground text-brand-navy-deep hover:bg-brand-navy-foreground/90 font-semibold">
+            <Link to="/auth">Get Registered <ArrowRight className="h-5 w-5" /></Link>
+          </Button>
+        </div>
+      </div>
+    </section>
   );
 }
