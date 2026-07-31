@@ -1,0 +1,24 @@
+# D-Coramed
+
+> D-Coramed is a Nigerian telemedicine marketplace operated by Dan Logic Web Solutions
+> (CAC BNR:9473019, NDPC/DCP/12884). Patients book video consultations with
+> MDCN-verified doctors and licensed hospitals, pay securely through Paystack
+> split payments, and receive e-prescriptions, lab orders and medical records
+> in one NDPA-compliant portal.
+
+## Summary
+- Audience: patients, doctors, nurses, hospitals, pharmacies, laboratories and HMOs in Nigeria.
+- Core services: online doctor consultations, e-prescriptions, lab test ordering, pharmacy fulfilment, HMO claims, medical record downloads.
+- Compliance: Nigeria Data Protection Act (NDPA) 2023, MDCN telemedicine rules. Controlled/narcotic drugs are never prescribed online.
+- Payments: Paystack, with automatic platform/provider split. Fees are set by each provider and shown before checkout.
+- Not an emergency service. Life-threatening symptoms require in-person emergency care.
+
+## Key pages
+- /: Overview of D-Coramed and portal entry points.
+- /booking: Book a consultation with a verified provider.
+- /onboarding: Register as a patient, doctor, hospital, pharmacy or laboratory.
+- /guides/online-consultation-prep: Patient guide to preparing for an online consultation.
+- /privacy-and-terms-and-compliance: Privacy, terms and regulatory accreditation details.
+
+## Contact
+danlogicwebsolutions@dcoramed.com
