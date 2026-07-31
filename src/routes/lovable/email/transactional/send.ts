@@ -20,6 +20,52 @@ function redactEmail(email: string | null | undefined): string {
   return `${localPart[0]}***@${domain}`
 }
 
+// Only these origins may appear in caller-supplied link fields. Anything else
+// (including absolute links to attacker-controlled hosts) is dropped so the
+// template falls back to its own safe default.
+const ALLOWED_LINK_HOSTS = new Set([
+  'dcoramed.com',
+  'www.dcoramed.com',
+  'dcoramed.lovable.app',
+])
+
+function isSafeAppLink(value: string): boolean {
+  if (value.startsWith('/') && !value.startsWith('//')) return true
+  try {
+    const u = new URL(value)
+    return u.protocol === 'https:' && ALLOWED_LINK_HOSTS.has(u.hostname.toLowerCase())
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Recursively removes caller-supplied values that are (or look like) links to
+ * anything outside the app. Prevents branded phishing emails carrying
+ * attacker-chosen destinations.
+ */
+function sanitizeTemplateData(input: unknown, depth = 0): any {
+  if (depth > 5) return undefined
+  if (Array.isArray(input)) {
+    return input.map((v) => sanitizeTemplateData(v, depth + 1)).filter((v) => v !== undefined)
+  }
+  if (input && typeof input === 'object') {
+    const out: Record<string, any> = {}
+    for (const [key, value] of Object.entries(input as Record<string, unknown>)) {
+      const sanitized = sanitizeTemplateData(value, depth + 1)
+      if (sanitized !== undefined) out[key] = sanitized
+    }
+    return out
+  }
+  if (typeof input === 'string') {
+    const looksLikeLink =
+      /^[a-z][a-z0-9+.-]*:/i.test(input.trim()) || input.trim().startsWith('//')
+    if (looksLikeLink) return isSafeAppLink(input.trim()) ? input.trim() : undefined
+    return input
+  }
+  return input
+}
+
 // Generate a cryptographically random 32-byte hex token
 function generateToken(): string {
   const bytes = new Uint8Array(32)
@@ -59,6 +105,13 @@ export const Route = createFileRoute("/lovable/email/transactional/send")({
           return Response.json({ error: 'Unauthorized' }, { status: 401 })
         }
 
+        // Platform admins may send to any address (admin tooling / resends).
+        // Everyone else can only send to their own verified account email.
+        const { data: isAdmin } = await supabase.rpc('has_role', {
+          _user_id: user.id,
+          _role: 'platform_admin',
+        })
+
         // Parse request body
         let templateName: string
         let recipientEmail: string
@@ -72,7 +125,7 @@ export const Route = createFileRoute("/lovable/email/transactional/send")({
           messageId = crypto.randomUUID()
           idempotencyKey = body.idempotencyKey || body.idempotency_key || messageId
           if (body.templateData && typeof body.templateData === 'object') {
-            templateData = body.templateData
+            templateData = sanitizeTemplateData(body.templateData) ?? {}
           }
         } catch {
           return Response.json(
@@ -112,6 +165,22 @@ export const Route = createFileRoute("/lovable/email/transactional/send")({
               error: 'recipientEmail is required (unless the template defines a fixed recipient)',
             },
             { status: 400 }
+          )
+        }
+
+        // Authorization: non-admin callers may only email themselves.
+        if (
+          !isAdmin &&
+          effectiveRecipient.toLowerCase() !== (user.email ?? '').toLowerCase()
+        ) {
+          console.warn('Blocked cross-recipient email send attempt', {
+            userId: user.id,
+            templateName,
+            recipient_redacted: redactEmail(effectiveRecipient),
+          })
+          return Response.json(
+            { error: 'You can only send this email to your own account address.' },
+            { status: 403 }
           )
         }
 
