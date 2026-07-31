@@ -19,9 +19,17 @@ import { useServerFn } from "@tanstack/react-start";
 export const Route = createFileRoute("/booking")({
   head: () => ({
     meta: [
-      { title: "Book a Consultation — D-Coramed Telemedicine" },
-      { name: "description", content: "Schedule your online consultation with a verified Nigerian doctor. Transparent pricing, mandatory informed consent, and secure Paystack split payment." },
+      { title: "Book a Consultation — D-Coramed" },
+      { name: "description", content: "Schedule an online consultation with a verified Nigerian doctor. Transparent pricing and secure payment." },
+      { property: "og:title", content: "Book a Consultation — D-Coramed" },
+      { property: "og:description", content: "Schedule an online consultation with a verified Nigerian doctor. Transparent pricing and secure payment." },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://dcoramed.com/booking" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Book a Consultation — D-Coramed" },
+      { name: "twitter:description", content: "Schedule an online consultation with a verified Nigerian doctor. Transparent pricing and secure payment." },
     ],
+    links: [{ rel: "canonical", href: "https://dcoramed.com/booking" }],
   }),
   component: Booking,
 });
@@ -165,7 +173,7 @@ function Booking() {
             </div>
             {selectedProvider && (
               <div>
-                <Label id="slots-label" asChild><span>Available time slots</span></Label>
+                <div id="slots-label" className="text-sm font-medium">Available time slots</div>
                 {slots.length === 0 ? (
                   <div className="text-xs text-muted-foreground mt-1">No availability on this day. Try another date.</div>
                 ) : (

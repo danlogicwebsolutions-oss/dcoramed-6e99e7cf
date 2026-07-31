@@ -29,12 +29,50 @@ const NAV = [
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "D-Coramed — Trusted Telemedicine & Healthcare Management in Nigeria" },
-      { name: "description", content: "D-Coramed connects Nigerian patients with verified doctors, hospitals, pharmacies and laboratories. Book consultations, get e-prescriptions and pay securely — round the clock." },
-      { property: "og:title", content: "D-Coramed — Trusted Telemedicine & Healthcare Management" },
-      { property: "og:description", content: "Book verified Nigerian doctors, get e-prescriptions and manage your care in one secure portal. Round-the-clock support." },
+      { title: "D-Coramed — Online Doctors in Nigeria" },
+      { name: "description", content: "Book video consultations with MDCN-verified Nigerian doctors. E-prescriptions, lab orders and secure payments in one portal." },
+      { property: "og:title", content: "D-Coramed — Online Doctors in Nigeria" },
+      { property: "og:description", content: "Book video consultations with MDCN-verified Nigerian doctors. E-prescriptions, lab orders and secure payments in one portal." },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://dcoramed.com/" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "D-Coramed — Online Doctors in Nigeria" },
+      { name: "twitter:description", content: "Book video consultations with MDCN-verified Nigerian doctors. E-prescriptions, lab orders and secure payments in one portal." },
+    ],
+    links: [{ rel: "canonical", href: "https://dcoramed.com/" }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "MedicalBusiness",
+          name: "D-Coramed",
+          url: "https://dcoramed.com/",
+          description:
+            "Nigerian telemedicine marketplace connecting patients with MDCN-verified doctors, hospitals, pharmacies and laboratories.",
+          email: "danlogicwebsolutions@dcoramed.com",
+          areaServed: { "@type": "Country", name: "Nigeria" },
+          parentOrganization: { "@type": "Organization", name: "Dan Logic Web Solutions" },
+          medicalSpecialty: "PrimaryCare",
+          availableService: [
+            { "@type": "MedicalTherapy", name: "Online doctor consultation" },
+            { "@type": "MedicalTherapy", name: "E-prescription issuing" },
+            { "@type": "MedicalTest", name: "Laboratory test ordering" },
+          ],
+        }),
+      },
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "Service",
+          serviceType: "Telemedicine consultation",
+          provider: { "@type": "Organization", name: "D-Coramed", url: "https://dcoramed.com/" },
+          areaServed: { "@type": "Country", name: "Nigeria" },
+          audience: { "@type": "PeopleAudience", audienceType: "Patients in Nigeria" },
+          url: "https://dcoramed.com/booking",
+        }),
+      },
     ],
   }),
   component: Landing,
