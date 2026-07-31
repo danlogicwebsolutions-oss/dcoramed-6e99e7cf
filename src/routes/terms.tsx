@@ -5,8 +5,16 @@ export const Route = createFileRoute("/terms")({
   head: () => ({
     meta: [
       { title: "Terms of Service — D-Coramed" },
-      { name: "description", content: "D-Coramed marketplace terms of service. Dan Logic Web Solutions is an IT intermediary; clinical services are provided by MDCN-licensed independent practitioners." },
+      { name: "description", content: "D-Coramed marketplace terms. Clinical services are provided by MDCN-licensed independent practitioners." },
+      { property: "og:title", content: "Terms of Service — D-Coramed" },
+      { property: "og:description", content: "D-Coramed marketplace terms. Clinical services are provided by MDCN-licensed independent practitioners." },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://dcoramed.com/terms" },
+      { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "Terms of Service — D-Coramed" },
+      { name: "twitter:description", content: "D-Coramed marketplace terms. Clinical services are provided by MDCN-licensed independent practitioners." },
     ],
+    links: [{ rel: "canonical", href: "https://dcoramed.com/terms" }],
   }),
   component: Terms,
 });

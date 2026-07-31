@@ -17,9 +17,17 @@ import { CheckCircle2, Loader2 } from "lucide-react";
 export const Route = createFileRoute("/onboarding")({
   head: () => ({
     meta: [
-      { title: "Register on D-Coramed — Patient, Doctor or Hospital Portal" },
-      { name: "description", content: "Register as a Nigerian patient, MDCN-licensed independent doctor, or SMOH/HEFAMAA-licensed hospital facility on D-Coramed's secure telemedicine marketplace." },
+      { title: "Register — D-Coramed" },
+      { name: "description", content: "Create a D-Coramed account as a patient, MDCN-licensed doctor or licensed hospital facility in Nigeria." },
+      { property: "og:title", content: "Register — D-Coramed" },
+      { property: "og:description", content: "Create a D-Coramed account as a patient, MDCN-licensed doctor or licensed hospital facility in Nigeria." },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://dcoramed.com/onboarding" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Register — D-Coramed" },
+      { name: "twitter:description", content: "Create a D-Coramed account as a patient, MDCN-licensed doctor or licensed hospital facility in Nigeria." },
     ],
+    links: [{ rel: "canonical", href: "https://dcoramed.com/onboarding" }],
   }),
   component: Onboarding,
 });

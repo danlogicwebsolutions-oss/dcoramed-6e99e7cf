@@ -19,9 +19,17 @@ import { useServerFn } from "@tanstack/react-start";
 export const Route = createFileRoute("/booking")({
   head: () => ({
     meta: [
-      { title: "Book a Consultation — D-Coramed Telemedicine" },
-      { name: "description", content: "Schedule your online consultation with a verified Nigerian doctor. Transparent pricing, mandatory informed consent, and secure Paystack split payment." },
+      { title: "Book a Consultation — D-Coramed" },
+      { name: "description", content: "Schedule an online consultation with a verified Nigerian doctor. Transparent pricing and secure payment." },
+      { property: "og:title", content: "Book a Consultation — D-Coramed" },
+      { property: "og:description", content: "Schedule an online consultation with a verified Nigerian doctor. Transparent pricing and secure payment." },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://dcoramed.com/booking" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Book a Consultation — D-Coramed" },
+      { name: "twitter:description", content: "Schedule an online consultation with a verified Nigerian doctor. Transparent pricing and secure payment." },
     ],
+    links: [{ rel: "canonical", href: "https://dcoramed.com/booking" }],
   }),
   component: Booking,
 });
@@ -118,9 +126,9 @@ function Booking() {
 
         <div className="glass-panel rounded-3xl p-6 flex flex-col md:flex-row md:items-end gap-3">
           <div className="flex-1">
-            <Label className="text-primary font-semibold flex items-center gap-2"><Zap className="h-4 w-4" /> Quick consultation by profile number</Label>
+            <Label htmlFor="quick-profile-number" className="text-primary font-semibold flex items-center gap-2"><Zap className="h-4 w-4" /> Quick consultation by profile number</Label>
             <p className="text-xs text-muted-foreground mt-1">Enter your D-Coramed profile number to pre-fill your details and drop into a doctor's waiting room instantly.</p>
-            <Input value={quickPn} onChange={(e) => setQuickPn(e.target.value)} placeholder="DCM-001234" className="mt-2 uppercase bg-white/70" />
+            <Input id="quick-profile-number" name="profile_number" value={quickPn} onChange={(e) => setQuickPn(e.target.value)} placeholder="DCM-001234" className="mt-2 uppercase bg-white/70" />
           </div>
           <Button onClick={quickBookByProfile} disabled={quickBusy} className="btn-gradient rounded-xl">
             {quickBusy ? "Loading…" : "Load my profile"}
@@ -131,21 +139,21 @@ function Booking() {
           <div className="glass-panel rounded-3xl p-6 space-y-5">
             <h2 className="font-semibold text-primary">Patient details</h2>
             <div>
-              <Label>Full Name</Label>
-              <Input value={patient.full_name} onChange={(e) => setPatient({ ...patient, full_name: e.target.value })} />
+              <Label htmlFor="patient-full-name">Full Name</Label>
+              <Input id="patient-full-name" name="full_name" autoComplete="name" value={patient.full_name} onChange={(e) => setPatient({ ...patient, full_name: e.target.value })} />
             </div>
             <div>
-              <Label>Email</Label>
-              <Input type="email" value={patient.email} onChange={(e) => setPatient({ ...patient, email: e.target.value })} />
+              <Label htmlFor="patient-email">Email</Label>
+              <Input id="patient-email" name="email" type="email" autoComplete="email" value={patient.email} onChange={(e) => setPatient({ ...patient, email: e.target.value })} />
             </div>
             <div>
-              <Label>Phone</Label>
-              <Input value={patient.phone} onChange={(e) => setPatient({ ...patient, phone: e.target.value })} />
+              <Label htmlFor="patient-phone">Phone</Label>
+              <Input id="patient-phone" name="phone" type="tel" autoComplete="tel" value={patient.phone} onChange={(e) => setPatient({ ...patient, phone: e.target.value })} />
             </div>
             <div>
-              <Label>Choose a verified provider</Label>
+              <Label htmlFor="provider-select">Choose a verified provider</Label>
               <Select value={selectedProvider} onValueChange={setSelectedProvider}>
-                <SelectTrigger><SelectValue placeholder={providers.length ? "Select a provider" : "No active providers yet — approve one in Admin Console"} /></SelectTrigger>
+                <SelectTrigger id="provider-select" aria-label="Choose a verified provider"><SelectValue placeholder={providers.length ? "Select a provider" : "No active providers yet — approve one in Admin Console"} /></SelectTrigger>
                 <SelectContent>
                   {providers.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
@@ -156,23 +164,25 @@ function Booking() {
               </Select>
             </div>
             <div>
-              <Label>Reason for consult</Label>
-              <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. persistent cough, follow-up" />
+              <Label htmlFor="consult-reason">Reason for consult</Label>
+              <Input id="consult-reason" name="reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. persistent cough, follow-up" />
             </div>
             <div>
-              <Label>Date</Label>
-              <Input type="date" value={date} min={new Date().toISOString().slice(0,10)} onChange={(e) => setDate(e.target.value)} />
+              <Label htmlFor="consult-date">Date</Label>
+              <Input id="consult-date" name="date" type="date" value={date} min={new Date().toISOString().slice(0,10)} onChange={(e) => setDate(e.target.value)} />
             </div>
             {selectedProvider && (
               <div>
-                <Label>Available time slots</Label>
+                <div id="slots-label" className="text-sm font-medium">Available time slots</div>
                 {slots.length === 0 ? (
                   <div className="text-xs text-muted-foreground mt-1">No availability on this day. Try another date.</div>
                 ) : (
-                  <div className="grid grid-cols-4 gap-2 mt-1">
+                  <div role="group" aria-labelledby="slots-label" className="grid grid-cols-4 gap-2 mt-1">
                     {slots.map((s) => (
                       <Button key={s.iso} type="button" size="sm" variant={slot === s.iso ? "default" : "outline"}
                               disabled={s.taken} onClick={() => setSlot(s.iso)}
+                              aria-pressed={slot === s.iso}
+                              aria-label={`Book the ${s.label} slot`}
                               className="h-8 text-xs">
                         {s.label}
                       </Button>

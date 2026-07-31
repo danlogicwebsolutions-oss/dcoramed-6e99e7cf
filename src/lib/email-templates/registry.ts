@@ -3,6 +3,9 @@ import { template as welcomeTemplate } from './welcome'
 import { template as bookingConfirmationTemplate } from './booking-confirmation'
 import { template as orderConfirmationTemplate } from './order-confirmation'
 import { template as providerDecisionTemplate } from './provider-decision'
+import SignupEmail from './signup'
+import RecoveryEmail from './recovery'
+import MagicLinkEmail from './magic-link'
 
 export interface TemplateEntry {
   component: ComponentType<any>
@@ -26,4 +29,39 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'booking-confirmation': bookingConfirmationTemplate,
   'order-confirmation': orderConfirmationTemplate,
   'provider-decision': providerDecisionTemplate,
+  // Auth-flow templates. Supabase sends these automatically with real tokens;
+  // they are registered here so admins can preview them and send test copies.
+  signup: {
+    component: SignupEmail,
+    subject: 'Confirm your D-Coramed account',
+    displayName: 'Signup confirmation',
+    previewData: {
+      siteName: 'D-Coramed',
+      siteUrl: 'https://dcoramed.com',
+      recipient: 'patient@example.com',
+      confirmationUrl: 'https://dcoramed.com/auth',
+    },
+  },
+  recovery: {
+    component: RecoveryEmail,
+    subject: 'Reset your D-Coramed password',
+    displayName: 'Password reset',
+    previewData: {
+      siteName: 'D-Coramed',
+      siteUrl: 'https://dcoramed.com',
+      recipient: 'patient@example.com',
+      confirmationUrl: 'https://dcoramed.com/auth',
+    },
+  },
+  'magic-link': {
+    component: MagicLinkEmail,
+    subject: 'Your D-Coramed sign-in link',
+    displayName: 'Magic link',
+    previewData: {
+      siteName: 'D-Coramed',
+      siteUrl: 'https://dcoramed.com',
+      recipient: 'patient@example.com',
+      confirmationUrl: 'https://dcoramed.com/auth',
+    },
+  },
 }

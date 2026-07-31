@@ -8,16 +8,19 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { ShieldCheck, ExternalLink, CheckCircle2, XCircle, Building2, Stethoscope, Percent, FileText, Eye, Receipt } from "lucide-react";
+import { ShieldCheck, ExternalLink, CheckCircle2, XCircle, Building2, Stethoscope, Percent, FileText, Eye, Mail } from "lucide-react";
 import { getSignedFileUrl } from "@/components/file-upload";
 import { sendProviderApprovalEmail } from "@/lib/provider-approval.functions";
 import { useServerFn } from "@tanstack/react-start";
+import { PaymentAuditLog } from "@/components/payment-audit-log";
+import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
     meta: [
-      { title: "Admin Console — D-Coramed Platform (Dan Logic Web Solutions)" },
-      { name: "description", content: "Provider vetting queue, MDCN/CAC/NDPC verification checklist, Paystack subaccount activation, and global commission controller." },
+      { title: "Admin Console — D-Coramed" },
+      { name: "description", content: "Provider vetting, payout activation, commission controls and payment audit log for D-Coramed." },
+      { name: "robots", content: "noindex" },
     ],
   }),
   component: Admin,
@@ -30,7 +33,6 @@ function Admin() {
   const [active, setActive] = useState<any[]>([]);
   const [commission, setCommission] = useState(20);
   const [settingsId, setSettingsId] = useState<string | null>(null);
-  const [auditRows, setAuditRows] = useState<any[]>([]);
   const notifyDecision = useServerFn(sendProviderApprovalEmail);
 
   useEffect(() => {
@@ -45,12 +47,6 @@ function Admin() {
     setActive((prov ?? []).filter(p => p.verification_status === "active"));
     const { data: settings } = await supabase.from("system_settings").select("*").limit(1).maybeSingle();
     if (settings) { setCommission(settings.platform_commission_percent); setSettingsId(settings.id); }
-    const { data: audit } = await supabase
-      .from("payment_audit_log")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(50);
-    setAuditRows(audit ?? []);
   }
   useEffect(() => {
     if (primaryRole === "platform_admin") load();
@@ -115,6 +111,10 @@ function Admin() {
             <h1 className="text-3xl md:text-4xl font-bold gradient-text tracking-tight">Administrator Command Console</h1>
             <p className="text-muted-foreground mt-1 text-sm">Dan Logic Web Solutions</p>
           </div>
+          <Link to="/admin-emails"
+                className="ml-auto inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm hover:bg-secondary">
+            <Mail className="h-4 w-4 text-accent" /> Email templates
+          </Link>
         </div>
 
         <div className="glass-panel rounded-2xl p-6">
@@ -166,46 +166,7 @@ function Admin() {
           )}
         </div>
 
-        <div className="glass-panel rounded-2xl p-6">
-          <h2 className="font-semibold text-primary mb-4 flex items-center gap-2">
-            <Receipt className="h-5 w-5 text-accent" /> Payment Audit Log
-            <Badge variant="secondary">{auditRows.length}</Badge>
-          </h2>
-          {auditRows.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No payment events yet.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="text-left text-muted-foreground border-b border-border">
-                  <tr>
-                    <th className="py-2 pr-3">When</th>
-                    <th className="py-2 pr-3">Event</th>
-                    <th className="py-2 pr-3">Paystack Ref</th>
-                    <th className="py-2 pr-3">Prev</th>
-                    <th className="py-2 pr-3">New</th>
-                    <th className="py-2 pr-3">Amount</th>
-                    <th className="py-2 pr-3">Actor</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {auditRows.map((r) => (
-                    <tr key={r.id} className="border-b border-border/50">
-                      <td className="py-2 pr-3 whitespace-nowrap">{new Date(r.created_at).toLocaleString()}</td>
-                      <td className="py-2 pr-3">{r.event_type}</td>
-                      <td className="py-2 pr-3 font-mono">{r.paystack_reference ?? "—"}</td>
-                      <td className="py-2 pr-3">{r.previous_status ?? "—"}</td>
-                      <td className="py-2 pr-3">
-                        <Badge variant={r.new_status === "successful" ? "default" : "secondary"}>{r.new_status ?? "—"}</Badge>
-                      </td>
-                      <td className="py-2 pr-3">{r.amount_kobo != null ? `₦${(r.amount_kobo / 100).toLocaleString()}` : "—"}</td>
-                      <td className="py-2 pr-3">{r.actor ?? "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        <PaymentAuditLog />
       </main>
       <SiteFooter />
     </div>

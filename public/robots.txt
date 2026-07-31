@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /consult/
+Disallow: /records
+Disallow: /prescriptions
+Disallow: /lab-orders
+Disallow: /download-records
+Disallow: /lovable/
+
+Sitemap: https://dcoramed.com/sitemap.xml

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, AlertCircle, Landmark, ShieldCheck, Wallet } from "lucide-react";
-import { Link } from "@tanstack/react-router";
+import { PayoutForm } from "@/components/payout-form";
 
 type Provider = {
   verification_status: string | null;
@@ -15,6 +15,7 @@ type Provider = {
 export function PayoutReadiness({ userId }: { userId: string }) {
   const [p, setP] = useState<Provider | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -30,7 +31,7 @@ export function PayoutReadiness({ userId }: { userId: string }) {
       }
     })();
     return () => { cancelled = true; };
-  }, [userId]);
+  }, [userId, reloadKey]);
 
   if (loading || !p) return null;
 
@@ -61,10 +62,16 @@ export function PayoutReadiness({ userId }: { userId: string }) {
           label="Paystack subaccount"
           detail={subaccountReady ? p.paystack_subaccount_code! : "Created on approval"} />
       </ul>
-      {!allReady && !bankSaved && (
-        <div className="mt-3 text-xs">
-          <Link to="/profile" className="text-accent hover:underline">Update bank details →</Link>
-        </div>
+      {!bankSaved && (
+        <PayoutForm
+          approvalStatus={p.verification_status}
+          onSaved={() => setReloadKey((k) => k + 1)}
+        />
+      )}
+      {bankSaved && !subaccountReady && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          Bank details saved. Re-submit them if settlement has not activated within 24 hours.
+        </p>
       )}
     </section>
   );

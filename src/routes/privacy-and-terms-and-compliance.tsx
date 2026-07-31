@@ -7,13 +7,17 @@ import { ShieldCheck, ExternalLink } from "lucide-react";
 export const Route = createFileRoute("/privacy-and-terms-and-compliance")({
   head: () => ({
     meta: [
-      { title: "Privacy, Terms & Compliance — D-Coramed (CAC & NDPC Accredited)" },
-      { name: "description", content: "D-Coramed's combined Privacy Policy, Terms of Service, and regulatory compliance page. Operated by Dan Logic Web Solutions — CAC BNR:9473019, NDPC/DCP/12884." },
-      { property: "og:title", content: "D-Coramed Privacy, Terms & Compliance" },
-      { property: "og:description", content: "CAC and NDPC accredited Nigerian telemedicine marketplace." },
+      { title: "Privacy, Terms & Compliance — D-Coramed" },
+      { name: "description", content: "D-Coramed privacy, terms and regulatory accreditation: CAC BNR:9473019 and NDPC/DCP/12884." },
+      { property: "og:title", content: "Privacy, Terms & Compliance — D-Coramed" },
+      { property: "og:description", content: "D-Coramed privacy, terms and regulatory accreditation: CAC BNR:9473019 and NDPC/DCP/12884." },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://dcoramed.com/privacy-and-terms-and-compliance" },
       { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "Privacy, Terms & Compliance — D-Coramed" },
+      { name: "twitter:description", content: "D-Coramed privacy, terms and regulatory accreditation: CAC BNR:9473019 and NDPC/DCP/12884." },
     ],
+    links: [{ rel: "canonical", href: "https://dcoramed.com/privacy-and-terms-and-compliance" }],
   }),
   component: Compliance,
 });

@@ -4,9 +4,17 @@ import { SiteHeader, SiteFooter } from "@/components/site-header";
 export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
-      { title: "Privacy Policy (NDPA 2023) — D-Coramed" },
-      { name: "description", content: "How D-Coramed and Dan Logic Web Solutions process personal and health data under the Nigeria Data Protection Act 2023." },
+      { title: "Privacy Policy — D-Coramed" },
+      { name: "description", content: "How D-Coramed processes personal and health data under the Nigeria Data Protection Act 2023." },
+      { property: "og:title", content: "Privacy Policy — D-Coramed" },
+      { property: "og:description", content: "How D-Coramed processes personal and health data under the Nigeria Data Protection Act 2023." },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://dcoramed.com/privacy" },
+      { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "Privacy Policy — D-Coramed" },
+      { name: "twitter:description", content: "How D-Coramed processes personal and health data under the Nigeria Data Protection Act 2023." },
     ],
+    links: [{ rel: "canonical", href: "https://dcoramed.com/privacy" }],
   }),
   component: Privacy,
 });
