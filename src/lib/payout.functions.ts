@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { getPaystackSecret } from "@/lib/paystack-key";
 
 const payoutSchema = z.object({
   business_name: z.string().trim().min(2, "Enter the account holder / practice name").max(120),
@@ -20,7 +21,7 @@ export const saveProviderPayoutDetails = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => payoutSchema.parse(data))
   .handler(async ({ data, context }) => {
-    const secret = process.env.PAYSTACK_SECRET_KEY;
+    const secret = getPaystackSecret();
     if (!secret) throw new Error("Payouts are not configured yet. Please contact support.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

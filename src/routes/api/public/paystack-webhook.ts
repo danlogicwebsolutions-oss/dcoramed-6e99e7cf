@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 import { processPaystackEvent, type PaystackEvent } from "@/lib/paystack-webhook.core";
+import { getPaystackSecret } from "@/lib/paystack-key";
 
 export const Route = createFileRoute("/api/public/paystack-webhook")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const secret = process.env.PAYSTACK_SECRET_KEY;
+        const secret = getPaystackSecret();
         if (!secret) return new Response("Not configured", { status: 503 });
 
         const raw = await request.text();

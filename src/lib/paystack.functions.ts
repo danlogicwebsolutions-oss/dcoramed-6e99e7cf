@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { getPaystackSecret } from "@/lib/paystack-key";
 
 const initSchema = z.object({
   bookingId: z.string().uuid(),
@@ -12,7 +13,7 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => initSchema.parse(data))
   .handler(async ({ data, context }) => {
-    const secret = process.env.PAYSTACK_SECRET_KEY;
+    const secret = getPaystackSecret();
     if (!secret) throw new Error("Paystack not configured");
 
     const reference = `DCM-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
@@ -96,7 +97,7 @@ export const verifyPaystackTransaction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({ reference: z.string().min(4) }).parse(data))
   .handler(async ({ data, context }) => {
-    const secret = process.env.PAYSTACK_SECRET_KEY;
+    const secret = getPaystackSecret();
     if (!secret) throw new Error("Paystack not configured");
 
     // Verify caller is a party to the booking tied to this reference before
@@ -154,7 +155,7 @@ export const createPaystackSubaccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => subaccountSchema.parse(data))
   .handler(async ({ data }) => {
-    const secret = process.env.PAYSTACK_SECRET_KEY;
+    const secret = getPaystackSecret();
     if (!secret) throw new Error("Paystack is not configured. Contact support.");
 
     // Provider's share = 100 - platform commission. Read via publishable
