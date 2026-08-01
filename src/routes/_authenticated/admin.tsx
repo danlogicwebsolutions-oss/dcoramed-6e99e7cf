@@ -13,6 +13,7 @@ import { getSignedFileUrl } from "@/components/file-upload";
 import { sendProviderApprovalEmail } from "@/lib/provider-approval.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { PaymentAuditLog } from "@/components/payment-audit-log";
+import { AdminAnalytics } from "@/components/admin-analytics";
 import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -165,6 +166,8 @@ function Admin() {
             </div>
           )}
         </div>
+
+        <AdminAnalytics />
 
         <PaymentAuditLog />
       </main>
