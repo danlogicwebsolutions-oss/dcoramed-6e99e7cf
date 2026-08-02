@@ -15,7 +15,6 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as PrivacyAndTermsAndComplianceRouteImport } from './routes/privacy-and-terms-and-compliance'
 import { Route as PrivacyRouteImport } from './routes/privacy'
-import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as BookingRouteImport } from './routes/booking'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AdminLoginRouteImport } from './routes/admin-login'
@@ -25,6 +24,7 @@ import { Route as GuidesOnlineConsultationPrepRouteImport } from './routes/guide
 import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe'
 import { Route as ConsultBookingIdRouteImport } from './routes/consult.$bookingId'
 import { Route as AuthenticatedRecordsRouteImport } from './routes/_authenticated/records'
+import { Route as AuthenticatedProviderOnboardingRouteImport } from './routes/_authenticated/provider-onboarding'
 import { Route as AuthenticatedPrescriptionsRouteImport } from './routes/_authenticated/prescriptions'
 import { Route as AuthenticatedPharmacyRouteImport } from './routes/_authenticated/pharmacy'
 import { Route as AuthenticatedPaymentsRouteImport } from './routes/_authenticated/payments'
@@ -83,11 +83,6 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OnboardingRoute = OnboardingRouteImport.update({
-  id: '/onboarding',
-  path: '/onboarding',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const BookingRoute = BookingRouteImport.update({
   id: '/booking',
   path: '/booking',
@@ -133,6 +128,12 @@ const AuthenticatedRecordsRoute = AuthenticatedRecordsRouteImport.update({
   path: '/records',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedProviderOnboardingRoute =
+  AuthenticatedProviderOnboardingRouteImport.update({
+    id: '/provider-onboarding',
+    path: '/provider-onboarding',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedPrescriptionsRoute =
   AuthenticatedPrescriptionsRouteImport.update({
     id: '/prescriptions',
@@ -282,7 +283,6 @@ export interface FileRoutesByFullPath {
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
   '/booking': typeof BookingRoute
-  '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
@@ -305,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/payments': typeof AuthenticatedPaymentsRoute
   '/pharmacy': typeof AuthenticatedPharmacyRouteWithChildren
   '/prescriptions': typeof AuthenticatedPrescriptionsRoute
+  '/provider-onboarding': typeof AuthenticatedProviderOnboardingRoute
   '/records': typeof AuthenticatedRecordsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
@@ -325,7 +326,6 @@ export interface FileRoutesByTo {
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
   '/booking': typeof BookingRoute
-  '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
@@ -348,6 +348,7 @@ export interface FileRoutesByTo {
   '/payments': typeof AuthenticatedPaymentsRoute
   '/pharmacy': typeof AuthenticatedPharmacyRouteWithChildren
   '/prescriptions': typeof AuthenticatedPrescriptionsRoute
+  '/provider-onboarding': typeof AuthenticatedProviderOnboardingRoute
   '/records': typeof AuthenticatedRecordsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
@@ -370,7 +371,6 @@ export interface FileRoutesById {
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
   '/booking': typeof BookingRoute
-  '/onboarding': typeof OnboardingRoute
   '/privacy': typeof PrivacyRoute
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
@@ -393,6 +393,7 @@ export interface FileRoutesById {
   '/_authenticated/payments': typeof AuthenticatedPaymentsRoute
   '/_authenticated/pharmacy': typeof AuthenticatedPharmacyRouteWithChildren
   '/_authenticated/prescriptions': typeof AuthenticatedPrescriptionsRoute
+  '/_authenticated/provider-onboarding': typeof AuthenticatedProviderOnboardingRoute
   '/_authenticated/records': typeof AuthenticatedRecordsRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
@@ -415,7 +416,6 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/auth'
     | '/booking'
-    | '/onboarding'
     | '/privacy'
     | '/privacy-and-terms-and-compliance'
     | '/profile'
@@ -438,6 +438,7 @@ export interface FileRouteTypes {
     | '/payments'
     | '/pharmacy'
     | '/prescriptions'
+    | '/provider-onboarding'
     | '/records'
     | '/consult/$bookingId'
     | '/email/unsubscribe'
@@ -458,7 +459,6 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/auth'
     | '/booking'
-    | '/onboarding'
     | '/privacy'
     | '/privacy-and-terms-and-compliance'
     | '/profile'
@@ -481,6 +481,7 @@ export interface FileRouteTypes {
     | '/payments'
     | '/pharmacy'
     | '/prescriptions'
+    | '/provider-onboarding'
     | '/records'
     | '/consult/$bookingId'
     | '/email/unsubscribe'
@@ -502,7 +503,6 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/auth'
     | '/booking'
-    | '/onboarding'
     | '/privacy'
     | '/privacy-and-terms-and-compliance'
     | '/profile'
@@ -525,6 +525,7 @@ export interface FileRouteTypes {
     | '/_authenticated/payments'
     | '/_authenticated/pharmacy'
     | '/_authenticated/prescriptions'
+    | '/_authenticated/provider-onboarding'
     | '/_authenticated/records'
     | '/consult/$bookingId'
     | '/email/unsubscribe'
@@ -547,7 +548,6 @@ export interface RootRouteChildren {
   AdminLoginRoute: typeof AdminLoginRoute
   AuthRoute: typeof AuthRoute
   BookingRoute: typeof BookingRoute
-  OnboardingRoute: typeof OnboardingRoute
   PrivacyRoute: typeof PrivacyRoute
   PrivacyAndTermsAndComplianceRoute: typeof PrivacyAndTermsAndComplianceRoute
   ProfileRoute: typeof ProfileRoute
@@ -608,13 +608,6 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/onboarding': {
-      id: '/onboarding'
-      path: '/onboarding'
-      fullPath: '/onboarding'
-      preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/booking': {
@@ -678,6 +671,13 @@ declare module '@tanstack/react-router' {
       path: '/records'
       fullPath: '/records'
       preLoaderRoute: typeof AuthenticatedRecordsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/provider-onboarding': {
+      id: '/_authenticated/provider-onboarding'
+      path: '/provider-onboarding'
+      fullPath: '/provider-onboarding'
+      preLoaderRoute: typeof AuthenticatedProviderOnboardingRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/prescriptions': {
@@ -899,6 +899,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPaymentsRoute: typeof AuthenticatedPaymentsRoute
   AuthenticatedPharmacyRoute: typeof AuthenticatedPharmacyRouteWithChildren
   AuthenticatedPrescriptionsRoute: typeof AuthenticatedPrescriptionsRoute
+  AuthenticatedProviderOnboardingRoute: typeof AuthenticatedProviderOnboardingRoute
   AuthenticatedRecordsRoute: typeof AuthenticatedRecordsRoute
 }
 
@@ -919,6 +920,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPaymentsRoute: AuthenticatedPaymentsRoute,
   AuthenticatedPharmacyRoute: AuthenticatedPharmacyRouteWithChildren,
   AuthenticatedPrescriptionsRoute: AuthenticatedPrescriptionsRoute,
+  AuthenticatedProviderOnboardingRoute: AuthenticatedProviderOnboardingRoute,
   AuthenticatedRecordsRoute: AuthenticatedRecordsRoute,
 }
 
@@ -931,7 +933,6 @@ const rootRouteChildren: RootRouteChildren = {
   AdminLoginRoute: AdminLoginRoute,
   AuthRoute: AuthRoute,
   BookingRoute: BookingRoute,
-  OnboardingRoute: OnboardingRoute,
   PrivacyRoute: PrivacyRoute,
   PrivacyAndTermsAndComplianceRoute: PrivacyAndTermsAndComplianceRoute,
   ProfileRoute: ProfileRoute,

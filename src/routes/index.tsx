@@ -21,8 +21,8 @@ const HERO_SLIDES = [
 
 const NAV = [
   { label: "Home", to: "/" as const },
-  { label: "Services", to: "/booking" as const },
-  { label: "Providers", to: "/onboarding" as const },
+  { label: "Guides", to: "/guides/online-consultation-prep" as const },
+  { label: "Compliance", to: "/privacy-and-terms-and-compliance" as const },
   { label: "Contact Us", to: "/privacy-and-terms-and-compliance" as const },
 ];
 
@@ -70,7 +70,7 @@ export const Route = createFileRoute("/")({
           provider: { "@type": "Organization", name: "D-Coramed", url: "https://dcoramed.com/" },
           areaServed: { "@type": "Country", name: "Nigeria" },
           audience: { "@type": "PeopleAudience", audienceType: "Patients in Nigeria" },
-          url: "https://dcoramed.com/booking",
+          url: "https://dcoramed.com/",
         }),
       },
     ],
@@ -123,9 +123,6 @@ function LandingNav() {
         </nav>
 
         <div className="hidden md:flex items-center gap-2">
-          <Button asChild variant="ghost" className="rounded-full px-6 text-brand-cream-foreground hover:bg-brand-cream-foreground/[0.07]">
-            <Link to="/onboarding">Enroll</Link>
-          </Button>
           <Button asChild className="rounded-full px-6 bg-brand-navy-deep text-brand-navy-foreground hover:bg-brand-navy">
             <Link to="/auth">Care Portal</Link>
           </Button>
@@ -150,7 +147,6 @@ function LandingNav() {
             </Link>
           ))}
           <div className="flex gap-2 pt-2">
-            <Button asChild variant="outline" className="flex-1 rounded-full"><Link to="/onboarding">Enroll</Link></Button>
             <Button asChild className="flex-1 rounded-full bg-brand-navy-deep text-brand-navy-foreground"><Link to="/auth">Care Portal</Link></Button>
           </div>
         </div>
@@ -189,11 +185,8 @@ function Hero() {
                 built around your needs — because quality care is something everyone deserves.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Button asChild size="lg" className="rounded-full px-8 bg-brand-navy-foreground text-brand-navy-deep hover:bg-brand-navy-foreground/90 font-semibold">
-                  <Link to="/booking">Learn More</Link>
-                </Button>
                 <Button asChild size="lg" variant="ghost" className="rounded-full px-8 text-brand-navy-foreground hover:bg-brand-navy-foreground/10 font-semibold">
-                  <Link to="/auth">Get Registered <ArrowRight className="h-4 w-4" /></Link>
+                  <Link to="/auth">Go to Care Portal <ArrowRight className="h-4 w-4" /></Link>
                 </Button>
               </div>
             </div>
@@ -303,10 +296,10 @@ function PortalGrid() {
         </div>
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
           <PortalCard icon={HeartPulse} title="Patients" desc="Book verified doctors, join encrypted consultations and keep every record in one place." to="/auth" />
-          <PortalCard icon={Stethoscope} title="Doctors & Nurses" desc="Run consultations, issue e-prescriptions, order labs and get paid automatically." to="/onboarding" />
-          <PortalCard icon={Building2} title="Hospitals & Health Plans" desc="Manage partner facilities, review claims and coordinate enrollee care." to="/onboarding" />
-          <PortalCard icon={Pill} title="Pharmacies" desc="Receive dispatched prescriptions, fulfil orders and track deliveries." to="/onboarding" />
-          <PortalCard icon={FlaskConical} title="Laboratories" desc="Accept test orders and publish structured results straight to the patient record." to="/onboarding" />
+          <PortalCard icon={Stethoscope} title="Doctors & Nurses" desc="Run consultations, issue e-prescriptions, order labs and get paid automatically." to="/auth" />
+          <PortalCard icon={Building2} title="Hospitals & Health Plans" desc="Manage partner facilities, review claims and coordinate enrollee care." to="/auth" />
+          <PortalCard icon={Pill} title="Pharmacies" desc="Receive dispatched prescriptions, fulfil orders and track deliveries." to="/auth" />
+          <PortalCard icon={FlaskConical} title="Laboratories" desc="Accept test orders and publish structured results straight to the patient record." to="/auth" />
           <PortalCard icon={ShieldCheck} title="Administrators" desc="Verify practitioner credentials, monitor payments and keep the platform trustworthy." to="/auth" />
         </div>
       </div>
