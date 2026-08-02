@@ -40,6 +40,7 @@ const MENUS: Record<string, Group[]> = {
     ]},
     { label: "Business", items: [
       { title: "Earnings & Payouts", to: "/earnings", icon: Wallet },
+      { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
       { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
@@ -54,6 +55,7 @@ const MENUS: Record<string, Group[]> = {
     ]},
     { label: "Business", items: [
       { title: "Earnings & Payouts", to: "/earnings", icon: Wallet },
+      { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
       { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
