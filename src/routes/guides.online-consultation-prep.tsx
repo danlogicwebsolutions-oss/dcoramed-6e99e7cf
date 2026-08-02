@@ -189,7 +189,7 @@ function GuidePage() {
 
           <div className="mt-10 flex flex-wrap gap-3">
             <Button asChild size="lg" className="btn-gradient rounded-2xl">
-              <Link to="/booking">Book a consultation</Link>
+              <Link to="/auth">Go to Care Portal</Link>
             </Button>
             <Button asChild size="lg" variant="outline" className="rounded-2xl">
               <Link to="/privacy-and-terms-and-compliance">How we protect your data</Link>

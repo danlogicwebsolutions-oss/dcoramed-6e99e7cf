@@ -150,7 +150,7 @@ function Credentials() {
             Credentials attach to a practitioner profile. Complete practitioner onboarding first, then return here
             to upload your documents.
           </p>
-          <Button asChild className="mt-4"><a href="/onboarding">Start practitioner onboarding</a></Button>
+          <Button asChild className="mt-4"><a href="/provider-onboarding">Start practitioner onboarding</a></Button>
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-6">
