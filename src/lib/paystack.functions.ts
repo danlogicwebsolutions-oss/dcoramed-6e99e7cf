@@ -152,7 +152,6 @@ const subaccountSchema = z.object({
  * confirmation before final submission.
  */
 export const createPaystackSubaccount = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((data) => subaccountSchema.parse(data))
   .handler(async ({ data }) => {
     const secret = getPaystackSecret();
