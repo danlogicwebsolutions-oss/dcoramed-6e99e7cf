@@ -19,6 +19,7 @@ type Group = { label: string; items: Item[] };
 const MENUS: Record<string, Group[]> = {
   patient: [
     { label: "Care", items: [
+      { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
       { title: "Book a Consultation", to: "/booking", icon: CalendarDays },
       { title: "My Appointments", to: "/appointments", icon: CalendarDays },
       { title: "My Medical Records", to: "/records", icon: FileText },
@@ -40,6 +41,7 @@ const MENUS: Record<string, Group[]> = {
     ]},
     { label: "Business", items: [
       { title: "Earnings & Payouts", to: "/earnings", icon: Wallet },
+      { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
       { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
@@ -54,6 +56,7 @@ const MENUS: Record<string, Group[]> = {
     ]},
     { label: "Business", items: [
       { title: "Earnings & Payouts", to: "/earnings", icon: Wallet },
+      { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
       { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},

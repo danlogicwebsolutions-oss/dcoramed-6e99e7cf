@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { SiteHeader, SiteFooter } from "@/components/site-header";
+import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,28 +8,21 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { UserRound, Stethoscope, Building2, Shield } from "lucide-react";
+import { Stethoscope, Building2, Shield, CheckCircle2, Loader2 } from "lucide-react";
 import { FileUpload } from "@/components/file-upload";
 import { createPaystackSubaccount } from "@/lib/paystack.functions";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
 
-export const Route = createFileRoute("/onboarding")({
+export const Route = createFileRoute("/_authenticated/provider-onboarding")({
   head: () => ({
     meta: [
-      { title: "Register — D-Coramed" },
-      { name: "description", content: "Create a D-Coramed account as a patient, MDCN-licensed doctor or licensed hospital facility in Nigeria." },
-      { property: "og:title", content: "Register — D-Coramed" },
-      { property: "og:description", content: "Create a D-Coramed account as a patient, MDCN-licensed doctor or licensed hospital facility in Nigeria." },
-      { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://dcoramed.com/onboarding" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Register — D-Coramed" },
-      { name: "twitter:description", content: "Create a D-Coramed account as a patient, MDCN-licensed doctor or licensed hospital facility in Nigeria." },
+      { title: "Provider Onboarding — D-Coramed" },
+      { name: "description", content: "Complete your D-Coramed practitioner or facility onboarding: bank verification, credential uploads and admin verification request." },
+      { name: "robots", content: "noindex" },
     ],
-    links: [{ rel: "canonical", href: "https://dcoramed.com/onboarding" }],
   }),
-  component: Onboarding,
+  component: ProviderOnboarding,
 });
 
 const NUBAN_BANKS = [
@@ -50,37 +43,23 @@ const NUBAN_BANKS = [
   { code: "50746", name: "PalmPay" },
 ];
 
-function Onboarding() {
+function ProviderOnboarding() {
   return (
-    <div className="min-h-screen premium-backdrop">
-      <SiteHeader />
-      <main className="mx-auto max-w-3xl px-4 py-14">
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center gap-2 rounded-full border border-accent/40 bg-white/60 backdrop-blur px-3 py-1 text-[11px] uppercase tracking-widest text-primary/80 shadow-soft">
-            <Shield className="h-3 w-3" /> NDPA-compliant · MDCN-verified
-          </div>
-          <h1 className="mt-4 text-5xl md:text-6xl font-bold tracking-tight gradient-text">Create your D-Coramed account</h1>
-          <p className="text-muted-foreground mt-3 text-lg">Select the portal that best describes you.</p>
-        </div>
-
-        <Tabs defaultValue="patient" className="w-full">
-          <TabsList className="grid grid-cols-3 w-full mb-6 h-auto p-1.5 bg-white/60 backdrop-blur border border-white/60 shadow-soft rounded-2xl">
-            <TabsTrigger value="patient" className="rounded-xl data-[state=active]:btn-gradient data-[state=active]:text-white py-2.5"><UserRound className="h-4 w-4 mr-1.5" />Patient</TabsTrigger>
-            <TabsTrigger value="doctor" className="rounded-xl data-[state=active]:btn-gradient data-[state=active]:text-white py-2.5"><Stethoscope className="h-4 w-4 mr-1.5" />Independent Doctor</TabsTrigger>
-            <TabsTrigger value="hospital" className="rounded-xl data-[state=active]:btn-gradient data-[state=active]:text-white py-2.5"><Building2 className="h-4 w-4 mr-1.5" />Hospital Facility</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="patient"><PatientForm /></TabsContent>
-          <TabsContent value="doctor"><ProviderForm type="independent_doctor" /></TabsContent>
-          <TabsContent value="hospital"><ProviderForm type="hospital_facility" /></TabsContent>
-        </Tabs>
-
-        <p className="text-center text-xs text-muted-foreground mt-6">
-          Transparent, real-time pricing. NDPA-compliant. MDCN-verified providers only.
-        </p>
-      </main>
-      <SiteFooter />
-    </div>
+    <PageShell
+      icon={Shield}
+      eyebrow="NDPA-compliant · MDCN-verified"
+      title="Provider onboarding & verification"
+      description="Complete your practice profile, verify your settlement account and upload your credentials. Our admin team reviews every submission against the official registers."
+    >
+      <Tabs defaultValue="doctor" className="w-full">
+        <TabsList className="grid grid-cols-2 w-full mb-6 h-auto p-1.5 bg-white/60 backdrop-blur border border-white/60 shadow-soft rounded-2xl">
+          <TabsTrigger value="doctor" className="rounded-xl data-[state=active]:btn-gradient data-[state=active]:text-white py-2.5"><Stethoscope className="h-4 w-4 mr-1.5" />Independent Doctor</TabsTrigger>
+          <TabsTrigger value="hospital" className="rounded-xl data-[state=active]:btn-gradient data-[state=active]:text-white py-2.5"><Building2 className="h-4 w-4 mr-1.5" />Hospital / Facility</TabsTrigger>
+        </TabsList>
+        <TabsContent value="doctor"><ProviderForm type="independent_doctor" /></TabsContent>
+        <TabsContent value="hospital"><ProviderForm type="hospital_facility" /></TabsContent>
+      </Tabs>
+    </PageShell>
   );
 }
 
@@ -88,45 +67,11 @@ function FormCard({ children }: { children: React.ReactNode }) {
   return <div className="glass-panel rounded-3xl p-6 md:p-8 space-y-4">{children}</div>;
 }
 
-function PatientForm() {
-  const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({ full_name: "", email: "", phone: "", password: "", avatar_url: "" });
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    const { error } = await supabase.from("patients").insert({
-      full_name: form.full_name, email: form.email, phone: form.phone, avatar_url: form.avatar_url || null,
-    });
-    setLoading(false);
-    if (error) {
-      if (error.code === "23505") toast.error("Registration Alert: An account with this email is already active on our servers.");
-      else toast.error(error.message);
-      return;
-    }
-    toast.success("Patient account created. You may now proceed to book a consultation.");
-    setForm({ full_name: "", email: "", phone: "", password: "", avatar_url: "" });
-  }
-
-  return (
-    <FormCard>
-      <form onSubmit={submit} className="space-y-4">
-        <Field label="Full Name" id="p_name" value={form.full_name} onChange={(v) => setForm({ ...form, full_name: v })} required />
-        <Field label="Email" id="p_email" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} required />
-        <Field label="Contact Number" id="p_phone" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} required />
-        <Field label="Password" id="p_pass" type="password" value={form.password} onChange={(v) => setForm({ ...form, password: v })} required />
-        <FileUpload bucket="avatars" folder="patients" label="Profile Photo (optional)" accept="image/*"
-                    value={form.avatar_url} onChange={(v) => setForm({ ...form, avatar_url: v })} />
-        <Button type="submit" disabled={loading} className="w-full btn-gradient rounded-xl h-11 text-base">{loading ? "Creating account..." : "Create Patient Account"}</Button>
-      </form>
-    </FormCard>
-  );
-}
-
 function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facility" }) {
+  const { user, profile } = useAuth();
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState<any>({
-    full_name: "", email: "", bank_code: "", nuban_account_number: "",
+    full_name: profile?.full_name ?? "", email: user?.email ?? "", bank_code: "", nuban_account_number: "",
     mdcn_folio: "", smoh_license_number: "", cac_rc_number: "", ndpc_registration_number: "",
     medical_director_name: "", medical_director_mdcn: "",
     license_document_url: "", photo_url: "", signature_url: "",
@@ -139,8 +84,6 @@ function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facilit
 
   const canVerify = form.full_name.trim().length >= 2 && !!form.bank_code && /^\d{10}$/.test(form.nuban_account_number);
 
-  // Any bank-field edit invalidates the previously verified subaccount so the
-  // user cannot submit stale bank details bound to a different NUBAN.
   function updateBankField(patch: any) {
     setSubaccount(null);
     setVerifyError(null);
@@ -330,4 +273,3 @@ function Field(props: { id: string; label: string; value: string; onChange: (v: 
     </div>
   );
 }
-
