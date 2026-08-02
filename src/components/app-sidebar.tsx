@@ -19,6 +19,7 @@ type Group = { label: string; items: Item[] };
 const MENUS: Record<string, Group[]> = {
   patient: [
     { label: "Care", items: [
+      { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
       { title: "Book a Consultation", to: "/booking", icon: CalendarDays },
       { title: "My Appointments", to: "/appointments", icon: CalendarDays },
       { title: "My Medical Records", to: "/records", icon: FileText },
