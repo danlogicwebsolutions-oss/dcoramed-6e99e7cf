@@ -20,12 +20,6 @@ export function SiteHeader() {
           </div>
         </Link>
         <nav className="hidden md:flex items-center gap-2">
-          <Link to="/onboarding" className="text-sm text-muted-foreground hover:text-primary px-3 py-2 rounded-md">
-            Register
-          </Link>
-          <Link to="/booking" className="text-sm text-muted-foreground hover:text-primary px-3 py-2 rounded-md">
-            Book a Consult
-          </Link>
           <AccessibilityToggle />
           {loading ? null : session ? (
             <>
@@ -69,8 +63,7 @@ export function SiteFooter() {
         <div>
           <h4 className="font-semibold text-primary mb-3">Platform</h4>
           <ul className="space-y-2 text-muted-foreground">
-            <li><Link to="/onboarding">Join as Provider</Link></li>
-            <li><Link to="/booking">Book a Consult</Link></li>
+            <li><Link to="/auth">Care Portal</Link></li>
             <li><Link to="/admin">Admin Console</Link></li>
           </ul>
         </div>
