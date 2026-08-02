@@ -14,13 +14,13 @@ export const Route = createFileRoute("/_authenticated")({
 // Strict role → allowed URL prefixes. Direct-URL access to another portal's
 // pages is intercepted here and redirected to the role's default landing.
 const ROLE_ALLOW: Record<string, string[]> = {
-  patient:  ["/booking", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/download-records", "/profile", "/consult"],
-  doctor:   ["/dashboard", "/appointments", "/patients", "/prescriptions", "/availability", "/earnings", "/messages", "/profile", "/consult"],
-  facility: ["/dashboard", "/pharmacy", "/inventory", "/earnings", "/messages", "/profile"],
+  patient:  ["/dashboard", "/booking", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/download-records", "/profile", "/consult"],
+  doctor:   ["/dashboard", "/appointments", "/patients", "/prescriptions", "/availability", "/earnings", "/messages", "/profile", "/consult", "/provider-onboarding", "/credentials"],
+  facility: ["/dashboard", "/pharmacy", "/inventory", "/earnings", "/messages", "/profile", "/provider-onboarding", "/credentials"],
   admin:    ["/dashboard", "/admin", "/privacy-and-terms-and-compliance", "/profile"],
 };
 const ROLE_HOME: Record<string, string> = {
-  patient: "/booking", doctor: "/dashboard", facility: "/dashboard", admin: "/dashboard",
+  patient: "/dashboard", doctor: "/dashboard", facility: "/dashboard", admin: "/dashboard",
 };
 function menuKeyFor(role: AppRole | null): keyof typeof ROLE_ALLOW {
   if (role === "platform_admin") return "admin";
