@@ -10,11 +10,13 @@ import { computePlatformAnalytics } from "./analytics.server";
 export const getPlatformAnalytics = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "platform_admin",
-    });
-    if (!isAdmin) throw new Error("Forbidden");
+    const { data: adminRow } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "platform_admin")
+      .maybeSingle();
+    if (!adminRow) throw new Error("Forbidden");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     return computePlatformAnalytics(supabaseAdmin as any);
