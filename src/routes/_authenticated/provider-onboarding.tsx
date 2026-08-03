@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,7 +8,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Stethoscope, Building2, Shield, CheckCircle2, Loader2 } from "lucide-react";
+import { Stethoscope, Building2, Shield, CheckCircle2, Loader2, Clock, XCircle, RefreshCw, UploadCloud, Landmark, FileCheck2 } from "lucide-react";
 import { FileUpload } from "@/components/file-upload";
 import { createPaystackSubaccount } from "@/lib/paystack.functions";
 import { useServerFn } from "@tanstack/react-start";
@@ -44,6 +44,16 @@ const NUBAN_BANKS = [
 ];
 
 function ProviderOnboarding() {
+  const { user } = useAuth();
+  const [existing, setExisting] = useState<any | null | undefined>(undefined);
+
+  async function reload() {
+    if (!user) return;
+    const { data } = await supabase.from("providers").select("*").eq("user_id", user.id).maybeSingle();
+    setExisting(data ?? null);
+  }
+  useEffect(() => { void reload(); }, [user?.id]);
+
   return (
     <PageShell
       icon={Shield}
@@ -51,15 +61,152 @@ function ProviderOnboarding() {
       title="Provider onboarding & verification"
       description="Complete your practice profile, verify your settlement account and upload your credentials. Our admin team reviews every submission against the official registers."
     >
+      {existing === undefined ? (
+        <div className="glass-panel rounded-3xl p-10 text-center text-sm text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2" /> Loading your onboarding status…
+        </div>
+      ) : existing ? (
+        <OnboardingStatus provider={existing} onUpdated={reload} />
+      ) : (
       <Tabs defaultValue="doctor" className="w-full">
+        <StepRail active={1} />
         <TabsList className="grid grid-cols-2 w-full mb-6 h-auto p-1.5 bg-white/60 backdrop-blur border border-white/60 shadow-soft rounded-2xl">
           <TabsTrigger value="doctor" className="rounded-xl data-[state=active]:btn-gradient data-[state=active]:text-white py-2.5"><Stethoscope className="h-4 w-4 mr-1.5" />Independent Doctor</TabsTrigger>
           <TabsTrigger value="hospital" className="rounded-xl data-[state=active]:btn-gradient data-[state=active]:text-white py-2.5"><Building2 className="h-4 w-4 mr-1.5" />Hospital / Facility</TabsTrigger>
         </TabsList>
-        <TabsContent value="doctor"><ProviderForm type="independent_doctor" /></TabsContent>
-        <TabsContent value="hospital"><ProviderForm type="hospital_facility" /></TabsContent>
+        <TabsContent value="doctor"><ProviderForm type="independent_doctor" onSubmitted={reload} /></TabsContent>
+        <TabsContent value="hospital"><ProviderForm type="hospital_facility" onSubmitted={reload} /></TabsContent>
       </Tabs>
+      )}
     </PageShell>
+  );
+}
+
+const STEPS = [
+  { label: "Practice profile", icon: Stethoscope },
+  { label: "Bank verification", icon: Landmark },
+  { label: "Document upload", icon: UploadCloud },
+  { label: "Admin review", icon: FileCheck2 },
+];
+
+function StepRail({ active }: { active: number }) {
+  return (
+    <ol className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+      {STEPS.map((s, i) => {
+        const state = i + 1 < active ? "done" : i + 1 === active ? "current" : "todo";
+        return (
+          <li key={s.label}
+              className={`rounded-2xl border p-3 flex items-center gap-2 text-xs ${
+                state === "done" ? "border-accent/50 bg-accent/10 text-accent"
+                : state === "current" ? "border-primary/40 bg-primary/5 text-primary font-semibold"
+                : "border-border bg-white/40 text-muted-foreground"}`}>
+            {state === "done" ? <CheckCircle2 className="h-4 w-4" /> : <s.icon className="h-4 w-4" />}
+            <span>{i + 1}. {s.label}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function OnboardingStatus({ provider, onUpdated }: { provider: any; onUpdated: () => void }) {
+  const { user } = useAuth();
+  const status = (provider.verification_status ?? "pending") as string;
+  const rejected = status === "rejected" || status === "suspended";
+  const verified = status === "verified" || status === "approved" || status === "active";
+  const [docs, setDocs] = useState({
+    license_document_url: provider.license_document_url ?? "",
+    photo_url: provider.photo_url ?? "",
+    signature_url: provider.signature_url ?? "",
+    cac_document_url: provider.cac_document_url ?? "",
+    ndpc_document_url: provider.ndpc_document_url ?? "",
+  });
+  const [saving, setSaving] = useState(false);
+
+  const missing = [
+    !provider.paystack_subaccount_code && "Paystack settlement subaccount",
+    !docs.license_document_url && "Practicing license document",
+    !docs.photo_url && "Profile photo",
+    !docs.signature_url && "Signature",
+  ].filter(Boolean) as string[];
+
+  async function resubmit() {
+    setSaving(true);
+    const { error } = await supabase.from("providers").update({
+      ...docs,
+      license_document_url: docs.license_document_url || null,
+      photo_url: docs.photo_url || null,
+      signature_url: docs.signature_url || null,
+      cac_document_url: docs.cac_document_url || null,
+      ndpc_document_url: docs.ndpc_document_url || null,
+    }).eq("id", provider.id);
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    await supabase.from("provider_verification_audit").insert({
+      provider_id: provider.id,
+      actor_user_id: user?.id ?? null,
+      action: "resubmitted",
+      previous_status: status,
+      new_status: status,
+      paystack_subaccount_code: provider.paystack_subaccount_code ?? null,
+    });
+    toast.success("Documents resubmitted — your application is back in the admin verification queue.");
+    onUpdated();
+  }
+
+  return (
+    <div className="space-y-6">
+      <StepRail active={verified ? 4 : rejected ? 3 : 4} />
+
+      <div className={`glass-panel rounded-3xl p-6 flex flex-col md:flex-row md:items-center gap-4 border ${
+        verified ? "border-accent/50" : rejected ? "border-destructive/50" : "border-primary/30"}`}>
+        <div className={`h-12 w-12 rounded-2xl grid place-items-center shrink-0 ${
+          verified ? "bg-accent/15 text-accent" : rejected ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"}`}>
+          {verified ? <CheckCircle2 className="h-6 w-6" /> : rejected ? <XCircle className="h-6 w-6" /> : <Clock className="h-6 w-6" />}
+        </div>
+        <div className="flex-1">
+          <div className="text-[11px] uppercase tracking-widest text-muted-foreground">Verification status</div>
+          <div className="text-lg font-bold text-primary capitalize">{status.replace(/_/g, " ")}</div>
+          <p className="text-sm text-muted-foreground mt-1">
+            {verified
+              ? "Your practice is verified and live. Patients can now book and pay you directly through split settlement."
+              : rejected
+                ? "Our compliance team could not verify this submission. Replace the affected documents below and resubmit — your credential identifiers stay locked for audit integrity."
+                : "Your submission is in the admin verification queue. We check your credentials against the MDCN, CAC and NDPC registers."}
+          </p>
+        </div>
+        <div className="text-xs text-right text-muted-foreground">
+          <div>{provider.provider_type === "independent_doctor" ? "Independent doctor" : "Hospital / facility"}</div>
+          <div className="mt-1">Settlement: {provider.paystack_subaccount_code ? <code className="font-mono text-accent">{provider.paystack_subaccount_code}</code> : <span className="text-destructive">not provisioned</span>}</div>
+        </div>
+      </div>
+
+      {missing.length > 0 && (
+        <div className="rounded-2xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
+          Outstanding items blocking approval: {missing.join(", ")}.
+        </div>
+      )}
+
+      <FormCard>
+        <h3 className="font-semibold text-primary text-sm flex items-center gap-2"><UploadCloud className="h-4 w-4" /> Credential documents</h3>
+        <p className="text-xs text-muted-foreground">Upload a replacement at any time — the newest file is what the admin reviewer sees.</p>
+        <div className="grid md:grid-cols-2 gap-4">
+          <FileUpload bucket="credentials" folder="mdcn" label="Current practicing license (PDF/JPG)"
+                      value={docs.license_document_url} onChange={(v) => setDocs({ ...docs, license_document_url: v })} />
+          <FileUpload bucket="avatars" folder="providers" label="Profile photo" accept="image/*"
+                      value={docs.photo_url} onChange={(v) => setDocs({ ...docs, photo_url: v })} />
+          <FileUpload bucket="credentials" folder="signature" label="Signed signature photo" accept="image/*"
+                      value={docs.signature_url} onChange={(v) => setDocs({ ...docs, signature_url: v })} />
+          <FileUpload bucket="credentials" folder="cac" label="CAC certificate (PDF/JPG)"
+                      value={docs.cac_document_url} onChange={(v) => setDocs({ ...docs, cac_document_url: v })} />
+          <FileUpload bucket="credentials" folder="ndpc" label="NDPC registration document (PDF/JPG)"
+                      value={docs.ndpc_document_url} onChange={(v) => setDocs({ ...docs, ndpc_document_url: v })} />
+        </div>
+        <Button onClick={resubmit} disabled={saving} className="w-full btn-gradient rounded-xl">
+          {saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : <><RefreshCw className="h-4 w-4" /> {rejected ? "Resubmit for verification" : "Save & update my submission"}</>}
+        </Button>
+      </FormCard>
+    </div>
   );
 }
 
@@ -67,7 +214,7 @@ function FormCard({ children }: { children: React.ReactNode }) {
   return <div className="glass-panel rounded-3xl p-6 md:p-8 space-y-4">{children}</div>;
 }
 
-function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facility" }) {
+function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hospital_facility"; onSubmitted: () => void }) {
   const { user, profile } = useAuth();
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState<any>({
@@ -121,6 +268,7 @@ function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facilit
     const bank = NUBAN_BANKS.find(b => b.code === form.bank_code);
     const payload: any = {
       provider_type: type,
+      user_id: user?.id ?? null,
       full_name: form.full_name,
       email: form.email,
       bank_code: form.bank_code,
@@ -156,6 +304,7 @@ function ProviderForm({ type }: { type: "independent_doctor" | "hospital_facilit
       return;
     }
     toast.success("Application submitted. Our admin team will verify your credentials against the MDCN portal.");
+    onSubmitted();
   }
 
   return (

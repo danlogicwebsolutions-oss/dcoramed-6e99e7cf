@@ -965,6 +965,60 @@ export type Database = {
           },
         ]
       }
+      provider_verification_audit: {
+        Row: {
+          action: string
+          actor_user_id: string | null
+          checklist: Json | null
+          created_at: string
+          id: string
+          new_status: string | null
+          note: string | null
+          paystack_subaccount_code: string | null
+          previous_status: string | null
+          provider_id: string
+        }
+        Insert: {
+          action: string
+          actor_user_id?: string | null
+          checklist?: Json | null
+          created_at?: string
+          id?: string
+          new_status?: string | null
+          note?: string | null
+          paystack_subaccount_code?: string | null
+          previous_status?: string | null
+          provider_id: string
+        }
+        Update: {
+          action?: string
+          actor_user_id?: string | null
+          checklist?: Json | null
+          created_at?: string
+          id?: string
+          new_status?: string | null
+          note?: string | null
+          paystack_subaccount_code?: string | null
+          previous_status?: string | null
+          provider_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provider_verification_audit_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "provider_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "provider_verification_audit_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "providers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       providers: {
         Row: {
           bank_code: string

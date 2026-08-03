@@ -1,0 +1,65 @@
+name: Scheduled dependency updates
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    name: Update dependencies and open a PR
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Update dependencies (text lockfile)
+        run: |
+          bun update --latest --save-text-lockfile
+          bun install --save-text-lockfile
+
+      - name: Verify build still passes
+        run: |
+          bunx tsgo --noEmit
+          bun run build
+          bun run scripts/smoke-test.mjs
+
+      - name: Dependency guard
+        env:
+          AUDIT_THRESHOLD: moderate
+        run: bun run scripts/dependency-guard.mjs
+
+      - name: Generate changelog entry
+        run: |
+          DATE=$(date -u +%Y-%m-%d)
+          {
+            echo "## $DATE — automated dependency update"
+            echo
+            git diff --unified=0 -- package.json bun.lock | grep -E '^[+-]\s+"' | sed 's/^/    /' || true
+            echo
+            if [ -f CHANGELOG.md ]; then cat CHANGELOG.md; fi
+          } > CHANGELOG.new.md
+          mv CHANGELOG.new.md CHANGELOG.md
+
+      - name: Open pull request
+        uses: peter-evans/create-pull-request@v6
+        with:
+          branch: chore/dependency-updates
+          commit-message: "chore(deps): scheduled dependency update"
+          title: "chore(deps): scheduled dependency update"
+          body: |
+            Automated weekly dependency update.
+
+            - `bun update --latest` with a regenerated text lockfile
+            - Typecheck, production build and route smoke test all passed
+            - Dependency guard passed (no moderate+ advisories, no regression of
+              `@tanstack/react-start`, `@tanstack/react-router` or `js-yaml`)
+
+            See `CHANGELOG.md` for the exact version diff.
+          labels: dependencies
