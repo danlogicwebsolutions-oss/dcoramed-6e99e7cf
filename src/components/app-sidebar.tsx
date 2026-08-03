@@ -20,7 +20,7 @@ const MENUS: Record<string, Group[]> = {
   patient: [
     { label: "Care", items: [
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
-      { title: "Book a Consultation", to: "/booking", icon: CalendarDays },
+      { title: "Book a Consultation", to: "/book-consult", icon: CalendarDays },
       { title: "My Appointments", to: "/appointments", icon: CalendarDays },
       { title: "My Medical Records", to: "/records", icon: FileText },
       { title: "My Prescriptions", to: "/prescriptions", icon: Pill },
@@ -64,6 +64,7 @@ const MENUS: Record<string, Group[]> = {
   admin: [
     { label: "Administration", items: [
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "Verification Queue", to: "/admin-verification", icon: BadgeCheck },
       { title: "Vetting Queue", to: "/admin", icon: ShieldCheck },
       { title: "Institutions", to: "/admin", icon: Building2 },
       { title: "Compliance", to: "/privacy-and-terms-and-compliance", icon: FileText },
