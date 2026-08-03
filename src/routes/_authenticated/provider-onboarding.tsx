@@ -110,6 +110,7 @@ function StepRail({ active }: { active: number }) {
 }
 
 function OnboardingStatus({ provider, onUpdated }: { provider: any; onUpdated: () => void }) {
+  const { user } = useAuth();
   const status = (provider.verification_status ?? "pending") as string;
   const rejected = status === "rejected" || status === "suspended";
   const verified = status === "verified" || status === "approved" || status === "active";
@@ -141,6 +142,14 @@ function OnboardingStatus({ provider, onUpdated }: { provider: any; onUpdated: (
     }).eq("id", provider.id);
     setSaving(false);
     if (error) return toast.error(error.message);
+    await supabase.from("provider_verification_audit").insert({
+      provider_id: provider.id,
+      actor_user_id: user?.id ?? null,
+      action: "resubmitted",
+      previous_status: status,
+      new_status: status,
+      paystack_subaccount_code: provider.paystack_subaccount_code ?? null,
+    });
     toast.success("Documents resubmitted — your application is back in the admin verification queue.");
     onUpdated();
   }
