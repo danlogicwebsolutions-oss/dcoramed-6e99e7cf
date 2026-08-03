@@ -1,0 +1,247 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { PageShell } from "@/components/page-shell";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { CalendarDays, CreditCard, ShieldCheck, Stethoscope } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { useServerFn } from "@tanstack/react-start";
+import { initPaystackTransaction } from "@/lib/paystack.functions";
+import { sendBookingReminder } from "@/lib/notifications.functions";
+
+export const Route = createFileRoute("/_authenticated/book-consult")({
+  head: () => ({
+    meta: [
+      { title: "Request a Consultation — D-Coramed Patient Portal" },
+      { name: "description", content: "Choose a verified D-Coramed doctor, pick an available time slot and request your consultation from inside your patient portal." },
+      { property: "og:title", content: "Request a Consultation — D-Coramed Patient Portal" },
+      { property: "og:description", content: "Choose a verified doctor and schedule your consult from your patient dashboard." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  component: BookConsult,
+});
+
+const NGN = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 });
+
+type Slot = { iso: string; label: string; taken: boolean };
+
+function buildSlots(dateStr: string, availability: any[], taken: Set<string>): Slot[] {
+  const d = new Date(dateStr + "T00:00:00");
+  const dow = d.getDay();
+  const out: Slot[] = [];
+  for (const b of availability.filter((a) => a.day_of_week === dow)) {
+    const [sh, sm] = b.start_time.split(":").map(Number);
+    const [eh, em] = b.end_time.split(":").map(Number);
+    const start = new Date(d); start.setHours(sh, sm, 0, 0);
+    const end = new Date(d); end.setHours(eh, em, 0, 0);
+    for (let t = new Date(start); t < end; t = new Date(t.getTime() + b.slot_minutes * 60000)) {
+      const iso = t.toISOString();
+      out.push({ iso, label: t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), taken: taken.has(iso) || t < new Date() });
+    }
+  }
+  return out;
+}
+
+function BookConsult() {
+  const { user, profile } = useAuth();
+  const initPaystack = useServerFn(initPaystackTransaction);
+  const notify = useServerFn(sendBookingReminder);
+
+  const [providers, setProviders] = useState<any[]>([]);
+  const [commissionPct, setCommissionPct] = useState(20);
+  const [providerId, setProviderId] = useState("");
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [availability, setAvailability] = useState<any[]>([]);
+  const [taken, setTaken] = useState<Set<string>>(new Set());
+  const [slot, setSlot] = useState("");
+  const [reason, setReason] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const activeProvider = providers.find((p) => p.id === providerId);
+  const fee = activeProvider ? Math.round((activeProvider.consultation_fee_kobo ?? 1500000) / 100) : 0;
+  const commission = Math.round(fee * (commissionPct / 100));
+  const payout = fee - commission;
+
+  useEffect(() => {
+    (async () => {
+      const [{ data: settings }, { data: provs }] = await Promise.all([
+        supabase.from("system_settings").select("platform_commission_percent").limit(1).maybeSingle(),
+        supabase.from("provider_directory").select("id,full_name,provider_type,verification_status,consultation_fee_kobo"),
+      ]);
+      if (settings) setCommissionPct(settings.platform_commission_percent);
+      setProviders(provs ?? []);
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (!providerId) { setAvailability([]); setTaken(new Set()); return; }
+    (async () => {
+      const [{ data: av }, { data: bk }] = await Promise.all([
+        supabase.from("provider_availability").select("*").eq("provider_id", providerId).eq("active", true),
+        supabase.from("bookings").select("scheduled_at")
+          .eq("provider_id", providerId)
+          .gte("scheduled_at", `${date}T00:00:00Z`)
+          .lte("scheduled_at", `${date}T23:59:59Z`),
+      ]);
+      setAvailability(av ?? []);
+      setTaken(new Set((bk ?? []).map((b: any) => b.scheduled_at)));
+      setSlot("");
+    })();
+  }, [providerId, date]);
+
+  const slots = buildSlots(date, availability, taken);
+  const ready = !!providerId && !!slot && consent && !!user;
+
+  async function requestConsult() {
+    if (!user || !ready) return;
+    setBusy(true);
+    try {
+      const { data: existing } = await supabase.from("patients").select("id").eq("user_id", user.id).maybeSingle();
+      let patientId = existing?.id;
+      if (!patientId) {
+        const { data: created, error } = await supabase.from("patients").insert({
+          user_id: user.id,
+          full_name: profile?.full_name ?? user.email ?? "Patient",
+          email: user.email ?? "",
+          phone: profile?.phone ?? null,
+        }).select("id").single();
+        if (error || !created) throw new Error(error?.message ?? "Could not create your patient record");
+        patientId = created.id;
+      }
+
+      const { data: booking, error: bErr } = await supabase.from("bookings").insert({
+        patient_id: patientId,
+        provider_id: providerId,
+        session_fee_kobo: fee * 100,
+        platform_commission_kobo: commission * 100,
+        provider_share_kobo: payout * 100,
+        payment_status: "pending",
+        consent_agreed: true,
+        scheduled_at: slot,
+        reason: reason || null,
+        status: "pending_payment",
+      }).select("id").single();
+      if (bErr || !booking) throw new Error(bErr?.message ?? "Booking request failed");
+
+      notify({ data: { bookingId: booking.id, kind: "booking_confirmed" } }).catch(() => {});
+
+      const { authorizationUrl } = await initPaystack({
+        data: { bookingId: booking.id, email: user.email ?? "", callbackUrl: `${window.location.origin}/appointments` },
+      });
+      const ref = (() => {
+        try { return new URL(authorizationUrl).searchParams.get("reference") ?? authorizationUrl.split("/").pop() ?? ""; }
+        catch { return authorizationUrl.split("/").pop() ?? ""; }
+      })();
+      await supabase.from("payment_attempts").insert({
+        booking_id: booking.id, patient_user_id: user.id,
+        reference: ref || `attempt-${Date.now()}`, amount_kobo: fee * 100, status: "initialized",
+      });
+      window.location.href = authorizationUrl;
+    } catch (e: any) {
+      setBusy(false);
+      toast.error(e?.message ?? "Could not complete your booking request. Please retry.");
+    }
+  }
+
+  return (
+    <PageShell
+      icon={CalendarDays}
+      eyebrow="Patient portal"
+      title="Request a consultation"
+      description="Choose a verified doctor or facility, pick a time that works for you and confirm consent. Payment is split securely between your provider and the platform."
+    >
+      <div className="grid lg:grid-cols-[1.4fr_1fr] gap-6">
+        <div className="glass-panel rounded-3xl p-6 space-y-5">
+          <div>
+            <Label htmlFor="bc-provider">Choose a verified provider</Label>
+            <Select value={providerId} onValueChange={setProviderId}>
+              <SelectTrigger id="bc-provider" aria-label="Choose a verified provider">
+                <SelectValue placeholder={providers.length ? "Select a doctor or facility" : "No verified providers available yet"} />
+              </SelectTrigger>
+              <SelectContent>
+                {providers.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.full_name} · {p.provider_type === "independent_doctor" ? "Doctor" : "Facility"} · {NGN.format(Math.round((p.consultation_fee_kobo ?? 1500000) / 100))}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="bc-date">Preferred date</Label>
+              <Input id="bc-date" type="date" value={date} min={new Date().toISOString().slice(0, 10)}
+                     onChange={(e) => setDate(e.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="bc-reason">Reason for consult</Label>
+              <Input id="bc-reason" value={reason} onChange={(e) => setReason(e.target.value)}
+                     placeholder="e.g. persistent cough, follow-up" />
+            </div>
+          </div>
+
+          {providerId && (
+            <div>
+              <div id="bc-slots" className="text-sm font-medium text-primary">Available time slots</div>
+              {slots.length === 0 ? (
+                <p className="text-xs text-muted-foreground mt-1">No availability published for this day. Try another date.</p>
+              ) : (
+                <div role="group" aria-labelledby="bc-slots" className="grid grid-cols-4 gap-2 mt-2">
+                  {slots.map((s) => (
+                    <Button key={s.iso} type="button" size="sm" variant={slot === s.iso ? "default" : "outline"}
+                            disabled={s.taken} onClick={() => setSlot(s.iso)} aria-pressed={slot === s.iso}
+                            aria-label={`Request the ${s.label} slot`} className="h-8 text-xs">
+                      {s.label}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <label htmlFor="bc-consent" className="flex items-start gap-3 rounded-xl border border-accent/30 bg-accent/5 p-4 text-sm cursor-pointer">
+            <Checkbox id="bc-consent" checked={consent} onCheckedChange={(v) => setConsent(Boolean(v))} className="mt-0.5" />
+            <span className="text-primary">
+              I consent to a telemedicine consultation under the NDPA 2023 and MDCN telemedicine code, and I understand
+              controlled substances cannot be prescribed remotely.
+            </span>
+          </label>
+
+          <Button size="lg" disabled={!ready || busy} onClick={requestConsult} className="btn-gradient rounded-2xl h-12 w-full">
+            <CreditCard className="h-5 w-5" />
+            {busy ? "Creating your request…" : providerId ? `Request & pay · ${NGN.format(fee)}` : "Select a provider to continue"}
+          </Button>
+        </div>
+
+        <div className="glass-panel rounded-3xl p-6 h-fit">
+          <h2 className="font-semibold text-primary flex items-center gap-2"><Stethoscope className="h-4 w-4" /> Your request</h2>
+          {!activeProvider ? (
+            <p className="text-sm text-muted-foreground mt-6">Pick a provider to see their consultation fee and payment split.</p>
+          ) : (
+            <div className="mt-4 space-y-3 text-sm">
+              <div className="flex justify-between"><span className="text-muted-foreground">Provider</span><span className="font-medium">{activeProvider.full_name}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Time</span><span className="font-medium">{slot ? new Date(slot).toLocaleString() : "—"}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Platform fee ({commissionPct}%)</span><span>{NGN.format(commission)}</span></div>
+              <div className="flex justify-between"><span className="text-accent">Provider payout</span><span>{NGN.format(payout)}</span></div>
+              <div className="border-t border-border pt-2 flex justify-between font-semibold text-primary"><span>You pay</span><span>{NGN.format(fee)}</span></div>
+            </div>
+          )}
+          <div className="mt-6 flex items-start gap-2 text-[11px] text-muted-foreground">
+            <ShieldCheck className="h-4 w-4 text-accent shrink-0" />
+            Payment is processed by Paystack with an automatic split to your provider's verified settlement account.
+          </div>
+        </div>
+      </div>
+    </PageShell>
+  );
+}
