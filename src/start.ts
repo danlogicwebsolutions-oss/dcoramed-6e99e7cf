@@ -2,6 +2,11 @@ import { createStart, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
+import { reportDependencyIntegrity } from "./lib/runtime-integrity";
+
+// Startup integrity check: logs resolved versions of security-sensitive
+// dependencies and alerts when they drift below the remediated baseline.
+reportDependencyIntegrity();
 
 const errorMiddleware = createMiddleware().server(async ({ request, next }) => {
   const url = new URL(request.url);
