@@ -19,11 +19,13 @@ export const sendProviderApprovalEmail = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "platform_admin",
-    });
-    if (!isAdmin) throw new Error("Forbidden");
+    const { data: adminRow } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "platform_admin")
+      .maybeSingle();
+    if (!adminRow) throw new Error("Forbidden");
 
     const { data: prov } = await supabaseAdmin
       .from("providers")
