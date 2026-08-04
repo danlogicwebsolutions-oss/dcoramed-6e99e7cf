@@ -134,7 +134,8 @@ function BookConsult() {
   }, [providerId, date]);
 
   const slots = buildSlots(date, availability, taken, blackouts);
-  const ready = !!providerId && !!slot && consent && !!user;
+  // A completed AI triage session is mandatory before a booking can be confirmed.
+  const ready = !!providerId && !!slot && consent && !!user && !!triageSessionId;
 
   async function requestConsult() {
     if (!user || !ready) return;
