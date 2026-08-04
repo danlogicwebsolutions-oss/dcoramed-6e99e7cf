@@ -2,12 +2,19 @@ User-agent: *
 Allow: /
 
 Disallow: /admin
+Disallow: /admin-login
+Disallow: /admin-payments
+Disallow: /admin-verification
+Disallow: /admin-emails
+Disallow: /audit-logs
+Disallow: /system-status
 Disallow: /dashboard
 Disallow: /consult/
 Disallow: /records
 Disallow: /prescriptions
 Disallow: /lab-orders
 Disallow: /download-records
+Disallow: /access-logs
 Disallow: /lovable/
 
-Sitemap: https://dcoramed.com/sitemap.xml
+Sitemap: https://www.dcoramed.com/sitemap.xml

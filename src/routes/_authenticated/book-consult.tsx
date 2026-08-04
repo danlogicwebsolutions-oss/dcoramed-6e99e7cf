@@ -134,7 +134,8 @@ function BookConsult() {
   }, [providerId, date]);
 
   const slots = buildSlots(date, availability, taken, blackouts);
-  const ready = !!providerId && !!slot && consent && !!user;
+  // A completed AI triage session is mandatory before a booking can be confirmed.
+  const ready = !!providerId && !!slot && consent && !!user && !!triageSessionId;
 
   async function requestConsult() {
     if (!user || !ready) return;
@@ -264,9 +265,20 @@ function BookConsult() {
             </span>
           </label>
 
-          <Button size="lg" disabled={!ready || busy} onClick={requestConsult} className="btn-gradient rounded-2xl h-12 w-full">
-            <CreditCard className="h-5 w-5" />
-            {busy ? "Creating your request…" : providerId ? `Request & pay · ${NGN.format(fee)}` : "Select a provider to continue"}
+          {!triageSessionId && (
+            <p role="status" className="rounded-xl border border-accent/30 bg-accent/5 p-3 text-xs text-primary">
+              Complete the AI symptom check above before confirming your booking — your doctor uses it to prepare for the consult.
+            </p>
+          )}
+          <Button size="lg" disabled={!ready || busy} onClick={requestConsult}
+                  aria-describedby={!triageSessionId ? "bc-triage-gate" : undefined}
+                  className="btn-gradient rounded-2xl h-12 w-full">
+            <CreditCard className="h-5 w-5" aria-hidden="true" />
+            {busy
+              ? "Creating your request…"
+              : !triageSessionId
+                ? "Complete symptom check to continue"
+                : providerId ? `Request & pay · ${NGN.format(fee)}` : "Select a provider to continue"}
           </Button>
         </div>
 

@@ -9,6 +9,7 @@ export const PUBLIC_NAV = [
   { label: "About Us", to: "/about" as const },
   { label: "Services", to: "/services" as const },
   { label: "FAQ", to: "/faq" as const },
+  { label: "Contact", to: "/contact" as const },
   { label: "Compliance", to: "/privacy-and-terms-and-compliance" as const },
 ];
 

@@ -17,6 +17,7 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as PrivacyAndTermsAndComplianceRouteImport } from './routes/privacy-and-terms-and-compliance'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as FaqRouteImport } from './routes/faq'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as BookingRouteImport } from './routes/booking'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AdminLoginRouteImport } from './routes/admin-login'
@@ -26,6 +27,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as GuidesOnlineConsultationPrepRouteImport } from './routes/guides.online-consultation-prep'
 import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe'
 import { Route as ConsultBookingIdRouteImport } from './routes/consult.$bookingId'
+import { Route as AuthenticatedSystemStatusRouteImport } from './routes/_authenticated/system-status'
 import { Route as AuthenticatedRecordsRouteImport } from './routes/_authenticated/records'
 import { Route as AuthenticatedProviderOnboardingRouteImport } from './routes/_authenticated/provider-onboarding'
 import { Route as AuthenticatedPrescriptionsRouteImport } from './routes/_authenticated/prescriptions'
@@ -43,6 +45,7 @@ import { Route as AuthenticatedCredentialsRouteImport } from './routes/_authenti
 import { Route as AuthenticatedBookingInboxRouteImport } from './routes/_authenticated/booking-inbox'
 import { Route as AuthenticatedBookConsultRouteImport } from './routes/_authenticated/book-consult'
 import { Route as AuthenticatedAvailabilityRouteImport } from './routes/_authenticated/availability'
+import { Route as AuthenticatedAuditLogsRouteImport } from './routes/_authenticated/audit-logs'
 import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authenticated/appointments'
 import { Route as AuthenticatedAdminVerificationRouteImport } from './routes/_authenticated/admin-verification'
 import { Route as AuthenticatedAdminPaymentsRouteImport } from './routes/_authenticated/admin-payments'
@@ -103,6 +106,11 @@ const FaqRoute = FaqRouteImport.update({
   path: '/faq',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BookingRoute = BookingRouteImport.update({
   id: '/booking',
   path: '/booking',
@@ -148,6 +156,12 @@ const ConsultBookingIdRoute = ConsultBookingIdRouteImport.update({
   path: '/consult/$bookingId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedSystemStatusRoute =
+  AuthenticatedSystemStatusRouteImport.update({
+    id: '/system-status',
+    path: '/system-status',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedRecordsRoute = AuthenticatedRecordsRouteImport.update({
   id: '/records',
   path: '/records',
@@ -240,6 +254,11 @@ const AuthenticatedAvailabilityRoute =
     path: '/availability',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAuditLogsRoute = AuthenticatedAuditLogsRouteImport.update({
+  id: '/audit-logs',
+  path: '/audit-logs',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAppointmentsRoute =
   AuthenticatedAppointmentsRouteImport.update({
     id: '/appointments',
@@ -350,6 +369,7 @@ export interface FileRoutesByFullPath {
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
   '/booking': typeof BookingRoute
+  '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
   '/privacy': typeof PrivacyRoute
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
@@ -364,6 +384,7 @@ export interface FileRoutesByFullPath {
   '/admin-payments': typeof AuthenticatedAdminPaymentsRoute
   '/admin-verification': typeof AuthenticatedAdminVerificationRoute
   '/appointments': typeof AuthenticatedAppointmentsRoute
+  '/audit-logs': typeof AuthenticatedAuditLogsRoute
   '/availability': typeof AuthenticatedAvailabilityRoute
   '/book-consult': typeof AuthenticatedBookConsultRoute
   '/booking-inbox': typeof AuthenticatedBookingInboxRoute
@@ -381,6 +402,7 @@ export interface FileRoutesByFullPath {
   '/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/provider-onboarding': typeof AuthenticatedProviderOnboardingRoute
   '/records': typeof AuthenticatedRecordsRoute
+  '/system-status': typeof AuthenticatedSystemStatusRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
@@ -403,6 +425,7 @@ export interface FileRoutesByTo {
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
   '/booking': typeof BookingRoute
+  '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
   '/privacy': typeof PrivacyRoute
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
@@ -417,6 +440,7 @@ export interface FileRoutesByTo {
   '/admin-payments': typeof AuthenticatedAdminPaymentsRoute
   '/admin-verification': typeof AuthenticatedAdminVerificationRoute
   '/appointments': typeof AuthenticatedAppointmentsRoute
+  '/audit-logs': typeof AuthenticatedAuditLogsRoute
   '/availability': typeof AuthenticatedAvailabilityRoute
   '/book-consult': typeof AuthenticatedBookConsultRoute
   '/booking-inbox': typeof AuthenticatedBookingInboxRoute
@@ -434,6 +458,7 @@ export interface FileRoutesByTo {
   '/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/provider-onboarding': typeof AuthenticatedProviderOnboardingRoute
   '/records': typeof AuthenticatedRecordsRoute
+  '/system-status': typeof AuthenticatedSystemStatusRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
@@ -458,6 +483,7 @@ export interface FileRoutesById {
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
   '/booking': typeof BookingRoute
+  '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
   '/privacy': typeof PrivacyRoute
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
@@ -472,6 +498,7 @@ export interface FileRoutesById {
   '/_authenticated/admin-payments': typeof AuthenticatedAdminPaymentsRoute
   '/_authenticated/admin-verification': typeof AuthenticatedAdminVerificationRoute
   '/_authenticated/appointments': typeof AuthenticatedAppointmentsRoute
+  '/_authenticated/audit-logs': typeof AuthenticatedAuditLogsRoute
   '/_authenticated/availability': typeof AuthenticatedAvailabilityRoute
   '/_authenticated/book-consult': typeof AuthenticatedBookConsultRoute
   '/_authenticated/booking-inbox': typeof AuthenticatedBookingInboxRoute
@@ -489,6 +516,7 @@ export interface FileRoutesById {
   '/_authenticated/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/_authenticated/provider-onboarding': typeof AuthenticatedProviderOnboardingRoute
   '/_authenticated/records': typeof AuthenticatedRecordsRoute
+  '/_authenticated/system-status': typeof AuthenticatedSystemStatusRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
@@ -513,6 +541,7 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/auth'
     | '/booking'
+    | '/contact'
     | '/faq'
     | '/privacy'
     | '/privacy-and-terms-and-compliance'
@@ -527,6 +556,7 @@ export interface FileRouteTypes {
     | '/admin-payments'
     | '/admin-verification'
     | '/appointments'
+    | '/audit-logs'
     | '/availability'
     | '/book-consult'
     | '/booking-inbox'
@@ -544,6 +574,7 @@ export interface FileRouteTypes {
     | '/prescriptions'
     | '/provider-onboarding'
     | '/records'
+    | '/system-status'
     | '/consult/$bookingId'
     | '/email/unsubscribe'
     | '/guides/online-consultation-prep'
@@ -566,6 +597,7 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/auth'
     | '/booking'
+    | '/contact'
     | '/faq'
     | '/privacy'
     | '/privacy-and-terms-and-compliance'
@@ -580,6 +612,7 @@ export interface FileRouteTypes {
     | '/admin-payments'
     | '/admin-verification'
     | '/appointments'
+    | '/audit-logs'
     | '/availability'
     | '/book-consult'
     | '/booking-inbox'
@@ -597,6 +630,7 @@ export interface FileRouteTypes {
     | '/prescriptions'
     | '/provider-onboarding'
     | '/records'
+    | '/system-status'
     | '/consult/$bookingId'
     | '/email/unsubscribe'
     | '/guides/online-consultation-prep'
@@ -620,6 +654,7 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/auth'
     | '/booking'
+    | '/contact'
     | '/faq'
     | '/privacy'
     | '/privacy-and-terms-and-compliance'
@@ -634,6 +669,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin-payments'
     | '/_authenticated/admin-verification'
     | '/_authenticated/appointments'
+    | '/_authenticated/audit-logs'
     | '/_authenticated/availability'
     | '/_authenticated/book-consult'
     | '/_authenticated/booking-inbox'
@@ -651,6 +687,7 @@ export interface FileRouteTypes {
     | '/_authenticated/prescriptions'
     | '/_authenticated/provider-onboarding'
     | '/_authenticated/records'
+    | '/_authenticated/system-status'
     | '/consult/$bookingId'
     | '/email/unsubscribe'
     | '/guides/online-consultation-prep'
@@ -675,6 +712,7 @@ export interface RootRouteChildren {
   AdminLoginRoute: typeof AdminLoginRoute
   AuthRoute: typeof AuthRoute
   BookingRoute: typeof BookingRoute
+  ContactRoute: typeof ContactRoute
   FaqRoute: typeof FaqRoute
   PrivacyRoute: typeof PrivacyRoute
   PrivacyAndTermsAndComplianceRoute: typeof PrivacyAndTermsAndComplianceRoute
@@ -755,6 +793,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FaqRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/booking': {
       id: '/booking'
       path: '/booking'
@@ -817,6 +862,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/consult/$bookingId'
       preLoaderRoute: typeof ConsultBookingIdRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/system-status': {
+      id: '/_authenticated/system-status'
+      path: '/system-status'
+      fullPath: '/system-status'
+      preLoaderRoute: typeof AuthenticatedSystemStatusRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/records': {
       id: '/_authenticated/records'
@@ -935,6 +987,13 @@ declare module '@tanstack/react-router' {
       path: '/availability'
       fullPath: '/availability'
       preLoaderRoute: typeof AuthenticatedAvailabilityRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/audit-logs': {
+      id: '/_authenticated/audit-logs'
+      path: '/audit-logs'
+      fullPath: '/audit-logs'
+      preLoaderRoute: typeof AuthenticatedAuditLogsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/appointments': {
@@ -1090,6 +1149,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminPaymentsRoute: typeof AuthenticatedAdminPaymentsRoute
   AuthenticatedAdminVerificationRoute: typeof AuthenticatedAdminVerificationRoute
   AuthenticatedAppointmentsRoute: typeof AuthenticatedAppointmentsRoute
+  AuthenticatedAuditLogsRoute: typeof AuthenticatedAuditLogsRoute
   AuthenticatedAvailabilityRoute: typeof AuthenticatedAvailabilityRoute
   AuthenticatedBookConsultRoute: typeof AuthenticatedBookConsultRoute
   AuthenticatedBookingInboxRoute: typeof AuthenticatedBookingInboxRoute
@@ -1107,6 +1167,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPrescriptionsRoute: typeof AuthenticatedPrescriptionsRoute
   AuthenticatedProviderOnboardingRoute: typeof AuthenticatedProviderOnboardingRoute
   AuthenticatedRecordsRoute: typeof AuthenticatedRecordsRoute
+  AuthenticatedSystemStatusRoute: typeof AuthenticatedSystemStatusRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1116,6 +1177,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminPaymentsRoute: AuthenticatedAdminPaymentsRoute,
   AuthenticatedAdminVerificationRoute: AuthenticatedAdminVerificationRoute,
   AuthenticatedAppointmentsRoute: AuthenticatedAppointmentsRoute,
+  AuthenticatedAuditLogsRoute: AuthenticatedAuditLogsRoute,
   AuthenticatedAvailabilityRoute: AuthenticatedAvailabilityRoute,
   AuthenticatedBookConsultRoute: AuthenticatedBookConsultRoute,
   AuthenticatedBookingInboxRoute: AuthenticatedBookingInboxRoute,
@@ -1133,6 +1195,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPrescriptionsRoute: AuthenticatedPrescriptionsRoute,
   AuthenticatedProviderOnboardingRoute: AuthenticatedProviderOnboardingRoute,
   AuthenticatedRecordsRoute: AuthenticatedRecordsRoute,
+  AuthenticatedSystemStatusRoute: AuthenticatedSystemStatusRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -1145,6 +1208,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminLoginRoute: AdminLoginRoute,
   AuthRoute: AuthRoute,
   BookingRoute: BookingRoute,
+  ContactRoute: ContactRoute,
   FaqRoute: FaqRoute,
   PrivacyRoute: PrivacyRoute,
   PrivacyAndTermsAndComplianceRoute: PrivacyAndTermsAndComplianceRoute,
