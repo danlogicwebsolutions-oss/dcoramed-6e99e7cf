@@ -631,40 +631,58 @@ export type Database = {
       }
       lab_orders: {
         Row: {
+          accepted_at: string | null
           booking_id: string | null
           clinical_notes: string | null
           created_at: string
           id: string
+          lab_user_id: string | null
           patient_user_id: string | null
           provider_user_id: string | null
+          rejection_reason: string | null
           result_notes: string | null
+          result_path: string | null
+          result_uploaded_at: string | null
           result_url: string | null
+          sample_collected_at: string | null
           status: string
           tests: string[]
           updated_at: string
         }
         Insert: {
+          accepted_at?: string | null
           booking_id?: string | null
           clinical_notes?: string | null
           created_at?: string
           id?: string
+          lab_user_id?: string | null
           patient_user_id?: string | null
           provider_user_id?: string | null
+          rejection_reason?: string | null
           result_notes?: string | null
+          result_path?: string | null
+          result_uploaded_at?: string | null
           result_url?: string | null
+          sample_collected_at?: string | null
           status?: string
           tests: string[]
           updated_at?: string
         }
         Update: {
+          accepted_at?: string | null
           booking_id?: string | null
           clinical_notes?: string | null
           created_at?: string
           id?: string
+          lab_user_id?: string | null
           patient_user_id?: string | null
           provider_user_id?: string | null
+          rejection_reason?: string | null
           result_notes?: string | null
+          result_path?: string | null
+          result_uploaded_at?: string | null
           result_url?: string | null
+          sample_collected_at?: string | null
           status?: string
           tests?: string[]
           updated_at?: string
