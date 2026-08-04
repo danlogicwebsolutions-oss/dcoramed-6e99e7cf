@@ -81,7 +81,7 @@ function AdminLogin() {
   async function forgot() {
     if (!email.trim()) return toast.error("Enter your admin email above first.");
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/admin-login`,
+      redirectTo: `${window.location.origin}/reset-password`,
     });
     if (error) return toast.error(friendlyAuthError(error.message));
     toast.success("Password reset link sent.");
