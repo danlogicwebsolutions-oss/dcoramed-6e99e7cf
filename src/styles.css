@@ -161,11 +161,25 @@
     border-color: var(--color-border);
   }
 
+  html {
+    overflow-x: hidden;
+  }
+
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: ui-sans-serif, system-ui, -apple-system, "Inter", sans-serif;
     -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+    /* keep content clear of the fixed emergency marquee */
+    padding-bottom: 2rem;
+  }
+
+  img,
+  svg,
+  video,
+  canvas {
+    max-width: 100%;
   }
 }
 
