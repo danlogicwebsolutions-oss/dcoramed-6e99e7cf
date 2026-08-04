@@ -118,6 +118,7 @@ function HMOClaims() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </div>
