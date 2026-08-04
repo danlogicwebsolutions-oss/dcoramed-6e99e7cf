@@ -59,7 +59,7 @@ function BookingInbox() {
     if (!user) return;
     const { data } = await supabase
       .from("bookings")
-      .select("id, scheduled_at, duration_minutes, status, payment_status, reason, created_at, patient:patient_id(full_name,email,phone)")
+      .select("id, scheduled_at, duration_minutes, status, payment_status, reason, created_at, provider_id, patient:patient_id(full_name,email,phone)")
       .order("scheduled_at", { ascending: true, nullsFirst: false });
     setRows((data as unknown as Row[]) ?? []);
     setLoading(false);
@@ -145,7 +145,7 @@ function BookingInbox() {
                   </>
                 )}
                 <div className="flex flex-wrap gap-2 justify-end">
-                  <BookingActions bookingId={r.id} scheduledAt={r.scheduled_at} status={r.status} onDone={load} />
+                  <BookingActions bookingId={r.id} scheduledAt={r.scheduled_at} status={r.status} providerId={(r as any).provider_id} onDone={load} />
                   <Button size="sm" variant="outline" asChild>
                     <Link to="/consult/$bookingId" params={{ bookingId: r.id }}>
                       <MessageSquare className="h-4 w-4" /> Chat with patient

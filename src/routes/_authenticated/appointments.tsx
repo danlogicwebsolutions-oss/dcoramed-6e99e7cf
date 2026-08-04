@@ -33,7 +33,7 @@ function Appointments() {
     if (!user) return;
     const { data } = await supabase
       .from("bookings")
-      .select("id, scheduled_at, duration_minutes, status, reason, payment_status, patient:patient_id(full_name,email), provider:provider_id(full_name,provider_type)")
+      .select("id, scheduled_at, duration_minutes, status, reason, payment_status, provider_id, patient:patient_id(full_name,email), provider:provider_id(full_name,provider_type)")
       .order("scheduled_at", { ascending: true, nullsFirst: false });
     setRows((data as unknown as Row[]) ?? []);
     setLoading(false);
@@ -83,7 +83,7 @@ function Appointments() {
                 </div>
               </CardHeader>
               <CardContent className="pt-0 flex flex-wrap gap-2 justify-end">
-                <BookingActions bookingId={r.id} scheduledAt={r.scheduled_at} status={r.status} onDone={load} />
+                <BookingActions bookingId={r.id} scheduledAt={r.scheduled_at} status={r.status} providerId={(r as any).provider_id} onDone={load} />
                 <Button size="sm" variant="outline" asChild>
                   <Link to="/consult/$bookingId" params={{ bookingId: r.id }}>Open consult room</Link>
                 </Button>
