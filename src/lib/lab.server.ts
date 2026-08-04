@@ -22,7 +22,9 @@ export async function loadLabOrder(id: string): Promise<LabOrderRow> {
   return data as LabOrderRow;
 }
 
-export async function hasRole(userId: string, role: string) {
+type AppRole = "doctor" | "hmo_admin" | "hospital_admin" | "lab_admin" | "nurse" | "patient" | "pharmacy_admin" | "platform_admin";
+
+export async function hasRole(userId: string, role: AppRole) {
   const { data } = await supabaseAdmin
     .from("user_roles").select("role").eq("user_id", userId).eq("role", role).maybeSingle();
   return Boolean(data);
@@ -51,7 +53,7 @@ export async function notifyLab(
 }
 
 export async function updateLabOrder(id: string, patch: Record<string, unknown>) {
-  const { error } = await supabaseAdmin.from("lab_orders").update(patch).eq("id", id);
+  const { error } = await supabaseAdmin.from("lab_orders").update(patch as never).eq("id", id);
   if (error) throw new Error(error.message);
 }
 
