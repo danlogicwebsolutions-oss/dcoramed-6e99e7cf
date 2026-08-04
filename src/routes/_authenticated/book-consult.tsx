@@ -16,6 +16,7 @@ import { checkProviderSlot } from "@/lib/booking-ops.functions";
 import { sendBookingReminder } from "@/lib/notifications.functions";
 import { recordBookingRequested } from "@/lib/booking-lifecycle.functions";
 import { getProviderBusyWindows } from "@/lib/availability.functions";
+import { calculateBookingFee } from "@/lib/booking-fee.functions";
 import { TriageChat } from "@/components/triage-chat";
 import { attachTriageToBooking } from "@/lib/triage.functions";
 
@@ -66,6 +67,7 @@ function BookConsult() {
   const notify = useServerFn(sendBookingReminder);
   const recordRequested = useServerFn(recordBookingRequested);
   const fetchBusyWindows = useServerFn(getProviderBusyWindows);
+  const quoteFee = useServerFn(calculateBookingFee);
   const attachTriage = useServerFn(attachTriageToBooking);
   const [triageSessionId, setTriageSessionId] = useState<string | null>(null);
 
@@ -82,9 +84,23 @@ function BookConsult() {
   const [busy, setBusy] = useState(false);
 
   const activeProvider = providers.find((p) => p.id === providerId);
-  const fee = activeProvider ? Math.round((activeProvider.consultation_fee_kobo ?? 1500000) / 100) : 0;
-  const commission = Math.round(fee * (commissionPct / 100));
-  const payout = fee - commission;
+  const [quote, setQuote] = useState<{ feeNgn: number; commissionPercent: number; platformCommissionKobo: number; providerShareKobo: number } | null>(null);
+
+  // The displayed price is the server's authoritative quote; the directory
+  // value is only a fallback while the quote is in flight.
+  const fee = quote?.feeNgn ?? (activeProvider ? Math.round((activeProvider.consultation_fee_kobo ?? 1500000) / 100) : 0);
+  const effectivePct = quote?.commissionPercent ?? commissionPct;
+  const commission = quote ? Math.round(quote.platformCommissionKobo / 100) : Math.round(fee * (effectivePct / 100));
+  const payout = quote ? Math.round(quote.providerShareKobo / 100) : fee - commission;
+
+  useEffect(() => {
+    if (!providerId) { setQuote(null); return; }
+    let cancelled = false;
+    quoteFee({ data: { providerId } })
+      .then((q) => { if (!cancelled) setQuote(q as any); })
+      .catch(() => { if (!cancelled) setQuote(null); });
+    return () => { cancelled = true; };
+  }, [providerId]);
 
   useEffect(() => {
     (async () => {
