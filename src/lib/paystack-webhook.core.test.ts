@@ -187,7 +187,7 @@ describe("paystack webhook idempotency on (reference, event_id)", () => {
     expect(out.kind).toBe("db_error");
   });
 
-  it("records unrelated event types for dedupe but takes no payment action", async () => {
+  it("audits payout transfers without touching booking payment state", async () => {
     const db = makeFakeDb();
     const out = await processPaystackEvent(db, {
       event: "transfer.success",
@@ -195,8 +195,21 @@ describe("paystack webhook idempotency on (reference, event_id)", () => {
       data: { reference: "TRF-1" },
     });
 
-    expect(out).toEqual({ kind: "ignored", eventType: "transfer.success" });
+    expect(out).toEqual({ kind: "transfer", eventType: "transfer.success", status: "unknown" });
     expect(db.tables.webhook_events).toHaveLength(1);
+    expect(db.tables.payment_audit_log).toHaveLength(1);
+    expect(db.tables.bookings ?? []).toHaveLength(0);
+  });
+
+  it("records truly unrelated event types for dedupe only", async () => {
+    const db = makeFakeDb();
+    const out = await processPaystackEvent(db, {
+      event: "customeridentification.success",
+      id: 992,
+      data: { reference: "CUS-1" },
+    });
+
+    expect(out).toEqual({ kind: "ignored", eventType: "customeridentification.success" });
     expect(db.tables.payment_audit_log).toHaveLength(0);
   });
 });

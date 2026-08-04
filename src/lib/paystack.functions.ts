@@ -40,6 +40,11 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!prov) throw new Error("Provider not found");
     const subaccountCode = prov.paystack_subaccount_code ?? null;
+    if (!subaccountCode) {
+      throw new Error(
+        "This provider has not completed payout setup yet, so payment cannot be split to them. Please choose another provider or try again later.",
+      );
+    }
 
     const { data: settings } = await supabaseAdmin
       .from("system_settings").select("platform_commission_percent").limit(1).maybeSingle();
@@ -68,9 +73,8 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
         reference,
         callback_url: data.callbackUrl,
         metadata: { booking_id: data.bookingId, patient_user_id: context.userId },
-        ...(subaccountCode
-          ? { subaccount: subaccountCode, bearer: "subaccount" }
-          : {}),
+        subaccount: subaccountCode,
+        bearer: "subaccount",
       }),
     });
 
@@ -126,7 +130,13 @@ export const verifyPaystackTransaction = createServerFn({ method: "POST" })
     });
     if (!res.ok) throw new Error(`Verify failed [${res.status}]`);
     const json = (await res.json()) as { status: boolean; data: { status: string; channel: string; paid_at: string; amount: number } };
-    const paid = json.data.status === "success";
+    // Never trust a callback: the amount actually captured must match the
+    // authoritative fee stored on the booking.
+    const { data: amounts } = await supabaseAdmin
+      .from("bookings").select("session_fee_kobo").eq("id", bk.id).maybeSingle();
+    const expectedKobo = amounts?.session_fee_kobo ?? null;
+    const amountOk = expectedKobo == null || json.data.amount >= expectedKobo;
+    const paid = json.data.status === "success" && amountOk;
 
     if (paid) {
       await supabaseAdmin.from("payments").update({
@@ -150,36 +160,25 @@ const subaccountSchema = z.object({
 
 /**
  * Verify NUBAN with Paystack and create a subaccount.
- * Unauthenticated on purpose — invoked during doctor/hospital signup before
- * an auth session exists. Percentage_charge is derived from the platform's
+ * Called from the authenticated provider onboarding + payout screens.
+ * Percentage_charge is derived from the platform's
  * commission setting so the provider automatically gets their share on every
  * split. Returns the account holder name so the UI can display it for
  * confirmation before final submission.
  */
 export const createPaystackSubaccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data) => subaccountSchema.parse(data))
   .handler(async ({ data }) => {
     const secret = getPaystackSecret();
     if (!secret) throw new Error("Paystack is not configured. Contact support.");
 
-    // Provider's share = 100 - platform commission. Read via publishable
-    // client because signup is pre-auth. system_settings is admin-writeable
-    // and readable by all authenticated users; for unauthenticated calls we
-    // fall back to a safe default of 20% platform commission.
-    let platformPct = 20;
-    try {
-      const url = process.env.SUPABASE_URL;
-      const key = process.env.SUPABASE_PUBLISHABLE_KEY;
-      if (url && key) {
-        const r = await fetch(`${url}/rest/v1/system_settings?select=platform_commission_percent&limit=1`, {
-          headers: { apikey: key, Accept: "application/json" },
-        });
-        if (r.ok) {
-          const rows = (await r.json()) as Array<{ platform_commission_percent: number }>;
-          if (rows[0]?.platform_commission_percent != null) platformPct = rows[0].platform_commission_percent;
-        }
-      }
-    } catch { /* keep default */ }
+    // Provider's share = 100 - platform commission, read from the single
+    // authoritative settings row with the service role.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: settingsRow } = await supabaseAdmin
+      .from("system_settings").select("platform_commission_percent").limit(1).maybeSingle();
+    const platformPct = settingsRow?.platform_commission_percent ?? 20;
     const percentageCharge = Math.max(0, Math.min(100, 100 - platformPct));
 
     const res = await fetch("https://api.paystack.co/subaccount", {
