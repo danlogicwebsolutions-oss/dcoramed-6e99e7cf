@@ -20,6 +20,7 @@ export type PaystackEvent = {
 
 export type ProcessOutcome =
   | { kind: "duplicate" }
+  | { kind: "stale"; reason: string }
   | { kind: "db_error"; error: unknown }
   | { kind: "ignored"; eventType: string }
   | { kind: "processed"; eventType: string; newStatus: "successful" | "failed" };
@@ -36,6 +37,9 @@ export function webhookEventId(event: PaystackEvent): string {
   return String(event.id ?? event.data?.id ?? `${event.event}:${event.data?.reference}`);
 }
 
+/** Deliveries older than this are treated as replays and never mutate state. */
+export const MAX_EVENT_AGE_MS = 24 * 60 * 60 * 1000;
+
 /** Minimal structural type of the pieces of the Supabase client we use. */
 export type WebhookDb = {
   from: (table: string) => any;
@@ -44,6 +48,7 @@ export type WebhookDb = {
 export async function processPaystackEvent(
   db: WebhookDb,
   event: PaystackEvent,
+  now: number = Date.now(),
 ): Promise<ProcessOutcome> {
   const eventId = webhookEventId(event);
 
@@ -70,11 +75,24 @@ export async function processPaystackEvent(
   const newStatus = success ? "successful" : "failed";
   const reference = event.data.reference;
 
+  // Replay protection #2: a delivery that is hours/days old must not rewrite
+  // current state (Paystack can re-deliver long after the fact).
+  const paidAt = event.data.paid_at ? Date.parse(event.data.paid_at) : NaN;
+  if (!Number.isNaN(paidAt) && now - paidAt > MAX_EVENT_AGE_MS) {
+    return { kind: "stale", reason: "event_too_old" };
+  }
+
   const { data: prev } = await db
     .from("bookings")
     .select("id, payment_status")
     .eq("paystack_reference", reference)
     .maybeSingle();
+
+  // Replay protection #3: a settled payment is terminal. A late `charge.failed`
+  // (or any out-of-order delivery) can never undo a confirmed success.
+  if (prev?.payment_status === "successful" && !success) {
+    return { kind: "stale", reason: "would_downgrade_successful_payment" };
+  }
 
   await db
     .from("payments")
