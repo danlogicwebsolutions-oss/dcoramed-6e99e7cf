@@ -75,7 +75,7 @@ const successEvent: PaystackEvent = {
     reference: "DCM-REF-0001",
     status: "success",
     channel: "card",
-    paid_at: "2026-07-30T09:00:00.000Z",
+    paid_at: new Date().toISOString(),
     amount: 1500000,
   },
 };
@@ -213,7 +213,7 @@ describe("replay protection", () => {
       ...base,
       data: { ...base.data, paid_at: new Date(Date.now() - 5 * 24 * 3600 * 1000).toISOString() },
     };
-    const out = await processPaystackEvent(db.db, stale);
+    const out = await processPaystackEvent(db, stale);
     expect(out.kind).toBe("stale");
     expect(db.tables.bookings[0].payment_status).toBe("pending");
   });
@@ -221,7 +221,7 @@ describe("replay protection", () => {
   it("never downgrades an already successful payment with a late charge.failed", async () => {
     const db = makeFakeDb([{ id: "b1", paystack_reference: "ref_replay", payment_status: "successful" }]);
     const late: PaystackEvent = { event: "charge.failed", id: "evt_late", data: { reference: "ref_replay" } };
-    const out = await processPaystackEvent(db.db, late);
+    const out = await processPaystackEvent(db, late);
     expect(out.kind).toBe("stale");
     expect(db.tables.bookings[0].payment_status).toBe("successful");
   });

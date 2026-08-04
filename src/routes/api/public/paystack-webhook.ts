@@ -24,6 +24,7 @@ export const Route = createFileRoute("/api/public/paystack-webhook")({
 
         const outcome = await processPaystackEvent(supabaseAdmin as any, event);
         if (outcome.kind === "duplicate") return new Response("duplicate", { status: 200 });
+        if (outcome.kind === "stale") return new Response(`ignored:${outcome.reason}`, { status: 200 });
         if (outcome.kind === "db_error") {
           console.error("webhook_events insert failed", outcome.error);
           return new Response("db error", { status: 500 });
