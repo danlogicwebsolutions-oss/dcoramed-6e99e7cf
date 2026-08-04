@@ -18,7 +18,7 @@ const ROLE_ALLOW: Record<string, string[]> = {
   patient:  ["/dashboard", "/booking", "/book-consult", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/download-records", "/profile", "/consult"],
   doctor:   ["/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/availability", "/earnings", "/messages", "/profile", "/consult", "/provider-onboarding", "/credentials"],
   facility: ["/dashboard", "/pharmacy", "/inventory", "/earnings", "/messages", "/profile", "/provider-onboarding", "/credentials"],
-  admin:    ["/dashboard", "/admin", "/admin-payments", "/admin-verification", "/privacy-and-terms-and-compliance", "/profile"],
+  admin:    ["/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-emails", "/access-logs", "/audit-logs", "/system-status", "/privacy-and-terms-and-compliance", "/profile"],
 };
 const ROLE_HOME: Record<string, string> = {
   patient: "/dashboard", doctor: "/dashboard", facility: "/dashboard", admin: "/dashboard",
