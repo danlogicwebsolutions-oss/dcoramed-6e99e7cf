@@ -4,7 +4,7 @@ import {
   CreditCard, FileCheck2, Activity, ShieldCheck, Users, CalendarCheck, BadgeCheck, Lock,
 } from "lucide-react";
 import { SiteFooter } from "@/components/site-header";
-import { PublicNav } from "@/components/public-nav";
+import { PublicNav, TrustBadges } from "@/components/public-nav";
 import { Button } from "@/components/ui/button";
 import hero1 from "@/assets/hero-consult-1.jpg";
 import hero2 from "@/assets/hero-consult-2.jpg";
@@ -27,12 +27,12 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "D-Coramed — Online Doctors in Nigeria" },
       { property: "og:description", content: "Book video consultations with MDCN-verified Nigerian doctors. E-prescriptions, lab orders and secure payments in one portal." },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://dcoramed.com/" },
+      { property: "og:url", content: "https://www.dcoramed.com/" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "D-Coramed — Online Doctors in Nigeria" },
       { name: "twitter:description", content: "Book video consultations with MDCN-verified Nigerian doctors. E-prescriptions, lab orders and secure payments in one portal." },
     ],
-    links: [{ rel: "canonical", href: "https://dcoramed.com/" }],
+    links: [{ rel: "canonical", href: "https://www.dcoramed.com/" }],
     scripts: [
       {
         type: "application/ld+json",
@@ -40,7 +40,7 @@ export const Route = createFileRoute("/")({
           "@context": "https://schema.org",
           "@type": "MedicalBusiness",
           name: "D-Coramed",
-          url: "https://dcoramed.com/",
+          url: "https://www.dcoramed.com/",
           description:
             "Nigerian telemedicine marketplace connecting patients with MDCN-verified doctors, hospitals, pharmacies and laboratories.",
           email: "danlogicwebsolutions@dcoramed.com",
@@ -60,10 +60,10 @@ export const Route = createFileRoute("/")({
           "@context": "https://schema.org",
           "@type": "Service",
           serviceType: "Telemedicine consultation",
-          provider: { "@type": "Organization", name: "D-Coramed", url: "https://dcoramed.com/" },
+          provider: { "@type": "Organization", name: "D-Coramed", url: "https://www.dcoramed.com/" },
           areaServed: { "@type": "Country", name: "Nigeria" },
           audience: { "@type": "PeopleAudience", audienceType: "Patients in Nigeria" },
-          url: "https://dcoramed.com/",
+          url: "https://www.dcoramed.com/",
         }),
       },
     ],
@@ -77,6 +77,7 @@ function Landing() {
       <PublicNav />
       <Hero />
       <ServicesStrip />
+      <TrustBadges />
       <PortalGrid />
       <HowItWorks />
       <SiteFooter />
