@@ -62,14 +62,16 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
       : `Hi ${patientName}, your consultation with ${providerName} is starting now. Join at https://dcoramed.com/consult/${b.id}. No clinical details are shared here (NDPA 2023).`;
 
     const results: Array<{ channel: string; status: string; error?: string }> = [];
+    let emailDelivered = false;
 
     async function log(row: {
-      channel: "email" | "sms";
+      channel: "email" | "sms" | "whatsapp";
       provider: string;
       recipient: string;
       status: string;
       provider_message_id?: string | null;
       error?: string | null;
+      is_fallback?: boolean;
     }) {
       await supabaseAdmin.from("notification_log").insert({
         booking_id: b.id,
@@ -114,6 +116,7 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
             await log({ channel: "email", provider: "resend", recipient: patient.email,
               status: "sent", provider_message_id: id });
             results.push({ channel: "email", status: "sent" });
+            emailDelivered = true;
           }
         } catch (e: any) {
           await log({ channel: "email", provider: "resend", recipient: patient.email,
