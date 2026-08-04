@@ -14,6 +14,7 @@ import { sendProviderApprovalEmail } from "@/lib/provider-approval.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { PaymentAuditLog } from "@/components/payment-audit-log";
 import { AdminAnalytics } from "@/components/admin-analytics";
+import { AdminReport } from "@/components/admin-report";
 import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -168,6 +169,7 @@ function Admin() {
         </div>
 
         <AdminAnalytics />
+        <AdminReport />
 
         <PaymentAuditLog />
       </main>
