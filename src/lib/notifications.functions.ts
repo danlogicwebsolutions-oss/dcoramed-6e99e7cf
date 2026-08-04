@@ -170,5 +170,50 @@ export const sendBookingReminder = createServerFn({ method: "POST" })
       }
     }
 
+    // ---- WhatsApp fallback when email did not land ----
+    if (!emailDelivered && patient?.phone) {
+      const lovableKey = process.env.LOVABLE_API_KEY;
+      const twilioKey = process.env.TWILIO_API_KEY;
+      const waFrom = process.env.TWILIO_WHATSAPP_FROM;
+      if (!lovableKey || !twilioKey || !waFrom) {
+        await log({ channel: "whatsapp", provider: "twilio", recipient: patient.phone,
+          status: "skipped", error: "whatsapp_not_configured", is_fallback: true });
+        results.push({ channel: "whatsapp", status: "skipped", error: "whatsapp_not_configured" });
+      } else {
+        try {
+          const form = new URLSearchParams({
+            To: `whatsapp:${patient.phone}`,
+            From: waFrom.startsWith("whatsapp:") ? waFrom : `whatsapp:${waFrom}`,
+            Body: bodyText.slice(0, 900),
+          });
+          const r = await fetch("https://connector-gateway.lovable.dev/twilio/Messages.json", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${lovableKey}`,
+              "X-Connection-Api-Key": twilioKey,
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: form,
+          });
+          const body = await r.text();
+          if (!r.ok) {
+            await log({ channel: "whatsapp", provider: "twilio", recipient: patient.phone,
+              status: `error_${r.status}`, error: body.slice(0, 500), is_fallback: true });
+            results.push({ channel: "whatsapp", status: `error_${r.status}`, error: body });
+          } else {
+            let sid: string | null = null;
+            try { sid = JSON.parse(body)?.sid ?? null; } catch { /* ignore */ }
+            await log({ channel: "whatsapp", provider: "twilio", recipient: patient.phone,
+              status: "sent", provider_message_id: sid, is_fallback: true });
+            results.push({ channel: "whatsapp", status: "sent" });
+          }
+        } catch (e: any) {
+          await log({ channel: "whatsapp", provider: "twilio", recipient: patient.phone,
+            status: "exception", error: String(e?.message ?? e).slice(0, 500), is_fallback: true });
+          results.push({ channel: "whatsapp", status: "exception", error: String(e?.message ?? e) });
+        }
+      }
+    }
+
     return { ok: true, results, actor: context.userId };
   });
