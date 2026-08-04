@@ -385,6 +385,42 @@ export type Database = {
           },
         ]
       }
+      cookie_consents: {
+        Row: {
+          analytics: boolean
+          created_at: string
+          essential: boolean
+          id: string
+          marketing: boolean
+          policy_version: string
+          updated_at: string
+          user_id: string | null
+          visitor_token: string
+        }
+        Insert: {
+          analytics?: boolean
+          created_at?: string
+          essential?: boolean
+          id?: string
+          marketing?: boolean
+          policy_version?: string
+          updated_at?: string
+          user_id?: string | null
+          visitor_token: string
+        }
+        Update: {
+          analytics?: boolean
+          created_at?: string
+          essential?: boolean
+          id?: string
+          marketing?: boolean
+          policy_version?: string
+          updated_at?: string
+          user_id?: string | null
+          visitor_token?: string
+        }
+        Relationships: []
+      }
       ehr_records: {
         Row: {
           attachment_url: string | null
@@ -1441,6 +1477,69 @@ export type Database = {
           smoh_license_number?: string | null
           user_id?: string | null
           verification_status?: string
+        }
+        Relationships: []
+      }
+      support_messages: {
+        Row: {
+          admin_notes: string | null
+          consent_given: boolean
+          consent_text: string
+          created_at: string
+          email: string
+          full_name: string
+          handled_at: string | null
+          handled_by: string | null
+          id: string
+          message: string
+          phone: string | null
+          policy_version: string
+          routed_inbox: string
+          source_hint: string | null
+          status: string
+          submitted_user_id: string | null
+          topic: string
+          updated_at: string
+        }
+        Insert: {
+          admin_notes?: string | null
+          consent_given?: boolean
+          consent_text: string
+          created_at?: string
+          email: string
+          full_name: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          message: string
+          phone?: string | null
+          policy_version?: string
+          routed_inbox: string
+          source_hint?: string | null
+          status?: string
+          submitted_user_id?: string | null
+          topic: string
+          updated_at?: string
+        }
+        Update: {
+          admin_notes?: string | null
+          consent_given?: boolean
+          consent_text?: string
+          created_at?: string
+          email?: string
+          full_name?: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          message?: string
+          phone?: string | null
+          policy_version?: string
+          routed_inbox?: string
+          source_hint?: string | null
+          status?: string
+          submitted_user_id?: string | null
+          topic?: string
+          updated_at?: string
         }
         Relationships: []
       }

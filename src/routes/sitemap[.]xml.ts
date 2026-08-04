@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 
-const BASE_URL = "https://dcoramed.com";
+const BASE_URL = "https://www.dcoramed.com";
 
 interface SitemapEntry {
   path: string;
@@ -12,6 +12,10 @@ interface SitemapEntry {
 // Public, indexable routes only. Authenticated portals stay out of the sitemap.
 const entries: SitemapEntry[] = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
+  { path: "/about", changefreq: "monthly", priority: "0.8" },
+  { path: "/services", changefreq: "monthly", priority: "0.9" },
+  { path: "/faq", changefreq: "monthly", priority: "0.8" },
+  { path: "/contact", changefreq: "monthly", priority: "0.7" },
   { path: "/booking", changefreq: "weekly", priority: "0.9" },
   { path: "/guides/online-consultation-prep", changefreq: "monthly", priority: "0.8" },
   { path: "/auth", changefreq: "yearly", priority: "0.5" },

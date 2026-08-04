@@ -14,6 +14,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/hooks/use-auth";
 import { EmergencyBanner } from "@/components/emergency-banner";
+import { CookieConsent } from "@/components/cookie-consent";
 import { AccessibilityProvider } from "@/hooks/use-accessibility";
 
 function NotFoundComponent() {
@@ -132,6 +133,7 @@ function RootComponent() {
           <Outlet />
           <Toaster position="top-center" richColors closeButton />
           <EmergencyBanner />
+          <CookieConsent />
         </AuthProvider>
       </AccessibilityProvider>
     </QueryClientProvider>

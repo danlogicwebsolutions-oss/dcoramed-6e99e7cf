@@ -77,51 +77,85 @@ function Faq() {
 
       <TrustBadges />
 
-      <section className="bg-background">
+      <main className="bg-background">
         <div className="mx-auto max-w-3xl px-4 sm:px-6 py-20">
-          <div className="relative mb-8">
+          <h2 className="sr-only">Search and browse frequently asked questions</h2>
+          <search role="search" className="relative mb-8 block">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <label htmlFor="faq-search" className="sr-only">Search frequently asked questions</label>
             <Input
+              id="faq-search"
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search questions — payments, prescriptions, privacy…"
-              aria-label="Search frequently asked questions"
+              aria-describedby="faq-search-help faq-result-count"
+              aria-controls="faq-results"
               className="h-12 rounded-full border-border bg-card pl-11 text-sm"
             />
-          </div>
-          <p aria-live="polite" className="mb-4 text-xs font-medium text-muted-foreground">
-            {results.length} of {FAQS.length} questions
+            <p id="faq-search-help" className="sr-only">
+              Results update as you type. Use Tab to move between questions and Enter or Space to expand an answer.
+            </p>
+          </search>
+
+          <p
+            id="faq-result-count"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className="mb-4 text-xs font-medium text-muted-foreground"
+          >
+            Showing {results.length} of {FAQS.length} questions{query.trim() ? ` matching “${query.trim()}”` : ""}
           </p>
 
-          {results.length === 0 && (
-            <p className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
-              No questions match “{query}”. Try a different word, or email danlogicwebsolutions@dcoramed.com.
-            </p>
-          )}
-
-          <Accordion type="single" collapsible className="space-y-3">
-            {results.map((f, i) => (
-              <AccordionItem key={f.q} value={`i${i}`} className="rounded-2xl border border-border bg-card px-5">
-                <AccordionTrigger className="text-left text-base font-semibold text-primary hover:no-underline">
-                  {f.q}
-                </AccordionTrigger>
-                <AccordionContent className="text-sm text-muted-foreground leading-relaxed">{f.a}</AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
+          <div id="faq-results" aria-labelledby="faq-result-count">
+            {results.length === 0 ? (
+              <p className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
+                No questions match “{query}”. Try a different word, or{" "}
+                <Link to="/contact" className="underline underline-offset-2">contact our support team</Link>.
+              </p>
+            ) : (
+              <Accordion type="single" collapsible className="space-y-3">
+                {results.map((f) => {
+                  const id = f.q.toLowerCase().replace(/[^a-z0-9]+/gu, "-").replace(/(^-|-$)/gu, "");
+                  return (
+                    <AccordionItem key={f.q} value={id} className="rounded-2xl border border-border bg-card px-5">
+                      <AccordionTrigger
+                        id={`faq-trigger-${id}`}
+                        className="text-left text-base font-semibold text-primary hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md"
+                      >
+                        {f.q}
+                      </AccordionTrigger>
+                      <AccordionContent
+                        role="region"
+                        aria-labelledby={`faq-trigger-${id}`}
+                        className="text-sm text-muted-foreground leading-relaxed"
+                      >
+                        {f.a}
+                      </AccordionContent>
+                    </AccordionItem>
+                  );
+                })}
+              </Accordion>
+            )}
+          </div>
 
           <div className="mt-14 rounded-3xl bg-brand-navy text-brand-navy-foreground p-8 text-center">
             <h2 className="text-2xl font-extrabold">Still have a question?</h2>
             <p className="mt-2 text-brand-navy-foreground/80 text-sm">
               Reach our team at danlogicwebsolutions@dcoramed.com or open your portal to get started.
             </p>
-            <Button asChild size="lg" className="mt-6 rounded-full px-8 bg-brand-navy-foreground text-brand-navy-deep hover:bg-brand-navy-foreground/90 font-semibold">
-              <Link to="/auth">D-Coramed Portal <ArrowRight className="h-5 w-5" /></Link>
-            </Button>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Button asChild size="lg" className="rounded-full px-8 bg-brand-navy-foreground text-brand-navy-deep hover:bg-brand-navy-foreground/90 font-semibold">
+                <Link to="/contact">Contact support <ArrowRight className="h-5 w-5" aria-hidden="true" /></Link>
+              </Button>
+              <Button asChild size="lg" variant="ghost" className="rounded-full px-8 text-brand-navy-foreground hover:bg-brand-navy-foreground/10 font-semibold">
+                <Link to="/auth">D-Coramed Portal</Link>
+              </Button>
+            </div>
           </div>
         </div>
-      </section>
+      </main>
 
       <SiteFooter />
     </div>
