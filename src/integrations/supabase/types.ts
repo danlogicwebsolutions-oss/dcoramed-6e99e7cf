@@ -14,6 +14,59 @@ export type Database = {
   }
   public: {
     Tables: {
+      booking_events: {
+        Row: {
+          action: string
+          actor_role: string | null
+          actor_user_id: string | null
+          booking_id: string
+          created_at: string
+          from_payment_status: string | null
+          from_status: string | null
+          id: string
+          metadata: Json | null
+          note: string | null
+          to_payment_status: string | null
+          to_status: string | null
+        }
+        Insert: {
+          action: string
+          actor_role?: string | null
+          actor_user_id?: string | null
+          booking_id: string
+          created_at?: string
+          from_payment_status?: string | null
+          from_status?: string | null
+          id?: string
+          metadata?: Json | null
+          note?: string | null
+          to_payment_status?: string | null
+          to_status?: string | null
+        }
+        Update: {
+          action?: string
+          actor_role?: string | null
+          actor_user_id?: string | null
+          booking_id?: string
+          created_at?: string
+          from_payment_status?: string | null
+          from_status?: string | null
+          id?: string
+          metadata?: Json | null
+          note?: string | null
+          to_payment_status?: string | null
+          to_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_events_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bookings: {
         Row: {
           consent_agreed: boolean
@@ -572,6 +625,47 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "notification_log_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          body: string | null
+          booking_id: string | null
+          created_at: string
+          id: string
+          kind: string
+          read_at: string | null
+          title: string
+          user_id: string
+        }
+        Insert: {
+          body?: string | null
+          booking_id?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          read_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string | null
+          booking_id?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          read_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_booking_id_fkey"
             columns: ["booking_id"]
             isOneToOne: false
             referencedRelation: "bookings"
