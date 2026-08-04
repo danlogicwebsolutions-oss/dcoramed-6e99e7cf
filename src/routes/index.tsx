@@ -1,11 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Stethoscope, HeartPulse, Building2, ArrowRight, Video, Pill, FlaskConical,
-  CreditCard, FileCheck2, Activity, Menu, X, ShieldCheck, Users, CalendarCheck,
+  CreditCard, FileCheck2, Activity, ShieldCheck, Users, CalendarCheck, BadgeCheck, Lock,
 } from "lucide-react";
 import { SiteFooter } from "@/components/site-header";
+import { PublicNav } from "@/components/public-nav";
 import { Button } from "@/components/ui/button";
-import logo from "@/assets/dcoramed-logo.png";
 import hero1 from "@/assets/hero-consult-1.jpg";
 import hero2 from "@/assets/hero-consult-2.jpg";
 import hero3 from "@/assets/hero-consult-3.jpg";
@@ -17,13 +17,6 @@ const HERO_SLIDES = [
   { src: hero2, alt: "Nigerian physician on a telemedicine video call" },
   { src: hero3, alt: "Pharmacist handing medication to a patient at a bright pharmacy counter" },
   { src: hero4, alt: "Nigerian medical team reviewing a patient chart together" },
-];
-
-const NAV = [
-  { label: "Home", to: "/" as const },
-  { label: "Guides", to: "/guides/online-consultation-prep" as const },
-  { label: "Compliance", to: "/privacy-and-terms-and-compliance" as const },
-  { label: "Contact Us", to: "/privacy-and-terms-and-compliance" as const },
 ];
 
 export const Route = createFileRoute("/")({
@@ -81,77 +74,13 @@ export const Route = createFileRoute("/")({
 function Landing() {
   return (
     <div className="min-h-screen bg-brand-cream flex flex-col">
-      <LandingNav />
+      <PublicNav />
       <Hero />
       <ServicesStrip />
       <PortalGrid />
       <HowItWorks />
       <SiteFooter />
     </div>
-  );
-}
-
-/* ------------------------------- Navigation ------------------------------ */
-
-function LandingNav() {
-  const [open, setOpen] = useState(false);
-  return (
-    <header className="bg-brand-cream text-brand-cream-foreground">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 h-20 flex items-center justify-between gap-4">
-        <Link to="/" className="flex items-center gap-3 shrink-0">
-          <img src={logo} alt="D-Coramed" className="h-11 w-11 object-contain" />
-          <div className="leading-tight">
-            <div className="font-extrabold tracking-tight text-lg">D-CORAMED</div>
-            <div className="text-[9px] uppercase tracking-[0.18em] opacity-70">Your Health… We Care</div>
-          </div>
-        </Link>
-
-        <nav className="hidden lg:flex items-center gap-1">
-          {NAV.map((n, i) => (
-            <Link
-              key={n.label}
-              to={n.to}
-              className={`px-5 py-2.5 rounded-full text-sm font-medium transition ${
-                i === 0
-                  ? "bg-brand-cream-foreground/[0.07] shadow-inner"
-                  : "hover:bg-brand-cream-foreground/[0.06]"
-              }`}
-            >
-              {n.label}
-            </Link>
-          ))}
-        </nav>
-
-        <div className="hidden md:flex items-center gap-2">
-          <Button asChild className="rounded-full px-6 bg-brand-navy-deep text-brand-navy-foreground hover:bg-brand-navy">
-            <Link to="/auth">Care Portal</Link>
-          </Button>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-label={open ? "Close menu" : "Open menu"}
-          aria-expanded={open}
-          className="md:hidden h-10 w-10 grid place-items-center rounded-full hover:bg-brand-cream-foreground/[0.07]"
-        >
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
-      </div>
-
-      {open && (
-        <div className="md:hidden border-t border-brand-cream-foreground/10 px-4 pb-4 pt-2 space-y-1">
-          {NAV.map((n) => (
-            <Link key={n.label} to={n.to} onClick={() => setOpen(false)} className="block px-4 py-2.5 rounded-xl text-sm hover:bg-brand-cream-foreground/[0.07]">
-              {n.label}
-            </Link>
-          ))}
-          <div className="flex gap-2 pt-2">
-            <Button asChild className="flex-1 rounded-full bg-brand-navy-deep text-brand-navy-foreground"><Link to="/auth">Care Portal</Link></Button>
-          </div>
-        </div>
-      )}
-    </header>
   );
 }
 
@@ -185,9 +114,17 @@ function Hero() {
                 built around your needs — because quality care is something everyone deserves.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Button asChild size="lg" variant="ghost" className="rounded-full px-8 text-brand-navy-foreground hover:bg-brand-navy-foreground/10 font-semibold">
-                  <Link to="/auth">Go to Care Portal <ArrowRight className="h-4 w-4" /></Link>
+                <Button asChild size="lg" className="rounded-full px-8 bg-brand-navy-foreground text-brand-navy-deep hover:bg-brand-navy-foreground/90 font-semibold">
+                  <Link to="/auth">D-Coramed Portal <ArrowRight className="h-4 w-4" /></Link>
                 </Button>
+                <Button asChild size="lg" variant="ghost" className="rounded-full px-8 text-brand-navy-foreground hover:bg-brand-navy-foreground/10 font-semibold">
+                  <Link to="/auth">Login</Link>
+                </Button>
+              </div>
+              <div className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-xs font-semibold">
+                <span className="inline-flex items-center gap-2 text-brand-navy-foreground/85"><BadgeCheck className="h-4 w-4 text-brand-gold" /> MDCN-verified doctors</span>
+                <span className="inline-flex items-center gap-2 text-brand-navy-foreground/85"><ShieldCheck className="h-4 w-4 text-brand-gold" /> NDPA-compliant (NDPC/DCP/12884)</span>
+                <span className="inline-flex items-center gap-2 text-brand-navy-foreground/85"><Lock className="h-4 w-4 text-brand-gold" /> Encrypted consultations</span>
               </div>
             </div>
 
@@ -351,7 +288,7 @@ function HowItWorks() {
         </div>
         <div className="mt-14 text-center">
           <Button asChild size="lg" className="rounded-full px-8 bg-brand-navy-foreground text-brand-navy-deep hover:bg-brand-navy-foreground/90 font-semibold">
-            <Link to="/auth">Get Registered <ArrowRight className="h-5 w-5" /></Link>
+            <Link to="/auth">Go to the D-Coramed Portal <ArrowRight className="h-5 w-5" /></Link>
           </Button>
         </div>
       </div>
