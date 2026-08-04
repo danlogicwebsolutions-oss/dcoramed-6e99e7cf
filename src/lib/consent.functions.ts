@@ -7,6 +7,8 @@ const schema = z.object({
   analytics: z.boolean(),
   marketing: z.boolean(),
   policyVersion: z.string().trim().max(40).default("ndpa-2023-v1"),
+  action: z.enum(["accept_all", "reject_optional", "custom"]).default("custom"),
+  pageHint: z.string().trim().max(200).optional(),
 });
 
 /**
@@ -33,5 +35,18 @@ export const recordCookieConsent = createServerFn({ method: "POST" })
         { onConflict: "visitor_token" },
       );
     if (error) throw new Error(error.message);
+
+    // Append-only consent history so admins can evidence and troubleshoot
+    // exactly what a visitor chose, and when, for every change.
+    await supabaseAdmin.from("cookie_consent_events").insert({
+      visitor_token: data.visitorToken,
+      action: data.action,
+      essential: true,
+      analytics: data.analytics,
+      marketing: data.marketing,
+      policy_version: data.policyVersion,
+      page_hint: data.pageHint ?? null,
+    });
+
     return { ok: true };
   });
