@@ -12,6 +12,7 @@ import { CalendarDays, CreditCard, ShieldCheck, Stethoscope } from "lucide-react
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { initPaystackTransaction } from "@/lib/paystack.functions";
+import { checkProviderSlot } from "@/lib/booking-ops.functions";
 import { sendBookingReminder } from "@/lib/notifications.functions";
 import { recordBookingRequested } from "@/lib/booking-lifecycle.functions";
 import { getProviderBusyWindows } from "@/lib/availability.functions";
@@ -59,6 +60,7 @@ function buildSlots(dateStr: string, availability: any[], taken: Set<string>, bl
 function BookConsult() {
   const { user, profile } = useAuth();
   const initPaystack = useServerFn(initPaystackTransaction);
+  const checkSlot = useServerFn(checkProviderSlot);
   const notify = useServerFn(sendBookingReminder);
   const recordRequested = useServerFn(recordBookingRequested);
   const fetchBusyWindows = useServerFn(getProviderBusyWindows);
@@ -118,6 +120,9 @@ function BookConsult() {
     if (!user || !ready) return;
     setBusy(true);
     try {
+      const conflict = await checkSlot({ data: { providerId, scheduledAt: slot } });
+      if (!conflict.ok) throw new Error(conflict.reason ?? "That slot is no longer available.");
+
       const { data: existing } = await supabase.from("patients").select("id").eq("user_id", user.id).maybeSingle();
       let patientId = existing?.id;
       if (!patientId) {
