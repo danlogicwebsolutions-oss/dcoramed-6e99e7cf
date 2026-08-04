@@ -47,6 +47,11 @@ const PORTALS: Portal[] = [
   { key: "lab",      title: "Laboratory Login",          blurb: "Receive lab orders, post results and track patient testing pipelines.", icon: FlaskConical,tone: "from-indigo-500 to-indigo-700",defaultRole: "lab_admin" },
 ];
 
+const ADMIN_PORTAL = {
+  title: "Administrator Login",
+  blurb: "Restricted D-Coramed command console for provider vetting, payouts and audit review.",
+};
+
 function AuthPage() {
   const nav = useNavigate();
   const { session, loading } = useAuth();
@@ -101,6 +106,19 @@ function AuthPage() {
                 </div>
               </button>
             ))}
+            <Link
+              to="/admin-login"
+              className="group text-left rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-sm p-6 hover:bg-white/[0.06] hover:border-teal-400/40 transition"
+            >
+              <div className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-emerald-700 shadow-lg mb-4">
+                <ShieldCheck className="h-6 w-6 text-white" />
+              </div>
+              <div className="font-semibold text-lg text-white">{ADMIN_PORTAL.title}</div>
+              <p className="text-sm text-slate-400 mt-2 leading-relaxed">{ADMIN_PORTAL.blurb}</p>
+              <div className="mt-5 inline-flex items-center gap-2 text-teal-400 text-xs uppercase tracking-widest">
+                Enter console <ArrowRight className="h-3 w-3 group-hover:translate-x-1 transition-transform" />
+              </div>
+            </Link>
           </div>
         ) : (
           <div className="max-w-lg mx-auto">

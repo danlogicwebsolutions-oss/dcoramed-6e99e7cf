@@ -36,9 +36,17 @@ function AdminLogin() {
 
   // Already signed in as an admin? Go straight to the console.
   useEffect(() => {
-    if (!loading && session && roles.includes("platform_admin")) {
-      nav({ to: "/admin", replace: true });
+    if (loading || !session) return;
+    const current = (session.user.email ?? "").toLowerCase();
+    // Only the designated owner account may hold a session on this console.
+    // Any other signed-in account is signed out here before it can proceed.
+    if (current !== ADMIN_EMAIL) {
+      supabase.auth.signOut().then(() => {
+        toast.error("Signed out — only the D-Coramed owner account can use the admin console.");
+      });
+      return;
     }
+    if (roles.includes("platform_admin")) nav({ to: "/admin", replace: true });
   }, [loading, session, roles, nav]);
 
   async function submit(e: React.FormEvent) {
