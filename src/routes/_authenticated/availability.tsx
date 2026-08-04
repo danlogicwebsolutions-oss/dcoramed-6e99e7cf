@@ -28,6 +28,8 @@ type Slot = {
   active: boolean;
 };
 
+type Blackout = { id: string; provider_id: string; starts_at: string; ends_at: string; reason: string | null };
+
 function AvailabilityPage() {
   const { user } = useAuth();
   const [providerId, setProviderId] = useState<string | null>(null);
@@ -35,6 +37,8 @@ function AvailabilityPage() {
   const [slots, setSlots] = useState<Slot[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState({ day_of_week: 1, start_time: "09:00", end_time: "17:00", slot_minutes: 30 });
+  const [blackouts, setBlackouts] = useState<Blackout[]>([]);
+  const [bDraft, setBDraft] = useState({ date: new Date().toISOString().slice(0, 10), allDay: true, start: "09:00", end: "12:00", reason: "" });
 
   async function load() {
     if (!user) return;
@@ -42,11 +46,38 @@ function AvailabilityPage() {
     if (!prov) { setLoading(false); return; }
     setProviderId(prov.id);
     setVerificationStatus((prov as any).verification_status ?? "pending");
-    const { data } = await supabase.from("provider_availability").select("*").eq("provider_id", prov.id).order("day_of_week");
+    const [{ data }, { data: bo }] = await Promise.all([
+      supabase.from("provider_availability").select("*").eq("provider_id", prov.id).order("day_of_week"),
+      supabase.from("provider_blackouts").select("*").eq("provider_id", prov.id).order("starts_at"),
+    ]);
     setSlots((data as Slot[]) ?? []);
+    setBlackouts((bo as Blackout[]) ?? []);
     setLoading(false);
   }
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [user?.id]);
+
+  async function addBlackout() {
+    if (!providerId) return;
+    const starts = bDraft.allDay ? `${bDraft.date}T00:00:00` : `${bDraft.date}T${bDraft.start}:00`;
+    const ends = bDraft.allDay ? `${bDraft.date}T23:59:59` : `${bDraft.date}T${bDraft.end}:00`;
+    if (new Date(ends) <= new Date(starts)) { toast.error("End must be after start"); return; }
+    const { error } = await supabase.from("provider_blackouts").insert({
+      provider_id: providerId,
+      starts_at: new Date(starts).toISOString(),
+      ends_at: new Date(ends).toISOString(),
+      reason: bDraft.reason.trim() || null,
+    });
+    if (error) return toast.error(error.message);
+    toast.success("Time blocked — patients can no longer book it");
+    setBDraft({ ...bDraft, reason: "" });
+    load();
+  }
+
+  async function removeBlackout(id: string) {
+    const { error } = await supabase.from("provider_blackouts").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    load();
+  }
 
   async function addSlot() {
     if (!providerId) return;
@@ -141,6 +172,52 @@ function AvailabilityPage() {
                     <Switch checked={s.active} onCheckedChange={() => toggleActive(s)} />
                   </div>
                   <Button size="icon" variant="ghost" onClick={() => removeSlot(s.id)}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">Blackout dates & unavailable slots</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-5 items-end">
+            <div>
+              <Label>Date</Label>
+              <Input type="date" value={bDraft.date} onChange={(e) => setBDraft({ ...bDraft, date: e.target.value })} />
+            </div>
+            <div className="flex items-center gap-2 pb-2">
+              <Switch id="allday" checked={bDraft.allDay} onCheckedChange={(v) => setBDraft({ ...bDraft, allDay: v })} />
+              <Label htmlFor="allday" className="text-sm">Whole day</Label>
+            </div>
+            <div>
+              <Label>From</Label>
+              <Input type="time" disabled={bDraft.allDay} value={bDraft.start} onChange={(e) => setBDraft({ ...bDraft, start: e.target.value })} />
+            </div>
+            <div>
+              <Label>To</Label>
+              <Input type="time" disabled={bDraft.allDay} value={bDraft.end} onChange={(e) => setBDraft({ ...bDraft, end: e.target.value })} />
+            </div>
+            <Button onClick={addBlackout}><Plus className="h-4 w-4" /> Block</Button>
+          </div>
+          <Input placeholder="Reason (optional, e.g. conference, leave)" value={bDraft.reason} onChange={(e) => setBDraft({ ...bDraft, reason: e.target.value })} />
+
+          {blackouts.length === 0 ? (
+            <div className="text-sm text-muted-foreground">No blackout periods. Your weekly hours above apply in full.</div>
+          ) : (
+            <div className="divide-y divide-border">
+              {blackouts.map((b) => (
+                <div key={b.id} className="py-3 flex items-center gap-4 text-sm">
+                  <div className="flex-1">
+                    <div className="font-medium text-primary">
+                      {new Date(b.starts_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} – {new Date(b.ends_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    </div>
+                    {b.reason && <div className="text-xs text-muted-foreground">{b.reason}</div>}
+                  </div>
+                  <Button size="icon" variant="ghost" onClick={() => removeBlackout(b.id)}>
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </div>

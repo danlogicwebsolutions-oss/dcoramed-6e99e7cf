@@ -76,3 +76,123 @@ export async function computePlatformAnalytics(db: Db): Promise<PlatformAnalytic
     recent,
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* Date-ranged admin report: bookings by status, doctor performance,   */
+/* and Paystack settlement outcomes.                                   */
+/* ------------------------------------------------------------------ */
+
+export type AdminReport = {
+  range: { from: string; to: string };
+  byStatus: Array<{ status: string; count: number }>;
+  byPaymentStatus: Array<{ status: string; count: number }>;
+  daily: Array<{ day: string; bookings: number; completed: number; grossNgn: number }>;
+  doctors: Array<{
+    providerId: string;
+    name: string;
+    bookings: number;
+    completed: number;
+    cancelled: number;
+    paid: number;
+    grossNgn: number;
+    payoutNgn: number;
+  }>;
+  settlements: {
+    byStatus: Array<{ status: string; count: number; amountNgn: number }>;
+    byChannel: Array<{ channel: string; count: number; amountNgn: number }>;
+    totalNgn: number;
+    successRate: number;
+  };
+};
+
+export async function computeAdminReport(
+  db: Db,
+  range: { from: string; to: string },
+): Promise<AdminReport> {
+  const fromIso = `${range.from}T00:00:00.000Z`;
+  const toIso = `${range.to}T23:59:59.999Z`;
+
+  const [{ data: bookings }, { data: payments }, { data: providers }] = await Promise.all([
+    db
+      .from("bookings")
+      .select("id, provider_id, status, payment_status, created_at, session_fee_kobo, platform_commission_kobo, provider_share_kobo")
+      .gte("created_at", fromIso)
+      .lte("created_at", toIso),
+    db
+      .from("payments")
+      .select("amount_ngn, status, channel, paid_at, created_at")
+      .gte("created_at", fromIso)
+      .lte("created_at", toIso),
+    db.from("providers").select("id, full_name"),
+  ]);
+
+  const bk = (bookings ?? []) as any[];
+  const pay = (payments ?? []) as any[];
+  const nameOf = new Map<string, string>(((providers ?? []) as any[]).map((p) => [p.id, p.full_name]));
+
+  const tally = (rows: any[], key: string) => {
+    const m = new Map<string, number>();
+    for (const r of rows) m.set(r[key] ?? "unknown", (m.get(r[key] ?? "unknown") ?? 0) + 1);
+    return [...m.entries()].map(([status, count]) => ({ status, count })).sort((a, b) => b.count - a.count);
+  };
+
+  const days: string[] = [];
+  for (let d = new Date(fromIso); d <= new Date(toIso); d.setDate(d.getDate() + 1)) days.push(dayKey(d));
+
+  const isPaid = (b: any) => b.payment_status === "successful" || b.payment_status === "paid";
+
+  const daily = days.map((day) => {
+    const rows = bk.filter((b) => (b.created_at ?? "").slice(0, 10) === day);
+    return {
+      day,
+      bookings: rows.length,
+      completed: rows.filter((b) => b.status === "completed").length,
+      grossNgn: Math.round(rows.filter(isPaid).reduce((s, b) => s + (b.session_fee_kobo ?? 0), 0) / 100),
+    };
+  });
+
+  const doctorMap = new Map<string, AdminReport["doctors"][number]>();
+  for (const b of bk) {
+    const id = b.provider_id as string;
+    const row =
+      doctorMap.get(id) ??
+      { providerId: id, name: nameOf.get(id) ?? "Unknown provider", bookings: 0, completed: 0, cancelled: 0, paid: 0, grossNgn: 0, payoutNgn: 0 };
+    row.bookings += 1;
+    if (b.status === "completed") row.completed += 1;
+    if (b.status === "cancelled") row.cancelled += 1;
+    if (isPaid(b)) {
+      row.paid += 1;
+      row.grossNgn += Math.round((b.session_fee_kobo ?? 0) / 100);
+      row.payoutNgn += Math.round((b.provider_share_kobo ?? 0) / 100);
+    }
+    doctorMap.set(id, row);
+  }
+
+  const settleBy = (key: "status" | "channel") => {
+    const m = new Map<string, { count: number; amountNgn: number }>();
+    for (const p of pay) {
+      const k = (p[key] as string) ?? "unknown";
+      const cur = m.get(k) ?? { count: 0, amountNgn: 0 };
+      cur.count += 1;
+      cur.amountNgn += Number(p.amount_ngn ?? 0);
+      m.set(k, cur);
+    }
+    return [...m.entries()].map(([k, v]) => ({ [key]: k, ...v })) as any[];
+  };
+
+  const successful = pay.filter((p) => p.status === "successful" || p.status === "paid");
+
+  return {
+    range,
+    byStatus: tally(bk, "status"),
+    byPaymentStatus: tally(bk, "payment_status"),
+    daily,
+    doctors: [...doctorMap.values()].sort((a, b) => b.grossNgn - a.grossNgn),
+    settlements: {
+      byStatus: settleBy("status"),
+      byChannel: settleBy("channel"),
+      totalNgn: Math.round(successful.reduce((s, p) => s + Number(p.amount_ngn ?? 0), 0)),
+      successRate: pay.length ? Math.round((successful.length / pay.length) * 100) : 0,
+    },
+  };
+}

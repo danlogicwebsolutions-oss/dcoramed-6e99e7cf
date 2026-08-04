@@ -34,10 +34,11 @@ const NGN = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN",
 
 type Slot = { iso: string; label: string; taken: boolean };
 
-function buildSlots(dateStr: string, availability: any[], taken: Set<string>): Slot[] {
+function buildSlots(dateStr: string, availability: any[], taken: Set<string>, blackouts: any[] = []): Slot[] {
   const d = new Date(dateStr + "T00:00:00");
   const dow = d.getDay();
   const out: Slot[] = [];
+  const blocked = blackouts.map((b) => [new Date(b.starts_at).getTime(), new Date(b.ends_at).getTime()] as const);
   for (const b of availability.filter((a) => a.day_of_week === dow)) {
     const [sh, sm] = b.start_time.split(":").map(Number);
     const [eh, em] = b.end_time.split(":").map(Number);
@@ -45,6 +46,9 @@ function buildSlots(dateStr: string, availability: any[], taken: Set<string>): S
     const end = new Date(d); end.setHours(eh, em, 0, 0);
     for (let t = new Date(start); t < end; t = new Date(t.getTime() + b.slot_minutes * 60000)) {
       const iso = t.toISOString();
+      const slotEnd = t.getTime() + b.slot_minutes * 60000;
+      const isBlackedOut = blocked.some(([s, e]) => t.getTime() < e && slotEnd > s);
+      if (isBlackedOut) continue;
       out.push({ iso, label: t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), taken: taken.has(iso) || t < new Date() });
     }
   }
@@ -63,6 +67,7 @@ function BookConsult() {
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [availability, setAvailability] = useState<any[]>([]);
   const [taken, setTaken] = useState<Set<string>>(new Set());
+  const [blackouts, setBlackouts] = useState<any[]>([]);
   const [slot, setSlot] = useState("");
   const [reason, setReason] = useState("");
   const [consent, setConsent] = useState(false);
@@ -85,22 +90,27 @@ function BookConsult() {
   }, []);
 
   useEffect(() => {
-    if (!providerId) { setAvailability([]); setTaken(new Set()); return; }
+    if (!providerId) { setAvailability([]); setTaken(new Set()); setBlackouts([]); return; }
     (async () => {
-      const [{ data: av }, { data: bk }] = await Promise.all([
+      const [{ data: av }, { data: bk }, { data: bo }] = await Promise.all([
         supabase.from("provider_availability").select("*").eq("provider_id", providerId).eq("active", true),
         supabase.from("bookings").select("scheduled_at")
           .eq("provider_id", providerId)
           .gte("scheduled_at", `${date}T00:00:00Z`)
           .lte("scheduled_at", `${date}T23:59:59Z`),
+        supabase.from("provider_blackouts").select("starts_at, ends_at")
+          .eq("provider_id", providerId)
+          .lte("starts_at", `${date}T23:59:59Z`)
+          .gte("ends_at", `${date}T00:00:00Z`),
       ]);
       setAvailability(av ?? []);
       setTaken(new Set((bk ?? []).map((b: any) => b.scheduled_at)));
+      setBlackouts(bo ?? []);
       setSlot("");
     })();
   }, [providerId, date]);
 
-  const slots = buildSlots(date, availability, taken);
+  const slots = buildSlots(date, availability, taken, blackouts);
   const ready = !!providerId && !!slot && consent && !!user;
 
   async function requestConsult() {

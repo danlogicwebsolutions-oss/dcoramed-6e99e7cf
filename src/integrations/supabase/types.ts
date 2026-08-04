@@ -80,6 +80,8 @@ export type Database = {
           provider_id: string
           provider_share_kobo: number
           reason: string | null
+          reminder_1h_sent_at: string | null
+          reminder_24h_sent_at: string | null
           scheduled_at: string | null
           session_fee_kobo: number
           status: string
@@ -96,6 +98,8 @@ export type Database = {
           provider_id: string
           provider_share_kobo: number
           reason?: string | null
+          reminder_1h_sent_at?: string | null
+          reminder_24h_sent_at?: string | null
           scheduled_at?: string | null
           session_fee_kobo: number
           status?: string
@@ -112,6 +116,8 @@ export type Database = {
           provider_id?: string
           provider_share_kobo?: number
           reason?: string | null
+          reminder_1h_sent_at?: string | null
+          reminder_24h_sent_at?: string | null
           scheduled_at?: string | null
           session_fee_kobo?: number
           status?: string
@@ -184,6 +190,50 @@ export type Database = {
           provider_user_id?: string | null
         }
         Relationships: []
+      }
+      consult_attachments: {
+        Row: {
+          booking_id: string
+          content_type: string | null
+          created_at: string
+          file_name: string
+          file_path: string
+          id: string
+          size_bytes: number | null
+          uploader_role: string
+          uploader_user_id: string
+        }
+        Insert: {
+          booking_id: string
+          content_type?: string | null
+          created_at?: string
+          file_name: string
+          file_path: string
+          id?: string
+          size_bytes?: number | null
+          uploader_role?: string
+          uploader_user_id: string
+        }
+        Update: {
+          booking_id?: string
+          content_type?: string | null
+          created_at?: string
+          file_name?: string
+          file_path?: string
+          id?: string
+          size_bytes?: number | null
+          uploader_role?: string
+          uploader_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consult_attachments_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       consult_messages: {
         Row: {
@@ -1052,6 +1102,51 @@ export type Database = {
           },
           {
             foreignKeyName: "provider_availability_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "providers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      provider_blackouts: {
+        Row: {
+          created_at: string
+          ends_at: string
+          id: string
+          provider_id: string
+          reason: string | null
+          starts_at: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          ends_at: string
+          id?: string
+          provider_id: string
+          reason?: string | null
+          starts_at: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          ends_at?: string
+          id?: string
+          provider_id?: string
+          reason?: string | null
+          starts_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provider_blackouts_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "provider_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "provider_blackouts_provider_id_fkey"
             columns: ["provider_id"]
             isOneToOne: false
             referencedRelation: "providers"

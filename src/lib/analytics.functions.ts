@@ -21,3 +21,25 @@ export const getPlatformAnalytics = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     return computePlatformAnalytics(supabaseAdmin as any);
   });
+
+/** Date-ranged admin report (bookings by status, doctor performance, settlements). */
+export const getAdminReport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { from: string; to: string }) => {
+    const ok = (s: unknown) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+    if (!ok(data?.from) || !ok(data?.to)) throw new Error("Invalid date range");
+    return { from: data.from, to: data.to };
+  })
+  .handler(async ({ data, context }) => {
+    const { data: adminRow } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "platform_admin")
+      .maybeSingle();
+    if (!adminRow) throw new Error("Forbidden");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { computeAdminReport } = await import("./analytics.server");
+    return computeAdminReport(supabaseAdmin as any, data);
+  });
