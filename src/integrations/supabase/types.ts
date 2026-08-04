@@ -1438,6 +1438,13 @@ export type Database = {
         }
         Returns: number
       }
+      provider_busy_windows: {
+        Args: { _provider_id: string }
+        Returns: {
+          ends_at: string
+          starts_at: string
+        }[]
+      }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
