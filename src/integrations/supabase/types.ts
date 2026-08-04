@@ -1901,6 +1901,14 @@ export type Database = {
         }
         Returns: number
       }
+      provider_owns_consult_booking: {
+        Args: {
+          _booking_id: string
+          _patient_user_id: string
+          _provider_user_id: string
+        }
+        Returns: boolean
+      }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
