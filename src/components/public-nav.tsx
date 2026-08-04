@@ -17,11 +17,11 @@ export function PublicNav() {
   const [open, setOpen] = useState(false);
   return (
     <header className="sticky top-0 z-40 bg-brand-cream/90 backdrop-blur-xl text-brand-cream-foreground border-b border-brand-cream-foreground/10">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 h-20 flex items-center justify-between gap-4">
-        <Link to="/" className="flex items-center gap-3 shrink-0">
-          <img src={logo} alt="D-Coramed" className="h-11 w-11 object-contain" />
-          <div className="leading-tight">
-            <div className="font-extrabold tracking-tight text-lg">D-CORAMED</div>
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 h-20 flex items-center justify-between gap-3">
+        <Link to="/" className="flex min-w-0 items-center gap-3">
+          <img src={logo} alt="D-Coramed" className="h-10 w-10 shrink-0 object-contain sm:h-11 sm:w-11" />
+          <div className="min-w-0 leading-tight">
+            <div className="truncate font-extrabold tracking-tight text-base sm:text-lg">D-CORAMED</div>
             <div className="text-[9px] uppercase tracking-[0.18em] opacity-70">Your Health… We Care</div>
           </div>
         </Link>
@@ -40,7 +40,7 @@ export function PublicNav() {
           ))}
         </nav>
 
-        <div className="hidden md:flex items-center gap-2">
+        <div className="hidden lg:flex shrink-0 items-center gap-2">
           <Button asChild variant="ghost" className="rounded-full px-5">
             <Link to="/auth">Login</Link>
           </Button>
@@ -54,20 +54,20 @@ export function PublicNav() {
           onClick={() => setOpen((v) => !v)}
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
-          className="md:hidden h-10 w-10 grid place-items-center rounded-full hover:bg-brand-cream-foreground/[0.07]"
+          className="lg:hidden h-10 w-10 shrink-0 grid place-items-center rounded-full hover:bg-brand-cream-foreground/[0.07]"
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
       {open && (
-        <div className="md:hidden border-t border-brand-cream-foreground/10 px-4 pb-4 pt-2 space-y-1">
+        <div className="lg:hidden border-t border-brand-cream-foreground/10 px-4 pb-4 pt-2 space-y-1">
           {PUBLIC_NAV.map((n) => (
             <Link key={n.label} to={n.to} onClick={() => setOpen(false)} className="block px-4 py-2.5 rounded-xl text-sm hover:bg-brand-cream-foreground/[0.07]">
               {n.label}
             </Link>
           ))}
-          <div className="flex gap-2 pt-2">
+          <div className="flex flex-col gap-2 pt-2 sm:flex-row">
             <Button asChild variant="outline" className="flex-1 rounded-full"><Link to="/auth">Login</Link></Button>
             <Button asChild className="flex-1 rounded-full bg-brand-navy-deep text-brand-navy-foreground"><Link to="/auth">D-Coramed Portal</Link></Button>
           </div>
@@ -98,9 +98,9 @@ export function PublicHero({
         <div className="relative overflow-hidden rounded-[2rem] bg-brand-navy text-brand-navy-foreground">
           <img src={image} alt={imageAlt} loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-25" />
           <div className="absolute inset-0 bg-gradient-to-r from-brand-navy via-brand-navy/90 to-brand-navy/50" />
-          <div className="relative px-6 sm:px-10 lg:px-14 py-16 lg:py-24 max-w-3xl">
+          <div className="relative px-5 sm:px-10 lg:px-14 py-12 sm:py-16 lg:py-24 max-w-3xl">
             <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-brand-gold">{eyebrow}</p>
-            <h1 className="mt-4 text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.05]">{title}</h1>
+            <h1 className="mt-4 text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.08]">{title}</h1>
             <p className="mt-5 text-base sm:text-lg leading-relaxed text-brand-navy-foreground/85">{subtitle}</p>
             {showCtas && (
               <div className="mt-8 flex flex-wrap gap-3">

@@ -34,8 +34,8 @@ function Payments() {
       {rows.length === 0 ? (
         <div className="glass-panel rounded-2xl p-8 text-center text-sm text-muted-foreground">No payments yet.</div>
       ) : (
-        <div className="glass-panel rounded-2xl overflow-hidden">
-          <table className="w-full text-sm">
+        <div className="glass-panel rounded-2xl overflow-hidden overflow-x-auto">
+          <table className="w-full min-w-[34rem] text-sm">
             <thead className="bg-white/5 text-xs uppercase text-muted-foreground">
               <tr><th className="text-left p-3">Reference</th><th className="text-left p-3">Amount</th><th className="text-left p-3">Status</th><th className="text-left p-3">When</th></tr>
             </thead>

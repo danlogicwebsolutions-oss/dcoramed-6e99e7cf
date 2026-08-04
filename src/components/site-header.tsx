@@ -11,31 +11,31 @@ export function SiteHeader() {
   const { session, signOut, loading } = useAuth();
   return (
     <header className="sticky top-[52px] z-40 w-full border-b border-border bg-background/85 backdrop-blur">
-      <div className="mx-auto max-w-7xl px-4 h-16 flex items-center justify-between">
-        <Link to="/" className="flex items-center gap-2.5">
-          <img src={logo} alt="D-Coramed" className="h-9 w-9 object-contain" />
-          <div className="leading-tight">
-            <div className="font-bold text-primary tracking-tight text-lg">D-CORAMED</div>
+      <div className="mx-auto max-w-7xl px-4 h-16 flex items-center justify-between gap-3">
+        <Link to="/" className="flex min-w-0 items-center gap-2.5">
+          <img src={logo} alt="D-Coramed" className="h-9 w-9 shrink-0 object-contain" />
+          <div className="min-w-0 leading-tight">
+            <div className="truncate font-bold text-primary tracking-tight text-base sm:text-lg">D-CORAMED</div>
             <div className="text-[10px] uppercase tracking-widest text-accent font-semibold -mt-0.5">Telemedicine</div>
           </div>
         </Link>
-        <nav className="hidden md:flex items-center gap-2">
+        <nav className="flex shrink-0 items-center gap-1 sm:gap-2">
           <AccessibilityToggle />
           {loading ? null : session ? (
             <>
-              <Button asChild size="sm" variant="outline">
-                <Link to="/dashboard"><LayoutDashboard className="h-4 w-4" /> Dashboard</Link>
+              <Button asChild size="sm" variant="outline" className="px-2 sm:px-3">
+                <Link to="/dashboard"><LayoutDashboard className="h-4 w-4" /> <span className="hidden sm:inline">Dashboard</span></Link>
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => signOut()}>
-                <LogOut className="h-4 w-4" /> Sign out
+              <Button size="sm" variant="ghost" onClick={() => signOut()} className="px-2 sm:px-3">
+                <LogOut className="h-4 w-4" /> <span className="hidden sm:inline">Sign out</span>
               </Button>
             </>
           ) : (
             <>
-              <Button asChild size="sm" variant="ghost">
+              <Button asChild size="sm" variant="ghost" className="px-2 sm:px-3">
                 <Link to="/auth">Sign in</Link>
               </Button>
-              <Button asChild size="sm" className="ml-1">
+              <Button asChild size="sm" className="ml-0.5 px-2 sm:ml-1 sm:px-3">
                 <Link to="/auth">Get started</Link>
               </Button>
             </>
@@ -49,7 +49,7 @@ export function SiteHeader() {
 export function SiteFooter() {
   return (
     <footer className="border-t border-border mt-24">
-      <div className="mx-auto max-w-7xl px-4 py-12 grid md:grid-cols-4 gap-8 text-sm">
+      <div className="mx-auto max-w-7xl px-4 py-12 grid gap-8 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <div className="flex items-center gap-2 mb-3">
             <img src={logo} alt="D-Coramed" className="h-8 w-8" />
@@ -80,11 +80,11 @@ export function SiteFooter() {
         </div>
         <div>
           <h4 className="font-semibold text-primary mb-3">Contact</h4>
-          <ul className="space-y-1 text-muted-foreground text-xs">
+          <ul className="space-y-1 text-muted-foreground text-xs break-words">
             <li>Dan Logic Web Solutions</li>
             <li>09077329120 / 08114567946</li>
             <li>
-              <a href="mailto:danlogicwebsolutions@dcoramed.com" className="hover:text-primary underline-offset-2 hover:underline">
+              <a href="mailto:danlogicwebsolutions@dcoramed.com" className="break-all hover:text-primary underline-offset-2 hover:underline">
                 danlogicwebsolutions@dcoramed.com
               </a>
             </li>
@@ -104,16 +104,16 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="border-t border-border">
-        <div className="mx-auto max-w-7xl px-4 py-6 flex flex-col md:flex-row items-center justify-center gap-6 md:gap-12">
+        <div className="mx-auto max-w-7xl px-4 py-6 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-6 md:gap-12">
           <div className="flex items-center gap-3">
-            <img src={cacLogo.url} alt="Corporate Affairs Commission — Registered Nigerian Business" className="h-14 w-14 object-contain rounded-full bg-white p-0.5" />
+            <img src={cacLogo.url} alt="Corporate Affairs Commission — Registered Nigerian Business" className="h-14 w-14 shrink-0 object-contain rounded-full bg-white p-0.5" />
             <div className="text-xs">
               <div className="font-semibold text-primary">CAC Registered</div>
               <div className="text-muted-foreground">BNR: 9473019</div>
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <img src={ndpcLogo.url} alt="Nigeria Data Protection Commission — NDPA Compliant" className="h-14 object-contain bg-white p-1 rounded" />
+            <img src={ndpcLogo.url} alt="Nigeria Data Protection Commission — NDPA Compliant" className="h-14 shrink-0 object-contain bg-white p-1 rounded" />
             <div className="text-xs">
               <div className="font-semibold text-primary">NDPC Licensed</div>
               <div className="text-muted-foreground">NDPC/DCP/12884</div>

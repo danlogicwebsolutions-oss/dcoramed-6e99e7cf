@@ -94,7 +94,8 @@ function HMOClaims() {
         {rows.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">No claims yet.</p>
         ) : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[36rem] text-sm">
             <thead className="bg-secondary text-xs uppercase text-muted-foreground">
               <tr><th className="text-left p-3">HMO</th><th className="text-left p-3">Member #</th><th className="text-left p-3">Amount</th><th className="text-left p-3">Status</th><th className="p-3"></th></tr>
             </thead>
@@ -117,6 +118,7 @@ function HMOClaims() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </div>

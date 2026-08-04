@@ -80,7 +80,7 @@ function AuthenticatedLayout() {
     <SidebarProvider>
       <div className="min-h-screen flex w-full bg-background">
         <AppSidebar />
-        <div className="flex-1 flex flex-col">
+        <div className="flex-1 min-w-0 flex flex-col overflow-x-hidden">
           <header className="sticky top-0 z-20 h-14 flex items-center border-b border-border/60 bg-[color-mix(in_oklab,var(--sidebar)_92%,transparent)] backdrop-blur px-3 gap-3 text-sidebar-foreground">
             <SidebarTrigger className="text-sidebar-foreground hover:bg-sidebar-accent" />
             <div className="flex items-center gap-2 min-w-0">
@@ -114,7 +114,7 @@ function AuthenticatedLayout() {
               </div>
             </div>
           </header>
-          <main className="flex-1 premium-backdrop"><Outlet /></main>
+          <main className="flex-1 min-w-0 premium-backdrop"><Outlet /></main>
         </div>
       </div>
     </SidebarProvider>

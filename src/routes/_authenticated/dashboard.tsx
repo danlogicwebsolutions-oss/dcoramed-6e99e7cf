@@ -20,7 +20,7 @@ function Dashboard() {
   const name = profile?.full_name ?? user?.email ?? "there";
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8 space-y-6">
+    <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-primary">Welcome, {name}</h1>

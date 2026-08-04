@@ -54,7 +54,8 @@ function Inventory() {
             {items.length === 0 ? "No items yet — add your first medication above." : "No matches."}
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[34rem] text-sm">
             <thead className="text-[11px] uppercase tracking-widest text-muted-foreground bg-secondary/40">
               <tr><th className="text-left px-4 py-2">Item</th><th className="text-left px-4 py-2">SKU</th><th className="text-right px-4 py-2">Stock</th><th className="text-right px-4 py-2">Reorder at</th></tr>
             </thead>
@@ -69,6 +70,7 @@ function Inventory() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </PageShell>
