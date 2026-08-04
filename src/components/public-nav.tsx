@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Menu, X } from "lucide-react";
+import { Menu, X, BadgeCheck, ShieldCheck, Lock, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import logo from "@/assets/dcoramed-logo.png";
 
@@ -82,12 +82,14 @@ export function PublicHero({
   subtitle,
   image,
   imageAlt,
+  showCtas = true,
 }: {
   eyebrow: string;
   title: string;
   subtitle: string;
   image: string;
   imageAlt: string;
+  showCtas?: boolean;
 }) {
   return (
     <section className="bg-brand-cream pt-8 pb-14 sm:pb-20">
@@ -99,8 +101,47 @@ export function PublicHero({
             <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-brand-gold">{eyebrow}</p>
             <h1 className="mt-4 text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.05]">{title}</h1>
             <p className="mt-5 text-base sm:text-lg leading-relaxed text-brand-navy-foreground/85">{subtitle}</p>
+            {showCtas && (
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Button asChild size="lg" className="rounded-full px-8 bg-brand-navy-foreground text-brand-navy-deep hover:bg-brand-navy-foreground/90 font-semibold">
+                  <Link to="/auth">D-Coramed Portal <ArrowRight className="h-4 w-4" /></Link>
+                </Button>
+                <Button asChild size="lg" variant="ghost" className="rounded-full px-8 text-brand-navy-foreground hover:bg-brand-navy-foreground/10 font-semibold">
+                  <Link to="/auth">Login</Link>
+                </Button>
+              </div>
+            )}
           </div>
         </div>
+      </div>
+    </section>
+  );
+}
+
+/** Legal/compliance trust indicators shared by every public page. */
+export const TRUST_BADGES = [
+  { icon: BadgeCheck, label: "MDCN-verified doctors", detail: "Every practitioner's licence is reviewed before approval" },
+  { icon: ShieldCheck, label: "NDPA-compliant", detail: "Registered with the NDPC · NDPC/DCP/12884" },
+  { icon: Lock, label: "Encrypted end to end", detail: "Consultations and records encrypted in transit and at rest" },
+] as const;
+
+export function TrustBadges({ tone = "light" }: { tone?: "light" | "dark" }) {
+  const dark = tone === "dark";
+  return (
+    <section className={dark ? "bg-brand-navy text-brand-navy-foreground" : "bg-background border-y border-border"}>
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-10 grid gap-4 sm:grid-cols-3">
+        {TRUST_BADGES.map((b) => (
+          <div
+            key={b.label}
+            className={`flex min-w-0 items-start gap-3 rounded-2xl p-4 ${dark ? "bg-white/[0.06] border border-white/10" : "bg-card border border-border shadow-soft"}`}
+          >
+            <b.icon className={`h-5 w-5 shrink-0 mt-0.5 ${dark ? "text-brand-gold" : "text-accent"}`} />
+            <div className="min-w-0">
+              <div className={`text-sm font-bold ${dark ? "" : "text-primary"}`}>{b.label}</div>
+              <p className={`mt-1 text-xs leading-relaxed ${dark ? "text-brand-navy-foreground/75" : "text-muted-foreground"}`}>{b.detail}</p>
+            </div>
+          </div>
+        ))}
       </div>
     </section>
   );
