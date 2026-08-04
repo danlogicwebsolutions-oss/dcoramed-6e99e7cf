@@ -15,6 +15,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { PaymentAuditLog } from "@/components/payment-audit-log";
 import { AdminAnalytics } from "@/components/admin-analytics";
 import { AdminReport } from "@/components/admin-report";
+import { PaymentAlertBanner } from "@/components/payment-alert-banner";
 import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -104,6 +105,7 @@ function Admin() {
     <div className="min-h-screen premium-backdrop">
       <SiteHeader />
       <main className="mx-auto max-w-6xl px-4 py-10 space-y-8">
+        <PaymentAlertBanner />
         <div className="glass-panel rounded-2xl p-6 flex items-center gap-4">
           <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-primary to-accent text-primary-foreground grid place-items-center shadow-clinical">
             <ShieldCheck className="h-7 w-7" />

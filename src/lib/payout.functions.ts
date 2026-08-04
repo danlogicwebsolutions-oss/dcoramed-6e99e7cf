@@ -78,3 +78,28 @@ export const saveProviderPayoutDetails = createServerFn({ method: "POST" })
       providerSharePercent: percentageCharge,
     };
   });
+/**
+ * Provider-side payout health check: confirms the stored subaccount still
+ * resolves on the live Paystack account. An orphaned code is cleared so the
+ * provider is forced back through payout setup rather than failing checkout.
+ */
+export const verifyMyPayoutAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { subaccountExists } = await import("@/lib/go-live.server");
+    const { data: provider } = await supabaseAdmin
+      .from("providers").select("id, paystack_subaccount_code, verification_status")
+      .eq("user_id", context.userId).maybeSingle();
+    if (!provider) throw new Error("No provider profile is linked to your account yet.");
+    if (!provider.paystack_subaccount_code) {
+      return { live: false, cleared: false, message: "No payout account yet — add your bank details to accept payments." };
+    }
+    const live = await subaccountExists(provider.paystack_subaccount_code);
+    if (live === false) {
+      await supabaseAdmin.from("providers").update({ paystack_subaccount_code: null }).eq("id", provider.id);
+      return { live: false, cleared: true, message: "Your payout account is no longer valid. Please re-enter your bank details." };
+    }
+    if (live === null) return { live: null, cleared: false, message: "Could not reach Paystack right now. Try again shortly." };
+    return { live: true, cleared: false, message: "Payout account verified — you can receive split payments." };
+  });

@@ -1,3 +1,4 @@
+import { PaymentAlertBanner } from "@/components/payment-alert-banner";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
@@ -21,6 +22,7 @@ function Dashboard() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      {primaryRole === "platform_admin" && <PaymentAlertBanner />}
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-primary">Welcome, {name}</h1>

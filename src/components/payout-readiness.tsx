@@ -3,6 +3,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, AlertCircle, Landmark, ShieldCheck, Wallet } from "lucide-react";
 import { PayoutForm } from "@/components/payout-form";
+import { Button } from "@/components/ui/button";
+import { useServerFn } from "@tanstack/react-start";
+import { verifyMyPayoutAccount } from "@/lib/payout.functions";
+import { toast } from "sonner";
 
 type Provider = {
   verification_status: string | null;
@@ -16,6 +20,8 @@ export function PayoutReadiness({ userId }: { userId: string }) {
   const [p, setP] = useState<Provider | null>(null);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
+  const [checking, setChecking] = useState(false);
+  const verifyPayout = useServerFn(verifyMyPayoutAccount);
 
   useEffect(() => {
     let cancelled = false;
@@ -72,6 +78,23 @@ export function PayoutReadiness({ userId }: { userId: string }) {
         <p className="mt-3 text-xs text-muted-foreground">
           Bank details saved. Re-submit them if settlement has not activated within 24 hours.
         </p>
+      )}
+      {subaccountReady && (
+        <Button
+          className="mt-3" size="sm" variant="outline" disabled={checking}
+          onClick={async () => {
+            setChecking(true);
+            try {
+              const r = await verifyPayout({});
+              (r.live ? toast.success : toast.error)(r.message);
+              if (r.cleared) setReloadKey((k) => k + 1);
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : "Verification failed");
+            } finally { setChecking(false); }
+          }}
+        >
+          {checking ? "Checking with Paystack…" : "Verify payout account"}
+        </Button>
       )}
     </section>
   );

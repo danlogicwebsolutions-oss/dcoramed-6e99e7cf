@@ -45,6 +45,25 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
         "This provider has not completed payout setup yet, so payment cannot be split to them. Please choose another provider or try again later.",
       );
     }
+    // A stored code that no longer resolves on the live Paystack account would
+    // silently send 100% of the money to the platform. Block checkout instead.
+    const { subaccountExists } = await import("@/lib/go-live.server");
+    if ((await subaccountExists(subaccountCode)) === false) {
+      await supabaseAdmin.from("providers").update({ paystack_subaccount_code: null }).eq("id", bk.provider_id);
+      const { logAdminAlert } = await import("@/lib/admin-alerts.server");
+      await logAdminAlert({
+        kind: "payment_failure",
+        severity: "critical",
+        title: "Checkout blocked: provider payout account is invalid",
+        message: `Subaccount ${subaccountCode} does not exist on the live Paystack account.`,
+        bookingId: bk.id,
+        fingerprint: `invalid-subaccount-${subaccountCode}`,
+        context: { provider_id: bk.provider_id, subaccount: subaccountCode },
+      });
+      throw new Error(
+        "This provider's payout account is no longer valid, so we can't take payment yet. Please choose another provider.",
+      );
+    }
 
     const { data: settings } = await supabaseAdmin
       .from("system_settings").select("platform_commission_percent").limit(1).maybeSingle();
@@ -137,6 +156,19 @@ export const verifyPaystackTransaction = createServerFn({ method: "POST" })
     const expectedKobo = amounts?.session_fee_kobo ?? null;
     const amountOk = expectedKobo == null || json.data.amount >= expectedKobo;
     const paid = json.data.status === "success" && amountOk;
+
+    if (json.data.status === "success" && !amountOk) {
+      const { logAdminAlert } = await import("@/lib/admin-alerts.server");
+      await logAdminAlert({
+        kind: "payment_failure",
+        severity: "critical",
+        title: "Captured amount does not match the booking fee",
+        message: `Paystack captured ${json.data.amount} kobo but the booking fee is ${expectedKobo} kobo.`,
+        bookingId: bk.id,
+        fingerprint: `amount-mismatch-${data.reference}`,
+        context: { reference: data.reference, captured_kobo: json.data.amount, expected_kobo: expectedKobo },
+      });
+    }
 
     if (paid) {
       await supabaseAdmin.from("payments").update({

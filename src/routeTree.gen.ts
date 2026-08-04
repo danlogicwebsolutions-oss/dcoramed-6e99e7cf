@@ -39,6 +39,7 @@ import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedLabOrdersRouteImport } from './routes/_authenticated/lab-orders'
 import { Route as AuthenticatedInventoryRouteImport } from './routes/_authenticated/inventory'
 import { Route as AuthenticatedHmoClaimsRouteImport } from './routes/_authenticated/hmo-claims'
+import { Route as AuthenticatedGoLiveRouteImport } from './routes/_authenticated/go-live'
 import { Route as AuthenticatedEmailPreferencesRouteImport } from './routes/_authenticated/email-preferences'
 import { Route as AuthenticatedEarningsRouteImport } from './routes/_authenticated/earnings'
 import { Route as AuthenticatedDownloadRecordsRouteImport } from './routes/_authenticated/download-records'
@@ -220,6 +221,11 @@ const AuthenticatedInventoryRoute = AuthenticatedInventoryRouteImport.update({
 const AuthenticatedHmoClaimsRoute = AuthenticatedHmoClaimsRouteImport.update({
   id: '/hmo-claims',
   path: '/hmo-claims',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedGoLiveRoute = AuthenticatedGoLiveRouteImport.update({
+  id: '/go-live',
+  path: '/go-live',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedEmailPreferencesRoute =
@@ -413,6 +419,7 @@ export interface FileRoutesByFullPath {
   '/download-records': typeof AuthenticatedDownloadRecordsRoute
   '/earnings': typeof AuthenticatedEarningsRoute
   '/email-preferences': typeof AuthenticatedEmailPreferencesRoute
+  '/go-live': typeof AuthenticatedGoLiveRoute
   '/hmo-claims': typeof AuthenticatedHmoClaimsRoute
   '/inventory': typeof AuthenticatedInventoryRoute
   '/lab-orders': typeof AuthenticatedLabOrdersRoute
@@ -472,6 +479,7 @@ export interface FileRoutesByTo {
   '/download-records': typeof AuthenticatedDownloadRecordsRoute
   '/earnings': typeof AuthenticatedEarningsRoute
   '/email-preferences': typeof AuthenticatedEmailPreferencesRoute
+  '/go-live': typeof AuthenticatedGoLiveRoute
   '/hmo-claims': typeof AuthenticatedHmoClaimsRoute
   '/inventory': typeof AuthenticatedInventoryRoute
   '/lab-orders': typeof AuthenticatedLabOrdersRoute
@@ -533,6 +541,7 @@ export interface FileRoutesById {
   '/_authenticated/download-records': typeof AuthenticatedDownloadRecordsRoute
   '/_authenticated/earnings': typeof AuthenticatedEarningsRoute
   '/_authenticated/email-preferences': typeof AuthenticatedEmailPreferencesRoute
+  '/_authenticated/go-live': typeof AuthenticatedGoLiveRoute
   '/_authenticated/hmo-claims': typeof AuthenticatedHmoClaimsRoute
   '/_authenticated/inventory': typeof AuthenticatedInventoryRoute
   '/_authenticated/lab-orders': typeof AuthenticatedLabOrdersRoute
@@ -594,6 +603,7 @@ export interface FileRouteTypes {
     | '/download-records'
     | '/earnings'
     | '/email-preferences'
+    | '/go-live'
     | '/hmo-claims'
     | '/inventory'
     | '/lab-orders'
@@ -653,6 +663,7 @@ export interface FileRouteTypes {
     | '/download-records'
     | '/earnings'
     | '/email-preferences'
+    | '/go-live'
     | '/hmo-claims'
     | '/inventory'
     | '/lab-orders'
@@ -713,6 +724,7 @@ export interface FileRouteTypes {
     | '/_authenticated/download-records'
     | '/_authenticated/earnings'
     | '/_authenticated/email-preferences'
+    | '/_authenticated/go-live'
     | '/_authenticated/hmo-claims'
     | '/_authenticated/inventory'
     | '/_authenticated/lab-orders'
@@ -986,6 +998,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHmoClaimsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/go-live': {
+      id: '/_authenticated/go-live'
+      path: '/go-live'
+      fullPath: '/go-live'
+      preLoaderRoute: typeof AuthenticatedGoLiveRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/email-preferences': {
       id: '/_authenticated/email-preferences'
       path: '/email-preferences'
@@ -1218,6 +1237,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDownloadRecordsRoute: typeof AuthenticatedDownloadRecordsRoute
   AuthenticatedEarningsRoute: typeof AuthenticatedEarningsRoute
   AuthenticatedEmailPreferencesRoute: typeof AuthenticatedEmailPreferencesRoute
+  AuthenticatedGoLiveRoute: typeof AuthenticatedGoLiveRoute
   AuthenticatedHmoClaimsRoute: typeof AuthenticatedHmoClaimsRoute
   AuthenticatedInventoryRoute: typeof AuthenticatedInventoryRoute
   AuthenticatedLabOrdersRoute: typeof AuthenticatedLabOrdersRoute
@@ -1247,6 +1267,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDownloadRecordsRoute: AuthenticatedDownloadRecordsRoute,
   AuthenticatedEarningsRoute: AuthenticatedEarningsRoute,
   AuthenticatedEmailPreferencesRoute: AuthenticatedEmailPreferencesRoute,
+  AuthenticatedGoLiveRoute: AuthenticatedGoLiveRoute,
   AuthenticatedHmoClaimsRoute: AuthenticatedHmoClaimsRoute,
   AuthenticatedInventoryRoute: AuthenticatedInventoryRoute,
   AuthenticatedLabOrdersRoute: AuthenticatedLabOrdersRoute,

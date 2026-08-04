@@ -8,6 +8,7 @@ export type AdminAlertKind =
   | "csp_violation"
   | "consent_change"
   | "payment_failure"
+  | "paystack_webhook"
   | "security";
 
 /** Platform owner inbox for operational alerts. */
@@ -61,7 +62,12 @@ export async function logAdminAlert(input: AdminAlertInput): Promise<void> {
 
   // Operational email to the platform owner for the alert kinds that need a
   // human in the loop. Deliberately after the log write, and never fatal.
-  if (input.kind === "triage_failure" || input.kind === "triage_gate_block") {
+  if (
+    input.kind === "triage_failure" ||
+    input.kind === "triage_gate_block" ||
+    input.kind === "payment_failure" ||
+    input.kind === "paystack_webhook"
+  ) {
     try {
       const { sendServerEmail } = await import("@/lib/email/enqueue.server");
       const contextLines = Object.entries(input.context ?? {})
