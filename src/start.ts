@@ -30,7 +30,11 @@ const errorMiddleware = createMiddleware().server(async ({ request, next }) => {
 
 // Applies CSP, HSTS, X-Frame-Options and Referrer-Policy to every HTML
 // response. Non-HTML responses (API, assets, downloads) pass through untouched.
-const securityHeadersMiddleware = createMiddleware().server(async ({ next }) => {
+const securityHeadersMiddleware = createMiddleware().server(async ({ request, next }) => {
+  const url = new URL(request.url);
+  if (url.pathname.startsWith("/lovable/") || url.pathname === "/email/unsubscribe") {
+    return next();
+  }
   const result: any = await next();
   if (result instanceof Response) return applySecurityHeaders(result);
   if (result?.response instanceof Response) applySecurityHeaders(result.response);
