@@ -90,7 +90,6 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
     });
     // Payment fields are write-protected from end users at the database level;
     // only the trusted server path may stamp the reference and pending state.
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin
       .from("bookings")
       .update({ paystack_reference: reference, payment_status: "pending" })
