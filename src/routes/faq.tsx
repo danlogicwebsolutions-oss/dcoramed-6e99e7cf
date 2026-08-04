@@ -1,0 +1,96 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
+import { PublicNav, PublicHero } from "@/components/public-nav";
+import { SiteFooter } from "@/components/site-header";
+import { Button } from "@/components/ui/button";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import team from "@/assets/public-team.jpg";
+
+const TITLE = "FAQ — Online Doctor Consultations in Nigeria | D-Coramed";
+const DESC = "Answers about booking consultations, e-prescriptions, payments, data privacy under NDPA, and joining D-Coramed as a doctor, pharmacy or hospital.";
+
+const FAQS = [
+  { q: "What is D-Coramed?", a: "D-Coramed is a Nigerian telemedicine platform that connects patients with MDCN-verified doctors for secure online consultations, e-prescriptions, lab orders and medicine delivery." },
+  { q: "How do I book a consultation?", a: "Create a patient account in the D-Coramed Portal, choose a verified doctor, pick an available time slot and pay securely. Your consultation room opens at the scheduled time." },
+  { q: "Are the doctors verified?", a: "Yes. Every practitioner submits their MDCN registration and supporting credentials, which our admin team reviews before the account is approved to see patients." },
+  { q: "Is my health data safe?", a: "Your data is encrypted in transit and at rest and handled under the Nigeria Data Protection Act 2023. D-Coramed is registered with the NDPC (NDPC/DCP/12884)." },
+  { q: "How do payments work?", a: "Payments are processed securely through Paystack. Consultation fees are set by each provider and settled automatically after a successful payment." },
+  { q: "Can I get a prescription online?", a: "Yes. Your doctor can issue a digital prescription during the consultation, which can be routed to a partner pharmacy for fulfilment and home delivery. Controlled substances are not prescribed online." },
+  { q: "Can I download my medical records?", a: "Yes. Patients can view and download their consultation summaries, prescriptions and lab results as PDFs from their portal at any time." },
+  { q: "How do doctors join the platform?", a: "Doctors create a portal account first, then complete onboarding from the sidebar — uploading licence documents and bank details for payouts — and request verification." },
+  { q: "Can pharmacies and hospitals partner with D-Coramed?", a: "Yes. Pharmacies, laboratories and hospitals can register through their own portal, complete verification and start receiving digital orders and referrals." },
+  { q: "Is D-Coramed suitable for emergencies?", a: "No. D-Coramed is not an emergency service. If you are experiencing a medical emergency, please go to the nearest hospital immediately." },
+];
+
+export const Route = createFileRoute("/faq")({
+  head: () => ({
+    meta: [
+      { title: TITLE },
+      { name: "description", content: DESC },
+      { property: "og:title", content: TITLE },
+      { property: "og:description", content: DESC },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: TITLE },
+      { name: "twitter:description", content: DESC },
+    ],
+    links: [{ rel: "canonical", href: "https://dcoramed.com/faq" }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: FAQS.map((f) => ({
+            "@type": "Question",
+            name: f.q,
+            acceptedAnswer: { "@type": "Answer", text: f.a },
+          })),
+        }),
+      },
+    ],
+  }),
+  component: Faq,
+});
+
+function Faq() {
+  return (
+    <div className="min-h-screen bg-brand-cream flex flex-col">
+      <PublicNav />
+      <PublicHero
+        eyebrow="Frequently asked questions"
+        title="Everything you need to know"
+        subtitle="Common questions about consultations, prescriptions, payments, privacy and partnering with D-Coramed."
+        image={team}
+        imageAlt="Nigerian healthcare professionals in a hospital corridor"
+      />
+
+      <section className="bg-background">
+        <div className="mx-auto max-w-3xl px-4 sm:px-6 py-20">
+          <Accordion type="single" collapsible className="space-y-3">
+            {FAQS.map((f, i) => (
+              <AccordionItem key={f.q} value={`i${i}`} className="rounded-2xl border border-border bg-card px-5">
+                <AccordionTrigger className="text-left text-base font-semibold text-primary hover:no-underline">
+                  {f.q}
+                </AccordionTrigger>
+                <AccordionContent className="text-sm text-muted-foreground leading-relaxed">{f.a}</AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+
+          <div className="mt-14 rounded-3xl bg-brand-navy text-brand-navy-foreground p-8 text-center">
+            <h2 className="text-2xl font-extrabold">Still have a question?</h2>
+            <p className="mt-2 text-brand-navy-foreground/80 text-sm">
+              Reach our team at danlogicwebsolutions@dcoramed.com or open your portal to get started.
+            </p>
+            <Button asChild size="lg" className="mt-6 rounded-full px-8 bg-brand-navy-foreground text-brand-navy-deep hover:bg-brand-navy-foreground/90 font-semibold">
+              <Link to="/auth">D-Coramed Portal <ArrowRight className="h-5 w-5" /></Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <SiteFooter />
+    </div>
+  );
+}

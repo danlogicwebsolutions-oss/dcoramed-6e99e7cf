@@ -63,7 +63,10 @@ export function SiteFooter() {
         <div>
           <h4 className="font-semibold text-primary mb-3">Platform</h4>
           <ul className="space-y-2 text-muted-foreground">
-            <li><Link to="/auth">Care Portal</Link></li>
+            <li><Link to="/about">About Us</Link></li>
+            <li><Link to="/services">Services</Link></li>
+            <li><Link to="/faq">FAQ</Link></li>
+            <li><Link to="/auth">D-Coramed Portal</Link></li>
             <li><Link to="/admin">Admin Console</Link></li>
           </ul>
         </div>
