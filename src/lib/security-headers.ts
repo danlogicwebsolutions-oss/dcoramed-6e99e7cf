@@ -3,10 +3,13 @@
  * every HTML response. API and asset responses are left untouched so webhooks
  * and downloads are unaffected.
  */
+const isDev = process.env['NODE_ENV'] !== "production";
+
 const CSP_DIRECTIVES = [
   "default-src 'self'",
   // Vite injects inline hydration scripts; Paystack checkout is loaded inline.
-  "script-src 'self' 'unsafe-inline' https://js.paystack.co https://checkout.paystack.com",
+  // Dev additionally needs 'unsafe-eval' for the Vite/HMR client tooling.
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://js.paystack.co https://checkout.paystack.com`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
