@@ -31,6 +31,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Payments & Receipts", to: "/payments", icon: Receipt },
       { title: "Download Records", to: "/download-records", icon: Download },
       { title: "Record Access History", to: "/access-logs", icon: ShieldCheck },
+      { title: "My Audit Trail", to: "/audit-logs", icon: ScrollText },
     ]},
   ],
   doctor: [
@@ -48,6 +49,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
       { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
+      { title: "My Audit Trail", to: "/audit-logs", icon: ScrollText },
     ]},
   ],
   facility: [
