@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Target, Eye, CheckCircle2, ShieldCheck, Building2 } from "lucide-react";
-import { PublicNav, PublicHero } from "@/components/public-nav";
+import { PublicNav, PublicHero, TrustBadges } from "@/components/public-nav";
 import { SiteFooter } from "@/components/site-header";
 import team from "@/assets/public-team.jpg";
 import portrait from "@/assets/public-doctor-portrait.jpg";
@@ -16,11 +16,12 @@ export const Route = createFileRoute("/about")({
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESC },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://www.dcoramed.com/about" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: TITLE },
       { name: "twitter:description", content: DESC },
     ],
-    links: [{ rel: "canonical", href: "https://dcoramed.com/about" }],
+    links: [{ rel: "canonical", href: "https://www.dcoramed.com/about" }],
   }),
   component: About,
 });
@@ -44,6 +45,8 @@ function About() {
         image={team}
         imageAlt="Nigerian medical team of doctors and nurses in a modern hospital"
       />
+
+      <TrustBadges />
 
       <section className="bg-background">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-20 grid lg:grid-cols-2 gap-6">

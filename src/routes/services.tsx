@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { HeartPulse, Stethoscope, Pill, Building2, ShieldCheck, ArrowRight, Check } from "lucide-react";
-import { PublicNav, PublicHero } from "@/components/public-nav";
+import { PublicNav, PublicHero, TrustBadges } from "@/components/public-nav";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import telemed from "@/assets/public-telemedicine.jpg";
@@ -17,17 +18,21 @@ export const Route = createFileRoute("/services")({
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESC },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://www.dcoramed.com/services" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: TITLE },
       { name: "twitter:description", content: DESC },
     ],
-    links: [{ rel: "canonical", href: "https://dcoramed.com/services" }],
+    links: [{ rel: "canonical", href: "https://www.dcoramed.com/services" }],
   }),
   component: Services,
 });
 
 const GROUPS = [
   {
+    key: "patients",
+    tab: "Patients",
+    blurb: "See a verified doctor from anywhere in Nigeria, and keep every prescription, record and result in one encrypted place.",
     icon: HeartPulse,
     title: "For Patients",
     items: [
@@ -39,6 +44,9 @@ const GROUPS = [
     ],
   },
   {
+    key: "doctors",
+    tab: "Doctors",
+    blurb: "Run a digital practice with managed availability, encrypted consultations and automatic Paystack settlements.",
     icon: Stethoscope,
     title: "For Doctors",
     items: [
@@ -50,6 +58,9 @@ const GROUPS = [
     ],
   },
   {
+    key: "pharmacies",
+    tab: "Pharmacies",
+    blurb: "Receive prescriptions the moment they are issued, fulfil them and track delivery through to the patient.",
     icon: Pill,
     title: "For Pharmacies",
     items: [
@@ -60,6 +71,9 @@ const GROUPS = [
     ],
   },
   {
+    key: "hospitals",
+    tab: "Hospitals & Nurses",
+    blurb: "Extend your facility beyond its walls with remote patient support and coordinated referrals.",
     icon: Building2,
     title: "For Hospitals & Nurses",
     items: [
@@ -69,6 +83,9 @@ const GROUPS = [
     ],
   },
   {
+    key: "hmos",
+    tab: "HMOs",
+    blurb: "Add telemedicine to your health plans, cut operational cost and give enrollees faster access to care.",
     icon: ShieldCheck,
     title: "For HMOs",
     items: [
@@ -91,24 +108,57 @@ function Services() {
         imageAlt="Nigerian doctor conducting a telemedicine video consultation"
       />
 
+      <TrustBadges />
+
       <section className="bg-background">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 py-20 grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {GROUPS.map((g) => (
-            <article key={g.title} className="rounded-3xl bg-card border border-border p-8 shadow-soft hover:shadow-clinical transition-all hover:-translate-y-1">
-              <div className="h-12 w-12 rounded-2xl bg-brand-navy text-brand-navy-foreground grid place-items-center mb-5">
-                <g.icon className="h-6 w-6" />
-              </div>
-              <h2 className="text-xl font-bold text-primary">{g.title}</h2>
-              <ul className="mt-4 space-y-3">
-                {g.items.map((i) => (
-                  <li key={i} className="flex gap-2.5 items-start text-sm text-muted-foreground leading-relaxed">
-                    <Check className="h-4 w-4 text-accent shrink-0 mt-0.5" />
-                    <span>{i}</span>
-                  </li>
-                ))}
-              </ul>
-            </article>
-          ))}
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 py-16 sm:py-20">
+          <div className="max-w-2xl">
+            <p className="text-[11px] uppercase tracking-[0.22em] text-accent font-bold">What we offer</p>
+            <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold text-primary tracking-tight">
+              Choose the part of care you belong to
+            </h2>
+          </div>
+
+          <Tabs defaultValue={GROUPS[0]!.key} className="mt-10">
+            <TabsList className="flex h-auto w-full flex-wrap justify-start gap-2 rounded-2xl bg-card p-2 border border-border">
+              {GROUPS.map((g) => (
+                <TabsTrigger
+                  key={g.key}
+                  value={g.key}
+                  className="rounded-xl px-4 py-2.5 text-sm font-semibold data-[state=active]:bg-brand-navy data-[state=active]:text-brand-navy-foreground"
+                >
+                  {g.tab}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+
+            {GROUPS.map((g) => (
+              <TabsContent key={g.key} value={g.key} className="mt-8">
+                <article className="rounded-3xl bg-card border border-border p-7 sm:p-10 shadow-soft">
+                  <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+                    <div className="min-w-0">
+                      <div className="h-12 w-12 rounded-2xl bg-brand-navy text-brand-navy-foreground grid place-items-center mb-5">
+                        <g.icon className="h-6 w-6" />
+                      </div>
+                      <h3 className="text-2xl font-extrabold text-primary tracking-tight">{g.title}</h3>
+                      <p className="mt-3 text-muted-foreground leading-relaxed">{g.blurb}</p>
+                      <Button asChild className="mt-7 rounded-full px-7 bg-brand-navy-deep text-brand-navy-foreground hover:bg-brand-navy font-semibold">
+                        <Link to="/auth">D-Coramed Portal <ArrowRight className="h-4 w-4" /></Link>
+                      </Button>
+                    </div>
+                    <ul className="grid gap-3 sm:grid-cols-2 content-start">
+                      {g.items.map((i) => (
+                        <li key={i} className="flex gap-2.5 items-start rounded-2xl border border-border bg-background p-4 text-sm text-muted-foreground leading-relaxed">
+                          <Check className="h-4 w-4 text-accent shrink-0 mt-0.5" />
+                          <span className="min-w-0">{i}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </article>
+              </TabsContent>
+            ))}
+          </Tabs>
         </div>
       </section>
 
