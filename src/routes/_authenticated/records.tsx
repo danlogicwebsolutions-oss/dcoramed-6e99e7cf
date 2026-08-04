@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { FileText, Plus, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { logMedicalAccess } from "@/lib/access-log.functions";
 
 export const Route = createFileRoute("/_authenticated/records")({
   head: () => ({ meta: [{ title: "My Health Records — D-Coramed" }, { name: "robots", content: "noindex" }] }),
@@ -23,6 +25,7 @@ type EHR = { id: string; kind: Kind; title: string; content: any; created_at: st
 
 function RecordsPage() {
   const { user } = useAuth();
+  const logAccess = useServerFn(logMedicalAccess);
   const [patientId, setPatientId] = useState<string | null>(null);
   const [records, setRecords] = useState<EHR[]>([]);
   const [loading, setLoading] = useState(true);
@@ -47,6 +50,7 @@ function RecordsPage() {
     const { data } = await supabase.from("ehr_records").select("*").eq("patient_id", pid).order("created_at", { ascending: false });
     setRecords((data as EHR[]) ?? []);
     setLoading(false);
+    logAccess({ data: { resource: "medical_records", patientId: pid, purpose: "Opened medical record file" } }).catch(() => {});
   }
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [user?.id]);
 
