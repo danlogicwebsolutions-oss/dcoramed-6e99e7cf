@@ -8,7 +8,7 @@ import {
   LayoutDashboard, CalendarDays, Users, FlaskConical, Pill, ShieldCheck,
   Settings, LogOut, FileText, Wallet, MessageSquare, ClipboardList, Package,
   CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse, BadgeCheck, Inbox, ShieldAlert,
-  ScrollText, Activity, BellRing,
+  ScrollText, Activity, BellRing, Rocket,
 } from "lucide-react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -85,6 +85,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Verification Queue", to: "/admin-verification", icon: BadgeCheck },
       { title: "Vetting Queue", to: "/admin", icon: ShieldCheck },
       { title: "Payment Integrity", to: "/admin-payments", icon: ShieldAlert },
+      { title: "Go-Live Readiness", to: "/go-live", icon: Rocket },
       { title: "Record Access Logs", to: "/access-logs", icon: FileText },
       { title: "Audit Trail", to: "/audit-logs", icon: ScrollText },
       { title: "Function Status", to: "/system-status", icon: Activity },
