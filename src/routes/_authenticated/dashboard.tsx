@@ -1,3 +1,4 @@
+import { PaymentAlertBanner } from "@/components/payment-alert-banner";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
