@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import {
 import { toast } from "sonner";
 import { Landmark, Loader2, AlertCircle } from "lucide-react";
 import { saveProviderPayoutDetails } from "@/lib/payout.functions";
+import { listNigerianBanks, resolveBankAccount } from "@/lib/bank.functions";
 
 export const NUBAN_BANKS = [
   { code: "044", name: "Access Bank" },
@@ -55,9 +56,43 @@ export function PayoutForm({
   onSaved?: () => void;
 }) {
   const save = useServerFn(saveProviderPayoutDetails);
+  const loadBanks = useServerFn(listNigerianBanks);
+  const resolveAccount = useServerFn(resolveBankAccount);
+  const [banks, setBanks] = useState<{ code: string; name: string }[]>(NUBAN_BANKS);
+  const [accountName, setAccountName] = useState<string | null>(null);
+  const [resolving, setResolving] = useState(false);
   const [values, setValues] = useState({ business_name: "", bank_code: "", account_number: "" });
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+
+  // Prefer Paystack's live bank list; fall back to the bundled shortlist.
+  useEffect(() => {
+    let cancelled = false;
+    loadBanks()
+      .then((list) => { if (!cancelled && Array.isArray(list) && list.length) setBanks(list as any); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  // Confirm the account holder's name as soon as we have a bank + full NUBAN.
+  useEffect(() => {
+    setAccountName(null);
+    if (!values.bank_code || !/^\d{10}$/u.test(values.account_number)) return;
+    let cancelled = false;
+    setResolving(true);
+    resolveAccount({ data: { bank_code: values.bank_code, account_number: values.account_number } })
+      .then((r: any) => {
+        if (cancelled) return;
+        setAccountName(r.accountName);
+        setErrors((prev) => ({ ...prev, account_number: undefined }));
+        setValues((prev) => (prev.business_name ? prev : { ...prev, business_name: r.accountName }));
+      })
+      .catch((err: any) => {
+        if (!cancelled) setErrors((prev) => ({ ...prev, account_number: err?.message ?? "We couldn't verify that account number." }));
+      })
+      .finally(() => { if (!cancelled) setResolving(false); });
+    return () => { cancelled = true; };
+  }, [values.bank_code, values.account_number]);
 
   const rejected = approvalStatus === "rejected";
   const pending = approvalStatus !== "active" && !rejected;
@@ -81,7 +116,7 @@ export function PayoutForm({
 
     setBusy(true);
     try {
-      const bankName = NUBAN_BANKS.find((b) => b.code === parsed.data.bank_code)?.name;
+      const bankName = banks.find((b) => b.code === parsed.data.bank_code)?.name;
       const res = await save({ data: { ...parsed.data, bank_name: bankName } });
       toast.success(
         `Bank verified — ${res.accountName}. You keep ${res.providerSharePercent}% of each consultation.`,
@@ -147,7 +182,7 @@ export function PayoutForm({
             <SelectValue placeholder="Select your bank" />
           </SelectTrigger>
           <SelectContent>
-            {NUBAN_BANKS.map((b) => (
+            {banks.map((b) => (
               <SelectItem key={b.code} value={b.code}>{b.name}</SelectItem>
             ))}
           </SelectContent>
@@ -171,6 +206,14 @@ export function PayoutForm({
           placeholder="0123456789"
         />
         <FieldError id="payout-account-number-error" message={errors.account_number} />
+        {resolving && (
+          <p className="mt-1 text-xs text-muted-foreground flex items-center gap-1.5">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking this account with the bank…
+          </p>
+        )}
+        {accountName && !resolving && (
+          <p className="mt-1 text-xs text-accent font-medium">Account confirmed: {accountName}</p>
+        )}
       </div>
 
       {errors.form && (
