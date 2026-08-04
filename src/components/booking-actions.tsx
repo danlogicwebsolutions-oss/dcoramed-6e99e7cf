@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { cancelBooking, rescheduleBooking } from "@/lib/booking-lifecycle.functions";
+import { checkProviderSlot } from "@/lib/booking-ops.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,18 +19,30 @@ function toLocalInput(iso: string | null) {
 }
 
 export function BookingActions({
-  bookingId, scheduledAt, status, onDone,
-}: { bookingId: string; scheduledAt: string | null; status: string; onDone: () => void }) {
+  bookingId, scheduledAt, status, providerId, onDone,
+}: { bookingId: string; scheduledAt: string | null; status: string; providerId?: string; onDone: () => void }) {
   const cancelFn = useServerFn(cancelBooking);
   const rescheduleFn = useServerFn(rescheduleBooking);
+  const checkFn = useServerFn(checkProviderSlot);
   const [when, setWhen] = useState(toLocalInput(scheduledAt));
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [openR, setOpenR] = useState(false);
   const [openC, setOpenC] = useState(false);
+  const [slotNote, setSlotNote] = useState<{ ok: boolean; text: string } | null>(null);
 
   const closed = status === "cancelled" || status === "completed";
   if (closed) return null;
+
+  async function verifySlot(value: string) {
+    setWhen(value);
+    setSlotNote(null);
+    if (!providerId || !value) return;
+    try {
+      const res = await checkFn({ data: { providerId, scheduledAt: new Date(value).toISOString(), ignoreBookingId: bookingId } });
+      setSlotNote(res.ok ? { ok: true, text: "Slot is available." } : { ok: false, text: res.reason ?? "Not available." });
+    } catch { /* preflight is advisory; the server re-checks on submit */ }
+  }
 
   async function doReschedule() {
     setBusy(true);
@@ -65,7 +78,10 @@ export function BookingActions({
           <div className="space-y-3">
             <div>
               <Label htmlFor={`rs-${bookingId}`}>New date & time</Label>
-              <Input id={`rs-${bookingId}`} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+              <Input id={`rs-${bookingId}`} type="datetime-local" value={when} onChange={(e) => void verifySlot(e.target.value)} />
+              {slotNote && (
+                <p className={`mt-1 text-xs ${slotNote.ok ? "text-primary" : "text-destructive"}`}>{slotNote.text}</p>
+              )}
             </div>
             <div>
               <Label htmlFor={`rr-${bookingId}`}>Reason (optional)</Label>
@@ -73,7 +89,7 @@ export function BookingActions({
             </div>
           </div>
           <DialogFooter>
-            <Button onClick={doReschedule} disabled={busy || !when}>{busy ? "Saving…" : "Confirm new time"}</Button>
+            <Button onClick={doReschedule} disabled={busy || !when || slotNote?.ok === false}>{busy ? "Saving…" : "Confirm new time"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -85,7 +101,7 @@ export function BookingActions({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Cancel this consultation?</DialogTitle>
-            <DialogDescription>If the consultation has already been paid for, the payment is queued for refund. This action is recorded in the audit log.</DialogDescription>
+            <DialogDescription>If the consultation has already been paid for, a Paystack refund is submitted automatically and tracked in the payment audit log.</DialogDescription>
           </DialogHeader>
           <div>
             <Label htmlFor={`cr-${bookingId}`}>Reason (optional)</Label>
