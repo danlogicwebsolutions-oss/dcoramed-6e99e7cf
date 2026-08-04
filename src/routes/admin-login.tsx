@@ -25,6 +25,8 @@ export const Route = createFileRoute("/admin-login")({
   component: AdminLogin,
 });
 
+const ADMIN_EMAIL = "enemari2023@gmail.com";
+
 function AdminLogin() {
   const nav = useNavigate();
   const { session, roles, loading } = useAuth();
@@ -34,15 +36,27 @@ function AdminLogin() {
 
   // Already signed in as an admin? Go straight to the console.
   useEffect(() => {
-    if (!loading && session && roles.includes("platform_admin")) {
-      nav({ to: "/admin", replace: true });
+    if (loading || !session) return;
+    const current = (session.user.email ?? "").toLowerCase();
+    // Only the designated owner account may hold a session on this console.
+    // Any other signed-in account is signed out here before it can proceed.
+    if (current !== ADMIN_EMAIL) {
+      supabase.auth.signOut().then(() => {
+        toast.error("Signed out — only the D-Coramed owner account can use the admin console.");
+      });
+      return;
     }
+    if (roles.includes("platform_admin")) nav({ to: "/admin", replace: true });
   }, [loading, session, roles, nav]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    const entered = email.trim().toLowerCase();
+    if (entered !== ADMIN_EMAIL) {
+      return toast.error("This email is not authorised for the D-Coramed command console.");
+    }
     setBusy(true);
-    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email: entered, password });
     if (error || !data.user) {
       setBusy(false);
       return toast.error(friendlyAuthError(error?.message ?? "Sign in failed"));

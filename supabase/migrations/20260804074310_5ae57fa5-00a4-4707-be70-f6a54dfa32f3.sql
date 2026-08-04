@@ -1,0 +1,1 @@
+REVOKE ALL ON FUNCTION public.enforce_single_platform_admin() FROM PUBLIC, anon, authenticated;

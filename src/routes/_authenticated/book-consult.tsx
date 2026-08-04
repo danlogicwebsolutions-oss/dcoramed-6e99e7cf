@@ -13,6 +13,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { initPaystackTransaction } from "@/lib/paystack.functions";
 import { sendBookingReminder } from "@/lib/notifications.functions";
+import { recordBookingRequested } from "@/lib/booking-lifecycle.functions";
 
 export const Route = createFileRoute("/_authenticated/book-consult")({
   head: () => ({
@@ -54,6 +55,7 @@ function BookConsult() {
   const { user, profile } = useAuth();
   const initPaystack = useServerFn(initPaystackTransaction);
   const notify = useServerFn(sendBookingReminder);
+  const recordRequested = useServerFn(recordBookingRequested);
 
   const [providers, setProviders] = useState<any[]>([]);
   const [commissionPct, setCommissionPct] = useState(20);
@@ -132,6 +134,7 @@ function BookConsult() {
       }).select("id").single();
       if (bErr || !booking) throw new Error(bErr?.message ?? "Booking request failed");
 
+      recordRequested({ data: { bookingId: booking.id } }).catch(() => {});
       notify({ data: { bookingId: booking.id, kind: "booking_confirmed" } }).catch(() => {});
 
       const { authorizationUrl } = await initPaystack({

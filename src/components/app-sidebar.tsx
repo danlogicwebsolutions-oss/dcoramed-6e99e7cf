@@ -7,7 +7,7 @@ import logo from "@/assets/dcoramed-logo.png";
 import {
   LayoutDashboard, CalendarDays, Users, FlaskConical, Pill, ShieldCheck,
   Settings, LogOut, FileText, Wallet, MessageSquare, ClipboardList, Package,
-  CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse, BadgeCheck,
+  CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse, BadgeCheck, Inbox, ShieldAlert,
 } from "lucide-react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,7 @@ const MENUS: Record<string, Group[]> = {
   doctor: [
     { label: "Practice", items: [
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "Booking Inbox", to: "/booking-inbox", icon: Inbox },
       { title: "My Appointments", to: "/appointments", icon: CalendarDays },
       { title: "My Patients", to: "/patients", icon: Users },
       { title: "Write Prescriptions", to: "/prescriptions", icon: Pill },
@@ -66,6 +67,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
       { title: "Verification Queue", to: "/admin-verification", icon: BadgeCheck },
       { title: "Vetting Queue", to: "/admin", icon: ShieldCheck },
+      { title: "Payment Integrity", to: "/admin-payments", icon: ShieldAlert },
       { title: "Institutions", to: "/admin", icon: Building2 },
       { title: "Compliance", to: "/privacy-and-terms-and-compliance", icon: FileText },
     ]},

@@ -1,0 +1,216 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+
+const cancelSchema = z.object({
+  bookingId: z.string().uuid(),
+  reason: z.string().max(500).optional(),
+});
+const rescheduleSchema = z.object({
+  bookingId: z.string().uuid(),
+  scheduledAt: z.string().min(10),
+  reason: z.string().max(500).optional(),
+});
+const respondSchema = z.object({
+  bookingId: z.string().uuid(),
+  decision: z.enum(["confirm", "reject"]),
+  note: z.string().max(500).optional(),
+});
+
+/** Patient or provider cancels a booking; paid bookings move to refund_pending. */
+export const cancelBooking = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => cancelSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const lib = await import("@/lib/booking-lifecycle.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const parties = await lib.loadBookingParties(data.bookingId);
+    const actorRole = await lib.assertBookingParty(parties, context.userId, "any");
+    const b = parties.booking;
+    if (b.status === "cancelled") return { ok: true, status: "cancelled" };
+    if (b.status === "completed") throw new Error("A completed consultation cannot be cancelled.");
+
+    const nextPayment = b.payment_status === "successful" || b.payment_status === "paid"
+      ? "refund_pending"
+      : b.payment_status;
+
+    const { error } = await supabaseAdmin
+      .from("bookings")
+      .update({ status: "cancelled", payment_status: nextPayment })
+      .eq("id", b.id);
+    if (error) throw new Error(error.message);
+
+    await lib.writeBookingEvent({
+      booking_id: b.id, actor_user_id: context.userId, actor_role: actorRole,
+      action: "cancelled", from_status: b.status, to_status: "cancelled",
+      from_payment_status: b.payment_status, to_payment_status: nextPayment,
+      note: data.reason ?? null,
+    });
+
+    const when = lib.formatWhen(b.scheduled_at);
+    await lib.notifyUsers([parties.patientUserId, parties.providerUserId], {
+      bookingId: b.id, kind: "booking_cancelled",
+      title: "Consultation cancelled",
+      body: `The consultation with ${parties.providerName} scheduled for ${when} was cancelled.${nextPayment === "refund_pending" ? " A refund is being processed." : ""}`,
+    });
+    await lib.sendLifecycleEmail({
+      bookingId: b.id, to: parties.patientEmail, recipientUserId: parties.patientUserId,
+      template: "booking_cancelled",
+      subject: "Your D-Coramed consultation was cancelled",
+      text: `Hi ${parties.patientName}, your consultation with ${parties.providerName} for ${when} has been cancelled.${nextPayment === "refund_pending" ? " Your payment has been queued for refund." : ""} No clinical details are shared in this message (NDPA 2023).`,
+    });
+
+    return { ok: true, status: "cancelled", paymentStatus: nextPayment };
+  });
+
+/** Patient or provider moves a booking to a new time slot. */
+export const rescheduleBooking = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => rescheduleSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const lib = await import("@/lib/booking-lifecycle.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const parties = await lib.loadBookingParties(data.bookingId);
+    const actorRole = await lib.assertBookingParty(parties, context.userId, "any");
+    const b = parties.booking;
+    if (b.status === "cancelled" || b.status === "completed") {
+      throw new Error("This booking can no longer be rescheduled.");
+    }
+
+    const nextIso = new Date(data.scheduledAt).toISOString();
+    if (Number.isNaN(Date.parse(nextIso))) throw new Error("Invalid date/time.");
+    if (new Date(nextIso).getTime() < Date.now()) throw new Error("Pick a future time slot.");
+
+    const { data: clash } = await supabaseAdmin
+      .from("bookings").select("id")
+      .eq("provider_id", b.provider_id)
+      .eq("scheduled_at", nextIso)
+      .neq("id", b.id)
+      .maybeSingle();
+    if (clash) throw new Error("That slot has just been taken. Please pick another time.");
+
+    const { error } = await supabaseAdmin
+      .from("bookings").update({ scheduled_at: nextIso }).eq("id", b.id);
+    if (error) throw new Error(error.message);
+
+    await lib.writeBookingEvent({
+      booking_id: b.id, actor_user_id: context.userId, actor_role: actorRole,
+      action: "rescheduled", from_status: b.status, to_status: b.status,
+      note: data.reason ?? null,
+      metadata: { from: b.scheduled_at, to: nextIso },
+    });
+
+    const when = lib.formatWhen(nextIso);
+    await lib.notifyUsers([parties.patientUserId, parties.providerUserId], {
+      bookingId: b.id, kind: "booking_rescheduled",
+      title: "Consultation rescheduled",
+      body: `Your consultation with ${parties.providerName} now takes place on ${when}.`,
+    });
+    await lib.sendLifecycleEmail({
+      bookingId: b.id, to: parties.patientEmail, recipientUserId: parties.patientUserId,
+      template: "booking_rescheduled",
+      subject: "Your D-Coramed consultation was rescheduled",
+      text: `Hi ${parties.patientName}, your consultation with ${parties.providerName} has moved to ${when}. Join at https://dcoramed.com/consult/${b.id}. No clinical details are shared in this message (NDPA 2023).`,
+    });
+
+    return { ok: true, scheduledAt: nextIso };
+  });
+
+/** Provider confirms or rejects an incoming consult request. */
+export const respondToBookingRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => respondSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const lib = await import("@/lib/booking-lifecycle.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const parties = await lib.loadBookingParties(data.bookingId);
+    const actorRole = await lib.assertBookingParty(parties, context.userId, "provider");
+    const b = parties.booking;
+    if (b.status === "cancelled" || b.status === "completed") {
+      throw new Error("This request has already been closed.");
+    }
+
+    const when = lib.formatWhen(b.scheduled_at);
+
+    if (data.decision === "reject") {
+      const nextPayment = b.payment_status === "successful" || b.payment_status === "paid"
+        ? "refund_pending" : b.payment_status;
+      const { error } = await supabaseAdmin
+        .from("bookings").update({ status: "cancelled", payment_status: nextPayment }).eq("id", b.id);
+      if (error) throw new Error(error.message);
+
+      await lib.writeBookingEvent({
+        booking_id: b.id, actor_user_id: context.userId, actor_role: actorRole,
+        action: "rejected", from_status: b.status, to_status: "cancelled",
+        from_payment_status: b.payment_status, to_payment_status: nextPayment,
+        note: data.note ?? null,
+      });
+      await lib.notifyUsers([parties.patientUserId, parties.providerUserId], {
+        bookingId: b.id, kind: "booking_rejected",
+        title: "Consult request declined",
+        body: `${parties.providerName} could not take the ${when} consultation.${nextPayment === "refund_pending" ? " A refund is being processed." : ""}`,
+      });
+      await lib.sendLifecycleEmail({
+        bookingId: b.id, to: parties.patientEmail, recipientUserId: parties.patientUserId,
+        template: "booking_rejected",
+        subject: "Your D-Coramed consult request was declined",
+        text: `Hi ${parties.patientName}, ${parties.providerName} was unable to accept your ${when} consultation.${nextPayment === "refund_pending" ? " Your payment has been queued for refund." : ""} You can request another provider or time from your portal. No clinical details are shared in this message (NDPA 2023).`,
+      });
+      return { ok: true, status: "cancelled" };
+    }
+
+    // Confirm. Activation still requires a settled payment — the same rule the
+    // database trigger enforces for non-service callers.
+    const paid = b.payment_status === "successful" || b.payment_status === "paid";
+    if (!paid) throw new Error("This booking has not been paid for yet, so it cannot be confirmed.");
+
+    const { error } = await supabaseAdmin
+      .from("bookings").update({ status: "scheduled" }).eq("id", b.id);
+    if (error) throw new Error(error.message);
+
+    await lib.writeBookingEvent({
+      booking_id: b.id, actor_user_id: context.userId, actor_role: actorRole,
+      action: "confirmed", from_status: b.status, to_status: "scheduled",
+      from_payment_status: b.payment_status, to_payment_status: b.payment_status,
+      note: data.note ?? null,
+    });
+    await lib.notifyUsers([parties.patientUserId, parties.providerUserId], {
+      bookingId: b.id, kind: "booking_confirmed",
+      title: "Consultation confirmed",
+      body: `${parties.providerName} confirmed your consultation for ${when}.`,
+    });
+    await lib.sendLifecycleEmail({
+      bookingId: b.id, to: parties.patientEmail, recipientUserId: parties.patientUserId,
+      template: "booking_confirmed",
+      subject: "Your D-Coramed consultation is confirmed",
+      text: `Hi ${parties.patientName}, ${parties.providerName} confirmed your consultation for ${when}. Join at https://dcoramed.com/consult/${b.id}. No clinical details are shared in this message (NDPA 2023).`,
+    });
+
+    return { ok: true, status: "scheduled" };
+  });
+
+/** Records the "requested" lifecycle event right after a patient submits. */
+export const recordBookingRequested = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ bookingId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const lib = await import("@/lib/booking-lifecycle.server");
+    const parties = await lib.loadBookingParties(data.bookingId);
+    await lib.assertBookingParty(parties, context.userId, "patient");
+    const b = parties.booking;
+    const when = lib.formatWhen(b.scheduled_at);
+
+    await lib.writeBookingEvent({
+      booking_id: b.id, actor_user_id: context.userId, actor_role: "patient",
+      action: "requested", to_status: b.status, to_payment_status: b.payment_status,
+    });
+    await lib.notifyUsers([parties.patientUserId, parties.providerUserId], {
+      bookingId: b.id, kind: "booking_requested",
+      title: "New consult request",
+      body: `${parties.patientName} requested a consultation with ${parties.providerName} for ${when}.`,
+    });
+    return { ok: true };
+  });

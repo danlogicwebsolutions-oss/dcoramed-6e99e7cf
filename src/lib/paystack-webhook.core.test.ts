@@ -75,7 +75,7 @@ const successEvent: PaystackEvent = {
     reference: "DCM-REF-0001",
     status: "success",
     channel: "card",
-    paid_at: "2026-07-30T09:00:00.000Z",
+    paid_at: new Date().toISOString(),
     amount: 1500000,
   },
 };
@@ -168,7 +168,7 @@ describe("paystack webhook idempotency on (reference, event_id)", () => {
     const db = makeFakeDb([{ id: "b1", paystack_reference: "DCM-REF-0002", payment_status: "pending" }]);
     const idless: PaystackEvent = {
       event: "charge.success",
-      data: { reference: "DCM-REF-0002", channel: "bank", paid_at: "2026-07-30T09:05:00.000Z", amount: 500000 },
+      data: { reference: "DCM-REF-0002", channel: "bank", paid_at: new Date().toISOString(), amount: 500000 },
     };
 
     expect((await processPaystackEvent(db, idless)).kind).toBe("processed");
@@ -198,5 +198,31 @@ describe("paystack webhook idempotency on (reference, event_id)", () => {
     expect(out).toEqual({ kind: "ignored", eventType: "transfer.success" });
     expect(db.tables.webhook_events).toHaveLength(1);
     expect(db.tables.payment_audit_log).toHaveLength(0);
+  });
+});
+describe("replay protection", () => {
+  const base: PaystackEvent = {
+    event: "charge.success",
+    id: "evt_replay_1",
+    data: { reference: "ref_replay", amount: 1500000, channel: "card" },
+  };
+
+  it("ignores a delivery whose paid_at is older than the replay window", async () => {
+    const db = makeFakeDb([{ id: "b1", paystack_reference: "ref_replay", payment_status: "pending" }]);
+    const stale: PaystackEvent = {
+      ...base,
+      data: { ...base.data, paid_at: new Date(Date.now() - 5 * 24 * 3600 * 1000).toISOString() },
+    };
+    const out = await processPaystackEvent(db, stale);
+    expect(out.kind).toBe("stale");
+    expect(db.tables.bookings[0].payment_status).toBe("pending");
+  });
+
+  it("never downgrades an already successful payment with a late charge.failed", async () => {
+    const db = makeFakeDb([{ id: "b1", paystack_reference: "ref_replay", payment_status: "successful" }]);
+    const late: PaystackEvent = { event: "charge.failed", id: "evt_late", data: { reference: "ref_replay" } };
+    const out = await processPaystackEvent(db, late);
+    expect(out.kind).toBe("stale");
+    expect(db.tables.bookings[0].payment_status).toBe("successful");
   });
 });

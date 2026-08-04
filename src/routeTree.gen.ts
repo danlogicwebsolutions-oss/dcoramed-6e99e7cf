@@ -37,10 +37,12 @@ import { Route as AuthenticatedEarningsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedDownloadRecordsRouteImport } from './routes/_authenticated/download-records'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedCredentialsRouteImport } from './routes/_authenticated/credentials'
+import { Route as AuthenticatedBookingInboxRouteImport } from './routes/_authenticated/booking-inbox'
 import { Route as AuthenticatedBookConsultRouteImport } from './routes/_authenticated/book-consult'
 import { Route as AuthenticatedAvailabilityRouteImport } from './routes/_authenticated/availability'
 import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authenticated/appointments'
 import { Route as AuthenticatedAdminVerificationRouteImport } from './routes/_authenticated/admin-verification'
+import { Route as AuthenticatedAdminPaymentsRouteImport } from './routes/_authenticated/admin-payments'
 import { Route as AuthenticatedAdminEmailsRouteImport } from './routes/_authenticated/admin-emails'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
@@ -199,6 +201,12 @@ const AuthenticatedCredentialsRoute =
     path: '/credentials',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedBookingInboxRoute =
+  AuthenticatedBookingInboxRouteImport.update({
+    id: '/booking-inbox',
+    path: '/booking-inbox',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedBookConsultRoute =
   AuthenticatedBookConsultRouteImport.update({
     id: '/book-consult',
@@ -221,6 +229,12 @@ const AuthenticatedAdminVerificationRoute =
   AuthenticatedAdminVerificationRouteImport.update({
     id: '/admin-verification',
     path: '/admin-verification',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminPaymentsRoute =
+  AuthenticatedAdminPaymentsRouteImport.update({
+    id: '/admin-payments',
+    path: '/admin-payments',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAdminEmailsRoute =
@@ -305,10 +319,12 @@ export interface FileRoutesByFullPath {
   '/unsubscribe': typeof UnsubscribeRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/admin-emails': typeof AuthenticatedAdminEmailsRoute
+  '/admin-payments': typeof AuthenticatedAdminPaymentsRoute
   '/admin-verification': typeof AuthenticatedAdminVerificationRoute
   '/appointments': typeof AuthenticatedAppointmentsRoute
   '/availability': typeof AuthenticatedAvailabilityRoute
   '/book-consult': typeof AuthenticatedBookConsultRoute
+  '/booking-inbox': typeof AuthenticatedBookingInboxRoute
   '/credentials': typeof AuthenticatedCredentialsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/download-records': typeof AuthenticatedDownloadRecordsRoute
@@ -350,10 +366,12 @@ export interface FileRoutesByTo {
   '/unsubscribe': typeof UnsubscribeRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/admin-emails': typeof AuthenticatedAdminEmailsRoute
+  '/admin-payments': typeof AuthenticatedAdminPaymentsRoute
   '/admin-verification': typeof AuthenticatedAdminVerificationRoute
   '/appointments': typeof AuthenticatedAppointmentsRoute
   '/availability': typeof AuthenticatedAvailabilityRoute
   '/book-consult': typeof AuthenticatedBookConsultRoute
+  '/booking-inbox': typeof AuthenticatedBookingInboxRoute
   '/credentials': typeof AuthenticatedCredentialsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/download-records': typeof AuthenticatedDownloadRecordsRoute
@@ -397,10 +415,12 @@ export interface FileRoutesById {
   '/unsubscribe': typeof UnsubscribeRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/admin-emails': typeof AuthenticatedAdminEmailsRoute
+  '/_authenticated/admin-payments': typeof AuthenticatedAdminPaymentsRoute
   '/_authenticated/admin-verification': typeof AuthenticatedAdminVerificationRoute
   '/_authenticated/appointments': typeof AuthenticatedAppointmentsRoute
   '/_authenticated/availability': typeof AuthenticatedAvailabilityRoute
   '/_authenticated/book-consult': typeof AuthenticatedBookConsultRoute
+  '/_authenticated/booking-inbox': typeof AuthenticatedBookingInboxRoute
   '/_authenticated/credentials': typeof AuthenticatedCredentialsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/download-records': typeof AuthenticatedDownloadRecordsRoute
@@ -444,10 +464,12 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/admin'
     | '/admin-emails'
+    | '/admin-payments'
     | '/admin-verification'
     | '/appointments'
     | '/availability'
     | '/book-consult'
+    | '/booking-inbox'
     | '/credentials'
     | '/dashboard'
     | '/download-records'
@@ -489,10 +511,12 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/admin'
     | '/admin-emails'
+    | '/admin-payments'
     | '/admin-verification'
     | '/appointments'
     | '/availability'
     | '/book-consult'
+    | '/booking-inbox'
     | '/credentials'
     | '/dashboard'
     | '/download-records'
@@ -535,10 +559,12 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/_authenticated/admin'
     | '/_authenticated/admin-emails'
+    | '/_authenticated/admin-payments'
     | '/_authenticated/admin-verification'
     | '/_authenticated/appointments'
     | '/_authenticated/availability'
     | '/_authenticated/book-consult'
+    | '/_authenticated/booking-inbox'
     | '/_authenticated/credentials'
     | '/_authenticated/dashboard'
     | '/_authenticated/download-records'
@@ -790,6 +816,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCredentialsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/booking-inbox': {
+      id: '/_authenticated/booking-inbox'
+      path: '/booking-inbox'
+      fullPath: '/booking-inbox'
+      preLoaderRoute: typeof AuthenticatedBookingInboxRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/book-consult': {
       id: '/_authenticated/book-consult'
       path: '/book-consult'
@@ -816,6 +849,13 @@ declare module '@tanstack/react-router' {
       path: '/admin-verification'
       fullPath: '/admin-verification'
       preLoaderRoute: typeof AuthenticatedAdminVerificationRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin-payments': {
+      id: '/_authenticated/admin-payments'
+      path: '/admin-payments'
+      fullPath: '/admin-payments'
+      preLoaderRoute: typeof AuthenticatedAdminPaymentsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/admin-emails': {
@@ -925,10 +965,12 @@ const AuthenticatedPharmacyRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAdminEmailsRoute: typeof AuthenticatedAdminEmailsRoute
+  AuthenticatedAdminPaymentsRoute: typeof AuthenticatedAdminPaymentsRoute
   AuthenticatedAdminVerificationRoute: typeof AuthenticatedAdminVerificationRoute
   AuthenticatedAppointmentsRoute: typeof AuthenticatedAppointmentsRoute
   AuthenticatedAvailabilityRoute: typeof AuthenticatedAvailabilityRoute
   AuthenticatedBookConsultRoute: typeof AuthenticatedBookConsultRoute
+  AuthenticatedBookingInboxRoute: typeof AuthenticatedBookingInboxRoute
   AuthenticatedCredentialsRoute: typeof AuthenticatedCredentialsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDownloadRecordsRoute: typeof AuthenticatedDownloadRecordsRoute
@@ -948,10 +990,12 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAdminEmailsRoute: AuthenticatedAdminEmailsRoute,
+  AuthenticatedAdminPaymentsRoute: AuthenticatedAdminPaymentsRoute,
   AuthenticatedAdminVerificationRoute: AuthenticatedAdminVerificationRoute,
   AuthenticatedAppointmentsRoute: AuthenticatedAppointmentsRoute,
   AuthenticatedAvailabilityRoute: AuthenticatedAvailabilityRoute,
   AuthenticatedBookConsultRoute: AuthenticatedBookConsultRoute,
+  AuthenticatedBookingInboxRoute: AuthenticatedBookingInboxRoute,
   AuthenticatedCredentialsRoute: AuthenticatedCredentialsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDownloadRecordsRoute: AuthenticatedDownloadRecordsRoute,

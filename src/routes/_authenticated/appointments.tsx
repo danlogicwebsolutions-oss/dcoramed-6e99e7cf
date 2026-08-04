@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CalendarDays, Stethoscope, User } from "lucide-react";
+import { BookingActions } from "@/components/booking-actions";
 
 export const Route = createFileRoute("/_authenticated/appointments")({
   head: () => ({ meta: [{ title: "Appointments — D-Coramed" }, { name: "robots", content: "noindex" }] }),
@@ -28,17 +29,17 @@ function Appointments() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    (async () => {
-      if (!user) return;
-      const { data } = await supabase
-        .from("bookings")
-        .select("id, scheduled_at, duration_minutes, status, reason, payment_status, patient:patient_id(full_name,email), provider:provider_id(full_name,provider_type)")
-        .order("scheduled_at", { ascending: true, nullsFirst: false });
-      setRows((data as unknown as Row[]) ?? []);
-      setLoading(false);
-    })();
+  const load = useCallback(async () => {
+    if (!user) return;
+    const { data } = await supabase
+      .from("bookings")
+      .select("id, scheduled_at, duration_minutes, status, reason, payment_status, patient:patient_id(full_name,email), provider:provider_id(full_name,provider_type)")
+      .order("scheduled_at", { ascending: true, nullsFirst: false });
+    setRows((data as unknown as Row[]) ?? []);
+    setLoading(false);
   }, [user?.id]);
+
+  useEffect(() => { load(); }, [load]);
 
   const asProvider = primaryRole === "doctor" || primaryRole === "nurse" || primaryRole === "hospital_admin";
 
@@ -81,7 +82,8 @@ function Appointments() {
                   <Badge variant={r.payment_status === "successful" ? "secondary" : "outline"}>{r.payment_status}</Badge>
                 </div>
               </CardHeader>
-              <CardContent className="pt-0 flex justify-end">
+              <CardContent className="pt-0 flex flex-wrap gap-2 justify-end">
+                <BookingActions bookingId={r.id} scheduledAt={r.scheduled_at} status={r.status} onDone={load} />
                 <Button size="sm" variant="outline" asChild>
                   <Link to="/consult/$bookingId" params={{ bookingId: r.id }}>Open consult room</Link>
                 </Button>
