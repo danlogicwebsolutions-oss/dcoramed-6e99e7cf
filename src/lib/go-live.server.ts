@@ -68,8 +68,8 @@ export async function providerPayoutStatuses(limit = 40): Promise<ProviderPayout
     rows.map(async (p) => {
       const live = p.paystack_subaccount_code ? await subaccountExists(p.paystack_subaccount_code) : null;
       let issue: string | null = null;
-      if (!p.nuban_account_number || !p.bank_code_placeholder_never) issue = null; // placeholder guard removed below
       if (!p.paystack_subaccount_code) issue = "No payout account — checkout is blocked for this provider.";
+      else if (!p.nuban_account_number) issue = "Bank account details are missing.";
       else if (live === false) issue = "Subaccount code does not exist on the live Paystack account.";
       else if (live === null) issue = "Could not verify with Paystack right now.";
       if (p.verification_status !== "active" && !issue) issue = "Awaiting admin verification.";
