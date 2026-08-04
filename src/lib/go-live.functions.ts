@@ -155,6 +155,10 @@ export const startProductionSmokeTest = createServerFn({ method: "POST" })
         patient_id: patient!.id,
         provider_id: prov.id,
         consent_agreed: true,
+        // Overwritten server-side by the enforce_booking_amounts trigger.
+        session_fee_kobo: 0,
+        platform_commission_kobo: 0,
+        provider_share_kobo: 0,
         status: "pending_payment",
         payment_status: "pending",
         reason: "Production smoke test",
