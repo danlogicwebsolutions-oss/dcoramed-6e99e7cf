@@ -3,6 +3,7 @@ import { createStart, createMiddleware } from "@tanstack/react-start";
 import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 import { reportDependencyIntegrity } from "./lib/runtime-integrity";
+import { applySecurityHeaders } from "./lib/security-headers";
 
 // Startup integrity check: logs resolved versions of security-sensitive
 // dependencies and alerts when they drift below the remediated baseline.
@@ -27,7 +28,16 @@ const errorMiddleware = createMiddleware().server(async ({ request, next }) => {
   }
 });
 
+// Applies CSP, HSTS, X-Frame-Options and Referrer-Policy to every HTML
+// response. Non-HTML responses (API, assets, downloads) pass through untouched.
+const securityHeadersMiddleware = createMiddleware().server(async ({ next }) => {
+  const result: any = await next();
+  if (result instanceof Response) return applySecurityHeaders(result);
+  if (result?.response instanceof Response) applySecurityHeaders(result.response);
+  return result;
+});
+
 export const startInstance = createStart(() => ({
   functionMiddleware: [attachSupabaseAuth],
-  requestMiddleware: [errorMiddleware],
+  requestMiddleware: [securityHeadersMiddleware, errorMiddleware],
 }));
