@@ -6,6 +6,8 @@ import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { Loader2, Search } from "lucide-react";
 import { NotificationBell } from "@/components/notification-bell";
 import logo from "@/assets/dcoramed-logo.png";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -47,6 +49,23 @@ function AuthenticatedLayout() {
     const allowed = ROLE_ALLOW[key];
     const ok = allowed.some((p) => pathname === p || pathname.startsWith(p + "/"));
     if (!ok) nav({ to: ROLE_HOME[key], replace: true });
+  }, [loading, session, primaryRole, pathname, nav]);
+
+  // Second factor is mandatory for the platform administrator. A session that
+  // has a verified TOTP factor but has not completed the challenge (aal1 while
+  // aal2 is reachable) is sent back to the console sign-in to finish it.
+  useEffect(() => {
+    if (loading || !session || primaryRole !== "platform_admin") return;
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (cancelled || !data) return;
+      if (data.nextLevel === "aal2" && data.currentLevel !== "aal2") {
+        toast.error("Two-factor verification required to open the admin console.");
+        nav({ to: "/admin-login", replace: true });
+      }
+    })();
+    return () => { cancelled = true; };
   }, [loading, session, primaryRole, pathname, nav]);
 
   if (loading || !session) {
