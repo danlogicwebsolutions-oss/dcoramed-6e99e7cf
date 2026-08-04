@@ -15,8 +15,8 @@ export const Route = createFileRoute("/_authenticated")({
 // Strict role → allowed URL prefixes. Direct-URL access to another portal's
 // pages is intercepted here and redirected to the role's default landing.
 const ROLE_ALLOW: Record<string, string[]> = {
-  patient:  ["/dashboard", "/booking", "/book-consult", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/download-records", "/profile", "/consult"],
-  doctor:   ["/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/availability", "/earnings", "/messages", "/profile", "/consult", "/provider-onboarding", "/credentials"],
+  patient:  ["/dashboard", "/booking", "/book-consult", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/download-records", "/profile", "/consult", "/audit-logs"],
+  doctor:   ["/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/availability", "/earnings", "/messages", "/profile", "/consult", "/provider-onboarding", "/credentials", "/audit-logs"],
   facility: ["/dashboard", "/pharmacy", "/inventory", "/earnings", "/messages", "/profile", "/provider-onboarding", "/credentials"],
   admin:    ["/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-emails", "/access-logs", "/audit-logs", "/system-status", "/privacy-and-terms-and-compliance", "/profile"],
 };
