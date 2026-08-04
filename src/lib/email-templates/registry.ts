@@ -3,6 +3,8 @@ import { template as welcomeTemplate } from './welcome'
 import { template as bookingConfirmationTemplate } from './booking-confirmation'
 import { template as orderConfirmationTemplate } from './order-confirmation'
 import { template as providerDecisionTemplate } from './provider-decision'
+import { template as providerBookingAlertTemplate } from './provider-booking-alert'
+import { template as adminAlertTemplate } from './admin-alert'
 import SignupEmail from './signup'
 import RecoveryEmail from './recovery'
 import MagicLinkEmail from './magic-link'
@@ -29,6 +31,8 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'booking-confirmation': bookingConfirmationTemplate,
   'order-confirmation': orderConfirmationTemplate,
   'provider-decision': providerDecisionTemplate,
+  'provider-booking-alert': providerBookingAlertTemplate,
+  'admin-alert': adminAlertTemplate,
   // Auth-flow templates. Supabase sends these automatically with real tokens;
   // they are registered here so admins can preview them and send test copies.
   signup: {

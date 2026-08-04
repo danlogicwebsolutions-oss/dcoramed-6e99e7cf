@@ -10,6 +10,9 @@ export type AdminAlertKind =
   | "payment_failure"
   | "security";
 
+/** Platform owner inbox for operational alerts. */
+const PLATFORM_ALERT_INBOX = "enemari2023@gmail.com";
+
 export type AdminAlertInput = {
   kind: AdminAlertKind;
   severity?: "info" | "warning" | "critical";
@@ -54,5 +57,33 @@ export async function logAdminAlert(input: AdminAlertInput): Promise<void> {
     if (error) throw new Error(error.message);
   } catch (e) {
     console.error("logAdminAlert failed", e);
+  }
+
+  // Operational email to the platform owner for the alert kinds that need a
+  // human in the loop. Deliberately after the log write, and never fatal.
+  if (input.kind === "triage_failure" || input.kind === "triage_gate_block") {
+    try {
+      const { sendServerEmail } = await import("@/lib/email/enqueue.server");
+      const contextLines = Object.entries(input.context ?? {})
+        .slice(0, 12)
+        .map(([k, v]) => `${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v ?? "—")}`.slice(0, 200));
+      await sendServerEmail({
+        templateName: "admin-alert",
+        recipientEmail: PLATFORM_ALERT_INBOX,
+        category: "operational",
+        // One email per fingerprint per hour keeps repeat failures from flooding.
+        idempotencyKey: `admin-alert-${input.kind}-${input.fingerprint ?? crypto.randomUUID()}-${new Date().toISOString().slice(0, 13)}`,
+        templateData: {
+          alertTitle: input.title,
+          severity: input.severity ?? "warning",
+          kind: input.kind,
+          message: input.message ?? undefined,
+          occurredAt: new Date().toISOString(),
+          contextLines,
+        },
+      });
+    } catch (e) {
+      console.error("admin alert email failed", e);
+    }
   }
 }

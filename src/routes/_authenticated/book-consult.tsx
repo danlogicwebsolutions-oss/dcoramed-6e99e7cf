@@ -20,6 +20,7 @@ import { calculateBookingFee } from "@/lib/booking-fee.functions";
 import { TriageChat } from "@/components/triage-chat";
 import { attachTriageToBooking } from "@/lib/triage.functions";
 import { reportTriageGateBlock } from "@/lib/admin-alerts.functions";
+import { sendBookingEmails } from "@/lib/booking-emails.functions";
 
 export const Route = createFileRoute("/_authenticated/book-consult")({
   head: () => ({
@@ -70,6 +71,7 @@ function BookConsult() {
   const fetchBusyWindows = useServerFn(getProviderBusyWindows);
   const quoteFee = useServerFn(calculateBookingFee);
   const attachTriage = useServerFn(attachTriageToBooking);
+  const bookingEmails = useServerFn(sendBookingEmails);
   const [triageSessionId, setTriageSessionId] = useState<string | null>(null);
 
   const [providers, setProviders] = useState<any[]>([]);
@@ -195,6 +197,7 @@ function BookConsult() {
 
       recordRequested({ data: { bookingId: booking.id } }).catch(() => {});
       notify({ data: { bookingId: booking.id, kind: "booking_confirmed" } }).catch(() => {});
+      bookingEmails({ data: { bookingId: booking.id } }).catch(() => {});
       if (triageSessionId) attachTriage({ data: { sessionId: triageSessionId, bookingId: booking.id } }).catch(() => {});
 
       const { authorizationUrl } = await initPaystack({

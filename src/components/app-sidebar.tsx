@@ -8,7 +8,7 @@ import {
   LayoutDashboard, CalendarDays, Users, FlaskConical, Pill, ShieldCheck,
   Settings, LogOut, FileText, Wallet, MessageSquare, ClipboardList, Package,
   CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse, BadgeCheck, Inbox, ShieldAlert,
-  ScrollText, Activity,
+  ScrollText, Activity, BellRing,
 } from "lucide-react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -164,6 +164,14 @@ export function AppSidebar() {
                   <Link to="/profile" className="flex items-center gap-2">
                     <Settings className="h-4 w-4" />
                     {!collapsed && <span>Profile & Settings</span>}
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={pathname === "/email-preferences"}>
+                  <Link to="/email-preferences" className="flex items-center gap-2">
+                    <BellRing className="h-4 w-4" />
+                    {!collapsed && <span>Email Preferences</span>}
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

@@ -579,6 +579,75 @@ export type Database = {
           },
         ]
       }
+      email_preference_events: {
+        Row: {
+          action: string
+          after_data: Json
+          before_data: Json | null
+          created_at: string
+          id: string
+          policy_version: string
+          source_hint: string | null
+          user_id: string
+        }
+        Insert: {
+          action: string
+          after_data: Json
+          before_data?: Json | null
+          created_at?: string
+          id?: string
+          policy_version?: string
+          source_hint?: string | null
+          user_id: string
+        }
+        Update: {
+          action?: string
+          after_data?: Json
+          before_data?: Json | null
+          created_at?: string
+          id?: string
+          policy_version?: string
+          source_hint?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      email_preferences: {
+        Row: {
+          account_security: boolean
+          appointment_reminders: boolean
+          booking_updates: boolean
+          clinical_updates: boolean
+          created_at: string
+          platform_announcements: boolean
+          policy_version: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_security?: boolean
+          appointment_reminders?: boolean
+          booking_updates?: boolean
+          clinical_updates?: boolean
+          created_at?: string
+          platform_announcements?: boolean
+          policy_version?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_security?: boolean
+          appointment_reminders?: boolean
+          booking_updates?: boolean
+          clinical_updates?: boolean
+          created_at?: string
+          platform_announcements?: boolean
+          policy_version?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       email_send_log: {
         Row: {
           created_at: string
