@@ -79,7 +79,7 @@ export async function writeBookingEvent(row: {
   note?: string | null;
   metadata?: Record<string, unknown> | null;
 }) {
-  await supabaseAdmin.from("booking_events").insert(row);
+  await supabaseAdmin.from("booking_events").insert(row as never);
 }
 
 export async function notifyUsers(
