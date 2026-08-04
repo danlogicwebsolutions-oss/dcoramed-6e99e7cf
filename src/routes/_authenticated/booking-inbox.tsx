@@ -59,7 +59,7 @@ function BookingInbox() {
     if (!user) return;
     const { data } = await supabase
       .from("bookings")
-      .select("id, scheduled_at, duration_minutes, status, payment_status, reason, created_at, patient:patient_id(full_name,email,phone)")
+      .select("id, scheduled_at, duration_minutes, status, payment_status, reason, created_at, provider_id, patient:patient_id(full_name,email,phone)")
       .order("scheduled_at", { ascending: true, nullsFirst: false });
     setRows((data as unknown as Row[]) ?? []);
     setLoading(false);
