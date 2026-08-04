@@ -92,8 +92,8 @@
   --border: oklch(0.92 0.012 245);
   --input: oklch(0.92 0.012 245);
   --ring: oklch(0.55 0.15 255);
-  --emergency: oklch(0.55 0.24 300);
-  --emergency-foreground: oklch(0.99 0.005 300);
+  --emergency: oklch(0.55 0.15 255);
+  --emergency-foreground: oklch(0.99 0.005 240);
   /* Landing brand band: warm cream header, deep navy hero, gold highlight */
   --brand-cream: oklch(0.955 0.022 85);
   --brand-cream-foreground: oklch(0.28 0.06 258);
@@ -195,12 +195,12 @@
 
 @utility emergency-strip {
   background: linear-gradient(90deg,
-    oklch(0.42 0.22 300),
-    oklch(0.55 0.24 300) 40%,
-    oklch(0.60 0.22 320) 70%,
-    oklch(0.42 0.22 300));
+    oklch(0.33 0.09 255),
+    oklch(0.55 0.15 255) 40%,
+    oklch(0.72 0.16 165) 70%,
+    oklch(0.33 0.09 255));
   box-shadow:
-    0 -10px 30px -12px color-mix(in oklab, oklch(0.55 0.24 300) 70%, transparent),
+    0 -10px 30px -12px color-mix(in oklab, oklch(0.55 0.15 255) 70%, transparent),
     inset 0 1px 0 color-mix(in oklab, white 22%, transparent);
 }
 
