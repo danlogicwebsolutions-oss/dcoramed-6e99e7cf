@@ -15,6 +15,11 @@ export type PaystackEvent = {
     channel?: string;
     paid_at?: string;
     amount?: number;
+    /** Refund events reference the original charge here. */
+    transaction_reference?: string;
+    /** Transfer (payout) events carry their own reference + recipient. */
+    transfer_code?: string;
+    reason?: string;
   };
 };
 
@@ -23,7 +28,16 @@ export type ProcessOutcome =
   | { kind: "stale"; reason: string }
   | { kind: "db_error"; error: unknown }
   | { kind: "ignored"; eventType: string }
-  | { kind: "processed"; eventType: string; newStatus: "successful" | "failed" };
+  | { kind: "processed"; eventType: string; newStatus: "successful" | "failed" }
+  | { kind: "refund"; eventType: string; newStatus: "refunded" | "refund_failed" }
+  | { kind: "transfer"; eventType: string; status: string };
+
+const REFUND_EVENTS: Record<string, "refunded" | "refund_failed"> = {
+  "refund.processed": "refunded",
+  "refund.failed": "refund_failed",
+};
+
+const TRANSFER_EVENTS = new Set(["transfer.success", "transfer.failed", "transfer.reversed"]);
 
 /**
  * Stable dedupe key for a Paystack delivery.
@@ -68,6 +82,48 @@ export async function processPaystackEvent(
   }
 
   if (event.event !== "charge.success" && event.event !== "charge.failed") {
+    // Refund lifecycle — closes out cancellations that left a booking in
+    // `refund_pending` after Paystack finished (or rejected) the refund.
+    const refundStatus = REFUND_EVENTS[event.event];
+    if (refundStatus) {
+      const chargeRef = event.data.transaction_reference ?? event.data.reference;
+      const { data: booking } = await db
+        .from("bookings")
+        .select("id, payment_status")
+        .eq("paystack_reference", chargeRef)
+        .maybeSingle();
+
+      await db.from("payments").update({ status: refundStatus }).eq("paystack_reference", chargeRef);
+      await db.from("bookings").update({ payment_status: refundStatus }).eq("paystack_reference", chargeRef);
+      await db.from("payment_audit_log").insert({
+        booking_id: booking?.id ?? null,
+        paystack_reference: chargeRef,
+        event_type: event.event,
+        previous_status: booking?.payment_status ?? null,
+        new_status: refundStatus,
+        amount_kobo: event.data.amount ?? null,
+        actor: "paystack_webhook",
+        metadata: { reason: event.data.reason ?? null },
+      });
+      return { kind: "refund", eventType: event.event, newStatus: refundStatus };
+    }
+
+    // Payout/settlement lifecycle — no booking state changes, but every
+    // transfer outcome is recorded so admins can reconcile provider payouts.
+    if (TRANSFER_EVENTS.has(event.event)) {
+      await db.from("payment_audit_log").insert({
+        booking_id: null,
+        paystack_reference: event.data.reference,
+        event_type: event.event,
+        previous_status: null,
+        new_status: event.data.status ?? event.event.split(".")[1] ?? null,
+        amount_kobo: event.data.amount ?? null,
+        actor: "paystack_webhook",
+        metadata: { transfer_code: event.data.transfer_code ?? null, reason: event.data.reason ?? null },
+      });
+      return { kind: "transfer", eventType: event.event, status: event.data.status ?? "unknown" };
+    }
+
     return { kind: "ignored", eventType: event.event };
   }
 
