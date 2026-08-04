@@ -49,7 +49,7 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
     // silently send 100% of the money to the platform. Block checkout instead.
     const { subaccountExists } = await import("@/lib/go-live.server");
     if ((await subaccountExists(subaccountCode)) === false) {
-      await supabaseAdmin.from("providers").update({ paystack_subaccount_code: null }).eq("id", prov.id ?? bk.provider_id);
+      await supabaseAdmin.from("providers").update({ paystack_subaccount_code: null }).eq("id", bk.provider_id);
       const { logAdminAlert } = await import("@/lib/admin-alerts.server");
       await logAdminAlert({
         kind: "payment_failure",
