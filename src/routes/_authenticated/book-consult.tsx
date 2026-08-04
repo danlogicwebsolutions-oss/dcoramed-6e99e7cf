@@ -14,6 +14,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { initPaystackTransaction } from "@/lib/paystack.functions";
 import { sendBookingReminder } from "@/lib/notifications.functions";
 import { recordBookingRequested } from "@/lib/booking-lifecycle.functions";
+import { getProviderBusyWindows } from "@/lib/availability.functions";
 
 export const Route = createFileRoute("/_authenticated/book-consult")({
   head: () => ({
@@ -60,6 +61,7 @@ function BookConsult() {
   const initPaystack = useServerFn(initPaystackTransaction);
   const notify = useServerFn(sendBookingReminder);
   const recordRequested = useServerFn(recordBookingRequested);
+  const fetchBusyWindows = useServerFn(getProviderBusyWindows);
 
   const [providers, setProviders] = useState<any[]>([]);
   const [commissionPct, setCommissionPct] = useState(20);
@@ -92,20 +94,19 @@ function BookConsult() {
   useEffect(() => {
     if (!providerId) { setAvailability([]); setTaken(new Set()); setBlackouts([]); return; }
     (async () => {
-      const [{ data: av }, { data: bk }, { data: bo }] = await Promise.all([
+      const [{ data: av }, { data: bk }, bo] = await Promise.all([
         supabase.from("provider_availability").select("*").eq("provider_id", providerId).eq("active", true),
         supabase.from("bookings").select("scheduled_at")
           .eq("provider_id", providerId)
           .gte("scheduled_at", `${date}T00:00:00Z`)
           .lte("scheduled_at", `${date}T23:59:59Z`),
-        supabase.from("provider_blackouts").select("starts_at, ends_at")
-          .eq("provider_id", providerId)
-          .lte("starts_at", `${date}T23:59:59Z`)
-          .gte("ends_at", `${date}T00:00:00Z`),
+        fetchBusyWindows({
+          data: { providerId, from: `${date}T00:00:00Z`, to: `${date}T23:59:59Z` },
+        }).catch(() => []),
       ]);
       setAvailability(av ?? []);
       setTaken(new Set((bk ?? []).map((b: any) => b.scheduled_at)));
-      setBlackouts(bo ?? []);
+      setBlackouts((bo as any[]) ?? []);
       setSlot("");
     })();
   }, [providerId, date]);
