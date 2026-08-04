@@ -13,7 +13,8 @@ const CSP_DIRECTIVES = [
   "media-src 'self' blob: https:",
   "connect-src 'self' https: wss:",
   "frame-src 'self' https://checkout.paystack.com https://js.paystack.co",
-  "frame-ancestors 'self'",
+  // Self only, plus the Lovable editor/preview shell which renders the app in an iframe.
+  "frame-ancestors 'self' https://*.lovable.app https://*.lovable.dev https://lovable.dev",
   "form-action 'self' https://checkout.paystack.com",
   "base-uri 'self'",
   "object-src 'none'",
@@ -24,6 +25,9 @@ const CSP_DIRECTIVES = [
 export const SECURITY_HEADERS: Record<string, string> = {
   "Content-Security-Policy": CSP_DIRECTIVES,
   "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+  // Note: X-Frame-Options has no allow-list syntax, so framing policy is
+  // expressed by frame-ancestors above; this header stays as a legacy fallback
+  // for browsers that ignore CSP.
   "X-Frame-Options": "SAMEORIGIN",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
