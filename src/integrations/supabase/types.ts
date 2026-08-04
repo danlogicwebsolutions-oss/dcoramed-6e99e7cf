@@ -332,6 +332,59 @@ export type Database = {
           },
         ]
       }
+      consultation_notes: {
+        Row: {
+          assessment: string | null
+          booking_id: string
+          created_at: string
+          examination_findings: string | null
+          finalized_at: string | null
+          follow_up: string | null
+          id: string
+          patient_user_id: string | null
+          plan: string | null
+          presenting_complaint: string | null
+          provider_user_id: string
+          updated_at: string
+        }
+        Insert: {
+          assessment?: string | null
+          booking_id: string
+          created_at?: string
+          examination_findings?: string | null
+          finalized_at?: string | null
+          follow_up?: string | null
+          id?: string
+          patient_user_id?: string | null
+          plan?: string | null
+          presenting_complaint?: string | null
+          provider_user_id: string
+          updated_at?: string
+        }
+        Update: {
+          assessment?: string | null
+          booking_id?: string
+          created_at?: string
+          examination_findings?: string | null
+          finalized_at?: string | null
+          follow_up?: string | null
+          id?: string
+          patient_user_id?: string | null
+          plan?: string | null
+          presenting_complaint?: string | null
+          provider_user_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consultation_notes_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ehr_records: {
         Row: {
           attachment_url: string | null
@@ -626,6 +679,63 @@ export type Database = {
           },
         ]
       }
+      medical_access_logs: {
+        Row: {
+          accessor_role: string | null
+          accessor_user_id: string
+          booking_id: string | null
+          created_at: string
+          id: string
+          ip_hint: string | null
+          patient_id: string | null
+          patient_user_id: string | null
+          purpose: string | null
+          resource: string
+          resource_id: string | null
+        }
+        Insert: {
+          accessor_role?: string | null
+          accessor_user_id: string
+          booking_id?: string | null
+          created_at?: string
+          id?: string
+          ip_hint?: string | null
+          patient_id?: string | null
+          patient_user_id?: string | null
+          purpose?: string | null
+          resource: string
+          resource_id?: string | null
+        }
+        Update: {
+          accessor_role?: string | null
+          accessor_user_id?: string
+          booking_id?: string | null
+          created_at?: string
+          id?: string
+          ip_hint?: string | null
+          patient_id?: string | null
+          patient_user_id?: string | null
+          purpose?: string | null
+          resource?: string
+          resource_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "medical_access_logs_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "medical_access_logs_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notification_log: {
         Row: {
           attempted_at: string
@@ -635,6 +745,7 @@ export type Database = {
           delivered_at: string | null
           error: string | null
           id: string
+          is_fallback: boolean
           provider: string
           provider_message_id: string | null
           recipient: string
@@ -650,6 +761,7 @@ export type Database = {
           delivered_at?: string | null
           error?: string | null
           id?: string
+          is_fallback?: boolean
           provider: string
           provider_message_id?: string | null
           recipient: string
@@ -665,6 +777,7 @@ export type Database = {
           delivered_at?: string | null
           error?: string | null
           id?: string
+          is_fallback?: boolean
           provider?: string
           provider_message_id?: string | null
           recipient?: string
@@ -886,35 +999,53 @@ export type Database = {
       }
       pharmacy_orders: {
         Row: {
+          accepted_at: string | null
           amount_ngn: number | null
+          courier_note: string | null
           created_at: string
+          delivered_at: string | null
           delivery_address: string | null
+          dispatched_at: string | null
           id: string
           patient_user_id: string | null
           paystack_reference: string | null
+          pharmacy_user_id: string | null
           prescription_id: string | null
+          rejection_reason: string | null
           status: string
           updated_at: string
         }
         Insert: {
+          accepted_at?: string | null
           amount_ngn?: number | null
+          courier_note?: string | null
           created_at?: string
+          delivered_at?: string | null
           delivery_address?: string | null
+          dispatched_at?: string | null
           id?: string
           patient_user_id?: string | null
           paystack_reference?: string | null
+          pharmacy_user_id?: string | null
           prescription_id?: string | null
+          rejection_reason?: string | null
           status?: string
           updated_at?: string
         }
         Update: {
+          accepted_at?: string | null
           amount_ngn?: number | null
+          courier_note?: string | null
           created_at?: string
+          delivered_at?: string | null
           delivery_address?: string | null
+          dispatched_at?: string | null
           id?: string
           patient_user_id?: string | null
           paystack_reference?: string | null
+          pharmacy_user_id?: string | null
           prescription_id?: string | null
+          rejection_reason?: string | null
           status?: string
           updated_at?: string
         }
@@ -932,6 +1063,7 @@ export type Database = {
         Row: {
           booking_id: string | null
           created_at: string
+          dispensed_at: string | null
           dosage: string
           duration: string
           frequency: string
@@ -941,15 +1073,18 @@ export type Database = {
           medication: string
           patient_id: string | null
           patient_user_id: string | null
+          pharmacy_note: string | null
           provider_id: string | null
           provider_user_id: string | null
           signed_at: string | null
           status: string
           updated_at: string
+          valid_until: string
         }
         Insert: {
           booking_id?: string | null
           created_at?: string
+          dispensed_at?: string | null
           dosage: string
           duration: string
           frequency: string
@@ -959,15 +1094,18 @@ export type Database = {
           medication: string
           patient_id?: string | null
           patient_user_id?: string | null
+          pharmacy_note?: string | null
           provider_id?: string | null
           provider_user_id?: string | null
           signed_at?: string | null
           status?: string
           updated_at?: string
+          valid_until?: string
         }
         Update: {
           booking_id?: string | null
           created_at?: string
+          dispensed_at?: string | null
           dosage?: string
           duration?: string
           frequency?: string
@@ -977,11 +1115,13 @@ export type Database = {
           medication?: string
           patient_id?: string | null
           patient_user_id?: string | null
+          pharmacy_note?: string | null
           provider_id?: string | null
           provider_user_id?: string | null
           signed_at?: string | null
           status?: string
           updated_at?: string
+          valid_until?: string
         }
         Relationships: [
           {
@@ -1327,6 +1467,53 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      triage_sessions: {
+        Row: {
+          booking_id: string | null
+          created_at: string
+          id: string
+          patient_user_id: string
+          red_flags: string[] | null
+          suggested_specialty: string | null
+          summary: string | null
+          transcript: Json
+          updated_at: string
+          urgency: string
+        }
+        Insert: {
+          booking_id?: string | null
+          created_at?: string
+          id?: string
+          patient_user_id: string
+          red_flags?: string[] | null
+          suggested_specialty?: string | null
+          summary?: string | null
+          transcript?: Json
+          updated_at?: string
+          urgency?: string
+        }
+        Update: {
+          booking_id?: string | null
+          created_at?: string
+          id?: string
+          patient_user_id?: string
+          red_flags?: string[] | null
+          suggested_specialty?: string | null
+          summary?: string | null
+          transcript?: Json
+          updated_at?: string
+          urgency?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "triage_sessions_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
