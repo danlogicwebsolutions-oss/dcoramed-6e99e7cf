@@ -136,6 +136,10 @@ export function downloadVisitSummaryPdf(patientName: string, bookings: any[], au
 }
 
 export function downloadRecordsPdf(patientName: string, records: any[], audit: any[] = []) {
+  return recordsPdf(patientName, records, audit);
+}
+
+function recordsPdf(patientName: string, records: any[], audit: any[] = []) {
   const doc = new jsPDF();
   header(doc, "Personal Health Records", patientName);
   let y = 58;
@@ -151,4 +155,41 @@ export function downloadRecordsPdf(patientName: string, records: any[], audit: a
   y = auditSection(doc, y + 4, audit, "Health records");
   footer(doc);
   doc.save(`d-coramed-records-${Date.now()}.pdf`);
+}
+
+export type ConsultSummary = {
+  bookingId: string;
+  providerName: string;
+  scheduledAt: string | null;
+  finalizedAt: string | null;
+  presentingComplaint: string;
+  examinationFindings: string;
+  assessment: string;
+  plan: string;
+  followUp: string;
+};
+
+export function downloadConsultSummaryPdf(patientName: string, s: ConsultSummary) {
+  const doc = new jsPDF();
+  header(doc, "Consultation Summary", patientName);
+  let y = 58;
+  y = block(doc, [
+    `Consultation #${s.bookingId.slice(0, 8)}`,
+    `Attending provider: ${s.providerName}`,
+    `Scheduled: ${s.scheduledAt ? new Date(s.scheduledAt).toLocaleString() : "On-demand"}`,
+    `Status: ${s.finalizedAt ? `Finalized ${new Date(s.finalizedAt).toLocaleString()}` : "Draft — not yet finalized by the provider"}`,
+    " ",
+  ], y);
+  const sections: Array<[string, string]> = [
+    ["Presenting complaint", s.presentingComplaint],
+    ["Examination findings", s.examinationFindings],
+    ["Assessment", s.assessment],
+    ["Plan", s.plan],
+    ["Follow-up", s.followUp],
+  ];
+  for (const [label, body] of sections) {
+    y = block(doc, [label.toUpperCase(), body?.trim() ? body : "—", " "], y);
+  }
+  footer(doc);
+  doc.save(`d-coramed-consult-summary-${s.bookingId.slice(0, 8)}.pdf`);
 }

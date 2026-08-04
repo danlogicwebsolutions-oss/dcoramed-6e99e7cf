@@ -2,7 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
-import { Pill, ShieldAlert } from "lucide-react";
+import { Pill, ShieldAlert, CalendarClock } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { logMedicalAccess } from "@/lib/access-log.functions";
 
 export const Route = createFileRoute("/_authenticated/prescriptions")({
   head: () => ({ meta: [{ title: "Prescriptions — D-Coramed" }] }),
@@ -11,10 +13,12 @@ export const Route = createFileRoute("/_authenticated/prescriptions")({
 
 function Prescriptions() {
   const [rows, setRows] = useState<any[]>([]);
+  const logAccess = useServerFn(logMedicalAccess);
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from("prescriptions").select("*, providers(full_name), patients(full_name)").order("created_at", { ascending: false });
       setRows(data ?? []);
+      logAccess({ data: { resource: "prescriptions", purpose: "Opened prescription list" } }).catch(() => {});
     })();
   }, []);
   return (
@@ -38,7 +42,12 @@ function Prescriptions() {
                   <div className="font-semibold text-primary">{r.medication}</div>
                   <div className="text-xs text-muted-foreground">{r.dosage} · {r.frequency} · {r.duration}</div>
                 </div>
-                <Badge variant={r.status === "active" ? "default" : "outline"}>{r.status}</Badge>
+                <div className="flex items-center gap-2">
+                  {r.valid_until && new Date(r.valid_until).getTime() < Date.now()
+                    ? <Badge variant="destructive" className="gap-1"><CalendarClock className="h-3 w-3" /> Expired</Badge>
+                    : r.valid_until && <Badge variant="outline" className="gap-1"><CalendarClock className="h-3 w-3" /> Valid to {new Date(r.valid_until).toLocaleDateString()}</Badge>}
+                  <Badge variant={r.status === "active" ? "default" : "outline"}>{r.status}</Badge>
+                </div>
               </div>
               {r.instructions && <p className="text-sm mt-2">{r.instructions}</p>}
               {r.is_controlled && (

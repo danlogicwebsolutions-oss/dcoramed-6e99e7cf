@@ -14,7 +14,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { verifyPaystackTransaction, initPaystackTransaction } from "@/lib/paystack.functions";
 import { sendBookingReminder } from "@/lib/notifications.functions";
 import { WebRTCConsult } from "@/components/webrtc-consult";
-import { useSearch } from "@tanstack/react-router";
+import { ConsultNotes } from "@/components/consult-notes";
+import { logMedicalAccess } from "@/lib/access-log.functions";
 
 export const Route = createFileRoute("/consult/$bookingId")({
   head: () => ({
@@ -36,6 +37,7 @@ function Consult() {
   const verify = useServerFn(verifyPaystackTransaction);
   const initPay = useServerFn(initPaystackTransaction);
   const notify = useServerFn(sendBookingReminder);
+  const logAccess = useServerFn(logMedicalAccess);
   const [booking, setBooking] = useState<any>(null);
   const [provider, setProvider] = useState<any>(null);
   const [patient, setPatient] = useState<any>(null);
@@ -98,6 +100,9 @@ function Consult() {
         setPatient(pt);
         // Fire the consult-starting reminder once; failures land in notification_log.
         notify({ data: { bookingId, kind: "consult_starting" } }).catch(() => {});
+        logAccess({
+          data: { resource: "consult_chat", bookingId, patientId: b.patient_id, purpose: "Entered secure consulting room" },
+        }).catch(() => {});
       }
     })();
   }, [bookingId]);
@@ -209,6 +214,16 @@ function Consult() {
         </div>
 
         <ConsultChat bookingId={bookingId} />
+
+        <ConsultNotes
+          bookingId={bookingId}
+          isProvider={Boolean(user?.id && provider?.user_id && user.id === provider.user_id)}
+          providerUserId={provider?.user_id ?? null}
+          patientUserId={patient?.user_id ?? null}
+          patientName={patient?.full_name ?? "Patient"}
+          providerName={provider?.full_name ?? "Provider"}
+          scheduledAt={booking?.scheduled_at ?? null}
+        />
 
         {/* Prescription pad */}
         <div className="bg-card rounded-2xl border border-border shadow-soft p-6 space-y-4">

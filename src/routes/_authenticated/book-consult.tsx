@@ -16,6 +16,8 @@ import { checkProviderSlot } from "@/lib/booking-ops.functions";
 import { sendBookingReminder } from "@/lib/notifications.functions";
 import { recordBookingRequested } from "@/lib/booking-lifecycle.functions";
 import { getProviderBusyWindows } from "@/lib/availability.functions";
+import { TriageChat } from "@/components/triage-chat";
+import { attachTriageToBooking } from "@/lib/triage.functions";
 
 export const Route = createFileRoute("/_authenticated/book-consult")({
   head: () => ({
@@ -64,6 +66,8 @@ function BookConsult() {
   const notify = useServerFn(sendBookingReminder);
   const recordRequested = useServerFn(recordBookingRequested);
   const fetchBusyWindows = useServerFn(getProviderBusyWindows);
+  const attachTriage = useServerFn(attachTriageToBooking);
+  const [triageSessionId, setTriageSessionId] = useState<string | null>(null);
 
   const [providers, setProviders] = useState<any[]>([]);
   const [commissionPct, setCommissionPct] = useState(20);
@@ -152,6 +156,7 @@ function BookConsult() {
 
       recordRequested({ data: { bookingId: booking.id } }).catch(() => {});
       notify({ data: { bookingId: booking.id, kind: "booking_confirmed" } }).catch(() => {});
+      if (triageSessionId) attachTriage({ data: { sessionId: triageSessionId, bookingId: booking.id } }).catch(() => {});
 
       const { authorizationUrl } = await initPaystack({
         data: { bookingId: booking.id, email: user.email ?? "", callbackUrl: `${window.location.origin}/appointments` },
@@ -180,6 +185,13 @@ function BookConsult() {
     >
       <div className="grid lg:grid-cols-[1.4fr_1fr] gap-6">
         <div className="glass-panel rounded-3xl p-6 space-y-5">
+          <TriageChat
+            onComplete={({ summary, specialty, sessionId }) => {
+              setTriageSessionId(sessionId);
+              setReason((prev) => prev || summary.slice(0, 240));
+              if (specialty) toast.info(`Suggested specialty: ${specialty}`);
+            }}
+          />
           <div>
             <Label htmlFor="bc-provider">Choose a verified provider</Label>
             <Select value={providerId} onValueChange={setProviderId}>
