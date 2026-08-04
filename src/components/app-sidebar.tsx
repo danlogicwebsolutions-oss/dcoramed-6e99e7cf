@@ -39,6 +39,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "My Appointments", to: "/appointments", icon: CalendarDays },
       { title: "My Patients", to: "/patients", icon: Users },
       { title: "Write Prescriptions", to: "/prescriptions", icon: Pill },
+      { title: "Order Lab Tests", to: "/lab-orders", icon: FlaskConical },
       { title: "Availability & Schedule", to: "/availability", icon: CalendarDays },
     ]},
     { label: "Business", items: [
@@ -63,6 +64,18 @@ const MENUS: Record<string, Group[]> = {
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
   ],
+  lab: [
+    { label: "Diagnostics", items: [
+      { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "Lab Order Queue", to: "/lab-orders", icon: FlaskConical },
+      { title: "Messages", to: "/messages", icon: MessageSquare },
+    ]},
+    { label: "Business", items: [
+      { title: "Earnings & Payouts", to: "/earnings", icon: Wallet },
+      { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
+      { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
+    ]},
+  ],
   admin: [
     { label: "Administration", items: [
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
@@ -79,12 +92,13 @@ const MENUS: Record<string, Group[]> = {
 function menuKeyFor(role: AppRole | null): keyof typeof MENUS {
   if (role === "platform_admin") return "admin";
   if (role === "doctor" || role === "nurse") return "doctor";
-  if (role === "pharmacy_admin" || role === "hospital_admin" || role === "lab_admin" || role === "hmo_admin") return "facility";
+  if (role === "lab_admin") return "lab";
+  if (role === "pharmacy_admin" || role === "hospital_admin" || role === "hmo_admin") return "facility";
   return "patient";
 }
 
 const ROLE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
-  patient: HeartPulse, doctor: Stethoscope, facility: Building2, admin: ShieldCheck,
+  patient: HeartPulse, doctor: Stethoscope, facility: Building2, lab: FlaskConical, admin: ShieldCheck,
 };
 
 export function AppSidebar() {
