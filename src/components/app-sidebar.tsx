@@ -29,6 +29,7 @@ const MENUS: Record<string, Group[]> = {
     { label: "Billing", items: [
       { title: "Payments & Receipts", to: "/payments", icon: Receipt },
       { title: "Download Records", to: "/download-records", icon: Download },
+      { title: "Record Access History", to: "/access-logs", icon: ShieldCheck },
     ]},
   ],
   doctor: [
@@ -68,6 +69,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Verification Queue", to: "/admin-verification", icon: BadgeCheck },
       { title: "Vetting Queue", to: "/admin", icon: ShieldCheck },
       { title: "Payment Integrity", to: "/admin-payments", icon: ShieldAlert },
+      { title: "Record Access Logs", to: "/access-logs", icon: FileText },
       { title: "Institutions", to: "/admin", icon: Building2 },
       { title: "Compliance", to: "/privacy-and-terms-and-compliance", icon: FileText },
     ]},
