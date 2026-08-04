@@ -168,7 +168,7 @@ describe("paystack webhook idempotency on (reference, event_id)", () => {
     const db = makeFakeDb([{ id: "b1", paystack_reference: "DCM-REF-0002", payment_status: "pending" }]);
     const idless: PaystackEvent = {
       event: "charge.success",
-      data: { reference: "DCM-REF-0002", channel: "bank", paid_at: "2026-07-30T09:05:00.000Z", amount: 500000 },
+      data: { reference: "DCM-REF-0002", channel: "bank", paid_at: new Date().toISOString(), amount: 500000 },
     };
 
     expect((await processPaystackEvent(db, idless)).kind).toBe("processed");
