@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.provider_owns_consult_booking(uuid, uuid, uuid) FROM authenticated;
