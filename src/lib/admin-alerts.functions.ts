@@ -9,7 +9,7 @@ export type AdminAlert = {
   severity: string;
   title: string;
   message: string | null;
-  context: Record<string, unknown> | null;
+  context: Record<string, string | number | boolean | null> | null;
   actor_user_id: string | null;
   booking_id: string | null;
   acknowledged_at: string | null;
