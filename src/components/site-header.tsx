@@ -4,7 +4,7 @@ import cacLogo from "@/assets/cac-logo.png.asset.json";
 import ndpcLogo from "@/assets/ndpc-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
-import { LayoutDashboard, LogOut } from "lucide-react";
+import { Facebook, LayoutDashboard, LogOut } from "lucide-react";
 import { AccessibilityToggle } from "@/components/accessibility-toggle";
 
 export function SiteHeader() {
