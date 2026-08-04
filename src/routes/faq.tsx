@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
-import { PublicNav, PublicHero } from "@/components/public-nav";
+import { useMemo, useState } from "react";
+import { ArrowRight, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { PublicNav, PublicHero, TrustBadges } from "@/components/public-nav";
 import { SiteFooter } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -30,11 +32,12 @@ export const Route = createFileRoute("/faq")({
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESC },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://www.dcoramed.com/faq" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: TITLE },
       { name: "twitter:description", content: DESC },
     ],
-    links: [{ rel: "canonical", href: "https://dcoramed.com/faq" }],
+    links: [{ rel: "canonical", href: "https://www.dcoramed.com/faq" }],
     scripts: [
       {
         type: "application/ld+json",
@@ -54,6 +57,13 @@ export const Route = createFileRoute("/faq")({
 });
 
 function Faq() {
+  const [query, setQuery] = useState("");
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return FAQS;
+    return FAQS.filter((f) => `${f.q} ${f.a}`.toLowerCase().includes(q));
+  }, [query]);
+
   return (
     <div className="min-h-screen bg-brand-cream flex flex-col">
       <PublicNav />
@@ -65,10 +75,33 @@ function Faq() {
         imageAlt="Nigerian healthcare professionals in a hospital corridor"
       />
 
+      <TrustBadges />
+
       <section className="bg-background">
         <div className="mx-auto max-w-3xl px-4 sm:px-6 py-20">
+          <div className="relative mb-8">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search questions — payments, prescriptions, privacy…"
+              aria-label="Search frequently asked questions"
+              className="h-12 rounded-full border-border bg-card pl-11 text-sm"
+            />
+          </div>
+          <p aria-live="polite" className="mb-4 text-xs font-medium text-muted-foreground">
+            {results.length} of {FAQS.length} questions
+          </p>
+
+          {results.length === 0 && (
+            <p className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
+              No questions match “{query}”. Try a different word, or email danlogicwebsolutions@dcoramed.com.
+            </p>
+          )}
+
           <Accordion type="single" collapsible className="space-y-3">
-            {FAQS.map((f, i) => (
+            {results.map((f, i) => (
               <AccordionItem key={f.q} value={`i${i}`} className="rounded-2xl border border-border bg-card px-5">
                 <AccordionTrigger className="text-left text-base font-semibold text-primary hover:no-underline">
                   {f.q}
