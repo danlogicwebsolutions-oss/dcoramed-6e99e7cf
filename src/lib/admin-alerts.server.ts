@@ -10,8 +10,10 @@ export type AdminAlertKind =
   | "payment_failure"
   | "security";
 
+/** Platform owner inbox for operational alerts. */
+const PLATFORM_ALERT_INBOX = "enemari2023@gmail.com";
+
 export type AdminAlertInput = {
-  kind: AdminAlertKind;
   kind: AdminAlertKind;
   severity?: "info" | "warning" | "critical";
   title: string;
