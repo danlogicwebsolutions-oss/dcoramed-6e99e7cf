@@ -3,7 +3,8 @@ import { useEffect } from "react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
-import { Loader2, Bell, Search } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
+import { NotificationBell } from "@/components/notification-bell";
 import logo from "@/assets/dcoramed-logo.png";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -15,9 +16,9 @@ export const Route = createFileRoute("/_authenticated")({
 // pages is intercepted here and redirected to the role's default landing.
 const ROLE_ALLOW: Record<string, string[]> = {
   patient:  ["/dashboard", "/booking", "/book-consult", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/download-records", "/profile", "/consult"],
-  doctor:   ["/dashboard", "/appointments", "/patients", "/prescriptions", "/availability", "/earnings", "/messages", "/profile", "/consult", "/provider-onboarding", "/credentials"],
+  doctor:   ["/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/availability", "/earnings", "/messages", "/profile", "/consult", "/provider-onboarding", "/credentials"],
   facility: ["/dashboard", "/pharmacy", "/inventory", "/earnings", "/messages", "/profile", "/provider-onboarding", "/credentials"],
-  admin:    ["/dashboard", "/admin", "/admin-verification", "/privacy-and-terms-and-compliance", "/profile"],
+  admin:    ["/dashboard", "/admin", "/admin-payments", "/admin-verification", "/privacy-and-terms-and-compliance", "/profile"],
 };
 const ROLE_HOME: Record<string, string> = {
   patient: "/dashboard", doctor: "/dashboard", facility: "/dashboard", admin: "/dashboard",
@@ -80,9 +81,7 @@ function AuthenticatedLayout() {
                   className="bg-transparent outline-none placeholder:text-sidebar-foreground/50 w-64"
                 />
               </div>
-              <button className="grid h-8 w-8 place-items-center rounded-md hover:bg-sidebar-accent/60" aria-label="Notifications">
-                <Bell className="h-4 w-4" />
-              </button>
+              <NotificationBell />
               <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-sidebar-border/60">
                 <div className="grid h-8 w-8 place-items-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground text-[11px] font-bold">
                   {(profile?.full_name ?? user?.email ?? "U").slice(0, 1).toUpperCase()}

@@ -25,6 +25,8 @@ export const Route = createFileRoute("/admin-login")({
   component: AdminLogin,
 });
 
+const ADMIN_EMAIL = "enemari2023@gmail.com";
+
 function AdminLogin() {
   const nav = useNavigate();
   const { session, roles, loading } = useAuth();
@@ -41,8 +43,12 @@ function AdminLogin() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    const entered = email.trim().toLowerCase();
+    if (entered !== ADMIN_EMAIL) {
+      return toast.error("This email is not authorised for the D-Coramed command console.");
+    }
     setBusy(true);
-    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email: entered, password });
     if (error || !data.user) {
       setBusy(false);
       return toast.error(friendlyAuthError(error?.message ?? "Sign in failed"));
