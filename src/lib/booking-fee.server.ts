@@ -1,0 +1,58 @@
+/**
+ * Server-only booking fee arithmetic.
+ *
+ * Kept out of the *.functions.ts wrapper so the server-fn splitter never
+ * loses the helper at runtime.
+ */
+
+export type FeeQuote = {
+  providerId: string;
+  providerName: string | null;
+  feeKobo: number;
+  feeNgn: number;
+  commissionPercent: number;
+  platformCommissionKobo: number;
+  providerShareKobo: number;
+  splitReady: boolean;
+};
+
+export const DEFAULT_CONSULT_FEE_KOBO = 1_500_000;
+export const DEFAULT_COMMISSION_PERCENT = 20;
+
+export function splitFee(feeKobo: number, commissionPercent: number) {
+  const pct = Math.max(0, Math.min(100, commissionPercent));
+  const platformCommissionKobo = Math.round((feeKobo * pct) / 100);
+  return {
+    commissionPercent: pct,
+    platformCommissionKobo,
+    providerShareKobo: feeKobo - platformCommissionKobo,
+  };
+}
+
+export async function quoteBookingFee(admin: any, providerId: string): Promise<FeeQuote> {
+  const [{ data: provider }, { data: settings }] = await Promise.all([
+    admin
+      .from("providers")
+      .select("id, full_name, consultation_fee_kobo, paystack_subaccount_code, verification_status")
+      .eq("id", providerId)
+      .maybeSingle(),
+    admin.from("system_settings").select("platform_commission_percent").limit(1).maybeSingle(),
+  ]);
+
+  if (!provider) throw new Error("Provider not found");
+  if (provider.verification_status !== "active") {
+    throw new Error("This provider is not currently accepting consultations.");
+  }
+
+  const feeKobo = provider.consultation_fee_kobo ?? DEFAULT_CONSULT_FEE_KOBO;
+  const split = splitFee(feeKobo, settings?.platform_commission_percent ?? DEFAULT_COMMISSION_PERCENT);
+
+  return {
+    providerId: provider.id,
+    providerName: provider.full_name ?? null,
+    feeKobo,
+    feeNgn: Math.round(feeKobo / 100),
+    splitReady: Boolean(provider.paystack_subaccount_code),
+    ...split,
+  };
+}
