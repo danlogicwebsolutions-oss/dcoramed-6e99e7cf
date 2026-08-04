@@ -31,9 +31,15 @@ export const cancelBooking = createServerFn({ method: "POST" })
     if (b.status === "cancelled") return { ok: true, status: "cancelled" };
     if (b.status === "completed") throw new Error("A completed consultation cannot be cancelled.");
 
-    const nextPayment = b.payment_status === "successful" || b.payment_status === "paid"
-      ? "refund_pending"
-      : b.payment_status;
+    const wasPaid = b.payment_status === "successful" || b.payment_status === "paid";
+    let refundDetail = "";
+    let nextPayment = b.payment_status;
+    if (wasPaid) {
+      const ops = await import("@/lib/booking-ops.server");
+      const refund = await ops.refundBookingPayment(b.id);
+      nextPayment = refund.status;
+      refundDetail = refund.detail;
+    }
 
     const { error } = await supabaseAdmin
       .from("bookings")
@@ -45,23 +51,23 @@ export const cancelBooking = createServerFn({ method: "POST" })
       booking_id: b.id, actor_user_id: context.userId, actor_role: actorRole,
       action: "cancelled", from_status: b.status, to_status: "cancelled",
       from_payment_status: b.payment_status, to_payment_status: nextPayment,
-      note: data.reason ?? null,
+      note: [data.reason, refundDetail].filter(Boolean).join(" · ") || null,
     });
 
     const when = lib.formatWhen(b.scheduled_at);
     await lib.notifyUsers([parties.patientUserId, parties.providerUserId], {
       bookingId: b.id, kind: "booking_cancelled",
       title: "Consultation cancelled",
-      body: `The consultation with ${parties.providerName} scheduled for ${when} was cancelled.${nextPayment === "refund_pending" ? " A refund is being processed." : ""}`,
+      body: `The consultation with ${parties.providerName} scheduled for ${when} was cancelled.${wasPaid ? " A refund is being processed." : ""}`,
     });
     await lib.sendLifecycleEmail({
       bookingId: b.id, to: parties.patientEmail, recipientUserId: parties.patientUserId,
       template: "booking_cancelled",
       subject: "Your D-Coramed consultation was cancelled",
-      text: `Hi ${parties.patientName}, your consultation with ${parties.providerName} for ${when} has been cancelled.${nextPayment === "refund_pending" ? " Your payment has been queued for refund." : ""} No clinical details are shared in this message (NDPA 2023).`,
+      text: `Hi ${parties.patientName}, your consultation with ${parties.providerName} for ${when} has been cancelled.${wasPaid ? ` ${refundDetail}` : ""} No clinical details are shared in this message (NDPA 2023).`,
     });
 
-    return { ok: true, status: "cancelled", paymentStatus: nextPayment };
+    return { ok: true, status: "cancelled", paymentStatus: nextPayment, refundDetail };
   });
 
 /** Patient or provider moves a booking to a new time slot. */
@@ -83,13 +89,13 @@ export const rescheduleBooking = createServerFn({ method: "POST" })
     if (Number.isNaN(Date.parse(nextIso))) throw new Error("Invalid date/time.");
     if (new Date(nextIso).getTime() < Date.now()) throw new Error("Pick a future time slot.");
 
-    const { data: clash } = await supabaseAdmin
-      .from("bookings").select("id")
-      .eq("provider_id", b.provider_id)
-      .eq("scheduled_at", nextIso)
-      .neq("id", b.id)
-      .maybeSingle();
-    if (clash) throw new Error("That slot has just been taken. Please pick another time.");
+    const { checkSlotConflict } = await import("@/lib/booking-ops.server");
+    const conflict = await checkSlotConflict({
+      providerId: b.provider_id,
+      scheduledAt: nextIso,
+      ignoreBookingId: b.id,
+    });
+    if (!conflict.ok) throw new Error(conflict.reason ?? "That time is not available.");
 
     const { error } = await supabaseAdmin
       .from("bookings").update({ scheduled_at: nextIso }).eq("id", b.id);

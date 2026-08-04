@@ -56,6 +56,7 @@ import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/e
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as ApiPublicHooksBookingRemindersRouteImport } from './routes/api/public/hooks/booking-reminders'
+import { Route as ApiPublicHooksBookingMaintenanceRouteImport } from './routes/api/public/hooks/booking-maintenance'
 
 const UnsubscribeRoute = UnsubscribeRouteImport.update({
   id: '/unsubscribe',
@@ -312,6 +313,12 @@ const ApiPublicHooksBookingRemindersRoute =
     path: '/api/public/hooks/booking-reminders',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksBookingMaintenanceRoute =
+  ApiPublicHooksBookingMaintenanceRouteImport.update({
+    id: '/api/public/hooks/booking-maintenance',
+    path: '/api/public/hooks/booking-maintenance',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -354,6 +361,7 @@ export interface FileRoutesByFullPath {
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
+  '/api/public/hooks/booking-maintenance': typeof ApiPublicHooksBookingMaintenanceRoute
   '/api/public/hooks/booking-reminders': typeof ApiPublicHooksBookingRemindersRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -402,6 +410,7 @@ export interface FileRoutesByTo {
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
+  '/api/public/hooks/booking-maintenance': typeof ApiPublicHooksBookingMaintenanceRoute
   '/api/public/hooks/booking-reminders': typeof ApiPublicHooksBookingRemindersRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -452,6 +461,7 @@ export interface FileRoutesById {
   '/_authenticated/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
+  '/api/public/hooks/booking-maintenance': typeof ApiPublicHooksBookingMaintenanceRoute
   '/api/public/hooks/booking-reminders': typeof ApiPublicHooksBookingRemindersRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -502,6 +512,7 @@ export interface FileRouteTypes {
     | '/pharmacy/pending'
     | '/api/public/paystack-webhook'
     | '/lovable/email/suppression'
+    | '/api/public/hooks/booking-maintenance'
     | '/api/public/hooks/booking-reminders'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -550,6 +561,7 @@ export interface FileRouteTypes {
     | '/pharmacy/pending'
     | '/api/public/paystack-webhook'
     | '/lovable/email/suppression'
+    | '/api/public/hooks/booking-maintenance'
     | '/api/public/hooks/booking-reminders'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -599,6 +611,7 @@ export interface FileRouteTypes {
     | '/_authenticated/pharmacy/pending'
     | '/api/public/paystack-webhook'
     | '/lovable/email/suppression'
+    | '/api/public/hooks/booking-maintenance'
     | '/api/public/hooks/booking-reminders'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -624,6 +637,7 @@ export interface RootRouteChildren {
   GuidesOnlineConsultationPrepRoute: typeof GuidesOnlineConsultationPrepRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
+  ApiPublicHooksBookingMaintenanceRoute: typeof ApiPublicHooksBookingMaintenanceRoute
   ApiPublicHooksBookingRemindersRoute: typeof ApiPublicHooksBookingRemindersRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -963,6 +977,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksBookingRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/booking-maintenance': {
+      id: '/api/public/hooks/booking-maintenance'
+      path: '/api/public/hooks/booking-maintenance'
+      fullPath: '/api/public/hooks/booking-maintenance'
+      preLoaderRoute: typeof ApiPublicHooksBookingMaintenanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1053,6 +1074,7 @@ const rootRouteChildren: RootRouteChildren = {
   GuidesOnlineConsultationPrepRoute: GuidesOnlineConsultationPrepRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
+  ApiPublicHooksBookingMaintenanceRoute: ApiPublicHooksBookingMaintenanceRoute,
   ApiPublicHooksBookingRemindersRoute: ApiPublicHooksBookingRemindersRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
