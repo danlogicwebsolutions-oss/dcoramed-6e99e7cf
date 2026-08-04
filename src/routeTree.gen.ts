@@ -13,6 +13,7 @@ import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as ServicesRouteImport } from './routes/services'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as PrivacyAndTermsAndComplianceRouteImport } from './routes/privacy-and-terms-and-compliance'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -54,6 +55,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAccessLogsRouteImport } from './routes/_authenticated/access-logs'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
+import { Route as ApiPublicCspReportRouteImport } from './routes/api/public/csp-report'
 import { Route as AuthenticatedPharmacyPendingRouteImport } from './routes/_authenticated/pharmacy.pending'
 import { Route as AuthenticatedPharmacyNewRouteImport } from './routes/_authenticated/pharmacy.new'
 import { Route as AuthenticatedPharmacyCompletedRouteImport } from './routes/_authenticated/pharmacy.completed'
@@ -83,6 +85,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const ServicesRoute = ServicesRouteImport.update({
   id: '/services',
   path: '/services',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -304,6 +311,11 @@ const ApiPublicPaystackWebhookRoute =
     path: '/api/public/paystack-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCspReportRoute = ApiPublicCspReportRouteImport.update({
+  id: '/api/public/csp-report',
+  path: '/api/public/csp-report',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedPharmacyPendingRoute =
   AuthenticatedPharmacyPendingRouteImport.update({
     id: '/pending',
@@ -374,6 +386,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
@@ -409,6 +422,7 @@ export interface FileRoutesByFullPath {
   '/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
   '/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
+  '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/api/public/hooks/booking-maintenance': typeof ApiPublicHooksBookingMaintenanceRoute
@@ -430,6 +444,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
@@ -465,6 +480,7 @@ export interface FileRoutesByTo {
   '/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
   '/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
+  '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/api/public/hooks/booking-maintenance': typeof ApiPublicHooksBookingMaintenanceRoute
@@ -488,6 +504,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
@@ -523,6 +540,7 @@ export interface FileRoutesById {
   '/_authenticated/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
   '/_authenticated/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/_authenticated/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
+  '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/api/public/hooks/booking-maintenance': typeof ApiPublicHooksBookingMaintenanceRoute
@@ -546,6 +564,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/privacy-and-terms-and-compliance'
     | '/profile'
+    | '/reset-password'
     | '/services'
     | '/sitemap.xml'
     | '/terms'
@@ -581,6 +600,7 @@ export interface FileRouteTypes {
     | '/pharmacy/completed'
     | '/pharmacy/new'
     | '/pharmacy/pending'
+    | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
     | '/lovable/email/suppression'
     | '/api/public/hooks/booking-maintenance'
@@ -602,6 +622,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/privacy-and-terms-and-compliance'
     | '/profile'
+    | '/reset-password'
     | '/services'
     | '/sitemap.xml'
     | '/terms'
@@ -637,6 +658,7 @@ export interface FileRouteTypes {
     | '/pharmacy/completed'
     | '/pharmacy/new'
     | '/pharmacy/pending'
+    | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
     | '/lovable/email/suppression'
     | '/api/public/hooks/booking-maintenance'
@@ -659,6 +681,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/privacy-and-terms-and-compliance'
     | '/profile'
+    | '/reset-password'
     | '/services'
     | '/sitemap.xml'
     | '/terms'
@@ -694,6 +717,7 @@ export interface FileRouteTypes {
     | '/_authenticated/pharmacy/completed'
     | '/_authenticated/pharmacy/new'
     | '/_authenticated/pharmacy/pending'
+    | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
     | '/lovable/email/suppression'
     | '/api/public/hooks/booking-maintenance'
@@ -717,6 +741,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   PrivacyAndTermsAndComplianceRoute: typeof PrivacyAndTermsAndComplianceRoute
   ProfileRoute: typeof ProfileRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   ServicesRoute: typeof ServicesRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
@@ -724,6 +749,7 @@ export interface RootRouteChildren {
   ConsultBookingIdRoute: typeof ConsultBookingIdRoute
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
   GuidesOnlineConsultationPrepRoute: typeof GuidesOnlineConsultationPrepRoute
+  ApiPublicCspReportRoute: typeof ApiPublicCspReportRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
   ApiPublicHooksBookingMaintenanceRoute: typeof ApiPublicHooksBookingMaintenanceRoute
@@ -763,6 +789,13 @@ declare module '@tanstack/react-router' {
       path: '/services'
       fullPath: '/services'
       preLoaderRoute: typeof ServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -1052,6 +1085,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaystackWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/csp-report': {
+      id: '/api/public/csp-report'
+      path: '/api/public/csp-report'
+      fullPath: '/api/public/csp-report'
+      preLoaderRoute: typeof ApiPublicCspReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/pharmacy/pending': {
       id: '/_authenticated/pharmacy/pending'
       path: '/pending'
@@ -1213,6 +1253,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   PrivacyAndTermsAndComplianceRoute: PrivacyAndTermsAndComplianceRoute,
   ProfileRoute: ProfileRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   ServicesRoute: ServicesRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
@@ -1220,6 +1261,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConsultBookingIdRoute: ConsultBookingIdRoute,
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
   GuidesOnlineConsultationPrepRoute: GuidesOnlineConsultationPrepRoute,
+  ApiPublicCspReportRoute: ApiPublicCspReportRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
   ApiPublicHooksBookingMaintenanceRoute: ApiPublicHooksBookingMaintenanceRoute,

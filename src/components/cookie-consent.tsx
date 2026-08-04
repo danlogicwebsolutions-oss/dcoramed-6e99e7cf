@@ -49,7 +49,7 @@ export function CookieConsent() {
     if (!getCookiePrefs()) setVisible(true);
   }, []);
 
-  function save(prefs: { analytics: boolean; marketing: boolean }) {
+  function save(prefs: { analytics: boolean; marketing: boolean }, action: "accept_all" | "reject_optional" | "custom") {
     const value: CookiePrefs = { essential: true, ...prefs };
     window.localStorage.setItem(
       STORAGE_KEY,
@@ -58,7 +58,14 @@ export function CookieConsent() {
     setVisible(false);
     window.dispatchEvent(new CustomEvent("dcoramed:cookie-consent", { detail: value }));
     recordCookieConsent({
-      data: { visitorToken: visitorToken(), essential: true, policyVersion: POLICY_VERSION, ...prefs },
+      data: {
+        visitorToken: visitorToken(),
+        essential: true,
+        policyVersion: POLICY_VERSION,
+        action,
+        pageHint: window.location.pathname.slice(0, 200),
+        ...prefs,
+      },
     }).catch(() => {});
   }
 
@@ -110,14 +117,14 @@ export function CookieConsent() {
             )}
 
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button size="sm" className="rounded-full" onClick={() => save({ analytics: true, marketing: true })}>
+              <Button size="sm" className="rounded-full" onClick={() => save({ analytics: true, marketing: true }, "accept_all")}>
                 Accept all
               </Button>
-              <Button size="sm" variant="outline" className="rounded-full" onClick={() => save({ analytics: false, marketing: false })}>
+              <Button size="sm" variant="outline" className="rounded-full" onClick={() => save({ analytics: false, marketing: false }, "reject_optional")}>
                 Reject optional
               </Button>
               {customising ? (
-                <Button size="sm" variant="ghost" className="rounded-full" onClick={() => save({ analytics, marketing })}>
+                <Button size="sm" variant="ghost" className="rounded-full" onClick={() => save({ analytics, marketing }, "custom")}>
                   Save my choices
                 </Button>
               ) : (

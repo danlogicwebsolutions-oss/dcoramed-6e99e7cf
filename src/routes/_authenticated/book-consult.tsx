@@ -19,6 +19,7 @@ import { getProviderBusyWindows } from "@/lib/availability.functions";
 import { calculateBookingFee } from "@/lib/booking-fee.functions";
 import { TriageChat } from "@/components/triage-chat";
 import { attachTriageToBooking } from "@/lib/triage.functions";
+import { reportTriageGateBlock } from "@/lib/admin-alerts.functions";
 
 export const Route = createFileRoute("/_authenticated/book-consult")({
   head: () => ({
@@ -138,7 +139,28 @@ function BookConsult() {
   const ready = !!providerId && !!slot && consent && !!user && !!triageSessionId;
 
   async function requestConsult() {
-    if (!user || !ready) return;
+    if (!user || !ready) {
+      // Blocked before anything is created — log it for admins with full context.
+      const missing = [
+        !providerId ? "provider" : null,
+        !slot ? "time_slot" : null,
+        !consent ? "consent" : null,
+        !triageSessionId ? "completed_triage" : null,
+      ].filter(Boolean) as string[];
+      if (missing.length) {
+        reportTriageGateBlock({
+          data: {
+            reason: missing.includes("completed_triage")
+              ? "Patient attempted to book without completing the mandatory AI triage session."
+              : `Booking attempt incomplete: missing ${missing.join(", ")}.`,
+            providerId: providerId || null,
+            scheduledAt: slot || null,
+            missing,
+          },
+        }).catch(() => {});
+      }
+      return;
+    }
     setBusy(true);
     try {
       const conflict = await checkSlot({ data: { providerId, scheduledAt: slot } });

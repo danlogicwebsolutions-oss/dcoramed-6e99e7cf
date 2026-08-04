@@ -4,7 +4,7 @@ import cacLogo from "@/assets/cac-logo.png.asset.json";
 import ndpcLogo from "@/assets/ndpc-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
-import { LayoutDashboard, LogOut } from "lucide-react";
+import { Facebook, LayoutDashboard, LogOut } from "lucide-react";
 import { AccessibilityToggle } from "@/components/accessibility-toggle";
 
 export function SiteHeader() {
@@ -83,7 +83,23 @@ export function SiteFooter() {
           <ul className="space-y-1 text-muted-foreground text-xs">
             <li>Dan Logic Web Solutions</li>
             <li>09077329120 / 08114567946</li>
-            <li>danlogicwebsolutions@gmail.com</li>
+            <li>
+              <a href="mailto:danlogicwebsolutions@dcoramed.com" className="hover:text-primary underline-offset-2 hover:underline">
+                danlogicwebsolutions@dcoramed.com
+              </a>
+            </li>
+            <li className="pt-2">
+              <a
+                href="https://www.facebook.com/profile.php?id=100092007801454"
+                target="_blank"
+                rel="me noopener noreferrer"
+                aria-label="Follow D-Coramed on Facebook (opens in a new tab)"
+                className="inline-flex items-center gap-2 text-primary hover:underline underline-offset-2"
+              >
+                <Facebook className="h-4 w-4" aria-hidden="true" />
+                Follow us on Facebook
+              </a>
+            </li>
           </ul>
         </div>
       </div>

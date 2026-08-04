@@ -36,28 +36,71 @@ export const runTriage = createServerFn({ method: "POST" })
   .inputValidator((d) => schema.parse(d))
   .handler(async ({ data, context }): Promise<TriageResult> => {
     const key = process.env["LOVABLE_API_KEY"];
-    if (!key) throw new Error("AI triage is not configured yet.");
+    const { logAdminAlert } = await import("@/lib/admin-alerts.server");
+    const alertFailure = async (reason: string, extra: Record<string, unknown>, severity: "warning" | "critical" = "warning") => {
+      await logAdminAlert({
+        kind: "triage_failure",
+        severity,
+        title: "AI triage failed",
+        message: reason,
+        actorUserId: context.userId,
+        context: {
+          patient_user_id: context.userId,
+          session_id: data.sessionId ?? null,
+          turns: data.messages.length,
+          last_patient_message: data.messages.filter((m) => m.role === "user").slice(-1)[0]?.content?.slice(0, 500) ?? null,
+          ...extra,
+        },
+      });
+    };
 
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Lovable-API-Key": key },
-      body: JSON.stringify({
-        model: "google/gemini-3.6-flash",
-        messages: [{ role: "system", content: SYSTEM }, ...data.messages],
-        stream: false,
-      }),
-    });
+    if (!key) {
+      await alertFailure("LOVABLE_API_KEY is not configured — triage cannot run.", { stage: "config" }, "critical");
+      throw new Error("AI triage is not configured yet.");
+    }
 
-    if (res.status === 429) throw new Error("Triage is busy right now — please try again in a moment.");
-    if (res.status === 402) throw new Error("AI triage is temporarily unavailable. Please book directly.");
-    if (!res.ok) throw new Error(`Triage failed (${res.status}).`);
+    let res: Response;
+    try {
+      res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Lovable-API-Key": key },
+        body: JSON.stringify({
+          model: "google/gemini-3.6-flash",
+          messages: [{ role: "system", content: SYSTEM }, ...data.messages],
+          stream: false,
+        }),
+      });
+    } catch (e: any) {
+      await alertFailure(`Triage gateway unreachable: ${e?.message ?? "network error"}`, { stage: "network" }, "critical");
+      throw new Error("AI triage is temporarily unreachable. Please try again shortly.");
+    }
+
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      await alertFailure(
+        `Triage gateway returned ${res.status}.`,
+        { stage: "gateway", status: res.status, body: body.slice(0, 800) },
+        res.status === 402 || res.status >= 500 ? "critical" : "warning",
+      );
+      if (res.status === 429) throw new Error("Triage is busy right now — please try again in a moment.");
+      if (res.status === 402) throw new Error("AI triage is temporarily unavailable. Please book directly.");
+      throw new Error(`Triage failed (${res.status}).`);
+    }
 
     const json = (await res.json()) as any;
     const raw = String(json?.choices?.[0]?.message?.content ?? "").trim();
     const cleaned = raw.replace(/^```(?:json)?/u, "").replace(/```$/u, "").trim();
 
     let parsed: any = {};
-    try { parsed = JSON.parse(cleaned); } catch { parsed = { reply: cleaned || "Could you describe your symptoms a little more?", done: false }; }
+    try {
+      parsed = JSON.parse(cleaned);
+    } catch {
+      await alertFailure("Triage model returned unparseable output; fell back to a plain reply.", {
+        stage: "parse",
+        raw_output: cleaned.slice(0, 800),
+      });
+      parsed = { reply: cleaned || "Could you describe your symptoms a little more?", done: false };
+    }
 
     const urgency: TriageResult["urgency"] =
       parsed.urgency === "emergency" || parsed.urgency === "urgent" ? parsed.urgency : "routine";

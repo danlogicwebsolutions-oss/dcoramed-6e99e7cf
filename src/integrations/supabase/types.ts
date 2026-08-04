@@ -14,6 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_alerts: {
+        Row: {
+          acknowledged_at: string | null
+          acknowledged_by: string | null
+          actor_user_id: string | null
+          booking_id: string | null
+          context: Json
+          created_at: string
+          id: string
+          kind: string
+          message: string | null
+          severity: string
+          title: string
+        }
+        Insert: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          actor_user_id?: string | null
+          booking_id?: string | null
+          context?: Json
+          created_at?: string
+          id?: string
+          kind: string
+          message?: string | null
+          severity?: string
+          title: string
+        }
+        Update: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          actor_user_id?: string | null
+          booking_id?: string | null
+          context?: Json
+          created_at?: string
+          id?: string
+          kind?: string
+          message?: string | null
+          severity?: string
+          title?: string
+        }
+        Relationships: []
+      }
       booking_events: {
         Row: {
           action: string
@@ -384,6 +426,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      cookie_consent_events: {
+        Row: {
+          action: string
+          analytics: boolean
+          created_at: string
+          essential: boolean
+          id: string
+          marketing: boolean
+          page_hint: string | null
+          policy_version: string
+          user_id: string | null
+          visitor_token: string
+        }
+        Insert: {
+          action?: string
+          analytics?: boolean
+          created_at?: string
+          essential?: boolean
+          id?: string
+          marketing?: boolean
+          page_hint?: string | null
+          policy_version: string
+          user_id?: string | null
+          visitor_token: string
+        }
+        Update: {
+          action?: string
+          analytics?: boolean
+          created_at?: string
+          essential?: boolean
+          id?: string
+          marketing?: boolean
+          page_hint?: string | null
+          policy_version?: string
+          user_id?: string | null
+          visitor_token?: string
+        }
+        Relationships: []
       }
       cookie_consents: {
         Row: {

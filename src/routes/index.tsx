@@ -28,11 +28,18 @@ export const Route = createFileRoute("/")({
       { property: "og:description", content: "Book video consultations with MDCN-verified Nigerian doctors. E-prescriptions, lab orders and secure payments in one portal." },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://www.dcoramed.com/" },
+      { property: "og:site_name", content: "D-Coramed" },
+      { property: "og:locale", content: "en_NG" },
+      { property: "article:publisher", content: "https://www.facebook.com/profile.php?id=100092007801454" },
+      { property: "fb:pages", content: "100092007801454" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "D-Coramed — Online Doctors in Nigeria" },
       { name: "twitter:description", content: "Book video consultations with MDCN-verified Nigerian doctors. E-prescriptions, lab orders and secure payments in one portal." },
     ],
-    links: [{ rel: "canonical", href: "https://www.dcoramed.com/" }],
+    links: [
+      { rel: "canonical", href: "https://www.dcoramed.com/" },
+      { rel: "me", href: "https://www.facebook.com/profile.php?id=100092007801454" },
+    ],
     scripts: [
       {
         type: "application/ld+json",
@@ -44,6 +51,7 @@ export const Route = createFileRoute("/")({
           description:
             "Nigerian telemedicine marketplace connecting patients with MDCN-verified doctors, hospitals, pharmacies and laboratories.",
           email: "danlogicwebsolutions@dcoramed.com",
+          sameAs: ["https://www.facebook.com/profile.php?id=100092007801454"],
           areaServed: { "@type": "Country", name: "Nigeria" },
           parentOrganization: { "@type": "Organization", name: "Dan Logic Web Solutions" },
           medicalSpecialty: "PrimaryCare",

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { listAuditTrail, type AuditRow } from "@/lib/audit-viewer.functions";
+import { listAuditTrail, type AuditRow, type AuditViewerRole } from "@/lib/audit-viewer.functions";
 import { PageShell } from "@/components/page-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,15 @@ const STREAMS = [
   { value: "clinical", label: "Consultation notes & clinical records" },
   { value: "provider_verification", label: "Provider verification actions" },
   { value: "payments", label: "Payment & financial actions" },
+  { value: "consent", label: "Cookie consent changes" },
+  { value: "alerts", label: "Platform alerts (triage & security)" },
 ] as const;
+
+const ROLE_LABEL: Record<AuditViewerRole, string> = {
+  platform_admin: "Platform administrator — full platform-wide trail",
+  doctor: "Clinician — entries where you are the acting clinician",
+  patient: "Patient — entries about your own records",
+};
 
 function AuditLogs() {
   const fetchTrail = useServerFn(listAuditTrail);
@@ -39,6 +47,8 @@ function AuditLogs() {
   const [to, setTo] = useState("");
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<AuditRow[]>([]);
+  const [role, setRole] = useState<AuditViewerRole | null>(null);
+  const [allowed, setAllowed] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,9 +57,13 @@ function AuditLogs() {
     setError(null);
     try {
       const r = await fetchTrail({ data: { stream, from: from || undefined, to: to || undefined, limit: 500 } });
-      setRows(r as AuditRow[]);
+      setRows(r.rows);
+      setRole(r.role);
+      setAllowed(r.streams);
     } catch (e: any) {
-      setError(e?.message ?? "Could not load the audit trail.");
+      setError(/forbidden/i.test(e?.message ?? "")
+        ? "You do not have permission to view this log stream."
+        : e?.message ?? "Could not load the audit trail.");
       setRows([]);
     } finally {
       setLoading(false);
@@ -59,16 +73,20 @@ function AuditLogs() {
   useEffect(() => { void load(); }, [stream, from, to]);
 
   const filtered = rows.filter((r) =>
-    !q || `${r.action} ${r.entity} ${r.actor_role ?? ""} ${r.actor ?? ""} ${r.subject ?? ""} ${r.detail ?? ""}`
+    !q || `${r.action} ${r.entity} ${r.actor_role ?? ""} ${r.actor ?? ""} ${r.subject ?? ""} ${r.patient ?? ""} ${r.provider ?? ""} ${r.detail ?? ""}`
       .toLowerCase().includes(q.toLowerCase()));
 
+  const visibleStreams = STREAMS.filter((s) => allowed.length === 0 || allowed.includes(s.value));
+
   function exportCsv() {
-    const head = "timestamp,stream,action,entity,actor,actor_role,subject,detail\n";
+    const cell = (v: unknown) => `"${String(v ?? "").replace(/"/gu, '""')}"`;
+    const head = ["timestamp", "stream", "action", "entity", "patient", "provider", "actor", "actor_role", "subject", "detail"];
     const body = filtered.map((r) => [
       new Date(r.created_at).toISOString(), r.stream, r.action, r.entity,
-      r.actor ?? "", r.actor_role ?? "", r.subject ?? "", (r.detail ?? "").replace(/,/gu, ";"),
-    ].join(",")).join("\n");
-    const url = URL.createObjectURL(new Blob([head + body], { type: "text/csv" }));
+      r.patient ?? "", r.provider ?? "", r.actor ?? "", r.actor_role ?? "", r.subject ?? "", r.detail ?? "",
+    ].map(cell).join(","));
+    const csv = `\uFEFF${[head.map(cell).join(","), ...body].join("\r\n")}`;
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url; a.download = `d-coramed-audit-${stream}-${Date.now()}.csv`; a.click();
     URL.revokeObjectURL(url);
@@ -87,7 +105,7 @@ function AuditLogs() {
           <Select value={stream} onValueChange={(v) => setStream(v as any)}>
             <SelectTrigger id="al-stream" aria-label="Choose which audit stream to view"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {STREAMS.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+              {visibleStreams.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
@@ -115,6 +133,9 @@ function AuditLogs() {
         <span role="status" aria-live="polite" className="text-xs text-muted-foreground">
           {loading ? "Loading audit entries…" : `${filtered.length} entries`}
         </span>
+        {role && (
+          <Badge variant="outline" className="text-[11px]">{ROLE_LABEL[role]}</Badge>
+        )}
       </div>
 
       {error && (
@@ -134,6 +155,8 @@ function AuditLogs() {
                 <th scope="col" className="p-3">When</th>
                 <th scope="col" className="p-3">Action</th>
                 <th scope="col" className="p-3">Entity</th>
+                <th scope="col" className="p-3">Patient</th>
+                <th scope="col" className="p-3">Provider</th>
                 <th scope="col" className="p-3">Actor</th>
                 <th scope="col" className="p-3">Subject</th>
                 <th scope="col" className="p-3">Detail</th>
@@ -145,6 +168,8 @@ function AuditLogs() {
                   <td className="p-3 whitespace-nowrap">{new Date(r.created_at).toLocaleString()}</td>
                   <td className="p-3"><Badge variant="outline">{r.action}</Badge></td>
                   <td className="p-3">{r.entity}</td>
+                  <td className="p-3 font-mono text-[11px]">{r.patient ? r.patient.slice(0, 8) : "—"}</td>
+                  <td className="p-3 font-mono text-[11px]">{r.provider ? r.provider.slice(0, 8) : "—"}</td>
                   <td className="p-3 font-mono text-[11px]">
                     {r.actor ? r.actor.slice(0, 8) : "system"}
                     {r.actor_role ? <span className="ml-1 text-muted-foreground">({r.actor_role})</span> : null}

@@ -225,10 +225,10 @@ function SignInForm() {
   async function forgot() {
     if (!email) return toast.error("Enter your email above first.");
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/auth`,
+      redirectTo: `${window.location.origin}/reset-password`,
     });
     if (error) return toast.error(friendlyAuthError(error.message));
-    toast.success("Password reset link sent.");
+    toast.success("Password reset link sent — check your inbox and spam folder.");
   }
 
   return (
