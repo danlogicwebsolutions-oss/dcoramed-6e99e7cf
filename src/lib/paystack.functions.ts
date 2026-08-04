@@ -173,24 +173,12 @@ export const createPaystackSubaccount = createServerFn({ method: "POST" })
     const secret = getPaystackSecret();
     if (!secret) throw new Error("Paystack is not configured. Contact support.");
 
-    // Provider's share = 100 - platform commission. Read via publishable
-    // client because signup is pre-auth. system_settings is admin-writeable
-    // and readable by all authenticated users; for unauthenticated calls we
-    // fall back to a safe default of 20% platform commission.
-    let platformPct = 20;
-    try {
-      const url = process.env.SUPABASE_URL;
-      const key = process.env.SUPABASE_PUBLISHABLE_KEY;
-      if (url && key) {
-        const r = await fetch(`${url}/rest/v1/system_settings?select=platform_commission_percent&limit=1`, {
-          headers: { apikey: key, Accept: "application/json" },
-        });
-        if (r.ok) {
-          const rows = (await r.json()) as Array<{ platform_commission_percent: number }>;
-          if (rows[0]?.platform_commission_percent != null) platformPct = rows[0].platform_commission_percent;
-        }
-      }
-    } catch { /* keep default */ }
+    // Provider's share = 100 - platform commission, read from the single
+    // authoritative settings row with the service role.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: settingsRow } = await supabaseAdmin
+      .from("system_settings").select("platform_commission_percent").limit(1).maybeSingle();
+    const platformPct = settingsRow?.platform_commission_percent ?? 20;
     const percentageCharge = Math.max(0, Math.min(100, 100 - platformPct));
 
     const res = await fetch("https://api.paystack.co/subaccount", {
