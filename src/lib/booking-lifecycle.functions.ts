@@ -142,8 +142,12 @@ export const respondToBookingRequest = createServerFn({ method: "POST" })
     const when = lib.formatWhen(b.scheduled_at);
 
     if (data.decision === "reject") {
-      const nextPayment = b.payment_status === "successful" || b.payment_status === "paid"
-        ? "refund_pending" : b.payment_status;
+      const wasPaid = b.payment_status === "successful" || b.payment_status === "paid";
+      let nextPayment = b.payment_status;
+      if (wasPaid) {
+        const ops = await import("@/lib/booking-ops.server");
+        nextPayment = (await ops.refundBookingPayment(b.id)).status;
+      }
       const { error } = await supabaseAdmin
         .from("bookings").update({ status: "cancelled", payment_status: nextPayment }).eq("id", b.id);
       if (error) throw new Error(error.message);
@@ -157,13 +161,13 @@ export const respondToBookingRequest = createServerFn({ method: "POST" })
       await lib.notifyUsers([parties.patientUserId, parties.providerUserId], {
         bookingId: b.id, kind: "booking_rejected",
         title: "Consult request declined",
-        body: `${parties.providerName} could not take the ${when} consultation.${nextPayment === "refund_pending" ? " A refund is being processed." : ""}`,
+        body: `${parties.providerName} could not take the ${when} consultation.${wasPaid ? " A refund is being processed." : ""}`,
       });
       await lib.sendLifecycleEmail({
         bookingId: b.id, to: parties.patientEmail, recipientUserId: parties.patientUserId,
         template: "booking_rejected",
         subject: "Your D-Coramed consult request was declined",
-        text: `Hi ${parties.patientName}, ${parties.providerName} was unable to accept your ${when} consultation.${nextPayment === "refund_pending" ? " Your payment has been queued for refund." : ""} You can request another provider or time from your portal. No clinical details are shared in this message (NDPA 2023).`,
+        text: `Hi ${parties.patientName}, ${parties.providerName} was unable to accept your ${when} consultation.${wasPaid ? " Your payment has been queued for refund." : ""} You can request another provider or time from your portal. No clinical details are shared in this message (NDPA 2023).`,
       });
       return { ok: true, status: "cancelled" };
     }
