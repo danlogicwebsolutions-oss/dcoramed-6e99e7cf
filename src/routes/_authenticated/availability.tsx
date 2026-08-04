@@ -180,6 +180,52 @@ function AvailabilityPage() {
           )}
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">Blackout dates & unavailable slots</CardTitle></CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-5 items-end">
+            <div>
+              <Label>Date</Label>
+              <Input type="date" value={bDraft.date} onChange={(e) => setBDraft({ ...bDraft, date: e.target.value })} />
+            </div>
+            <div className="flex items-center gap-2 pb-2">
+              <Switch id="allday" checked={bDraft.allDay} onCheckedChange={(v) => setBDraft({ ...bDraft, allDay: v })} />
+              <Label htmlFor="allday" className="text-sm">Whole day</Label>
+            </div>
+            <div>
+              <Label>From</Label>
+              <Input type="time" disabled={bDraft.allDay} value={bDraft.start} onChange={(e) => setBDraft({ ...bDraft, start: e.target.value })} />
+            </div>
+            <div>
+              <Label>To</Label>
+              <Input type="time" disabled={bDraft.allDay} value={bDraft.end} onChange={(e) => setBDraft({ ...bDraft, end: e.target.value })} />
+            </div>
+            <Button onClick={addBlackout}><Plus className="h-4 w-4" /> Block</Button>
+          </div>
+          <Input placeholder="Reason (optional, e.g. conference, leave)" value={bDraft.reason} onChange={(e) => setBDraft({ ...bDraft, reason: e.target.value })} />
+
+          {blackouts.length === 0 ? (
+            <div className="text-sm text-muted-foreground">No blackout periods. Your weekly hours above apply in full.</div>
+          ) : (
+            <div className="divide-y divide-border">
+              {blackouts.map((b) => (
+                <div key={b.id} className="py-3 flex items-center gap-4 text-sm">
+                  <div className="flex-1">
+                    <div className="font-medium text-primary">
+                      {new Date(b.starts_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} – {new Date(b.ends_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    </div>
+                    {b.reason && <div className="text-xs text-muted-foreground">{b.reason}</div>}
+                  </div>
+                  <Button size="icon" variant="ghost" onClick={() => removeBlackout(b.id)}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
