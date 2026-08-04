@@ -167,8 +167,8 @@ export const listAuditTrail = createServerFn({ method: "POST" })
     if (data.stream === "alerts") {
       const { data: rows, error } = await range(
         supabaseAdmin.from("admin_alerts")
-          .select("id, created_at, kind, severity, title, message, actor_user_id, booking_id, acknowledged_at")
-          .order("created_at", { ascending: false }).limit(data.limit),
+          .select("id, created_at, kind, severity, title, message, actor_user_id, booking_id, acknowledged_at, occurrences, last_seen_at")
+          .order("last_seen_at", { ascending: false }).limit(data.limit),
       );
       if (error) throw new Error(error.message);
       return wrap((rows ?? []).map((r: any) => ({
@@ -176,7 +176,12 @@ export const listAuditTrail = createServerFn({ method: "POST" })
         action: r.kind, entity: r.severity, actor: r.actor_user_id, actor_role: null,
         subject: r.booking_id ?? null,
         patient: r.actor_user_id ?? null, provider: null,
-        detail: [r.title, r.message, r.acknowledged_at ? "acknowledged" : "open"].filter(Boolean).join(" · "),
+        detail: [
+          r.title,
+          r.message,
+          (r.occurrences ?? 1) > 1 ? `×${r.occurrences} (last ${new Date(r.last_seen_at).toLocaleString()})` : null,
+          r.acknowledged_at ? "acknowledged" : "open",
+        ].filter(Boolean).join(" · "),
       })));
     }
 

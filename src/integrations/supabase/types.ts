@@ -22,9 +22,12 @@ export type Database = {
           booking_id: string | null
           context: Json
           created_at: string
+          fingerprint: string | null
           id: string
           kind: string
+          last_seen_at: string
           message: string | null
+          occurrences: number
           severity: string
           title: string
         }
@@ -35,9 +38,12 @@ export type Database = {
           booking_id?: string | null
           context?: Json
           created_at?: string
+          fingerprint?: string | null
           id?: string
           kind: string
+          last_seen_at?: string
           message?: string | null
+          occurrences?: number
           severity?: string
           title: string
         }
@@ -48,9 +54,12 @@ export type Database = {
           booking_id?: string | null
           context?: Json
           created_at?: string
+          fingerprint?: string | null
           id?: string
           kind?: string
+          last_seen_at?: string
           message?: string | null
+          occurrences?: number
           severity?: string
           title?: string
         }
@@ -1830,6 +1839,19 @@ export type Database = {
           msg_id: number
           read_ct: number
         }[]
+      }
+      record_admin_alert: {
+        Args: {
+          _actor_user_id?: string
+          _booking_id?: string
+          _context: Json
+          _fingerprint?: string
+          _kind: string
+          _message: string
+          _severity: string
+          _title: string
+        }
+        Returns: string
       }
     }
     Enums: {

@@ -33,11 +33,21 @@ export const Route = createFileRoute("/faq")({
       { property: "og:description", content: DESC },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://www.dcoramed.com/faq" },
+      { property: "og:image", content: "https://www.dcoramed.com/og-image.jpg" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "D-Coramed — online doctors in Nigeria" },
+      { name: "twitter:image", content: "https://www.dcoramed.com/og-image.jpg" },
+      { property: "fb:pages", content: "100092007801454" },
+      { property: "article:publisher", content: "https://www.facebook.com/profile.php?id=100092007801454" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: TITLE },
       { name: "twitter:description", content: DESC },
     ],
-    links: [{ rel: "canonical", href: "https://www.dcoramed.com/faq" }],
+    links: [
+      { rel: "canonical", href: "https://www.dcoramed.com/faq" },
+      { rel: "me", href: "https://www.facebook.com/profile.php?id=100092007801454" },
+    ],
     scripts: [
       {
         type: "application/ld+json",

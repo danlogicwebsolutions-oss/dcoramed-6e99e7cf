@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Loader2, ShieldCheck, ArrowLeft, Lock } from "lucide-react";
+import { Loader2, ShieldCheck, ArrowLeft, Lock, KeyRound, QrCode } from "lucide-react";
 import logo from "@/assets/dcoramed-logo.png";
 import { friendlyAuthError } from "@/lib/auth-errors";
 
@@ -27,12 +27,94 @@ export const Route = createFileRoute("/admin-login")({
 
 const ADMIN_EMAIL = "enemari2023@gmail.com";
 
+type Step = "password" | "verify" | "enroll";
+
+/**
+ * Returns the strongest assurance the current session can reach.
+ * `next === "aal2"` means a verified TOTP factor exists and the session must
+ * complete a challenge before it counts as fully authenticated.
+ */
+async function readAal() {
+  const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  return { current: data?.currentLevel ?? null, next: data?.nextLevel ?? null };
+}
+
 function AdminLogin() {
   const nav = useNavigate();
   const { session, roles, loading } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState<Step>("password");
+  const [code, setCode] = useState("");
+  const [factorId, setFactorId] = useState<string | null>(null);
+  const [enrollQr, setEnrollQr] = useState<string | null>(null);
+  const [enrollSecret, setEnrollSecret] = useState<string | null>(null);
+
+  /**
+   * Second factor is mandatory for the console. If the owner account has a
+   * verified TOTP factor we challenge it; if it has none we force enrolment
+   * before the session is allowed anywhere near /admin.
+   */
+  async function requireSecondFactor(): Promise<boolean> {
+    const aal = await readAal();
+    if (aal.current === "aal2") return true;
+    if (aal.next === "aal2") {
+      const { data: list } = await supabase.auth.mfa.listFactors();
+      const totp = list?.totp?.[0];
+      if (totp) {
+        setFactorId(totp.id);
+        setStep("verify");
+        return false;
+      }
+    }
+    // No verified factor yet — enrol one now.
+    const { data: existing } = await supabase.auth.mfa.listFactors();
+    for (const f of existing?.all ?? []) {
+      // Clear abandoned, unverified enrolments so a fresh QR can be issued.
+      if (f.status !== "verified") await supabase.auth.mfa.unenroll({ factorId: f.id });
+    }
+    const { data, error } = await supabase.auth.mfa.enroll({
+      factorType: "totp",
+      friendlyName: `D-Coramed console ${new Date().toISOString().slice(0, 10)}`,
+    });
+    if (error || !data) {
+      toast.error(error?.message ?? "Could not start two-factor setup.");
+      await supabase.auth.signOut();
+      return false;
+    }
+    setFactorId(data.id);
+    setEnrollQr(data.totp.qr_code);
+    setEnrollSecret(data.totp.secret);
+    setStep("enroll");
+    return false;
+  }
+
+  async function submitCode(e: React.FormEvent) {
+    e.preventDefault();
+    if (!factorId) return;
+    const clean = code.replace(/\D/g, "");
+    if (clean.length !== 6) return toast.error("Enter the 6-digit code from your authenticator app.");
+    setBusy(true);
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: clean });
+    setBusy(false);
+    if (error) {
+      setCode("");
+      return toast.error(error.message.includes("Invalid") ? "That code is not valid. Try the next one." : error.message);
+    }
+    toast.success(step === "enroll" ? "Two-factor authentication enabled." : "Identity verified.");
+    setStep("password");
+    setCode("");
+    nav({ to: "/admin", replace: true });
+  }
+
+  async function cancelMfa() {
+    setStep("password");
+    setCode("");
+    setEnrollQr(null);
+    setEnrollSecret(null);
+    await supabase.auth.signOut();
+  }
 
   // Already signed in as an admin? Go straight to the console.
   useEffect(() => {
@@ -46,8 +128,13 @@ function AdminLogin() {
       });
       return;
     }
-    if (roles.includes("platform_admin")) nav({ to: "/admin", replace: true });
-  }, [loading, session, roles, nav]);
+    if (!roles.includes("platform_admin")) return;
+    if (step !== "password") return;
+    void (async () => {
+      if (await requireSecondFactor()) nav({ to: "/admin", replace: true });
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, session, roles, nav, step]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -74,8 +161,8 @@ function AdminLogin() {
       await supabase.auth.signOut();
       return toast.error("This account does not have platform administrator access.");
     }
-    toast.success("Welcome back, administrator.");
-    nav({ to: "/admin", replace: true });
+    toast.success("Password accepted — verifying second factor.");
+    if (await requireSecondFactor()) nav({ to: "/admin", replace: true });
   }
 
   async function forgot() {
@@ -116,6 +203,62 @@ function AdminLogin() {
             </div>
           </div>
 
+          {step !== "password" ? (
+            <form onSubmit={submitCode} className="space-y-4">
+              {step === "enroll" && (
+                <div className="space-y-3">
+                  <div className="flex items-start gap-2 text-xs text-slate-300">
+                    <QrCode className="h-4 w-4 mt-0.5 text-teal-400 shrink-0" />
+                    <p>
+                      Scan this code with Google Authenticator, 1Password or Authy, then enter the
+                      6-digit code it shows. Two-factor authentication is required for console access.
+                    </p>
+                  </div>
+                  {enrollQr && (
+                    <img
+                      src={enrollQr}
+                      alt="Two-factor authentication setup QR code"
+                      className="mx-auto h-44 w-44 rounded-lg bg-white p-2"
+                    />
+                  )}
+                  {enrollSecret && (
+                    <p className="text-center text-[11px] text-slate-400 break-all">
+                      Can&apos;t scan? Enter this key manually:{" "}
+                      <code className="text-teal-300">{enrollSecret}</code>
+                    </p>
+                  )}
+                </div>
+              )}
+              {step === "verify" && (
+                <p className="text-xs text-slate-300 flex items-start gap-2">
+                  <KeyRound className="h-4 w-4 mt-0.5 text-teal-400 shrink-0" />
+                  Enter the current 6-digit code from your authenticator app to finish signing in.
+                </p>
+              )}
+              <div className="space-y-1.5">
+                <Label htmlFor="admin-otp" className="text-slate-300">Authentication code</Label>
+                <Input
+                  id="admin-otp"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]*"
+                  maxLength={6}
+                  required
+                  autoFocus
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  className="bg-white text-slate-900 tracking-[0.5em] text-center text-lg"
+                />
+              </div>
+              <Button type="submit" disabled={busy} className="w-full bg-teal-500 hover:bg-teal-400 text-slate-950 font-semibold">
+                {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <ShieldCheck className="h-4 w-4 mr-2" />}
+                {step === "enroll" ? "Enable two-factor" : "Verify and continue"}
+              </Button>
+              <button type="button" onClick={cancelMfa} className="text-xs text-slate-400 hover:text-slate-200 underline w-full text-center">
+                Cancel and sign out
+              </button>
+            </form>
+          ) : (
           <form onSubmit={submit} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="admin-email" className="text-slate-300">Admin email</Label>
@@ -132,6 +275,7 @@ function AdminLogin() {
               Forgot password?
             </button>
           </form>
+          )}
 
           <p className="text-[11px] text-slate-500 text-center mt-6">
             Administrator accounts are provisioned by D-Coramed only. Unauthorised access attempts are logged.

@@ -8,8 +8,13 @@ const isDev = process.env['NODE_ENV'] !== "production";
 const CSP_DIRECTIVES = [
   "default-src 'self'",
   // Vite injects inline hydration scripts; Paystack checkout is loaded inline.
+  // cdn.gpteng.co serves the Lovable editor/preview bridge.
   // Dev additionally needs 'unsafe-eval' for the Vite/HMR client tooling.
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://js.paystack.co https://checkout.paystack.com`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} blob: https://js.paystack.co https://checkout.paystack.com https://cdn.gpteng.co`,
+  // Web workers (PDF generation, service worker tooling) are created from blobs.
+  "worker-src 'self' blob:",
+  "child-src 'self' blob:",
+  "manifest-src 'self'",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",

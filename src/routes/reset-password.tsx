@@ -31,23 +31,60 @@ function ResetPassword() {
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // Supabase delivers the recovery session in the URL hash. onAuthStateChange
-  // fires PASSWORD_RECOVERY once the client has consumed it.
+  const [problem, setProblem] = useState<string | null>(null);
+
+  // A recovery link can arrive in three shapes depending on the flow Supabase
+  // used: an implicit-grant hash, a PKCE `?code=`, or a `?token_hash=` pair.
+  // Only a genuine recovery grant may unlock the form — a leftover ordinary
+  // session must not be enough to change the account password.
   useEffect(() => {
-    const hash = typeof window !== "undefined" ? window.location.hash : "";
-    const isRecovery = hash.includes("type=recovery");
+    if (typeof window === "undefined") return;
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const query = new URLSearchParams(window.location.search);
+
+    const errorCode = hash.get("error_code") ?? query.get("error_code");
+    const errorDesc = hash.get("error_description") ?? query.get("error_description");
+    if (errorCode) {
+      setProblem(
+        errorCode === "otp_expired"
+          ? "This reset link has expired. Reset links are single-use and time-limited — request a fresh one."
+          : (errorDesc ?? "").replace(/\+/g, " ") || "This reset link is no longer valid.",
+      );
+      setReady(true);
+      return;
+    }
+
+    const isRecoveryHash = hash.get("type") === "recovery" || window.location.hash.includes("type=recovery");
+    const tokenHash = query.get("token_hash");
+    const isRecoveryToken = tokenHash && (query.get("type") ?? "recovery") === "recovery";
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY" || (isRecovery && session)) {
+      if (event === "PASSWORD_RECOVERY" || (isRecoveryHash && session)) {
         setValid(true);
         setReady(true);
       }
     });
 
-    void supabase.auth.getSession().then(({ data }) => {
-      if (data.session && (isRecovery || data.session.user)) setValid(true);
+    void (async () => {
+      // `?token_hash=` links are not consumed automatically; verify explicitly.
+      if (isRecoveryToken) {
+        const { error } = await supabase.auth.verifyOtp({ type: "recovery", token_hash: tokenHash! });
+        if (error) {
+          setProblem("This reset link has already been used or has expired. Request a fresh one.");
+          setReady(true);
+          return;
+        }
+        setValid(true);
+        setReady(true);
+        return;
+      }
+
+      const { data } = await supabase.auth.getSession();
+      // Accept an existing session only when this page was actually opened
+      // through a recovery link (hash or PKCE code exchange).
+      if (data.session && (isRecoveryHash || query.has("code"))) setValid(true);
       setReady(true);
-    });
+    })();
 
     return () => sub.subscription.unsubscribe();
   }, []);
@@ -84,7 +121,7 @@ function ResetPassword() {
         ) : !valid ? (
           <div className="space-y-4">
             <p role="alert" className="text-sm text-destructive">
-              This reset link is invalid or has expired. Request a fresh one from the sign-in page.
+              {problem ?? "This reset link is invalid or has expired. Request a fresh one from the sign-in page."}
             </p>
             <Button asChild className="w-full"><Link to="/auth">Back to sign in</Link></Button>
           </div>
