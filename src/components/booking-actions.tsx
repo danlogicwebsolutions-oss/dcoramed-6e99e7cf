@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { supabase } from "@/integrations/supabase/client";
 import { cancelBooking, rescheduleBooking } from "@/lib/booking-lifecycle.functions";
 import { checkProviderSlot } from "@/lib/booking-ops.functions";
 import { Button } from "@/components/ui/button";
@@ -9,13 +10,66 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { CalendarClock, XCircle } from "lucide-react";
+import { CalendarClock, History, XCircle } from "lucide-react";
 
 function toLocalInput(iso: string | null) {
   if (!iso) return "";
   const d = new Date(iso);
   const off = d.getTimezoneOffset() * 60000;
   return new Date(d.getTime() - off).toISOString().slice(0, 16);
+}
+
+function whenLabel(iso: string | null | undefined) {
+  return iso ? new Date(iso).toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) : "unscheduled";
+}
+
+type RescheduleEvent = {
+  id: string;
+  created_at: string;
+  actor_role: string | null;
+  note: string | null;
+  metadata: { from?: string | null; to?: string | null } | null;
+};
+
+/** Immutable audit trail of every slot change on this booking. */
+function RescheduleHistory({ bookingId, refreshKey }: { bookingId: string; refreshKey: number }) {
+  const [events, setEvents] = useState<RescheduleEvent[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase
+        .from("booking_events")
+        .select("id, created_at, actor_role, note, metadata")
+        .eq("booking_id", bookingId)
+        .eq("action", "rescheduled")
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (!cancelled) setEvents((data ?? []) as RescheduleEvent[]);
+    })();
+    return () => { cancelled = true; };
+  }, [bookingId, refreshKey]);
+
+  if (events.length === 0) return null;
+
+  return (
+    <div className="rounded-xl border border-border/60 bg-muted/30 p-3 space-y-2">
+      <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        <History className="h-3.5 w-3.5" /> Change history
+      </p>
+      <ul className="space-y-1.5">
+        {events.map((e) => (
+          <li key={e.id} className="text-xs text-muted-foreground">
+            <span className="text-foreground">{whenLabel(e.metadata?.from)}</span> → {" "}
+            <span className="text-foreground font-medium">{whenLabel(e.metadata?.to)}</span>
+            {e.actor_role ? ` · by ${e.actor_role}` : ""}
+            {e.note ? ` · ${e.note}` : ""}
+            <span className="block text-[11px] opacity-70">{whenLabel(e.created_at)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 export function BookingActions({
@@ -30,6 +84,7 @@ export function BookingActions({
   const [openR, setOpenR] = useState(false);
   const [openC, setOpenC] = useState(false);
   const [slotNote, setSlotNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [historyKey, setHistoryKey] = useState(0);
 
   const closed = status === "cancelled" || status === "completed";
   if (closed) return null;
@@ -48,7 +103,8 @@ export function BookingActions({
     setBusy(true);
     try {
       await rescheduleFn({ data: { bookingId, scheduledAt: new Date(when).toISOString(), reason: reason || undefined } });
-      toast.success("Consultation rescheduled — both parties have been notified.");
+      toast.success("Consultation rescheduled — patient and doctor have both been notified.");
+      setHistoryKey((k) => k + 1);
       setOpenR(false); onDone();
     } catch (e: any) { toast.error(e?.message ?? "Could not reschedule."); }
     finally { setBusy(false); }
@@ -87,6 +143,7 @@ export function BookingActions({
               <Label htmlFor={`rr-${bookingId}`}>Reason (optional)</Label>
               <Input id={`rr-${bookingId}`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. clinic emergency" />
             </div>
+            <RescheduleHistory bookingId={bookingId} refreshKey={historyKey} />
           </div>
           <DialogFooter>
             <Button onClick={doReschedule} disabled={busy || !when || slotNote?.ok === false}>{busy ? "Saving…" : "Confirm new time"}</Button>
