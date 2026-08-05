@@ -212,6 +212,14 @@ function Credentials() {
 }
 
 function StatusBanner({ status }: { status?: string | null }) {
+  return <StatusBannerInner status={status} />;
+}
+
+function LicenceExpiry() {
+  return <LicenceExpiryCard />;
+}
+
+function StatusBannerInner({ status }: { status?: string | null }) {
   const map: Record<string, { icon: any; tone: string; title: string; body: string }> = {
     active: { icon: BadgeCheck, tone: "border-accent/40 bg-accent/10 text-accent", title: "Verified", body: "Your credentials have been verified. You can accept bookings." },
     pending: { icon: Clock, tone: "border-amber-500/40 bg-amber-500/10 text-amber-600", title: "Under review", body: "Our verification team is reviewing your submission. You'll get an email as soon as a decision is made." },
