@@ -85,6 +85,15 @@ function BookConsult() {
   const [reason, setReason] = useState("");
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState("");
+  const [specialtyFilter, setSpecialtyFilter] = useState("all");
+
+  const q = search.trim().toLowerCase();
+  const visibleProviders = providers.filter((p) => {
+    if (specialtyFilter !== "all" && p.specialty !== specialtyFilter) return false;
+    if (!q) return true;
+    return `${p.full_name ?? ""} ${p.specialty ?? ""} ${p.provider_type ?? ""}`.toLowerCase().includes(q);
+  });
 
   const activeProvider = providers.find((p) => p.id === providerId);
   const [quote, setQuote] = useState<{ feeNgn: number; commissionPercent: number; platformCommissionKobo: number; providerShareKobo: number } | null>(null);
