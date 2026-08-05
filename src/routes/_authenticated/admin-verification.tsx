@@ -384,7 +384,22 @@ function ProviderReviewCard({ provider, actorId, onDone, selected, onSelect }: {
               submission.missingRequired.length === 0 ? "bg-accent/15 text-accent" : "bg-amber-500/15 text-amber-600"}`}>
               {submission.completion}% submitted
             </span>
+            {(() => {
+              const exp = expiryStatus(provider.license_expiry_date);
+              if (exp.tier === "ok") return null;
+              return (
+                <span className={`text-[10px] uppercase tracking-widest rounded-full border px-2 py-0.5 ${expiryTone(exp.tier)}`}
+                      title={exp.message}>
+                  Licence: {exp.label}
+                </span>
+              );
+            })()}
           </div>
+          {expiryStatus(provider.license_expiry_date).actionRequired && (
+            <div className="mt-2 text-[11px] text-destructive">
+              {expiryStatus(provider.license_expiry_date).message}
+            </div>
+          )}
           {submission.missingRequired.length > 0 && (
             <div className="mt-2 text-[11px] text-amber-600">
               Missing: {submission.missingRequired.map((m) => m.label).join(" · ")}
