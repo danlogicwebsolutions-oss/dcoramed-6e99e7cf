@@ -182,6 +182,12 @@ export function AppSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton onClick={signOut} className="flex items-center gap-2 w-full text-sidebar-foreground hover:text-destructive hover:bg-destructive/10">
+                  <LogOut className="h-4 w-4" />
+                  {!collapsed && <span>Sign out</span>}
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
