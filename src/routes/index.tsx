@@ -215,7 +215,7 @@ function ServicesStrip() {
   ];
   return (
     <section className="bg-background border-y border-border">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12 grid grid-cols-2 md:grid-cols-6 gap-6 text-center">
+      <div className="mx-auto max-w-5xl px-4 sm:px-6 py-12 grid grid-cols-2 md:grid-cols-6 gap-6 text-center">
         {items.map((c) => (
           <div key={c.t} className="flex flex-col items-center gap-2">
             <div className="h-12 w-12 rounded-2xl bg-primary/5 border border-primary/15 flex items-center justify-center">
@@ -235,9 +235,9 @@ function PortalGrid() {
   return (
     <section className="bg-background">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 py-20">
-        <div className="max-w-2xl mb-12">
+        <div className="max-w-2xl mx-auto text-center mb-12">
           <p className="text-[11px] uppercase tracking-[0.22em] text-accent font-bold">Our services</p>
-          <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold text-primary tracking-tight">
+          <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold text-primary tracking-tight text-balance">
             One platform for everyone in your care journey
           </h2>
           <p className="text-muted-foreground mt-3">
