@@ -33,6 +33,7 @@ import { Route as AuthenticatedRecordsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedProviderOnboardingRouteImport } from './routes/_authenticated/provider-onboarding'
 import { Route as AuthenticatedPrescriptionsRouteImport } from './routes/_authenticated/prescriptions'
 import { Route as AuthenticatedPharmacyRouteImport } from './routes/_authenticated/pharmacy'
+import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
 import { Route as AuthenticatedPaymentsRouteImport } from './routes/_authenticated/payments'
 import { Route as AuthenticatedPatientsRouteImport } from './routes/_authenticated/patients'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
@@ -43,6 +44,7 @@ import { Route as AuthenticatedGoLiveRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedEmailPreferencesRouteImport } from './routes/_authenticated/email-preferences'
 import { Route as AuthenticatedEarningsRouteImport } from './routes/_authenticated/earnings'
 import { Route as AuthenticatedDownloadRecordsRouteImport } from './routes/_authenticated/download-records'
+import { Route as AuthenticatedDisputesRouteImport } from './routes/_authenticated/disputes'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedCredentialsRouteImport } from './routes/_authenticated/credentials'
 import { Route as AuthenticatedBookingInboxRouteImport } from './routes/_authenticated/booking-inbox'
@@ -193,6 +195,12 @@ const AuthenticatedPharmacyRoute = AuthenticatedPharmacyRouteImport.update({
   path: '/pharmacy',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedPerformanceRoute =
+  AuthenticatedPerformanceRouteImport.update({
+    id: '/performance',
+    path: '/performance',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedPaymentsRoute = AuthenticatedPaymentsRouteImport.update({
   id: '/payments',
   path: '/payments',
@@ -245,6 +253,11 @@ const AuthenticatedDownloadRecordsRoute =
     path: '/download-records',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedDisputesRoute = AuthenticatedDisputesRouteImport.update({
+  id: '/disputes',
+  path: '/disputes',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -416,6 +429,7 @@ export interface FileRoutesByFullPath {
   '/booking-inbox': typeof AuthenticatedBookingInboxRoute
   '/credentials': typeof AuthenticatedCredentialsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/disputes': typeof AuthenticatedDisputesRoute
   '/download-records': typeof AuthenticatedDownloadRecordsRoute
   '/earnings': typeof AuthenticatedEarningsRoute
   '/email-preferences': typeof AuthenticatedEmailPreferencesRoute
@@ -426,6 +440,7 @@ export interface FileRoutesByFullPath {
   '/messages': typeof AuthenticatedMessagesRoute
   '/patients': typeof AuthenticatedPatientsRoute
   '/payments': typeof AuthenticatedPaymentsRoute
+  '/performance': typeof AuthenticatedPerformanceRoute
   '/pharmacy': typeof AuthenticatedPharmacyRouteWithChildren
   '/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/provider-onboarding': typeof AuthenticatedProviderOnboardingRoute
@@ -476,6 +491,7 @@ export interface FileRoutesByTo {
   '/booking-inbox': typeof AuthenticatedBookingInboxRoute
   '/credentials': typeof AuthenticatedCredentialsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/disputes': typeof AuthenticatedDisputesRoute
   '/download-records': typeof AuthenticatedDownloadRecordsRoute
   '/earnings': typeof AuthenticatedEarningsRoute
   '/email-preferences': typeof AuthenticatedEmailPreferencesRoute
@@ -486,6 +502,7 @@ export interface FileRoutesByTo {
   '/messages': typeof AuthenticatedMessagesRoute
   '/patients': typeof AuthenticatedPatientsRoute
   '/payments': typeof AuthenticatedPaymentsRoute
+  '/performance': typeof AuthenticatedPerformanceRoute
   '/pharmacy': typeof AuthenticatedPharmacyRouteWithChildren
   '/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/provider-onboarding': typeof AuthenticatedProviderOnboardingRoute
@@ -538,6 +555,7 @@ export interface FileRoutesById {
   '/_authenticated/booking-inbox': typeof AuthenticatedBookingInboxRoute
   '/_authenticated/credentials': typeof AuthenticatedCredentialsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/disputes': typeof AuthenticatedDisputesRoute
   '/_authenticated/download-records': typeof AuthenticatedDownloadRecordsRoute
   '/_authenticated/earnings': typeof AuthenticatedEarningsRoute
   '/_authenticated/email-preferences': typeof AuthenticatedEmailPreferencesRoute
@@ -548,6 +566,7 @@ export interface FileRoutesById {
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
   '/_authenticated/patients': typeof AuthenticatedPatientsRoute
   '/_authenticated/payments': typeof AuthenticatedPaymentsRoute
+  '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
   '/_authenticated/pharmacy': typeof AuthenticatedPharmacyRouteWithChildren
   '/_authenticated/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/_authenticated/provider-onboarding': typeof AuthenticatedProviderOnboardingRoute
@@ -600,6 +619,7 @@ export interface FileRouteTypes {
     | '/booking-inbox'
     | '/credentials'
     | '/dashboard'
+    | '/disputes'
     | '/download-records'
     | '/earnings'
     | '/email-preferences'
@@ -610,6 +630,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/patients'
     | '/payments'
+    | '/performance'
     | '/pharmacy'
     | '/prescriptions'
     | '/provider-onboarding'
@@ -660,6 +681,7 @@ export interface FileRouteTypes {
     | '/booking-inbox'
     | '/credentials'
     | '/dashboard'
+    | '/disputes'
     | '/download-records'
     | '/earnings'
     | '/email-preferences'
@@ -670,6 +692,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/patients'
     | '/payments'
+    | '/performance'
     | '/pharmacy'
     | '/prescriptions'
     | '/provider-onboarding'
@@ -721,6 +744,7 @@ export interface FileRouteTypes {
     | '/_authenticated/booking-inbox'
     | '/_authenticated/credentials'
     | '/_authenticated/dashboard'
+    | '/_authenticated/disputes'
     | '/_authenticated/download-records'
     | '/_authenticated/earnings'
     | '/_authenticated/email-preferences'
@@ -731,6 +755,7 @@ export interface FileRouteTypes {
     | '/_authenticated/messages'
     | '/_authenticated/patients'
     | '/_authenticated/payments'
+    | '/_authenticated/performance'
     | '/_authenticated/pharmacy'
     | '/_authenticated/prescriptions'
     | '/_authenticated/provider-onboarding'
@@ -956,6 +981,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPharmacyRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/performance': {
+      id: '/_authenticated/performance'
+      path: '/performance'
+      fullPath: '/performance'
+      preLoaderRoute: typeof AuthenticatedPerformanceRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/payments': {
       id: '/_authenticated/payments'
       path: '/payments'
@@ -1024,6 +1056,13 @@ declare module '@tanstack/react-router' {
       path: '/download-records'
       fullPath: '/download-records'
       preLoaderRoute: typeof AuthenticatedDownloadRecordsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/disputes': {
+      id: '/_authenticated/disputes'
+      path: '/disputes'
+      fullPath: '/disputes'
+      preLoaderRoute: typeof AuthenticatedDisputesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/dashboard': {
@@ -1234,6 +1273,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBookingInboxRoute: typeof AuthenticatedBookingInboxRoute
   AuthenticatedCredentialsRoute: typeof AuthenticatedCredentialsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedDisputesRoute: typeof AuthenticatedDisputesRoute
   AuthenticatedDownloadRecordsRoute: typeof AuthenticatedDownloadRecordsRoute
   AuthenticatedEarningsRoute: typeof AuthenticatedEarningsRoute
   AuthenticatedEmailPreferencesRoute: typeof AuthenticatedEmailPreferencesRoute
@@ -1244,6 +1284,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
   AuthenticatedPatientsRoute: typeof AuthenticatedPatientsRoute
   AuthenticatedPaymentsRoute: typeof AuthenticatedPaymentsRoute
+  AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
   AuthenticatedPharmacyRoute: typeof AuthenticatedPharmacyRouteWithChildren
   AuthenticatedPrescriptionsRoute: typeof AuthenticatedPrescriptionsRoute
   AuthenticatedProviderOnboardingRoute: typeof AuthenticatedProviderOnboardingRoute
@@ -1264,6 +1305,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBookingInboxRoute: AuthenticatedBookingInboxRoute,
   AuthenticatedCredentialsRoute: AuthenticatedCredentialsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedDisputesRoute: AuthenticatedDisputesRoute,
   AuthenticatedDownloadRecordsRoute: AuthenticatedDownloadRecordsRoute,
   AuthenticatedEarningsRoute: AuthenticatedEarningsRoute,
   AuthenticatedEmailPreferencesRoute: AuthenticatedEmailPreferencesRoute,
@@ -1274,6 +1316,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
   AuthenticatedPatientsRoute: AuthenticatedPatientsRoute,
   AuthenticatedPaymentsRoute: AuthenticatedPaymentsRoute,
+  AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
   AuthenticatedPharmacyRoute: AuthenticatedPharmacyRouteWithChildren,
   AuthenticatedPrescriptionsRoute: AuthenticatedPrescriptionsRoute,
   AuthenticatedProviderOnboardingRoute: AuthenticatedProviderOnboardingRoute,
