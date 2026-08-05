@@ -33,6 +33,14 @@ function Earnings() {
   const gross = paid.reduce((s, r) => s + Number(r.provider_amount_ngn ?? 0), 0);
   const pending = rows.filter((r) => r.status !== "success").reduce((s, r) => s + Number(r.provider_amount_ngn ?? 0), 0);
 
+  // Payout history — settlements grouped by calendar month.
+  const byMonth = new Map<string, number>();
+  for (const r of paid) {
+    const key = new Date(r.paid_at ?? r.created_at).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    byMonth.set(key, (byMonth.get(key) ?? 0) + Number(r.provider_amount_ngn ?? 0));
+  }
+  const months = [...byMonth.entries()];
+
   return (
     <PageShell
       icon={Wallet}
@@ -44,6 +52,26 @@ function Earnings() {
         <StatCard icon={TrendingUp} label="Lifetime Earnings" value={`₦${gross.toLocaleString()}`} tone="primary" />
         <StatCard icon={Clock} label="Pending Settlement" value={`₦${pending.toLocaleString()}`} tone="accent" />
         <StatCard icon={Banknote} label="Successful Payments" value={String(paid.length)} tone="primary" />
+      </div>
+      <div className="glass-panel rounded-2xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-border/40">
+          <div className="font-semibold text-primary">Payout history</div>
+          <p className="text-xs text-muted-foreground mt-1">
+            Payouts are automatic — your share of every successful payment is split by Paystack straight to your verified NUBAN account, so there is no manual withdrawal step.
+          </p>
+        </div>
+        {months.length === 0 ? (
+          <div className="p-6 text-sm text-muted-foreground">No payouts settled yet.</div>
+        ) : (
+          <div className="divide-y divide-border/40">
+            {months.map(([month, total]) => (
+              <div key={month} className="px-5 py-3 flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">{month}</span>
+                <span className="font-semibold text-primary">₦{total.toLocaleString()}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
       <div className="glass-panel rounded-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-border/40 font-semibold text-primary">Recent settlements</div>
