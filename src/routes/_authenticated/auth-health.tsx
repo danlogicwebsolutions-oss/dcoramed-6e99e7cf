@@ -2,14 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { ensureValidSession, readTokenSubject } from "@/lib/session-guard";
+import { ensureValidSession, readTokenSubject, hardSignOut } from "@/lib/session-guard";
 import { listAuthTelemetry, type AuthTelemetryRow } from "@/lib/auth-telemetry.functions";
 import { verifyAuthSession, type ServerAuthVerification } from "@/lib/auth-verify.functions";
 import { classifyVerification, type AuthFailureVerdict } from "@/lib/auth-failure";
 import { PageShell } from "@/components/page-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ShieldQuestion, RefreshCcw, ShieldAlert, ShieldCheck, LogOut } from "lucide-react";
+import { ShieldQuestion, RefreshCcw, ShieldAlert, ShieldCheck, LogOut, LifeBuoy, KeyRound, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/auth-health")({
   head: () => ({
