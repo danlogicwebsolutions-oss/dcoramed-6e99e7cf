@@ -4,11 +4,32 @@ import { z } from "zod";
 
 const schema = z.object({
   providerId: z.string().uuid(),
-  event: z.enum(["upload_received", "documents_submitted", "document_viewed", "approved", "rejected"]),
+  event: z.enum([
+    "upload_received",
+    "documents_submitted",
+    "document_viewed",
+    "approved",
+    "rejected",
+    "availability_required",
+    "account_active",
+    "deactivated",
+  ]),
   detail: z.string().max(400).optional(),
   reason: z.string().max(500).optional(),
   missingItems: z.array(z.string().max(120)).max(20).optional(),
 });
+
+/** In-app notification copy for each onboarding step. */
+const INAPP: Record<string, { title: string; body: string }> = {
+  upload_received: { title: "Document received", body: "We received your credential upload. Keep going until every required document is attached." },
+  documents_submitted: { title: "Submitted for verification", body: "Your application is now in the D-Coramed admin verification queue. We'll email you as soon as it's reviewed." },
+  document_viewed: { title: "An admin opened your file", body: "A D-Coramed verification officer is reviewing your credentials." },
+  approved: { title: "Credentials approved", body: "Your credentials have been verified. Next step: publish your weekly availability and consultation fee." },
+  rejected: { title: "Action required on your application", body: "A verification officer needs changes before your account can be approved." },
+  availability_required: { title: "Set your availability", body: "You're verified. Patients can only book once you publish weekly consulting hours and your session price." },
+  account_active: { title: "Your account is live", body: "Your practitioner profile is active and visible to patients on D-Coramed." },
+  deactivated: { title: "Your profile is hidden from patients", body: "An administrator has deactivated your profile. Contact support@dcoramed.com for details." },
+};
 
 const STATUS_LABEL: Record<string, string> = {
   pending: "Under review",
@@ -46,8 +67,22 @@ export const notifyCredentialEvent = createServerFn({ method: "POST" })
         .eq("user_id", context.userId).eq("role", "platform_admin").maybeSingle();
       isAdmin = !!role;
     }
-    const adminOnly = data.event === "document_viewed" || data.event === "approved" || data.event === "rejected";
+    const adminOnly = ["document_viewed", "approved", "rejected", "availability_required", "account_active", "deactivated"]
+      .includes(data.event);
     if (adminOnly ? !isAdmin : !(isOwner || isAdmin)) throw new Error("Forbidden");
+
+    // In-app notification so the provider sees the next step inside the portal.
+    if (prov.user_id) {
+      const copy = INAPP[data.event];
+      if (copy) {
+        await supabaseAdmin.from("notifications").insert({
+          user_id: prov.user_id,
+          kind: `credential_${data.event}`,
+          title: copy.title,
+          body: data.reason ? `${copy.body} Note: ${data.reason}` : copy.body,
+        });
+      }
+    }
 
     const status = (prov.verification_status ?? "pending").toLowerCase();
     const res = await sendServerEmail({
