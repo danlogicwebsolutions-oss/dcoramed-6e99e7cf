@@ -112,6 +112,130 @@ function StepRail({ active }: { active: number }) {
 }
 
 function OnboardingStatus({ provider, onUpdated }: { provider: any; onUpdated: () => void }) {
+  return <OnboardingStatusInner provider={provider} onUpdated={onUpdated} />;
+}
+
+type AuditRow = {
+  id: string;
+  action: string;
+  note: string | null;
+  previous_status: string | null;
+  new_status: string | null;
+  created_at: string;
+};
+
+const STATUS_STAGES = [
+  { key: "submitted", label: "Submitted", hint: "We received your application and documents." },
+  { key: "pending", label: "Under review", hint: "Our compliance team is checking your credentials against the official registers." },
+  { key: "decision", label: "Decision", hint: "Approved and live, or returned to you with the reasons." },
+];
+
+function VerificationStatusSection({ provider }: { provider: any }) {
+  const status = (provider.verification_status ?? "pending") as string;
+  const rejected = status === "rejected" || status === "suspended";
+  const verified = status === "verified" || status === "approved" || status === "active";
+  const [history, setHistory] = useState<AuditRow[] | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      const { data } = await supabase
+        .from("provider_verification_audit")
+        .select("id, action, note, previous_status, new_status, created_at")
+        .eq("provider_id", provider.id)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      setHistory((data as AuditRow[]) ?? []);
+    })();
+  }, [provider.id]);
+
+  const stageIndex = verified || rejected ? 2 : 1;
+  const tone = verified
+    ? { chip: "bg-accent/15 text-accent border-accent/40", Icon: CheckCircle2, label: "Approved" }
+    : rejected
+      ? { chip: "bg-destructive/10 text-destructive border-destructive/40", Icon: XCircle, label: status === "suspended" ? "Suspended" : "Rejected" }
+      : { chip: "bg-primary/10 text-primary border-primary/40", Icon: Clock, label: "Pending review" };
+
+  const lastDecision = (history ?? []).find((h) => h.action === "approved" || h.action === "rejected" || h.action === "suspended");
+
+  return (
+    <div className="glass-panel rounded-3xl p-6 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="font-semibold text-primary text-sm flex items-center gap-2">
+            <FileCheck2 className="h-4 w-4" /> Verification status
+          </h3>
+          <p className="text-xs text-muted-foreground mt-1">
+            Live status of your submission with D-Coramed compliance.
+          </p>
+        </div>
+        <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${tone.chip}`}>
+          <tone.Icon className="h-3.5 w-3.5" /> {tone.label}
+        </span>
+      </div>
+
+      <ol className="grid gap-3 md:grid-cols-3">
+        {STATUS_STAGES.map((s, i) => {
+          const done = i < stageIndex || (i === 2 && (verified || rejected));
+          const current = i === stageIndex && !(i === 2 && !verified && !rejected);
+          const failed = i === 2 && rejected;
+          return (
+            <li key={s.key}
+                className={`rounded-2xl border p-3 ${
+                  failed ? "border-destructive/40 bg-destructive/5"
+                  : done ? "border-accent/40 bg-accent/10"
+                  : current ? "border-primary/40 bg-primary/5"
+                  : "border-border bg-white/40"}`}>
+              <div className={`flex items-center gap-2 text-xs font-semibold ${
+                failed ? "text-destructive" : done ? "text-accent" : current ? "text-primary" : "text-muted-foreground"}`}>
+                {failed ? <XCircle className="h-4 w-4" /> : done ? <CheckCircle2 className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
+                {s.label}
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-1 leading-snug">{s.hint}</p>
+            </li>
+          );
+        })}
+      </ol>
+
+      {rejected && lastDecision?.note && (
+        <div className="rounded-2xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
+          <span className="font-semibold">Reviewer note:</span> {lastDecision.note}
+        </div>
+      )}
+
+      <div>
+        <div className="text-[11px] uppercase tracking-widest text-muted-foreground mb-2">Review history</div>
+        {history === null ? (
+          <div className="text-xs text-muted-foreground flex items-center gap-2">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading review history…
+          </div>
+        ) : history.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No review activity recorded yet.</p>
+        ) : (
+          <ul className="space-y-2">
+            {history.map((h) => (
+              <li key={h.id} className="rounded-xl border border-border bg-background/60 px-3 py-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-primary capitalize">{h.action.replace(/_/g, " ")}</span>
+                  <time className="text-muted-foreground" dateTime={h.created_at}>
+                    {new Date(h.created_at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}
+                  </time>
+                </div>
+                {(h.previous_status || h.new_status) && (
+                  <div className="text-muted-foreground mt-0.5">
+                    {(h.previous_status ?? "—").replace(/_/g, " ")} → {(h.new_status ?? "—").replace(/_/g, " ")}
+                  </div>
+                )}
+                {h.note && <p className="text-muted-foreground mt-1">{h.note}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function OnboardingStatusInner({ provider, onUpdated }: { provider: any; onUpdated: () => void }) {
   const { user } = useAuth();
   const isFacility = provider.provider_type === "hospital_facility";
   const status = (provider.verification_status ?? "pending") as string;
