@@ -105,23 +105,52 @@ export const rescheduleBooking = createServerFn({ method: "POST" })
       booking_id: b.id, actor_user_id: context.userId, actor_role: actorRole,
       action: "rescheduled", from_status: b.status, to_status: b.status,
       note: data.reason ?? null,
-      metadata: { from: b.scheduled_at, to: nextIso },
+      metadata: {
+        from: b.scheduled_at,
+        to: nextIso,
+        from_display: lib.formatWhen(b.scheduled_at),
+        to_display: lib.formatWhen(nextIso),
+        changed_by_role: actorRole,
+        reason: data.reason ?? null,
+        changed_at: new Date().toISOString(),
+      },
     });
 
     const when = lib.formatWhen(nextIso);
-    await lib.notifyUsers([parties.patientUserId, parties.providerUserId], {
+    const previous = lib.formatWhen(b.scheduled_at);
+    const movedBy =
+      actorRole === "patient" ? parties.patientName
+        : actorRole === "provider" ? parties.providerName
+          : "D-Coramed support";
+    const because = data.reason ? ` Reason given: ${data.reason}.` : "";
+
+    // Both sides get their own in-app notification naming the old and new slot.
+    await lib.notifyUsers([parties.patientUserId], {
       bookingId: b.id, kind: "booking_rescheduled",
       title: "Consultation rescheduled",
-      body: `Your consultation with ${parties.providerName} now takes place on ${when}.`,
+      body: `Your consultation with ${parties.providerName} moved from ${previous} to ${when} (changed by ${movedBy}).${because}`,
     });
+    await lib.notifyUsers([parties.providerUserId], {
+      bookingId: b.id, kind: "booking_rescheduled",
+      title: "Consultation rescheduled",
+      body: `Your consultation with ${parties.patientName} moved from ${previous} to ${when} (changed by ${movedBy}).${because}`,
+    });
+
+    // NDPA-safe email to each party — time, names and the join link only.
     await lib.sendLifecycleEmail({
       bookingId: b.id, to: parties.patientEmail, recipientUserId: parties.patientUserId,
       template: "booking_rescheduled",
       subject: "Your D-Coramed consultation was rescheduled",
-      text: `Hi ${parties.patientName}, your consultation with ${parties.providerName} has moved to ${when}. Join at https://dcoramed.com/consult/${b.id}. No clinical details are shared in this message (NDPA 2023).`,
+      text: `Hi ${parties.patientName}, your consultation with ${parties.providerName} has moved from ${previous} to ${when}.${because} Join at https://dcoramed.com/consult/${b.id}. This change is recorded in your booking audit log. No clinical details are shared in this message (NDPA 2023).`,
+    });
+    await lib.sendLifecycleEmail({
+      bookingId: b.id, to: parties.providerEmail, recipientUserId: parties.providerUserId,
+      template: "booking_rescheduled_provider",
+      subject: "A D-Coramed consultation was rescheduled",
+      text: `Hi ${parties.providerName}, your consultation with ${parties.patientName} has moved from ${previous} to ${when}.${because} Join at https://dcoramed.com/consult/${b.id}. This change is recorded in the booking audit log. No clinical details are shared in this message (NDPA 2023).`,
     });
 
-    return { ok: true, scheduledAt: nextIso };
+    return { ok: true, scheduledAt: nextIso, previousScheduledAt: b.scheduled_at };
   });
 
 /** Provider confirms or rejects an incoming consult request. */
