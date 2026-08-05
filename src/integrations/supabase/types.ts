@@ -2046,6 +2046,14 @@ export type Database = {
         }
         Relationships: []
       }
+      provider_rating_summary: {
+        Row: {
+          average_rating: number | null
+          provider_user_id: string | null
+          rating_count: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       delete_email: {
