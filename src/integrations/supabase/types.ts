@@ -1774,9 +1774,12 @@ export type Database = {
           cac_rc_number: string | null
           consultation_fee_kobo: number
           created_at: string
+          deactivated_at: string | null
+          deactivation_reason: string | null
           email: string
           full_name: string
           id: string
+          is_active: boolean
           license_document_url: string | null
           license_expiry_date: string | null
           license_expiry_reminder_sent_at: string | null
@@ -1802,9 +1805,12 @@ export type Database = {
           cac_rc_number?: string | null
           consultation_fee_kobo?: number
           created_at?: string
+          deactivated_at?: string | null
+          deactivation_reason?: string | null
           email: string
           full_name: string
           id?: string
+          is_active?: boolean
           license_document_url?: string | null
           license_expiry_date?: string | null
           license_expiry_reminder_sent_at?: string | null
@@ -1830,9 +1836,12 @@ export type Database = {
           cac_rc_number?: string | null
           consultation_fee_kobo?: number
           created_at?: string
+          deactivated_at?: string | null
+          deactivation_reason?: string | null
           email?: string
           full_name?: string
           id?: string
+          is_active?: boolean
           license_document_url?: string | null
           license_expiry_date?: string | null
           license_expiry_reminder_sent_at?: string | null
