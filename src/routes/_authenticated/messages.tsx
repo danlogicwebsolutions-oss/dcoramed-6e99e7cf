@@ -44,7 +44,7 @@ function Messages() {
       ) : (
         <div className="glass-panel rounded-2xl divide-y divide-border/40 overflow-hidden">
           {threads.map((t) => (
-            <Link key={t.id} to="/consult/$bookingId" params={{ bookingId: t.id }} search={{}} className="flex items-center justify-between px-5 py-4 hover:bg-accent/5 transition-colors">
+            <Link key={t.id} to="/consult/$bookingId" params={{ bookingId: t.id }} search={{ reference: undefined, trxref: undefined }} className="flex items-center justify-between px-5 py-4 hover:bg-accent/5 transition-colors">
               <div>
                 <div className="font-medium text-primary">Consultation · {t.status}</div>
                 <div className="text-xs text-muted-foreground">{t.scheduled_at ? new Date(t.scheduled_at).toLocaleString() : "Unscheduled"}</div>

@@ -30,6 +30,7 @@ const MENUS: Record<string, Group[]> = {
     ]},
     { label: "Billing", items: [
       { title: "Payments & Receipts", to: "/payments", icon: Receipt },
+      { title: "HMO Claims", to: "/hmo-claims", icon: FileText },
       { title: "Download Records", to: "/download-records", icon: Download },
       { title: "Record Access History", to: "/access-logs", icon: ShieldCheck },
       { title: "My Audit Trail", to: "/audit-logs", icon: ScrollText },
@@ -70,6 +71,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
       { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
+      { title: "HMO Claims", to: "/hmo-claims", icon: FileText },
     ]},
   ],
   lab: [
@@ -90,6 +92,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Verification Queue", to: "/admin-verification", icon: BadgeCheck },
       { title: "Vetting Queue", to: "/admin", icon: ShieldCheck },
       { title: "Payment Integrity", to: "/admin-payments", icon: ShieldAlert },
+      { title: "Email Delivery", to: "/admin-emails", icon: MessageSquare },
       { title: "Go-Live Readiness", to: "/go-live", icon: Rocket },
       { title: "Record Access Logs", to: "/access-logs", icon: FileText },
       { title: "Audit Trail", to: "/audit-logs", icon: ScrollText },
