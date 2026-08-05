@@ -35,7 +35,7 @@ export function AccountPhotoDialog({ children }: { children: React.ReactNode }) 
         <DialogHeader>
           <DialogTitle>Profile picture</DialogTitle>
           <DialogDescription>
-            Add a clear photo so patients and clinicians can recognise you. Stored securely in Lovable Cloud.
+            Add a clear photo so patients and clinicians can recognise you. Stored securely in the D-Coramed secure cloud.
           </DialogDescription>
         </DialogHeader>
         <div className="flex items-center gap-4">
