@@ -2103,14 +2103,6 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_consult_file_party: {
-        Args: { _object_name: string; _user_id: string }
-        Returns: boolean
-      }
-      is_lab_result_party: {
-        Args: { _object_name: string; _user_id: string }
-        Returns: boolean
-      }
       move_to_dlq: {
         Args: {
           dlq_name: string
