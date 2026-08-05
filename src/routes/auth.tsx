@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
+import { useAuth, ROLE_LABEL, homeForRole, type AppRole } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,12 +54,29 @@ const ADMIN_PORTAL = {
 
 function AuthPage() {
   const nav = useNavigate();
-  const { session, loading } = useAuth();
+  const { session, loading, roles, primaryRole } = useAuth();
   const [portal, setPortal] = useState<Portal | null>(null);
 
+  // Role-based redirect matrix: wait for roles to resolve, then send each
+  // account type to its own portal home (fallback: /dashboard).
   useEffect(() => {
-    if (!loading && session) nav({ to: "/dashboard", replace: true });
-  }, [loading, session, nav]);
+    if (loading || !session) return;
+    if (roles.length === 0) {
+      const t = setTimeout(() => nav({ to: "/dashboard", replace: true }), 1500);
+      return () => clearTimeout(t);
+    }
+    nav({ to: homeForRole(primaryRole), replace: true });
+    return;
+  }, [loading, session, roles, primaryRole, nav]);
+
+  // Explain a bounce-back caused by an expired or invalid session.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("reason") === "session-expired") {
+      toast.info("Your session expired — please sign in again.");
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#0a1120] text-slate-100 relative overflow-hidden">
