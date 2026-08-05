@@ -50,6 +50,7 @@ import { Route as AuthenticatedCredentialsRouteImport } from './routes/_authenti
 import { Route as AuthenticatedBookingInboxRouteImport } from './routes/_authenticated/booking-inbox'
 import { Route as AuthenticatedBookConsultRouteImport } from './routes/_authenticated/book-consult'
 import { Route as AuthenticatedAvailabilityRouteImport } from './routes/_authenticated/availability'
+import { Route as AuthenticatedAuthHealthRouteImport } from './routes/_authenticated/auth-health'
 import { Route as AuthenticatedAuditLogsRouteImport } from './routes/_authenticated/audit-logs'
 import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authenticated/appointments'
 import { Route as AuthenticatedAdminVerificationRouteImport } from './routes/_authenticated/admin-verification'
@@ -287,6 +288,11 @@ const AuthenticatedAvailabilityRoute =
     path: '/availability',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAuthHealthRoute = AuthenticatedAuthHealthRouteImport.update({
+  id: '/auth-health',
+  path: '/auth-health',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAuditLogsRoute = AuthenticatedAuditLogsRouteImport.update({
   id: '/audit-logs',
   path: '/audit-logs',
@@ -424,6 +430,7 @@ export interface FileRoutesByFullPath {
   '/admin-verification': typeof AuthenticatedAdminVerificationRoute
   '/appointments': typeof AuthenticatedAppointmentsRoute
   '/audit-logs': typeof AuthenticatedAuditLogsRoute
+  '/auth-health': typeof AuthenticatedAuthHealthRoute
   '/availability': typeof AuthenticatedAvailabilityRoute
   '/book-consult': typeof AuthenticatedBookConsultRoute
   '/booking-inbox': typeof AuthenticatedBookingInboxRoute
@@ -486,6 +493,7 @@ export interface FileRoutesByTo {
   '/admin-verification': typeof AuthenticatedAdminVerificationRoute
   '/appointments': typeof AuthenticatedAppointmentsRoute
   '/audit-logs': typeof AuthenticatedAuditLogsRoute
+  '/auth-health': typeof AuthenticatedAuthHealthRoute
   '/availability': typeof AuthenticatedAvailabilityRoute
   '/book-consult': typeof AuthenticatedBookConsultRoute
   '/booking-inbox': typeof AuthenticatedBookingInboxRoute
@@ -550,6 +558,7 @@ export interface FileRoutesById {
   '/_authenticated/admin-verification': typeof AuthenticatedAdminVerificationRoute
   '/_authenticated/appointments': typeof AuthenticatedAppointmentsRoute
   '/_authenticated/audit-logs': typeof AuthenticatedAuditLogsRoute
+  '/_authenticated/auth-health': typeof AuthenticatedAuthHealthRoute
   '/_authenticated/availability': typeof AuthenticatedAvailabilityRoute
   '/_authenticated/book-consult': typeof AuthenticatedBookConsultRoute
   '/_authenticated/booking-inbox': typeof AuthenticatedBookingInboxRoute
@@ -614,6 +623,7 @@ export interface FileRouteTypes {
     | '/admin-verification'
     | '/appointments'
     | '/audit-logs'
+    | '/auth-health'
     | '/availability'
     | '/book-consult'
     | '/booking-inbox'
@@ -676,6 +686,7 @@ export interface FileRouteTypes {
     | '/admin-verification'
     | '/appointments'
     | '/audit-logs'
+    | '/auth-health'
     | '/availability'
     | '/book-consult'
     | '/booking-inbox'
@@ -739,6 +750,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin-verification'
     | '/_authenticated/appointments'
     | '/_authenticated/audit-logs'
+    | '/_authenticated/auth-health'
     | '/_authenticated/availability'
     | '/_authenticated/book-consult'
     | '/_authenticated/booking-inbox'
@@ -1100,6 +1112,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAvailabilityRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/auth-health': {
+      id: '/_authenticated/auth-health'
+      path: '/auth-health'
+      fullPath: '/auth-health'
+      preLoaderRoute: typeof AuthenticatedAuthHealthRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/audit-logs': {
       id: '/_authenticated/audit-logs'
       path: '/audit-logs'
@@ -1268,6 +1287,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminVerificationRoute: typeof AuthenticatedAdminVerificationRoute
   AuthenticatedAppointmentsRoute: typeof AuthenticatedAppointmentsRoute
   AuthenticatedAuditLogsRoute: typeof AuthenticatedAuditLogsRoute
+  AuthenticatedAuthHealthRoute: typeof AuthenticatedAuthHealthRoute
   AuthenticatedAvailabilityRoute: typeof AuthenticatedAvailabilityRoute
   AuthenticatedBookConsultRoute: typeof AuthenticatedBookConsultRoute
   AuthenticatedBookingInboxRoute: typeof AuthenticatedBookingInboxRoute
@@ -1300,6 +1320,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminVerificationRoute: AuthenticatedAdminVerificationRoute,
   AuthenticatedAppointmentsRoute: AuthenticatedAppointmentsRoute,
   AuthenticatedAuditLogsRoute: AuthenticatedAuditLogsRoute,
+  AuthenticatedAuthHealthRoute: AuthenticatedAuthHealthRoute,
   AuthenticatedAvailabilityRoute: AuthenticatedAvailabilityRoute,
   AuthenticatedBookConsultRoute: AuthenticatedBookConsultRoute,
   AuthenticatedBookingInboxRoute: AuthenticatedBookingInboxRoute,
