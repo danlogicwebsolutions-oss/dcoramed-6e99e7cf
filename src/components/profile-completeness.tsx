@@ -23,11 +23,16 @@ export function ProfileCompleteness({ userId, role }: { userId: string; role: Ap
       if (isProvider) {
         const { data: p } = await supabase
           .from("providers")
-          .select("full_name, license_document_url, nuban_account_number, paystack_subaccount_code, verification_status, license_expiry_date")
+          .select("id, full_name, license_document_url, nuban_account_number, paystack_subaccount_code, verification_status, license_expiry_date")
           .eq("user_id", userId)
           .maybeSingle();
-        const { count: slots } = await supabase
-          .from("provider_availability").select("id", { head: true, count: "exact" }).eq("provider_id", userId).eq("active", true);
+        // Availability rows key off the provider record id, not the auth user id.
+        let slots = 0;
+        if (p?.id) {
+          const { count } = await supabase
+            .from("provider_availability").select("id", { head: true, count: "exact" }).eq("provider_id", p.id).eq("active", true);
+          slots = count ?? 0;
+        }
         if (cancelled) return;
         setSteps([
           { label: "Personal profile completed", done: Boolean(profile?.full_name && profile?.phone), to: "/profile" },
@@ -36,7 +41,7 @@ export function ProfileCompleteness({ userId, role }: { userId: string; role: Ap
           { label: "Licence expiry date recorded", done: Boolean(p?.license_expiry_date), to: "/credentials" },
           { label: "Payout account verified", done: Boolean(p?.paystack_subaccount_code), to: "/provider-onboarding" },
           { label: "Admin verification approved", done: ["active", "approved", "verified"].includes(p?.verification_status ?? "") },
-          { label: "Weekly availability published", done: (slots ?? 0) > 0, to: "/availability" },
+          { label: "Weekly availability published", done: slots > 0, to: "/availability" },
         ]);
       } else {
         const [{ count: records }, { count: bookings }] = await Promise.all([

@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Trash2, Plus, CalendarDays } from "lucide-react";
+import { Trash2, Plus, CalendarDays, Wallet } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/availability")({
@@ -39,13 +39,16 @@ function AvailabilityPage() {
   const [draft, setDraft] = useState({ day_of_week: 1, start_time: "09:00", end_time: "17:00", slot_minutes: 30 });
   const [blackouts, setBlackouts] = useState<Blackout[]>([]);
   const [bDraft, setBDraft] = useState({ date: new Date().toISOString().slice(0, 10), allDay: true, start: "09:00", end: "12:00", reason: "" });
+  const [feeNgn, setFeeNgn] = useState<string>("");
+  const [savingFee, setSavingFee] = useState(false);
 
   async function load() {
     if (!user) return;
-    const { data: prov } = await supabase.from("providers").select("id, verification_status").eq("user_id", user.id).maybeSingle();
+    const { data: prov } = await supabase.from("providers").select("id, verification_status, consultation_fee_kobo").eq("user_id", user.id).maybeSingle();
     if (!prov) { setLoading(false); return; }
     setProviderId(prov.id);
     setVerificationStatus((prov as any).verification_status ?? "pending");
+    setFeeNgn(String(Math.round(((prov as any).consultation_fee_kobo ?? 1500000) / 100)));
     const [{ data }, { data: bo }] = await Promise.all([
       supabase.from("provider_availability").select("*").eq("provider_id", prov.id).order("day_of_week"),
       supabase.from("provider_blackouts").select("*").eq("provider_id", prov.id).order("starts_at"),
@@ -55,6 +58,23 @@ function AvailabilityPage() {
     setLoading(false);
   }
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [user?.id]);
+
+  async function saveFee() {
+    if (!providerId) return;
+    const ngn = Number(feeNgn);
+    if (!Number.isFinite(ngn) || ngn < 500 || ngn > 500000) {
+      toast.error("Enter a consultation fee between ₦500 and ₦500,000");
+      return;
+    }
+    setSavingFee(true);
+    const { error } = await supabase.from("providers")
+      .update({ consultation_fee_kobo: Math.round(ngn * 100) })
+      .eq("id", providerId);
+    setSavingFee(false);
+    if (error) return toast.error(error.message);
+    toast.success("Session price saved — patients will see this fee at checkout.");
+    load();
+  }
 
   async function addBlackout() {
     if (!providerId) return;
@@ -153,6 +173,24 @@ function AvailabilityPage() {
                    onChange={(e) => setDraft({ ...draft, slot_minutes: Number(e.target.value) })} />
           </div>
           <Button onClick={addSlot}><Plus className="h-4 w-4" /> Add</Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Wallet className="h-4 w-4 text-accent" /> Consultation session price
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-[220px_auto] items-end">
+          <div>
+            <Label>Fee per session (₦)</Label>
+            <Input type="number" min={500} step={500} value={feeNgn} onChange={(e) => setFeeNgn(e.target.value)} />
+          </div>
+          <Button onClick={saveFee} disabled={savingFee}>{savingFee ? "Saving…" : "Save session price"}</Button>
+          <p className="sm:col-span-2 text-xs text-muted-foreground">
+            Patients see this amount in the directory and pay it at checkout. The platform commission is deducted automatically and your share is settled to your verified payout account.
+          </p>
         </CardContent>
       </Card>
 
