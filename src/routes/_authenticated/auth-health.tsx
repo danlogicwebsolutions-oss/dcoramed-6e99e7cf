@@ -56,6 +56,106 @@ function Row({ label, value, tone }: { label: string; value: string; tone?: "ok"
 }
 
 function AuthHealth() {
+  return <AuthHealthInner />;
+}
+
+/**
+ * Operator-facing recovery steps after a forced sign-out caused by a failed
+ * `sub` verification. Lets the administrator re-authenticate cleanly and, when
+ * the authenticator itself is the problem, drop enrolled TOTP factors so the
+ * admin sign-in re-enrols a fresh one.
+ */
+function RemediationPanel({
+  verdict,
+  factors,
+  onDone,
+}: {
+  verdict: AuthFailureVerdict | null;
+  factors: { id: string; status: string; name: string | null }[];
+  onDone: () => void;
+}) {
+  const [busy, setBusy] = useState<null | "relogin" | "mfa">(null);
+  const needsAction = Boolean(verdict && verdict.code !== "ok");
+
+  const resetMfa = async () => {
+    setBusy("mfa");
+    try {
+      for (const f of factors) {
+        await supabase.auth.mfa.unenroll({ factorId: f.id });
+      }
+      toast.success("Authenticator removed — you will re-enrol at the next admin sign-in.");
+      onDone();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not remove the authenticator.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <section className="glass-panel mt-4 rounded-2xl p-5">
+      <div className="flex items-start gap-3">
+        <LifeBuoy className="mt-0.5 h-5 w-5 text-primary" aria-hidden="true" />
+        <div className="min-w-0">
+          <h2 className="font-semibold text-primary">Recover access</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {needsAction
+              ? "This session failed backend sub verification. Work through these steps to get back into the admin console."
+              : "Nothing to fix right now. Keep these steps handy if a forced sign-out ever happens."}
+          </p>
+        </div>
+      </div>
+
+      <ol className="mt-4 space-y-3 text-sm">
+        <li className="rounded-xl border border-border/60 p-3">
+          <p className="font-medium">1. Sign out cleanly and sign back in</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Clears the stored token so a fresh one is minted with a valid <code>sub</code> claim. You land on the admin
+            sign-in page.
+          </p>
+          <Button
+            className="mt-2"
+            size="sm"
+            disabled={busy !== null}
+            onClick={() => {
+              setBusy("relogin");
+              void hardSignOut("/admin-login", "remediation");
+            }}
+          >
+            {busy === "relogin" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <LogOut className="h-4 w-4" aria-hidden="true" />}
+            Sign out &amp; re-login
+          </Button>
+        </li>
+        <li className="rounded-xl border border-border/60 p-3">
+          <p className="font-medium">2. Re-enrol two-factor authentication (only if step 1 loops)</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Removes {factors.length} enrolled authenticator{factors.length === 1 ? "" : "s"}. The next admin sign-in shows
+            a new QR code to scan — keep your authenticator app open before you continue.
+          </p>
+          <Button
+            className="mt-2"
+            size="sm"
+            variant="outline"
+            disabled={busy !== null || factors.length === 0}
+            onClick={() => void resetMfa()}
+          >
+            {busy === "mfa" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <KeyRound className="h-4 w-4" aria-hidden="true" />}
+            Reset authenticator
+          </Button>
+        </li>
+        <li className="rounded-xl border border-border/60 p-3">
+          <p className="font-medium">3. Re-check this page</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            After signing in with the new code, return here and press “Re-check now”. A green banner with a matching{" "}
+            <code>sub</code> confirms every protected screen will render again.
+          </p>
+        </li>
+      </ol>
+    </section>
+  );
+}
+
+function AuthHealthInner() {
   const fetchTelemetry = useServerFn(listAuthTelemetry);
   const verifyOnServer = useServerFn(verifyAuthSession);
   const [server, setServer] = useState<{ result: ServerAuthVerification | null; error: string | null }>({
