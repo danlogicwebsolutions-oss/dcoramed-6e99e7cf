@@ -16,6 +16,8 @@ import { sendBookingReminder } from "@/lib/notifications.functions";
 import { WebRTCConsult } from "@/components/webrtc-consult";
 import { ConsultNotes } from "@/components/consult-notes";
 import { logMedicalAccess } from "@/lib/access-log.functions";
+import { MedicationSearch, DOSE_UNITS, FREQUENCIES, DURATIONS } from "@/components/clinical-search";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/consult/$bookingId")({
   head: () => ({
@@ -29,6 +31,15 @@ export const Route = createFileRoute("/consult/$bookingId")({
 });
 
 const CONTROLLED = ["tramadol", "codeine", "diazepam", "fentanyl", "morphine", "pentazocine", "oxycodone", "pethidine"];
+
+type RxLine = { drug: string; generic: string; form: string; doseValue: string; doseUnit: string; frequency: string; duration: string; notes: string };
+
+const EMPTY_LINE: RxLine = { drug: "", generic: "", form: "", doseValue: "", doseUnit: "mg", frequency: "", duration: "", notes: "" };
+
+function formatLine(l: RxLine) {
+  const dose = [l.doseValue, l.doseUnit].filter(Boolean).join(" ");
+  return [l.drug, dose, l.frequency, l.duration].filter(Boolean).join(" — ");
+}
 
 function Consult() {
   const { bookingId } = Route.useParams();
@@ -48,8 +59,8 @@ function Consult() {
   const [audioOnly, setAudioOnly] = useState(false);
   const [muted, setMuted] = useState(false);
   const [notes, setNotes] = useState("");
-  const [medInput, setMedInput] = useState("");
-  const [meds, setMeds] = useState<string[]>([]);
+  const [meds, setMeds] = useState<RxLine[]>([]);
+  const [draft, setDraft] = useState<RxLine>(EMPTY_LINE);
   const [signed, setSigned] = useState(false);
   const [labTests, setLabTests] = useState("");
 
@@ -124,35 +135,32 @@ function Consult() {
   }, [bandwidth, audioOnly]);
 
   function addMedication() {
-    const value = medInput.trim();
-    if (!value) return;
-    const lc = value.toLowerCase();
+    if (!draft.drug.trim()) { toast.error("Select a medication first"); return; }
+    if (!draft.frequency || !draft.duration) { toast.error("Frequency and duration are required"); return; }
+    const lc = `${draft.drug} ${draft.generic}`.toLowerCase();
     if (CONTROLLED.some((c) => lc.includes(c))) {
       toast.error("Regulation Violation: Controlled narcotic elements cannot be prescribed via virtual consult. You must redirect the patient to a physical clinic for a supervised evaluation.", { duration: 7000 });
       return;
     }
-    setMeds((m) => [...m, value]);
-    setMedInput("");
+    setMeds((m) => [...m, draft]);
+    setDraft(EMPTY_LINE);
   }
 
   async function persistPrescriptions() {
     if (!user || !booking) return;
-    const rows = meds.map((m) => {
-      const parts = m.split(/[—-]/);
-      return {
+    const rows = meds.map((m) => ({
         booking_id: bookingId,
         patient_id: booking.patient_id,
         provider_id: booking.provider_id,
         patient_user_id: patient?.user_id ?? null,
         provider_user_id: user.id,
-        medication: parts[0]?.trim() || m,
-        dosage: parts[1]?.trim() || "as directed",
-        frequency: parts[2]?.trim() || "as directed",
-        duration: parts[3]?.trim() || "as directed",
-        instructions: notes || null,
+        medication: m.form ? `${m.drug} (${m.form})` : m.drug,
+        dosage: [m.doseValue, m.doseUnit].filter(Boolean).join(" ") || "as directed",
+        frequency: m.frequency || "as directed",
+        duration: m.duration || "as directed",
+        instructions: [m.notes, notes].filter(Boolean).join(" · ") || null,
         is_controlled: false,
-      };
-    });
+    }));
     if (rows.length) {
       const { error } = await supabase.from("prescriptions").insert(rows);
       if (error) { toast.error(error.message); return; }
@@ -239,17 +247,71 @@ function Consult() {
 
           <div>
             <label className="text-sm text-muted-foreground">Medications</label>
-            <div className="flex gap-2">
-              <Input value={medInput} onChange={(e) => setMedInput(e.target.value)}
-                     placeholder="e.g. Paracetamol 500mg — 1 tab TDS × 5 days"
-                     onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addMedication())} />
-              <Button type="button" onClick={addMedication}>Add</Button>
+            <div className="mt-2 grid gap-3 rounded-xl border border-border bg-secondary/40 p-4">
+              <div>
+                <div className="text-xs text-muted-foreground mb-1">Drug name</div>
+                <MedicationSearch
+                  value={draft.drug}
+                  onSelect={(m) => setDraft((d) => ({ ...d, drug: m.drugName, generic: m.genericName, form: m.form }))}
+                />
+                {draft.generic && (
+                  <div className="mt-1 text-[11px] text-muted-foreground">{draft.generic} · {draft.form}</div>
+                )}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <div className="text-xs text-muted-foreground mb-1">Dose</div>
+                  <div className="flex gap-2">
+                    <Input
+                      value={draft.doseValue}
+                      onChange={(e) => setDraft((d) => ({ ...d, doseValue: e.target.value }))}
+                      placeholder="e.g. 500"
+                      className="flex-1"
+                    />
+                    <Select value={draft.doseUnit} onValueChange={(v) => setDraft((d) => ({ ...d, doseUnit: v }))}>
+                      <SelectTrigger className="w-36"><SelectValue placeholder="Unit" /></SelectTrigger>
+                      <SelectContent>
+                        {DOSE_UNITS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground mb-1">Frequency</div>
+                  <Select value={draft.frequency} onValueChange={(v) => setDraft((d) => ({ ...d, frequency: v }))}>
+                    <SelectTrigger><SelectValue placeholder="Select frequency" /></SelectTrigger>
+                    <SelectContent>
+                      {FREQUENCIES.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground mb-1">Period / duration</div>
+                  <Select value={draft.duration} onValueChange={(v) => setDraft((d) => ({ ...d, duration: v }))}>
+                    <SelectTrigger><SelectValue placeholder="Select duration" /></SelectTrigger>
+                    <SelectContent>
+                      {DURATIONS.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground mb-1">Directions (optional)</div>
+                  <Input
+                    value={draft.notes}
+                    onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))}
+                    placeholder="e.g. after meals"
+                  />
+                </div>
+              </div>
+              <div>
+                <Button type="button" onClick={addMedication}>Add to prescription</Button>
+              </div>
             </div>
             {meds.length > 0 && (
               <ul className="mt-3 space-y-1">
                 {meds.map((m, i) => (
                   <li key={i} className="text-sm bg-secondary rounded-md px-3 py-2 flex justify-between">
-                    <span>{m}</span>
+                    <span>{formatLine(m)}{m.notes ? ` · ${m.notes}` : ""}</span>
                     <button className="text-destructive text-xs" onClick={() => setMeds(meds.filter((_, j) => j !== i))}>Remove</button>
                   </li>
                 ))}
@@ -281,7 +343,13 @@ function Consult() {
         </div>
 
         {signed && (
-          <PrescriptionReceipt notes={notes} meds={meds} patient={patient} provider={provider} bookingId={bookingId} />
+          <PrescriptionReceipt
+            notes={notes}
+            meds={meds.map((m) => `${formatLine(m)}${m.notes ? ` · ${m.notes}` : ""}`)}
+            patient={patient}
+            provider={provider}
+            bookingId={bookingId}
+          />
         )}
       </main>
       <SiteFooter />
