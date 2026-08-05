@@ -130,6 +130,7 @@ function AvailabilityPage() {
   );
   if (verificationStatus !== "active") return (
     <div className="mx-auto max-w-2xl p-8">
+      <div className="mb-6"><ProviderStatusTimeline userId={user?.id} /></div>
       <Card className="border-amber-400/40 bg-amber-50/60 dark:bg-amber-500/5">
         <CardHeader><CardTitle className="text-amber-900 dark:text-amber-300">Pending admin approval</CardTitle></CardHeader>
         <CardContent className="text-sm text-amber-900/80 dark:text-amber-200/80 space-y-2">
@@ -142,6 +143,7 @@ function AvailabilityPage() {
 
   return (
     <div className="mx-auto max-w-4xl p-6 space-y-6">
+      <ProviderStatusTimeline userId={user?.id} />
       <div className="flex items-center gap-2">
         <CalendarDays className="h-5 w-5 text-primary" />
         <h1 className="text-2xl font-semibold text-primary">My weekly availability</h1>
