@@ -10,6 +10,7 @@ import { Loader2, ShieldCheck, ArrowLeft, Lock, KeyRound, QrCode } from "lucide-
 import logo from "@/assets/dcoramed-logo.png";
 import { friendlyAuthError } from "@/lib/auth-errors";
 import { ensureValidSession, hardSignOut } from "@/lib/session-guard";
+import { trackAuth } from "@/lib/auth-telemetry";
 
 export const Route = createFileRoute("/admin-login")({
   head: () => ({
@@ -66,6 +67,7 @@ function AdminLogin() {
     mfaFlowRunning.current = true;
     try {
       const aal = await readAal();
+      trackAuth({ event: "mfa_start", outcome: aal.current ?? "unknown", detail: `next:${aal.next ?? "none"}` });
       if (aal.current === "aal2") return true;
 
       const { data: existing, error: listError } = await supabase.auth.mfa.listFactors();
@@ -94,6 +96,7 @@ function AdminLogin() {
       setEnrollQr(data.totp.qr_code);
       setEnrollSecret(data.totp.secret);
       setStep("enroll");
+      trackAuth({ event: "mfa_enroll_issued", outcome: "qr_issued" });
       return false;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not start two-factor setup.";
@@ -124,6 +127,7 @@ function AdminLogin() {
     setBusy(false);
     if (error) {
       setCode("");
+      trackAuth({ event: "mfa_verify_failed", outcome: "invalid_code" });
       if (/missing sub|invalid claim|bad_jwt|session/i.test(error.message)) {
         await hardSignOut("/admin-login", "session-expired");
         return;
@@ -131,6 +135,7 @@ function AdminLogin() {
       return toast.error(error.message.includes("Invalid") ? "That code is not valid. Try the next one." : error.message);
     }
     toast.success(step === "enroll" ? "Two-factor authentication enabled." : "Identity verified.");
+    trackAuth({ event: "mfa_verify_ok", outcome: step, userId: sessionCheck.userId, hasSub: true, subjectMatches: true });
     setStep("password");
     setCode("");
     nav({ to: "/admin", replace: true });
@@ -138,6 +143,7 @@ function AdminLogin() {
 
   async function cancelMfa() {
     mfaFlowRunning.current = true;
+    trackAuth({ event: "mfa_cancel", outcome: step });
     await hardSignOut("/admin-login");
   }
 

@@ -10,6 +10,7 @@
  * token cannot be trusted.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { trackAuth } from "@/lib/auth-telemetry";
 
 /** Detects auth/JWT-claim failures that mean "this session is no longer usable". */
 export function isAuthClaimError(error: unknown): boolean {
@@ -57,6 +58,7 @@ export function clearAuthStorage() {
  * `/admin-login` so the operator lands back on the right door.
  */
 export async function hardSignOut(to: "/auth" | "/admin-login" = "/auth", reason?: string) {
+  trackAuth({ event: "session_invalidated", outcome: reason ?? "sign_out", detail: `redirect:${to}` });
   try {
     await supabase.auth.signOut({ scope: "local" });
   } catch {
@@ -74,7 +76,7 @@ export type SessionCheck =
   | { status: "anonymous" }
   | { status: "expired" };
 
-function readTokenSubject(token: string): string | null {
+export function readTokenSubject(token: string): string | null {
   try {
     const payloadPart = token.split(".")[1];
     if (!payloadPart) return null;
@@ -95,7 +97,11 @@ function readTokenSubject(token: string): string | null {
  */
 export async function ensureValidSession(): Promise<SessionCheck> {
   const { data, error } = await supabase.auth.getSession();
-  if (error) return isAuthClaimError(error) ? { status: "expired" } : { status: "anonymous" };
+  if (error) {
+    const expired = isAuthClaimError(error);
+    if (expired) trackAuth({ event: "claim_check", outcome: "expired", hasSub: false, detail: "getSession error" });
+    return expired ? { status: "expired" } : { status: "anonymous" };
+  }
 
   let session = data.session;
   if (!session) return { status: "anonymous" };
@@ -103,8 +109,12 @@ export async function ensureValidSession(): Promise<SessionCheck> {
   const expiresAt = (session.expires_at ?? 0) * 1000;
   if (expiresAt && expiresAt - Date.now() < 120_000) {
     const refreshed = await supabase.auth.refreshSession();
-    if (refreshed.error || !refreshed.data.session) return { status: "expired" };
+    if (refreshed.error || !refreshed.data.session) {
+      trackAuth({ event: "session_refreshed", outcome: "failed", userId: session.user?.id });
+      return { status: "expired" };
+    }
     session = refreshed.data.session;
+    trackAuth({ event: "session_refreshed", outcome: "ok", userId: session.user?.id });
   }
 
   const token = session.access_token;
@@ -112,6 +122,14 @@ export async function ensureValidSession(): Promise<SessionCheck> {
   // MFA, database, or server-function endpoint and trigger a missing-sub error.
   const tokenSubject = token ? readTokenSubject(token) : null;
   if (!token || token.split(".").length !== 3 || !session.user?.id || tokenSubject !== session.user.id) {
+    trackAuth({
+      event: "claim_check",
+      outcome: "rejected",
+      userId: session.user?.id,
+      hasSub: Boolean(tokenSubject),
+      subjectMatches: Boolean(tokenSubject) && tokenSubject === session.user?.id,
+      detail: "token failed local sub/shape validation",
+    });
     return { status: "expired" };
   }
 

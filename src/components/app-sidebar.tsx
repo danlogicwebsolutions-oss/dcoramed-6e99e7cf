@@ -94,6 +94,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Record Access Logs", to: "/access-logs", icon: FileText },
       { title: "Audit Trail", to: "/audit-logs", icon: ScrollText },
       { title: "Function Status", to: "/system-status", icon: Activity },
+      { title: "Auth Health", to: "/auth-health", icon: ShieldQuestion },
       { title: "Institutions", to: "/admin", icon: Building2 },
       { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
       { title: "Compliance", to: "/privacy-and-terms-and-compliance", icon: FileText },
