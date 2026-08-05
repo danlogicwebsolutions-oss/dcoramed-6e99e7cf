@@ -10,6 +10,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ensureValidSession, hardSignOut } from "@/lib/session-guard";
 import { verifyAuthSession } from "@/lib/auth-verify.functions";
+import { AccountPhotoDialog } from "@/components/account-photo-dialog";
+import { ProfileAvatar } from "@/components/profile-avatar";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -146,9 +148,11 @@ function AuthenticatedLayout() {
               </div>
               <NotificationBell />
               <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-sidebar-border/60">
-                <div className="grid h-8 w-8 place-items-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground text-[11px] font-bold">
-                  {(profile?.full_name ?? user?.email ?? "U").slice(0, 1).toUpperCase()}
-                </div>
+                <AccountPhotoDialog>
+                  <button type="button" aria-label="Change your profile picture" className="rounded-full">
+                    <ProfileAvatar path={profile?.avatar_url} name={profile?.full_name ?? user?.email} className="h-8 w-8 text-[11px]" />
+                  </button>
+                </AccountPhotoDialog>
                 <div className="hidden lg:block leading-tight">
                   <div className="text-xs font-medium truncate max-w-[140px]">{profile?.full_name ?? user?.email}</div>
                   {profile?.profile_number && (
