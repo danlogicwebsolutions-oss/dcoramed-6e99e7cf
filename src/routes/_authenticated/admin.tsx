@@ -147,7 +147,10 @@ function Admin() {
     const { error } = await supabase.from("providers").update({
       verification_status: "active",
     }).eq("id", p.id);
-    if (error) return toast.error(error.message);
+    if (error) {
+      if (isAuthClaimError(error)) return void hardSignOut("/admin-login", "session-expired");
+      return toast.error(error.message);
+    }
     toast.success(
       p.paystack_subaccount_code
         ? `Provider approved. Payouts split to ${p.paystack_subaccount_code}.`
@@ -167,7 +170,10 @@ function Admin() {
     const { error } = await supabase.from("providers").update({
       verification_status: "rejected",
     }).eq("id", p.id);
-    if (error) return toast.error(error.message);
+    if (error) {
+      if (isAuthClaimError(error)) return void hardSignOut("/admin-login", "session-expired");
+      return toast.error(error.message);
+    }
     try {
       await notifyDecision({ data: { providerId: p.id, decision: "rejected", reason } });
       toast.success(`Rejection email queued to ${p.email}`);
@@ -180,9 +186,13 @@ function Admin() {
   async function updateCommission(v: number) {
     setCommission(v);
     if (!settingsId) return;
-    await supabase.from("system_settings").update({
+    const { error } = await supabase.from("system_settings").update({
       platform_commission_percent: v, updated_at: new Date().toISOString(),
     }).eq("id", settingsId);
+    if (error) {
+      if (isAuthClaimError(error)) return void hardSignOut("/admin-login", "session-expired");
+      toast.error(`Commission not saved: ${error.message}`);
+    }
   }
 
   return (
