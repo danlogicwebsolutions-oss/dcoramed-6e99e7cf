@@ -29,7 +29,7 @@ function Earnings() {
     return () => { cancelled = true; };
   }, [user?.id]);
 
-  const paid = rows.filter((r) => r.status === "success");
+  const paid = rows.filter((r) => ["success", "successful"].includes(String(r.status).toLowerCase()));
   const gross = paid.reduce((s, r) => s + Number(r.provider_amount_ngn ?? 0), 0);
   const pending = rows.filter((r) => r.status !== "success").reduce((s, r) => s + Number(r.provider_amount_ngn ?? 0), 0);
 
@@ -87,7 +87,7 @@ function Earnings() {
                   <div className="font-medium text-primary">₦{Number(r.provider_amount_ngn ?? 0).toLocaleString()}</div>
                   <div className="text-xs text-muted-foreground">{new Date(r.paid_at ?? r.created_at).toLocaleString()}</div>
                 </div>
-                <span className={`text-[11px] uppercase tracking-widest font-semibold px-2 py-1 rounded-md ${r.status === "success" ? "bg-accent/15 text-accent" : "bg-muted text-muted-foreground"}`}>
+                 <span className={`text-[11px] uppercase tracking-widest font-semibold px-2 py-1 rounded-md ${["success", "successful"].includes(String(r.status).toLowerCase()) ? "bg-accent/15 text-accent" : "bg-muted text-muted-foreground"}`}>
                   {r.status}
                 </span>
               </div>

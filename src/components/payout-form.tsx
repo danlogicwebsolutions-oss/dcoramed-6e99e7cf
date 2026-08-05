@@ -119,7 +119,7 @@ export function PayoutForm({
       const bankName = banks.find((b) => b.code === parsed.data.bank_code)?.name;
       const res = await save({ data: { ...parsed.data, bank_name: bankName } });
       toast.success(
-        `Bank verified — ${res.accountName}. You keep ${res.providerSharePercent}% of each consultation.`,
+        `Bank verified — ${res.accountName}. Your payout share is ${res.providerSharePercent}% of each consultation.`,
       );
       onSaved?.();
     } catch (err: any) {

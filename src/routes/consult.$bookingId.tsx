@@ -16,6 +16,7 @@ import { WebRTCConsult } from "@/components/webrtc-consult";
 import { ConsultNotes } from "@/components/consult-notes";
 import { logMedicalAccess } from "@/lib/access-log.functions";
 import { ErxPad } from "@/components/erx-pad";
+import { getConsultSessionState } from "@/lib/consult-session.functions";
 
 export const Route = createFileRoute("/consult/$bookingId")({
   head: () => ({
@@ -36,6 +37,7 @@ function Consult() {
   const initPay = useServerFn(initPaystackTransaction);
   const notify = useServerFn(sendBookingReminder);
   const logAccess = useServerFn(logMedicalAccess);
+  const getSessionState = useServerFn(getConsultSessionState);
   const [booking, setBooking] = useState<any>(null);
   const [provider, setProvider] = useState<any>(null);
   const [patient, setPatient] = useState<any>(null);
@@ -49,6 +51,7 @@ function Consult() {
   const [remaining, setRemaining] = useState<number | null>(null);
   const [sessionEnded, setSessionEnded] = useState(false);
   const [endsAtMs, setEndsAtMs] = useState<number | null>(null);
+  const [clockOffsetMs, setClockOffsetMs] = useState(0);
 
   useEffect(() => {
     const ref = search.reference || search.trxref;
@@ -113,21 +116,47 @@ function Consult() {
     return () => clearInterval(t);
   }, []);
 
-  // Hard session window: the room closes at scheduled_at + the slot length the
-  // provider published (e.g. 15 minutes), matching what the patient paid for.
+  // The backend is the authoritative clock. Re-sync on mount, reconnect,
+  // visibility changes, and periodically so refreshes and sleeping tabs cannot
+  // reset or drift the paid consultation window.
   useEffect(() => {
-    if (!booking?.scheduled_at) return;
-    const endsAt = new Date(booking.scheduled_at).getTime() + (booking.duration_minutes ?? 30) * 60_000;
-    setEndsAtMs(endsAt);
+    let cancelled = false;
+    const sync = async () => {
+      try {
+        const state = await getSessionState({ data: { bookingId } });
+        if (cancelled) return;
+        setEndsAtMs(Date.parse(state.endsAt));
+        setClockOffsetMs(Date.parse(state.serverNow) - Date.now());
+        setRemaining(state.remainingSeconds);
+        setSessionEnded(state.ended);
+      } catch {
+        // Keep the last authoritative state during a brief reconnect.
+      }
+    };
+    void sync();
+    const resync = setInterval(sync, 15_000);
+    const onVisible = () => { if (document.visibilityState === "visible") void sync(); };
+    window.addEventListener("online", sync);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(resync);
+      window.removeEventListener("online", sync);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [bookingId]);
+
+  useEffect(() => {
+    if (endsAtMs === null) return;
     const tick = () => {
-      const ms = endsAt - Date.now();
+      const ms = endsAtMs - (Date.now() + clockOffsetMs);
       setRemaining(Math.max(0, Math.floor(ms / 1000)));
       if (ms <= 0) setSessionEnded(true);
     };
     tick();
     const t = setInterval(tick, 1000);
     return () => clearInterval(t);
-  }, [booking?.scheduled_at, booking?.duration_minutes]);
+  }, [endsAtMs, clockOffsetMs]);
 
   useEffect(() => {
     if (sessionEnded) toast.info("This consultation window has ended.");

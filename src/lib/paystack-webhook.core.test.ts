@@ -12,6 +12,7 @@ function makeFakeDb(bookings: Array<{ id: string; paystack_reference: string; pa
     webhook_events: [],
     payment_audit_log: [],
     payments: [],
+    payment_attempts: [],
     bookings: [...bookings],
   };
   const updates: Array<{ table: string; patch: any; where: [string, any] }> = [];
@@ -143,6 +144,7 @@ describe("paystack webhook idempotency on (reference, event_id)", () => {
     // Only the first delivery mutated payments/bookings.
     expect(db.updates.filter((u) => u.table === "bookings")).toHaveLength(1);
     expect(db.updates.filter((u) => u.table === "payments")).toHaveLength(1);
+    expect(db.updates.filter((u) => u.table === "payment_attempts")).toHaveLength(1);
   });
 
   it("does not confuse two different events that share one reference", async () => {

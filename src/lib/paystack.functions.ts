@@ -125,13 +125,18 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
     const json = (await res.json()) as { status: boolean; data: { authorization_url: string; reference: string } };
 
     // Persist a pending payment + booking reference
-    await context.supabase.from("payments").insert({
+    const { error: paymentInsertError } = await supabaseAdmin.from("payments").insert({
       booking_id: data.bookingId,
       patient_user_id: context.userId,
       paystack_reference: reference,
       amount_ngn: amountNgn,
+      platform_amount_ngn: commissionKobo / 100,
+      provider_amount_ngn: providerShareKobo / 100,
       status: "pending",
     });
+    if (paymentInsertError) {
+      throw new Error(`Payment record could not be created: ${paymentInsertError.message}`);
+    }
     // Payment fields are write-protected from end users at the database level;
     // only the trusted server path may stamp the reference and pending state.
     await supabaseAdmin
@@ -198,6 +203,10 @@ export const verifyPaystackTransaction = createServerFn({ method: "POST" })
         paid_at: json.data.paid_at,
         raw_event: json.data as any,
       }).eq("paystack_reference", data.reference);
+      await supabaseAdmin.from("payment_attempts").update({
+        status: "successful",
+        failure_reason: null,
+      }).eq("reference", data.reference);
       await supabaseAdmin.from("bookings").update({ payment_status: "successful" }).eq("paystack_reference", data.reference);
     }
     return { paid, status: json.data.status };

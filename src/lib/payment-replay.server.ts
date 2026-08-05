@@ -92,6 +92,14 @@ export async function replayPaystackForBooking(opts: {
       })
       .eq("paystack_reference", reference);
 
+    await supabaseAdmin
+      .from("payment_attempts")
+      .update({
+        status: newPaymentStatus,
+        failure_reason: success ? null : `Paystack status: ${paystackStatus}`,
+      })
+      .eq("reference", reference);
+
     const { error: updErr } = await supabaseAdmin
       .from("bookings")
       .update({ payment_status: newPaymentStatus, status: newStatus })

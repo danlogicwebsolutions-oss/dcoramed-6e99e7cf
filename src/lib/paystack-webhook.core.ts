@@ -159,6 +159,14 @@ export async function processPaystackEvent(
     })
     .eq("paystack_reference", reference);
 
+  await db
+    .from("payment_attempts")
+    .update({
+      status: newStatus,
+      failure_reason: success ? null : event.data.reason ?? "Paystack reported a failed charge",
+    })
+    .eq("reference", reference);
+
   // A confirmed payment must also activate the appointment; otherwise the
   // booking stays in `pending_payment` forever and never auto-completes.
   await db
