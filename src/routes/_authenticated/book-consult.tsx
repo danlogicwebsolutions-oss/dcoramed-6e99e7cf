@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PageShell } from "@/components/page-shell";
 import { HEALTH_SPECIALTIES } from "@/lib/specialties";
 import { ProfileAvatar } from "@/components/profile-avatar";
@@ -10,7 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { CalendarDays, CreditCard, ShieldCheck, Stethoscope } from "lucide-react";
+import { CalendarDays, CreditCard, ShieldCheck, Stethoscope, Clock, CalendarX2 } from "lucide-react";
+import { findNextAvailable, weeklyDays, type AvailabilityRow, type NextAvailable } from "@/lib/next-available";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { initPaystackTransaction } from "@/lib/paystack.functions";
@@ -89,12 +90,38 @@ function BookConsult() {
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
   const [specialtyFilter, setSpecialtyFilter] = useState("all");
+  const [dirAvailability, setDirAvailability] = useState<AvailabilityRow[] | null>(null);
+  // Slot pre-selected from the directory's "Book this time" shortcut; the
+  // provider/date effect below reloads slots and must not clear it.
+  const pendingSlot = useRef<string | null>(null);
+  const [dirTaken, setDirTaken] = useState<Record<string, Set<string>>>({});
+  const [dirBlackouts, setDirBlackouts] = useState<Record<string, { starts_at: string; ends_at: string }[]>>({});
+
+  // Next-available preview for every provider in the directory, so patients can
+  // see who can see them soonest without opening each profile.
+  const nextByProvider: Record<string, { next: NextAvailable | null; days: string[] }> = {};
+  if (dirAvailability) {
+    for (const p of providers) {
+      const rows = dirAvailability.filter((r) => r.provider_id === p.id);
+      nextByProvider[p.id] = {
+        next: findNextAvailable(rows, dirTaken[p.id] ?? new Set(), dirBlackouts[p.id] ?? []),
+        days: weeklyDays(rows),
+      };
+    }
+  }
 
   const q = search.trim().toLowerCase();
   const visibleProviders = providers.filter((p) => {
     if (specialtyFilter !== "all" && p.specialty !== specialtyFilter) return false;
     if (!q) return true;
     return `${p.full_name ?? ""} ${p.specialty ?? ""} ${p.provider_type ?? ""}`.toLowerCase().includes(q);
+  }).sort((a, b) => {
+    const an = nextByProvider[a.id]?.next?.iso ?? "";
+    const bn = nextByProvider[b.id]?.next?.iso ?? "";
+    if (an && bn) return an < bn ? -1 : an > bn ? 1 : 0;
+    if (an) return -1;
+    if (bn) return 1;
+    return 0;
   });
 
   const activeProvider = providers.find((p) => p.id === providerId);
@@ -127,6 +154,32 @@ function BookConsult() {
     })();
   }, []);
 
+  // Directory-wide availability snapshot (next 14 days).
+  useEffect(() => {
+    (async () => {
+      const from = new Date().toISOString();
+      const to = new Date(Date.now() + 14 * 86400000).toISOString();
+      const [{ data: av }, { data: bk }, { data: bo }] = await Promise.all([
+        supabase.from("provider_availability")
+          .select("provider_id,day_of_week,start_time,end_time,slot_minutes").eq("active", true),
+        supabase.from("bookings").select("provider_id,scheduled_at").gte("scheduled_at", from).lte("scheduled_at", to),
+        supabase.from("provider_blackouts").select("provider_id,starts_at,ends_at").gte("ends_at", from),
+      ]);
+      const takenMap: Record<string, Set<string>> = {};
+      for (const b of (bk ?? []) as any[]) {
+        if (!b.scheduled_at) continue;
+        (takenMap[b.provider_id] ??= new Set()).add(new Date(b.scheduled_at).toISOString());
+      }
+      const boMap: Record<string, { starts_at: string; ends_at: string }[]> = {};
+      for (const b of (bo ?? []) as any[]) {
+        (boMap[b.provider_id] ??= []).push({ starts_at: b.starts_at, ends_at: b.ends_at });
+      }
+      setDirTaken(takenMap);
+      setDirBlackouts(boMap);
+      setDirAvailability(((av ?? []) as AvailabilityRow[]));
+    })();
+  }, []);
+
   useEffect(() => {
     if (!providerId) { setAvailability([]); setTaken(new Set()); setBlackouts([]); return; }
     (async () => {
@@ -143,7 +196,8 @@ function BookConsult() {
       setAvailability(av ?? []);
       setTaken(new Set((bk ?? []).map((b: any) => b.scheduled_at)));
       setBlackouts((bo as any[]) ?? []);
-      setSlot("");
+      setSlot(pendingSlot.current ?? "");
+      pendingSlot.current = null;
     })();
   }, [providerId, date]);
 
@@ -266,23 +320,58 @@ function BookConsult() {
                   {providers.length ? "No provider matches that search." : "No verified providers available yet."}
                 </p>
               )}
-              {visibleProviders.map((p) => (
-                <button key={p.id} type="button" role="radio" aria-checked={providerId === p.id}
-                        onClick={() => setProviderId(p.id)}
-                        className={`flex items-center gap-3 rounded-2xl border p-3 text-left transition ${
-                          providerId === p.id ? "border-primary bg-primary/5 shadow-soft" : "border-border bg-background/60 hover:border-primary/40"}`}>
-                  <ProfileAvatar path={p.photo_url} name={p.full_name} className="h-11 w-11" />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-primary truncate">{p.full_name}</span>
-                    <span className="block text-xs text-muted-foreground truncate">
-                      {p.specialty ?? (p.provider_type === "independent_doctor" ? "Doctor" : "Facility")}
-                    </span>
-                    <span className="block text-xs text-accent font-medium">
-                      {NGN.format(Math.round((p.consultation_fee_kobo ?? 1500000) / 100))}
-                    </span>
-                  </span>
-                </button>
-              ))}
+              {visibleProviders.map((p) => {
+                const avail = nextByProvider[p.id];
+                const next = avail?.next ?? null;
+                return (
+                  <div key={p.id}
+                       className={`rounded-2xl border p-3 transition ${
+                         providerId === p.id ? "border-primary bg-primary/5 shadow-soft" : "border-border bg-background/60 hover:border-primary/40"}`}>
+                    <button type="button" role="radio" aria-checked={providerId === p.id}
+                            onClick={() => setProviderId(p.id)}
+                            className="flex w-full items-center gap-3 text-left">
+                      <ProfileAvatar path={p.photo_url} name={p.full_name} className="h-11 w-11" />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-primary truncate">{p.full_name}</span>
+                        <span className="block text-xs text-muted-foreground truncate">
+                          {p.specialty ?? (p.provider_type === "independent_doctor" ? "Doctor" : "Facility")}
+                        </span>
+                        <span className="block text-xs text-accent font-medium">
+                          {NGN.format(Math.round((p.consultation_fee_kobo ?? 1500000) / 100))}
+                        </span>
+                      </span>
+                    </button>
+                    <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2">
+                      {!dirAvailability ? (
+                        <span className="text-[11px] text-muted-foreground">Checking availability…</span>
+                      ) : next ? (
+                        <>
+                          <span className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[11px] font-semibold text-accent">
+                            <Clock className="h-3 w-3" aria-hidden="true" /> Next: {next.label}
+                          </span>
+                          <Button type="button" size="sm" variant="secondary" className="h-7 text-[11px] ml-auto"
+                                  aria-label={`Book ${p.full_name} at ${next.label}`}
+                                  onClick={() => {
+                                    pendingSlot.current = next.iso;
+                                    setProviderId(p.id);
+                                    setDate(next.date);
+                                    setSlot(next.iso);
+                                  }}>
+                            Book this time
+                          </Button>
+                        </>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                          <CalendarX2 className="h-3 w-3" aria-hidden="true" /> No open times in the next 14 days
+                        </span>
+                      )}
+                      {avail?.days?.length ? (
+                        <span className="text-[11px] text-muted-foreground w-full">Clinic days: {avail.days.join(", ")}</span>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
