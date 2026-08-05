@@ -35,10 +35,13 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
 
     const { data: prov } = await supabaseAdmin
       .from("providers")
-      .select("paystack_subaccount_code, consultation_fee_kobo")
+      .select("paystack_subaccount_code, consultation_fee_kobo, is_active")
       .eq("id", bk.provider_id)
       .maybeSingle();
     if (!prov) throw new Error("Provider not found");
+    if (prov.is_active === false) {
+      throw new Error("This provider is currently unavailable. Please choose another provider.");
+    }
     const subaccountCode = prov.paystack_subaccount_code ?? null;
     if (!subaccountCode) {
       throw new Error(
