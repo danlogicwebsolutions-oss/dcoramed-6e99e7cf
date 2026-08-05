@@ -311,10 +311,11 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
     e.preventDefault();
     if (password.length < 8) return toast.error("Password must be at least 8 characters.");
     setBusy(true);
-    // SECURITY: never send the requested role to the server. Self-signup
-    // always creates a patient account; clinical and admin roles are granted
-    // by a platform admin after credential verification. `role` is retained
-    // only to influence local onboarding hints.
+    // The selected portal role is applied server-side by the signup trigger,
+    // but only for non-privileged roles (patient, doctor, nurse, hospital /
+    // pharmacy / lab / HMO admin). platform_admin can never be self-assigned,
+    // and provider accounts stay unverified until a platform admin approves
+    // their credentials — the role only decides which portal they land in.
     const { error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
@@ -325,7 +326,7 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
     });
     setBusy(false);
     if (error) return toast.error(friendlyAuthError(error.message));
-    toast.success("Account created — check your inbox to verify your email address.");
+    toast.success(`${ROLE_LABEL[role]} account created — verify your email, then sign in to your portal.`);
   }
 
   return (
