@@ -61,7 +61,7 @@ function Appointments() {
       ) : rows.length === 0 ? (
         <Card className="glass-panel border-0"><CardContent className="p-8 text-center text-muted-foreground">
           No appointments yet.{" "}
-          {!asProvider && <Link to="/booking" className="text-accent underline">Book a consult</Link>}
+          {!asProvider && <Link to="/booking" search={{ provider: undefined }} className="text-accent underline">Book a consult</Link>}
         </CardContent></Card>
       ) : (
         <div className="grid gap-3">

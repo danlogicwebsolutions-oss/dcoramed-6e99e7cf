@@ -46,7 +46,7 @@ function ProviderPublicProfile() {
           <div className="glass-panel rounded-3xl p-8 text-center space-y-3">
             <h1 className="text-2xl font-bold text-primary">This provider isn't accepting bookings</h1>
             <p className="text-sm text-muted-foreground">The link may be out of date, or the provider is not currently active on D-Coramed.</p>
-            <Button asChild className="btn-gradient rounded-xl"><Link to="/booking">Browse verified providers</Link></Button>
+            <Button asChild className="btn-gradient rounded-xl"><Link to="/booking" search={{ provider: undefined }}>Browse verified providers</Link></Button>
           </div>
         ) : (
           <div className="glass-panel rounded-3xl p-8 text-center space-y-5">
