@@ -1165,6 +1165,74 @@ export type Database = {
           },
         ]
       }
+      patient_documents: {
+        Row: {
+          content_type: string | null
+          created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
+          doc_group_id: string
+          file_name: string
+          file_path: string
+          id: string
+          note: string | null
+          patient_id: string | null
+          patient_user_id: string
+          size_bytes: number | null
+          title: string
+          updated_at: string
+          uploaded_by: string
+          uploader_role: string
+          version: number
+        }
+        Insert: {
+          content_type?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          doc_group_id?: string
+          file_name: string
+          file_path: string
+          id?: string
+          note?: string | null
+          patient_id?: string | null
+          patient_user_id: string
+          size_bytes?: number | null
+          title: string
+          updated_at?: string
+          uploaded_by: string
+          uploader_role?: string
+          version?: number
+        }
+        Update: {
+          content_type?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          doc_group_id?: string
+          file_name?: string
+          file_path?: string
+          id?: string
+          note?: string | null
+          patient_id?: string | null
+          patient_user_id?: string
+          size_bytes?: number | null
+          title?: string
+          updated_at?: string
+          uploaded_by?: string
+          uploader_role?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_documents_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       patients: {
         Row: {
           avatar_url: string | null

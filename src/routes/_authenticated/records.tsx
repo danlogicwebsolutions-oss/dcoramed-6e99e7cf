@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { logMedicalAccess } from "@/lib/access-log.functions";
 import { getOrCreatePatient } from "@/lib/patient-record.functions";
+import { PatientDocumentLibrary } from "@/components/patient-document-library";
 
 export const Route = createFileRoute("/_authenticated/records")({
   head: () => ({ meta: [{ title: "My Health Records — D-Coramed" }, { name: "robots", content: "noindex" }] }),
@@ -111,6 +112,7 @@ function RecordsPage() {
       </Card>
 
       <div className="space-y-2">
+        {user && <div className="pb-2"><PatientDocumentLibrary userId={user.id} patientId={patientId} /></div>}
         {records.length === 0 ? (
           <Card className="glass-panel border-0"><CardContent className="p-6 text-sm text-muted-foreground">No records yet.</CardContent></Card>
         ) : records.map((r) => (
