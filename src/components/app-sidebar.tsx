@@ -9,6 +9,7 @@ import {
   Settings, LogOut, FileText, Wallet, MessageSquare, ClipboardList, Package,
   CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse, BadgeCheck, Inbox, ShieldAlert,
   ScrollText, Activity, BellRing, Rocket,
+  Star, ShieldQuestion,
 } from "lucide-react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Download Records", to: "/download-records", icon: Download },
       { title: "Record Access History", to: "/access-logs", icon: ShieldCheck },
       { title: "My Audit Trail", to: "/audit-logs", icon: ScrollText },
+      { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
     ]},
   ],
   doctor: [
@@ -46,10 +48,12 @@ const MENUS: Record<string, Group[]> = {
     ]},
     { label: "Business", items: [
       { title: "Earnings & Payouts", to: "/earnings", icon: Wallet },
+      { title: "Performance & Ratings", to: "/performance", icon: Star },
       { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
       { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
       { title: "My Audit Trail", to: "/audit-logs", icon: ScrollText },
+      { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
     ]},
   ],
   facility: [
