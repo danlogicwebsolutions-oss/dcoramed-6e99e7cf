@@ -196,6 +196,8 @@ function Credentials() {
                          value={form.signature_url} onChange={(v) => set("signature_url", v)} error={errors.signature_url} />
           </section>
 
+          <LicenceExpiry />
+
           <div className="flex items-center gap-3">
             <Button type="submit" disabled={busy || locked} size="lg">
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
