@@ -21,13 +21,6 @@ export type CredentialItem = {
 
 const COMMON_TAIL: CredentialItem[] = [
   {
-    field: "ndpc_registration_number",
-    label: "NDPC registration number",
-    kind: "identifier",
-    required: false,
-    hint: "Optional for sole practitioners who are not registered data controllers.",
-  },
-  {
     field: "license_document_url",
     label: "Current practising licence (scan or photo)",
     kind: "document",
@@ -47,6 +40,16 @@ const COMMON_TAIL: CredentialItem[] = [
     kind: "document",
     required: true,
     hint: "Used to sign e-prescriptions. Plain background, PNG or JPG.",
+  },
+];
+
+const NDPC_ITEMS: CredentialItem[] = [
+  {
+    field: "ndpc_registration_number",
+    label: "NDPC registration number",
+    kind: "identifier",
+    required: false,
+    hint: "Optional — for facilities registered as data controllers.",
   },
   {
     field: "ndpc_document_url",
@@ -112,6 +115,7 @@ const FACILITY_ITEMS: CredentialItem[] = [
     hint: "Certificate of incorporation or business-name certificate (PDF).",
   },
   ...COMMON_TAIL,
+  ...NDPC_ITEMS,
 ];
 
 export function credentialItems(kind: string | null | undefined): CredentialItem[] {
