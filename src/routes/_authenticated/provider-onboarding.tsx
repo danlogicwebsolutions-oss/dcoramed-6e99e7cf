@@ -44,8 +44,10 @@ const NUBAN_BANKS = [
 ];
 
 function ProviderOnboarding() {
-  const { user } = useAuth();
+  const { user, hasRole } = useAuth();
   const [existing, setExisting] = useState<any | null | undefined>(undefined);
+  const isFacility = hasRole("hospital_admin");
+  const providerType: "independent_doctor" | "hospital_facility" = isFacility ? "hospital_facility" : "independent_doctor";
 
   async function reload() {
     if (!user) return;
@@ -68,15 +70,14 @@ function ProviderOnboarding() {
       ) : existing ? (
         <OnboardingStatus provider={existing} onUpdated={reload} />
       ) : (
-      <Tabs defaultValue="doctor" className="w-full">
+      <div className="w-full">
         <StepRail active={1} />
-        <TabsList className="grid grid-cols-2 w-full mb-6 h-auto p-1.5 bg-white/60 backdrop-blur border border-white/60 shadow-soft rounded-2xl">
-          <TabsTrigger value="doctor" className="rounded-xl data-[state=active]:btn-gradient data-[state=active]:text-white py-2.5"><Stethoscope className="h-4 w-4 mr-1.5" />Independent Doctor</TabsTrigger>
-          <TabsTrigger value="hospital" className="rounded-xl data-[state=active]:btn-gradient data-[state=active]:text-white py-2.5"><Building2 className="h-4 w-4 mr-1.5" />Hospital / Facility</TabsTrigger>
-        </TabsList>
-        <TabsContent value="doctor"><ProviderForm type="independent_doctor" onSubmitted={reload} /></TabsContent>
-        <TabsContent value="hospital"><ProviderForm type="hospital_facility" onSubmitted={reload} /></TabsContent>
-      </Tabs>
+        <div className="mb-6 flex items-center gap-2 rounded-2xl border border-white/60 bg-white/60 backdrop-blur shadow-soft px-4 py-3 text-sm font-semibold text-primary">
+          {isFacility ? <Building2 className="h-4 w-4" /> : <Stethoscope className="h-4 w-4" />}
+          {isFacility ? "Hospital / Facility onboarding" : "Independent Doctor onboarding"}
+        </div>
+        <ProviderForm type={providerType} onSubmitted={reload} />
+      </div>
       )}
     </PageShell>
   );
