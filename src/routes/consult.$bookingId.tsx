@@ -45,7 +45,6 @@ function Consult() {
   const [bandwidth, setBandwidth] = useState(1200);
   const [audioOnly, setAudioOnly] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [notes, setNotes] = useState("");
   const [labTests, setLabTests] = useState("");
 
   useEffect(() => {
@@ -125,7 +124,7 @@ function Consult() {
       booking_id: bookingId,
       patient_user_id: patient?.user_id ?? null,
       provider_user_id: user.id,
-      tests, clinical_notes: notes || null,
+      tests, clinical_notes: null,
     });
     if (error) toast.error(error.message);
     else { toast.success("Lab order sent"); setLabTests(""); }
