@@ -147,7 +147,7 @@ function BookingInbox() {
                 <div className="flex flex-wrap gap-2 justify-end">
                   <BookingActions bookingId={r.id} scheduledAt={r.scheduled_at} status={r.status} providerId={(r as any).provider_id} onDone={load} />
                   <Button size="sm" variant="outline" asChild>
-                    <Link to="/consult/$bookingId" params={{ bookingId: r.id }}>
+                    <Link to="/consult/$bookingId" params={{ bookingId: r.id }} search={{}}>
                       <MessageSquare className="h-4 w-4" /> Chat with patient
                     </Link>
                   </Button>
