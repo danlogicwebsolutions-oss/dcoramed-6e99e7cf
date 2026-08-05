@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { PageShell, EmptyState } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,11 +9,18 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
   ShieldCheck, CheckCircle2, XCircle, FileText, Eye, ExternalLink, Loader2,
-  Landmark, History, Search,
+  Landmark, History, Search, Images, Download,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { logCredentialEvent } from "@/lib/credential-audit";
 import { evaluateCredentials, providerKindLabel } from "@/lib/credential-requirements";
+import { CredentialPreview, type PreviewDoc } from "@/components/credential-preview";
+import { notifyCredentialEvent } from "@/lib/credential-notify.functions";
+import { exportAuditCsv, exportAuditPdf, type AuditRow } from "@/lib/credential-audit-export";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/admin-verification")({
   head: () => ({
@@ -51,15 +59,21 @@ type SortKey = keyof typeof SORTS;
 
 function AdminVerification() {
   const { user } = useAuth();
+  const notify = useServerFn(notifyCredentialEvent);
   const [rows, setRows] = useState<any[] | null>(null);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("pending");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<SortKey>("newest");
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const [bulk, setBulk] = useState<null | "approved" | "rejected">(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkNote, setBulkNote] = useState("");
 
   async function load() {
     const { data, error } = await supabase.from("providers").select("*").order("created_at", { ascending: false });
     if (error) toast.error(error.message);
     setRows(data ?? []);
+    setSelected({});
   }
   useEffect(() => { void load(); }, []);
 
@@ -84,6 +98,38 @@ function AdminVerification() {
       default: return String(b.created_at).localeCompare(String(a.created_at));
     }
   });
+
+  const selectedRows = filtered.filter((p) => selected[p.id]);
+  const blocked = bulk === "approved"
+    ? selectedRows.filter((p) => !p.paystack_subaccount_code || evaluateCredentials(p.provider_type, p).missingRequired.length > 0)
+    : [];
+
+  async function runBulk() {
+    if (!bulk) return;
+    const targets = bulk === "approved" ? selectedRows.filter((p) => !blocked.includes(p)) : selectedRows;
+    if (targets.length === 0) { setBulk(null); return toast.error("No eligible applications in the selection."); }
+    setBulkBusy(true);
+    let ok = 0;
+    for (const p of targets) {
+      const newStatus = bulk === "approved" ? "active" : "rejected";
+      const prev = (p.verification_status ?? "pending").toLowerCase();
+      const { error } = await supabase.from("providers").update({ verification_status: newStatus }).eq("id", p.id);
+      if (error) { toast.error(`${p.full_name}: ${error.message}`); continue; }
+      ok += 1;
+      await supabase.from("provider_verification_audit").insert({
+        provider_id: p.id, actor_user_id: user?.id ?? null, action: bulk,
+        note: bulkNote ? `Bulk action — ${bulkNote}` : "Bulk action",
+        previous_status: prev, new_status: newStatus,
+        paystack_subaccount_code: p.paystack_subaccount_code ?? null,
+      });
+      void notify({ data: { providerId: p.id, event: bulk, reason: bulkNote || undefined } }).catch(() => {});
+    }
+    setBulkBusy(false);
+    setBulk(null);
+    setBulkNote("");
+    toast.success(`${ok} application${ok === 1 ? "" : "s"} ${bulk}.`);
+    void load();
+  }
 
   return (
     <PageShell
@@ -114,9 +160,30 @@ function AdminVerification() {
         </div>
       </div>
 
+      <AuditExportPanel providers={rows ?? []} />
+
+      {selectedRows.length > 0 && (
+        <div className="glass-panel rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="text-xs text-primary font-medium">
+            {selectedRows.length} application{selectedRows.length === 1 ? "" : "s"} selected
+          </div>
+          <Input aria-label="Bulk reviewer note" value={bulkNote} onChange={(e) => setBulkNote(e.target.value)}
+                 placeholder="Reviewer note applied to every selected application" className="flex-1 bg-white/70" />
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => setBulk("approved")}><CheckCircle2 className="h-4 w-4" /> Approve selected</Button>
+            <Button size="sm" variant="outline" onClick={() => setBulk("rejected")}><XCircle className="h-4 w-4" /> Reject selected</Button>
+            <Button size="sm" variant="ghost" onClick={() => setSelected({})}>Clear</Button>
+          </div>
+        </div>
+      )}
+
       {rows !== null && (
         <div className="text-xs text-muted-foreground px-1">
           Showing {filtered.length} of {rows.length} provider application{rows.length === 1 ? "" : "s"}.
+          {filtered.length > 0 && (
+            <button className="ml-2 underline" onClick={() =>
+              setSelected(Object.fromEntries(filtered.map((p) => [p.id, true])))}>Select all shown</button>
+          )}
         </div>
       )}
 
@@ -130,9 +197,42 @@ function AdminVerification() {
                     hint="MDCN · CAC · NDPC vetting" />
       ) : (
         <div className="space-y-4">
-          {filtered.map((p) => <ProviderReviewCard key={p.id} provider={p} actorId={user?.id ?? null} onDone={load} />)}
+          {filtered.map((p) => (
+            <ProviderReviewCard key={p.id} provider={p} actorId={user?.id ?? null} onDone={load}
+                                selected={!!selected[p.id]}
+                                onSelect={(v) => setSelected((s) => ({ ...s, [p.id]: v }))} />
+          ))}
         </div>
       )}
+
+      <AlertDialog open={bulk !== null} onOpenChange={(o) => !o && setBulk(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {bulk === "approved" ? "Approve and activate" : "Reject"} {selectedRows.length} application{selectedRows.length === 1 ? "" : "s"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2 text-xs">
+                <p>
+                  Every decision is written to the immutable audit trail and the provider is emailed their new status.
+                </p>
+                {blocked.length > 0 && (
+                  <p className="text-destructive">
+                    {blocked.length} will be skipped — incomplete credential file or missing Paystack subaccount:{" "}
+                    {blocked.map((b) => b.full_name).join(", ")}
+                  </p>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={bulkBusy}>Cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={bulkBusy} onClick={(e) => { e.preventDefault(); void runBulk(); }}>
+              {bulkBusy && <Loader2 className="h-4 w-4 animate-spin" />} Confirm
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PageShell>
   );
 }
@@ -151,12 +251,77 @@ async function openSigned(path: string | null, label: string, providerId?: strin
   window.open(data.signedUrl, "_blank", "noopener");
 }
 
-function ProviderReviewCard({ provider, actorId, onDone }: { provider: any; actorId: string | null; onDone: () => void }) {
+function AuditExportPanel({ providers }: { providers: any[] }) {
+  const [providerId, setProviderId] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function fetchRows(): Promise<AuditRow[] | null> {
+    setBusy(true);
+    let query = supabase.from("provider_verification_audit").select("*").order("created_at", { ascending: false });
+    if (providerId) query = query.eq("provider_id", providerId);
+    if (from) query = query.gte("created_at", new Date(`${from}T00:00:00`).toISOString());
+    if (to) query = query.lte("created_at", new Date(`${to}T23:59:59`).toISOString());
+    const { data, error } = await query;
+    setBusy(false);
+    if (error) { toast.error(error.message); return null; }
+    if (!data?.length) { toast.error("No audit entries match that scope."); return null; }
+    return data as unknown as AuditRow[];
+  }
+
+  const scope = `${providerId ? "provider" : "all"}-${from || "start"}_${to || "today"}`;
+  const label = providers.find((p) => p.id === providerId)?.full_name;
+
+  return (
+    <div className="glass-panel rounded-2xl p-4 flex flex-col lg:flex-row lg:items-end gap-3">
+      <div className="flex-1 min-w-0">
+        <div className="text-xs font-semibold text-primary mb-1">Verification audit export</div>
+        <p className="text-[11px] text-muted-foreground">
+          Upload and admin-action timestamps with acting user IDs, for a provider and/or a date range.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <div>
+          <label htmlFor="exp-prov" className="block text-[10px] uppercase tracking-wider text-muted-foreground">Provider</label>
+          <select id="exp-prov" value={providerId} onChange={(e) => setProviderId(e.target.value)}
+                  className="h-9 rounded-xl border border-border bg-white/70 px-2 text-xs text-primary max-w-[200px]">
+            <option value="">All providers</option>
+            {providers.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="exp-from" className="block text-[10px] uppercase tracking-wider text-muted-foreground">From</label>
+          <Input id="exp-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 w-36 bg-white/70" />
+        </div>
+        <div>
+          <label htmlFor="exp-to" className="block text-[10px] uppercase tracking-wider text-muted-foreground">To</label>
+          <Input id="exp-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 w-36 bg-white/70" />
+        </div>
+        <Button size="sm" variant="outline" disabled={busy}
+                onClick={async () => { const r = await fetchRows(); if (r) exportAuditCsv(r, scope); }}>
+          <Download className="h-4 w-4" /> CSV
+        </Button>
+        <Button size="sm" variant="outline" disabled={busy}
+                onClick={async () => { const r = await fetchRows(); if (r) exportAuditPdf(r, scope, label); }}>
+          <Download className="h-4 w-4" /> PDF
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ProviderReviewCard({ provider, actorId, onDone, selected, onSelect }: {
+  provider: any; actorId: string | null; onDone: () => void;
+  selected: boolean; onSelect: (v: boolean) => void;
+}) {
+  const notify = useServerFn(notifyCredentialEvent);
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [audit, setAudit] = useState<any[] | null>(null);
   const [showAudit, setShowAudit] = useState(false);
+  const [preview, setPreview] = useState(false);
 
   const status = (provider.verification_status ?? "pending").toLowerCase();
   const allChecked = CHECKS.every((c) => checks[c.key]);
@@ -194,6 +359,7 @@ function ProviderReviewCard({ provider, actorId, onDone }: { provider: any; acto
     setBusy(false);
     if (aErr) toast.error(`Decision saved, but audit entry failed: ${aErr.message}`);
     else toast.success(decision === "approved" ? "Provider approved and activated." : "Application rejected — the provider can resubmit documents.");
+    void notify({ data: { providerId: provider.id, event: decision, reason: note || undefined } }).catch(() => {});
     setNote("");
     onDone();
   }
@@ -203,6 +369,8 @@ function ProviderReviewCard({ provider, actorId, onDone }: { provider: any; acto
       <div className="flex flex-col lg:flex-row gap-5">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
+            <Checkbox aria-label={`Select ${provider.full_name}`} checked={selected}
+                      onCheckedChange={(v) => onSelect(Boolean(v))} />
             <h2 className="font-semibold text-primary">{provider.full_name}</h2>
             <span className={`text-[10px] uppercase tracking-widest rounded-full px-2 py-0.5 ${
               status === "verified" ? "bg-accent/15 text-accent" :
@@ -248,6 +416,10 @@ function ProviderReviewCard({ provider, actorId, onDone }: { provider: any; acto
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
+            <button onClick={() => setPreview(true)}
+                    className="inline-flex items-center gap-1 text-[11px] rounded border border-accent/50 bg-accent/10 px-2 py-1 hover:bg-accent/20">
+              <Images className="h-3 w-3" /> Preview documents
+            </button>
             <DocBtn ok={!!provider.license_document_url} label="Practicing license" icon={<FileText className="h-3 w-3" />} onClick={() => openSigned(provider.license_document_url, "license", provider.id, actorId)} />
             <DocBtn ok={!!provider.cac_document_url} label="CAC certificate" icon={<FileText className="h-3 w-3" />} onClick={() => openSigned(provider.cac_document_url, "CAC certificate", provider.id, actorId)} />
             <DocBtn ok={!!provider.ndpc_document_url} label="NDPC document" icon={<FileText className="h-3 w-3" />} onClick={() => openSigned(provider.ndpc_document_url, "NDPC document", provider.id, actorId)} />
@@ -314,6 +486,26 @@ function ProviderReviewCard({ provider, actorId, onDone }: { provider: any; acto
           )}
         </div>
       )}
+
+      <CredentialPreview
+        open={preview}
+        onOpenChange={setPreview}
+        providerName={provider.full_name ?? "Provider"}
+        docs={[
+          { label: "Practising licence", path: provider.license_document_url },
+          { label: "CAC certificate", path: provider.cac_document_url },
+          { label: "NDPC certificate", path: provider.ndpc_document_url },
+          { label: "Identity photo", path: provider.photo_url },
+          { label: "Signature", path: provider.signature_url },
+        ] as PreviewDoc[]}
+        onViewed={(label) => {
+          void logCredentialEvent({
+            providerId: provider.id, actorUserId: actorId, action: "document_viewed",
+            note: `Admin previewed ${label}`,
+          });
+          void notify({ data: { providerId: provider.id, event: "document_viewed", detail: label } }).catch(() => {});
+        }}
+      />
     </div>
   );
 }
