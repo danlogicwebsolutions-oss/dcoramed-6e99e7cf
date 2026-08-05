@@ -125,6 +125,7 @@ function OnboardingStatus({ provider, onUpdated }: { provider: any; onUpdated: (
     ndpc_document_url: provider.ndpc_document_url ?? "",
   });
   const [saving, setSaving] = useState(false);
+  const [specialty, setSpecialty] = useState<string>(provider.specialty ?? "");
 
   const missing = [
     !provider.paystack_subaccount_code && "Paystack settlement subaccount",
@@ -137,6 +138,7 @@ function OnboardingStatus({ provider, onUpdated }: { provider: any; onUpdated: (
     setSaving(true);
     const { error } = await supabase.from("providers").update({
       ...docs,
+      specialty: specialty || null,
       license_document_url: docs.license_document_url || null,
       photo_url: docs.photo_url || null,
       signature_url: docs.signature_url || null,
@@ -191,6 +193,18 @@ function OnboardingStatus({ provider, onUpdated }: { provider: any; onUpdated: (
       )}
 
       <FormCard>
+        {!isFacility && (
+          <div>
+            <Label htmlFor="st_specialty">Health specialty</Label>
+            <Select value={specialty} onValueChange={setSpecialty}>
+              <SelectTrigger id="st_specialty"><SelectValue placeholder="Select your specialty" /></SelectTrigger>
+              <SelectContent className="max-h-72">
+                {HEALTH_SPECIALTIES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground mt-1">Shown to patients when they search the doctor directory.</p>
+          </div>
+        )}
         <h3 className="font-semibold text-primary text-sm flex items-center gap-2"><UploadCloud className="h-4 w-4" /> Credential documents</h3>
         <p className="text-xs text-muted-foreground">Upload a replacement at any time — the newest file is what the admin reviewer sees.</p>
         <div className="grid md:grid-cols-2 gap-4">
