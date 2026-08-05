@@ -325,6 +325,7 @@ function ProviderReviewCard({ provider, actorId, onDone, selected, onSelect }: {
   const [preview, setPreview] = useState(false);
 
   const status = (provider.verification_status ?? "pending").toLowerCase();
+  const isActive = provider.is_active !== false;
   const allChecked = CHECKS.every((c) => checks[c.key]);
   const hasSubaccount = !!provider.paystack_subaccount_code;
   const submission = evaluateCredentials(provider.provider_type, provider);
@@ -365,6 +366,34 @@ function ProviderReviewCard({ provider, actorId, onDone, selected, onSelect }: {
     onDone();
   }
 
+  // Deactivation hides the provider from the patient directory immediately
+  // without touching their verification record or payout account.
+  async function setActive(next: boolean) {
+    if (!next && !note.trim()) {
+      return toast.error("Add a short reason in the note field before deactivating this provider.");
+    }
+    setBusy(true);
+    const { error } = await supabase.from("providers").update({
+      is_active: next,
+      deactivated_at: next ? null : new Date().toISOString(),
+      deactivation_reason: next ? null : note.trim(),
+    }).eq("id", provider.id);
+    if (error) { setBusy(false); return toast.error(error.message); }
+    await supabase.from("provider_verification_audit").insert({
+      provider_id: provider.id,
+      actor_user_id: actorId,
+      action: next ? "reactivated" : "deactivated",
+      note: next ? note || null : note.trim(),
+      previous_status: status,
+      new_status: status,
+      paystack_subaccount_code: provider.paystack_subaccount_code ?? null,
+    });
+    setBusy(false);
+    toast.success(next ? "Provider reactivated — visible to patients again." : "Provider deactivated — hidden from patients.");
+    setNote("");
+    onDone();
+  }
+
   return (
     <div className="glass-panel rounded-2xl p-5">
       <div className="flex flex-col lg:flex-row gap-5">
@@ -377,6 +406,10 @@ function ProviderReviewCard({ provider, actorId, onDone, selected, onSelect }: {
               status === "verified" ? "bg-accent/15 text-accent" :
               status === "rejected" ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"}`}>
               {status}
+            </span>
+            <span className={`text-[10px] uppercase tracking-widest rounded-full px-2 py-0.5 ${
+              isActive ? "bg-accent/15 text-accent" : "bg-destructive/10 text-destructive"}`}>
+              {isActive ? "visible to patients" : "deactivated"}
             </span>
             <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
               {providerKindLabel(provider.provider_type)}
