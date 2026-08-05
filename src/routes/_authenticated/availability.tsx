@@ -177,6 +177,24 @@ function AvailabilityPage() {
       </Card>
 
       <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Wallet className="h-4 w-4 text-accent" /> Consultation session price
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-[220px_auto] items-end">
+          <div>
+            <Label>Fee per session (₦)</Label>
+            <Input type="number" min={500} step={500} value={feeNgn} onChange={(e) => setFeeNgn(e.target.value)} />
+          </div>
+          <Button onClick={saveFee} disabled={savingFee}>{savingFee ? "Saving…" : "Save session price"}</Button>
+          <p className="sm:col-span-2 text-xs text-muted-foreground">
+            Patients see this amount in the directory and pay it at checkout. The platform commission is deducted automatically and your share is settled to your verified payout account.
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card>
         <CardHeader><CardTitle className="text-base">Current schedule</CardTitle></CardHeader>
         <CardContent>
           {slots.length === 0 ? (
