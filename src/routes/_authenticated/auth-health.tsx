@@ -285,6 +285,8 @@ function AuthHealthInner() {
         </div>
       )}
 
+      <RemediationPanel verdict={verdict} factors={state?.factors ?? []} onDone={() => void load()} />
+
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <section className="glass-panel rounded-2xl p-5">
           <h2 className="font-semibold text-primary">Session &amp; claims</h2>
