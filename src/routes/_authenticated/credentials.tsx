@@ -14,6 +14,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { logCredentialEvent } from "@/lib/credential-audit";
 import { notifyCredentialEvent } from "@/lib/credential-notify.functions";
 import { credentialItems, evaluateCredentials, providerKindLabel, type CredentialItem } from "@/lib/credential-requirements";
+import { CredentialExpiryAlert } from "@/components/credential-expiry-alert";
 import { BadgeCheck, Loader2, ShieldCheck, Lock, Clock, XCircle, CircleDashed, CheckCircle2, Upload, Send, Eye } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/credentials")({
@@ -180,6 +181,8 @@ function Credentials() {
       ) : (
         <form onSubmit={submit} className="space-y-6">
           <StatusBanner status={record?.verification_status} />
+
+          <CredentialExpiryAlert date={record?.license_expiry_date as string | null | undefined} />
 
           <ProgressTracker
             status={record?.verification_status}
