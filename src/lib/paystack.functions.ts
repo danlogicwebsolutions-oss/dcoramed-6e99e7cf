@@ -53,6 +53,10 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
     if (!availCount) {
       throw new Error("This provider has not published consulting hours yet. Please choose another provider.");
     }
+    // A provider must have published a real session price before money moves.
+    if (!prov.consultation_fee_kobo || prov.consultation_fee_kobo < 50000) {
+      throw new Error("This provider has not set their consultation fee yet. Please choose another provider.");
+    }
     const subaccountCode = prov.paystack_subaccount_code ?? null;
     if (!subaccountCode) {
       throw new Error(

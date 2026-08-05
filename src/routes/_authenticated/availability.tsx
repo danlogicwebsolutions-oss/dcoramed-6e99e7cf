@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Trash2, Plus, CalendarDays, Wallet } from "lucide-react";
+import { Trash2, Plus, CalendarDays, Wallet, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/availability")({
@@ -42,6 +42,11 @@ function AvailabilityPage() {
   const [bDraft, setBDraft] = useState({ date: new Date().toISOString().slice(0, 10), allDay: true, start: "09:00", end: "12:00", reason: "" });
   const [feeNgn, setFeeNgn] = useState<string>("");
   const [savingFee, setSavingFee] = useState(false);
+  const [savedFeeKobo, setSavedFeeKobo] = useState<number | null>(null);
+
+  /** Minimum billable session price (₦500) — mirrors the server-side rule. */
+  const MIN_FEE_KOBO = 50000;
+  const priceSet = (savedFeeKobo ?? 0) >= MIN_FEE_KOBO;
 
   async function load() {
     if (!user) return;
@@ -49,6 +54,7 @@ function AvailabilityPage() {
     if (!prov) { setLoading(false); return; }
     setProviderId(prov.id);
     setVerificationStatus((prov as any).verification_status ?? "pending");
+    setSavedFeeKobo((prov as any).consultation_fee_kobo ?? null);
     setFeeNgn(String(Math.round(((prov as any).consultation_fee_kobo ?? 1500000) / 100)));
     const [{ data }, { data: bo }] = await Promise.all([
       supabase.from("provider_availability").select("*").eq("provider_id", prov.id).order("day_of_week"),
@@ -77,6 +83,21 @@ function AvailabilityPage() {
     load();
   }
 
+  /**
+   * Client-side mirror of the database overlap guard, so providers get an
+   * instant, specific message instead of a raw database rejection.
+   */
+  function findOverlap(day: number, start: string, end: string, ignoreId?: string) {
+    return slots.find(
+      (s) =>
+        s.active &&
+        s.day_of_week === day &&
+        s.id !== ignoreId &&
+        s.start_time.slice(0, 5) < end &&
+        s.end_time.slice(0, 5) > start,
+    );
+  }
+
   async function addBlackout() {
     if (!providerId) return;
     const starts = bDraft.allDay ? `${bDraft.date}T00:00:00` : `${bDraft.date}T${bDraft.start}:00`;
@@ -103,6 +124,14 @@ function AvailabilityPage() {
   async function addSlot() {
     if (!providerId) return;
     if (draft.end_time <= draft.start_time) { toast.error("End must be after start"); return; }
+    if (draft.slot_minutes < 5) { toast.error("Slot length must be at least 5 minutes"); return; }
+    const clash = findOverlap(draft.day_of_week, draft.start_time, draft.end_time);
+    if (clash) {
+      toast.error(
+        `That overlaps your existing ${DAYS[clash.day_of_week]} block ${clash.start_time.slice(0, 5)}–${clash.end_time.slice(0, 5)}. Adjust the times or pause that block first.`,
+      );
+      return;
+    }
     const { error } = await supabase.from("provider_availability").insert({ provider_id: providerId, ...draft });
     if (error) return toast.error(error.message);
     toast.success("Slot added");
@@ -114,7 +143,16 @@ function AvailabilityPage() {
     load();
   }
   async function toggleActive(s: Slot) {
-    await supabase.from("provider_availability").update({ active: !s.active }).eq("id", s.id);
+    if (!s.active) {
+      const clash = findOverlap(s.day_of_week, s.start_time.slice(0, 5), s.end_time.slice(0, 5), s.id);
+      if (clash) {
+        return toast.error(
+          `Can't reactivate: it would overlap ${clash.start_time.slice(0, 5)}–${clash.end_time.slice(0, 5)} on the same day.`,
+        );
+      }
+    }
+    const { error } = await supabase.from("provider_availability").update({ active: !s.active }).eq("id", s.id);
+    if (error) return toast.error(error.message);
     load();
   }
 
@@ -149,6 +187,15 @@ function AvailabilityPage() {
         <CalendarDays className="h-5 w-5 text-primary" />
         <h1 className="text-2xl font-semibold text-primary">My weekly availability</h1>
       </div>
+
+      {!priceSet && (
+        <div role="alert" className="flex items-start gap-3 rounded-xl border border-amber-400/50 bg-amber-50/70 dark:bg-amber-500/5 p-4 text-sm text-amber-900 dark:text-amber-200">
+          <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+          <div>
+            <strong>Set your session price to go live.</strong> Patients cannot see or book you until you save a consultation fee of at least ₦500 below — this is also enforced at checkout.
+          </div>
+        </div>
+      )}
 
       <Card>
         <CardHeader><CardTitle className="text-base">Add a recurring block</CardTitle></CardHeader>
@@ -191,6 +238,11 @@ function AvailabilityPage() {
             <Input type="number" min={500} step={500} value={feeNgn} onChange={(e) => setFeeNgn(e.target.value)} />
           </div>
           <Button onClick={saveFee} disabled={savingFee}>{savingFee ? "Saving…" : "Save session price"}</Button>
+          {priceSet && (
+            <p className="sm:col-span-2 inline-flex items-center gap-1.5 text-xs text-accent">
+              <CheckCircle2 className="h-3.5 w-3.5" /> Session price published — patients can book at this rate.
+            </p>
+          )}
           <p className="sm:col-span-2 text-xs text-muted-foreground">
             Patients see this amount in the directory and pay it at checkout. The platform commission is deducted automatically and your share is settled to your verified payout account.
           </p>
