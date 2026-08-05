@@ -49,6 +49,7 @@ export const submitProviderApplication = createServerFn({ method: "POST" })
       .from("providers").select("id, verification_status").eq("user_id", context.userId).maybeSingle();
 
     let target = byUser;
+    let claimingOrphan = false;
 
     if (!target) {
       const { data: byEmail } = await supabaseAdmin
@@ -67,11 +68,17 @@ export const submitProviderApplication = createServerFn({ method: "POST" })
           );
         }
         target = byEmail as any;
+        claimingOrphan = !byEmail.user_id;
       }
     }
 
     if (target) {
-      if ((target as any).verification_status === "active") {
+      // An orphaned row's old status belongs to nobody: claiming it re-opens the
+      // application for admin vetting instead of inheriting a stale "active".
+      if (claimingOrphan) {
+        (payload as any).verification_status = "pending";
+        (payload as any).is_active = true;
+      } else if ((target as any).verification_status === "active") {
         throw new Error("Your practitioner profile is already verified. Contact support to change these details.");
       }
       const { error } = await supabaseAdmin.from("providers").update(payload as any).eq("id", (target as any).id);
