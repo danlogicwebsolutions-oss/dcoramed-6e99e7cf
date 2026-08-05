@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Pill, ShieldAlert, CalendarClock } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { logMedicalAccess } from "@/lib/access-log.functions";
+import { DeliveryTracker } from "@/components/delivery-tracker";
+import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/_authenticated/prescriptions")({
   head: () => ({ meta: [{ title: "Prescriptions — D-Coramed" }] }),
@@ -13,6 +15,7 @@ export const Route = createFileRoute("/_authenticated/prescriptions")({
 
 function Prescriptions() {
   const [rows, setRows] = useState<any[]>([]);
+  const { user, primaryRole } = useAuth();
   const logAccess = useServerFn(logMedicalAccess);
   useEffect(() => {
     (async () => {
@@ -33,6 +36,7 @@ function Prescriptions() {
           <h1 className="text-2xl md:text-3xl font-bold gradient-text">Prescriptions</h1>
         </div>
       </div>
+      {user?.id && primaryRole === "patient" && <DeliveryTracker userId={user.id} />}
       {rows.length === 0 ? <div className="glass-panel rounded-2xl p-8 text-sm text-muted-foreground text-center">No prescriptions yet.</div> : (
         <div className="space-y-3">
           {rows.map((r) => (
