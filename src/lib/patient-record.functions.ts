@@ -9,9 +9,6 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
  * creating their own record — which silently broke "add a medical record".
  * An unclaimed row matching the caller's own email is linked to them here.
  */
-export const ensurePatientRecord = createServerFn({ method: "POST" })
-  .handler(async () => ({ id: null as string | null }))
-
 export const getOrCreatePatient = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { fullName?: string; phone?: string } | undefined) => d ?? {})

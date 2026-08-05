@@ -13,6 +13,7 @@ import { FileText, Plus, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { logMedicalAccess } from "@/lib/access-log.functions";
+import { getOrCreatePatient } from "@/lib/patient-record.functions";
 
 export const Route = createFileRoute("/_authenticated/records")({
   head: () => ({ meta: [{ title: "My Health Records — D-Coramed" }, { name: "robots", content: "noindex" }] }),
@@ -26,20 +27,22 @@ type EHR = { id: string; kind: Kind; title: string; content: any; created_at: st
 function RecordsPage() {
   const { user } = useAuth();
   const logAccess = useServerFn(logMedicalAccess);
+  const ensurePatientFn = useServerFn(getOrCreatePatient);
   const [patientId, setPatientId] = useState<string | null>(null);
   const [records, setRecords] = useState<EHR[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<{ kind: Kind; title: string; body: string }>({ kind: "note", title: "", body: "" });
 
-  async function ensurePatient(uid: string) {
-    const { data } = await supabase.from("patients").select("id").eq("user_id", uid).maybeSingle();
-    if (data) return data.id as string;
-    const email = user?.email ?? "";
-    const { data: created, error } = await supabase.from("patients").insert({
-      user_id: uid, email, full_name: user?.user_metadata?.full_name ?? email.split("@")[0],
-    }).select("id").single();
-    if (error) { toast.error(error.message); return null; }
-    return created.id as string;
+  async function ensurePatient(_uid: string) {
+    try {
+      const { id } = await ensurePatientFn({
+        data: { fullName: user?.user_metadata?.full_name as string | undefined },
+      });
+      return id;
+    } catch (e: any) {
+      toast.error(e?.message ?? "We couldn't open your health record file.");
+      return null;
+    }
   }
 
   async function load() {
