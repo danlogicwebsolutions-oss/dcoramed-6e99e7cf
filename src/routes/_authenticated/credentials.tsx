@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { ProviderStatusTimeline } from "@/components/provider-status-timeline";
 import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -165,6 +166,7 @@ function Credentials() {
       title="My Credentials"
       description="Upload your practising licence, registration documents and identity photo. Our verification team reviews every submission before your profile goes live."
     >
+      <div className="mb-6"><ProviderStatusTimeline userId={user?.id} /></div>
       {loading ? (
         <div className="glass-panel rounded-2xl p-8 text-sm text-muted-foreground flex items-center gap-2">
           <Loader2 className="h-4 w-4 animate-spin" /> Loading your credential file…

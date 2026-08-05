@@ -14,6 +14,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { initPaystackTransaction } from "@/lib/paystack.functions";
 import { sendBookingReminder } from "@/lib/notifications.functions";
+import { getOrCreatePatient } from "@/lib/patient-record.functions";
 import { useServerFn } from "@tanstack/react-start";
 
 export const Route = createFileRoute("/booking")({
@@ -68,8 +69,8 @@ function Booking() {
     (async () => {
       const { data: settings } = await supabase.from("system_settings").select("platform_commission_percent").limit(1).maybeSingle();
       if (settings) setCommissionPct(settings.platform_commission_percent);
-      const { data: provs } = await supabase.from("provider_directory").select("id,full_name,provider_type,verification_status,consultation_fee_kobo");
-      setProviders(provs ?? []);
+      const { data: provs } = await supabase.rpc("list_provider_directory");
+      setProviders((provs as any[]) ?? []);
     })();
   }, []);
 
@@ -277,6 +278,7 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
   const navigate = useNavigate();
   const initPaystack = useServerFn(initPaystackTransaction);
   const notify = useServerFn(sendBookingReminder);
+  const ensurePatient = useServerFn(getOrCreatePatient);
 
   useEffect(() => { if (!open) { setScrolledToEnd(false); setAgreed(false); } }, [open]);
 
@@ -289,18 +291,17 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
   async function authorize() {
     if (!agreed) return;
     setSubmitting(true);
-    // Insert patient (or reuse by email)
-    let query = supabase.from("patients").select("id");
-    query = userId ? query.eq("user_id", userId) : query.eq("email", patient.email);
-    const { data: existing } = await query.maybeSingle();
-    let patientId = existing?.id;
-    if (!patientId) {
-      const { data: created, error } = await supabase.from("patients").insert({
-        full_name: patient.full_name, email: patient.email, phone: patient.phone,
-        user_id: userId,
-      }).select("id").single();
-      if (error || !created) { toast.error(error?.message ?? "Could not create patient"); setSubmitting(false); return; }
-      patientId = created.id;
+    if (!userId) { setSubmitting(false); return toast.error("Please sign in to book a consultation."); }
+    // Resolve (or claim) the caller's patient record server-side: patients.email
+    // is unique, so guest/legacy rows used to block signed-in patients here.
+    let patientId: string;
+    try {
+      const res = await ensurePatient({ data: { fullName: patient.full_name, phone: patient.phone } });
+      if (!res.id) throw new Error("Could not open your patient record");
+      patientId = res.id;
+    } catch (e: any) {
+      setSubmitting(false);
+      return toast.error(e?.message ?? "Could not create patient record");
     }
     const { data: booking, error: bErr } = await supabase.from("bookings").insert({
       patient_id: patientId, provider_id: providerId,

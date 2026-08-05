@@ -35,12 +35,23 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
 
     const { data: prov } = await supabaseAdmin
       .from("providers")
-      .select("paystack_subaccount_code, consultation_fee_kobo, is_active")
+      .select("paystack_subaccount_code, consultation_fee_kobo, is_active, verification_status")
       .eq("id", bk.provider_id)
       .maybeSingle();
     if (!prov) throw new Error("Provider not found");
     if (prov.is_active === false) {
       throw new Error("This provider is currently unavailable. Please choose another provider.");
+    }
+    if (!["active", "verified", "approved"].includes(String(prov.verification_status ?? "").toLowerCase())) {
+      throw new Error("This provider has not been approved by D-Coramed yet. Please choose a verified provider.");
+    }
+    const { count: availCount } = await supabaseAdmin
+      .from("provider_availability")
+      .select("id", { count: "exact", head: true })
+      .eq("provider_id", bk.provider_id)
+      .eq("active", true);
+    if (!availCount) {
+      throw new Error("This provider has not published consulting hours yet. Please choose another provider.");
     }
     const subaccountCode = prov.paystack_subaccount_code ?? null;
     if (!subaccountCode) {

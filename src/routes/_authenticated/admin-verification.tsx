@@ -362,6 +362,10 @@ function ProviderReviewCard({ provider, actorId, onDone, selected, onSelect }: {
     if (aErr) toast.error(`Decision saved, but audit entry failed: ${aErr.message}`);
     else toast.success(decision === "approved" ? "Provider approved and activated." : "Application rejected — the provider can resubmit documents.");
     void notify({ data: { providerId: provider.id, event: decision, reason: note || undefined } }).catch(() => {});
+    if (decision === "approved") {
+      // Verified is not bookable yet — tell the provider the next step.
+      void notify({ data: { providerId: provider.id, event: "availability_required" } }).catch(() => {});
+    }
     setNote("");
     onDone();
   }
@@ -390,6 +394,9 @@ function ProviderReviewCard({ provider, actorId, onDone, selected, onSelect }: {
     });
     setBusy(false);
     toast.success(next ? "Provider reactivated — visible to patients again." : "Provider deactivated — hidden from patients.");
+    void notify({
+      data: { providerId: provider.id, event: next ? "account_active" : "deactivated", reason: next ? undefined : note.trim() },
+    }).catch(() => {});
     setNote("");
     onDone();
   }
