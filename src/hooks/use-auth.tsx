@@ -43,7 +43,7 @@ export const ROLE_HOME: Record<AppRole, string> = {
   platform_admin: "/admin",
   hospital_admin: "/dashboard",
   pharmacy_admin: "/pharmacy",
-  lab_admin: "/lab-orders",
+  lab_admin: "/dashboard",
   hmo_admin: "/dashboard",
   doctor: "/dashboard",
   nurse: "/dashboard",
