@@ -23,13 +23,26 @@ export function FileUpload({ bucket, folder = "misc", label, accept = "image/*,a
       return;
     }
     setBusy(true);
-    const ext = file.name.split(".").pop() ?? "bin";
-    const path = `${folder}/${crypto.randomUUID()}.${ext}`;
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) {
+      setBusy(false);
+      toast.error("Your session expired. Please sign in again before uploading.");
+      return;
+    }
+    const ext = (file.name.split(".").pop() ?? "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+    // Files live under the owner's user id so the storage access rules can
+    // match them to the uploader (and to verification admins) on read.
+    const path = `${auth.user.id}/${folder}/${crypto.randomUUID()}.${ext || "bin"}`;
     const { error } = await supabase.storage.from(bucket).upload(path, file, {
       cacheControl: "3600", upsert: false, contentType: file.type,
     });
     setBusy(false);
-    if (error) return toast.error(`Upload failed: ${error.message}`);
+    if (error) {
+      const msg = /schema|row-level|policy|permission/i.test(error.message)
+        ? "Upload was blocked. Please sign out, sign back in and try again."
+        : error.message;
+      return toast.error(`Upload failed: ${msg}`);
+    }
     onChange(`${bucket}/${path}`);
     toast.success("File uploaded securely.");
   }
