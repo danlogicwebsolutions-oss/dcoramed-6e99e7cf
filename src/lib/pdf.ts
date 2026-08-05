@@ -193,3 +193,68 @@ export function downloadConsultSummaryPdf(patientName: string, s: ConsultSummary
   footer(doc);
   doc.save(`d-coramed-consult-summary-${s.bookingId.slice(0, 8)}.pdf`);
 }
+export type ErxDocument = {
+  bookingId: string;
+  version: number;
+  issuedAt: string;
+  patientName: string;
+  patientNumber?: string | null;
+  providerName: string;
+  providerFolio?: string | null;
+  clinicalNotes?: string | null;
+  lines: Array<{
+    medication: string;
+    dosage: string;
+    frequency: string;
+    duration: string;
+    instructions?: string | null;
+  }>;
+  superseded?: boolean;
+};
+
+/** Patient-friendly prescription sheet generated from the saved eRx record. */
+export function downloadErxPdf(doc_: ErxDocument) {
+  const doc = new jsPDF();
+  header(doc, `E-Prescription — Version ${doc_.version}`, doc_.patientName);
+  let y = 58;
+
+  y = block(doc, [
+    `Consultation: #${doc_.bookingId.slice(0, 8)}`,
+    `Prescribing physician: ${doc_.providerName}`,
+    `MDCN folio: ${doc_.providerFolio ?? "—"}`,
+    doc_.patientNumber ? `Patient ID: ${doc_.patientNumber}` : "",
+    `Issued: ${new Date(doc_.issuedAt).toLocaleString()}`,
+    doc_.superseded ? "STATUS: SUPERSEDED — a newer version of this prescription exists." : "STATUS: Current version",
+    " ",
+  ].filter(Boolean), y);
+
+  if (doc_.clinicalNotes?.trim()) {
+    y = block(doc, ["CLINICAL NOTES", doc_.clinicalNotes.trim(), " "], y);
+  }
+
+  y = block(doc, ["YOUR MEDICINES"], y);
+  if (!doc_.lines.length) {
+    y = block(doc, ["No medicines were issued on this prescription."], y);
+  }
+  doc_.lines.forEach((l, i) => {
+    y = block(doc, [
+      `${i + 1}. ${l.medication}`,
+      `   How much: ${l.dosage}`,
+      `   How often: ${l.frequency}`,
+      `   For how long: ${l.duration}`,
+      l.instructions ? `   Directions: ${l.instructions}` : "",
+      " ",
+    ].filter(Boolean), y);
+  });
+
+  y = block(doc, [
+    "HOW TO USE THIS PRESCRIPTION",
+    "• Take each medicine exactly as written above. Do not change the dose yourself.",
+    "• Finish the full course even if you start feeling better, unless your doctor tells you to stop.",
+    "• Present this sheet at any registered pharmacy. Keep a copy for your records.",
+    "• If you notice a rash, swelling, breathing difficulty or any severe reaction, stop the medicine and seek urgent care.",
+  ], y + 2);
+
+  footer(doc);
+  doc.save(`d-coramed-prescription-${doc_.bookingId.slice(0, 8)}-v${doc_.version}.pdf`);
+}
