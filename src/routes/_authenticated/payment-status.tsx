@@ -222,10 +222,12 @@ function StepIcon({ state }: { state: "done" | "failed" | "pending" }) {
   return <Loader2 className="h-5 w-5 text-muted-foreground shrink-0" />;
 }
 
+type Step = { key: string; label: string; detail: string; state: "done" | "failed" | "pending" };
+
 function buildSteps(state: Status | null) {
-  if (!state) return [] as { key: string; label: string; detail: string; state: "done" | "failed" | "pending" }[];
-  const checks = state.checks.map((c) => ({
-    key: c.key,
+  if (!state) return [] as Step[];
+  const checks: Step[] = state.checks.map((c) => ({
+    key: String(c.key),
     label: c.label,
     detail: c.detail,
     state: (c.ok ? "done" : "failed") as "done" | "failed" | "pending",
