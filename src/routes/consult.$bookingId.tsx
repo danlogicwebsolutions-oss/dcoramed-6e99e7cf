@@ -248,17 +248,71 @@ function Consult() {
 
           <div>
             <label className="text-sm text-muted-foreground">Medications</label>
-            <div className="flex gap-2">
-              <Input value={medInput} onChange={(e) => setMedInput(e.target.value)}
-                     placeholder="e.g. Paracetamol 500mg — 1 tab TDS × 5 days"
-                     onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addMedication())} />
-              <Button type="button" onClick={addMedication}>Add</Button>
+            <div className="mt-2 grid gap-3 rounded-xl border border-border bg-secondary/40 p-4">
+              <div>
+                <div className="text-xs text-muted-foreground mb-1">Drug name</div>
+                <MedicationSearch
+                  value={draft.drug}
+                  onSelect={(m) => setDraft((d) => ({ ...d, drug: m.drugName, generic: m.genericName, form: m.form }))}
+                />
+                {draft.generic && (
+                  <div className="mt-1 text-[11px] text-muted-foreground">{draft.generic} · {draft.form}</div>
+                )}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <div className="text-xs text-muted-foreground mb-1">Dose</div>
+                  <div className="flex gap-2">
+                    <Input
+                      value={draft.doseValue}
+                      onChange={(e) => setDraft((d) => ({ ...d, doseValue: e.target.value }))}
+                      placeholder="e.g. 500"
+                      className="flex-1"
+                    />
+                    <Select value={draft.doseUnit} onValueChange={(v) => setDraft((d) => ({ ...d, doseUnit: v }))}>
+                      <SelectTrigger className="w-36"><SelectValue placeholder="Unit" /></SelectTrigger>
+                      <SelectContent>
+                        {DOSE_UNITS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground mb-1">Frequency</div>
+                  <Select value={draft.frequency} onValueChange={(v) => setDraft((d) => ({ ...d, frequency: v }))}>
+                    <SelectTrigger><SelectValue placeholder="Select frequency" /></SelectTrigger>
+                    <SelectContent>
+                      {FREQUENCIES.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground mb-1">Period / duration</div>
+                  <Select value={draft.duration} onValueChange={(v) => setDraft((d) => ({ ...d, duration: v }))}>
+                    <SelectTrigger><SelectValue placeholder="Select duration" /></SelectTrigger>
+                    <SelectContent>
+                      {DURATIONS.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground mb-1">Directions (optional)</div>
+                  <Input
+                    value={draft.notes}
+                    onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))}
+                    placeholder="e.g. after meals"
+                  />
+                </div>
+              </div>
+              <div>
+                <Button type="button" onClick={addMedication}>Add to prescription</Button>
+              </div>
             </div>
             {meds.length > 0 && (
               <ul className="mt-3 space-y-1">
                 {meds.map((m, i) => (
                   <li key={i} className="text-sm bg-secondary rounded-md px-3 py-2 flex justify-between">
-                    <span>{m}</span>
+                    <span>{formatLine(m)}{m.notes ? ` · ${m.notes}` : ""}</span>
                     <button className="text-destructive text-xs" onClick={() => setMeds(meds.filter((_, j) => j !== i))}>Remove</button>
                   </li>
                 ))}
