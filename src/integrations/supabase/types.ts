@@ -536,6 +536,30 @@ export type Database = {
         }
         Relationships: []
       }
+      diagnoses: {
+        Row: {
+          category: string
+          code: string
+          created_at: string
+          id: string
+          title: string
+        }
+        Insert: {
+          category: string
+          code: string
+          created_at?: string
+          id?: string
+          title: string
+        }
+        Update: {
+          category?: string
+          code?: string
+          created_at?: string
+          id?: string
+          title?: string
+        }
+        Relationships: []
+      }
       disputes: {
         Row: {
           booking_id: string | null
@@ -1064,6 +1088,33 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      medications: {
+        Row: {
+          category: string
+          created_at: string
+          drug_name: string
+          form: string
+          generic_name: string
+          id: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          drug_name: string
+          form: string
+          generic_name: string
+          id?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          drug_name?: string
+          form?: string
+          generic_name?: string
+          id?: string
+        }
+        Relationships: []
       }
       notification_log: {
         Row: {
