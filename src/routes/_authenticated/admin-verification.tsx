@@ -209,9 +209,18 @@ function ProviderReviewCard({ provider, actorId, onDone }: { provider: any; acto
               {status}
             </span>
             <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
-              {provider.provider_type === "independent_doctor" ? "Independent doctor" : "Hospital / facility"}
+              {providerKindLabel(provider.provider_type)}
+            </span>
+            <span className={`text-[10px] uppercase tracking-widest rounded-full px-2 py-0.5 ${
+              submission.missingRequired.length === 0 ? "bg-accent/15 text-accent" : "bg-amber-500/15 text-amber-600"}`}>
+              {submission.completion}% submitted
             </span>
           </div>
+          {submission.missingRequired.length > 0 && (
+            <div className="mt-2 text-[11px] text-amber-600">
+              Missing: {submission.missingRequired.map((m) => m.label).join(" · ")}
+            </div>
+          )}
           <div className="text-xs text-muted-foreground mt-1">{provider.email}</div>
 
           <div className="text-xs mt-3 grid sm:grid-cols-2 gap-x-6 gap-y-0.5">
