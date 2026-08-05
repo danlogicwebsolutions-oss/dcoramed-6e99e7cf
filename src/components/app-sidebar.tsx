@@ -171,14 +171,6 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={pathname === "/profile"}>
-                  <Link to="/profile" className="flex items-center gap-2">
-                    <Settings className="h-4 w-4" />
-                    {!collapsed && <span>Profile & Settings</span>}
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={pathname === "/email-preferences"}>
                   <Link to="/email-preferences" className="flex items-center gap-2">
                     <BellRing className="h-4 w-4" />
