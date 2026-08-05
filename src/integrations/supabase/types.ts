@@ -1791,6 +1791,7 @@ export type Database = {
           provider_type: string
           signature_url: string | null
           smoh_license_number: string | null
+          specialty: string | null
           user_id: string | null
           verification_status: string
         }
@@ -1818,6 +1819,7 @@ export type Database = {
           provider_type: string
           signature_url?: string | null
           smoh_license_number?: string | null
+          specialty?: string | null
           user_id?: string | null
           verification_status?: string
         }
@@ -1845,6 +1847,7 @@ export type Database = {
           provider_type?: string
           signature_url?: string | null
           smoh_license_number?: string | null
+          specialty?: string | null
           user_id?: string | null
           verification_status?: string
         }
@@ -2062,6 +2065,7 @@ export type Database = {
           id: string | null
           photo_url: string | null
           provider_type: string | null
+          specialty: string | null
           user_id: string | null
           verification_status: string | null
         }
@@ -2071,6 +2075,7 @@ export type Database = {
           id?: string | null
           photo_url?: string | null
           provider_type?: string | null
+          specialty?: string | null
           user_id?: string | null
           verification_status?: string | null
         }
@@ -2080,6 +2085,7 @@ export type Database = {
           id?: string | null
           photo_url?: string | null
           provider_type?: string | null
+          specialty?: string | null
           user_id?: string | null
           verification_status?: string | null
         }
