@@ -76,7 +76,7 @@ export type SessionCheck =
   | { status: "anonymous" }
   | { status: "expired" };
 
-function readTokenSubject(token: string): string | null {
+export function readTokenSubject(token: string): string | null {
   try {
     const payloadPart = token.split(".")[1];
     if (!payloadPart) return null;
