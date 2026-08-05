@@ -59,7 +59,6 @@ function Consult() {
   const [audioOnly, setAudioOnly] = useState(false);
   const [muted, setMuted] = useState(false);
   const [notes, setNotes] = useState("");
-  const [medInput, setMedInput] = useState("");
   const [meds, setMeds] = useState<RxLine[]>([]);
   const [draft, setDraft] = useState<RxLine>(EMPTY_LINE);
   const [signed, setSigned] = useState(false);
@@ -344,7 +343,13 @@ function Consult() {
         </div>
 
         {signed && (
-          <PrescriptionReceipt notes={notes} meds={meds} patient={patient} provider={provider} bookingId={bookingId} />
+          <PrescriptionReceipt
+            notes={notes}
+            meds={meds.map((m) => `${formatLine(m)}${m.notes ? ` · ${m.notes}` : ""}`)}
+            patient={patient}
+            provider={provider}
+            bookingId={bookingId}
+          />
         )}
       </main>
       <SiteFooter />
