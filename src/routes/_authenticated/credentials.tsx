@@ -10,7 +10,10 @@ import { FileUpload } from "@/components/file-upload";
 import { getMyCredentials, submitMyCredentials } from "@/lib/credentials.functions";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { BadgeCheck, Loader2, ShieldCheck, Lock, Clock, XCircle } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { logCredentialEvent } from "@/lib/credential-audit";
+import { credentialItems, evaluateCredentials, providerKindLabel, type CredentialItem } from "@/lib/credential-requirements";
+import { BadgeCheck, Loader2, ShieldCheck, Lock, Clock, XCircle, CircleDashed, CheckCircle2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/credentials")({
   head: () => ({
@@ -46,6 +49,7 @@ const EMPTY: Form = {
 function Credentials() {
   const load = useServerFn(getMyCredentials);
   const save = useServerFn(submitMyCredentials);
+  const { user } = useAuth();
 
   const [record, setRecord] = useState<any | null>(null);
   const [form, setForm] = useState<Form>(EMPTY);
@@ -84,6 +88,11 @@ function Credentials() {
   useEffect(() => { refresh(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   const locked = record?.verification_status === "active";
+  const kind: string | null = record?.provider_type ?? null;
+  const items = credentialItems(kind);
+  const identifiers = items.filter((i) => i.kind === "identifier");
+  const documents = items.filter((i) => i.kind === "document");
+  const { rows: checklist, missingRequired, completion } = evaluateCredentials(kind, form as any);
 
   function validate(): boolean {
     const next: Partial<Record<keyof Form, string>> = {};
@@ -93,14 +102,9 @@ function Credentials() {
     if (form.cac_rc_number && !/^[A-Za-z0-9/-]{4,40}$/.test(form.cac_rc_number.trim())) {
       next.cac_rc_number = "Enter a valid CAC registration number.";
     }
-    if (!form.mdcn_folio.trim() && !form.cac_rc_number.trim()) {
-      next.mdcn_folio = "Provide at least your MDCN folio or a CAC registration number.";
-    }
-    if (!form.license_document_url) {
-      next.license_document_url = "Upload your current practising licence.";
-    }
-    if (!form.photo_url) {
-      next.photo_url = "Upload a clear identity photo so we can match it to your licence.";
+    for (const miss of missingRequired) {
+      next[miss.field as keyof Form] =
+        miss.kind === "document" ? `Required — ${miss.hint}` : `Required for a ${providerKindLabel(kind).toLowerCase()}.`;
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -120,6 +124,16 @@ function Credentials() {
           ? "Nothing new to submit — your file is already up to date."
           : "Credentials submitted. Our verification team will review them shortly.",
       );
+      if (record?.id) {
+        void logCredentialEvent({
+          providerId: record.id,
+          actorUserId: user?.id ?? null,
+          action: "documents_submitted",
+          note: `${res.updated} field(s) submitted for review`,
+          previousStatus: record.verification_status ?? null,
+          newStatus: res.status ?? null,
+        });
+      }
       refresh();
     } catch (e: any) {
       toast.error(e?.message ?? "Submission failed.");
@@ -157,6 +171,13 @@ function Credentials() {
         <form onSubmit={submit} className="space-y-6">
           <StatusBanner status={record?.verification_status} />
 
+          <ChecklistPanel
+            kindLabel={providerKindLabel(kind)}
+            rows={checklist}
+            completion={completion}
+            missingCount={missingRequired.length}
+          />
+
           <section className="glass-panel rounded-2xl p-6 space-y-4">
             <h2 className="font-semibold text-primary flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-accent" /> Registration details
@@ -165,18 +186,15 @@ function Credentials() {
               Identifiers are write-once. Once submitted they can only be corrected by our support team.
             </p>
             <div className="grid sm:grid-cols-2 gap-4">
-              <Field label="MDCN folio number" value={form.mdcn_folio} onChange={(v) => set("mdcn_folio", v)}
-                     error={errors.mdcn_folio} locked={locked || !!record?.mdcn_folio} placeholder="MDCN/R/00000" />
-              <Field label="SMOH licence number" value={form.smoh_license_number} onChange={(v) => set("smoh_license_number", v)}
-                     error={errors.smoh_license_number} locked={locked || !!record?.smoh_license_number} />
-              <Field label="CAC registration (RC/BN)" value={form.cac_rc_number} onChange={(v) => set("cac_rc_number", v)}
-                     error={errors.cac_rc_number} locked={locked || !!record?.cac_rc_number} placeholder="BNR: 0000000" />
-              <Field label="NDPC registration number" value={form.ndpc_registration_number} onChange={(v) => set("ndpc_registration_number", v)}
-                     error={errors.ndpc_registration_number} locked={locked || !!record?.ndpc_registration_number} placeholder="NDPC/DCP/00000" />
-              <Field label="Medical director name" value={form.medical_director_name} onChange={(v) => set("medical_director_name", v)}
-                     error={errors.medical_director_name} locked={locked || !!record?.medical_director_name} />
-              <Field label="Medical director MDCN folio" value={form.medical_director_mdcn} onChange={(v) => set("medical_director_mdcn", v)}
-                     error={errors.medical_director_mdcn} locked={locked || !!record?.medical_director_mdcn} />
+              {identifiers.map((item) => (
+                <Field key={item.field}
+                       label={`${item.label}${item.required ? " *" : ""}`}
+                       value={form[item.field as keyof Form]}
+                       onChange={(v) => set(item.field as keyof Form, v)}
+                       error={errors[item.field as keyof Form]}
+                       hint={item.hint}
+                       locked={locked || !!record?.[item.field]} />
+              ))}
             </div>
           </section>
 
@@ -185,16 +203,32 @@ function Credentials() {
             <p className="text-xs text-muted-foreground -mt-3">
               Stored in an encrypted private bucket. Only you and D-Coramed verification administrators can open them.
             </p>
-            <UploadField label="Current practising licence (MDCN / SMOH)" folder="licenses" bucket="credentials"
-                         value={form.license_document_url} onChange={(v) => set("license_document_url", v)} error={errors.license_document_url} />
-            <UploadField label="CAC certificate" folder="cac" bucket="credentials"
-                         value={form.cac_document_url} onChange={(v) => set("cac_document_url", v)} error={errors.cac_document_url} />
-            <UploadField label="NDPC registration certificate" folder="ndpc" bucket="credentials"
-                         value={form.ndpc_document_url} onChange={(v) => set("ndpc_document_url", v)} error={errors.ndpc_document_url} />
-            <UploadField label="Identity / profile photo" folder="providers" bucket="avatars" accept="image/*"
-                         value={form.photo_url} onChange={(v) => set("photo_url", v)} error={errors.photo_url} />
-            <UploadField label="Signature (used on e-prescriptions)" folder="signatures" bucket="credentials" accept="image/*"
-                         value={form.signature_url} onChange={(v) => set("signature_url", v)} error={errors.signature_url} />
+            {documents.map((item) => {
+              const imagesOnly = item.field === "photo_url" || item.field === "signature_url";
+              return (
+                <UploadField
+                  key={item.field}
+                  item={item}
+                  bucket={item.field === "photo_url" ? "avatars" : "credentials"}
+                  folder={FOLDERS[item.field] ?? "misc"}
+                  imagesOnly={imagesOnly}
+                  value={form[item.field as keyof Form]}
+                  onChange={(v) => set(item.field as keyof Form, v)}
+                  error={errors[item.field as keyof Form]}
+                  onUploaded={(path, fileName) => {
+                    if (!record?.id) return;
+                    void logCredentialEvent({
+                      providerId: record.id,
+                      actorUserId: user?.id ?? null,
+                      action: "document_uploaded",
+                      note: `${item.label}: ${fileName} → ${path}`,
+                      previousStatus: record.verification_status ?? null,
+                      newStatus: record.verification_status ?? null,
+                    });
+                  }}
+                />
+              );
+            })}
           </section>
 
           <LicenceExpiry />
@@ -204,11 +238,59 @@ function Credentials() {
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
               {locked ? "Verified — locked" : "Submit for verification"}
             </Button>
+            {!locked && missingRequired.length > 0 && (
+              <span className="text-xs text-destructive">
+                {missingRequired.length} required item{missingRequired.length > 1 ? "s" : ""} still missing.
+              </span>
+            )}
             {locked && <span className="text-xs text-muted-foreground">Contact support to amend verified credentials.</span>}
           </div>
         </form>
       )}
     </PageShell>
+  );
+}
+
+const FOLDERS: Record<string, string> = {
+  license_document_url: "licenses",
+  cac_document_url: "cac",
+  ndpc_document_url: "ndpc",
+  photo_url: "providers",
+  signature_url: "signatures",
+};
+
+function ChecklistPanel({ kindLabel, rows, completion, missingCount }: {
+  kindLabel: string; rows: (CredentialItem & { done: boolean })[]; completion: number; missingCount: number;
+}) {
+  return (
+    <section className="glass-panel rounded-2xl p-6 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="font-semibold text-primary">Your verification checklist</h2>
+          <p className="text-xs text-muted-foreground">Tailored to your account type: {kindLabel}.</p>
+        </div>
+        <Badge variant={missingCount === 0 ? "default" : "outline"} className="text-[11px]">
+          {completion}% of required items complete
+        </Badge>
+      </div>
+      <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+        <div className="h-full bg-gradient-to-r from-primary to-accent transition-all" style={{ width: `${completion}%` }} />
+      </div>
+      <ul className="grid sm:grid-cols-2 gap-2">
+        {rows.map((r) => (
+          <li key={r.field} className="flex items-start gap-2 text-xs">
+            {r.done
+              ? <CheckCircle2 className="h-4 w-4 text-accent mt-0.5 shrink-0" />
+              : <CircleDashed className={`h-4 w-4 mt-0.5 shrink-0 ${r.required ? "text-destructive" : "text-muted-foreground"}`} />}
+            <span>
+              <span className={r.done ? "text-muted-foreground line-through" : "text-primary font-medium"}>{r.label}</span>
+              {!r.required && <span className="ml-1 text-[10px] uppercase tracking-wider text-muted-foreground">optional</span>}
+              {!r.done && <span className="block text-muted-foreground">{r.hint}</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -269,9 +351,9 @@ function StatusBanner({ status }: { status?: string | null }) {
   );
 }
 
-function Field({ label, value, onChange, error, locked, placeholder }: {
+function Field({ label, value, onChange, error, locked, placeholder, hint }: {
   label: string; value: string; onChange: (v: string) => void;
-  error?: string; locked?: boolean; placeholder?: string;
+  error?: string; locked?: boolean; placeholder?: string; hint?: string;
 }) {
   const id = label.replace(/\W+/g, "-").toLowerCase();
   return (
@@ -283,18 +365,30 @@ function Field({ label, value, onChange, error, locked, placeholder }: {
       <Input id={id} value={value} placeholder={placeholder} disabled={locked}
              onChange={(e) => onChange(e.target.value)}
              aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} />
+      {hint && !error && <p className="text-[11px] text-muted-foreground">{hint}</p>}
       {error && <p id={`${id}-err`} className="text-xs text-destructive">{error}</p>}
     </div>
   );
 }
 
-function UploadField({ label, folder, bucket, accept, value, onChange, error }: {
-  label: string; folder: string; bucket: "avatars" | "credentials"; accept?: string;
+function UploadField({ item, folder, bucket, imagesOnly, value, onChange, error, onUploaded }: {
+  item: CredentialItem; folder: string; bucket: "avatars" | "credentials"; imagesOnly?: boolean;
   value: string; onChange: (v: string) => void; error?: string;
+  onUploaded?: (path: string, fileName: string) => void;
 }) {
   return (
     <div>
-      <FileUpload bucket={bucket} folder={folder} label={label} accept={accept} value={value} onChange={onChange} />
+      <FileUpload
+        bucket={bucket}
+        folder={folder}
+        label={`${item.label}${item.required ? " *" : ""}`}
+        hint={item.hint}
+        imagesOnly={imagesOnly}
+        accept={imagesOnly ? "image/*" : "image/*,application/pdf"}
+        value={value}
+        onChange={onChange}
+        onUploaded={onUploaded}
+      />
       {value && <Badge variant="outline" className="mt-1.5 text-[10px]">Ready to submit</Badge>}
       {error && <p className="text-xs text-destructive mt-1">{error}</p>}
     </div>
