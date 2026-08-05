@@ -73,23 +73,26 @@ describe.skipIf(!enabled)("Request & Pay path: database surface is callable", ()
     expect(r.status).toBe(200);
   });
 
-  it("booking RLS helper patient_belongs_to_user is deployed and executable", async () => {
-    const r = await rpc("patient_belongs_to_user", { _patient_id: NIL, _user_id: NIL });
-    expect(missingFunction(r)).toBe(false);
-    expect(missingExecute(r)).toBe(false);
-  });
+  // The RLS helpers the booking / payment policies call must exist under the
+  // exact names and argument signatures the policies reference — a rename or a
+  // dropped function is what produced "permission denied for function" style
+  // checkout failures. They are granted to `authenticated` only, so a
+  // signed-out probe must be refused rather than missing.
+  const helpers: [string, Record<string, unknown>][] = [
+    ["patient_belongs_to_user", { _patient_id: NIL, _user_id: NIL }],
+    ["provider_cares_for_patient", { _patient_id: NIL, _provider_user_id: NIL }],
+    ["provider_owns_consult_booking", { _booking_id: NIL, _provider_user_id: NIL, _patient_user_id: NIL }],
+  ];
 
-  it("clinical RLS helper provider_cares_for_patient is deployed and executable", async () => {
-    const r = await rpc("provider_cares_for_patient", { _patient_id: NIL, _provider_user_id: NIL });
-    expect(missingFunction(r)).toBe(false);
-    expect(missingExecute(r)).toBe(false);
-  });
-
-  it("consult RLS helper provider_owns_consult_booking is deployed and executable", async () => {
-    const r = await rpc("provider_owns_consult_booking", { _booking_id: NIL, _provider_user_id: NIL, _patient_user_id: NIL });
-    expect(missingFunction(r)).toBe(false);
-    expect(missingExecute(r)).toBe(false);
-  });
+  for (const [fn, args] of helpers) {
+    it(`RLS helper ${fn} is deployed with the expected signature`, async () => {
+      const r = await rpc(fn, args);
+      expect(missingFunction(r)).toBe(false);
+      // signed-out callers get a privilege error, never a missing-function error
+      expect(r.status).toBeGreaterThanOrEqual(400);
+      expect(missingExecute(r)).toBe(true);
+    });
+  }
 
   it("anonymous callers still cannot create a booking", async () => {
     const res = await fetch(`${URL_}/rest/v1/bookings`, {
