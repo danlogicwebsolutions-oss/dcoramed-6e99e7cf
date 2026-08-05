@@ -13,6 +13,7 @@ import { createPaystackSubaccount } from "@/lib/paystack.functions";
 import { submitProviderApplication } from "@/lib/provider-application.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/use-auth";
+import { HEALTH_SPECIALTIES } from "@/lib/specialties";
 
 export const Route = createFileRoute("/_authenticated/provider-onboarding")({
   head: () => ({
@@ -124,6 +125,7 @@ function OnboardingStatus({ provider, onUpdated }: { provider: any; onUpdated: (
     ndpc_document_url: provider.ndpc_document_url ?? "",
   });
   const [saving, setSaving] = useState(false);
+  const [specialty, setSpecialty] = useState<string>(provider.specialty ?? "");
 
   const missing = [
     !provider.paystack_subaccount_code && "Paystack settlement subaccount",
@@ -136,6 +138,7 @@ function OnboardingStatus({ provider, onUpdated }: { provider: any; onUpdated: (
     setSaving(true);
     const { error } = await supabase.from("providers").update({
       ...docs,
+      specialty: specialty || null,
       license_document_url: docs.license_document_url || null,
       photo_url: docs.photo_url || null,
       signature_url: docs.signature_url || null,
@@ -190,6 +193,18 @@ function OnboardingStatus({ provider, onUpdated }: { provider: any; onUpdated: (
       )}
 
       <FormCard>
+        {!isFacility && (
+          <div>
+            <Label htmlFor="st_specialty">Health specialty</Label>
+            <Select value={specialty} onValueChange={setSpecialty}>
+              <SelectTrigger id="st_specialty"><SelectValue placeholder="Select your specialty" /></SelectTrigger>
+              <SelectContent className="max-h-72">
+                {HEALTH_SPECIALTIES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground mt-1">Shown to patients when they search the doctor directory.</p>
+          </div>
+        )}
         <h3 className="font-semibold text-primary text-sm flex items-center gap-2"><UploadCloud className="h-4 w-4" /> Credential documents</h3>
         <p className="text-xs text-muted-foreground">Upload a replacement at any time — the newest file is what the admin reviewer sees.</p>
         <div className="grid md:grid-cols-2 gap-4">
@@ -228,7 +243,7 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
     mdcn_folio: "", smoh_license_number: "", cac_rc_number: "", ndpc_registration_number: "",
     medical_director_name: "", medical_director_mdcn: "",
     license_document_url: "", photo_url: "", signature_url: "",
-    cac_document_url: "", ndpc_document_url: "",
+    cac_document_url: "", ndpc_document_url: "", specialty: "",
   });
   const [subaccount, setSubaccount] = useState<{ code: string; accountName: string; bankName: string | null } | null>(null);
   const [verifying, setVerifying] = useState(false);
@@ -285,6 +300,7 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
       license_document_url: form.license_document_url || null,
       photo_url: form.photo_url || null,
       signature_url: form.signature_url || null,
+      specialty: form.specialty || null,
       cac_document_url: form.cac_document_url || null,
       ndpc_document_url: form.ndpc_document_url || null,
       ndpc_registration_number: form.ndpc_registration_number || null,
@@ -326,9 +342,21 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
         <Field label="Email" id="pr_email" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} required />
 
         {type === "independent_doctor" ? (
+          <>
+          <div>
+            <Label htmlFor="pr_specialty">Health specialty</Label>
+            <Select value={form.specialty} onValueChange={(v) => setForm({ ...form, specialty: v })}>
+              <SelectTrigger id="pr_specialty"><SelectValue placeholder="Select your specialty" /></SelectTrigger>
+              <SelectContent className="max-h-72">
+                {HEALTH_SPECIALTIES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground mt-1">Patients search the directory by specialty, so pick the one you practise.</p>
+          </div>
           <Field label="MDCN Folio Number (Format: FM/XXXXX or M/XXXXX)" id="pr_mdcn"
                  value={form.mdcn_folio} onChange={(v) => setForm({ ...form, mdcn_folio: v.toUpperCase() })}
                  pattern="^(FM|M)\/[A-Z0-9]{3,}$" placeholder="FM/12345" required />
+          </>
         ) : (
           <>
             <Field label="SMOH / HEFAMAA License Number" id="pr_smoh"

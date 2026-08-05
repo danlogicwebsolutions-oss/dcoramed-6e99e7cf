@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { PageShell } from "@/components/page-shell";
+import { HEALTH_SPECIALTIES } from "@/lib/specialties";
+import { ProfileAvatar } from "@/components/profile-avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -85,6 +87,15 @@ function BookConsult() {
   const [reason, setReason] = useState("");
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState("");
+  const [specialtyFilter, setSpecialtyFilter] = useState("all");
+
+  const q = search.trim().toLowerCase();
+  const visibleProviders = providers.filter((p) => {
+    if (specialtyFilter !== "all" && p.specialty !== specialtyFilter) return false;
+    if (!q) return true;
+    return `${p.full_name ?? ""} ${p.specialty ?? ""} ${p.provider_type ?? ""}`.toLowerCase().includes(q);
+  });
 
   const activeProvider = providers.find((p) => p.id === providerId);
   const [quote, setQuote] = useState<{ feeNgn: number; commissionPercent: number; platformCommissionKobo: number; providerShareKobo: number } | null>(null);
@@ -109,7 +120,7 @@ function BookConsult() {
     (async () => {
       const [{ data: settings }, { data: provs }] = await Promise.all([
         supabase.from("system_settings").select("platform_commission_percent").limit(1).maybeSingle(),
-        supabase.from("provider_directory").select("id,full_name,provider_type,verification_status,consultation_fee_kobo"),
+        supabase.from("provider_directory").select("id,full_name,provider_type,verification_status,consultation_fee_kobo,photo_url,specialty"),
       ]);
       if (settings) setCommissionPct(settings.platform_commission_percent);
       setProviders(provs ?? []);
@@ -234,20 +245,45 @@ function BookConsult() {
               if (specialty) toast.info(`Suggested specialty: ${specialty}`);
             }}
           />
-          <div>
-            <Label htmlFor="bc-provider">Choose a verified provider</Label>
-            <Select value={providerId} onValueChange={setProviderId}>
-              <SelectTrigger id="bc-provider" aria-label="Choose a verified provider">
-                <SelectValue placeholder={providers.length ? "Select a doctor or facility" : "No verified providers available yet"} />
-              </SelectTrigger>
-              <SelectContent>
-                {providers.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.full_name} · {p.provider_type === "independent_doctor" ? "Doctor" : "Facility"} · {NGN.format(Math.round((p.consultation_fee_kobo ?? 1500000) / 100))}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="space-y-3">
+            <Label htmlFor="bc-search">Find a verified provider</Label>
+            <div className="grid sm:grid-cols-[1fr_auto] gap-2">
+              <Input id="bc-search" value={search} onChange={(e) => setSearch(e.target.value)}
+                     placeholder="Search by doctor's name or specialty (e.g. Cardiology)" />
+              <Select value={specialtyFilter} onValueChange={setSpecialtyFilter}>
+                <SelectTrigger className="sm:w-56" aria-label="Filter by specialty">
+                  <SelectValue placeholder="All specialties" />
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                  <SelectItem value="all">All specialties</SelectItem>
+                  {HEALTH_SPECIALTIES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div role="radiogroup" aria-label="Verified providers" className="grid sm:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1">
+              {visibleProviders.length === 0 && (
+                <p className="text-xs text-muted-foreground sm:col-span-2">
+                  {providers.length ? "No provider matches that search." : "No verified providers available yet."}
+                </p>
+              )}
+              {visibleProviders.map((p) => (
+                <button key={p.id} type="button" role="radio" aria-checked={providerId === p.id}
+                        onClick={() => setProviderId(p.id)}
+                        className={`flex items-center gap-3 rounded-2xl border p-3 text-left transition ${
+                          providerId === p.id ? "border-primary bg-primary/5 shadow-soft" : "border-border bg-background/60 hover:border-primary/40"}`}>
+                  <ProfileAvatar path={p.photo_url} name={p.full_name} className="h-11 w-11" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-primary truncate">{p.full_name}</span>
+                    <span className="block text-xs text-muted-foreground truncate">
+                      {p.specialty ?? (p.provider_type === "independent_doctor" ? "Doctor" : "Facility")}
+                    </span>
+                    <span className="block text-xs text-accent font-medium">
+                      {NGN.format(Math.round((p.consultation_fee_kobo ?? 1500000) / 100))}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="grid md:grid-cols-2 gap-4">
