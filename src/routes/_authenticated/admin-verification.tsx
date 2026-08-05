@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { logCredentialEvent } from "@/lib/credential-audit";
+import { expiryStatus, expiryTone } from "@/lib/credential-expiry";
 import { evaluateCredentials, providerKindLabel } from "@/lib/credential-requirements";
 import { CredentialPreview, type PreviewDoc } from "@/components/credential-preview";
 import { notifyCredentialEvent } from "@/lib/credential-notify.functions";
