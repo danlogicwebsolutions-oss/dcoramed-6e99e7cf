@@ -161,6 +161,7 @@ function ProviderReviewCard({ provider, actorId, onDone }: { provider: any; acto
   const status = (provider.verification_status ?? "pending").toLowerCase();
   const allChecked = CHECKS.every((c) => checks[c.key]);
   const hasSubaccount = !!provider.paystack_subaccount_code;
+  const submission = evaluateCredentials(provider.provider_type, provider);
 
   async function loadAudit() {
     const { data } = await supabase
