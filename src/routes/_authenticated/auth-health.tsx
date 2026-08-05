@@ -5,10 +5,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { ensureValidSession, readTokenSubject } from "@/lib/session-guard";
 import { listAuthTelemetry, type AuthTelemetryRow } from "@/lib/auth-telemetry.functions";
 import { verifyAuthSession, type ServerAuthVerification } from "@/lib/auth-verify.functions";
+import { classifyVerification, type AuthFailureVerdict } from "@/lib/auth-failure";
 import { PageShell } from "@/components/page-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ShieldQuestion, RefreshCcw } from "lucide-react";
+import { ShieldQuestion, RefreshCcw, ShieldAlert, ShieldCheck, LogOut } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/auth-health")({
   head: () => ({
@@ -60,6 +61,7 @@ function AuthHealth() {
     result: null,
     error: null,
   });
+  const [verdict, setVerdict] = useState<AuthFailureVerdict | null>(null);
   const [state, setState] = useState<{
     status: string;
     userId: string | null;
@@ -117,11 +119,14 @@ function AuthHealth() {
             data: { route: typeof window !== "undefined" ? window.location.pathname : undefined },
           })) as ServerAuthVerification;
           setServer({ result, error: null });
+          setVerdict(classifyVerification(result));
         } catch (e) {
           setServer({ result: null, error: e instanceof Error ? e.message : "Server verification failed" });
+          setVerdict(classifyVerification(null, e));
         }
       } else {
         setServer({ result: null, error: "No usable session to verify on the server." });
+        setVerdict(classifyVerification(null, new Error("No usable session to verify on the server.")));
       }
     } finally {
       setLoading(false);
@@ -145,6 +150,39 @@ function AuthHealth() {
           {loading ? "Checking session…" : "Checked just now"}
         </span>
       </div>
+
+      {verdict && (
+        <div
+          role={verdict.code === "ok" ? "status" : "alert"}
+          aria-live="polite"
+          className={`mt-4 flex items-start gap-3 rounded-2xl border p-4 ${
+            verdict.code === "ok"
+              ? "border-primary/40 bg-primary/5"
+              : "border-destructive/50 bg-destructive/5"
+          }`}
+        >
+          {verdict.code === "ok" ? (
+            <ShieldCheck className="mt-0.5 h-5 w-5 text-primary" aria-hidden="true" />
+          ) : (
+            <ShieldAlert className="mt-0.5 h-5 w-5 text-destructive" aria-hidden="true" />
+          )}
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">
+              {verdict.title}{" "}
+              <span className="ml-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                {verdict.code}
+              </span>
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground break-words">{verdict.detail}</p>
+            <p className="mt-2 flex items-center gap-1.5 text-xs font-medium">
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              {verdict.forcesSignOut
+                ? "This session is untrusted — the portal signs you out and returns you to the admin sign-in on the next protected navigation."
+                : "No forced sign-out: this session stays active."}
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <section className="glass-panel rounded-2xl p-5">
