@@ -85,7 +85,7 @@ function Appointments() {
               <CardContent className="pt-0 flex flex-wrap gap-2 justify-end">
                 <BookingActions bookingId={r.id} scheduledAt={r.scheduled_at} status={r.status} providerId={(r as any).provider_id} onDone={load} />
                 <Button size="sm" variant="outline" asChild>
-                  <Link to="/consult/$bookingId" params={{ bookingId: r.id }}>Open consult room</Link>
+                  <Link to="/consult/$bookingId" params={{ bookingId: r.id }} search={{}}>Open consult room</Link>
                 </Button>
               </CardContent>
             </Card>

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { useRouter } from "@tanstack/react-router";
+import { ensureValidSession, hardSignOut, clearAuthStorage } from "@/lib/session-guard";
 
 export type AppRole =
   | "patient"
@@ -33,6 +34,25 @@ type Ctx = {
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
 };
+
+/**
+ * Role → landing route matrix. Every successful sign-in resolves through
+ * this so each account type lands in its own portal instead of a generic page.
+ */
+export const ROLE_HOME: Record<AppRole, string> = {
+  platform_admin: "/admin",
+  hospital_admin: "/dashboard",
+  pharmacy_admin: "/pharmacy",
+  lab_admin: "/dashboard",
+  hmo_admin: "/dashboard",
+  doctor: "/dashboard",
+  nurse: "/dashboard",
+  patient: "/dashboard",
+};
+
+export function homeForRole(role: AppRole | null | undefined): string {
+  return role ? (ROLE_HOME[role] ?? "/dashboard") : "/dashboard";
+}
 
 const AuthCtx = createContext<Ctx | null>(null);
 
@@ -68,12 +88,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
       if (event === "SIGNED_OUT") router.invalidate();
     });
-    supabase.auth.getSession().then(({ data }) => {
+    // Session persistence check on page load: a stored token that cannot be
+    // refreshed is cleared here, before any protected query can fire it off
+    // and fail with a raw JWT/claim error.
+    void (async () => {
+      const check = await ensureValidSession();
+      if (!mounted) return;
+      if (check.status === "expired") {
+        clearAuthStorage();
+        setSession(null);
+        setProfile(null);
+        setRoles([]);
+        setLoading(false);
+        return;
+      }
+      const { data } = await supabase.auth.getSession();
       if (!mounted) return;
       setSession(data.session);
       if (data.session?.user) loadFor(data.session.user.id);
       setLoading(false);
-    });
+    })();
     return () => {
       mounted = false;
       sub.subscription.unsubscribe();
@@ -95,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     hasRole: (r) => roles.includes(r),
     signOut: async () => {
       await supabase.auth.signOut();
+      clearAuthStorage();
     },
     refresh: async () => {
       if (session?.user) await loadFor(session.user.id);

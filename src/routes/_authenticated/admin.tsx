@@ -17,6 +17,8 @@ import { AdminAnalytics } from "@/components/admin-analytics";
 import { AdminReport } from "@/components/admin-report";
 import { PaymentAlertBanner } from "@/components/payment-alert-banner";
 import { Link } from "@tanstack/react-router";
+import { ensureValidSession, isAuthClaimError, hardSignOut } from "@/lib/session-guard";
+import { Loader2, RefreshCw, ShieldAlert } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -37,6 +39,11 @@ function Admin() {
   const [commission, setCommission] = useState(20);
   const [settingsId, setSettingsId] = useState<string | null>(null);
   const notifyDecision = useServerFn(sendProviderApprovalEmail);
+  // Console data lifecycle: nothing is fetched until an active session is
+  // confirmed, and any JWT/claim failure surfaces as a retry panel rather
+  // than an unhandled error.
+  const [dataState, setDataState] = useState<"checking" | "ready" | "error">("checking");
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authLoading && primaryRole !== "platform_admin") {
@@ -45,17 +52,94 @@ function Admin() {
   }, [authLoading, primaryRole, nav]);
 
   async function load() {
-    const { data: prov } = await supabase.from("providers").select("*").order("created_at", { ascending: false });
-    setPending((prov ?? []).filter(p => p.verification_status === "pending"));
-    setActive((prov ?? []).filter(p => p.verification_status === "active"));
-    const { data: settings } = await supabase.from("system_settings").select("*").limit(1).maybeSingle();
+    setDataState("checking");
+    setLoadError(null);
+
+    // 1. SESSION GUARD — confirm a live session before any admin query runs.
+    const check = await ensureValidSession();
+    if (check.status === "expired") {
+      // 2. TOKEN REFRESH — unrecoverable token: clear storage, back to sign in.
+      await hardSignOut("/admin-login", "session-expired");
+      return;
+    }
+    if (check.status === "anonymous") {
+      nav({ to: "/admin-login", replace: true });
+      return;
+    }
+
+    // 3. Protected queries run with the confirmed session header attached.
+    const { data: prov, error: provError } = await supabase
+      .from("providers").select("*").order("created_at", { ascending: false });
+    if (provError) {
+      if (isAuthClaimError(provError)) {
+        await hardSignOut("/admin-login", "session-expired");
+        return;
+      }
+      setLoadError(provError.message);
+      setDataState("error");
+      return;
+    }
+    setPending((prov ?? []).filter((p) => p.verification_status === "pending"));
+    setActive((prov ?? []).filter((p) => p.verification_status === "active"));
+
+    const { data: settings, error: settingsError } = await supabase
+      .from("system_settings").select("*").limit(1).maybeSingle();
+    if (settingsError && isAuthClaimError(settingsError)) {
+      await hardSignOut("/admin-login", "session-expired");
+      return;
+    }
     if (settings) { setCommission(settings.platform_commission_percent); setSettingsId(settings.id); }
+    setDataState("ready");
   }
   useEffect(() => {
-    if (primaryRole === "platform_admin") load();
+    if (primaryRole === "platform_admin") void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [primaryRole]);
 
-  if (authLoading || primaryRole !== "platform_admin") return null;
+  if (authLoading || primaryRole !== "platform_admin") {
+    return (
+      <div className="min-h-screen premium-backdrop grid place-items-center">
+        <div className="flex items-center gap-3 text-muted-foreground text-sm">
+          <Loader2 className="h-5 w-5 animate-spin text-accent" />
+          Confirming your administrator session…
+        </div>
+      </div>
+    );
+  }
+
+  if (dataState === "checking") {
+    return (
+      <div className="min-h-screen premium-backdrop grid place-items-center">
+        <div className="flex items-center gap-3 text-muted-foreground text-sm">
+          <Loader2 className="h-5 w-5 animate-spin text-accent" />
+          Loading the command console…
+        </div>
+      </div>
+    );
+  }
+
+  if (dataState === "error") {
+    return (
+      <div className="min-h-screen premium-backdrop grid place-items-center px-4">
+        <div className="glass-panel rounded-2xl p-8 max-w-md w-full text-center space-y-4">
+          <ShieldAlert className="h-8 w-8 text-accent mx-auto" />
+          <h1 className="text-lg font-semibold text-primary">Console data didn&apos;t load</h1>
+          <p className="text-sm text-muted-foreground">
+            We couldn&apos;t reach the platform records just now. Your session is still valid — try again.
+          </p>
+          {loadError && <p className="text-[11px] text-muted-foreground/70 break-words">{loadError}</p>}
+          <div className="flex gap-2 justify-center">
+            <Button onClick={() => void load()}>
+              <RefreshCw className="h-4 w-4 mr-2" /> Retry
+            </Button>
+            <Button variant="outline" onClick={() => void hardSignOut("/admin-login")}>
+              Sign out
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   async function approve(p: any) {
     // Never fabricate a subaccount code — the real ACCT_ code comes from
@@ -63,7 +147,10 @@ function Admin() {
     const { error } = await supabase.from("providers").update({
       verification_status: "active",
     }).eq("id", p.id);
-    if (error) return toast.error(error.message);
+    if (error) {
+      if (isAuthClaimError(error)) return void hardSignOut("/admin-login", "session-expired");
+      return toast.error(error.message);
+    }
     toast.success(
       p.paystack_subaccount_code
         ? `Provider approved. Payouts split to ${p.paystack_subaccount_code}.`
@@ -83,7 +170,10 @@ function Admin() {
     const { error } = await supabase.from("providers").update({
       verification_status: "rejected",
     }).eq("id", p.id);
-    if (error) return toast.error(error.message);
+    if (error) {
+      if (isAuthClaimError(error)) return void hardSignOut("/admin-login", "session-expired");
+      return toast.error(error.message);
+    }
     try {
       await notifyDecision({ data: { providerId: p.id, decision: "rejected", reason } });
       toast.success(`Rejection email queued to ${p.email}`);
@@ -96,9 +186,13 @@ function Admin() {
   async function updateCommission(v: number) {
     setCommission(v);
     if (!settingsId) return;
-    await supabase.from("system_settings").update({
+    const { error } = await supabase.from("system_settings").update({
       platform_commission_percent: v, updated_at: new Date().toISOString(),
     }).eq("id", settingsId);
+    if (error) {
+      if (isAuthClaimError(error)) return void hardSignOut("/admin-login", "session-expired");
+      toast.error(`Commission not saved: ${error.message}`);
+    }
   }
 
   return (

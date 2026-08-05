@@ -22,6 +22,9 @@ export function friendlyAuthError(message: string | undefined | null): string {
   if (m.includes("pwned") || m.includes("compromised") || m.includes("data breach")) {
     return "That password has appeared in a known data breach. Please choose a different one.";
   }
+  if (m.includes("missing sub claim") || m.includes("invalid claim") || m.includes("bad_jwt")) {
+    return "Your sign-in session is no longer valid. Please sign in again to continue.";
+  }
   if (m.includes("rate limit") || m.includes("too many")) {
     return "Too many attempts. Please wait a minute and try again.";
   }
