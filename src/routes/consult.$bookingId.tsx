@@ -203,6 +203,41 @@ function Consult() {
         </div>
 
         {/* Video — real WebRTC via Supabase Realtime signalling */}
+        {endsAtMs !== null && remaining !== null && (
+          <div
+            className={`rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 ${
+              sessionEnded
+                ? "border-destructive/40 bg-destructive/5"
+                : remaining <= 120
+                  ? "border-destructive/40 bg-destructive/5"
+                  : "border-accent/40 bg-accent/5"
+            }`}
+            aria-live="polite"
+          >
+            <div>
+              <div className="text-sm font-semibold text-primary">
+                {sessionEnded
+                  ? "Room closed — consultation window has ended"
+                  : `Consultation in progress · ${Math.floor(remaining / 60)}m ${String(remaining % 60).padStart(2, "0")}s remaining`}
+              </div>
+              <div className="text-xs text-muted-foreground mt-1">
+                {booking?.duration_minutes ?? 30}-minute session · closes automatically at{" "}
+                {new Date(endsAtMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              </div>
+            </div>
+            <div className="w-full sm:w-64">
+              <div className="h-2 rounded-full bg-muted overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-1000 ${sessionEnded || remaining <= 120 ? "bg-destructive" : "bg-accent"}`}
+                  style={{
+                    width: `${Math.max(0, Math.min(100, (remaining / (((booking?.duration_minutes ?? 30) * 60) || 1)) * 100))}%`,
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="bg-card rounded-2xl border border-border shadow-soft p-6">
           {sessionEnded ? (
             <div className="text-center py-10 space-y-2">
