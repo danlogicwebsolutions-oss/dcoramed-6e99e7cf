@@ -73,7 +73,7 @@ export const submitProviderApplication = createServerFn({ method: "POST" })
       if ((target as any).verification_status === "active") {
         throw new Error("Your practitioner profile is already verified. Contact support to change these details.");
       }
-      const { error } = await supabaseAdmin.from("providers").update(payload).eq("id", (target as any).id);
+      const { error } = await supabaseAdmin.from("providers").update(payload as any).eq("id", (target as any).id);
       if (error) throw new Error(friendly(error.message));
       return { id: (target as any).id, claimed: true };
     }
