@@ -48,6 +48,7 @@ function Consult() {
   const [labTests, setLabTests] = useState("");
   const [remaining, setRemaining] = useState<number | null>(null);
   const [sessionEnded, setSessionEnded] = useState(false);
+  const [endsAtMs, setEndsAtMs] = useState<number | null>(null);
 
   useEffect(() => {
     const ref = search.reference || search.trxref;
@@ -117,6 +118,7 @@ function Consult() {
   useEffect(() => {
     if (!booking?.scheduled_at) return;
     const endsAt = new Date(booking.scheduled_at).getTime() + (booking.duration_minutes ?? 30) * 60_000;
+    setEndsAtMs(endsAt);
     const tick = () => {
       const ms = endsAt - Date.now();
       setRemaining(Math.max(0, Math.floor(ms / 1000)));
@@ -130,6 +132,18 @@ function Consult() {
   useEffect(() => {
     if (sessionEnded) toast.info("This consultation window has ended.");
   }, [sessionEnded]);
+
+  // One-shot warnings so neither party is surprised by the room closing.
+  const [warned, setWarned] = useState<Record<number, boolean>>({});
+  useEffect(() => {
+    if (remaining === null || sessionEnded) return;
+    for (const mark of [300, 120, 60]) {
+      if (remaining <= mark && remaining > mark - 5 && !warned[mark]) {
+        setWarned((w) => ({ ...w, [mark]: true }));
+        toast.warning(`${mark / 60} minute${mark > 60 ? "s" : ""} left in this consultation.`);
+      }
+    }
+  }, [remaining, sessionEnded, warned]);
 
   useEffect(() => {
     if (bandwidth < 150 && !audioOnly) {
