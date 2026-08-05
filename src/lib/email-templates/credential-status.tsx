@@ -14,6 +14,8 @@ export type CredentialEventKind =
   | 'document_viewed'
   | 'approved'
   | 'rejected'
+  | 'licence_expiring'
+  | 'licence_expired'
 
 interface Props {
   providerName?: string
@@ -51,6 +53,16 @@ const COPY: Record<CredentialEventKind, { heading: string; body: string; preview
     heading: 'Your application needs attention',
     body: 'We were unable to approve your credential file as submitted. Upload clearer or updated documents and resubmit — it goes straight back into the queue.',
     preview: 'Update on your D-Coramed provider application',
+  },
+  licence_expiring: {
+    heading: 'Your practising licence expires soon',
+    body: 'Our automated credential checker flagged your practising licence as nearing expiry. Renew it with the MDCN/SMOH and upload the new document to your credential file so your verified status never lapses.',
+    preview: 'Your D-Coramed practising licence expires soon',
+  },
+  licence_expired: {
+    heading: 'Your practising licence has expired',
+    body: 'Our automated credential checker found that your practising licence has passed its expiry date. Upload a renewed licence now — your verification and ability to accept bookings lapse until it is replaced.',
+    preview: 'Action required: your practising licence has expired',
   },
 }
 
