@@ -12,8 +12,9 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { logCredentialEvent } from "@/lib/credential-audit";
+import { notifyCredentialEvent } from "@/lib/credential-notify.functions";
 import { credentialItems, evaluateCredentials, providerKindLabel, type CredentialItem } from "@/lib/credential-requirements";
-import { BadgeCheck, Loader2, ShieldCheck, Lock, Clock, XCircle, CircleDashed, CheckCircle2 } from "lucide-react";
+import { BadgeCheck, Loader2, ShieldCheck, Lock, Clock, XCircle, CircleDashed, CheckCircle2, Upload, Send, Eye } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/credentials")({
   head: () => ({
@@ -49,6 +50,7 @@ const EMPTY: Form = {
 function Credentials() {
   const load = useServerFn(getMyCredentials);
   const save = useServerFn(submitMyCredentials);
+  const notify = useServerFn(notifyCredentialEvent);
   const { user } = useAuth();
 
   const [record, setRecord] = useState<any | null>(null);
@@ -133,6 +135,14 @@ function Credentials() {
           previousStatus: record.verification_status ?? null,
           newStatus: res.status ?? null,
         });
+        void notify({
+          data: {
+            providerId: record.id,
+            event: "documents_submitted",
+            detail: `${res.updated} field(s) submitted for review`,
+            missingItems: missingRequired.map((m) => m.label),
+          },
+        }).catch(() => {});
       }
       refresh();
     } catch (e: any) {
@@ -170,6 +180,14 @@ function Credentials() {
       ) : (
         <form onSubmit={submit} className="space-y-6">
           <StatusBanner status={record?.verification_status} />
+
+          <ProgressTracker
+            status={record?.verification_status}
+            completion={completion}
+            missing={missingRequired}
+            uploadedCount={checklist.filter((r) => r.kind === "document" && r.done).length}
+            documentCount={checklist.filter((r) => r.kind === "document").length}
+          />
 
           <ChecklistPanel
             kindLabel={providerKindLabel(kind)}
@@ -225,6 +243,13 @@ function Credentials() {
                       previousStatus: record.verification_status ?? null,
                       newStatus: record.verification_status ?? null,
                     });
+                    void notify({
+                      data: {
+                        providerId: record.id,
+                        event: "upload_received",
+                        detail: `${item.label} — ${fileName}`,
+                      },
+                    }).catch(() => {});
                   }}
                 />
               );
@@ -258,6 +283,70 @@ const FOLDERS: Record<string, string> = {
   photo_url: "providers",
   signature_url: "signatures",
 };
+
+/**
+ * Onboarding progress across the four stages a provider passes through, driven
+ * entirely by the dynamic credential checklist for their provider type.
+ */
+function ProgressTracker({ status, completion, missing, uploadedCount, documentCount }: {
+  status?: string | null;
+  completion: number;
+  missing: CredentialItem[];
+  uploadedCount: number;
+  documentCount: number;
+}) {
+  const s = (status ?? "pending").toLowerCase();
+  const verified = s === "active" || s === "verified";
+  const ready = missing.length === 0;
+  const steps = [
+    { icon: ShieldCheck, label: "Practitioner profile", done: true, detail: "Created" },
+    { icon: Upload, label: "Documents uploaded", done: uploadedCount > 0, detail: `${uploadedCount} of ${documentCount} files` },
+    { icon: Send, label: "Submitted for review", done: ready, detail: ready ? "All required items present" : `${missing.length} item(s) outstanding` },
+    { icon: Eye, label: "Admin verification", done: verified, detail: verified ? "Verified" : s === "rejected" ? "Changes requested" : "Awaiting reviewer" },
+  ];
+  const stagesDone = steps.filter((st) => st.done).length;
+  const overall = Math.round((stagesDone / steps.length) * 100);
+
+  return (
+    <section className="glass-panel rounded-2xl p-6 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="font-semibold text-primary">Onboarding progress</h2>
+          <p className="text-xs text-muted-foreground">
+            {verified
+              ? "Your file is verified — nothing further is required."
+              : ready
+                ? "Everything required is attached. Submit to move into the review queue."
+                : `${missing.length} required item${missing.length === 1 ? "" : "s"} left before you can submit.`}
+          </p>
+        </div>
+        <Badge variant={overall === 100 ? "default" : "outline"} className="text-[11px]">{overall}% complete</Badge>
+      </div>
+      <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+        <div className="h-full bg-gradient-to-r from-primary to-accent transition-all" style={{ width: `${overall}%` }} />
+      </div>
+      <ol className="grid sm:grid-cols-4 gap-3">
+        {steps.map((st) => (
+          <li key={st.label} className={`rounded-xl border p-3 ${st.done ? "border-accent/40 bg-accent/5" : "border-border"}`}>
+            <st.icon className={`h-4 w-4 ${st.done ? "text-accent" : "text-muted-foreground"}`} />
+            <div className="mt-1.5 text-xs font-medium text-primary">{st.label}</div>
+            <div className="text-[11px] text-muted-foreground">{st.detail}</div>
+          </li>
+        ))}
+      </ol>
+      {missing.length > 0 && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
+          <div className="text-xs font-semibold text-amber-700">Still missing before submission ({completion}% of required items done)</div>
+          <ul className="mt-1 space-y-0.5">
+            {missing.map((m) => (
+              <li key={m.field} className="text-[11px] text-amber-700">• {m.label} — {m.hint}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
 
 function ChecklistPanel({ kindLabel, rows, completion, missingCount }: {
   kindLabel: string; rows: (CredentialItem & { done: boolean })[]; completion: number; missingCount: number;
