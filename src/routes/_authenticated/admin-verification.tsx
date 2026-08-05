@@ -129,17 +129,21 @@ function ProviderReviewCard({ provider, actorId, onDone }: { provider: any; acto
     setAudit(data ?? []);
   }
 
-  async function decide(newStatus: "verified" | "rejected") {
-    if (newStatus === "verified" && (!allChecked || !hasSubaccount)) {
+  async function decide(decision: "approved" | "rejected") {
+    if (decision === "approved" && (!allChecked || !hasSubaccount)) {
       return toast.error("Complete the checklist and confirm the Paystack subaccount before approving.");
     }
+    // The rest of the platform (checkout eligibility, payout release, provider
+    // onboarding) gates on "active". Approval must write exactly that value,
+    // otherwise an approved provider stays unbookable and unpayable.
+    const newStatus = decision === "approved" ? "active" : "rejected";
     setBusy(true);
     const { error } = await supabase.from("providers").update({ verification_status: newStatus }).eq("id", provider.id);
     if (error) { setBusy(false); return toast.error(error.message); }
     const { error: aErr } = await supabase.from("provider_verification_audit").insert({
       provider_id: provider.id,
       actor_user_id: actorId,
-      action: newStatus === "verified" ? "approved" : "rejected",
+      action: decision,
       note: note || null,
       checklist: checks,
       previous_status: status,
@@ -148,7 +152,7 @@ function ProviderReviewCard({ provider, actorId, onDone }: { provider: any; acto
     });
     setBusy(false);
     if (aErr) toast.error(`Decision saved, but audit entry failed: ${aErr.message}`);
-    else toast.success(newStatus === "verified" ? "Provider approved and activated." : "Application rejected — the provider can resubmit documents.");
+    else toast.success(decision === "approved" ? "Provider approved and activated." : "Application rejected — the provider can resubmit documents.");
     setNote("");
     onDone();
   }
@@ -206,7 +210,7 @@ function ProviderReviewCard({ provider, actorId, onDone }: { provider: any; acto
           <RegLink href="https://portal.mdcn.gov.ng" label="MDCN portal" />
           <RegLink href="https://search.cac.gov.ng" label="CAC registry" />
           <RegLink href="https://ndpc.gov.ng" label="NDPC portal" />
-          <Button size="sm" disabled={busy || !allChecked || !hasSubaccount} onClick={() => decide("verified")}
+          <Button size="sm" disabled={busy || !allChecked || !hasSubaccount} onClick={() => decide("approved")}
                   title={allChecked && hasSubaccount ? "" : "Complete the checklist and subaccount provisioning first"}>
             <CheckCircle2 className="h-4 w-4" /> Approve & activate
           </Button>

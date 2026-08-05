@@ -19,10 +19,10 @@ export const Route = createFileRoute("/_authenticated")({
 // Strict role → allowed URL prefixes. Direct-URL access to another portal's
 // pages is intercepted here and redirected to the role's default landing.
 const ROLE_ALLOW: Record<string, string[]> = {
-  patient:  ["/dashboard", "/booking", "/book-consult", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/download-records", "/profile", "/consult", "/audit-logs", "/access-logs", "/disputes"],
-  doctor:   ["/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/lab-orders", "/availability", "/earnings", "/performance", "/messages", "/profile", "/consult", "/provider-onboarding", "/credentials", "/audit-logs", "/disputes"],
-  facility: ["/dashboard", "/pharmacy", "/inventory", "/lab-orders", "/earnings", "/messages", "/profile", "/provider-onboarding", "/credentials", "/disputes"],
-  admin:    ["/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-emails", "/access-logs", "/audit-logs", "/system-status", "/auth-health", "/privacy-and-terms-and-compliance", "/profile", "/disputes", "/go-live"],
+  patient:  ["/dashboard", "/booking", "/book-consult", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/download-records", "/profile", "/consult", "/audit-logs", "/access-logs", "/disputes", "/hmo-claims", "/email-preferences"],
+  doctor:   ["/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/lab-orders", "/availability", "/earnings", "/performance", "/messages", "/profile", "/consult", "/provider-onboarding", "/credentials", "/audit-logs", "/disputes", "/email-preferences"],
+  facility: ["/dashboard", "/pharmacy", "/inventory", "/lab-orders", "/earnings", "/messages", "/profile", "/provider-onboarding", "/credentials", "/disputes", "/hmo-claims", "/email-preferences"],
+  admin:    ["/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-emails", "/access-logs", "/audit-logs", "/system-status", "/auth-health", "/privacy-and-terms-and-compliance", "/profile", "/disputes", "/go-live", "/hmo-claims", "/email-preferences"],
 };
 const ROLE_HOME: Record<string, string> = {
   patient: "/dashboard", doctor: "/dashboard", facility: "/dashboard", admin: "/dashboard",

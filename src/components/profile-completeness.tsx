@@ -35,7 +35,7 @@ export function ProfileCompleteness({ userId, role }: { userId: string; role: Ap
           { label: "Licence document uploaded", done: Boolean(p?.license_document_url), to: "/credentials" },
           { label: "Licence expiry date recorded", done: Boolean(p?.license_expiry_date), to: "/credentials" },
           { label: "Payout account verified", done: Boolean(p?.paystack_subaccount_code), to: "/provider-onboarding" },
-          { label: "Admin verification approved", done: p?.verification_status === "verified" },
+          { label: "Admin verification approved", done: ["active", "approved", "verified"].includes(p?.verification_status ?? "") },
           { label: "Weekly availability published", done: (slots ?? 0) > 0, to: "/availability" },
         ]);
       } else {
