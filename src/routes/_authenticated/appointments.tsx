@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CalendarDays, Stethoscope, User } from "lucide-react";
 import { BookingActions } from "@/components/booking-actions";
+import { RatingDialog } from "@/components/rating-dialog";
 
 export const Route = createFileRoute("/_authenticated/appointments")({
   head: () => ({ meta: [{ title: "Appointments — D-Coramed" }, { name: "robots", content: "noindex" }] }),
@@ -84,6 +85,9 @@ function Appointments() {
               </CardHeader>
               <CardContent className="pt-0 flex flex-wrap gap-2 justify-end">
                 <BookingActions bookingId={r.id} scheduledAt={r.scheduled_at} status={r.status} providerId={(r as any).provider_id} onDone={load} />
+                {!asProvider && r.status === "completed" && (
+                  <RatingDialog bookingId={r.id} providerUserId={(r as any).provider_id ?? null} patientUserId={user?.id ?? null} />
+                )}
                 <Button size="sm" variant="outline" asChild>
                   <Link to="/consult/$bookingId" params={{ bookingId: r.id }} search={{}}>Open consult room</Link>
                 </Button>
