@@ -238,7 +238,7 @@ function ProviderReviewCard({ provider, actorId, onDone }: { provider: any; acto
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
-            <DocBtn ok={!!provider.license_document_url} label="Practicing license" icon={<FileText className="h-3 w-3" />} onClick={() => openSigned(provider.license_document_url, "license")} />
+            <DocBtn ok={!!provider.license_document_url} label="Practicing license" icon={<FileText className="h-3 w-3" />} onClick={() => openSigned(provider.license_document_url, "license", provider.id, actorId)} />
             <DocBtn ok={!!provider.cac_document_url} label="CAC certificate" icon={<FileText className="h-3 w-3" />} onClick={() => openSigned(provider.cac_document_url, "CAC certificate", provider.id, actorId)} />
             <DocBtn ok={!!provider.ndpc_document_url} label="NDPC document" icon={<FileText className="h-3 w-3" />} onClick={() => openSigned(provider.ndpc_document_url, "NDPC document", provider.id, actorId)} />
             <DocBtn ok={!!provider.photo_url} label="Profile photo" icon={<Eye className="h-3 w-3" />} onClick={() => openSigned(provider.photo_url, "profile photo", provider.id, actorId)} />
