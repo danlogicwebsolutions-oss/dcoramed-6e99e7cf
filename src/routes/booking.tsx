@@ -95,6 +95,7 @@ function Booking() {
   }, [selectedProvider, date]);
 
   const slots = buildSlots(date, availability, taken);
+  const slotMinutes = slots.find((s) => s.iso === slot)?.minutes ?? 30;
 
   const commission = Math.round(fee * (commissionPct / 100));
   const payout = fee - commission;
@@ -232,7 +233,7 @@ function Booking() {
 
         <ConsentModal open={consentOpen} onOpenChange={setConsentOpen} fee={fee} commission={commission} payout={payout}
                       patient={patient} providerId={selectedProvider}
-                      scheduledAt={slot} reason={reason} userId={user?.id ?? null} />
+                      scheduledAt={slot} durationMinutes={slotMinutes} reason={reason} userId={user?.id ?? null} />
       </main>
       <SiteFooter />
     </div>
@@ -243,7 +244,7 @@ function buildSlots(dateStr: string, availability: any[], taken: Set<string>) {
   const d = new Date(dateStr + "T00:00:00");
   const dow = d.getDay();
   const blocks = availability.filter((a) => a.day_of_week === dow);
-  const out: { iso: string; label: string; taken: boolean }[] = [];
+  const out: { iso: string; label: string; taken: boolean; minutes: number }[] = [];
   for (const b of blocks) {
     const [sh, sm] = b.start_time.split(":").map(Number);
     const [eh, em] = b.end_time.split(":").map(Number);
@@ -251,7 +252,12 @@ function buildSlots(dateStr: string, availability: any[], taken: Set<string>) {
     const end = new Date(d); end.setHours(eh, em, 0, 0);
     for (let t = new Date(start); t < end; t = new Date(t.getTime() + b.slot_minutes * 60000)) {
       const iso = t.toISOString();
-      out.push({ iso, label: t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), taken: taken.has(iso) || t < new Date() });
+      out.push({
+        iso,
+        label: t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        taken: taken.has(iso) || t < new Date(),
+        minutes: b.slot_minutes,
+      });
     }
   }
   return out;
@@ -266,12 +272,13 @@ function SplitRow({ label, amount, tone }: { label: string; amount: number; tone
   );
 }
 
-function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, providerId, scheduledAt, reason, userId }: {
+function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, providerId, scheduledAt, durationMinutes, reason, userId }: {
   open: boolean; onOpenChange: (o: boolean) => void;
   fee: number; commission: number; payout: number;
   patient: { full_name: string; email: string; phone: string };
   providerId: string;
   scheduledAt: string;
+  durationMinutes: number;
   reason: string;
   userId: string | null;
 }) {
@@ -315,6 +322,7 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
       payment_status: "pending",
       consent_agreed: true,
       scheduled_at: scheduledAt || null,
+      duration_minutes: durationMinutes,
       reason: reason || null,
       status: "pending_payment",
     }).select("id").single();

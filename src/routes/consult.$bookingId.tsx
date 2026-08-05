@@ -46,6 +46,8 @@ function Consult() {
   const [audioOnly, setAudioOnly] = useState(false);
   const [muted, setMuted] = useState(false);
   const [labTests, setLabTests] = useState("");
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const [sessionEnded, setSessionEnded] = useState(false);
 
   useEffect(() => {
     const ref = search.reference || search.trxref;
@@ -110,6 +112,25 @@ function Consult() {
     return () => clearInterval(t);
   }, []);
 
+  // Hard session window: the room closes at scheduled_at + the slot length the
+  // provider published (e.g. 15 minutes), matching what the patient paid for.
+  useEffect(() => {
+    if (!booking?.scheduled_at) return;
+    const endsAt = new Date(booking.scheduled_at).getTime() + (booking.duration_minutes ?? 30) * 60_000;
+    const tick = () => {
+      const ms = endsAt - Date.now();
+      setRemaining(Math.max(0, Math.floor(ms / 1000)));
+      if (ms <= 0) setSessionEnded(true);
+    };
+    tick();
+    const t = setInterval(tick, 1000);
+    return () => clearInterval(t);
+  }, [booking?.scheduled_at, booking?.duration_minutes]);
+
+  useEffect(() => {
+    if (sessionEnded) toast.info("This consultation window has ended.");
+  }, [sessionEnded]);
+
   useEffect(() => {
     if (bandwidth < 150 && !audioOnly) {
       setAudioOnly(true);
@@ -156,17 +177,33 @@ function Consult() {
           </div>
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="border-accent/40 text-accent gap-1"><Lock className="h-3 w-3" /> P2P TLS</Badge>
+            {remaining !== null && (
+              <Badge variant={sessionEnded ? "destructive" : remaining < 120 ? "destructive" : "outline"} className="gap-1">
+                {sessionEnded
+                  ? "Session ended"
+                  : `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")} left`}
+              </Badge>
+            )}
             <Badge variant="outline" className="gap-1"><Signal className="h-3 w-3" /> {latency}ms · {bandwidth}kbps</Badge>
           </div>
         </div>
 
         {/* Video — real WebRTC via Supabase Realtime signalling */}
         <div className="bg-card rounded-2xl border border-border shadow-soft p-6">
-          <WebRTCConsult
-            bookingId={bookingId}
-            role={user?.id === provider?.user_id ? "provider" : "patient"}
-            peerName={user?.id === provider?.user_id ? (patient?.full_name ?? "Patient") : (provider?.full_name ?? "Provider")}
-          />
+          {sessionEnded ? (
+            <div className="text-center py-10 space-y-2">
+              <div className="font-semibold text-primary">Consultation window closed</div>
+              <p className="text-sm text-muted-foreground">
+                The {booking?.duration_minutes ?? 30}-minute session you booked has ended. Notes and prescriptions remain available below.
+              </p>
+            </div>
+          ) : (
+            <WebRTCConsult
+              bookingId={bookingId}
+              role={user?.id === provider?.user_id ? "provider" : "patient"}
+              peerName={user?.id === provider?.user_id ? (patient?.full_name ?? "Patient") : (provider?.full_name ?? "Provider")}
+            />
+          )}
         </div>
 
         <ConsultChat bookingId={bookingId} />
