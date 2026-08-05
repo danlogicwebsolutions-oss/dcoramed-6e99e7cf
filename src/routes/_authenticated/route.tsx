@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
@@ -38,6 +38,13 @@ function AuthenticatedLayout() {
   const { session, loading, profile, user, primaryRole } = useAuth();
   const nav = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Backend `sub` verification gate for the admin console. Protected admin
+  // screens do not render until the server confirms the token's sub claim.
+  const [adminVerify, setAdminVerify] = useState<"idle" | "pending" | "ok" | "failed">("idle");
+  const isAdmin = primaryRole === "platform_admin";
+  // /auth-health stays reachable so the operator can read the failure reason
+  // and follow the recovery steps.
+  const gatedAdminRoute = isAdmin && pathname !== "/auth-health";
 
   useEffect(() => {
     if (!loading && !session) nav({ to: "/auth", replace: true });
@@ -59,20 +66,24 @@ function AuthenticatedLayout() {
   useEffect(() => {
     if (loading || !session || primaryRole !== "platform_admin") return;
     let cancelled = false;
+    setAdminVerify("pending");
     void (async () => {
       const sessionCheck = await ensureValidSession();
       if (cancelled) return;
       if (sessionCheck.status !== "authenticated") {
+        setAdminVerify("failed");
         await hardSignOut("/admin-login", "session-expired");
         return;
       }
       const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (cancelled || !data) return;
       if (error) {
+        setAdminVerify("failed");
         await hardSignOut("/admin-login", "session-expired");
         return;
       }
       if (data.nextLevel === "aal2" && data.currentLevel !== "aal2") {
+        setAdminVerify("failed");
         toast.error("Two-factor verification required to open the admin console.");
         nav({ to: "/admin-login", replace: true });
         return;
@@ -86,10 +97,16 @@ function AuthenticatedLayout() {
         });
         if (cancelled) return;
         if (!verdict.ok) {
+          setAdminVerify("failed");
+          await hardSignOut("/admin-login", "invalid-claims");
+          return;
+        }
+        setAdminVerify("ok");
+      } catch {
+        if (!cancelled) {
+          setAdminVerify("failed");
           await hardSignOut("/admin-login", "invalid-claims");
         }
-      } catch {
-        if (!cancelled) await hardSignOut("/admin-login", "invalid-claims");
       }
     })();
     return () => { cancelled = true; };
@@ -141,7 +158,20 @@ function AuthenticatedLayout() {
               </div>
             </div>
           </header>
-          <main className="flex-1 min-w-0 premium-backdrop"><Outlet /></main>
+          <main className="flex-1 min-w-0 premium-backdrop">
+            {gatedAdminRoute && adminVerify !== "ok" ? (
+              <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
+                <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden="true" />
+                <p className="text-sm text-muted-foreground">
+                  {adminVerify === "failed"
+                    ? "Session verification failed — returning you to the admin sign-in…"
+                    : "Verifying your admin session with the server…"}
+                </p>
+              </div>
+            ) : (
+              <Outlet />
+            )}
+          </main>
         </div>
       </div>
     </SidebarProvider>
