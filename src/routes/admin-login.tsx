@@ -11,6 +11,7 @@ import logo from "@/assets/dcoramed-logo.png";
 import { friendlyAuthError } from "@/lib/auth-errors";
 import { ensureValidSession, hardSignOut } from "@/lib/session-guard";
 import { trackAuth } from "@/lib/auth-telemetry";
+import { resetMyAuthenticator } from "@/lib/admin-mfa.functions";
 
 export const Route = createFileRoute("/admin-login")({
   head: () => ({
@@ -145,6 +146,26 @@ function AdminLogin() {
     mfaFlowRunning.current = true;
     trackAuth({ event: "mfa_cancel", outcome: step });
     await hardSignOut("/admin-login");
+  }
+
+  /** Wipes the enrolled factor so a brand-new QR code is issued to scan. */
+  async function resetAuthenticator() {
+    setBusy(true);
+    try {
+      await resetMyAuthenticator();
+      setFactorId(null);
+      setEnrollQr(null);
+      setEnrollSecret(null);
+      setCode("");
+      setStep("password");
+      mfaFlowRunning.current = false;
+      toast.success("Authenticator reset — a new QR code is being issued.");
+      if (await requireSecondFactor()) nav({ to: "/admin", replace: true });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not reset the authenticator.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   // Already signed in as an admin? Go straight to the console.
@@ -289,6 +310,9 @@ function AdminLogin() {
               </Button>
               <button type="button" onClick={cancelMfa} className="text-xs text-slate-400 hover:text-slate-200 underline w-full text-center">
                 Cancel and sign out
+              </button>
+              <button type="button" onClick={resetAuthenticator} disabled={busy} className="text-xs text-teal-300 hover:text-teal-200 underline w-full text-center">
+                Lost your authenticator? Scan a new QR code
               </button>
             </form>
           ) : (
