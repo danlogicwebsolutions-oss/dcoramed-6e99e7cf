@@ -137,11 +137,8 @@ function AdminLogin() {
   }
 
   async function cancelMfa() {
-    setStep("password");
-    setCode("");
-    setEnrollQr(null);
-    setEnrollSecret(null);
-    await supabase.auth.signOut();
+    mfaFlowRunning.current = true;
+    await hardSignOut("/admin-login");
   }
 
   // Already signed in as an admin? Go straight to the console.
@@ -151,7 +148,8 @@ function AdminLogin() {
     // Only the designated owner account may hold a session on this console.
     // Any other signed-in account is signed out here before it can proceed.
     if (current !== ADMIN_EMAIL) {
-      supabase.auth.signOut().then(() => {
+      mfaFlowRunning.current = true;
+      void hardSignOut("/admin-login").then(() => {
         toast.error("Signed out — only the D-Coramed owner account can use the admin console.");
       });
       return;
