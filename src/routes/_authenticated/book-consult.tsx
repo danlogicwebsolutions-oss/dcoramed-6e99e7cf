@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PageShell } from "@/components/page-shell";
 import { HEALTH_SPECIALTIES } from "@/lib/specialties";
 import { ProfileAvatar } from "@/components/profile-avatar";
@@ -91,6 +91,9 @@ function BookConsult() {
   const [search, setSearch] = useState("");
   const [specialtyFilter, setSpecialtyFilter] = useState("all");
   const [dirAvailability, setDirAvailability] = useState<AvailabilityRow[] | null>(null);
+  // Slot pre-selected from the directory's "Book this time" shortcut; the
+  // provider/date effect below reloads slots and must not clear it.
+  const pendingSlot = useRef<string | null>(null);
   const [dirTaken, setDirTaken] = useState<Record<string, Set<string>>>({});
   const [dirBlackouts, setDirBlackouts] = useState<Record<string, { starts_at: string; ends_at: string }[]>>({});
 
@@ -193,7 +196,8 @@ function BookConsult() {
       setAvailability(av ?? []);
       setTaken(new Set((bk ?? []).map((b: any) => b.scheduled_at)));
       setBlackouts((bo as any[]) ?? []);
-      setSlot("");
+      setSlot(pendingSlot.current ?? "");
+      pendingSlot.current = null;
     })();
   }, [providerId, date]);
 
@@ -347,7 +351,12 @@ function BookConsult() {
                           </span>
                           <Button type="button" size="sm" variant="secondary" className="h-7 text-[11px] ml-auto"
                                   aria-label={`Book ${p.full_name} at ${next.label}`}
-                                  onClick={() => { setProviderId(p.id); setDate(next.date); setSlot(next.iso); }}>
+                                  onClick={() => {
+                                    pendingSlot.current = next.iso;
+                                    setProviderId(p.id);
+                                    setDate(next.date);
+                                    setSlot(next.iso);
+                                  }}>
                             Book this time
                           </Button>
                         </>
