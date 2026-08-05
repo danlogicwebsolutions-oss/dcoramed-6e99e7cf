@@ -120,7 +120,7 @@ function BookConsult() {
     (async () => {
       const [{ data: settings }, { data: provs }] = await Promise.all([
         supabase.from("system_settings").select("platform_commission_percent").limit(1).maybeSingle(),
-        supabase.from("provider_directory").select("id,full_name,provider_type,verification_status,consultation_fee_kobo"),
+        supabase.from("provider_directory").select("id,full_name,provider_type,verification_status,consultation_fee_kobo,photo_url,specialty"),
       ]);
       if (settings) setCommissionPct(settings.platform_commission_percent);
       setProviders(provs ?? []);
