@@ -332,7 +332,7 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
     // recorded in notification_log; never block checkout on delivery.
     notify({ data: { bookingId: booking.id, kind: "booking_confirmed" } }).catch(() => {});
     try {
-      const { authorizationUrl } = await initPaystack({
+      const { authorizationUrl, reference } = await initPaystack({
         data: {
           bookingId: booking.id,
           email: patient.email,
@@ -340,13 +340,9 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
         },
       });
       // Log a payment attempt (best-effort; RLS scoped to patient)
-      const ref = (() => {
-        try { return new URL(authorizationUrl).searchParams.get("reference") ?? authorizationUrl.split("/").pop() ?? ""; }
-        catch { return authorizationUrl.split("/").pop() ?? ""; }
-      })();
       await supabase.from("payment_attempts").insert({
         booking_id: booking.id, patient_user_id: userId,
-        reference: ref || `attempt-${Date.now()}`,
+        reference,
         amount_kobo: fee * 100, status: "initialized",
       });
       window.location.href = authorizationUrl;

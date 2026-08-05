@@ -15,10 +15,12 @@ export function WebRTCConsult({
   bookingId,
   role,
   peerName,
+  sessionOpen = true,
 }: {
   bookingId: string;
   role: "patient" | "provider";
   peerName: string;
+  sessionOpen?: boolean;
 }) {
   const localRef = useRef<HTMLVideoElement>(null);
   const remoteRef = useRef<HTMLVideoElement>(null);
@@ -63,6 +65,10 @@ export function WebRTCConsult({
   }
 
   async function start() {
+    if (!sessionOpen) {
+      toast.error("This consultation window has ended.");
+      return;
+    }
     setStatus("connecting");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
@@ -153,7 +159,7 @@ export function WebRTCConsult({
           {remoteJoined && <Badge className="bg-emerald-500/10 text-emerald-600 border border-emerald-500/30">Peer online</Badge>}
         </div>
         {status === "idle" || status === "ended" ? (
-          <Button onClick={start}>Start video call</Button>
+          <Button onClick={start} disabled={!sessionOpen}>Start video call</Button>
         ) : (
           <Button variant="destructive" onClick={teardown}><Phone className="h-4 w-4" /> End</Button>
         )}

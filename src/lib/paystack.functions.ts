@@ -275,5 +275,6 @@ export const createPaystackSubaccount = createServerFn({ method: "POST" })
       accountName: json.data.business_name ?? data.business_name,
       bankName: json.data.settlement_bank ?? null,
       percentageCharge,
+      providerSharePercent: 100 - percentageCharge,
     };
   });

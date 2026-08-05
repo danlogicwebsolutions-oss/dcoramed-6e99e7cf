@@ -69,7 +69,7 @@ function Consult() {
     if (!booking || !patient?.email || !user) return;
     setRetrying(true);
     try {
-      const { authorizationUrl } = await initPay({
+      const { authorizationUrl, reference } = await initPay({
         data: {
           bookingId,
           email: patient.email,
@@ -78,7 +78,7 @@ function Consult() {
       });
       await supabase.from("payment_attempts").insert({
         booking_id: bookingId, patient_user_id: user.id,
-        reference: `retry-${Date.now()}`,
+        reference,
         amount_kobo: booking.session_fee_kobo ?? 0,
         status: "initialized",
       });
@@ -278,6 +278,7 @@ function Consult() {
           ) : (
             <WebRTCConsult
               bookingId={bookingId}
+              sessionOpen={!sessionEnded}
               role={user?.id === provider?.user_id ? "provider" : "patient"}
               peerName={user?.id === provider?.user_id ? (patient?.full_name ?? "Patient") : (provider?.full_name ?? "Provider")}
             />
