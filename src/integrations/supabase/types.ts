@@ -2069,6 +2069,7 @@ export type Database = {
     Views: {
       provider_directory: {
         Row: {
+          availability_set: boolean | null
           consultation_fee_kobo: number | null
           full_name: string | null
           id: string | null
@@ -2079,6 +2080,7 @@ export type Database = {
           verification_status: string | null
         }
         Insert: {
+          availability_set?: never
           consultation_fee_kobo?: number | null
           full_name?: string | null
           id?: string | null
@@ -2089,6 +2091,7 @@ export type Database = {
           verification_status?: string | null
         }
         Update: {
+          availability_set?: never
           consultation_fee_kobo?: number | null
           full_name?: string | null
           id?: string | null
