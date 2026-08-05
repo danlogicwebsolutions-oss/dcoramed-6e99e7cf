@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { FileUpload } from "@/components/file-upload";
 import { getMyCredentials, submitMyCredentials } from "@/lib/credentials.functions";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { BadgeCheck, Loader2, ShieldCheck, Lock, Clock, XCircle } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/credentials")({
