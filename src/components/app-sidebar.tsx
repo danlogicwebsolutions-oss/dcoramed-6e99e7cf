@@ -69,6 +69,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
       { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
+      { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
     ]},
   ],
   lab: [
@@ -94,6 +95,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Audit Trail", to: "/audit-logs", icon: ScrollText },
       { title: "Function Status", to: "/system-status", icon: Activity },
       { title: "Institutions", to: "/admin", icon: Building2 },
+      { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
       { title: "Compliance", to: "/privacy-and-terms-and-compliance", icon: FileText },
     ]},
   ],
