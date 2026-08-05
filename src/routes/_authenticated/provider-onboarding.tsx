@@ -192,6 +192,8 @@ function OnboardingStatus({ provider, onUpdated }: { provider: any; onUpdated: (
         </div>
       )}
 
+      <VerificationStatusSection provider={provider} />
+
       <FormCard>
         {!isFacility && (
           <div>
