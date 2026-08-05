@@ -19,6 +19,10 @@ export const AUTH_EVENTS = [
 const recordSchema = z.object({
   event: z.enum(AUTH_EVENTS),
   outcome: z.string().max(60).optional(),
+  /**
+   * Accepted for backwards compatibility with existing call sites but never
+   * trusted: the stored user_id is always derived from a verified bearer token.
+   */
   userId: z.string().uuid().optional(),
   hasSub: z.boolean().optional(),
   subjectMatches: z.boolean().optional(),
@@ -46,6 +50,9 @@ export type AuthTelemetryRow = {
  * invalidation, missing `sub`, MFA cancel) happen exactly when the bearer
  * token is unusable, so requiring auth would drop the rows we most need.
  * The payload is strictly validated and carries no secrets — never a token.
+ * The client-supplied `userId` is ignored; a row is only attributed to a user
+ * when the request carries a bearer token that verifies server-side, so nobody
+ * can forge audit entries against another account.
  */
 export const recordAuthEvent = createServerFn({ method: "POST" })
   .inputValidator((d) => recordSchema.parse(d))
@@ -53,13 +60,31 @@ export const recordAuthEvent = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { getRequest } = await import("@tanstack/react-start/server");
     let userAgent: string | null = null;
+    let authHeader: string | null = null;
     try {
-      userAgent = getRequest()?.headers.get("user-agent")?.slice(0, 300) ?? null;
+      const req = getRequest();
+      userAgent = req?.headers.get("user-agent")?.slice(0, 300) ?? null;
+      authHeader = req?.headers.get("authorization") ?? null;
     } catch {
       /* outside a request context */
     }
+
+    // Only a server-verified subject may be attached to a telemetry row.
+    let verifiedUserId: string | null = null;
+    const token = authHeader?.toLowerCase().startsWith("bearer ")
+      ? authHeader.slice(7).trim()
+      : null;
+    if (token) {
+      try {
+        const { data: userData } = await supabaseAdmin.auth.getUser(token);
+        verifiedUserId = userData?.user?.id ?? null;
+      } catch {
+        verifiedUserId = null;
+      }
+    }
+
     await supabaseAdmin.from("auth_telemetry").insert({
-      user_id: data.userId ?? null,
+      user_id: verifiedUserId,
       event: data.event,
       outcome: data.outcome ?? null,
       has_sub: data.hasSub ?? null,
