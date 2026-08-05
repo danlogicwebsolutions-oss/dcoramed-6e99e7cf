@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { Stethoscope, Building2, Shield, CheckCircle2, Loader2, Clock, XCircle, RefreshCw, UploadCloud, Landmark, FileCheck2 } from "lucide-react";
 import { FileUpload } from "@/components/file-upload";
 import { createPaystackSubaccount } from "@/lib/paystack.functions";
+import { submitProviderApplication } from "@/lib/provider-application.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/use-auth";
 
