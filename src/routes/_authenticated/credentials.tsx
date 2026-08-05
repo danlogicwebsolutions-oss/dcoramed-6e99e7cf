@@ -211,15 +211,46 @@ function Credentials() {
   );
 }
 
-function StatusBanner({ status }: { status?: string | null }) {
-  return <StatusBannerInner status={status} />;
-}
-
 function LicenceExpiry() {
-  return <LicenceExpiryCard />;
+  const [date, setDate] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) return;
+      const { data } = await supabase.from("providers").select("license_expiry_date").eq("user_id", auth.user.id).maybeSingle();
+      if (!cancelled && data?.license_expiry_date) setDate(data.license_expiry_date);
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  async function save() {
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user || !date) return;
+    setSaving(true);
+    const { error } = await supabase.from("providers").update({ license_expiry_date: date }).eq("user_id", auth.user.id);
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success("Licence expiry saved — we'll remind you 60 days before it lapses.");
+  }
+
+  return (
+    <section className="glass-panel rounded-2xl p-6 space-y-3">
+      <h2 className="font-semibold text-primary">Licence validity</h2>
+      <p className="text-xs text-muted-foreground -mt-2">
+        Record when your practising licence expires. Your dashboard warns you 60 days before the date, and again once it lapses.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-48" />
+        <Button type="button" variant="outline" onClick={save} disabled={saving || !date}>Save expiry date</Button>
+      </div>
+    </section>
+  );
 }
 
-function StatusBannerInner({ status }: { status?: string | null }) {
+function StatusBanner({ status }: { status?: string | null }) {
   const map: Record<string, { icon: any; tone: string; title: string; body: string }> = {
     active: { icon: BadgeCheck, tone: "border-accent/40 bg-accent/10 text-accent", title: "Verified", body: "Your credentials have been verified. You can accept bookings." },
     pending: { icon: Clock, tone: "border-amber-500/40 bg-amber-500/10 text-amber-600", title: "Under review", body: "Our verification team is reviewing your submission. You'll get an email as soon as a decision is made." },
