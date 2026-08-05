@@ -1545,14 +1545,18 @@ export type Database = {
           id: string
           instructions: string | null
           is_controlled: boolean
+          line_order: number
           medication: string
           patient_id: string | null
           patient_user_id: string | null
           pharmacy_note: string | null
           provider_id: string | null
           provider_user_id: string | null
+          rx_group_id: string | null
+          rx_version: number
           signed_at: string | null
           status: string
+          superseded_at: string | null
           updated_at: string
           valid_until: string
         }
@@ -1566,14 +1570,18 @@ export type Database = {
           id?: string
           instructions?: string | null
           is_controlled?: boolean
+          line_order?: number
           medication: string
           patient_id?: string | null
           patient_user_id?: string | null
           pharmacy_note?: string | null
           provider_id?: string | null
           provider_user_id?: string | null
+          rx_group_id?: string | null
+          rx_version?: number
           signed_at?: string | null
           status?: string
+          superseded_at?: string | null
           updated_at?: string
           valid_until?: string
         }
@@ -1587,14 +1595,18 @@ export type Database = {
           id?: string
           instructions?: string | null
           is_controlled?: boolean
+          line_order?: number
           medication?: string
           patient_id?: string | null
           patient_user_id?: string | null
           pharmacy_note?: string | null
           provider_id?: string | null
           provider_user_id?: string | null
+          rx_group_id?: string | null
+          rx_version?: number
           signed_at?: string | null
           status?: string
+          superseded_at?: string | null
           updated_at?: string
           valid_until?: string
         }
