@@ -140,7 +140,7 @@ export async function processPaystackEvent(
 
   const { data: prev } = await db
     .from("bookings")
-    .select("id, payment_status")
+    .select("id, payment_status, platform_commission_kobo, provider_share_kobo")
     .eq("paystack_reference", reference)
     .maybeSingle();
 
@@ -155,6 +155,10 @@ export async function processPaystackEvent(
     .update({
       status: newStatus,
       ...(success ? { channel: event.data.channel, paid_at: event.data.paid_at } : {}),
+      ...(success ? {
+        platform_amount_ngn: Number(prev?.platform_commission_kobo ?? 0) / 100,
+        provider_amount_ngn: Number(prev?.provider_share_kobo ?? 0) / 100,
+      } : {}),
       raw_event: event.data as any,
     })
     .eq("paystack_reference", reference);

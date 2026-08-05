@@ -114,7 +114,9 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
         // Explicit flat platform cut (kobo). This overrides the subaccount's
         // stored percentage so the split can never be inverted.
         transaction_charge: commissionKobo,
-        bearer: "subaccount",
+        // The platform absorbs Paystack's processing fee so the provider's
+        // settlement matches provider_share_kobo exactly.
+        bearer: "account",
       }),
     });
 
@@ -178,7 +180,10 @@ export const verifyPaystackTransaction = createServerFn({ method: "POST" })
     // Never trust a callback: the amount actually captured must match the
     // authoritative fee stored on the booking.
     const { data: amounts } = await supabaseAdmin
-      .from("bookings").select("session_fee_kobo").eq("id", bk.id).maybeSingle();
+      .from("bookings")
+      .select("session_fee_kobo, platform_commission_kobo, provider_share_kobo")
+      .eq("id", bk.id)
+      .maybeSingle();
     const expectedKobo = amounts?.session_fee_kobo ?? null;
     const amountOk = expectedKobo == null || json.data.amount >= expectedKobo;
     const paid = json.data.status === "success" && amountOk;
@@ -201,6 +206,8 @@ export const verifyPaystackTransaction = createServerFn({ method: "POST" })
         status: "successful",
         channel: json.data.channel,
         paid_at: json.data.paid_at,
+        platform_amount_ngn: (amounts?.platform_commission_kobo ?? 0) / 100,
+        provider_amount_ngn: (amounts?.provider_share_kobo ?? 0) / 100,
         raw_event: json.data as any,
       }).eq("paystack_reference", data.reference);
       await supabaseAdmin.from("payment_attempts").update({

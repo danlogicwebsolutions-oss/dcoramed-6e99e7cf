@@ -7,7 +7,13 @@ import { processPaystackEvent, webhookEventId, type PaystackEvent } from "./pays
  * Enforces the real UNIQUE (provider, event_id) constraint on `webhook_events`
  * so retries are rejected the same way Postgres rejects them (error 23505).
  */
-function makeFakeDb(bookings: Array<{ id: string; paystack_reference: string; payment_status: string }> = []) {
+function makeFakeDb(bookings: Array<{
+  id: string;
+  paystack_reference: string;
+  payment_status: string;
+  platform_commission_kobo?: number;
+  provider_share_kobo?: number;
+}> = []) {
   const tables: Record<string, any[]> = {
     webhook_events: [],
     payment_audit_log: [],
@@ -104,7 +110,7 @@ describe("webhookEventId", () => {
 
 describe("paystack webhook idempotency on (reference, event_id)", () => {
   it("processes a first delivery and records exactly one audit row", async () => {
-    const db = makeFakeDb([{ id: "b1", paystack_reference: "DCM-REF-0001", payment_status: "pending" }]);
+    const db = makeFakeDb([{ id: "b1", paystack_reference: "DCM-REF-0001", payment_status: "pending", platform_commission_kobo: 300000, provider_share_kobo: 1200000 }]);
 
     const out = await processPaystackEvent(db, successEvent);
 
@@ -119,6 +125,10 @@ describe("paystack webhook idempotency on (reference, event_id)", () => {
       amount_kobo: 1500000,
     });
     expect(db.tables.bookings[0].payment_status).toBe("successful");
+    expect(db.updates.find((u) => u.table === "payments")?.patch).toMatchObject({
+      platform_amount_ngn: 3000,
+      provider_amount_ngn: 12000,
+    });
   });
 
   it("acks a retry of the same event without writing a second audit row", async () => {
