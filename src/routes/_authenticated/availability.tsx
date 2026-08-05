@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ProviderStatusTimeline } from "@/components/provider-status-timeline";
+import { ProviderShareLink } from "@/components/provider-share-link";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ type Blackout = { id: string; provider_id: string; starts_at: string; ends_at: s
 function AvailabilityPage() {
   const { user } = useAuth();
   const [providerId, setProviderId] = useState<string | null>(null);
+  const [providerName, setProviderName] = useState<string | null>(null);
   const [verificationStatus, setVerificationStatus] = useState<string | null>(null);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,9 +52,10 @@ function AvailabilityPage() {
 
   async function load() {
     if (!user) return;
-    const { data: prov } = await supabase.from("providers").select("id, verification_status, consultation_fee_kobo").eq("user_id", user.id).maybeSingle();
+    const { data: prov } = await supabase.from("providers").select("id, full_name, verification_status, consultation_fee_kobo").eq("user_id", user.id).maybeSingle();
     if (!prov) { setLoading(false); return; }
     setProviderId(prov.id);
+    setProviderName((prov as any).full_name ?? null);
     setVerificationStatus((prov as any).verification_status ?? "pending");
     setSavedFeeKobo((prov as any).consultation_fee_kobo ?? null);
     setFeeNgn(String(Math.round(((prov as any).consultation_fee_kobo ?? 1500000) / 100)));
@@ -187,6 +190,8 @@ function AvailabilityPage() {
         <CalendarDays className="h-5 w-5 text-primary" />
         <h1 className="text-2xl font-semibold text-primary">My weekly availability</h1>
       </div>
+
+      {priceSet && <ProviderShareLink providerId={providerId} fullName={providerName} />}
 
       {!priceSet && (
         <div role="alert" className="flex items-start gap-3 rounded-xl border border-amber-400/50 bg-amber-50/70 dark:bg-amber-500/5 p-4 text-sm text-amber-900 dark:text-amber-200">

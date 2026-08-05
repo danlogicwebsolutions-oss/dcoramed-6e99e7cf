@@ -25,6 +25,7 @@ import { Route as AdminLoginRouteImport } from './routes/admin-login'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PProviderIdRouteImport } from './routes/p.$providerId'
 import { Route as GuidesOnlineConsultationPrepRouteImport } from './routes/guides.online-consultation-prep'
 import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe'
 import { Route as ConsultBookingIdRouteImport } from './routes/consult.$bookingId'
@@ -151,6 +152,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PProviderIdRoute = PProviderIdRouteImport.update({
+  id: '/p/$providerId',
+  path: '/p/$providerId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GuidesOnlineConsultationPrepRoute =
@@ -463,6 +469,7 @@ export interface FileRoutesByFullPath {
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
+  '/p/$providerId': typeof PProviderIdRoute
   '/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
   '/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
@@ -527,6 +534,7 @@ export interface FileRoutesByTo {
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
+  '/p/$providerId': typeof PProviderIdRoute
   '/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
   '/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
@@ -593,6 +601,7 @@ export interface FileRoutesById {
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
+  '/p/$providerId': typeof PProviderIdRoute
   '/_authenticated/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
   '/_authenticated/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/_authenticated/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
@@ -659,6 +668,7 @@ export interface FileRouteTypes {
     | '/consult/$bookingId'
     | '/email/unsubscribe'
     | '/guides/online-consultation-prep'
+    | '/p/$providerId'
     | '/pharmacy/completed'
     | '/pharmacy/new'
     | '/pharmacy/pending'
@@ -723,6 +733,7 @@ export interface FileRouteTypes {
     | '/consult/$bookingId'
     | '/email/unsubscribe'
     | '/guides/online-consultation-prep'
+    | '/p/$providerId'
     | '/pharmacy/completed'
     | '/pharmacy/new'
     | '/pharmacy/pending'
@@ -788,6 +799,7 @@ export interface FileRouteTypes {
     | '/consult/$bookingId'
     | '/email/unsubscribe'
     | '/guides/online-consultation-prep'
+    | '/p/$providerId'
     | '/_authenticated/pharmacy/completed'
     | '/_authenticated/pharmacy/new'
     | '/_authenticated/pharmacy/pending'
@@ -824,6 +836,7 @@ export interface RootRouteChildren {
   ConsultBookingIdRoute: typeof ConsultBookingIdRoute
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
   GuidesOnlineConsultationPrepRoute: typeof GuidesOnlineConsultationPrepRoute
+  PProviderIdRoute: typeof PProviderIdRoute
   ApiPublicCspReportRoute: typeof ApiPublicCspReportRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
@@ -949,6 +962,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/p/$providerId': {
+      id: '/p/$providerId'
+      path: '/p/$providerId'
+      fullPath: '/p/$providerId'
+      preLoaderRoute: typeof PProviderIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/guides/online-consultation-prep': {
@@ -1389,6 +1409,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConsultBookingIdRoute: ConsultBookingIdRoute,
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
   GuidesOnlineConsultationPrepRoute: GuidesOnlineConsultationPrepRoute,
+  PProviderIdRoute: PProviderIdRoute,
   ApiPublicCspReportRoute: ApiPublicCspReportRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,

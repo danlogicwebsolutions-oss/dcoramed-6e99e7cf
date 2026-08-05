@@ -18,6 +18,9 @@ import { getOrCreatePatient } from "@/lib/patient-record.functions";
 import { useServerFn } from "@tanstack/react-start";
 
 export const Route = createFileRoute("/booking")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    provider: typeof search.provider === "string" ? search.provider : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Book a Consultation — D-Coramed" },
@@ -38,9 +41,10 @@ export const Route = createFileRoute("/booking")({
 const NGN = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 });
 
 function Booking() {
+  const { provider: providerFromLink } = Route.useSearch();
   const [commissionPct, setCommissionPct] = useState(20);
   const [providers, setProviders] = useState<any[]>([]);
-  const [selectedProvider, setSelectedProvider] = useState<string>("");
+  const [selectedProvider, setSelectedProvider] = useState<string>(providerFromLink ?? "");
   const [patient, setPatient] = useState({ full_name: "", email: "", phone: "" });
   const [consentOpen, setConsentOpen] = useState(false);
   const [reason, setReason] = useState("");

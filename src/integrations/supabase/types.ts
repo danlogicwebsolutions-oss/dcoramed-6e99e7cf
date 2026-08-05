@@ -2128,6 +2128,14 @@ export type Database = {
         }
         Returns: number
       }
+      patient_belongs_to_user: {
+        Args: { _patient_id: string; _user_id: string }
+        Returns: boolean
+      }
+      provider_cares_for_patient: {
+        Args: { _patient_id: string; _provider_user_id: string }
+        Returns: boolean
+      }
       provider_owns_consult_booking: {
         Args: {
           _booking_id: string
