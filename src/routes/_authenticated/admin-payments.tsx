@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageShell } from "@/components/page-shell";
 import { PaymentAuditLog } from "@/components/payment-audit-log";
+import { WebhookReplay } from "@/components/webhook-replay";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -100,6 +101,9 @@ function AdminPayments() {
       title="Payment & booking integrity"
       description="Every booking payment state change and lifecycle action across the platform, with filters to surface suspicious activity quickly."
     >
+      <div className="mb-6">
+        <WebhookReplay />
+      </div>
       <div className="glass-panel rounded-3xl p-6 space-y-4">
         <h2 className="font-semibold text-primary">Booking lifecycle events</h2>
         <div className="grid md:grid-cols-4 gap-3">
