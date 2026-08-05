@@ -83,8 +83,6 @@ export async function runCredentialExpirySweep() {
         _message: `${status.message} Provider verification status: ${p.verification_status}.`,
         _context: { provider_id: p.id, expiry: status.date, tier: status.tier, days_left: status.daysLeft },
         _fingerprint: `credential_expiry:${p.id}:${status.tier}`,
-        _actor_user_id: null,
-        _booking_id: null,
       });
 
       await supabaseAdmin
