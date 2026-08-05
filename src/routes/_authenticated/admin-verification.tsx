@@ -11,6 +11,8 @@ import {
   Landmark, History, Search,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { logCredentialEvent } from "@/lib/credential-audit";
+import { evaluateCredentials, providerKindLabel } from "@/lib/credential-requirements";
 
 export const Route = createFileRoute("/_authenticated/admin-verification")({
   head: () => ({
@@ -38,11 +40,21 @@ const CHECKS = [
 
 const FILTERS = ["pending", "verified", "rejected", "all"] as const;
 
+const SORTS = {
+  newest: "Newest first",
+  oldest: "Oldest first",
+  name: "Name (A–Z)",
+  completeness: "Least complete first",
+  status: "Status",
+} as const;
+type SortKey = keyof typeof SORTS;
+
 function AdminVerification() {
   const { user } = useAuth();
   const [rows, setRows] = useState<any[] | null>(null);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("pending");
   const [q, setQ] = useState("");
+  const [sort, setSort] = useState<SortKey>("newest");
 
   async function load() {
     const { data, error } = await supabase.from("providers").select("*").order("created_at", { ascending: false });
@@ -62,6 +74,15 @@ function AdminVerification() {
     const matchQ = !needle || [p.full_name, p.email, p.mdcn_folio, p.smoh_license_number, p.cac_rc_number, p.paystack_subaccount_code]
       .filter(Boolean).some((v: string) => v.toLowerCase().includes(needle));
     return matchStatus && matchQ;
+  }).sort((a, b) => {
+    switch (sort) {
+      case "oldest": return String(a.created_at).localeCompare(String(b.created_at));
+      case "name": return String(a.full_name ?? "").localeCompare(String(b.full_name ?? ""));
+      case "status": return String(a.verification_status ?? "").localeCompare(String(b.verification_status ?? ""));
+      case "completeness":
+        return evaluateCredentials(a.provider_type, a).completion - evaluateCredentials(b.provider_type, b).completion;
+      default: return String(b.created_at).localeCompare(String(a.created_at));
+    }
   });
 
   return (
@@ -84,7 +105,20 @@ function AdminVerification() {
           <Input aria-label="Search providers" value={q} onChange={(e) => setQ(e.target.value)}
                  placeholder="Search name, email, MDCN folio, CAC RC or subaccount code" className="pl-9 bg-white/70" />
         </div>
+        <div className="flex items-center gap-2">
+          <label htmlFor="sort" className="text-xs text-muted-foreground whitespace-nowrap">Sort by</label>
+          <select id="sort" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}
+                  className="h-9 rounded-xl border border-border bg-white/70 px-2 text-xs text-primary">
+            {Object.entries(SORTS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </select>
+        </div>
       </div>
+
+      {rows !== null && (
+        <div className="text-xs text-muted-foreground px-1">
+          Showing {filtered.length} of {rows.length} provider application{rows.length === 1 ? "" : "s"}.
+        </div>
+      )}
 
       {rows === null ? (
         <div className="glass-panel rounded-2xl p-10 text-center text-sm text-muted-foreground">
@@ -103,11 +137,17 @@ function AdminVerification() {
   );
 }
 
-async function openSigned(path: string | null, label: string) {
+async function openSigned(path: string | null, label: string, providerId?: string, actorId?: string | null) {
   if (!path) return toast.error(`${label} was not uploaded.`);
   const [bucket, ...rest] = path.split("/");
   const { data, error } = await supabase.storage.from(bucket).createSignedUrl(rest.join("/"), 120);
   if (error || !data) return toast.error(`Could not open ${label}: ${error?.message}`);
+  if (providerId) {
+    void logCredentialEvent({
+      providerId, actorUserId: actorId ?? null, action: "document_viewed",
+      note: `Admin opened ${label}`,
+    });
+  }
   window.open(data.signedUrl, "_blank", "noopener");
 }
 
@@ -121,6 +161,7 @@ function ProviderReviewCard({ provider, actorId, onDone }: { provider: any; acto
   const status = (provider.verification_status ?? "pending").toLowerCase();
   const allChecked = CHECKS.every((c) => checks[c.key]);
   const hasSubaccount = !!provider.paystack_subaccount_code;
+  const submission = evaluateCredentials(provider.provider_type, provider);
 
   async function loadAudit() {
     const { data } = await supabase
@@ -169,9 +210,18 @@ function ProviderReviewCard({ provider, actorId, onDone }: { provider: any; acto
               {status}
             </span>
             <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
-              {provider.provider_type === "independent_doctor" ? "Independent doctor" : "Hospital / facility"}
+              {providerKindLabel(provider.provider_type)}
+            </span>
+            <span className={`text-[10px] uppercase tracking-widest rounded-full px-2 py-0.5 ${
+              submission.missingRequired.length === 0 ? "bg-accent/15 text-accent" : "bg-amber-500/15 text-amber-600"}`}>
+              {submission.completion}% submitted
             </span>
           </div>
+          {submission.missingRequired.length > 0 && (
+            <div className="mt-2 text-[11px] text-amber-600">
+              Missing: {submission.missingRequired.map((m) => m.label).join(" · ")}
+            </div>
+          )}
           <div className="text-xs text-muted-foreground mt-1">{provider.email}</div>
 
           <div className="text-xs mt-3 grid sm:grid-cols-2 gap-x-6 gap-y-0.5">
@@ -198,11 +248,11 @@ function ProviderReviewCard({ provider, actorId, onDone }: { provider: any; acto
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
-            <DocBtn ok={!!provider.license_document_url} label="Practicing license" icon={<FileText className="h-3 w-3" />} onClick={() => openSigned(provider.license_document_url, "license")} />
-            <DocBtn ok={!!provider.cac_document_url} label="CAC certificate" icon={<FileText className="h-3 w-3" />} onClick={() => openSigned(provider.cac_document_url, "CAC certificate")} />
-            <DocBtn ok={!!provider.ndpc_document_url} label="NDPC document" icon={<FileText className="h-3 w-3" />} onClick={() => openSigned(provider.ndpc_document_url, "NDPC document")} />
-            <DocBtn ok={!!provider.photo_url} label="Profile photo" icon={<Eye className="h-3 w-3" />} onClick={() => openSigned(provider.photo_url, "profile photo")} />
-            <DocBtn ok={!!provider.signature_url} label="Signature" icon={<Eye className="h-3 w-3" />} onClick={() => openSigned(provider.signature_url, "signature")} />
+            <DocBtn ok={!!provider.license_document_url} label="Practicing license" icon={<FileText className="h-3 w-3" />} onClick={() => openSigned(provider.license_document_url, "license", provider.id, actorId)} />
+            <DocBtn ok={!!provider.cac_document_url} label="CAC certificate" icon={<FileText className="h-3 w-3" />} onClick={() => openSigned(provider.cac_document_url, "CAC certificate", provider.id, actorId)} />
+            <DocBtn ok={!!provider.ndpc_document_url} label="NDPC document" icon={<FileText className="h-3 w-3" />} onClick={() => openSigned(provider.ndpc_document_url, "NDPC document", provider.id, actorId)} />
+            <DocBtn ok={!!provider.photo_url} label="Profile photo" icon={<Eye className="h-3 w-3" />} onClick={() => openSigned(provider.photo_url, "profile photo", provider.id, actorId)} />
+            <DocBtn ok={!!provider.signature_url} label="Signature" icon={<Eye className="h-3 w-3" />} onClick={() => openSigned(provider.signature_url, "signature", provider.id, actorId)} />
           </div>
         </div>
 

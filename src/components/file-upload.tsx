@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Upload, CheckCircle2, Loader2 } from "lucide-react";
+import { Upload, CheckCircle2, Loader2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
+import { DOCUMENT_TYPES, IMAGE_TYPES, MAX_UPLOAD_MB, validateUploadFile } from "@/lib/credential-requirements";
 
 type Props = {
   bucket: "avatars" | "credentials";
@@ -10,22 +11,36 @@ type Props = {
   label: string;
   accept?: string;
   value?: string;
+  /** Restrict to images only (signatures, identity photos). */
+  imagesOnly?: boolean;
+  hint?: string;
   onChange: (path: string) => void;
+  /** Called after a successful upload, e.g. to append an audit entry. */
+  onUploaded?: (path: string, fileName: string) => void | Promise<void>;
 };
 
-export function FileUpload({ bucket, folder = "misc", label, accept = "image/*,application/pdf", value, onChange }: Props) {
+export function FileUpload({
+  bucket, folder = "misc", label, accept = "image/*,application/pdf",
+  value, imagesOnly, hint, onChange, onUploaded,
+}: Props) {
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const ref = useRef<HTMLInputElement>(null);
 
   async function pick(file: File) {
-    if (file.size > 8 * 1024 * 1024) {
-      toast.error("File too large — max 8 MB.");
+    setProblem(null);
+    const allowed = imagesOnly ? IMAGE_TYPES : DOCUMENT_TYPES;
+    const invalid = validateUploadFile(file, allowed, MAX_UPLOAD_MB);
+    if (invalid) {
+      setProblem(invalid);
+      toast.error(invalid);
       return;
     }
     setBusy(true);
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) {
       setBusy(false);
+      setProblem("Your session expired. Sign out, sign back in, and upload again.");
       toast.error("Your session expired. Please sign in again before uploading.");
       return;
     }
@@ -38,18 +53,19 @@ export function FileUpload({ bucket, folder = "misc", label, accept = "image/*,a
     });
     setBusy(false);
     if (error) {
-      const msg = /schema|row-level|policy|permission/i.test(error.message)
-        ? "Upload was blocked. Please sign out, sign back in and try again."
-        : error.message;
-      return toast.error(`Upload failed: ${msg}`);
+      const msg = uploadHint(error.message);
+      setProblem(msg);
+      return toast.error(msg);
     }
     onChange(`${bucket}/${path}`);
+    await onUploaded?.(`${bucket}/${path}`, file.name);
     toast.success("File uploaded securely.");
   }
 
   return (
     <div className="space-y-1.5">
       <div className="text-sm font-medium text-primary">{label}</div>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       <div className="flex items-center gap-3">
         <input ref={ref} type="file" accept={accept} className="hidden"
                onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} />
@@ -62,10 +78,42 @@ export function FileUpload({ bucket, folder = "misc", label, accept = "image/*,a
             <CheckCircle2 className="h-4 w-4" /> Stored
           </span>
         )}
+        <span className="text-[10px] text-muted-foreground">
+          {imagesOnly ? "JPG · PNG · WEBP" : "PDF · JPG · PNG · WEBP"} · max {MAX_UPLOAD_MB} MB
+        </span>
       </div>
+      {problem && (
+        <p className="flex items-start gap-1.5 text-xs text-destructive" role="alert">
+          <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" /> {problem}
+        </p>
+      )}
       {value && <div className="text-[10px] text-muted-foreground break-all">{value}</div>}
     </div>
   );
+}
+
+/**
+ * Storage rejections are opaque ("invalid or incompatible schema"). Translate
+ * them into something a doctor can actually act on.
+ */
+function uploadHint(message: string): string {
+  const m = message.toLowerCase();
+  if (/schema|incompatible/.test(m)) {
+    return "Upload blocked by the secure document store. Sign out and back in, then retry — if it repeats, contact support@dcoramed.com quoting “credential upload”.";
+  }
+  if (/row-level|policy|permission|unauthor|denied/.test(m)) {
+    return "You don't have permission to upload here. Make sure you're signed in with your practitioner account, then try again.";
+  }
+  if (/exceeded|payload|too large/.test(m)) {
+    return `That file is too large. Compress it to under ${MAX_UPLOAD_MB} MB and retry.`;
+  }
+  if (/network|fetch|timeout/.test(m)) {
+    return "Network interrupted the upload. Check your connection and try again.";
+  }
+  if (/already exists|duplicate/.test(m)) {
+    return "A file with that name already exists. Rename the file and upload again.";
+  }
+  return `Upload failed: ${message}`;
 }
 
 /** Generate a short-lived signed URL for a stored file (path like `bucket/key`). */
