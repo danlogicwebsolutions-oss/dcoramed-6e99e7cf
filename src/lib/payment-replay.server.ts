@@ -37,7 +37,7 @@ export async function replayPaystackForBooking(opts: {
 
   const query = supabaseAdmin
     .from("bookings")
-    .select("id, status, payment_status, paystack_reference, session_fee_kobo");
+    .select("id, status, payment_status, paystack_reference, session_fee_kobo, platform_commission_kobo, provider_share_kobo");
   const { data: booking } = opts.bookingId
     ? await query.eq("id", opts.bookingId).maybeSingle()
     : await query.eq("paystack_reference", opts.reference ?? "").maybeSingle();
@@ -88,9 +88,21 @@ export async function replayPaystackForBooking(opts: {
       .update({
         status: newPaymentStatus,
         ...(success ? { channel: body.data.channel ?? null, paid_at: body.data.paid_at ?? null } : {}),
+        ...(success ? {
+          platform_amount_ngn: Number(booking.platform_commission_kobo ?? 0) / 100,
+          provider_amount_ngn: Number(booking.provider_share_kobo ?? 0) / 100,
+        } : {}),
         raw_event: body.data as never,
       })
       .eq("paystack_reference", reference);
+
+    await supabaseAdmin
+      .from("payment_attempts")
+      .update({
+        status: newPaymentStatus,
+        failure_reason: success ? null : `Paystack status: ${paystackStatus}`,
+      })
+      .eq("reference", reference);
 
     const { error: updErr } = await supabaseAdmin
       .from("bookings")

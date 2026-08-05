@@ -76,7 +76,7 @@ export const saveProviderPayoutDetails = createServerFn({ method: "POST" })
       subaccountCode: json.data.subaccount_code,
       accountName: json.data.business_name ?? data.business_name,
       bankName: json.data.settlement_bank ?? data.bank_name ?? null,
-      providerSharePercent: percentageCharge,
+      providerSharePercent: 100 - percentageCharge,
     };
   });
 /**

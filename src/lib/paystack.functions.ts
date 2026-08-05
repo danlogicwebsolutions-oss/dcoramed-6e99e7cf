@@ -114,7 +114,9 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
         // Explicit flat platform cut (kobo). This overrides the subaccount's
         // stored percentage so the split can never be inverted.
         transaction_charge: commissionKobo,
-        bearer: "subaccount",
+        // The platform absorbs Paystack's processing fee so the provider's
+        // settlement matches provider_share_kobo exactly.
+        bearer: "account",
       }),
     });
 
@@ -125,13 +127,18 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
     const json = (await res.json()) as { status: boolean; data: { authorization_url: string; reference: string } };
 
     // Persist a pending payment + booking reference
-    await context.supabase.from("payments").insert({
+    const { error: paymentInsertError } = await supabaseAdmin.from("payments").insert({
       booking_id: data.bookingId,
       patient_user_id: context.userId,
       paystack_reference: reference,
       amount_ngn: amountNgn,
+      platform_amount_ngn: commissionKobo / 100,
+      provider_amount_ngn: providerShareKobo / 100,
       status: "pending",
     });
+    if (paymentInsertError) {
+      throw new Error(`Payment record could not be created: ${paymentInsertError.message}`);
+    }
     // Payment fields are write-protected from end users at the database level;
     // only the trusted server path may stamp the reference and pending state.
     await supabaseAdmin
@@ -173,7 +180,10 @@ export const verifyPaystackTransaction = createServerFn({ method: "POST" })
     // Never trust a callback: the amount actually captured must match the
     // authoritative fee stored on the booking.
     const { data: amounts } = await supabaseAdmin
-      .from("bookings").select("session_fee_kobo").eq("id", bk.id).maybeSingle();
+      .from("bookings")
+      .select("session_fee_kobo, platform_commission_kobo, provider_share_kobo")
+      .eq("id", bk.id)
+      .maybeSingle();
     const expectedKobo = amounts?.session_fee_kobo ?? null;
     const amountOk = expectedKobo == null || json.data.amount >= expectedKobo;
     const paid = json.data.status === "success" && amountOk;
@@ -196,8 +206,14 @@ export const verifyPaystackTransaction = createServerFn({ method: "POST" })
         status: "successful",
         channel: json.data.channel,
         paid_at: json.data.paid_at,
+        platform_amount_ngn: (amounts?.platform_commission_kobo ?? 0) / 100,
+        provider_amount_ngn: (amounts?.provider_share_kobo ?? 0) / 100,
         raw_event: json.data as any,
       }).eq("paystack_reference", data.reference);
+      await supabaseAdmin.from("payment_attempts").update({
+        status: "successful",
+        failure_reason: null,
+      }).eq("reference", data.reference);
       await supabaseAdmin.from("bookings").update({ payment_status: "successful" }).eq("paystack_reference", data.reference);
     }
     return { paid, status: json.data.status };
@@ -266,5 +282,6 @@ export const createPaystackSubaccount = createServerFn({ method: "POST" })
       accountName: json.data.business_name ?? data.business_name,
       bankName: json.data.settlement_bank ?? null,
       percentageCharge,
+      providerSharePercent: 100 - percentageCharge,
     };
   });
