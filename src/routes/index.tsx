@@ -114,15 +114,15 @@ function Hero() {
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(255,255,255,0.14),transparent_60%)]" />
           <div className="absolute inset-0 opacity-[0.05] bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2248%22><path d=%22M0 24h48M24 0v48%22 stroke=%22white%22 stroke-width=%221%22/></svg>')]" />
 
-          <div className="relative grid lg:grid-cols-[1.05fr_0.95fr] gap-10 lg:gap-12 items-center px-6 sm:px-10 lg:px-14 pt-14 pb-10 lg:pt-20">
+          <div className="relative grid lg:grid-cols-[1fr_1fr] xl:grid-cols-[1.05fr_1fr] gap-10 lg:gap-12 xl:gap-16 items-center px-6 sm:px-10 lg:px-14 xl:px-20 pt-14 pb-10 lg:pt-20 xl:pt-24">
             <div>
               <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.22em] text-brand-navy-foreground/80">
                 Trusted Healthcare Management
               </p>
-              <h1 className="mt-4 text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.05]">
-                Welcome to <span className="text-brand-gold">D-Coramed</span>
+              <h1 className="mt-4 text-4xl sm:text-5xl lg:text-[3.5rem] xl:text-6xl font-extrabold tracking-tight leading-[1.05] text-balance">
+                Welcome to <span className="text-brand-gold whitespace-nowrap">D-Coramed</span>
               </h1>
-              <p className="mt-6 text-base sm:text-lg leading-relaxed text-brand-navy-foreground/85 max-w-xl">
+              <p className="mt-6 text-base sm:text-lg leading-relaxed text-brand-navy-foreground/85 max-w-[52ch]">
                 At D-Coramed, we recognise the demands and challenges of everyday life. Whether you're at home,
                 at work or on the move, we offer tailored healthcare, round-the-clock support (24/7) and coverage
                 built around your needs — because quality care is something everyone deserves.
@@ -144,7 +144,7 @@ function Hero() {
 
             <div className="relative rounded-3xl border border-white/15 bg-white/[0.07] p-3 backdrop-blur-sm">
               <div className="grid sm:grid-cols-[1fr_1fr] gap-3 items-stretch">
-                <div className="relative overflow-hidden rounded-2xl aspect-[4/5] sm:aspect-auto sm:min-h-[240px]">
+                <div className="relative overflow-hidden rounded-2xl aspect-[4/5] sm:aspect-auto sm:min-h-[240px] lg:min-h-[300px] xl:min-h-[360px]">
                   {HERO_SLIDES.map((s, idx) => (
                     <img
                       key={s.src}
@@ -157,9 +157,9 @@ function Hero() {
                     />
                   ))}
                 </div>
-                <div className="rounded-2xl bg-card text-card-foreground p-5 flex flex-col justify-center">
-                  <h2 className="text-lg font-bold text-primary leading-snug">Comprehensive Healthcare</h2>
-                  <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+                <div className="rounded-2xl bg-card text-card-foreground p-5 xl:p-6 flex flex-col justify-center">
+                  <h2 className="text-lg xl:text-xl font-bold text-primary leading-snug">Comprehensive Healthcare</h2>
+                  <p className="mt-2 text-sm xl:text-base text-muted-foreground leading-relaxed">
                     Efficient, effective and convenient healthcare delivery for individuals, families,
                     employers and communities across Nigeria.
                   </p>
@@ -179,8 +179,8 @@ function Hero() {
           </div>
 
           {/* Stat band */}
-          <div className="relative px-6 sm:px-10 lg:px-14 pb-10">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="relative px-6 sm:px-10 lg:px-14 xl:px-20 pb-10 xl:pb-14">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 xl:gap-5">
               <HeroStat value="24/7" label="Care access" />
               <HeroStat value="2,000+" label="Patients served" />
               <HeroStat value="36" label="States covered" />
@@ -215,7 +215,7 @@ function ServicesStrip() {
   ];
   return (
     <section className="bg-background border-y border-border">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12 grid grid-cols-2 md:grid-cols-6 gap-6 text-center">
+      <div className="mx-auto max-w-5xl px-4 sm:px-6 py-12 grid grid-cols-2 md:grid-cols-6 gap-6 text-center">
         {items.map((c) => (
           <div key={c.t} className="flex flex-col items-center gap-2">
             <div className="h-12 w-12 rounded-2xl bg-primary/5 border border-primary/15 flex items-center justify-center">
@@ -235,9 +235,9 @@ function PortalGrid() {
   return (
     <section className="bg-background">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 py-20">
-        <div className="max-w-2xl mb-12">
+        <div className="max-w-2xl mx-auto text-center mb-12">
           <p className="text-[11px] uppercase tracking-[0.22em] text-accent font-bold">Our services</p>
-          <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold text-primary tracking-tight">
+          <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold text-primary tracking-tight text-balance">
             One platform for everyone in your care journey
           </h2>
           <p className="text-muted-foreground mt-3">
