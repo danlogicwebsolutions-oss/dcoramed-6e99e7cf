@@ -21,6 +21,7 @@ const applicationSchema = z.object({
   ndpc_document_url: z.string().trim().max(400).nullable().optional(),
   photo_url: z.string().trim().max(400).nullable().optional(),
   signature_url: z.string().trim().max(400).nullable().optional(),
+  specialty: z.string().trim().max(120).nullable().optional(),
 });
 
 /**
