@@ -111,6 +111,9 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
         callback_url: data.callbackUrl,
         metadata: { booking_id: data.bookingId, patient_user_id: context.userId },
         subaccount: subaccountCode,
+        // Explicit flat platform cut (kobo). This overrides the subaccount's
+        // stored percentage so the split can never be inverted.
+        transaction_charge: commissionKobo,
         bearer: "subaccount",
       }),
     });
@@ -229,7 +232,8 @@ export const createPaystackSubaccount = createServerFn({ method: "POST" })
     const { data: settingsRow } = await supabaseAdmin
       .from("system_settings").select("platform_commission_percent").limit(1).maybeSingle();
     const platformPct = settingsRow?.platform_commission_percent ?? 20;
-    const percentageCharge = Math.max(0, Math.min(100, 100 - platformPct));
+    // Paystack's `percentage_charge` is the share the PLATFORM keeps.
+    const percentageCharge = Math.max(0, Math.min(100, platformPct));
 
     const res = await fetch("https://api.paystack.co/subaccount", {
       method: "POST",

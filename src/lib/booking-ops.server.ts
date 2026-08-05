@@ -207,7 +207,7 @@ export async function advanceAppointmentStatuses() {
   const { data: live } = await supabaseAdmin
     .from("bookings")
     .select("id, status, payment_status, scheduled_at, duration_minutes")
-    .in("status", ["scheduled", "in_progress"])
+    .in("status", ["pending_payment", "scheduled", "in_progress"])
     .in("payment_status", PAID)
     .not("scheduled_at", "is", null)
     .lte("scheduled_at", new Date(now).toISOString())
