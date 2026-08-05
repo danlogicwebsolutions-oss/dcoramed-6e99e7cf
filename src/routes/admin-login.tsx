@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Loader2, ShieldCheck, ArrowLeft, Lock, KeyRound, QrCode } from "lucide-react";
 import logo from "@/assets/dcoramed-logo.png";
 import { friendlyAuthError } from "@/lib/auth-errors";
+import { ensureValidSession, hardSignOut } from "@/lib/session-guard";
 
 export const Route = createFileRoute("/admin-login")({
   head: () => ({
@@ -35,7 +36,10 @@ type Step = "password" | "verify" | "enroll";
  * complete a challenge before it counts as fully authenticated.
  */
 async function readAal() {
-  const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const session = await ensureValidSession();
+  if (session.status !== "authenticated") throw new Error("SESSION_EXPIRED");
+  const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (error) throw error;
   return { current: data?.currentLevel ?? null, next: data?.nextLevel ?? null };
 }
 
@@ -50,6 +54,7 @@ function AdminLogin() {
   const [factorId, setFactorId] = useState<string | null>(null);
   const [enrollQr, setEnrollQr] = useState<string | null>(null);
   const [enrollSecret, setEnrollSecret] = useState<string | null>(null);
+  const mfaFlowRunning = useRef(false);
 
   /**
    * Second factor is mandatory for the console. If the owner account has a
@@ -57,37 +62,50 @@ function AdminLogin() {
    * before the session is allowed anywhere near /admin.
    */
   async function requireSecondFactor(): Promise<boolean> {
-    const aal = await readAal();
-    if (aal.current === "aal2") return true;
-    if (aal.next === "aal2") {
-      const { data: list } = await supabase.auth.mfa.listFactors();
-      const totp = list?.totp?.[0];
-      if (totp) {
-        setFactorId(totp.id);
+    if (mfaFlowRunning.current) return false;
+    mfaFlowRunning.current = true;
+    try {
+      const aal = await readAal();
+      if (aal.current === "aal2") return true;
+
+      const { data: existing, error: listError } = await supabase.auth.mfa.listFactors();
+      if (listError) throw listError;
+      const verifiedTotp = existing?.totp?.find((factor) => factor.status === "verified");
+      if (aal.next === "aal2" && verifiedTotp) {
+        setFactorId(verifiedTotp.id);
         setStep("verify");
         return false;
       }
-    }
-    // No verified factor yet — enrol one now.
-    const { data: existing } = await supabase.auth.mfa.listFactors();
-    for (const f of existing?.all ?? []) {
-      // Clear abandoned, unverified enrolments so a fresh QR can be issued.
-      if (f.status !== "verified") await supabase.auth.mfa.unenroll({ factorId: f.id });
-    }
-    const { data, error } = await supabase.auth.mfa.enroll({
-      factorType: "totp",
-      friendlyName: `D-Coramed console ${new Date().toISOString().slice(0, 10)}`,
-    });
-    if (error || !data) {
-      toast.error(error?.message ?? "Could not start two-factor setup.");
-      await supabase.auth.signOut();
+
+      // No verified factor yet. Remove abandoned enrolments sequentially before
+      // issuing exactly one fresh QR code for this authenticated session.
+      for (const factor of existing?.all ?? []) {
+        if (factor.status !== "verified") {
+          const { error: removeError } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
+          if (removeError && !/not found/i.test(removeError.message)) throw removeError;
+        }
+      }
+      const { data, error } = await supabase.auth.mfa.enroll({
+        factorType: "totp",
+        friendlyName: `D-Coramed console ${crypto.randomUUID()}`,
+      });
+      if (error || !data) throw error ?? new Error("Could not start two-factor setup.");
+      setFactorId(data.id);
+      setEnrollQr(data.totp.qr_code);
+      setEnrollSecret(data.totp.secret);
+      setStep("enroll");
       return false;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not start two-factor setup.";
+      if (message === "SESSION_EXPIRED" || /missing sub|invalid claim|bad_jwt|session/i.test(message)) {
+        await hardSignOut("/admin-login", "session-expired");
+        return false;
+      }
+      toast.error(friendlyAuthError(message));
+      return false;
+    } finally {
+      mfaFlowRunning.current = false;
     }
-    setFactorId(data.id);
-    setEnrollQr(data.totp.qr_code);
-    setEnrollSecret(data.totp.secret);
-    setStep("enroll");
-    return false;
   }
 
   async function submitCode(e: React.FormEvent) {
@@ -96,10 +114,20 @@ function AdminLogin() {
     const clean = code.replace(/\D/g, "");
     if (clean.length !== 6) return toast.error("Enter the 6-digit code from your authenticator app.");
     setBusy(true);
+    const sessionCheck = await ensureValidSession();
+    if (sessionCheck.status !== "authenticated") {
+      setBusy(false);
+      await hardSignOut("/admin-login", "session-expired");
+      return;
+    }
     const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: clean });
     setBusy(false);
     if (error) {
       setCode("");
+      if (/missing sub|invalid claim|bad_jwt|session/i.test(error.message)) {
+        await hardSignOut("/admin-login", "session-expired");
+        return;
+      }
       return toast.error(error.message.includes("Invalid") ? "That code is not valid. Try the next one." : error.message);
     }
     toast.success(step === "enroll" ? "Two-factor authentication enabled." : "Identity verified.");
@@ -109,11 +137,8 @@ function AdminLogin() {
   }
 
   async function cancelMfa() {
-    setStep("password");
-    setCode("");
-    setEnrollQr(null);
-    setEnrollSecret(null);
-    await supabase.auth.signOut();
+    mfaFlowRunning.current = true;
+    await hardSignOut("/admin-login");
   }
 
   // Already signed in as an admin? Go straight to the console.
@@ -123,7 +148,8 @@ function AdminLogin() {
     // Only the designated owner account may hold a session on this console.
     // Any other signed-in account is signed out here before it can proceed.
     if (current !== ADMIN_EMAIL) {
-      supabase.auth.signOut().then(() => {
+      mfaFlowRunning.current = true;
+      void hardSignOut("/admin-login").then(() => {
         toast.error("Signed out — only the D-Coramed owner account can use the admin console.");
       });
       return;
@@ -161,8 +187,9 @@ function AdminLogin() {
       await supabase.auth.signOut();
       return toast.error("This account does not have platform administrator access.");
     }
+    // The session/role effect is the single owner of MFA setup. Calling it
+    // here as well races that effect and can challenge a factor after sign-out.
     toast.success("Password accepted — verifying second factor.");
-    if (await requireSecondFactor()) nav({ to: "/admin", replace: true });
   }
 
   async function forgot() {

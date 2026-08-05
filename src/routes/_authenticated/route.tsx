@@ -8,6 +8,7 @@ import { NotificationBell } from "@/components/notification-bell";
 import logo from "@/assets/dcoramed-logo.png";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { ensureValidSession, hardSignOut } from "@/lib/session-guard";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -58,8 +59,18 @@ function AuthenticatedLayout() {
     if (loading || !session || primaryRole !== "platform_admin") return;
     let cancelled = false;
     void (async () => {
-      const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      const sessionCheck = await ensureValidSession();
+      if (cancelled) return;
+      if (sessionCheck.status !== "authenticated") {
+        await hardSignOut("/admin-login", "session-expired");
+        return;
+      }
+      const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (cancelled || !data) return;
+      if (error) {
+        await hardSignOut("/admin-login", "session-expired");
+        return;
+      }
       if (data.nextLevel === "aal2" && data.currentLevel !== "aal2") {
         toast.error("Two-factor verification required to open the admin console.");
         nav({ to: "/admin-login", replace: true });

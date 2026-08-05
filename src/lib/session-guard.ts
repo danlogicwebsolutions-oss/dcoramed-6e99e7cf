@@ -74,6 +74,20 @@ export type SessionCheck =
   | { status: "anonymous" }
   | { status: "expired" };
 
+function readTokenSubject(token: string): string | null {
+  try {
+    const payloadPart = token.split(".")[1];
+    if (!payloadPart) return null;
+    const normalized = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
+    const json = globalThis.atob(padded);
+    const payload = JSON.parse(json) as { sub?: unknown };
+    return typeof payload.sub === "string" && payload.sub.length > 0 ? payload.sub : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Confirms there is a usable session before any protected query runs.
  * Refreshes proactively when the access token expires within two minutes so a
@@ -94,9 +108,12 @@ export async function ensureValidSession(): Promise<SessionCheck> {
   }
 
   const token = session.access_token;
-  // A token with no `sub` is exactly the payload that triggers the
-  // "missing sub claim" error server-side — treat it as expired.
-  if (!token || token.split(".").length !== 3 || !session.user?.id) return { status: "expired" };
+  // Reject a malformed or non-user JWT locally, before it can reach an auth,
+  // MFA, database, or server-function endpoint and trigger a missing-sub error.
+  const tokenSubject = token ? readTokenSubject(token) : null;
+  if (!token || token.split(".").length !== 3 || !session.user?.id || tokenSubject !== session.user.id) {
+    return { status: "expired" };
+  }
 
   return { status: "authenticated", accessToken: token, userId: session.user.id };
 }
