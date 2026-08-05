@@ -159,17 +159,12 @@ export async function processPaystackEvent(
     })
     .eq("paystack_reference", reference);
 
-  await db.from("bookings").update({ payment_status: newStatus }).eq("paystack_reference", reference);
-
   // A confirmed payment must also activate the appointment; otherwise the
   // booking stays in `pending_payment` forever and never auto-completes.
-  if (success) {
-    await db
-      .from("bookings")
-      .update({ status: "scheduled" })
-      .eq("paystack_reference", reference)
-      .eq("status", "pending_payment");
-  }
+  await db
+    .from("bookings")
+    .update({ payment_status: newStatus, ...(success ? { status: "scheduled" } : {}) })
+    .eq("paystack_reference", reference);
 
   await db.from("payment_audit_log").insert({
     booking_id: prev?.id ?? null,
