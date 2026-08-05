@@ -91,6 +91,11 @@ function Appointments() {
                 <Button size="sm" variant="outline" asChild>
                   <Link to="/consult/$bookingId" params={{ bookingId: r.id }} search={{ reference: undefined, trxref: undefined }}>Open consult room</Link>
                 </Button>
+                {!["successful", "paid"].includes(String(r.payment_status ?? "").toLowerCase()) && (
+                  <Button size="sm" variant="outline" asChild>
+                    <Link to="/payment-status" search={{ booking: r.id }}>Payment status</Link>
+                  </Button>
+                )}
               </CardContent>
             </Card>
           ))}

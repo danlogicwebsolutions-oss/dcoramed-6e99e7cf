@@ -351,6 +351,7 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
         status: "failed", failure_reason: reason,
       });
       toast.error(`${reason}. You can retry from your appointments list.`, { duration: 8000 });
+      navigate({ to: "/payment-status", search: { booking: booking.id } });
     }
   }
 

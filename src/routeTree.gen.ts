@@ -36,6 +36,7 @@ import { Route as AuthenticatedPrescriptionsRouteImport } from './routes/_authen
 import { Route as AuthenticatedPharmacyRouteImport } from './routes/_authenticated/pharmacy'
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
 import { Route as AuthenticatedPaymentsRouteImport } from './routes/_authenticated/payments'
+import { Route as AuthenticatedPaymentStatusRouteImport } from './routes/_authenticated/payment-status'
 import { Route as AuthenticatedPatientsRouteImport } from './routes/_authenticated/patients'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedLabOrdersRouteImport } from './routes/_authenticated/lab-orders'
@@ -214,6 +215,12 @@ const AuthenticatedPaymentsRoute = AuthenticatedPaymentsRouteImport.update({
   path: '/payments',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedPaymentStatusRoute =
+  AuthenticatedPaymentStatusRouteImport.update({
+    id: '/payment-status',
+    path: '/payment-status',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedPatientsRoute = AuthenticatedPatientsRouteImport.update({
   id: '/patients',
   path: '/patients',
@@ -459,6 +466,7 @@ export interface FileRoutesByFullPath {
   '/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/patients': typeof AuthenticatedPatientsRoute
+  '/payment-status': typeof AuthenticatedPaymentStatusRoute
   '/payments': typeof AuthenticatedPaymentsRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/pharmacy': typeof AuthenticatedPharmacyRouteWithChildren
@@ -524,6 +532,7 @@ export interface FileRoutesByTo {
   '/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/messages': typeof AuthenticatedMessagesRoute
   '/patients': typeof AuthenticatedPatientsRoute
+  '/payment-status': typeof AuthenticatedPaymentStatusRoute
   '/payments': typeof AuthenticatedPaymentsRoute
   '/performance': typeof AuthenticatedPerformanceRoute
   '/pharmacy': typeof AuthenticatedPharmacyRouteWithChildren
@@ -591,6 +600,7 @@ export interface FileRoutesById {
   '/_authenticated/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
   '/_authenticated/patients': typeof AuthenticatedPatientsRoute
+  '/_authenticated/payment-status': typeof AuthenticatedPaymentStatusRoute
   '/_authenticated/payments': typeof AuthenticatedPaymentsRoute
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
   '/_authenticated/pharmacy': typeof AuthenticatedPharmacyRouteWithChildren
@@ -658,6 +668,7 @@ export interface FileRouteTypes {
     | '/lab-orders'
     | '/messages'
     | '/patients'
+    | '/payment-status'
     | '/payments'
     | '/performance'
     | '/pharmacy'
@@ -723,6 +734,7 @@ export interface FileRouteTypes {
     | '/lab-orders'
     | '/messages'
     | '/patients'
+    | '/payment-status'
     | '/payments'
     | '/performance'
     | '/pharmacy'
@@ -789,6 +801,7 @@ export interface FileRouteTypes {
     | '/_authenticated/lab-orders'
     | '/_authenticated/messages'
     | '/_authenticated/patients'
+    | '/_authenticated/payment-status'
     | '/_authenticated/payments'
     | '/_authenticated/performance'
     | '/_authenticated/pharmacy'
@@ -1039,6 +1052,13 @@ declare module '@tanstack/react-router' {
       path: '/payments'
       fullPath: '/payments'
       preLoaderRoute: typeof AuthenticatedPaymentsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/payment-status': {
+      id: '/_authenticated/payment-status'
+      path: '/payment-status'
+      fullPath: '/payment-status'
+      preLoaderRoute: typeof AuthenticatedPaymentStatusRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/patients': {
@@ -1344,6 +1364,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedLabOrdersRoute: typeof AuthenticatedLabOrdersRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
   AuthenticatedPatientsRoute: typeof AuthenticatedPatientsRoute
+  AuthenticatedPaymentStatusRoute: typeof AuthenticatedPaymentStatusRoute
   AuthenticatedPaymentsRoute: typeof AuthenticatedPaymentsRoute
   AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
   AuthenticatedPharmacyRoute: typeof AuthenticatedPharmacyRouteWithChildren
@@ -1377,6 +1398,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedLabOrdersRoute: AuthenticatedLabOrdersRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
   AuthenticatedPatientsRoute: AuthenticatedPatientsRoute,
+  AuthenticatedPaymentStatusRoute: AuthenticatedPaymentStatusRoute,
   AuthenticatedPaymentsRoute: AuthenticatedPaymentsRoute,
   AuthenticatedPerformanceRoute: AuthenticatedPerformanceRoute,
   AuthenticatedPharmacyRoute: AuthenticatedPharmacyRouteWithChildren,
