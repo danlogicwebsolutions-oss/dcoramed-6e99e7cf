@@ -488,6 +488,16 @@ function ProviderReviewCard({ provider, actorId, onDone, selected, onSelect }: {
           <Button size="sm" variant="outline" disabled={busy} onClick={() => decide("rejected")}>
             <XCircle className="h-4 w-4" /> Reject
           </Button>
+          {isActive ? (
+            <Button size="sm" variant="destructive" disabled={busy} onClick={() => setActive(false)}
+                    title="Hide this provider from patients (reason required in the note field)">
+              <XCircle className="h-4 w-4" /> Deactivate provider
+            </Button>
+          ) : (
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => setActive(true)}>
+              <CheckCircle2 className="h-4 w-4" /> Reactivate provider
+            </Button>
+          )}
           <Button size="sm" variant="ghost" onClick={() => { setShowAudit((s) => !s); if (!audit) void loadAudit(); }}>
             <History className="h-4 w-4" /> {showAudit ? "Hide" : "View"} audit log
           </Button>
