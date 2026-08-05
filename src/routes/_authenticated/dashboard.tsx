@@ -10,6 +10,8 @@ import {
   Stethoscope, CalendarDays, ShieldCheck, Pill, FlaskConical, FileText, Users, Building2, ClipboardList, Sparkles,
 } from "lucide-react";
 import { PayoutReadiness } from "@/components/payout-readiness";
+import { ProfileCompleteness } from "@/components/profile-completeness";
+import { ComplianceStatus } from "@/components/compliance-status";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — D-Coramed" }, { name: "robots", content: "noindex" }] }),
@@ -36,6 +38,13 @@ function Dashboard() {
         </div>
       </div>
 
+      {user?.id && (
+        <ComplianceStatus
+          userId={user.id}
+          isProvider={primaryRole === "doctor" || primaryRole === "nurse" || primaryRole === "hospital_admin"}
+        />
+      )}
+      {user?.id && <ProfileCompleteness userId={user.id} role={primaryRole} />}
       {(primaryRole === "doctor" || primaryRole === "nurse") && <ProviderFirstRunPrompt userId={user?.id ?? null} />}
       {(primaryRole === "doctor" || primaryRole === "nurse" || primaryRole === "hospital_admin") && user?.id && (
         <PayoutReadiness userId={user.id} />

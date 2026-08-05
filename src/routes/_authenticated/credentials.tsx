@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { FileUpload } from "@/components/file-upload";
 import { getMyCredentials, submitMyCredentials } from "@/lib/credentials.functions";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { BadgeCheck, Loader2, ShieldCheck, Lock, Clock, XCircle } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/credentials")({
@@ -196,6 +197,8 @@ function Credentials() {
                          value={form.signature_url} onChange={(v) => set("signature_url", v)} error={errors.signature_url} />
           </section>
 
+          <LicenceExpiry />
+
           <div className="flex items-center gap-3">
             <Button type="submit" disabled={busy || locked} size="lg">
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -206,6 +209,45 @@ function Credentials() {
         </form>
       )}
     </PageShell>
+  );
+}
+
+function LicenceExpiry() {
+  const [date, setDate] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) return;
+      const { data } = await supabase.from("providers").select("license_expiry_date").eq("user_id", auth.user.id).maybeSingle();
+      if (!cancelled && data?.license_expiry_date) setDate(data.license_expiry_date);
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  async function save() {
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user || !date) return;
+    setSaving(true);
+    const { error } = await supabase.from("providers").update({ license_expiry_date: date }).eq("user_id", auth.user.id);
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success("Licence expiry saved — we'll remind you 60 days before it lapses.");
+  }
+
+  return (
+    <section className="glass-panel rounded-2xl p-6 space-y-3">
+      <h2 className="font-semibold text-primary">Licence validity</h2>
+      <p className="text-xs text-muted-foreground -mt-2">
+        Record when your practising licence expires. Your dashboard warns you 60 days before the date, and again once it lapses.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-48" />
+        <Button type="button" variant="outline" onClick={save} disabled={saving || !date}>Save expiry date</Button>
+      </div>
+    </section>
   );
 }
 

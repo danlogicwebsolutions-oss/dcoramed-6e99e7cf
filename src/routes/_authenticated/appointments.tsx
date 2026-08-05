@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CalendarDays, Stethoscope, User } from "lucide-react";
 import { BookingActions } from "@/components/booking-actions";
+import { RatingDialog } from "@/components/rating-dialog";
 
 export const Route = createFileRoute("/_authenticated/appointments")({
   head: () => ({ meta: [{ title: "Appointments — D-Coramed" }, { name: "robots", content: "noindex" }] }),
@@ -21,7 +22,7 @@ type Row = {
   reason: string | null;
   payment_status: string;
   patient: { full_name: string | null; email: string | null } | null;
-  provider: { full_name: string | null; provider_type: string | null } | null;
+  provider: { full_name: string | null; provider_type: string | null; user_id: string | null } | null;
 };
 
 function Appointments() {
@@ -33,7 +34,7 @@ function Appointments() {
     if (!user) return;
     const { data } = await supabase
       .from("bookings")
-      .select("id, scheduled_at, duration_minutes, status, reason, payment_status, provider_id, patient:patient_id(full_name,email), provider:provider_id(full_name,provider_type)")
+      .select("id, scheduled_at, duration_minutes, status, reason, payment_status, provider_id, patient:patient_id(full_name,email), provider:provider_id(full_name,provider_type,user_id)")
       .order("scheduled_at", { ascending: true, nullsFirst: false });
     setRows((data as unknown as Row[]) ?? []);
     setLoading(false);
@@ -84,6 +85,9 @@ function Appointments() {
               </CardHeader>
               <CardContent className="pt-0 flex flex-wrap gap-2 justify-end">
                 <BookingActions bookingId={r.id} scheduledAt={r.scheduled_at} status={r.status} providerId={(r as any).provider_id} onDone={load} />
+                {!asProvider && r.status === "completed" && (
+                  <RatingDialog bookingId={r.id} providerUserId={r.provider?.user_id ?? null} patientUserId={user?.id ?? null} />
+                )}
                 <Button size="sm" variant="outline" asChild>
                   <Link to="/consult/$bookingId" params={{ bookingId: r.id }} search={{}}>Open consult room</Link>
                 </Button>

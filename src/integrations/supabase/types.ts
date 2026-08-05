@@ -511,6 +511,62 @@ export type Database = {
         }
         Relationships: []
       }
+      disputes: {
+        Row: {
+          booking_id: string | null
+          category: string
+          created_at: string
+          description: string
+          handled_at: string | null
+          handled_by: string | null
+          id: string
+          raised_by_role: string | null
+          raised_by_user_id: string
+          resolution_note: string | null
+          status: string
+          subject: string
+          updated_at: string
+        }
+        Insert: {
+          booking_id?: string | null
+          category: string
+          created_at?: string
+          description: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          raised_by_role?: string | null
+          raised_by_user_id: string
+          resolution_note?: string | null
+          status?: string
+          subject: string
+          updated_at?: string
+        }
+        Update: {
+          booking_id?: string | null
+          category?: string
+          created_at?: string
+          description?: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          raised_by_role?: string | null
+          raised_by_user_id?: string
+          resolution_note?: string | null
+          status?: string
+          subject?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "disputes_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ehr_records: {
         Row: {
           attachment_url: string | null
@@ -821,6 +877,48 @@ export type Database = {
           kind?: Database["public"]["Enums"]["institution_kind"]
           name?: string
           verification_status?: string
+        }
+        Relationships: []
+      }
+      inventory_items: {
+        Row: {
+          batch_number: string | null
+          created_at: string
+          expiry_date: string | null
+          id: string
+          name: string
+          owner_user_id: string
+          reorder_level: number
+          sku: string | null
+          stock: number
+          unit_price_ngn: number | null
+          updated_at: string
+        }
+        Insert: {
+          batch_number?: string | null
+          created_at?: string
+          expiry_date?: string | null
+          id?: string
+          name: string
+          owner_user_id: string
+          reorder_level?: number
+          sku?: string | null
+          stock?: number
+          unit_price_ngn?: number | null
+          updated_at?: string
+        }
+        Update: {
+          batch_number?: string | null
+          created_at?: string
+          expiry_date?: string | null
+          id?: string
+          name?: string
+          owner_user_id?: string
+          reorder_level?: number
+          sku?: string | null
+          stock?: number
+          unit_price_ngn?: number | null
+          updated_at?: string
         }
         Relationships: []
       }
@@ -1272,6 +1370,33 @@ export type Database = {
           },
         ]
       }
+      policy_acceptances: {
+        Row: {
+          accepted_at: string
+          id: string
+          policy_kind: string
+          policy_version: string
+          source_hint: string | null
+          user_id: string
+        }
+        Insert: {
+          accepted_at?: string
+          id?: string
+          policy_kind: string
+          policy_version: string
+          source_hint?: string | null
+          user_id: string
+        }
+        Update: {
+          accepted_at?: string
+          id?: string
+          policy_kind?: string
+          policy_version?: string
+          source_hint?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       prescriptions: {
         Row: {
           booking_id: string | null
@@ -1507,6 +1632,47 @@ export type Database = {
           },
         ]
       }
+      provider_ratings: {
+        Row: {
+          booking_id: string
+          comment: string | null
+          created_at: string
+          id: string
+          patient_user_id: string
+          provider_user_id: string
+          rating: number
+          updated_at: string
+        }
+        Insert: {
+          booking_id: string
+          comment?: string | null
+          created_at?: string
+          id?: string
+          patient_user_id: string
+          provider_user_id: string
+          rating: number
+          updated_at?: string
+        }
+        Update: {
+          booking_id?: string
+          comment?: string | null
+          created_at?: string
+          id?: string
+          patient_user_id?: string
+          provider_user_id?: string
+          rating?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provider_ratings_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       provider_verification_audit: {
         Row: {
           action: string
@@ -1573,6 +1739,8 @@ export type Database = {
           full_name: string
           id: string
           license_document_url: string | null
+          license_expiry_date: string | null
+          license_expiry_reminder_sent_at: string | null
           mdcn_folio: string | null
           medical_director_mdcn: string | null
           medical_director_name: string | null
@@ -1598,6 +1766,8 @@ export type Database = {
           full_name: string
           id?: string
           license_document_url?: string | null
+          license_expiry_date?: string | null
+          license_expiry_reminder_sent_at?: string | null
           mdcn_folio?: string | null
           medical_director_mdcn?: string | null
           medical_director_name?: string | null
@@ -1623,6 +1793,8 @@ export type Database = {
           full_name?: string
           id?: string
           license_document_url?: string | null
+          license_expiry_date?: string | null
+          license_expiry_reminder_sent_at?: string | null
           mdcn_folio?: string | null
           medical_director_mdcn?: string | null
           medical_director_name?: string | null
