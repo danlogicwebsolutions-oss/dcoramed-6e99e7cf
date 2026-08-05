@@ -32,7 +32,7 @@ function Profile() {
           <div>
             <div className="text-[11px] uppercase tracking-[0.25em] text-accent font-semibold">Account</div>
             <h1 className="text-3xl md:text-4xl font-bold gradient-text tracking-tight">Profile Photo</h1>
-            <p className="text-muted-foreground mt-1 text-sm">Securely upload or replace your photo — stored in Lovable Cloud.</p>
+            <p className="text-muted-foreground mt-1 text-sm">Securely upload or replace your photo — stored in the D-Coramed secure cloud.</p>
           </div>
         </div>
 
