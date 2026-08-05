@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { Stethoscope, Building2, Shield, CheckCircle2, Loader2, Clock, XCircle, RefreshCw, UploadCloud, Landmark, FileCheck2 } from "lucide-react";
 import { FileUpload } from "@/components/file-upload";
 import { createPaystackSubaccount } from "@/lib/paystack.functions";
+import { submitProviderApplication } from "@/lib/provider-application.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -233,6 +234,7 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
   const [verifying, setVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const createSubaccount = useServerFn(createPaystackSubaccount);
+  const submitApplication = useServerFn(submitProviderApplication);
 
   const canVerify = form.full_name.trim().length >= 2 && !!form.bank_code && /^\d{10}$/.test(form.nuban_account_number);
 
@@ -296,20 +298,16 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
       payload.medical_director_mdcn = form.medical_director_mdcn;
     }
 
-    const { error } = await supabase.from("providers").insert(payload);
-    setLoading(false);
-    if (error) {
-      if (error.code === "23505") {
-        const msg = (error.message || "").toLowerCase();
-        if (msg.includes("mdcn_folio")) toast.error("Registration Alert: This MDCN Folio number is already active on our servers. Duplicate credentials are not permitted.");
-        else if (msg.includes("smoh_license")) toast.error("Registration Alert: This SMOH / HEFAMAA license number is already active on our servers.");
-        else if (msg.includes("email")) toast.error("Registration Alert: An account with this email is already registered.");
-        else toast.error("Registration Alert: This medical credential is already active on our servers.");
-      } else toast.error(error.message);
-      return;
+    try {
+      delete payload.user_id;
+      await submitApplication({ data: payload });
+      toast.success("Application submitted. Our admin team will verify your credentials against the MDCN portal.");
+      onSubmitted();
+    } catch (err: any) {
+      toast.error(err?.message ?? "We couldn't submit your application. Please try again.");
+    } finally {
+      setLoading(false);
     }
-    toast.success("Application submitted. Our admin team will verify your credentials against the MDCN portal.");
-    onSubmitted();
   }
 
   return (
