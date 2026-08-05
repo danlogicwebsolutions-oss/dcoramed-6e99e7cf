@@ -124,6 +124,10 @@ function AdminLogin() {
     setBusy(false);
     if (error) {
       setCode("");
+      if (/missing sub|invalid claim|bad_jwt|session/i.test(error.message)) {
+        await hardSignOut("/admin-login", "session-expired");
+        return;
+      }
       return toast.error(error.message.includes("Invalid") ? "That code is not valid. Try the next one." : error.message);
     }
     toast.success(step === "enroll" ? "Two-factor authentication enabled." : "Identity verified.");
