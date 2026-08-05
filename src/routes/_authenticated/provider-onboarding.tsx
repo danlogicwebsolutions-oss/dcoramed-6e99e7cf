@@ -4,7 +4,6 @@ import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -44,8 +43,10 @@ const NUBAN_BANKS = [
 ];
 
 function ProviderOnboarding() {
-  const { user } = useAuth();
+  const { user, hasRole } = useAuth();
   const [existing, setExisting] = useState<any | null | undefined>(undefined);
+  const isFacility = hasRole("hospital_admin");
+  const providerType: "independent_doctor" | "hospital_facility" = isFacility ? "hospital_facility" : "independent_doctor";
 
   async function reload() {
     if (!user) return;
@@ -68,15 +69,14 @@ function ProviderOnboarding() {
       ) : existing ? (
         <OnboardingStatus provider={existing} onUpdated={reload} />
       ) : (
-      <Tabs defaultValue="doctor" className="w-full">
+      <div className="w-full">
         <StepRail active={1} />
-        <TabsList className="grid grid-cols-2 w-full mb-6 h-auto p-1.5 bg-white/60 backdrop-blur border border-white/60 shadow-soft rounded-2xl">
-          <TabsTrigger value="doctor" className="rounded-xl data-[state=active]:btn-gradient data-[state=active]:text-white py-2.5"><Stethoscope className="h-4 w-4 mr-1.5" />Independent Doctor</TabsTrigger>
-          <TabsTrigger value="hospital" className="rounded-xl data-[state=active]:btn-gradient data-[state=active]:text-white py-2.5"><Building2 className="h-4 w-4 mr-1.5" />Hospital / Facility</TabsTrigger>
-        </TabsList>
-        <TabsContent value="doctor"><ProviderForm type="independent_doctor" onSubmitted={reload} /></TabsContent>
-        <TabsContent value="hospital"><ProviderForm type="hospital_facility" onSubmitted={reload} /></TabsContent>
-      </Tabs>
+        <div className="mb-6 flex items-center gap-2 rounded-2xl border border-white/60 bg-white/60 backdrop-blur shadow-soft px-4 py-3 text-sm font-semibold text-primary">
+          {isFacility ? <Building2 className="h-4 w-4" /> : <Stethoscope className="h-4 w-4" />}
+          {isFacility ? "Hospital / Facility onboarding" : "Independent Doctor onboarding"}
+        </div>
+        <ProviderForm type={providerType} onSubmitted={reload} />
+      </div>
       )}
     </PageShell>
   );
@@ -111,6 +111,7 @@ function StepRail({ active }: { active: number }) {
 
 function OnboardingStatus({ provider, onUpdated }: { provider: any; onUpdated: () => void }) {
   const { user } = useAuth();
+  const isFacility = provider.provider_type === "hospital_facility";
   const status = (provider.verification_status ?? "pending") as string;
   const rejected = status === "rejected" || status === "suspended";
   const verified = status === "verified" || status === "approved" || status === "active";
@@ -197,10 +198,14 @@ function OnboardingStatus({ provider, onUpdated }: { provider: any; onUpdated: (
                       value={docs.photo_url} onChange={(v) => setDocs({ ...docs, photo_url: v })} />
           <FileUpload bucket="credentials" folder="signature" label="Signed signature photo" accept="image/*"
                       value={docs.signature_url} onChange={(v) => setDocs({ ...docs, signature_url: v })} />
-          <FileUpload bucket="credentials" folder="cac" label="CAC certificate (PDF/JPG)"
-                      value={docs.cac_document_url} onChange={(v) => setDocs({ ...docs, cac_document_url: v })} />
-          <FileUpload bucket="credentials" folder="ndpc" label="NDPC registration document (PDF/JPG)"
-                      value={docs.ndpc_document_url} onChange={(v) => setDocs({ ...docs, ndpc_document_url: v })} />
+          {isFacility && (
+            <>
+              <FileUpload bucket="credentials" folder="cac" label="CAC certificate (PDF/JPG)"
+                          value={docs.cac_document_url} onChange={(v) => setDocs({ ...docs, cac_document_url: v })} />
+              <FileUpload bucket="credentials" folder="ndpc" label="NDPC registration document (PDF/JPG)"
+                          value={docs.ndpc_document_url} onChange={(v) => setDocs({ ...docs, ndpc_document_url: v })} />
+            </>
+          )}
         </div>
         <Button onClick={resubmit} disabled={saving} className="w-full btn-gradient rounded-xl">
           {saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : <><RefreshCw className="h-4 w-4" /> {rejected ? "Resubmit for verification" : "Save & update my submission"}</>}
@@ -388,17 +393,21 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
                         value={form.photo_url} onChange={(v) => setForm({ ...form, photo_url: v })} />
             <FileUpload bucket="credentials" folder="signature" label="Signed Signature Photo" accept="image/*"
                         value={form.signature_url} onChange={(v) => setForm({ ...form, signature_url: v })} />
-            <FileUpload bucket="credentials" folder="cac" label="CAC Certificate (PDF/JPG)"
-                        value={form.cac_document_url} onChange={(v) => setForm({ ...form, cac_document_url: v })} />
+            {type === "hospital_facility" && (
+              <FileUpload bucket="credentials" folder="cac" label="CAC Certificate (PDF/JPG)"
+                          value={form.cac_document_url} onChange={(v) => setForm({ ...form, cac_document_url: v })} />
+            )}
           </div>
-          <div className="grid md:grid-cols-2 gap-4 mt-4">
-            <Field label="NDPC Registration Number (optional)" id="pr_ndpc_num"
-                   value={form.ndpc_registration_number}
-                   onChange={(v) => setForm({ ...form, ndpc_registration_number: v })}
-                   placeholder="NDPC/DCP/XXXXX" />
-            <FileUpload bucket="credentials" folder="ndpc" label="NDPC Registration Document (PDF/JPG)"
-                        value={form.ndpc_document_url} onChange={(v) => setForm({ ...form, ndpc_document_url: v })} />
-          </div>
+          {type === "hospital_facility" && (
+            <div className="grid md:grid-cols-2 gap-4 mt-4">
+              <Field label="NDPC Registration Number (optional)" id="pr_ndpc_num"
+                     value={form.ndpc_registration_number}
+                     onChange={(v) => setForm({ ...form, ndpc_registration_number: v })}
+                     placeholder="NDPC/DCP/XXXXX" />
+              <FileUpload bucket="credentials" folder="ndpc" label="NDPC Registration Document (PDF/JPG)"
+                          value={form.ndpc_document_url} onChange={(v) => setForm({ ...form, ndpc_document_url: v })} />
+            </div>
+          )}
         </div>
 
         <Button type="submit" disabled={loading || !subaccount} className="w-full">
