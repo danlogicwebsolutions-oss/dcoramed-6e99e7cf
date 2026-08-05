@@ -9,6 +9,7 @@ import logo from "@/assets/dcoramed-logo.png";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ensureValidSession, hardSignOut } from "@/lib/session-guard";
+import { verifyAuthSession } from "@/lib/auth-verify.functions";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -74,6 +75,21 @@ function AuthenticatedLayout() {
       if (data.nextLevel === "aal2" && data.currentLevel !== "aal2") {
         toast.error("Two-factor verification required to open the admin console.");
         nav({ to: "/admin-login", replace: true });
+        return;
+      }
+
+      // Backend proof for every admin navigation: the server re-verifies the
+      // bearer token and its `sub` claim before the console renders data.
+      try {
+        const verdict = await (verifyAuthSession as unknown as (a: { data: unknown }) => Promise<{ ok: boolean }>)({
+          data: { route: pathname },
+        });
+        if (cancelled) return;
+        if (!verdict.ok) {
+          await hardSignOut("/admin-login", "invalid-claims");
+        }
+      } catch {
+        if (!cancelled) await hardSignOut("/admin-login", "invalid-claims");
       }
     })();
     return () => { cancelled = true; };

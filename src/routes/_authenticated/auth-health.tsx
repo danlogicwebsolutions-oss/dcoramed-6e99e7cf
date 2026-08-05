@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { ensureValidSession, readTokenSubject } from "@/lib/session-guard";
 import { listAuthTelemetry, type AuthTelemetryRow } from "@/lib/auth-telemetry.functions";
+import { verifyAuthSession, type ServerAuthVerification } from "@/lib/auth-verify.functions";
 import { PageShell } from "@/components/page-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,11 @@ function Row({ label, value, tone }: { label: string; value: string; tone?: "ok"
 
 function AuthHealth() {
   const fetchTelemetry = useServerFn(listAuthTelemetry);
+  const verifyOnServer = useServerFn(verifyAuthSession);
+  const [server, setServer] = useState<{ result: ServerAuthVerification | null; error: string | null }>({
+    result: null,
+    error: null,
+  });
   const [state, setState] = useState<{
     status: string;
     userId: string | null;
@@ -105,10 +111,22 @@ function AuthHealth() {
         error,
       });
       setRows((await fetchTelemetry({ data: { limit: 100 } })) as AuthTelemetryRow[]);
+      if (check.status === "authenticated") {
+        try {
+          const result = (await verifyOnServer({
+            data: { route: typeof window !== "undefined" ? window.location.pathname : undefined },
+          })) as ServerAuthVerification;
+          setServer({ result, error: null });
+        } catch (e) {
+          setServer({ result: null, error: e instanceof Error ? e.message : "Server verification failed" });
+        }
+      } else {
+        setServer({ result: null, error: "No usable session to verify on the server." });
+      }
     } finally {
       setLoading(false);
     }
-  }, [fetchTelemetry]);
+  }, [fetchTelemetry, verifyOnServer]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -143,6 +161,34 @@ function AuthHealth() {
             <Row label="AAL claim" value={String(state?.claims?.["aal"] ?? "—")} />
           </dl>
           {state?.error && <p role="alert" className="mt-3 text-xs text-destructive">{state.error}</p>}
+        </section>
+
+        <section className="glass-panel rounded-2xl p-5">
+          <h2 className="font-semibold text-primary">Server-side verification</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            The backend re-validated this bearer token and its <code>sub</code> claim against the auth service.
+          </p>
+          <dl className="mt-3">
+            <Row
+              label="Backend verdict"
+              value={server.result ? (server.result.ok ? "verified" : "rejected") : server.error ? "unavailable" : "…"}
+              tone={server.result?.ok ? "ok" : server.result || server.error ? "bad" : "warn"}
+            />
+            <Row label="sub present (server)" value={server.result ? (server.result.subPresent ? "yes" : "no") : "—"} tone={server.result?.subPresent ? "ok" : "bad"} />
+            <Row label="sub resolves to live user" value={server.result ? (server.result.subMatchesUser ? "yes" : "no") : "—"} tone={server.result?.subMatchesUser ? "ok" : "bad"} />
+            <Row label="Verified user id" value={server.result?.userId ?? "—"} />
+            <Row label="Verified email" value={server.result?.email ?? "—"} />
+            <Row label="Issuer (server)" value={server.result?.issuer ?? "—"} />
+            <Row label="Audience" value={server.result?.audience ?? "—"} />
+            <Row label="AAL (server)" value={server.result?.aal ?? "—"} />
+            <Row label="Session id" value={server.result?.sessionId ?? "—"} />
+            <Row label="Seconds to expiry" value={server.result?.secondsToExpiry != null ? String(server.result.secondsToExpiry) : "—"} />
+            <Row label="Roles" value={server.result?.roles.join(", ") || "—"} />
+            <Row label="Checked at" value={server.result ? new Date(server.result.verifiedAt).toLocaleString() : "—"} />
+          </dl>
+          {(server.error || server.result?.reason) && (
+            <p role="alert" className="mt-3 text-xs text-destructive">{server.error ?? server.result?.reason}</p>
+          )}
         </section>
 
         <section className="glass-panel rounded-2xl p-5">
