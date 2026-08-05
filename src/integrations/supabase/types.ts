@@ -65,6 +65,45 @@ export type Database = {
         }
         Relationships: []
       }
+      auth_telemetry: {
+        Row: {
+          created_at: string
+          detail: string | null
+          event: string
+          has_sub: boolean | null
+          id: string
+          outcome: string | null
+          route: string | null
+          token_subject_matches: boolean | null
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          detail?: string | null
+          event: string
+          has_sub?: boolean | null
+          id?: string
+          outcome?: string | null
+          route?: string | null
+          token_subject_matches?: boolean | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          detail?: string | null
+          event?: string
+          has_sub?: boolean | null
+          id?: string
+          outcome?: string | null
+          route?: string | null
+          token_subject_matches?: boolean | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       booking_events: {
         Row: {
           action: string
