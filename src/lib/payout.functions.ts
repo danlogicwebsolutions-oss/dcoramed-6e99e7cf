@@ -38,7 +38,8 @@ export const saveProviderPayoutDetails = createServerFn({ method: "POST" })
     const { data: settings } = await supabaseAdmin
       .from("system_settings").select("platform_commission_percent").limit(1).maybeSingle();
     const platformPct = settings?.platform_commission_percent ?? 20;
-    const percentageCharge = Math.max(0, Math.min(100, 100 - platformPct));
+    // Paystack's `percentage_charge` is the share the PLATFORM keeps.
+    const percentageCharge = Math.max(0, Math.min(100, platformPct));
 
     const res = await fetch("https://api.paystack.co/subaccount", {
       method: "POST",

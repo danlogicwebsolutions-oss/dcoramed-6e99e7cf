@@ -43,6 +43,9 @@ function Appointments() {
   useEffect(() => { load(); }, [load]);
 
   const asProvider = primaryRole === "doctor" || primaryRole === "nurse" || primaryRole === "hospital_admin";
+  const isPast = (r: Row) => ["completed", "cancelled"].includes(String(r.status ?? "").toLowerCase());
+  const upcoming = rows.filter((r) => !isPast(r));
+  const past = rows.filter(isPast);
 
   return (
     <div className="premium-backdrop min-h-screen">
@@ -64,8 +67,11 @@ function Appointments() {
           {!asProvider && <Link to="/booking" search={{ provider: undefined }} className="text-accent underline">Book a consult</Link>}
         </CardContent></Card>
       ) : (
-        <div className="grid gap-3">
-          {rows.map((r) => (
+        <div className="space-y-6">
+        {[{ title: "Upcoming", list: upcoming }, { title: "Past consultations", list: past }].map((group) => group.list.length === 0 ? null : (
+        <div key={group.title} className="space-y-3">
+          <h2 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">{group.title}</h2>
+          {group.list.map((r) => (
             <Card key={r.id} className="glass-panel border-0">
               <CardHeader className="pb-2 flex flex-row items-start justify-between">
                 <div>
@@ -99,6 +105,8 @@ function Appointments() {
               </CardContent>
             </Card>
           ))}
+        </div>
+        ))}
         </div>
       )}
       </div>
