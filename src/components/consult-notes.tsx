@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { ClipboardList, Download, Lock } from "lucide-react";
 import { downloadConsultSummaryPdf } from "@/lib/pdf";
+import { DiagnosisSearch } from "@/components/clinical-search";
 
 type Note = {
   id?: string;
@@ -83,6 +84,21 @@ export function ConsultNotes({
       {(["presenting_complaint", "examination_findings", "assessment", "plan", "follow_up"] as const).map((field) => (
         <div key={field}>
           <label className="text-sm text-muted-foreground capitalize">{field.replace(/_/gu, " ")}</label>
+          {field === "assessment" && (
+            <div className="mb-2 space-y-1">
+              <div className="text-xs text-muted-foreground">Diagnosis (ICD-10 lookup)</div>
+              <DiagnosisSearch
+                value=""
+                disabled={!isProvider || locked}
+                onSelect={(d) =>
+                  setNote((n) => ({
+                    ...n,
+                    assessment: `${n.assessment ? `${n.assessment.replace(/\s*$/u, "")}\n` : ""}${d.title} (ICD-10 ${d.code})`,
+                  }))
+                }
+              />
+            </div>
+          )}
           <Textarea
             rows={field === "presenting_complaint" ? 2 : 3}
             value={note[field]}
