@@ -80,9 +80,7 @@ function readTokenSubject(token: string): string | null {
     if (!payloadPart) return null;
     const normalized = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
     const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
-    const json = typeof window === "undefined"
-      ? Buffer.from(padded, "base64").toString("utf8")
-      : window.atob(padded);
+    const json = globalThis.atob(padded);
     const payload = JSON.parse(json) as { sub?: unknown };
     return typeof payload.sub === "string" && payload.sub.length > 0 ? payload.sub : null;
   } catch {
