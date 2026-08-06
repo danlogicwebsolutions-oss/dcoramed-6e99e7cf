@@ -63,6 +63,7 @@ import { Route as PProviderIdRouteImport } from './routes/p.$providerId'
 import { Route as AuthenticatedPharmacyCompletedRouteImport } from './routes/_authenticated/pharmacy.completed'
 import { Route as AuthenticatedPharmacyNewRouteImport } from './routes/_authenticated/pharmacy.new'
 import { Route as AuthenticatedPharmacyPendingRouteImport } from './routes/_authenticated/pharmacy.pending'
+import { Route as ApiPublicDiagSplitRouteImport } from './routes/api/public/_diag-split'
 import { Route as ApiPublicCspReportRouteImport } from './routes/api/public/csp-report'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
@@ -364,6 +365,11 @@ const AuthenticatedPharmacyPendingRoute =
     path: '/pending',
     getParentRoute: () => AuthenticatedPharmacyRoute,
   } as any)
+const ApiPublicDiagSplitRoute = ApiPublicDiagSplitRouteImport.update({
+  id: '/api/public/_diag-split',
+  path: '/api/public',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCspReportRoute = ApiPublicCspReportRouteImport.update({
   id: '/api/public/csp-report',
   path: '/api/public/csp-report',
@@ -481,6 +487,7 @@ export interface FileRoutesByFullPath {
   '/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
   '/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
+  '/api/public': typeof ApiPublicDiagSplitRoute
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -547,6 +554,7 @@ export interface FileRoutesByTo {
   '/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
   '/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
+  '/api/public': typeof ApiPublicDiagSplitRoute
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -615,6 +623,7 @@ export interface FileRoutesById {
   '/_authenticated/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
   '/_authenticated/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/_authenticated/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
+  '/api/public/_diag-split': typeof ApiPublicDiagSplitRoute
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -683,6 +692,7 @@ export interface FileRouteTypes {
     | '/pharmacy/completed'
     | '/pharmacy/new'
     | '/pharmacy/pending'
+    | '/api/public'
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
     | '/lovable/email/suppression'
@@ -749,6 +759,7 @@ export interface FileRouteTypes {
     | '/pharmacy/completed'
     | '/pharmacy/new'
     | '/pharmacy/pending'
+    | '/api/public'
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
     | '/lovable/email/suppression'
@@ -816,6 +827,7 @@ export interface FileRouteTypes {
     | '/_authenticated/pharmacy/completed'
     | '/_authenticated/pharmacy/new'
     | '/_authenticated/pharmacy/pending'
+    | '/api/public/_diag-split'
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
     | '/lovable/email/suppression'
@@ -850,6 +862,7 @@ export interface RootRouteChildren {
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
   GuidesOnlineConsultationPrepRoute: typeof GuidesOnlineConsultationPrepRoute
   PProviderIdRoute: typeof PProviderIdRoute
+  ApiPublicDiagSplitRoute: typeof ApiPublicDiagSplitRoute
   ApiPublicCspReportRoute: typeof ApiPublicCspReportRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
@@ -1243,6 +1256,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPharmacyPendingRouteImport
       parentRoute: typeof AuthenticatedPharmacyRoute
     }
+    '/api/public/_diag-split': {
+      id: '/api/public/_diag-split'
+      path: '/api/public'
+      fullPath: '/api/public'
+      preLoaderRoute: typeof ApiPublicDiagSplitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/csp-report': {
       id: '/api/public/csp-report'
       path: '/api/public/csp-report'
@@ -1432,6 +1452,7 @@ const rootRouteChildren: RootRouteChildren = {
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
   GuidesOnlineConsultationPrepRoute: GuidesOnlineConsultationPrepRoute,
   PProviderIdRoute: PProviderIdRoute,
+  ApiPublicDiagSplitRoute: ApiPublicDiagSplitRoute,
   ApiPublicCspReportRoute: ApiPublicCspReportRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
