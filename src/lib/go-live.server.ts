@@ -54,6 +54,37 @@ export async function subaccountExists(code: string): Promise<boolean | null> {
   }
 }
 
+/**
+ * Keep a provider's Paystack subaccount aligned with the platform commission.
+ *
+ * Paystack's `percentage_charge` is the share the PLATFORM keeps when
+ * receiving on behalf of the subaccount. Older subaccounts were created with
+ * a stale value, which silently paid providers the wrong share. We re-sync it
+ * right before every checkout so the split can never drift.
+ */
+export async function syncSubaccountShare(code: string, platformPercent: number): Promise<number | null> {
+  const secret = getPaystackSecret();
+  if (!secret) return null;
+  const target = Math.max(0, Math.min(100, Math.round(platformPercent)));
+  try {
+    const res = await fetch(`https://api.paystack.co/subaccount/${encodeURIComponent(code)}`, {
+      headers: { Authorization: `Bearer ${secret}` },
+    });
+    if (!res.ok) return null;
+    const json = (await res.json().catch(() => ({}))) as { data?: { percentage_charge?: number } };
+    const current = Number(json?.data?.percentage_charge);
+    if (current === target) return current;
+    const put = await fetch(`https://api.paystack.co/subaccount/${encodeURIComponent(code)}`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ percentage_charge: target }),
+    });
+    return put.ok ? target : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Payout readiness for every provider, with live subaccount verification. */
 export async function providerPayoutStatuses(limit = 40): Promise<ProviderPayoutStatus[]> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
