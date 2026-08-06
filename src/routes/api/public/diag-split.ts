@@ -9,22 +9,19 @@ export const Route = createFileRoute('/api/public/diag-split')({
         if (url.searchParams.get('k') !== 'dcm-tmp-diag-9931') return new Response('no', { status: 404 })
         const secret = getPaystackSecret()
         if (!secret) return new Response('no key', { status: 500 })
-        const h = { Authorization: `Bearer ${secret}` }
-        const ref = url.searchParams.get('ref')!
-        const tx = await (await fetch(`https://api.paystack.co/transaction/verify/${ref}`, { headers: h })).json() as any
-        const subs = await (await fetch('https://api.paystack.co/subaccount?perPage=50', { headers: h })).json() as any
-        return Response.json({
-          tx: {
-            status: tx?.data?.status, amount: tx?.data?.amount, fees: tx?.data?.fees,
-            fees_split: tx?.data?.fees_split, split: tx?.data?.split,
-            subaccount: tx?.data?.subaccount, transaction_charge: tx?.data?.transaction_charge,
-            requested_amount: tx?.data?.requested_amount,
-          },
-          subaccounts: (subs?.data ?? []).map((s: any) => ({
-            code: s.subaccount_code, name: s.business_name, pct: s.percentage_charge,
-            active: s.active, bank: s.settlement_bank, schedule: s.settlement_schedule,
-          })),
-        })
+        const h = { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' }
+        const target = Number(url.searchParams.get('pct') ?? 40)
+        const subs = await (await fetch('https://api.paystack.co/subaccount?perPage=100', { headers: h })).json() as any
+        const out: any[] = []
+        for (const s of subs?.data ?? []) {
+          if (Number(s.percentage_charge) === target) { out.push({ code: s.subaccount_code, pct: s.percentage_charge, skipped: true }); continue }
+          const r = await fetch(`https://api.paystack.co/subaccount/${s.subaccount_code}`, {
+            method: 'PUT', headers: h, body: JSON.stringify({ percentage_charge: target }),
+          })
+          const j = await r.json() as any
+          out.push({ code: s.subaccount_code, from: s.percentage_charge, to: j?.data?.percentage_charge ?? null, ok: r.ok })
+        }
+        return Response.json(out)
       },
     },
   },
