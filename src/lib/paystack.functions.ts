@@ -91,6 +91,12 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
     const providerShareKobo = feeKobo - commissionKobo;
     const amountNgn = Math.round(feeKobo / 100);
 
+    // Re-sync the subaccount's stored share with the current platform
+    // commission. Without this, a subaccount created under an older setting
+    // keeps paying the provider the wrong percentage.
+    const { syncSubaccountShare } = await import("@/lib/go-live.server");
+    await syncSubaccountShare(subaccountCode, commissionPct);
+
     // Overwrite any client-supplied fee columns with authoritative server values.
     await supabaseAdmin.from("bookings").update({
       session_fee_kobo: feeKobo,
