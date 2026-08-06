@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { getPaystackSecret } from '@/lib/paystack-key'
 
-export const Route = createFileRoute('/api/public/_diag-split')({
+export const Route = createFileRoute('/api/public/diag-split')({
   server: {
     handlers: {
       GET: async ({ request }) => {
