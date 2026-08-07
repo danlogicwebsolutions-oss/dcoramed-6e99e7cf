@@ -10,7 +10,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getPaystackSecret } from "./paystack-key";
-import { writeBookingEvent, notifyUsers, sendLifecycleEmail, formatWhen, loadBookingParties } from "./booking-lifecycle.server";
+import { writeBookingEvent, notifyUsers, sendLifecycleEmail, formatWhen, loadBookingParties, announceConsultStart } from "./booking-lifecycle.server";
 
 /** Minutes a booking may sit unpaid before it is released back to the calendar. */
 export const UNPAID_TTL_MINUTES = 45;
@@ -231,6 +231,9 @@ export async function advanceAppointmentStatuses() {
       to_status: next,
       note: "Automatic appointment status update.",
     });
+    if (next === "in_progress") {
+      try { await announceConsultStart(b.id); } catch { /* never block the sweep */ }
+    }
     (next === "completed" ? completed : started).push(b.id);
   }
 
