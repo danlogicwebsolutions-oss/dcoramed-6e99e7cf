@@ -2199,6 +2199,10 @@ export type Database = {
         Args: { _patient_id: string; _provider_user_id: string }
         Returns: boolean
       }
+      provider_owns_booking: {
+        Args: { _booking_id: string; _provider_user_id: string }
+        Returns: boolean
+      }
       provider_owns_consult_booking: {
         Args: {
           _booking_id: string

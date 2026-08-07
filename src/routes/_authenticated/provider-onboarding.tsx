@@ -318,6 +318,43 @@ function OnboardingStatusInner({ provider, onUpdated }: { provider: any; onUpdat
 
       <VerificationStatusSection provider={provider} />
 
+      {verified ? (
+        <FormCard>
+          <div className="rounded-2xl border border-accent/50 bg-accent/10 p-4 flex items-start gap-3">
+            <CheckCircle2 className="h-5 w-5 text-accent shrink-0 mt-0.5" />
+            <div>
+              <div className="font-semibold text-accent text-sm">Onboarding accepted &amp; successful</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Your submission has been approved and is now locked for audit integrity. Uploaded documents can no longer be edited or replaced — contact support if a credential needs to be updated.
+              </p>
+            </div>
+          </div>
+          <h3 className="font-semibold text-primary text-sm flex items-center gap-2"><FileCheck2 className="h-4 w-4" /> Locked submission</h3>
+          <dl className="grid md:grid-cols-2 gap-3 text-xs">
+            {!isFacility && (
+              <div className="rounded-xl border border-border bg-background/60 px-3 py-2">
+                <dt className="text-muted-foreground">Health specialty</dt>
+                <dd className="font-medium text-primary mt-0.5">{provider.specialty || "—"}</dd>
+              </div>
+            )}
+            {[
+              ["Practicing license", docs.license_document_url],
+              ["Profile photo", docs.photo_url],
+              ["Signature", docs.signature_url],
+              ...(isFacility
+                ? ([["CAC certificate", docs.cac_document_url], ["NDPC registration", docs.ndpc_document_url]] as Array<[string, string]>)
+                : []),
+            ].map(([label, value]) => (
+              <div key={label as string} className="rounded-xl border border-border bg-background/60 px-3 py-2 flex items-center justify-between gap-2">
+                <dt className="text-muted-foreground">{label as string}</dt>
+                <dd className={`font-medium ${value ? "text-accent" : "text-muted-foreground"}`}>
+                  {value ? "Uploaded &amp; locked" : "Not provided"}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </FormCard>
+      ) : (
       <FormCard>
         {!isFacility && (
           <div>
@@ -353,6 +390,7 @@ function OnboardingStatusInner({ provider, onUpdated }: { provider: any; onUpdat
           {saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : <><RefreshCw className="h-4 w-4" /> {rejected ? "Resubmit for verification" : "Save & update my submission"}</>}
         </Button>
       </FormCard>
+      )}
     </div>
   );
 }

@@ -36,6 +36,21 @@ export async function loadConsultSessionState(
   const endsAtMs = startsAtMs + durationMinutes * 60_000;
   const ended = now >= endsAtMs || booking.status === "completed" || booking.status === "cancelled";
 
+  // Auto-start: a paid consultation opens by itself the moment its booked
+  // slot begins — neither party has to press "start".
+  const paid = ["paid", "successful"].includes(String(booking.payment_status));
+  let bookingStatus = booking.status;
+  if (!ended && paid && now >= startsAtMs && ["pending_payment", "scheduled"].includes(booking.status)) {
+    const { error } = await supabaseAdmin.from("bookings").update({ status: "in_progress" }).eq("id", bookingId);
+    if (!error) {
+      bookingStatus = "in_progress";
+      try {
+        const { announceConsultStart } = await import("./booking-lifecycle.server");
+        await announceConsultStart(bookingId);
+      } catch { /* notifications must never block the room */ }
+    }
+  }
+
   return {
     serverNow: new Date(now).toISOString(),
     startsAt: new Date(startsAtMs).toISOString(),
@@ -44,6 +59,6 @@ export async function loadConsultSessionState(
     remainingSeconds: ended ? 0 : Math.max(0, Math.ceil((endsAtMs - now) / 1000)),
     started: now >= startsAtMs,
     ended,
-    bookingStatus: booking.status,
+    bookingStatus,
   };
 }
