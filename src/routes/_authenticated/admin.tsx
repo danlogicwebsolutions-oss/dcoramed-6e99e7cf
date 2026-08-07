@@ -267,6 +267,8 @@ function Admin() {
         <AdminAnalytics />
         <AdminReport />
 
+        <AdminUserDirectory />
+
         <PaymentAuditLog />
       </main>
       <SiteFooter />
