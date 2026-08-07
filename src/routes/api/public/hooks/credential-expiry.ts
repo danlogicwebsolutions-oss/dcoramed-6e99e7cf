@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { isAuthorizedCronRequest, cronUnauthorizedResponse } from "@/lib/cron-auth";
 
 /**
  * Scheduled credential expiry checker.
@@ -11,16 +12,7 @@ export const Route = createFileRoute("/api/public/hooks/credential-expiry")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const expected = process.env["SUPABASE_PUBLISHABLE_KEY"] ?? "";
-        const provided =
-          request.headers.get("apikey") ??
-          (request.headers.get("authorization") ?? "").replace("Bearer ", "");
-        if (!expected || provided !== expected) {
-          return new Response(JSON.stringify({ error: "Unauthorized" }), {
-            status: 401,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
+        if (!isAuthorizedCronRequest(request)) return cronUnauthorizedResponse();
 
         const { runCredentialExpirySweep } = await import("@/lib/credential-expiry.server");
         return Response.json(await runCredentialExpirySweep());
