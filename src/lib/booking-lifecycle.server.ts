@@ -165,3 +165,109 @@ export function formatWhen(iso: string | null) {
     ? new Date(iso).toLocaleString("en-NG", { timeZone: "Africa/Lagos" })
     : "your scheduled time";
 }
+
+/**
+ * Notifies both parties that a consultation has auto-started, and sends the
+ * next patient waiting in that provider's queue an NDPA-safe "you are next"
+ * reminder. Idempotent per booking via the `auto_started_notified` event.
+ */
+export async function announceConsultStart(bookingId: string) {
+  const { data: already } = await supabaseAdmin
+    .from("booking_events")
+    .select("id")
+    .eq("booking_id", bookingId)
+    .eq("action", "auto_started_notified")
+    .limit(1);
+  if (already && already.length > 0) return false;
+
+  await writeBookingEvent({
+    booking_id: bookingId,
+    actor_user_id: null,
+    actor_role: "system",
+    action: "auto_started_notified",
+    note: "Consultation opened automatically at its scheduled time.",
+  });
+
+  const parties = await loadBookingParties(bookingId);
+  const joinUrl = `https://dcoramed.com/consult/${bookingId}`;
+  const when = formatWhen(parties.booking.scheduled_at);
+
+  await notifyUsers([parties.patientUserId, parties.providerUserId], {
+    bookingId,
+    kind: "consult_started",
+    title: "Your consultation has started",
+    body: `The consulting room for ${when} is now open. Join here: ${joinUrl}`,
+  });
+  await sendLifecycleEmail({
+    bookingId,
+    to: parties.patientEmail,
+    recipientUserId: parties.patientUserId,
+    template: "consult_started",
+    subject: "Your D-Coramed consultation room is open",
+    text: `Hi ${parties.patientName}, your consultation with ${parties.providerName} (${when}) has started automatically. Join the secure consulting room: ${joinUrl}\n\nNo clinical details are shared in this message (NDPA 2023).\n— D-Coramed`,
+  });
+  await sendLifecycleEmail({
+    bookingId,
+    to: parties.providerEmail,
+    recipientUserId: parties.providerUserId,
+    template: "consult_started_provider",
+    subject: "A D-Coramed consultation has started",
+    text: `Your consultation scheduled for ${when} has started automatically. Join the secure consulting room: ${joinUrl}\n— D-Coramed`,
+  });
+
+  await notifyNextInQueue(parties.booking.provider_id, bookingId);
+  return true;
+}
+
+/** Tells the provider's next upcoming paid patient that they are next in line. */
+export async function notifyNextInQueue(providerId: string, currentBookingId: string) {
+  const { data: next } = await supabaseAdmin
+    .from("bookings")
+    .select("id, scheduled_at")
+    .eq("provider_id", providerId)
+    .neq("id", currentBookingId)
+    .in("status", ["scheduled", "pending_payment"])
+    .in("payment_status", ["paid", "successful"])
+    .gte("scheduled_at", new Date().toISOString())
+    .order("scheduled_at", { ascending: true })
+    .limit(1);
+
+  const upcoming = next?.[0];
+  if (!upcoming) return null;
+
+  const { data: told } = await supabaseAdmin
+    .from("booking_events")
+    .select("id")
+    .eq("booking_id", upcoming.id)
+    .eq("action", "queue_next_notified")
+    .limit(1);
+  if (told && told.length > 0) return null;
+
+  await writeBookingEvent({
+    booking_id: upcoming.id,
+    actor_user_id: null,
+    actor_role: "system",
+    action: "queue_next_notified",
+    note: "Patient informed they are next in the provider's queue.",
+  });
+
+  const parties = await loadBookingParties(upcoming.id);
+  const when = formatWhen(parties.booking.scheduled_at);
+  const joinUrl = `https://dcoramed.com/consult/${upcoming.id}`;
+
+  await notifyUsers([parties.patientUserId], {
+    bookingId: upcoming.id,
+    kind: "queue_next",
+    title: "You are next in the queue",
+    body: `${parties.providerName} is now with the patient ahead of you. Your consultation starts at ${when} — the room opens automatically.`,
+  });
+  await sendLifecycleEmail({
+    bookingId: upcoming.id,
+    to: parties.patientEmail,
+    recipientUserId: parties.patientUserId,
+    template: "queue_next",
+    subject: "You are next — D-Coramed consultation reminder",
+    text: `Hi ${parties.patientName}, you are next in ${parties.providerName}'s queue. Your consultation begins at ${when} and the room opens automatically — no need to press start.\n\nJoin here when it opens: ${joinUrl}\n\nNo clinical details are shared in this message (NDPA 2023).\n— D-Coramed`,
+  });
+  return upcoming.id;
+}
