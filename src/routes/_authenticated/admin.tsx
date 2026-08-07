@@ -15,6 +15,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { PaymentAuditLog } from "@/components/payment-audit-log";
 import { AdminAnalytics } from "@/components/admin-analytics";
 import { AdminReport } from "@/components/admin-report";
+import { AdminUserDirectory } from "@/components/admin-user-directory";
 import { PaymentAlertBanner } from "@/components/payment-alert-banner";
 import { Link } from "@tanstack/react-router";
 import { ensureValidSession, isAuthClaimError, hardSignOut } from "@/lib/session-guard";
