@@ -1944,6 +1944,39 @@ export type Database = {
         }
         Relationships: []
       }
+      sms_logs: {
+        Row: {
+          created_at: string
+          error_message: string | null
+          id: string
+          message_body: string | null
+          message_type: string
+          recipient_phone: string
+          sent_at: string | null
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          message_body?: string | null
+          message_type: string
+          recipient_phone: string
+          sent_at?: string | null
+          status: string
+        }
+        Update: {
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          message_body?: string | null
+          message_type?: string
+          recipient_phone?: string
+          sent_at?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
       support_messages: {
         Row: {
           admin_notes: string | null
