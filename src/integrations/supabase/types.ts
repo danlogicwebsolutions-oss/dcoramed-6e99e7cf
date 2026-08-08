@@ -889,6 +889,45 @@ export type Database = {
           },
         ]
       }
+      institution_access_requests: {
+        Row: {
+          created_at: string
+          id: string
+          note: string | null
+          organisation_name: string | null
+          requested_role: Database["public"]["Enums"]["app_role"]
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          organisation_name?: string | null
+          requested_role: Database["public"]["Enums"]["app_role"]
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          organisation_name?: string | null
+          requested_role?: Database["public"]["Enums"]["app_role"]
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       institutions: {
         Row: {
           address: string | null
@@ -2195,6 +2234,13 @@ export type Database = {
         Returns: number
       }
       has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      institution_access_approved: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string

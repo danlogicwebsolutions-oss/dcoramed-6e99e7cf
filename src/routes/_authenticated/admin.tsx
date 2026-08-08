@@ -16,6 +16,7 @@ import { PaymentAuditLog } from "@/components/payment-audit-log";
 import { AdminAnalytics } from "@/components/admin-analytics";
 import { AdminReport } from "@/components/admin-report";
 import { AdminUserDirectory } from "@/components/admin-user-directory";
+import { InstitutionAccessQueue } from "@/components/institution-access-queue";
 import { PaymentAlertBanner } from "@/components/payment-alert-banner";
 import { Link } from "@tanstack/react-router";
 import { ensureValidSession, isAuthClaimError, hardSignOut } from "@/lib/session-guard";
@@ -267,6 +268,8 @@ function Admin() {
 
         <AdminAnalytics />
         <AdminReport />
+
+        <InstitutionAccessQueue />
 
         <AdminUserDirectory />
 
