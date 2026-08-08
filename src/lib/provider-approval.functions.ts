@@ -66,6 +66,7 @@ export const sendProviderApprovalEmail = createServerFn({ method: "POST" })
         text,
         purpose: "transactional",
         label: `provider_${data.decision}`,
+        idempotency_key: messageId,
         queued_at: new Date().toISOString(),
       },
     });
