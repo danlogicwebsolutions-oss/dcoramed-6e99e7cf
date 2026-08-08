@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { render } from '@react-email/render'
 import { parseEmailWebhookPayload } from '@lovable.dev/email-js'
-import { WebhookError, verifyWebhookRequest } from '@lovable.dev/webhooks-js'
+import { WebhookError, verifyWebhookRequest, verifyWebhookSignature } from '@lovable.dev/webhooks-js'
 import { createClient } from '@supabase/supabase-js'
 import { createFileRoute } from '@tanstack/react-router'
 import { SignupEmail } from '@/lib/email-templates/signup'
@@ -41,6 +41,39 @@ function redactEmail(email: string | null | undefined): string {
   const [localPart, domain] = email.split('@')
   if (!localPart || !domain) return '***'
   return `${localPart[0]}***@${domain}`
+}
+
+/**
+ * Fallback authorization for senders that omit `webhook-timestamp`
+ * (Supabase Auth hooks sign `id.timestamp.body` or send a bearer token).
+ * We verify the signature over every plausible signed payload, and accept a
+ * bearer token that matches one of the configured hook secrets.
+ */
+async function authorizeWithoutTimestamp(request: Request, body: string, secrets: string[]) {
+  if (secrets.length === 0) return false
+
+  const auth = request.headers.get('authorization') ?? ''
+  const bearer = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : ''
+  if (bearer && secrets.includes(bearer)) return true
+
+  const signature =
+    request.headers.get('webhook-signature') ??
+    request.headers.get('x-webhook-signature') ??
+    request.headers.get('x-lovable-signature')
+  if (!signature) return false
+
+  const id = request.headers.get('webhook-id') ?? ''
+  const ts = request.headers.get('webhook-timestamp') ?? ''
+  const candidates = [body, `${ts}.${body}`, `${id}.${ts}.${body}`]
+
+  for (const signedPayload of candidates) {
+    try {
+      if (await verifyWebhookSignature({ signedPayload, signature, secrets })) return true
+    } catch {
+      /* try the next shape */
+    }
+  }
+  return false
 }
 
 export const Route = createFileRoute("/lovable/email/auth/webhook")({
