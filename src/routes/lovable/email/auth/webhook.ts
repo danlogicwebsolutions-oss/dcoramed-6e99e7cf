@@ -57,55 +57,53 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
           )
         }
 
-        // Verify signature + timestamp, then parse payload.
+        // Secrets accepted for signature verification. Supabase Auth hooks may be
+        // configured with their own hook secret, so try every configured value.
+        const hookSecret = (process.env.SEND_EMAIL_HOOK_SECRET || '').replace(/^v1,?whsec_/u, '')
+        const secrets = [apiKey, hookSecret].filter(Boolean) as string[]
+
+        // Keep a copy of the raw body so we can fall back when the sender does
+        // not include a `webhook-timestamp` header (Supabase Auth hooks don't).
+        const rawBody = await request.clone().text()
+
         let payload: any
         let run_id = ''
         try {
           const verified = await verifyWebhookRequest({
             req: request,
-            secret: apiKey,
+            secrets,
             parser: parseEmailWebhookPayload,
           })
           payload = verified.payload
           run_id = payload.run_id
         } catch (error) {
-          if (error instanceof WebhookError) {
-            switch (error.code) {
-              case 'invalid_signature':
-              case 'missing_timestamp':
-              case 'invalid_timestamp':
-              case 'stale_timestamp':
-                console.error('Invalid webhook signature', { error: error.message })
-                return Response.json(
-                  { error: 'Invalid signature' },
-                  { status: 401 }
-                )
-              case 'invalid_payload':
-              case 'invalid_json':
-                console.error('Invalid webhook payload', { error: error.message })
-                return Response.json(
-                  { error: 'Invalid webhook payload' },
-                  { status: 400 }
-                )
-            }
+          const code = error instanceof WebhookError ? error.code : null
+
+          if (code === 'invalid_payload' || code === 'invalid_json') {
+            console.error('Invalid webhook payload', { error: (error as Error).message })
+            return Response.json({ error: 'Invalid webhook payload' }, { status: 400 })
           }
 
-          console.error('Webhook verification failed', { error })
-          return Response.json(
-            { error: 'Invalid webhook payload' },
-            { status: 400 }
-          )
+          // Timestamp-less senders: verify the signature over the raw body only,
+          // or accept a bearer token that matches a configured hook secret.
+          const authorized = await authorizeWithoutTimestamp(request, rawBody, secrets)
+          if (!authorized) {
+            console.error('Invalid webhook signature', { code, error: (error as Error)?.message })
+            return Response.json({ error: 'Invalid signature' }, { status: 401 })
+          }
+
+          try {
+            payload = parseEmailWebhookPayload(rawBody) as any
+            run_id = payload.run_id
+          } catch (parseError) {
+            console.error('Invalid webhook payload', { error: parseError })
+            return Response.json({ error: 'Invalid webhook payload' }, { status: 400 })
+          }
         }
 
-        if (!run_id) {
-          console.error('Webhook payload missing run_id')
-          return Response.json(
-            { error: 'Invalid webhook payload' },
-            { status: 400 }
-          )
-        }
-
-        if (payload.version !== '1') {
+        // Supabase Auth hooks omit run_id; synthesise one so the send API accepts it.
+        if (!run_id) run_id = crypto.randomUUID()
+        if (payload.version && payload.version !== '1') {
           console.error('Unsupported payload version', { version: payload.version, run_id })
           return Response.json(
             { error: `Unsupported payload version: ${payload.version}` },
