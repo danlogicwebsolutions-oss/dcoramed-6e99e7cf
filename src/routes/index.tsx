@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { SiteFooter } from "@/components/site-header";
 import { PublicNav, TrustBadges } from "@/components/public-nav";
+import { MeetTheDoctors } from "@/components/meet-the-doctors";
 import { Button } from "@/components/ui/button";
 import hero1 from "@/assets/hero-consult-1.jpg";
 import hero2 from "@/assets/hero-consult-2.jpg";
@@ -91,6 +92,7 @@ function Landing() {
       <Hero />
       <ServicesStrip />
       <TrustBadges />
+      <MeetTheDoctors />
       <PortalGrid />
       <HowItWorks />
       <SiteFooter />
