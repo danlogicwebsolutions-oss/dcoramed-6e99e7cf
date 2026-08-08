@@ -97,6 +97,7 @@ export const submitSupportMessage = createServerFn({ method: "POST" })
         text,
         purpose: "transactional",
         label: "support_message",
+        idempotency_key: messageId,
         queued_at: new Date().toISOString(),
       },
     });
