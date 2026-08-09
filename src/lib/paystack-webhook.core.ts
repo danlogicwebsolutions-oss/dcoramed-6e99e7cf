@@ -28,7 +28,7 @@ export type ProcessOutcome =
   | { kind: "stale"; reason: string }
   | { kind: "db_error"; error: unknown }
   | { kind: "ignored"; eventType: string }
-  | { kind: "processed"; eventType: string; newStatus: "successful" | "failed" }
+  | { kind: "processed"; eventType: string; newStatus: "successful" | "failed"; bookingId?: string | null }
   | { kind: "refund"; eventType: string; newStatus: "refunded" | "refund_failed" }
   | { kind: "transfer"; eventType: string; status: string };
 
@@ -189,5 +189,5 @@ export async function processPaystackEvent(
     metadata: success ? { channel: event.data.channel, paid_at: event.data.paid_at } : {},
   });
 
-  return { kind: "processed", eventType: event.event, newStatus };
+  return { kind: "processed", eventType: event.event, newStatus, bookingId: prev?.id ?? null };
 }
