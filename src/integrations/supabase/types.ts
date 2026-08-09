@@ -1897,14 +1897,26 @@ export type Database = {
           created_at: string
           deactivated_at: string | null
           deactivation_reason: string | null
+          degree_certificate_url: string | null
           email: string
+          expiry_alerts_sent: Json
+          fellowship_certificate_url: string | null
           full_name: string
+          gov_id_document_url: string | null
+          gov_id_number: string | null
+          gov_id_type: string | null
           id: string
+          indemnity_document_url: string | null
+          indemnity_expiry_date: string | null
           is_active: boolean
+          is_consultant: boolean
           license_document_url: string | null
           license_expiry_date: string | null
           license_expiry_reminder_sent_at: string | null
           mdcn_folio: string | null
+          mdcn_full_reg_certificate_url: string | null
+          mdcn_license_expiry_date: string | null
+          mdcn_license_issue_date: string | null
           medical_director_mdcn: string | null
           medical_director_name: string | null
           ndpc_document_url: string | null
@@ -1928,14 +1940,26 @@ export type Database = {
           created_at?: string
           deactivated_at?: string | null
           deactivation_reason?: string | null
+          degree_certificate_url?: string | null
           email: string
+          expiry_alerts_sent?: Json
+          fellowship_certificate_url?: string | null
           full_name: string
+          gov_id_document_url?: string | null
+          gov_id_number?: string | null
+          gov_id_type?: string | null
           id?: string
+          indemnity_document_url?: string | null
+          indemnity_expiry_date?: string | null
           is_active?: boolean
+          is_consultant?: boolean
           license_document_url?: string | null
           license_expiry_date?: string | null
           license_expiry_reminder_sent_at?: string | null
           mdcn_folio?: string | null
+          mdcn_full_reg_certificate_url?: string | null
+          mdcn_license_expiry_date?: string | null
+          mdcn_license_issue_date?: string | null
           medical_director_mdcn?: string | null
           medical_director_name?: string | null
           ndpc_document_url?: string | null
@@ -1959,14 +1983,26 @@ export type Database = {
           created_at?: string
           deactivated_at?: string | null
           deactivation_reason?: string | null
+          degree_certificate_url?: string | null
           email?: string
+          expiry_alerts_sent?: Json
+          fellowship_certificate_url?: string | null
           full_name?: string
+          gov_id_document_url?: string | null
+          gov_id_number?: string | null
+          gov_id_type?: string | null
           id?: string
+          indemnity_document_url?: string | null
+          indemnity_expiry_date?: string | null
           is_active?: boolean
+          is_consultant?: boolean
           license_document_url?: string | null
           license_expiry_date?: string | null
           license_expiry_reminder_sent_at?: string | null
           mdcn_folio?: string | null
+          mdcn_full_reg_certificate_url?: string | null
+          mdcn_license_expiry_date?: string | null
+          mdcn_license_issue_date?: string | null
           medical_director_mdcn?: string | null
           medical_director_name?: string | null
           ndpc_document_url?: string | null
