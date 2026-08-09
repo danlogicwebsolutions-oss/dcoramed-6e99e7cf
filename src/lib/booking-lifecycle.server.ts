@@ -109,17 +109,18 @@ export async function sendLifecycleEmail(opts: {
   template: string;
   subject: string;
   text: string;
+  /** Optional deep link rendered as the email's primary button. */
+  ctaUrl?: string;
+  ctaLabel?: string;
 }) {
   if (!opts.to) return;
-  const lovableKey = process.env["LOVABLE_API_KEY"];
-  const resendKey = process.env["RESEND_API_KEY"];
 
   async function log(status: string, error?: string, messageId?: string | null) {
     await supabaseAdmin.from("notification_log").insert({
       booking_id: opts.bookingId,
       recipient_user_id: opts.recipientUserId,
       channel: "email",
-      provider: "resend",
+      provider: "lovable_emails",
       template: opts.template,
       recipient: opts.to as string,
       status,
@@ -128,33 +129,25 @@ export async function sendLifecycleEmail(opts: {
     });
   }
 
-  if (!lovableKey || !resendKey) {
-    await log("skipped", "connector_not_linked");
-    return;
-  }
+  // Delivered through the platform email queue on notify.dcoramed.com, so
+  // retries, suppression and the send log all apply.
   try {
-    const r = await fetch("https://connector-gateway.lovable.dev/resend/emails", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${lovableKey}`,
-        "X-Connection-Api-Key": resendKey,
-      },
-      body: JSON.stringify({
-        from: "D-Coramed <notify@dcoramed.com>",
-        to: [opts.to],
+    const { sendServerEmail } = await import("@/lib/email/enqueue.server");
+    const result = await sendServerEmail({
+      templateName: "lifecycle-notice",
+      recipientEmail: opts.to,
+      recipientUserId: opts.recipientUserId,
+      category: "appointment_reminders",
+      idempotencyKey: `${opts.template}-${opts.bookingId}`,
+      templateData: {
         subject: opts.subject,
-        text: opts.text,
-      }),
+        heading: opts.subject,
+        bodyText: opts.text,
+        ctaUrl: opts.ctaUrl,
+        ctaLabel: opts.ctaLabel ?? "Open D-Coramed",
+      },
     });
-    const body = await r.text();
-    if (!r.ok) {
-      await log(`error_${r.status}`, body.slice(0, 500));
-      return;
-    }
-    let id: string | null = null;
-    try { id = JSON.parse(body)?.id ?? null; } catch { /* ignore */ }
-    await log("sent", undefined, id);
+    await log(result.ok ? "queued" : "skipped", result.ok ? undefined : result.reason);
   } catch (e: any) {
     await log("exception", String(e?.message ?? e).slice(0, 500));
   }
