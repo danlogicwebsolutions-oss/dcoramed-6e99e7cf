@@ -22,6 +22,18 @@ const applicationSchema = z.object({
   photo_url: z.string().trim().max(400).nullable().optional(),
   signature_url: z.string().trim().max(400).nullable().optional(),
   specialty: z.string().trim().max(120).nullable().optional(),
+  // Expanded MDCN / NDPA compliance file captured at onboarding.
+  mdcn_license_issue_date: z.string().trim().max(20).nullable().optional(),
+  mdcn_license_expiry_date: z.string().trim().max(20).nullable().optional(),
+  gov_id_type: z.enum(["nin", "passport", "drivers_license"]).nullable().optional(),
+  gov_id_number: z.string().trim().max(40).nullable().optional(),
+  gov_id_document_url: z.string().trim().max(400).nullable().optional(),
+  mdcn_full_reg_certificate_url: z.string().trim().max(400).nullable().optional(),
+  degree_certificate_url: z.string().trim().max(400).nullable().optional(),
+  indemnity_document_url: z.string().trim().max(400).nullable().optional(),
+  indemnity_expiry_date: z.string().trim().max(20).nullable().optional(),
+  is_consultant: z.boolean().nullable().optional(),
+  fellowship_certificate_url: z.string().trim().max(400).nullable().optional(),
 });
 
 /**

@@ -107,3 +107,87 @@ export async function runCredentialExpirySweep() {
 
   return { ok: true, scanned: providers?.length ?? 0, flagged: flagged.length, notified, details: flagged };
 }
+
+/** Milestones (days before expiry) at which a provider must be warned. */
+export const EXPIRY_MILESTONES = [30, 14, 7] as const;
+
+const TRACKED_DOCUMENTS = [
+  { column: "mdcn_license_expiry_date", label: "MDCN practising licence" },
+  { column: "indemnity_expiry_date", label: "Professional indemnity insurance policy" },
+] as const;
+
+/**
+ * Milestone alerts for the dated credentials captured during onboarding.
+ * Each provider is emailed once per document, per milestone, per expiry date —
+ * `providers.expiry_alerts_sent` records what has already gone out.
+ */
+export async function runDocumentExpiryMilestoneSweep() {
+  const now = new Date();
+  const horizon = new Date(now.getTime() + 31 * 86_400_000).toISOString().slice(0, 10);
+  const { sendServerEmail } = await import("./email/enqueue.server");
+
+  const { data: providers, error } = await supabaseAdmin
+    .from("providers")
+    .select("id, user_id, full_name, email, mdcn_license_expiry_date, indemnity_expiry_date, expiry_alerts_sent")
+    .or(`mdcn_license_expiry_date.lte.${horizon},indemnity_expiry_date.lte.${horizon}`)
+    .limit(300);
+  if (error) return { ok: false, error: error.message, alerted: 0 };
+
+  let alerted = 0;
+
+  for (const p of providers ?? []) {
+    const sent = (p.expiry_alerts_sent ?? {}) as Record<string, string>;
+    let changed = false;
+
+    for (const doc of TRACKED_DOCUMENTS) {
+      const date = (p as Record<string, any>)[doc.column] as string | null;
+      const status = expiryStatus(date, now);
+      if (status.daysLeft === null) continue;
+      const milestone = EXPIRY_MILESTONES.find((m) => status.daysLeft === m);
+      if (!milestone) continue;
+
+      const key = `${doc.column}:${milestone}:${String(date).slice(0, 10)}`;
+      if (sent[key]) continue;
+
+      try {
+        if (p.user_id) {
+          await supabaseAdmin.from("notifications").insert({
+            user_id: p.user_id,
+            kind: "credential_expiring",
+            title: `${doc.label} expires in ${milestone} days`,
+            body: `Upload a renewed document in your credential file before ${date} to keep your verified status.`,
+          });
+        }
+        if (p.email) {
+          await sendServerEmail({
+            templateName: "credential-status",
+            recipientEmail: p.email,
+            recipientUserId: p.user_id ?? null,
+            category: "account_security",
+            idempotencyKey: `expiry-${p.id}-${key}`,
+            templateData: {
+              providerName: p.full_name ?? "Provider",
+              event: "licence_expiring",
+              statusLabel: `${doc.label} expires in ${milestone} days`,
+              detail: `Recorded expiry date: ${date}`,
+              occurredAt: now.toLocaleString("en-GB", { timeZone: "Africa/Lagos" }),
+              missingItems: [`Renewed ${doc.label.toLowerCase()} (PDF or clear photo)`],
+              portalUrl: `${SITE}/credentials`,
+            },
+          });
+        }
+        sent[key] = now.toISOString();
+        changed = true;
+        alerted += 1;
+      } catch (e) {
+        console.error("document expiry milestone alert failed", p.id, doc.column, e);
+      }
+    }
+
+    if (changed) {
+      await supabaseAdmin.from("providers").update({ expiry_alerts_sent: sent }).eq("id", p.id);
+    }
+  }
+
+  return { ok: true, scanned: providers?.length ?? 0, alerted };
+}

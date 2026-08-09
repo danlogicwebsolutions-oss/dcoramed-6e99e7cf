@@ -9,6 +9,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Stethoscope, Building2, Shield, CheckCircle2, Loader2, Clock, XCircle, RefreshCw, UploadCloud, Landmark, FileCheck2 } from "lucide-react";
 import { FileUpload } from "@/components/file-upload";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { createPaystackSubaccount } from "@/lib/paystack.functions";
 import { submitProviderApplication } from "@/lib/provider-application.functions";
 import { useServerFn } from "@tanstack/react-start";
@@ -408,7 +412,13 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
     medical_director_name: "", medical_director_mdcn: "",
     license_document_url: "", photo_url: "", signature_url: "",
     cac_document_url: "", ndpc_document_url: "", specialty: "",
+    mdcn_license_issue_date: "", mdcn_license_expiry_date: "",
+    gov_id_type: "nin", gov_id_number: "", gov_id_document_url: "",
+    mdcn_full_reg_certificate_url: "", degree_certificate_url: "",
+    indemnity_document_url: "", indemnity_expiry_date: "",
+    is_consultant: false, fellowship_certificate_url: "",
   });
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [subaccount, setSubaccount] = useState<{ code: string; accountName: string; bankName: string | null } | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
@@ -468,6 +478,17 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
       cac_document_url: form.cac_document_url || null,
       ndpc_document_url: form.ndpc_document_url || null,
       ndpc_registration_number: form.ndpc_registration_number || null,
+      mdcn_license_issue_date: form.mdcn_license_issue_date || null,
+      mdcn_license_expiry_date: form.mdcn_license_expiry_date || null,
+      gov_id_type: form.gov_id_type || null,
+      gov_id_number: form.gov_id_number || null,
+      gov_id_document_url: form.gov_id_document_url || null,
+      mdcn_full_reg_certificate_url: form.mdcn_full_reg_certificate_url || null,
+      degree_certificate_url: form.degree_certificate_url || null,
+      indemnity_document_url: form.indemnity_document_url || null,
+      indemnity_expiry_date: form.indemnity_expiry_date || null,
+      is_consultant: !!form.is_consultant,
+      fellowship_certificate_url: form.fellowship_certificate_url || null,
     };
     if (type === "independent_doctor") {
       payload.mdcn_folio = form.mdcn_folio;
@@ -480,11 +501,16 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
 
     try {
       delete payload.user_id;
+      setSubmitError(null);
       await submitApplication({ data: payload });
       toast.success("Application submitted. Our admin team will verify your credentials against the MDCN portal.");
       onSubmitted();
     } catch (err: any) {
-      toast.error(err?.message ?? "We couldn't submit your application. Please try again.");
+      // Always surface an actionable fallback rather than a raw server error.
+      setSubmitError(
+        err?.message ||
+          "We couldn't save your application. Please try again or contact support@dcoramed.com.",
+      );
     } finally {
       setLoading(false);
     }
@@ -492,6 +518,21 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
 
   return (
     <FormCard>
+      <AlertDialog open={!!submitError} onOpenChange={(o: boolean) => { if (!o) setSubmitError(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>We couldn't save your application</AlertDialogTitle>
+            <AlertDialogDescription>
+              {submitError} If this keeps happening, email{" "}
+              <a className="underline" href="mailto:support@dcoramed.com">support@dcoramed.com</a> with your full name and MDCN folio.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setSubmitError(null)}>Try again</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <div className="flex items-start gap-3 p-4 rounded-xl bg-accent/10 border border-accent/30 text-sm">
         <Shield className="h-5 w-5 text-accent shrink-0 mt-0.5" />
         <p className="text-primary">
@@ -520,6 +561,34 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
           <Field label="MDCN Folio Number (Format: FM/XXXXX or M/XXXXX)" id="pr_mdcn"
                  value={form.mdcn_folio} onChange={(v) => setForm({ ...form, mdcn_folio: v.toUpperCase() })}
                  pattern="^(FM|M)\/[A-Z0-9]{3,}$" placeholder="FM/12345" required />
+          <div className="grid md:grid-cols-2 gap-4">
+            <Field label="Licence issue date" id="pr_lic_issue" type="date"
+                   value={form.mdcn_license_issue_date} onChange={(v) => setForm({ ...form, mdcn_license_issue_date: v })} required />
+            <Field label="Licence expiry date" id="pr_lic_exp" type="date"
+                   value={form.mdcn_license_expiry_date} onChange={(v) => setForm({ ...form, mdcn_license_expiry_date: v })} required />
+          </div>
+          <div className="grid md:grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="pr_gov_type">Government ID type</Label>
+              <Select value={form.gov_id_type} onValueChange={(v) => setForm({ ...form, gov_id_type: v })}>
+                <SelectTrigger id="pr_gov_type"><SelectValue placeholder="Select ID type" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="nin">NIN</SelectItem>
+                  <SelectItem value="passport">International passport</SelectItem>
+                  <SelectItem value="drivers_license">Driver's licence</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Field label="Government ID number" id="pr_gov_num"
+                   value={form.gov_id_number} onChange={(v) => setForm({ ...form, gov_id_number: v })} required />
+          </div>
+          <Field label="Indemnity insurance expiry date" id="pr_indemnity_exp" type="date"
+                 value={form.indemnity_expiry_date} onChange={(v) => setForm({ ...form, indemnity_expiry_date: v })} />
+          <label className="flex items-center gap-2 text-sm text-primary">
+            <input type="checkbox" checked={!!form.is_consultant}
+                   onChange={(e) => setForm({ ...form, is_consultant: e.target.checked })} />
+            I am a consultant / specialist (fellowship certificate required)
+          </label>
           </>
         ) : (
           <>
@@ -583,6 +652,22 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
                         value={form.photo_url} onChange={(v) => setForm({ ...form, photo_url: v })} />
             <FileUpload bucket="credentials" folder="signature" label="Signed Signature Photo" accept="image/*"
                         value={form.signature_url} onChange={(v) => setForm({ ...form, signature_url: v })} />
+            {type === "independent_doctor" && (
+              <>
+                <FileUpload bucket="credentials" folder="gov-id" label="Government ID (NIN / Passport / Driver's licence)"
+                            value={form.gov_id_document_url} onChange={(v) => setForm({ ...form, gov_id_document_url: v })} />
+                <FileUpload bucket="credentials" folder="mdcn-full-reg" label="MDCN Full Registration (F/REG) Certificate"
+                            value={form.mdcn_full_reg_certificate_url} onChange={(v) => setForm({ ...form, mdcn_full_reg_certificate_url: v })} />
+                <FileUpload bucket="credentials" folder="degree" label="MBBS / BDS Degree Certificate"
+                            value={form.degree_certificate_url} onChange={(v) => setForm({ ...form, degree_certificate_url: v })} />
+                <FileUpload bucket="credentials" folder="indemnity" label="Professional Indemnity Insurance"
+                            value={form.indemnity_document_url} onChange={(v) => setForm({ ...form, indemnity_document_url: v })} />
+                {form.is_consultant && (
+                  <FileUpload bucket="credentials" folder="fellowship" label="Specialist / Fellowship Certificate"
+                              value={form.fellowship_certificate_url} onChange={(v) => setForm({ ...form, fellowship_certificate_url: v })} />
+                )}
+              </>
+            )}
             {type === "hospital_facility" && (
               <FileUpload bucket="credentials" folder="cac" label="CAC Certificate (PDF/JPG)"
                           value={form.cac_document_url} onChange={(v) => setForm({ ...form, cac_document_url: v })} />

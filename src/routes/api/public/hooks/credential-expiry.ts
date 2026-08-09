@@ -14,8 +14,12 @@ export const Route = createFileRoute("/api/public/hooks/credential-expiry")({
       POST: async ({ request }) => {
         if (!isAuthorizedCronRequest(request)) return cronUnauthorizedResponse();
 
-        const { runCredentialExpirySweep } = await import("@/lib/credential-expiry.server");
-        return Response.json(await runCredentialExpirySweep());
+        const { runCredentialExpirySweep, runDocumentExpiryMilestoneSweep } = await import(
+          "@/lib/credential-expiry.server"
+        );
+        const licences = await runCredentialExpirySweep();
+        const documents = await runDocumentExpiryMilestoneSweep();
+        return Response.json({ licences, documents });
       },
     },
   },

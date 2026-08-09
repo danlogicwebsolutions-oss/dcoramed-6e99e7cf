@@ -26,8 +26,6 @@ const schema = z.object({
   sourcePath: z.string().trim().max(200).optional(),
 });
 
-const esc = (s: string) => s.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;");
-
 /**
  * Public contact / support intake.
  *
@@ -59,56 +57,32 @@ export const submitSupportMessage = createServerFn({ method: "POST" })
       .single();
     if (error || !row) throw new Error(error?.message ?? "Could not submit your message. Please retry.");
 
-    const messageId = crypto.randomUUID();
-    const subject = `[D-Coramed support] ${data.topic.replace(/_/gu, " ")} — ${data.fullName}`;
-    const html = `<!doctype html><html><body style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#0F172A">
-  <div style="max-width:600px;margin:0 auto;padding:24px">
-    <h2 style="margin:0 0 4px">New support message</h2>
-    <p style="color:#64748b;font-size:12px;margin:0 0 16px">Reference ${row.id}</p>
-    <table style="width:100%;font-size:14px;border-collapse:collapse">
-      <tr><td style="padding:6px 0;color:#64748b">Name</td><td>${esc(data.fullName)}</td></tr>
-      <tr><td style="padding:6px 0;color:#64748b">Email</td><td>${esc(data.email)}</td></tr>
-      <tr><td style="padding:6px 0;color:#64748b">Phone</td><td>${esc(data.phone || "—")}</td></tr>
-      <tr><td style="padding:6px 0;color:#64748b">Topic</td><td>${esc(data.topic)}</td></tr>
-    </table>
-    <p style="white-space:pre-wrap;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px;font-size:14px">${esc(data.message)}</p>
-    <p style="color:#64748b;font-size:11px">Consent captured: ${esc(data.consentText)}</p>
-  </div></body></html>`;
-    const text = `New support message (${row.id})\n\nName: ${data.fullName}\nEmail: ${data.email}\nPhone: ${data.phone || "-"}\nTopic: ${data.topic}\n\n${data.message}\n\nConsent captured: ${data.consentText}`;
-
-    await supabaseAdmin.from("email_send_log").insert({
-      message_id: messageId,
-      template_name: "support_message",
-      recipient_email: inbox,
-      status: "pending",
-      metadata: { support_message_id: row.id, topic: data.topic },
-    });
-
-    await supabaseAdmin.rpc("enqueue_email", {
-      queue_name: "transactional_emails",
-      payload: {
-        message_id: messageId,
-        to: inbox,
-        from: "D-Coramed <notify@notify.dcoramed.com>",
-        sender_domain: "notify.dcoramed.com",
-        reply_to: data.email,
-        subject,
-        html,
-        text,
-        purpose: "transactional",
-        label: "support_message",
-        idempotency_key: messageId,
-        queued_at: new Date().toISOString(),
+    // Routed through the shared email queue on notify.dcoramed.com so the
+    // sender address, retries and delivery log all match the rest of the app.
+    const { sendServerEmail } = await import("@/lib/email/enqueue.server");
+    const result = await sendServerEmail({
+      templateName: "support-message",
+      recipientEmail: inbox,
+      category: "operational",
+      idempotencyKey: `support-message-${row.id}`,
+      templateData: {
+        reference: row.id,
+        fullName: data.fullName,
+        fromEmail: data.email,
+        phone: data.phone || "",
+        topic: data.topic,
+        message: data.message,
+        consentText: data.consentText,
       },
     });
 
     await supabaseAdmin.from("notification_log").insert({
       channel: "email",
       provider: "lovable_emails",
-      template: "support_message",
+      template: "support-message",
       recipient: inbox,
-      status: "queued",
-      provider_message_id: messageId,
+      status: result.ok ? "queued" : "failed",
+      error: result.ok ? null : result.reason ?? null,
     });
 
     return { ok: true, reference: row.id as string, inbox };

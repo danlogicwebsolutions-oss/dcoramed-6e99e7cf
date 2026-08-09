@@ -62,6 +62,17 @@ export const Route = createFileRoute("/api/public/paystack-webhook")({
           });
           return new Response("db error", { status: 500 });
         }
+
+        // A confirmed payment must immediately confirm the appointment to the
+        // patient and alert the provider. Email failures never fail the webhook.
+        if (outcome.kind === "processed" && outcome.newStatus === "successful" && outcome.bookingId) {
+          try {
+            const { dispatchBookingEmails } = await import("@/lib/booking-emails.server");
+            await dispatchBookingEmails(outcome.bookingId);
+          } catch (e) {
+            console.error("booking confirmation emails failed", e);
+          }
+        }
         return new Response("ok");
       },
     },
