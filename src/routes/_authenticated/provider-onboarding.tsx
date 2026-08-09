@@ -9,6 +9,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Stethoscope, Building2, Shield, CheckCircle2, Loader2, Clock, XCircle, RefreshCw, UploadCloud, Landmark, FileCheck2 } from "lucide-react";
 import { FileUpload } from "@/components/file-upload";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { createPaystackSubaccount } from "@/lib/paystack.functions";
 import { submitProviderApplication } from "@/lib/provider-application.functions";
 import { useServerFn } from "@tanstack/react-start";
@@ -514,7 +518,7 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
 
   return (
     <FormCard>
-      <AlertDialog open={!!submitError} onOpenChange={(o) => !o && setSubmitError(null)}>
+      <AlertDialog open={!!submitError} onOpenChange={(o: boolean) => { if (!o) setSubmitError(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>We couldn't save your application</AlertDialogTitle>
