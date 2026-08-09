@@ -26,8 +26,6 @@ const schema = z.object({
   sourcePath: z.string().trim().max(200).optional(),
 });
 
-const esc = (s: string) => s.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;");
-
 /**
  * Public contact / support intake.
  *

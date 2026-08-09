@@ -198,6 +198,8 @@ export async function announceConsultStart(bookingId: string) {
     template: "consult_started",
     subject: "Your D-Coramed consultation room is open",
     text: `Hi ${parties.patientName}, your consultation with ${parties.providerName} (${when}) has started automatically. Join the secure consulting room: ${joinUrl}\n\nNo clinical details are shared in this message (NDPA 2023).\n— D-Coramed`,
+    ctaUrl: joinUrl,
+    ctaLabel: "Join the consulting room",
   });
   await sendLifecycleEmail({
     bookingId,
@@ -206,6 +208,8 @@ export async function announceConsultStart(bookingId: string) {
     template: "consult_started_provider",
     subject: "A D-Coramed consultation has started",
     text: `Your consultation scheduled for ${when} has started automatically. Join the secure consulting room: ${joinUrl}\n— D-Coramed`,
+    ctaUrl: joinUrl,
+    ctaLabel: "Join the consulting room",
   });
 
   await notifyNextInQueue(parties.booking.provider_id, bookingId);
@@ -261,6 +265,8 @@ export async function notifyNextInQueue(providerId: string, currentBookingId: st
     template: "queue_next",
     subject: "You are next — D-Coramed consultation reminder",
     text: `Hi ${parties.patientName}, you are next in ${parties.providerName}'s queue. Your consultation begins at ${when} and the room opens automatically — no need to press start.\n\nJoin here when it opens: ${joinUrl}\n\nNo clinical details are shared in this message (NDPA 2023).\n— D-Coramed`,
+    ctaUrl: joinUrl,
+    ctaLabel: "Open my consultation",
   });
   return upcoming.id;
 }
