@@ -109,5 +109,8 @@ function friendly(message: string): string {
   if (m.includes("mdcn_folio")) return "This MDCN folio number is already registered on D-Coramed.";
   if (m.includes("smoh_license")) return "This SMOH / HEFAMAA licence number is already registered on D-Coramed.";
   if (m.includes("paystack_subaccount_code")) return "This settlement account is already linked to another provider.";
+  // Surface database guard-rail messages verbatim — they already read as
+  // plain English and tell the practitioner exactly what to do next.
+  if (m.includes("contact support") || m.includes("platform admin")) return message;
   return "We couldn't save your application. Please try again or contact support@dcoramed.com.";
 }
