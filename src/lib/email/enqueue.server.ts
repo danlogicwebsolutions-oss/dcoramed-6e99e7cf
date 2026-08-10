@@ -34,6 +34,8 @@ export type ServerEmailInput = {
   category: EmailCategory
   /** Recipient's user id — required to honour their notification preferences. */
   recipientUserId?: string | null
+  /** Address a human reply should go to (e.g. the customer who wrote in). */
+  replyTo?: string | null
 }
 
 function redact(email: string): string {
@@ -125,6 +127,7 @@ export async function sendServerEmail(input: ServerEmailInput): Promise<{ ok: bo
         purpose: 'transactional',
         label: input.templateName,
         idempotency_key: input.idempotencyKey,
+        reply_to: input.replyTo ?? undefined,
         unsubscribe_token: unsubscribeToken,
         queued_at: new Date().toISOString(),
       } as never,

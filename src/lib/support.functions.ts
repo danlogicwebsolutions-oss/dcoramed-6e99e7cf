@@ -65,6 +65,8 @@ export const submitSupportMessage = createServerFn({ method: "POST" })
       recipientEmail: inbox,
       category: "operational",
       idempotencyKey: `support-message-${row.id}`,
+      // So an agent hitting "Reply" answers the customer, not a no-reply mailbox.
+      replyTo: data.email.toLowerCase(),
       templateData: {
         reference: row.id,
         fullName: data.fullName,
