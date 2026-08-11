@@ -33,14 +33,15 @@ export async function quoteBookingFee(admin: any, providerId: string): Promise<F
   const [{ data: provider }, { data: settings }] = await Promise.all([
     admin
       .from("providers")
-      .select("id, full_name, consultation_fee_kobo, paystack_subaccount_code, verification_status")
+      .select("id, full_name, consultation_fee_kobo, paystack_subaccount_code, verification_status, is_active")
       .eq("id", providerId)
       .maybeSingle(),
     admin.from("system_settings").select("platform_commission_percent").limit(1).maybeSingle(),
   ]);
 
   if (!provider) throw new Error("Provider not found");
-  if (provider.verification_status !== "active") {
+  const status = String(provider.verification_status ?? "").toLowerCase();
+  if (!["active", "verified", "approved"].includes(status) || provider.is_active === false) {
     throw new Error("This provider is not currently accepting consultations.");
   }
 
