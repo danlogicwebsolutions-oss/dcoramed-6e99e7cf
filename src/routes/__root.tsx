@@ -86,6 +86,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "D-Coramed Telemedicine — Nigeria's NDPA-Compliant Care Marketplace" },
       { name: "description", content: "Book NDPA-compliant online consultations with MDCN-verified Nigerian doctors and licensed hospitals. Secure Paystack payments. Operated by Dan Logic Web Solutions." },
       { name: "author", content: "Dan Logic Web Solutions" },
+      { name: "google-site-verification", content: "zF9hqNRNjwiBg7K8DxXSTCWWmPuEOofjbYUfyZk9HYM" },
       { property: "og:title", content: "D-Coramed Telemedicine — Nigeria's NDPA-Compliant Care Marketplace" },
       { property: "og:description", content: "Book NDPA-compliant online consultations with MDCN-verified Nigerian doctors and licensed hospitals. Secure Paystack payments. Operated by Dan Logic Web Solutions." },
       { property: "og:type", content: "website" },
