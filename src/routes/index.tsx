@@ -122,7 +122,7 @@ function Hero() {
                 Trusted Healthcare Management
               </p>
               <h1 className="mt-4 text-4xl sm:text-5xl lg:text-[3.5rem] xl:text-6xl font-extrabold tracking-tight leading-[1.05] text-balance">
-                Welcome to <span className="text-brand-gold whitespace-nowrap">D-Coramed</span>
+                <span className="text-brand-gold whitespace-nowrap">D-Coramed</span>: 24/7 Telemedicine and Online Doctors in Nigeria
               </h1>
               <p className="mt-6 text-base sm:text-lg leading-relaxed text-brand-navy-foreground/85 max-w-[52ch]">
                 At D-Coramed, we recognise the demands and challenges of everyday life. Whether you're at home,
@@ -131,10 +131,10 @@ function Hero() {
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Button asChild size="lg" className="rounded-full px-8 bg-brand-navy-foreground text-brand-navy-deep hover:bg-brand-navy-foreground/90 font-semibold">
-                  <Link to="/auth">D-Coramed Portal <ArrowRight className="h-4 w-4" /></Link>
+                  <Link to="/auth">Book a consultation with a verified doctor <ArrowRight className="h-4 w-4" /></Link>
                 </Button>
                 <Button asChild size="lg" variant="ghost" className="rounded-full px-8 text-brand-navy-foreground hover:bg-brand-navy-foreground/10 font-semibold">
-                  <Link to="/auth">Login</Link>
+                  <Link to="/auth">Log in to your D-Coramed portal</Link>
                 </Button>
               </div>
               <div className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-xs font-semibold">
