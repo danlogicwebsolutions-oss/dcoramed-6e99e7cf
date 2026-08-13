@@ -74,6 +74,7 @@ import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/em
 import { Route as ApiPublicHooksCredentialExpiryRouteImport } from './routes/api/public/hooks/credential-expiry'
 import { Route as ApiPublicHooksBookingRemindersRouteImport } from './routes/api/public/hooks/booking-reminders'
 import { Route as ApiPublicHooksBookingMaintenanceRouteImport } from './routes/api/public/hooks/booking-maintenance'
+import { Route as ApiPublicHooksAvailabilityRemindersRouteImport } from './routes/api/public/hooks/availability-reminders'
 
 const UnsubscribeRoute = UnsubscribeRouteImport.update({
   id: '/unsubscribe',
@@ -426,6 +427,12 @@ const ApiPublicHooksBookingMaintenanceRoute =
     path: '/api/public/hooks/booking-maintenance',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksAvailabilityRemindersRoute =
+  ApiPublicHooksAvailabilityRemindersRouteImport.update({
+    id: '/api/public/hooks/availability-reminders',
+    path: '/api/public/hooks/availability-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -484,6 +491,7 @@ export interface FileRoutesByFullPath {
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
+  '/api/public/hooks/availability-reminders': typeof ApiPublicHooksAvailabilityRemindersRoute
   '/api/public/hooks/booking-maintenance': typeof ApiPublicHooksBookingMaintenanceRoute
   '/api/public/hooks/booking-reminders': typeof ApiPublicHooksBookingRemindersRoute
   '/api/public/hooks/credential-expiry': typeof ApiPublicHooksCredentialExpiryRoute
@@ -550,6 +558,7 @@ export interface FileRoutesByTo {
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
+  '/api/public/hooks/availability-reminders': typeof ApiPublicHooksAvailabilityRemindersRoute
   '/api/public/hooks/booking-maintenance': typeof ApiPublicHooksBookingMaintenanceRoute
   '/api/public/hooks/booking-reminders': typeof ApiPublicHooksBookingRemindersRoute
   '/api/public/hooks/credential-expiry': typeof ApiPublicHooksCredentialExpiryRoute
@@ -618,6 +627,7 @@ export interface FileRoutesById {
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
+  '/api/public/hooks/availability-reminders': typeof ApiPublicHooksAvailabilityRemindersRoute
   '/api/public/hooks/booking-maintenance': typeof ApiPublicHooksBookingMaintenanceRoute
   '/api/public/hooks/booking-reminders': typeof ApiPublicHooksBookingRemindersRoute
   '/api/public/hooks/credential-expiry': typeof ApiPublicHooksCredentialExpiryRoute
@@ -686,6 +696,7 @@ export interface FileRouteTypes {
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
     | '/lovable/email/suppression'
+    | '/api/public/hooks/availability-reminders'
     | '/api/public/hooks/booking-maintenance'
     | '/api/public/hooks/booking-reminders'
     | '/api/public/hooks/credential-expiry'
@@ -752,6 +763,7 @@ export interface FileRouteTypes {
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
     | '/lovable/email/suppression'
+    | '/api/public/hooks/availability-reminders'
     | '/api/public/hooks/booking-maintenance'
     | '/api/public/hooks/booking-reminders'
     | '/api/public/hooks/credential-expiry'
@@ -819,6 +831,7 @@ export interface FileRouteTypes {
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
     | '/lovable/email/suppression'
+    | '/api/public/hooks/availability-reminders'
     | '/api/public/hooks/booking-maintenance'
     | '/api/public/hooks/booking-reminders'
     | '/api/public/hooks/credential-expiry'
@@ -853,6 +866,7 @@ export interface RootRouteChildren {
   ApiPublicCspReportRoute: typeof ApiPublicCspReportRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
+  ApiPublicHooksAvailabilityRemindersRoute: typeof ApiPublicHooksAvailabilityRemindersRoute
   ApiPublicHooksBookingMaintenanceRoute: typeof ApiPublicHooksBookingMaintenanceRoute
   ApiPublicHooksBookingRemindersRoute: typeof ApiPublicHooksBookingRemindersRoute
   ApiPublicHooksCredentialExpiryRoute: typeof ApiPublicHooksCredentialExpiryRoute
@@ -1320,6 +1334,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksBookingMaintenanceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/availability-reminders': {
+      id: '/api/public/hooks/availability-reminders'
+      path: '/api/public/hooks/availability-reminders'
+      fullPath: '/api/public/hooks/availability-reminders'
+      preLoaderRoute: typeof ApiPublicHooksAvailabilityRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1435,6 +1456,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCspReportRoute: ApiPublicCspReportRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
+  ApiPublicHooksAvailabilityRemindersRoute:
+    ApiPublicHooksAvailabilityRemindersRoute,
   ApiPublicHooksBookingMaintenanceRoute: ApiPublicHooksBookingMaintenanceRoute,
   ApiPublicHooksBookingRemindersRoute: ApiPublicHooksBookingRemindersRoute,
   ApiPublicHooksCredentialExpiryRoute: ApiPublicHooksCredentialExpiryRoute,
