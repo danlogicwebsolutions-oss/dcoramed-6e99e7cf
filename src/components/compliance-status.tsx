@@ -15,6 +15,7 @@ export function ComplianceStatus({ userId, isProvider }: { userId: string; isPro
   const [expiry, setExpiry] = useState<string | null>(null);
   const [accepted, setAccepted] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+  const [hasRead, setHasRead] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,11 +76,24 @@ export function ComplianceStatus({ userId, isProvider }: { userId: string; isPro
           <div className="flex-1">
             <h2 className="font-semibold text-primary">Accept the current Terms & Privacy Policy</h2>
             <p className="text-sm text-muted-foreground">
-              Version {POLICY_VERSION}. Read them on the{" "}
-              <Link to="/privacy-and-terms-and-compliance" className="text-accent underline">compliance page</Link>.
+              Version {POLICY_VERSION}. Please read them on the compliance page before accepting.
             </p>
+            <div className="mt-2">
+              <Button asChild variant="outline" size="sm" onClick={() => setHasRead(true)}>
+                <Link
+                  to="/privacy-and-terms-and-compliance"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setHasRead(true)}
+                >
+                  Read Terms &amp; Privacy Policy
+                </Link>
+              </Button>
+            </div>
           </div>
-          <Button onClick={accept} disabled={busy}>I accept</Button>
+          <Button onClick={accept} disabled={busy || !hasRead} title={hasRead ? undefined : "Open the policy first"}>
+            I accept
+          </Button>
         </div>
       )}
     </div>
