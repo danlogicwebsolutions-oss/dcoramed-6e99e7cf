@@ -2,7 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
-import { Pill, ShieldAlert, CalendarClock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Pill, ShieldAlert, CalendarClock, Printer } from "lucide-react";
+import { downloadPrescriptionsPdf } from "@/lib/pdf";
 import { useServerFn } from "@tanstack/react-start";
 import { logMedicalAccess } from "@/lib/access-log.functions";
 import { DeliveryTracker } from "@/components/delivery-tracker";
@@ -35,6 +37,19 @@ function Prescriptions() {
           <div className="text-[11px] uppercase tracking-[0.25em] text-accent font-semibold">Clinical</div>
           <h1 className="text-2xl md:text-3xl font-bold gradient-text">Prescriptions</h1>
         </div>
+        {rows.length > 0 && (
+          <Button
+            className="ml-auto gap-2"
+            onClick={() =>
+              downloadPrescriptionsPdf(
+                rows[0]?.patients?.full_name ?? "Patient",
+                rows,
+              )
+            }
+          >
+            <Printer className="h-4 w-4" /> All prescriptions (one PDF)
+          </Button>
+        )}
       </div>
       {user?.id && primaryRole === "patient" && <DeliveryTracker userId={user.id} />}
       {rows.length === 0 ? <div className="glass-panel rounded-2xl p-8 text-sm text-muted-foreground text-center">No prescriptions yet.</div> : (

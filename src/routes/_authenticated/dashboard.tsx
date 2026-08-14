@@ -12,6 +12,7 @@ import {
 import { PayoutReadiness } from "@/components/payout-readiness";
 import { ProfileCompleteness } from "@/components/profile-completeness";
 import { ComplianceStatus } from "@/components/compliance-status";
+import { DashboardStats } from "@/components/dashboard-stats";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — D-Coramed" }, { name: "robots", content: "noindex" }] }),
@@ -45,6 +46,7 @@ function Dashboard() {
         />
       )}
       {user?.id && <ProfileCompleteness userId={user.id} role={primaryRole} />}
+      <DashboardStats role={primaryRole} userId={user?.id ?? null} />
       {(primaryRole === "doctor" || primaryRole === "nurse") && <ProviderFirstRunPrompt userId={user?.id ?? null} />}
       {(primaryRole === "doctor" || primaryRole === "nurse" || primaryRole === "hospital_admin") && user?.id && (
         <PayoutReadiness userId={user.id} />

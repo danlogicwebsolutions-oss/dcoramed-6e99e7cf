@@ -17,7 +17,7 @@ import { createPaystackSubaccount } from "@/lib/paystack.functions";
 import { submitProviderApplication } from "@/lib/provider-application.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/use-auth";
-import { HEALTH_SPECIALTIES } from "@/lib/specialties";
+import { specialtiesForRole } from "@/lib/specialties";
 
 export const Route = createFileRoute("/_authenticated/provider-onboarding")({
   head: () => ({
@@ -240,7 +240,8 @@ function VerificationStatusSection({ provider }: { provider: any }) {
 }
 
 function OnboardingStatusInner({ provider, onUpdated }: { provider: any; onUpdated: () => void }) {
-  const { user } = useAuth();
+  const { user, primaryRole } = useAuth();
+  const specialtyOptions = specialtiesForRole(primaryRole);
   const isFacility = provider.provider_type === "hospital_facility";
   const status = (provider.verification_status ?? "pending") as string;
   const rejected = status === "rejected" || status === "suspended";
@@ -366,7 +367,7 @@ function OnboardingStatusInner({ provider, onUpdated }: { provider: any; onUpdat
             <Select value={specialty} onValueChange={setSpecialty}>
               <SelectTrigger id="st_specialty"><SelectValue placeholder="Select your specialty" /></SelectTrigger>
               <SelectContent className="max-h-72">
-                {HEALTH_SPECIALTIES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                {specialtyOptions.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground mt-1">Shown to patients when they search the doctor directory.</p>
@@ -404,7 +405,8 @@ function FormCard({ children }: { children: React.ReactNode }) {
 }
 
 function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hospital_facility"; onSubmitted: () => void }) {
-  const { user, profile } = useAuth();
+  const { user, profile, primaryRole } = useAuth();
+  const specialtyOptions = specialtiesForRole(primaryRole);
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState<any>({
     full_name: profile?.full_name ?? "", email: user?.email ?? "", bank_code: "", nuban_account_number: "",
@@ -553,7 +555,7 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
             <Select value={form.specialty} onValueChange={(v) => setForm({ ...form, specialty: v })}>
               <SelectTrigger id="pr_specialty"><SelectValue placeholder="Select your specialty" /></SelectTrigger>
               <SelectContent className="max-h-72">
-                {HEALTH_SPECIALTIES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                {specialtyOptions.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground mt-1">Patients search the directory by specialty, so pick the one you practise.</p>
