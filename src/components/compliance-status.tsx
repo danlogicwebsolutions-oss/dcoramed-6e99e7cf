@@ -33,6 +33,10 @@ export function ComplianceStatus({ userId, isProvider }: { userId: string; isPro
   }, [userId, isProvider]);
 
   async function accept() {
+    if (!hasRead) {
+      toast.info("Please open and read the Terms & Privacy Policy first.");
+      return;
+    }
     setBusy(true);
     const { error } = await supabase.from("policy_acceptances").insert({
       user_id: userId, policy_kind: "terms_and_privacy", policy_version: POLICY_VERSION, source_hint: "dashboard",
