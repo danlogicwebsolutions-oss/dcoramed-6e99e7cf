@@ -435,13 +435,12 @@ function BookConsult() {
         <div className="glass-panel rounded-3xl p-6 h-fit">
           <h2 className="font-semibold text-primary flex items-center gap-2"><Stethoscope className="h-4 w-4" /> Your request</h2>
           {!activeProvider ? (
-            <p className="text-sm text-muted-foreground mt-6">Pick a provider to see their consultation fee and payment split.</p>
+            <p className="text-sm text-muted-foreground mt-6">Pick a provider to see their consultation fee.</p>
           ) : (
             <div className="mt-4 space-y-3 text-sm">
               <div className="flex justify-between"><span className="text-muted-foreground">Provider</span><span className="font-medium">{activeProvider.full_name}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Time</span><span className="font-medium">{slot ? new Date(slot).toLocaleString() : "—"}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Platform fee ({commissionPct}%)</span><span>{NGN.format(commission)}</span></div>
-              <div className="flex justify-between"><span className="text-accent">Provider payout</span><span>{NGN.format(payout)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Consultation fee</span><span>{NGN.format(fee)}</span></div>
               <div className="border-t border-border pt-2 flex justify-between font-semibold text-primary"><span>You pay</span><span>{NGN.format(fee)}</span></div>
             </div>
           )}

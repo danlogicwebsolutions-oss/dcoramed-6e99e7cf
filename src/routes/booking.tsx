@@ -212,8 +212,7 @@ function Booking() {
                   <div className="text-4xl font-bold text-primary mt-1">{NGN.format(fee)}</div>
                 </div>
                 <div className="mt-6 space-y-2 text-sm">
-                  <SplitRow label={`Dan Logic Web Solutions Fee (${commissionPct}%)`} amount={commission} tone="muted" />
-                  <SplitRow label="Doctor / Hospital Direct Payout" amount={payout} tone="accent" />
+                  <SplitRow label="Consultation fee" amount={fee} tone="muted" />
                   <div className="border-t border-border pt-2 flex justify-between font-semibold text-primary">
                     <span>You Pay</span><span>{NGN.format(fee)}</span>
                   </div>
@@ -375,7 +374,7 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
           <p><strong>3. Emergency Disclaimer.</strong> D-Coramed is <strong>not</strong> an emergency service. Do not use this platform for chest pain, heavy bleeding, breathing difficulty, or any life-threatening condition. Proceed directly to the nearest hospital emergency department.</p>
           <p><strong>4. Controlled Substances.</strong> Controlled narcotics (including tramadol, codeine, diazepam, fentanyl, morphine) will <strong>not</strong> be prescribed via this platform. You will be referred to a physical clinic for supervised evaluation.</p>
           <p><strong>5. NDPA Data Processing.</strong> Your data is processed under the Nigeria Data Protection Act 2023. Clinical logs are protected by row-level security — only you and your assigned provider may view them; Dan Logic administrators cannot access clinical dialogue.</p>
-          <p><strong>6. Payment & Split.</strong> You authorise a secure Paystack transaction of {NGN.format(fee)}, split as: {NGN.format(commission)} platform fee to Dan Logic Web Solutions and {NGN.format(payout)} direct payout to your provider's Paystack subaccount.</p>
+          <p><strong>6. Payment.</strong> You authorise a single secure Paystack transaction of {NGN.format(fee)} for this consultation. No other charge is made for this booking.</p>
           <p><strong>7. Consent to Record.</strong> The consultation may be logged (chat, clinical notes, prescriptions) for regulatory and continuity-of-care purposes, protected by NDPA safeguards.</p>
           <p><strong>8. Right to Withdraw.</strong> You may terminate the consultation at any time. Refund policy follows the provider's discretion and MDCN telemedicine guidelines.</p>
           <p className="text-primary font-semibold">You must scroll to the very bottom of this notice before you can agree.</p>
