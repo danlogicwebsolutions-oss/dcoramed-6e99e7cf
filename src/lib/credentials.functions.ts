@@ -16,11 +16,20 @@ const submissionSchema = z.object({
   ndpc_registration_number: z.string().trim().max(60).optional().or(z.literal("")),
   medical_director_name: z.string().trim().max(120).optional().or(z.literal("")),
   medical_director_mdcn: z.string().trim().max(40).optional().or(z.literal("")),
+  gov_id_number: z.string().trim().max(60).optional().or(z.literal("")),
+  mdcn_license_issue_date: z.string().trim().max(20).optional().or(z.literal("")),
+  mdcn_license_expiry_date: z.string().trim().max(20).optional().or(z.literal("")),
+  indemnity_expiry_date: z.string().trim().max(20).optional().or(z.literal("")),
   license_document_url: storedPath,
   cac_document_url: storedPath,
   ndpc_document_url: storedPath,
   photo_url: storedPath,
   signature_url: storedPath,
+  gov_id_document_url: storedPath,
+  mdcn_full_reg_certificate_url: storedPath,
+  degree_certificate_url: storedPath,
+  indemnity_document_url: storedPath,
+  fellowship_certificate_url: storedPath,
 });
 
 export type CredentialSubmission = z.infer<typeof submissionSchema>;
@@ -32,6 +41,10 @@ const IDENTIFIER_FIELDS = [
   "ndpc_registration_number",
   "medical_director_name",
   "medical_director_mdcn",
+  "gov_id_number",
+  "mdcn_license_issue_date",
+  "mdcn_license_expiry_date",
+  "indemnity_expiry_date",
 ] as const;
 
 const DOCUMENT_FIELDS = [
@@ -40,6 +53,11 @@ const DOCUMENT_FIELDS = [
   "ndpc_document_url",
   "photo_url",
   "signature_url",
+  "gov_id_document_url",
+  "mdcn_full_reg_certificate_url",
+  "degree_certificate_url",
+  "indemnity_document_url",
+  "fellowship_certificate_url",
 ] as const;
 
 /** Read-only view of the caller's own credential record. */
@@ -49,7 +67,7 @@ export const getMyCredentials = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("providers")
       .select(
-        "id, full_name, email, provider_type, verification_status, mdcn_folio, smoh_license_number, cac_rc_number, ndpc_registration_number, medical_director_name, medical_director_mdcn, license_document_url, cac_document_url, ndpc_document_url, photo_url, signature_url",
+        "id, full_name, email, provider_type, verification_status, is_consultant, mdcn_folio, smoh_license_number, cac_rc_number, ndpc_registration_number, medical_director_name, medical_director_mdcn, gov_id_number, mdcn_license_issue_date, mdcn_license_expiry_date, indemnity_expiry_date, license_document_url, cac_document_url, ndpc_document_url, photo_url, signature_url, gov_id_document_url, mdcn_full_reg_certificate_url, degree_certificate_url, indemnity_document_url, fellowship_certificate_url",
       )
       .eq("user_id", context.userId)
       .maybeSingle();
@@ -74,7 +92,7 @@ export const submitMyCredentials = createServerFn({ method: "POST" })
     const { data: provider } = await supabaseAdmin
       .from("providers")
       .select(
-        "id, verification_status, mdcn_folio, smoh_license_number, cac_rc_number, ndpc_registration_number, medical_director_name, medical_director_mdcn",
+        "id, verification_status, mdcn_folio, smoh_license_number, cac_rc_number, ndpc_registration_number, medical_director_name, medical_director_mdcn, gov_id_number, mdcn_license_issue_date, mdcn_license_expiry_date, indemnity_expiry_date",
       )
       .eq("user_id", context.userId)
       .maybeSingle();
