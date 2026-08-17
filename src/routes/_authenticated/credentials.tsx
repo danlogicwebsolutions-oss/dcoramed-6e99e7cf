@@ -29,35 +29,20 @@ export const Route = createFileRoute("/_authenticated/credentials")({
   component: Credentials,
 });
 
-type Form = {
-  mdcn_folio: string;
-  smoh_license_number: string;
-  cac_rc_number: string;
-  ndpc_registration_number: string;
-  medical_director_name: string;
-  medical_director_mdcn: string;
-  license_document_url: string;
-  cac_document_url: string;
-  ndpc_document_url: string;
-  photo_url: string;
-  signature_url: string;
-};
+/** Values are keyed by the `providers` column each checklist item writes to. */
+type Form = Record<string, string>;
 
-const EMPTY: Form = {
-  mdcn_folio: "", smoh_license_number: "", cac_rc_number: "", ndpc_registration_number: "",
-  medical_director_name: "", medical_director_mdcn: "",
-  license_document_url: "", cac_document_url: "", ndpc_document_url: "", photo_url: "", signature_url: "",
-};
+const EMPTY: Form = {};
 
 function Credentials() {
   const load = useServerFn(getMyCredentials);
   const save = useServerFn(submitMyCredentials);
   const notify = useServerFn(notifyCredentialEvent);
-  const { user } = useAuth();
+  const { user, primaryRole } = useAuth();
 
   const [record, setRecord] = useState<any | null>(null);
   const [form, setForm] = useState<Form>(EMPTY);
-  const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState(false);
@@ -68,19 +53,11 @@ function Credentials() {
       setRecord(data);
       setMissing(!data);
       if (data) {
-        setForm({
-          mdcn_folio: data.mdcn_folio ?? "",
-          smoh_license_number: data.smoh_license_number ?? "",
-          cac_rc_number: data.cac_rc_number ?? "",
-          ndpc_registration_number: data.ndpc_registration_number ?? "",
-          medical_director_name: data.medical_director_name ?? "",
-          medical_director_mdcn: data.medical_director_mdcn ?? "",
-          license_document_url: data.license_document_url ?? "",
-          cac_document_url: data.cac_document_url ?? "",
-          ndpc_document_url: data.ndpc_document_url ?? "",
-          photo_url: data.photo_url ?? "",
-          signature_url: data.signature_url ?? "",
-        });
+        const next: Form = {};
+        for (const item of credentialItems(primaryRole, (data as any).is_consultant)) {
+          next[item.field] = ((data as any)[item.field] ?? "") as string;
+        }
+        setForm(next);
       }
     } catch (e: any) {
       toast.error(e?.message ?? "Could not load your credentials.");
@@ -92,14 +69,17 @@ function Credentials() {
   useEffect(() => { refresh(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   const locked = record?.verification_status === "active";
-  const kind: string | null = record?.provider_type ?? null;
-  const items = credentialItems(kind);
+  // Requirements follow the account's role (MDCN for doctors, NMCN for nurses,
+  // MLSCN for labs, PCN for pharmacies, NHIA for HMOs, SMOH/CAC for facilities).
+  const kind: string | null = (primaryRole as string | null) ?? record?.provider_type ?? null;
+  const isConsultant = !!record?.is_consultant;
+  const items = credentialItems(kind, isConsultant);
   const identifiers = items.filter((i) => i.kind === "identifier");
   const documents = items.filter((i) => i.kind === "document");
-  const { rows: checklist, missingRequired, completion } = evaluateCredentials(kind, form as any);
+  const { rows: checklist, missingRequired, completion } = evaluateCredentials(kind, form as any, isConsultant);
 
   function validate(): boolean {
-    const next: Partial<Record<keyof Form, string>> = {};
+    const next: Record<string, string | undefined> = {};
     if (form.mdcn_folio && !/^[A-Za-z0-9/-]{4,40}$/.test(form.mdcn_folio.trim())) {
       next.mdcn_folio = "Use the folio exactly as printed on your MDCN licence.";
     }
@@ -107,7 +87,7 @@ function Credentials() {
       next.cac_rc_number = "Enter a valid CAC registration number.";
     }
     for (const miss of missingRequired) {
-      next[miss.field as keyof Form] =
+      next[miss.field] =
         miss.kind === "document" ? `Required — ${miss.hint}` : `Required for a ${providerKindLabel(kind).toLowerCase()}.`;
     }
     setErrors(next);
@@ -154,7 +134,7 @@ function Credentials() {
     }
   }
 
-  function set<K extends keyof Form>(k: K, v: string) {
+  function set(k: string, v: string) {
     setForm((f) => ({ ...f, [k]: v }));
     setErrors((e) => ({ ...e, [k]: undefined }));
   }
@@ -212,9 +192,9 @@ function Credentials() {
               {identifiers.map((item) => (
                 <Field key={item.field}
                        label={`${item.label}${item.required ? " *" : ""}`}
-                       value={form[item.field as keyof Form]}
-                       onChange={(v) => set(item.field as keyof Form, v)}
-                       error={errors[item.field as keyof Form]}
+                       value={form[item.field] ?? ""}
+                       onChange={(v) => set(item.field, v)}
+                       error={errors[item.field]}
                        hint={item.hint}
                        locked={locked || !!record?.[item.field]} />
               ))}
@@ -227,17 +207,17 @@ function Credentials() {
               Stored in an encrypted private bucket. Only you and D-Coramed verification administrators can open them.
             </p>
             {documents.map((item) => {
-              const imagesOnly = item.field === "photo_url" || item.field === "signature_url";
+              const imagesOnly = !!item.imagesOnly || item.field === "photo_url" || item.field === "signature_url";
               return (
                 <UploadField
                   key={item.field}
                   item={item}
-                  bucket={item.field === "photo_url" ? "avatars" : "credentials"}
-                  folder={FOLDERS[item.field] ?? "misc"}
+                  bucket={item.bucket ?? (item.field === "photo_url" ? "avatars" : "credentials")}
+                  folder={item.folder ?? FOLDERS[item.field] ?? "misc"}
                   imagesOnly={imagesOnly}
-                  value={form[item.field as keyof Form]}
-                  onChange={(v) => set(item.field as keyof Form, v)}
-                  error={errors[item.field as keyof Form]}
+                  value={form[item.field] ?? ""}
+                  onChange={(v) => set(item.field, v)}
+                  error={errors[item.field]}
                   onUploaded={(path, fileName) => {
                     if (!record?.id) return;
                     void logCredentialEvent({
