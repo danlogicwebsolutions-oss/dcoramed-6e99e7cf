@@ -84,7 +84,7 @@ export function downloadPrescriptionsPdf(patientName: string, rows: any[], audit
   for (const r of rows) {
     y = block(doc, [
       `• ${r.medication}  —  ${r.dosage ?? ""} / ${r.frequency ?? ""} / ${r.duration ?? ""}`,
-      `   Prescribed by: ${r.providers?.full_name ?? "—"}`,
+      `   Prescribed by: ${r.providers?.full_name ?? "—"}${r.providers?.mdcn_folio ? `  (MDCN ${r.providers.mdcn_folio})` : ""}`,
       `   Instructions: ${r.instructions ?? "—"}`,
       `   Issued: ${new Date(r.created_at).toLocaleString()}${r.is_controlled ? "   [CONTROLLED]" : ""}`,
       " ",
