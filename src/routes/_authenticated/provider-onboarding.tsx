@@ -18,6 +18,10 @@ import { submitProviderApplication } from "@/lib/provider-application.functions"
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/use-auth";
 import { specialtiesForRole } from "@/lib/specialties";
+import {
+  onboardingRoleFor, roleProfile, documentsFor, missingRequirements,
+  type RoleProfile,
+} from "@/lib/onboarding-documents";
 
 export const Route = createFileRoute("/_authenticated/provider-onboarding")({
   head: () => ({
@@ -49,9 +53,10 @@ const NUBAN_BANKS = [
 ];
 
 function ProviderOnboarding() {
-  const { user, hasRole } = useAuth();
+  const { user, primaryRole } = useAuth();
   const [existing, setExisting] = useState<any | null | undefined>(undefined);
-  const isFacility = hasRole("hospital_admin");
+  const profile = roleProfile(onboardingRoleFor(primaryRole));
+  const isFacility = profile.isFacility;
   const providerType: "independent_doctor" | "hospital_facility" = isFacility ? "hospital_facility" : "independent_doctor";
 
   async function reload() {
@@ -79,9 +84,9 @@ function ProviderOnboarding() {
         <StepRail active={1} />
         <div className="mb-6 flex items-center gap-2 rounded-2xl border border-white/60 bg-white/60 backdrop-blur shadow-soft px-4 py-3 text-sm font-semibold text-primary">
           {isFacility ? <Building2 className="h-4 w-4" /> : <Stethoscope className="h-4 w-4" />}
-          {isFacility ? "Hospital / Facility onboarding" : "Independent Doctor onboarding"}
+          {profile.label} onboarding · vetted against {profile.register}
         </div>
-        <ProviderForm type={providerType} onSubmitted={reload} />
+        <ProviderForm type={providerType} profile={profile} onSubmitted={reload} />
       </div>
       )}
     </PageShell>

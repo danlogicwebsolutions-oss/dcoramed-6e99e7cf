@@ -76,7 +76,57 @@ function auditSection(doc: jsPDF, y: number, logs: any[], scope: string): number
   return y;
 }
 
-export function downloadPrescriptionsPdf(patientName: string, rows: any[], audit: any[] = []) {
+export type PrescriberIdentity = {
+  name: string;
+  folio?: string | null;
+  profileNumber?: string | null;
+  signatureDataUrl?: string | null;
+};
+
+/** Renders the prescribing clinician's name, profile number and signature image. */
+function prescriberBlock(doc: jsPDF, prescribers: PrescriberIdentity[], y: number): number {
+  if (!prescribers.length) return y;
+  if (y > 220) { doc.addPage(); y = 20; }
+  doc.setDrawColor(20, 184, 166);
+  doc.setLineWidth(0.4);
+  doc.line(12, y, 198, y);
+  y += 6;
+  doc.setFontSize(11);
+  doc.setTextColor(15, 23, 42);
+  doc.text("Prescribing clinician(s)", 12, y);
+  y += 5;
+  for (const p of prescribers) {
+    if (y > 240) { doc.addPage(); y = 20; }
+    y = block(doc, [
+      `Name: ${p.name}`,
+      p.folio ? `MDCN folio: ${p.folio}` : "",
+      p.profileNumber ? `D-Coramed profile number: ${p.profileNumber}` : "",
+    ].filter(Boolean), y);
+    if (p.signatureDataUrl) {
+      try {
+        doc.addImage(p.signatureDataUrl, "PNG", 12, y, 45, 18);
+        y += 20;
+      } catch { /* unsupported image — skip gracefully */ }
+    }
+    doc.setDrawColor(150, 150, 150);
+    doc.setLineWidth(0.3);
+    doc.line(12, y, 70, y);
+    y += 4;
+    doc.setFontSize(8);
+    doc.setTextColor(120, 120, 120);
+    doc.text("Authorised signature", 12, y);
+    doc.setTextColor(0, 0, 0);
+    y += 8;
+  }
+  return y;
+}
+
+export function downloadPrescriptionsPdf(
+  patientName: string,
+  rows: any[],
+  audit: any[] = [],
+  prescribers: PrescriberIdentity[] = [],
+) {
   const doc = new jsPDF();
   header(doc, "Prescription History", patientName);
   let y = 58;
@@ -84,12 +134,13 @@ export function downloadPrescriptionsPdf(patientName: string, rows: any[], audit
   for (const r of rows) {
     y = block(doc, [
       `• ${r.medication}  —  ${r.dosage ?? ""} / ${r.frequency ?? ""} / ${r.duration ?? ""}`,
-      `   Prescribed by: ${r.providers?.full_name ?? "—"}`,
+      `   Prescribed by: ${r.providers?.full_name ?? "—"}${r.providers?.mdcn_folio ? `  (MDCN ${r.providers.mdcn_folio})` : ""}`,
       `   Instructions: ${r.instructions ?? "—"}`,
       `   Issued: ${new Date(r.created_at).toLocaleString()}${r.is_controlled ? "   [CONTROLLED]" : ""}`,
       " ",
     ], y);
   }
+  y = prescriberBlock(doc, prescribers, y + 2);
   y = auditSection(doc, y + 4, audit, "Prescriptions");
   footer(doc);
   doc.save(`d-coramed-prescriptions-${Date.now()}.pdf`);
