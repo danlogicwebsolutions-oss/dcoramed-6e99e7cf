@@ -52,13 +52,6 @@ function Credentials() {
       const data = await load({});
       setRecord(data);
       setMissing(!data);
-      if (data) {
-        const next: Form = {};
-        for (const item of credentialItems(primaryRole, (data as any).is_consultant)) {
-          next[item.field] = ((data as any)[item.field] ?? "") as string;
-        }
-        setForm(next);
-      }
     } catch (e: any) {
       toast.error(e?.message ?? "Could not load your credentials.");
     } finally {
@@ -73,6 +66,19 @@ function Credentials() {
   // MLSCN for labs, PCN for pharmacies, NHIA for HMOs, SMOH/CAC for facilities).
   const kind: string | null = (primaryRole as string | null) ?? record?.provider_type ?? null;
   const isConsultant = !!record?.is_consultant;
+
+  // Roles load asynchronously, so seed the form once the record AND the
+  // resolved role are known — otherwise role-specific saved values (SMOH, CAC,
+  // medical director…) would never be copied into the form.
+  useEffect(() => {
+    if (!record) return;
+    const next: Form = {};
+    for (const item of credentialItems(kind, isConsultant)) {
+      next[item.field] = ((record as any)[item.field] ?? "") as string;
+    }
+    setForm(next);
+  }, [record, kind, isConsultant]);
+
   const items = credentialItems(kind, isConsultant);
   const identifiers = items.filter((i) => i.kind === "identifier");
   const documents = items.filter((i) => i.kind === "document");
