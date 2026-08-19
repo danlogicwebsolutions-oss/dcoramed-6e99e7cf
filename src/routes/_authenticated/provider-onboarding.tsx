@@ -86,7 +86,7 @@ function ProviderOnboarding() {
           {isFacility ? <Building2 className="h-4 w-4" /> : <Stethoscope className="h-4 w-4" />}
           {profile.label} onboarding · vetted against {profile.register}
         </div>
-        <ProviderForm type={providerType} profile={profile} onSubmitted={reload} />
+        <ProviderForm type={providerType} onSubmitted={reload} />
       </div>
       )}
     </PageShell>
