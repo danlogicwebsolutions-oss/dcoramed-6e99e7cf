@@ -58,7 +58,8 @@ function Prescriptions() {
   async function signatureDataUrl(path: string | null): Promise<string | null> {
     if (!path) return null;
     try {
-      const key = path.includes("/credentials/") ? path.split("/credentials/")[1] : path;
+      // Stored as `${bucket}/${path}` — strip the leading bucket segment.
+      const key = path.startsWith("credentials/") ? path.slice("credentials/".length) : path;
       const { data } = await supabase.storage.from("credentials").createSignedUrl(key, 120);
       if (!data?.signedUrl) return null;
       const blob = await (await fetch(data.signedUrl)).blob();
