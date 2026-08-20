@@ -247,38 +247,34 @@ function VerificationStatusSection({ provider }: { provider: any }) {
 function OnboardingStatusInner({ provider, onUpdated }: { provider: any; onUpdated: () => void }) {
   const { user, primaryRole } = useAuth();
   const specialtyOptions = specialtiesForRole(primaryRole);
-  const isFacility = provider.provider_type === "hospital_facility";
+  const roleSpec = roleProfile(onboardingRoleFor(primaryRole));
+  const isFacility = roleSpec.isFacility;
+  const roleDocs = documentsFor(roleSpec, !!provider.is_consultant);
   const status = (provider.verification_status ?? "pending") as string;
   const rejected = status === "rejected" || status === "suspended";
   const verified = status === "verified" || status === "approved" || status === "active";
-  const [docs, setDocs] = useState({
-    license_document_url: provider.license_document_url ?? "",
-    photo_url: provider.photo_url ?? "",
-    signature_url: provider.signature_url ?? "",
-    cac_document_url: provider.cac_document_url ?? "",
-    ndpc_document_url: provider.ndpc_document_url ?? "",
-  });
+  const [docs, setDocs] = useState<Record<string, string>>(() =>
+    Object.fromEntries(roleDocs.map((d) => [d.field, provider[d.field] ?? ""])),
+  );
   const [saving, setSaving] = useState(false);
   const [specialty, setSpecialty] = useState<string>(provider.specialty ?? "");
 
+  // The role resolves asynchronously, so re-seed once the correct document
+  // set for this register is known.
+  useEffect(() => {
+    setDocs(Object.fromEntries(roleDocs.map((d) => [d.field, provider[d.field] ?? ""])));
+  }, [roleSpec.role, provider.id]);
+
   const missing = [
     !provider.paystack_subaccount_code && "Paystack settlement subaccount",
-    !docs.license_document_url && "Practicing license document",
-    !docs.photo_url && "Profile photo",
-    !docs.signature_url && "Signature",
+    ...roleDocs.filter((d) => d.required && !docs[d.field]).map((d) => d.label),
   ].filter(Boolean) as string[];
 
   async function resubmit() {
     setSaving(true);
-    const { error } = await supabase.from("providers").update({
-      ...docs,
-      specialty: specialty || null,
-      license_document_url: docs.license_document_url || null,
-      photo_url: docs.photo_url || null,
-      signature_url: docs.signature_url || null,
-      cac_document_url: docs.cac_document_url || null,
-      ndpc_document_url: docs.ndpc_document_url || null,
-    }).eq("id", provider.id);
+    const patch: Record<string, unknown> = { specialty: specialty || null };
+    for (const d of roleDocs) patch[d.field] = docs[d.field] || null;
+    const { error } = await supabase.from("providers").update(patch).eq("id", provider.id);
     setSaving(false);
     if (error) return toast.error(error.message);
     await supabase.from("provider_verification_audit").insert({
