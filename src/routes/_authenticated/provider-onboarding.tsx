@@ -409,7 +409,11 @@ function FormCard({ children }: { children: React.ReactNode }) {
   return <div className="glass-panel rounded-3xl p-6 md:p-8 space-y-4">{children}</div>;
 }
 
-function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hospital_facility"; onSubmitted: () => void }) {
+function ProviderForm({ type, profile: roleSpec, onSubmitted }: {
+  type: "independent_doctor" | "hospital_facility";
+  profile: RoleProfile;
+  onSubmitted: () => void;
+}) {
   const { user, profile, primaryRole } = useAuth();
   const specialtyOptions = specialtiesForRole(primaryRole);
   const [loading, setLoading] = useState(false);
@@ -497,13 +501,15 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
       is_consultant: !!form.is_consultant,
       fellowship_certificate_url: form.fellowship_certificate_url || null,
     };
-    if (type === "independent_doctor") {
-      payload.mdcn_folio = form.mdcn_folio;
-    } else {
-      payload.smoh_license_number = form.smoh_license_number;
-      payload.cac_rc_number = form.cac_rc_number;
-      payload.medical_director_name = form.medical_director_name;
-      payload.medical_director_mdcn = form.medical_director_mdcn;
+    // Only the identifiers and documents the role actually requires are sent.
+    for (const spec of roleSpec.identifiers) payload[spec.field] = form[spec.field] || null;
+    for (const doc of documentsFor(roleSpec, !!form.is_consultant)) payload[doc.field] = form[doc.field] || null;
+
+    const missing = missingRequirements(roleSpec, form, !!form.is_consultant);
+    if (missing.length > 0) {
+      setLoading(false);
+      setSubmitError(`Please complete these ${roleSpec.register} requirements first: ${missing.join(", ")}.`);
+      return;
     }
 
     try {
