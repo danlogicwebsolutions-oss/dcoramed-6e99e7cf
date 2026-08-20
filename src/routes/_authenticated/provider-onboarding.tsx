@@ -640,45 +640,16 @@ function ProviderForm({ type, profile: roleSpec, onSubmitted }: {
         </div>
 
         <div className="pt-2 border-t border-border">
-          <h3 className="font-semibold text-primary text-sm mb-3">Credential Documents</h3>
+          <h3 className="font-semibold text-primary text-sm mb-3">Credential documents · {roleSpec.register}</h3>
           <div className="grid md:grid-cols-2 gap-4">
-            <FileUpload bucket="credentials" folder="mdcn" label="Current MDCN Practicing License (PDF/JPG)"
-                        value={form.license_document_url} onChange={(v) => setForm({ ...form, license_document_url: v })} />
-            <FileUpload bucket="avatars" folder="providers" label="Profile Photo" accept="image/*"
-                        value={form.photo_url} onChange={(v) => setForm({ ...form, photo_url: v })} />
-            <FileUpload bucket="credentials" folder="signature" label="Signed Signature Photo" accept="image/*"
-                        value={form.signature_url} onChange={(v) => setForm({ ...form, signature_url: v })} />
-            {type === "independent_doctor" && (
-              <>
-                <FileUpload bucket="credentials" folder="gov-id" label="Government ID (NIN / Passport / Driver's licence)"
-                            value={form.gov_id_document_url} onChange={(v) => setForm({ ...form, gov_id_document_url: v })} />
-                <FileUpload bucket="credentials" folder="mdcn-full-reg" label="MDCN Full Registration (F/REG) Certificate"
-                            value={form.mdcn_full_reg_certificate_url} onChange={(v) => setForm({ ...form, mdcn_full_reg_certificate_url: v })} />
-                <FileUpload bucket="credentials" folder="degree" label="MBBS / BDS Degree Certificate"
-                            value={form.degree_certificate_url} onChange={(v) => setForm({ ...form, degree_certificate_url: v })} />
-                <FileUpload bucket="credentials" folder="indemnity" label="Professional Indemnity Insurance"
-                            value={form.indemnity_document_url} onChange={(v) => setForm({ ...form, indemnity_document_url: v })} />
-                {form.is_consultant && (
-                  <FileUpload bucket="credentials" folder="fellowship" label="Specialist / Fellowship Certificate"
-                              value={form.fellowship_certificate_url} onChange={(v) => setForm({ ...form, fellowship_certificate_url: v })} />
-                )}
-              </>
-            )}
-            {type === "hospital_facility" && (
-              <FileUpload bucket="credentials" folder="cac" label="CAC Certificate (PDF/JPG)"
-                          value={form.cac_document_url} onChange={(v) => setForm({ ...form, cac_document_url: v })} />
-            )}
+            {documentsFor(roleSpec, !!form.is_consultant).map((doc) => (
+              <FileUpload key={doc.field} bucket={doc.bucket} folder={doc.folder}
+                          label={`${doc.label}${doc.required ? "" : " (optional)"}`}
+                          accept={doc.accept ?? (doc.imagesOnly ? "image/*" : undefined)}
+                          value={form[doc.field] ?? ""}
+                          onChange={(v) => setForm({ ...form, [doc.field]: v })} />
+            ))}
           </div>
-          {type === "hospital_facility" && (
-            <div className="grid md:grid-cols-2 gap-4 mt-4">
-              <Field label="NDPC Registration Number (optional)" id="pr_ndpc_num"
-                     value={form.ndpc_registration_number}
-                     onChange={(v) => setForm({ ...form, ndpc_registration_number: v })}
-                     placeholder="NDPC/DCP/XXXXX" />
-              <FileUpload bucket="credentials" folder="ndpc" label="NDPC Registration Document (PDF/JPG)"
-                          value={form.ndpc_document_url} onChange={(v) => setForm({ ...form, ndpc_document_url: v })} />
-            </div>
-          )}
         </div>
 
         <Button type="submit" disabled={loading || !subaccount} className="w-full">
