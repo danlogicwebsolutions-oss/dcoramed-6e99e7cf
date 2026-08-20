@@ -343,19 +343,14 @@ function OnboardingStatusInner({ provider, onUpdated }: { provider: any; onUpdat
                 <dd className="font-medium text-primary mt-0.5">{provider.specialty || "—"}</dd>
               </div>
             )}
-            {[
-              ["Practicing license", docs.license_document_url],
-              ["Profile photo", docs.photo_url],
-              ["Signature", docs.signature_url],
-              ...(isFacility
-                ? ([["CAC certificate", docs.cac_document_url], ["NDPC registration", docs.ndpc_document_url]] as Array<[string, string]>)
-                : []),
-            ].map(([label, value]) => (
-              <div key={label as string} className="rounded-xl border border-border bg-background/60 px-3 py-2 flex items-center justify-between gap-2">
-                <dt className="text-muted-foreground">{label as string}</dt>
+            {roleDocs.map((d) => (
+              <div key={d.field} className="rounded-xl border border-border bg-background/60 px-3 py-2 flex items-center justify-between gap-2">
+                <dt className="text-muted-foreground">{d.label}</dt>
+                {(() => { const value = docs[d.field]; return (
                 <dd className={`font-medium ${value ? "text-accent" : "text-muted-foreground"}`}>
                   {value ? "Uploaded &amp; locked" : "Not provided"}
                 </dd>
+                ); })()}
               </div>
             ))}
           </dl>
@@ -377,20 +372,14 @@ function OnboardingStatusInner({ provider, onUpdated }: { provider: any; onUpdat
         <h3 className="font-semibold text-primary text-sm flex items-center gap-2"><UploadCloud className="h-4 w-4" /> Credential documents</h3>
         <p className="text-xs text-muted-foreground">Upload a replacement at any time — the newest file is what the admin reviewer sees.</p>
         <div className="grid md:grid-cols-2 gap-4">
-          <FileUpload bucket="credentials" folder="mdcn" label="Current practicing license (PDF/JPG)"
-                      value={docs.license_document_url} onChange={(v) => setDocs({ ...docs, license_document_url: v })} />
-          <FileUpload bucket="avatars" folder="providers" label="Profile photo" accept="image/*"
-                      value={docs.photo_url} onChange={(v) => setDocs({ ...docs, photo_url: v })} />
-          <FileUpload bucket="credentials" folder="signature" label="Signed signature photo" accept="image/*"
-                      value={docs.signature_url} onChange={(v) => setDocs({ ...docs, signature_url: v })} />
-          {isFacility && (
-            <>
-              <FileUpload bucket="credentials" folder="cac" label="CAC certificate (PDF/JPG)"
-                          value={docs.cac_document_url} onChange={(v) => setDocs({ ...docs, cac_document_url: v })} />
-              <FileUpload bucket="credentials" folder="ndpc" label="NDPC registration document (PDF/JPG)"
-                          value={docs.ndpc_document_url} onChange={(v) => setDocs({ ...docs, ndpc_document_url: v })} />
-            </>
-          )}
+          {roleDocs.map((d) => (
+            <FileUpload key={d.field} bucket={d.bucket} folder={d.folder}
+                        label={`${d.label}${d.required ? "" : " (optional)"}`}
+                        accept={d.accept ?? (d.imagesOnly ? "image/*" : undefined)}
+                        imagesOnly={d.imagesOnly}
+                        value={docs[d.field] ?? ""}
+                        onChange={(v) => setDocs({ ...docs, [d.field]: v })} />
+          ))}
         </div>
         <Button onClick={resubmit} disabled={saving} className="w-full btn-gradient rounded-xl">
           {saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : <><RefreshCw className="h-4 w-4" /> {rejected ? "Resubmit for verification" : "Save & update my submission"}</>}
