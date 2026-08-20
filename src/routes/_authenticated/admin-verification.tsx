@@ -15,6 +15,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { logCredentialEvent } from "@/lib/credential-audit";
 import { expiryStatus, expiryTone } from "@/lib/credential-expiry";
 import { evaluateCredentials, providerKindLabel } from "@/lib/credential-requirements";
+import { onboardingRoleFor, roleProfile, documentsFor } from "@/lib/onboarding-documents";
 import { CredentialPreview, type PreviewDoc } from "@/components/credential-preview";
 import { notifyCredentialEvent } from "@/lib/credential-notify.functions";
 import { exportAuditCsv, exportAuditPdf, type AuditRow } from "@/lib/credential-audit-export";
@@ -38,14 +39,28 @@ export const Route = createFileRoute("/_authenticated/admin-verification")({
   component: AdminVerification,
 });
 
-const CHECKS = [
-  { key: "mdcn", label: "MDCN folio verified on portal.mdcn.gov.ng" },
-  { key: "license", label: "Practicing license document reviewed" },
-  { key: "cac", label: "CAC RC confirmed active on search.cac.gov.ng" },
-  { key: "ndpc", label: "NDPC registration verified (or exemption noted)" },
-  { key: "photo", label: "Profile photo matches license identity" },
-  { key: "bank", label: "Paystack settlement subaccount provisioned & validated" },
-] as const;
+type Check = { key: string; label: string };
+
+/**
+ * Register-specific vetting checklist. The provider's account role decides
+ * which identifiers and documents the reviewer must confirm, so nurses are
+ * checked against NMCN, labs against MLSCN, pharmacies against PCN and so on
+ * instead of everybody being checked against MDCN/CAC.
+ */
+function checksForRole(role: string | null | undefined, isConsultant: boolean): Check[] {
+  const spec = roleProfile(onboardingRoleFor(role));
+  const identifierChecks = spec.identifiers
+    .filter((i) => i.required)
+    .map((i) => ({ key: `id_${i.field}`, label: `${i.label} verified against the ${spec.register} register` }));
+  const documentChecks = documentsFor(spec, isConsultant)
+    .filter((d) => d.required)
+    .map((d) => ({ key: `doc_${d.field}`, label: `${d.label} reviewed` }));
+  return [
+    ...identifierChecks,
+    ...documentChecks,
+    { key: "bank", label: "Paystack settlement subaccount provisioned & validated" },
+  ];
+}
 
 const FILTERS = ["pending", "verified", "rejected", "all"] as const;
 
