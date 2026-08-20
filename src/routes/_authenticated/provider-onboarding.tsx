@@ -86,7 +86,7 @@ function ProviderOnboarding() {
           {isFacility ? <Building2 className="h-4 w-4" /> : <Stethoscope className="h-4 w-4" />}
           {profile.label} onboarding · vetted against {profile.register}
         </div>
-        <ProviderForm type={providerType} onSubmitted={reload} />
+        <ProviderForm type={providerType} profile={profile} onSubmitted={reload} />
       </div>
       )}
     </PageShell>
@@ -247,38 +247,34 @@ function VerificationStatusSection({ provider }: { provider: any }) {
 function OnboardingStatusInner({ provider, onUpdated }: { provider: any; onUpdated: () => void }) {
   const { user, primaryRole } = useAuth();
   const specialtyOptions = specialtiesForRole(primaryRole);
-  const isFacility = provider.provider_type === "hospital_facility";
+  const roleSpec = roleProfile(onboardingRoleFor(primaryRole));
+  const isFacility = roleSpec.isFacility;
+  const roleDocs = documentsFor(roleSpec, !!provider.is_consultant);
   const status = (provider.verification_status ?? "pending") as string;
   const rejected = status === "rejected" || status === "suspended";
   const verified = status === "verified" || status === "approved" || status === "active";
-  const [docs, setDocs] = useState({
-    license_document_url: provider.license_document_url ?? "",
-    photo_url: provider.photo_url ?? "",
-    signature_url: provider.signature_url ?? "",
-    cac_document_url: provider.cac_document_url ?? "",
-    ndpc_document_url: provider.ndpc_document_url ?? "",
-  });
+  const [docs, setDocs] = useState<Record<string, string>>(() =>
+    Object.fromEntries(roleDocs.map((d) => [d.field, provider[d.field] ?? ""])),
+  );
   const [saving, setSaving] = useState(false);
   const [specialty, setSpecialty] = useState<string>(provider.specialty ?? "");
 
+  // The role resolves asynchronously, so re-seed once the correct document
+  // set for this register is known.
+  useEffect(() => {
+    setDocs(Object.fromEntries(roleDocs.map((d) => [d.field, provider[d.field] ?? ""])));
+  }, [roleSpec.role, provider.id]);
+
   const missing = [
     !provider.paystack_subaccount_code && "Paystack settlement subaccount",
-    !docs.license_document_url && "Practicing license document",
-    !docs.photo_url && "Profile photo",
-    !docs.signature_url && "Signature",
+    ...roleDocs.filter((d) => d.required && !docs[d.field]).map((d) => d.label),
   ].filter(Boolean) as string[];
 
   async function resubmit() {
     setSaving(true);
-    const { error } = await supabase.from("providers").update({
-      ...docs,
-      specialty: specialty || null,
-      license_document_url: docs.license_document_url || null,
-      photo_url: docs.photo_url || null,
-      signature_url: docs.signature_url || null,
-      cac_document_url: docs.cac_document_url || null,
-      ndpc_document_url: docs.ndpc_document_url || null,
-    }).eq("id", provider.id);
+    const patch: Record<string, unknown> = { specialty: specialty || null };
+    for (const d of roleDocs) patch[d.field] = docs[d.field] || null;
+    const { error } = await supabase.from("providers").update(patch).eq("id", provider.id);
     setSaving(false);
     if (error) return toast.error(error.message);
     await supabase.from("provider_verification_audit").insert({
@@ -347,19 +343,14 @@ function OnboardingStatusInner({ provider, onUpdated }: { provider: any; onUpdat
                 <dd className="font-medium text-primary mt-0.5">{provider.specialty || "—"}</dd>
               </div>
             )}
-            {[
-              ["Practicing license", docs.license_document_url],
-              ["Profile photo", docs.photo_url],
-              ["Signature", docs.signature_url],
-              ...(isFacility
-                ? ([["CAC certificate", docs.cac_document_url], ["NDPC registration", docs.ndpc_document_url]] as Array<[string, string]>)
-                : []),
-            ].map(([label, value]) => (
-              <div key={label as string} className="rounded-xl border border-border bg-background/60 px-3 py-2 flex items-center justify-between gap-2">
-                <dt className="text-muted-foreground">{label as string}</dt>
+            {roleDocs.map((d) => (
+              <div key={d.field} className="rounded-xl border border-border bg-background/60 px-3 py-2 flex items-center justify-between gap-2">
+                <dt className="text-muted-foreground">{d.label}</dt>
+                {(() => { const value = docs[d.field]; return (
                 <dd className={`font-medium ${value ? "text-accent" : "text-muted-foreground"}`}>
                   {value ? "Uploaded &amp; locked" : "Not provided"}
                 </dd>
+                ); })()}
               </div>
             ))}
           </dl>
@@ -381,20 +372,14 @@ function OnboardingStatusInner({ provider, onUpdated }: { provider: any; onUpdat
         <h3 className="font-semibold text-primary text-sm flex items-center gap-2"><UploadCloud className="h-4 w-4" /> Credential documents</h3>
         <p className="text-xs text-muted-foreground">Upload a replacement at any time — the newest file is what the admin reviewer sees.</p>
         <div className="grid md:grid-cols-2 gap-4">
-          <FileUpload bucket="credentials" folder="mdcn" label="Current practicing license (PDF/JPG)"
-                      value={docs.license_document_url} onChange={(v) => setDocs({ ...docs, license_document_url: v })} />
-          <FileUpload bucket="avatars" folder="providers" label="Profile photo" accept="image/*"
-                      value={docs.photo_url} onChange={(v) => setDocs({ ...docs, photo_url: v })} />
-          <FileUpload bucket="credentials" folder="signature" label="Signed signature photo" accept="image/*"
-                      value={docs.signature_url} onChange={(v) => setDocs({ ...docs, signature_url: v })} />
-          {isFacility && (
-            <>
-              <FileUpload bucket="credentials" folder="cac" label="CAC certificate (PDF/JPG)"
-                          value={docs.cac_document_url} onChange={(v) => setDocs({ ...docs, cac_document_url: v })} />
-              <FileUpload bucket="credentials" folder="ndpc" label="NDPC registration document (PDF/JPG)"
-                          value={docs.ndpc_document_url} onChange={(v) => setDocs({ ...docs, ndpc_document_url: v })} />
-            </>
-          )}
+          {roleDocs.map((d) => (
+            <FileUpload key={d.field} bucket={d.bucket} folder={d.folder}
+                        label={`${d.label}${d.required ? "" : " (optional)"}`}
+                        accept={d.accept ?? (d.imagesOnly ? "image/*" : undefined)}
+                        imagesOnly={d.imagesOnly}
+                        value={docs[d.field] ?? ""}
+                        onChange={(v) => setDocs({ ...docs, [d.field]: v })} />
+          ))}
         </div>
         <Button onClick={resubmit} disabled={saving} className="w-full btn-gradient rounded-xl">
           {saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : <><RefreshCw className="h-4 w-4" /> {rejected ? "Resubmit for verification" : "Save & update my submission"}</>}
@@ -409,7 +394,11 @@ function FormCard({ children }: { children: React.ReactNode }) {
   return <div className="glass-panel rounded-3xl p-6 md:p-8 space-y-4">{children}</div>;
 }
 
-function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hospital_facility"; onSubmitted: () => void }) {
+function ProviderForm({ type, profile: roleSpec, onSubmitted }: {
+  type: "independent_doctor" | "hospital_facility";
+  profile: RoleProfile;
+  onSubmitted: () => void;
+}) {
   const { user, profile, primaryRole } = useAuth();
   const specialtyOptions = specialtiesForRole(primaryRole);
   const [loading, setLoading] = useState(false);
@@ -497,13 +486,15 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
       is_consultant: !!form.is_consultant,
       fellowship_certificate_url: form.fellowship_certificate_url || null,
     };
-    if (type === "independent_doctor") {
-      payload.mdcn_folio = form.mdcn_folio;
-    } else {
-      payload.smoh_license_number = form.smoh_license_number;
-      payload.cac_rc_number = form.cac_rc_number;
-      payload.medical_director_name = form.medical_director_name;
-      payload.medical_director_mdcn = form.medical_director_mdcn;
+    // Only the identifiers and documents the role actually requires are sent.
+    for (const spec of roleSpec.identifiers) payload[spec.field] = form[spec.field] || null;
+    for (const doc of documentsFor(roleSpec, !!form.is_consultant)) payload[doc.field] = form[doc.field] || null;
+
+    const missing = missingRequirements(roleSpec, form, !!form.is_consultant);
+    if (missing.length > 0) {
+      setLoading(false);
+      setSubmitError(`Please complete these ${roleSpec.register} requirements first: ${missing.join(", ")}.`);
+      return;
     }
 
     try {
@@ -553,8 +544,7 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
                value={form.full_name} onChange={(v) => setForm({ ...form, full_name: v })} required />
         <Field label="Email" id="pr_email" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} required />
 
-        {type === "independent_doctor" ? (
-          <>
+        {!roleSpec.isFacility && (
           <div>
             <Label htmlFor="pr_specialty">Health specialty</Label>
             <Select value={form.specialty} onValueChange={(v) => setForm({ ...form, specialty: v })}>
@@ -565,16 +555,16 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
             </Select>
             <p className="text-xs text-muted-foreground mt-1">Patients search the directory by specialty, so pick the one you practise.</p>
           </div>
-          <Field label="MDCN Folio Number (Format: FM/XXXXX or M/XXXXX)" id="pr_mdcn"
-                 value={form.mdcn_folio} onChange={(v) => setForm({ ...form, mdcn_folio: v.toUpperCase() })}
-                 pattern="^(FM|M)\/[A-Z0-9]{3,}$" placeholder="FM/12345" required />
-          <div className="grid md:grid-cols-2 gap-4">
-            <Field label="Licence issue date" id="pr_lic_issue" type="date"
-                   value={form.mdcn_license_issue_date} onChange={(v) => setForm({ ...form, mdcn_license_issue_date: v })} required />
-            <Field label="Licence expiry date" id="pr_lic_exp" type="date"
-                   value={form.mdcn_license_expiry_date} onChange={(v) => setForm({ ...form, mdcn_license_expiry_date: v })} required />
-          </div>
-          <div className="grid md:grid-cols-2 gap-4">
+        )}
+
+        <div className="grid md:grid-cols-2 gap-4">
+          {roleSpec.identifiers.map((spec) => (
+            <Field key={spec.field} id={`pr_${spec.field}`} label={spec.label} type={spec.type ?? "text"}
+                   value={form[spec.field] ?? ""} required={spec.required}
+                   pattern={spec.pattern} placeholder={spec.placeholder}
+                   onChange={(v) => setForm({ ...form, [spec.field]: spec.uppercase ? v.toUpperCase() : v })} />
+          ))}
+          {roleSpec.identifiers.some((s) => s.field === "gov_id_number") && (
             <div>
               <Label htmlFor="pr_gov_type">Government ID type</Label>
               <Select value={form.gov_id_type} onValueChange={(v) => setForm({ ...form, gov_id_type: v })}>
@@ -586,31 +576,15 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
                 </SelectContent>
               </Select>
             </div>
-            <Field label="Government ID number" id="pr_gov_num"
-                   value={form.gov_id_number} onChange={(v) => setForm({ ...form, gov_id_number: v })} required />
-          </div>
-          <Field label="Indemnity insurance expiry date" id="pr_indemnity_exp" type="date"
-                 value={form.indemnity_expiry_date} onChange={(v) => setForm({ ...form, indemnity_expiry_date: v })} />
+          )}
+        </div>
+
+        {roleSpec.hasConsultantOption && (
           <label className="flex items-center gap-2 text-sm text-primary">
             <input type="checkbox" checked={!!form.is_consultant}
                    onChange={(e) => setForm({ ...form, is_consultant: e.target.checked })} />
             I am a consultant / specialist (fellowship certificate required)
           </label>
-          </>
-        ) : (
-          <>
-            <Field label="SMOH / HEFAMAA License Number" id="pr_smoh"
-                   value={form.smoh_license_number} onChange={(v) => setForm({ ...form, smoh_license_number: v })} required />
-            <Field label="CAC RC Number" id="pr_cac"
-                   value={form.cac_rc_number} onChange={(v) => setForm({ ...form, cac_rc_number: v })} required />
-            <div className="grid md:grid-cols-2 gap-4">
-              <Field label="Medical Director's Full Name" id="pr_md_name"
-                     value={form.medical_director_name} onChange={(v) => setForm({ ...form, medical_director_name: v })} required />
-              <Field label="Director's MDCN Folio" id="pr_md_mdcn"
-                     value={form.medical_director_mdcn} onChange={(v) => setForm({ ...form, medical_director_mdcn: v.toUpperCase() })}
-                     pattern="^(FM|M)\/[A-Z0-9]{3,}$" placeholder="FM/12345" required />
-            </div>
-          </>
         )}
 
         <div>
@@ -651,45 +625,17 @@ function ProviderForm({ type, onSubmitted }: { type: "independent_doctor" | "hos
         </div>
 
         <div className="pt-2 border-t border-border">
-          <h3 className="font-semibold text-primary text-sm mb-3">Credential Documents</h3>
+          <h3 className="font-semibold text-primary text-sm mb-3">Credential documents · {roleSpec.register}</h3>
           <div className="grid md:grid-cols-2 gap-4">
-            <FileUpload bucket="credentials" folder="mdcn" label="Current MDCN Practicing License (PDF/JPG)"
-                        value={form.license_document_url} onChange={(v) => setForm({ ...form, license_document_url: v })} />
-            <FileUpload bucket="avatars" folder="providers" label="Profile Photo" accept="image/*"
-                        value={form.photo_url} onChange={(v) => setForm({ ...form, photo_url: v })} />
-            <FileUpload bucket="credentials" folder="signature" label="Signed Signature Photo" accept="image/*"
-                        value={form.signature_url} onChange={(v) => setForm({ ...form, signature_url: v })} />
-            {type === "independent_doctor" && (
-              <>
-                <FileUpload bucket="credentials" folder="gov-id" label="Government ID (NIN / Passport / Driver's licence)"
-                            value={form.gov_id_document_url} onChange={(v) => setForm({ ...form, gov_id_document_url: v })} />
-                <FileUpload bucket="credentials" folder="mdcn-full-reg" label="MDCN Full Registration (F/REG) Certificate"
-                            value={form.mdcn_full_reg_certificate_url} onChange={(v) => setForm({ ...form, mdcn_full_reg_certificate_url: v })} />
-                <FileUpload bucket="credentials" folder="degree" label="MBBS / BDS Degree Certificate"
-                            value={form.degree_certificate_url} onChange={(v) => setForm({ ...form, degree_certificate_url: v })} />
-                <FileUpload bucket="credentials" folder="indemnity" label="Professional Indemnity Insurance"
-                            value={form.indemnity_document_url} onChange={(v) => setForm({ ...form, indemnity_document_url: v })} />
-                {form.is_consultant && (
-                  <FileUpload bucket="credentials" folder="fellowship" label="Specialist / Fellowship Certificate"
-                              value={form.fellowship_certificate_url} onChange={(v) => setForm({ ...form, fellowship_certificate_url: v })} />
-                )}
-              </>
-            )}
-            {type === "hospital_facility" && (
-              <FileUpload bucket="credentials" folder="cac" label="CAC Certificate (PDF/JPG)"
-                          value={form.cac_document_url} onChange={(v) => setForm({ ...form, cac_document_url: v })} />
-            )}
+            {documentsFor(roleSpec, !!form.is_consultant).map((doc) => (
+              <FileUpload key={doc.field} bucket={doc.bucket} folder={doc.folder}
+                          label={`${doc.label}${doc.required ? "" : " (optional)"}`}
+                          accept={doc.accept ?? (doc.imagesOnly ? "image/*" : undefined)}
+                          imagesOnly={doc.imagesOnly}
+                          value={form[doc.field] ?? ""}
+                          onChange={(v) => setForm({ ...form, [doc.field]: v })} />
+            ))}
           </div>
-          {type === "hospital_facility" && (
-            <div className="grid md:grid-cols-2 gap-4 mt-4">
-              <Field label="NDPC Registration Number (optional)" id="pr_ndpc_num"
-                     value={form.ndpc_registration_number}
-                     onChange={(v) => setForm({ ...form, ndpc_registration_number: v })}
-                     placeholder="NDPC/DCP/XXXXX" />
-              <FileUpload bucket="credentials" folder="ndpc" label="NDPC Registration Document (PDF/JPG)"
-                          value={form.ndpc_document_url} onChange={(v) => setForm({ ...form, ndpc_document_url: v })} />
-            </div>
-          )}
         </div>
 
         <Button type="submit" disabled={loading || !subaccount} className="w-full">
