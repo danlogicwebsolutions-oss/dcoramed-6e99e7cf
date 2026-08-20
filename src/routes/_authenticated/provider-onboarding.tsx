@@ -646,6 +646,7 @@ function ProviderForm({ type, profile: roleSpec, onSubmitted }: {
               <FileUpload key={doc.field} bucket={doc.bucket} folder={doc.folder}
                           label={`${doc.label}${doc.required ? "" : " (optional)"}`}
                           accept={doc.accept ?? (doc.imagesOnly ? "image/*" : undefined)}
+                          imagesOnly={doc.imagesOnly}
                           value={form[doc.field] ?? ""}
                           onChange={(v) => setForm({ ...form, [doc.field]: v })} />
             ))}
