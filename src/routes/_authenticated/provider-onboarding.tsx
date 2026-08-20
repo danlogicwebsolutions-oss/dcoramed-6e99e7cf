@@ -559,8 +559,7 @@ function ProviderForm({ type, profile: roleSpec, onSubmitted }: {
                value={form.full_name} onChange={(v) => setForm({ ...form, full_name: v })} required />
         <Field label="Email" id="pr_email" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} required />
 
-        {type === "independent_doctor" ? (
-          <>
+        {!roleSpec.isFacility && (
           <div>
             <Label htmlFor="pr_specialty">Health specialty</Label>
             <Select value={form.specialty} onValueChange={(v) => setForm({ ...form, specialty: v })}>
@@ -571,16 +570,16 @@ function ProviderForm({ type, profile: roleSpec, onSubmitted }: {
             </Select>
             <p className="text-xs text-muted-foreground mt-1">Patients search the directory by specialty, so pick the one you practise.</p>
           </div>
-          <Field label="MDCN Folio Number (Format: FM/XXXXX or M/XXXXX)" id="pr_mdcn"
-                 value={form.mdcn_folio} onChange={(v) => setForm({ ...form, mdcn_folio: v.toUpperCase() })}
-                 pattern="^(FM|M)\/[A-Z0-9]{3,}$" placeholder="FM/12345" required />
-          <div className="grid md:grid-cols-2 gap-4">
-            <Field label="Licence issue date" id="pr_lic_issue" type="date"
-                   value={form.mdcn_license_issue_date} onChange={(v) => setForm({ ...form, mdcn_license_issue_date: v })} required />
-            <Field label="Licence expiry date" id="pr_lic_exp" type="date"
-                   value={form.mdcn_license_expiry_date} onChange={(v) => setForm({ ...form, mdcn_license_expiry_date: v })} required />
-          </div>
-          <div className="grid md:grid-cols-2 gap-4">
+        )}
+
+        <div className="grid md:grid-cols-2 gap-4">
+          {roleSpec.identifiers.map((spec) => (
+            <Field key={spec.field} id={`pr_${spec.field}`} label={spec.label} type={spec.type ?? "text"}
+                   value={form[spec.field] ?? ""} required={spec.required}
+                   pattern={spec.pattern} placeholder={spec.placeholder}
+                   onChange={(v) => setForm({ ...form, [spec.field]: spec.uppercase ? v.toUpperCase() : v })} />
+          ))}
+          {roleSpec.identifiers.some((s) => s.field === "gov_id_number") && (
             <div>
               <Label htmlFor="pr_gov_type">Government ID type</Label>
               <Select value={form.gov_id_type} onValueChange={(v) => setForm({ ...form, gov_id_type: v })}>
@@ -592,31 +591,15 @@ function ProviderForm({ type, profile: roleSpec, onSubmitted }: {
                 </SelectContent>
               </Select>
             </div>
-            <Field label="Government ID number" id="pr_gov_num"
-                   value={form.gov_id_number} onChange={(v) => setForm({ ...form, gov_id_number: v })} required />
-          </div>
-          <Field label="Indemnity insurance expiry date" id="pr_indemnity_exp" type="date"
-                 value={form.indemnity_expiry_date} onChange={(v) => setForm({ ...form, indemnity_expiry_date: v })} />
+          )}
+        </div>
+
+        {roleSpec.hasConsultantOption && (
           <label className="flex items-center gap-2 text-sm text-primary">
             <input type="checkbox" checked={!!form.is_consultant}
                    onChange={(e) => setForm({ ...form, is_consultant: e.target.checked })} />
             I am a consultant / specialist (fellowship certificate required)
           </label>
-          </>
-        ) : (
-          <>
-            <Field label="SMOH / HEFAMAA License Number" id="pr_smoh"
-                   value={form.smoh_license_number} onChange={(v) => setForm({ ...form, smoh_license_number: v })} required />
-            <Field label="CAC RC Number" id="pr_cac"
-                   value={form.cac_rc_number} onChange={(v) => setForm({ ...form, cac_rc_number: v })} required />
-            <div className="grid md:grid-cols-2 gap-4">
-              <Field label="Medical Director's Full Name" id="pr_md_name"
-                     value={form.medical_director_name} onChange={(v) => setForm({ ...form, medical_director_name: v })} required />
-              <Field label="Director's MDCN Folio" id="pr_md_mdcn"
-                     value={form.medical_director_mdcn} onChange={(v) => setForm({ ...form, medical_director_mdcn: v.toUpperCase() })}
-                     pattern="^(FM|M)\/[A-Z0-9]{3,}$" placeholder="FM/12345" required />
-            </div>
-          </>
         )}
 
         <div>
