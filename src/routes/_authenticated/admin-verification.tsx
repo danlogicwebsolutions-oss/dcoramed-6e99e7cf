@@ -354,7 +354,9 @@ function ProviderReviewCard({ provider, actorId, onDone, selected, onSelect }: {
 
   const status = (provider.verification_status ?? "pending").toLowerCase();
   const isActive = provider.is_active !== false;
-  const allChecked = CHECKS.every((c) => checks[c.key]);
+  const checkList = checksForRole(provider.account_role ?? provider.provider_type, provider.is_consultant === true);
+  const allChecked = checkList.every((c) => checks[c.key]);
+
   const hasSubaccount = !!provider.paystack_subaccount_code;
   const submission = evaluateCredentials(provider.provider_type, provider);
 
