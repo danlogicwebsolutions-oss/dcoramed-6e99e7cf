@@ -72,6 +72,8 @@
 
 :root {
   --radius: 0.875rem;
+  /* Subtle cream diagonal-grid paper texture used on all light surfaces */
+  --texture-paper: url("/__l5e/assets-v1/e973939f-5e5d-4268-9cad-98938e79a6fb/cream-grid-texture.jpg");
   --background: oklch(0.995 0.003 240);
   --foreground: oklch(0.22 0.06 255);
   --card: oklch(1 0 0);
