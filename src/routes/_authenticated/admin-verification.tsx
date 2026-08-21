@@ -544,7 +544,7 @@ function ProviderReviewCard({ provider, actorId, onDone, selected, onSelect }: {
       <div className="mt-4 pt-3 border-t border-border">
         <div className="text-xs font-semibold text-primary mb-2">Credential vetting checklist (all required to approve)</div>
         <div className="grid md:grid-cols-2 gap-2 text-xs">
-          {CHECKS.map((c) => (
+          {checkList.map((c) => (
             <label key={c.key} htmlFor={`${c.key}-${provider.id}`} className="flex items-start gap-2 cursor-pointer">
               <Checkbox id={`${c.key}-${provider.id}`} checked={!!checks[c.key]}
                         onCheckedChange={(v) => setChecks({ ...checks, [c.key]: Boolean(v) })} className="mt-0.5" />
