@@ -1,0 +1,1 @@
+REVOKE ALL ON FUNCTION public.enforce_payment_attempt_amount() FROM PUBLIC, anon, authenticated;
