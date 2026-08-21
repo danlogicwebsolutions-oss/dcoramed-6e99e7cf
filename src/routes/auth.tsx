@@ -80,6 +80,7 @@ function AuthPage() {
 
   return (
     <div className="min-h-screen bg-[#0a1120] text-slate-100 relative overflow-hidden">
+      <PortalBackdrop portal={portal?.key ?? "default"} />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.15),transparent_55%),radial-gradient(ellipse_at_bottom,rgba(26,54,93,0.6),transparent_60%)]" />
       <div className="absolute inset-0 bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2260%22 height=%2260%22><path d=%22M0 30h60M30 0v60%22 stroke=%22%23ffffff08%22 stroke-width=%221%22/></svg>')]" />
 
