@@ -12,6 +12,7 @@ import { friendlyAuthError } from "@/lib/auth-errors";
 import { ensureValidSession, hardSignOut } from "@/lib/session-guard";
 import { trackAuth } from "@/lib/auth-telemetry";
 import { resetMyAuthenticator } from "@/lib/admin-mfa.functions";
+import { PortalBackdrop } from "@/components/portal-backdrop";
 
 export const Route = createFileRoute("/admin-login")({
   head: () => ({
