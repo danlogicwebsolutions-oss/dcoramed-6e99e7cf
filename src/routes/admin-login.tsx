@@ -12,6 +12,7 @@ import { friendlyAuthError } from "@/lib/auth-errors";
 import { ensureValidSession, hardSignOut } from "@/lib/session-guard";
 import { trackAuth } from "@/lib/auth-telemetry";
 import { resetMyAuthenticator } from "@/lib/admin-mfa.functions";
+import { PortalBackdrop } from "@/components/portal-backdrop";
 
 export const Route = createFileRoute("/admin-login")({
   head: () => ({
@@ -230,6 +231,7 @@ function AdminLogin() {
 
   return (
     <div className="min-h-screen bg-[#0a1120] text-slate-100 relative overflow-hidden">
+      <PortalBackdrop portal="admin" />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(20,184,166,0.16),transparent_55%),radial-gradient(ellipse_at_bottom,rgba(26,54,93,0.6),transparent_60%)]" />
 
       <header className="relative z-10 mx-auto max-w-5xl px-4 pt-8 flex items-center justify-between">
