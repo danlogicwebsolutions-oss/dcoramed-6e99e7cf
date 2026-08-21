@@ -240,13 +240,23 @@
 }
 
 @utility glass-panel {
-  background: color-mix(in oklab, white 65%, transparent);
+  background:
+    linear-gradient(0deg, color-mix(in oklab, white 78%, transparent), color-mix(in oklab, white 78%, transparent)),
+    var(--texture-paper) center / 420px auto repeat;
   border: 1px solid color-mix(in oklab, white 55%, transparent);
   backdrop-filter: blur(18px) saturate(140%);
   box-shadow:
     0 30px 60px -30px color-mix(in oklab, oklch(0.33 0.09 255) 35%, transparent),
     inset 0 1px 0 color-mix(in oklab, white 80%, transparent);
 }
+
+/* Opt-in texture for plain white cards/sections */
+@utility paper-surface {
+  background-image: var(--texture-paper);
+  background-size: 420px auto;
+  background-repeat: repeat;
+}
+
 
 .dark .glass-panel {
   background: color-mix(in oklab, oklch(0.19 0.04 260) 65%, transparent);
