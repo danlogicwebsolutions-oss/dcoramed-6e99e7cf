@@ -88,9 +88,22 @@ function AdminVerification() {
   async function load() {
     const { data, error } = await supabase.from("providers").select("*").order("created_at", { ascending: false });
     if (error) toast.error(error.message);
-    setRows(data ?? []);
+    const list = data ?? [];
+    // Resolve each provider's account role so the vetting checklist matches
+    // the register they belong to (MDCN, NMCN, MLSCN, PCN, CAC ...).
+    const userIds = list.map((p) => p.user_id).filter(Boolean) as string[];
+    let roleByUser: Record<string, string> = {};
+    if (userIds.length > 0) {
+      const { data: roles } = await supabase.from("user_roles").select("user_id, role").in("user_id", userIds);
+      for (const r of roles ?? []) {
+        const role = String(r.role);
+        if (role !== "patient" || !roleByUser[r.user_id]) roleByUser[r.user_id] = role;
+      }
+    }
+    setRows(list.map((p) => ({ ...p, account_role: p.user_id ? roleByUser[p.user_id] ?? null : null })));
     setSelected({});
   }
+
   useEffect(() => { void load(); }, []);
 
   const filtered = (rows ?? []).filter((p) => {
