@@ -88,9 +88,22 @@ function AdminVerification() {
   async function load() {
     const { data, error } = await supabase.from("providers").select("*").order("created_at", { ascending: false });
     if (error) toast.error(error.message);
-    setRows(data ?? []);
+    const list = data ?? [];
+    // Resolve each provider's account role so the vetting checklist matches
+    // the register they belong to (MDCN, NMCN, MLSCN, PCN, CAC ...).
+    const userIds = list.map((p) => p.user_id).filter(Boolean) as string[];
+    let roleByUser: Record<string, string> = {};
+    if (userIds.length > 0) {
+      const { data: roles } = await supabase.from("user_roles").select("user_id, role").in("user_id", userIds);
+      for (const r of roles ?? []) {
+        const role = String(r.role);
+        if (role !== "patient" || !roleByUser[r.user_id]) roleByUser[r.user_id] = role;
+      }
+    }
+    setRows(list.map((p) => ({ ...p, account_role: p.user_id ? roleByUser[p.user_id] ?? null : null })));
     setSelected({});
   }
+
   useEffect(() => { void load(); }, []);
 
   const filtered = (rows ?? []).filter((p) => {
@@ -341,7 +354,9 @@ function ProviderReviewCard({ provider, actorId, onDone, selected, onSelect }: {
 
   const status = (provider.verification_status ?? "pending").toLowerCase();
   const isActive = provider.is_active !== false;
-  const allChecked = CHECKS.every((c) => checks[c.key]);
+  const checkList = checksForRole(provider.account_role ?? provider.provider_type, provider.is_consultant === true);
+  const allChecked = checkList.every((c) => checks[c.key]);
+
   const hasSubaccount = !!provider.paystack_subaccount_code;
   const submission = evaluateCredentials(provider.provider_type, provider);
 
@@ -529,7 +544,7 @@ function ProviderReviewCard({ provider, actorId, onDone, selected, onSelect }: {
       <div className="mt-4 pt-3 border-t border-border">
         <div className="text-xs font-semibold text-primary mb-2">Credential vetting checklist (all required to approve)</div>
         <div className="grid md:grid-cols-2 gap-2 text-xs">
-          {CHECKS.map((c) => (
+          {checkList.map((c) => (
             <label key={c.key} htmlFor={`${c.key}-${provider.id}`} className="flex items-start gap-2 cursor-pointer">
               <Checkbox id={`${c.key}-${provider.id}`} checked={!!checks[c.key]}
                         onCheckedChange={(v) => setChecks({ ...checks, [c.key]: Boolean(v) })} className="mt-0.5" />

@@ -274,7 +274,7 @@ function OnboardingStatusInner({ provider, onUpdated }: { provider: any; onUpdat
     setSaving(true);
     const patch: Record<string, unknown> = { specialty: specialty || null };
     for (const d of roleDocs) patch[d.field] = docs[d.field] || null;
-    const { error } = await supabase.from("providers").update(patch).eq("id", provider.id);
+    const { error } = await supabase.from("providers").update(patch as never).eq("id", provider.id);
     setSaving(false);
     if (error) return toast.error(error.message);
     await supabase.from("provider_verification_audit").insert({
