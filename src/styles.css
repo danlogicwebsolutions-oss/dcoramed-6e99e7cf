@@ -167,6 +167,10 @@
 
   body {
     background-color: var(--color-background);
+    background-image: var(--texture-paper);
+    background-size: 520px auto;
+    background-repeat: repeat;
+    background-attachment: fixed;
     color: var(--color-foreground);
     font-family: ui-sans-serif, system-ui, -apple-system, "Inter", sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -174,6 +178,11 @@
     /* keep content clear of the fixed emergency marquee */
     padding-bottom: 2rem;
   }
+
+  .dark body {
+    background-image: none;
+  }
+
 
   img,
   svg,
