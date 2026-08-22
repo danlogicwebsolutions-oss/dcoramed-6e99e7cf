@@ -102,8 +102,10 @@ function ResetPassword() {
   }
 
   return (
-    <main className="premium-backdrop min-h-dvh flex items-center justify-center px-4 py-16">
-      <div className="glass-panel w-full max-w-md rounded-2xl p-8">
+    <main className="premium-backdrop min-h-dvh flex items-center justify-center px-4 py-16 relative overflow-hidden">
+      <PortalBackdrop portal="provider" tone="light" />
+      <div className="glass-panel w-full max-w-md rounded-2xl p-8 relative z-10">
+
         <div className="flex items-center gap-2 text-primary mb-2">
           <ShieldCheck className="h-5 w-5" aria-hidden="true" />
           <span className="text-xs uppercase tracking-widest">Secure password reset</span>
