@@ -157,12 +157,114 @@ export type Database = {
           },
         ]
       }
+      booking_vitals: {
+        Row: {
+          allergies: string | null
+          blood_glucose_mmol: number | null
+          blood_group: string | null
+          booking_id: string
+          created_at: string
+          current_medications: string | null
+          diastolic_bp: number | null
+          head_circumference_cm: number | null
+          height_cm: number | null
+          id: string
+          muac_cm: number | null
+          notes: string | null
+          pain_score: number | null
+          patient_id: string | null
+          pulse_bpm: number | null
+          recorded_at: string
+          recorded_by: string | null
+          recorder_role: string | null
+          respiratory_rate: number | null
+          spo2_percent: number | null
+          systolic_bp: number | null
+          temperature_c: number | null
+          updated_at: string
+          urinalysis: string | null
+          weight_kg: number | null
+        }
+        Insert: {
+          allergies?: string | null
+          blood_glucose_mmol?: number | null
+          blood_group?: string | null
+          booking_id: string
+          created_at?: string
+          current_medications?: string | null
+          diastolic_bp?: number | null
+          head_circumference_cm?: number | null
+          height_cm?: number | null
+          id?: string
+          muac_cm?: number | null
+          notes?: string | null
+          pain_score?: number | null
+          patient_id?: string | null
+          pulse_bpm?: number | null
+          recorded_at?: string
+          recorded_by?: string | null
+          recorder_role?: string | null
+          respiratory_rate?: number | null
+          spo2_percent?: number | null
+          systolic_bp?: number | null
+          temperature_c?: number | null
+          updated_at?: string
+          urinalysis?: string | null
+          weight_kg?: number | null
+        }
+        Update: {
+          allergies?: string | null
+          blood_glucose_mmol?: number | null
+          blood_group?: string | null
+          booking_id?: string
+          created_at?: string
+          current_medications?: string | null
+          diastolic_bp?: number | null
+          head_circumference_cm?: number | null
+          height_cm?: number | null
+          id?: string
+          muac_cm?: number | null
+          notes?: string | null
+          pain_score?: number | null
+          patient_id?: string | null
+          pulse_bpm?: number | null
+          recorded_at?: string
+          recorded_by?: string | null
+          recorder_role?: string | null
+          respiratory_rate?: number | null
+          spo2_percent?: number | null
+          systolic_bp?: number | null
+          temperature_c?: number | null
+          updated_at?: string
+          urinalysis?: string | null
+          weight_kg?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_vitals_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: true
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_vitals_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bookings: {
         Row: {
           consent_agreed: boolean
           created_at: string
           duration_minutes: number
           id: string
+          nurse_fee_kobo: number
+          nurse_provider_id: string | null
+          nurse_share_kobo: number
           patient_id: string
           payment_status: string
           paystack_reference: string | null
@@ -181,6 +283,9 @@ export type Database = {
           created_at?: string
           duration_minutes?: number
           id?: string
+          nurse_fee_kobo?: number
+          nurse_provider_id?: string | null
+          nurse_share_kobo?: number
           patient_id: string
           payment_status?: string
           paystack_reference?: string | null
@@ -199,6 +304,9 @@ export type Database = {
           created_at?: string
           duration_minutes?: number
           id?: string
+          nurse_fee_kobo?: number
+          nurse_provider_id?: string | null
+          nurse_share_kobo?: number
           patient_id?: string
           payment_status?: string
           paystack_reference?: string | null
@@ -213,6 +321,13 @@ export type Database = {
           status?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "bookings_nurse_provider_id_fkey"
+            columns: ["nurse_provider_id"]
+            isOneToOne: false
+            referencedRelation: "providers"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "bookings_patient_id_fkey"
             columns: ["patient_id"]
@@ -2283,6 +2398,18 @@ export type Database = {
         }
         Returns: boolean
       }
+      list_nurse_directory: {
+        Args: never
+        Returns: {
+          consultation_fee_kobo: number
+          full_name: string
+          id: string
+          photo_url: string
+          specialty: string
+          user_id: string
+          verification_status: string
+        }[]
+      }
       list_provider_directory: {
         Args: never
         Returns: {
@@ -2305,6 +2432,10 @@ export type Database = {
           source_queue: string
         }
         Returns: number
+      }
+      nurse_owns_booking: {
+        Args: { _booking_id: string; _nurse_user_id: string }
+        Returns: boolean
       }
       patient_belongs_to_user: {
         Args: { _patient_id: string; _user_id: string }
