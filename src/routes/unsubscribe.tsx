@@ -56,8 +56,10 @@ function UnsubscribePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a1120] text-slate-100 flex items-center justify-center px-4">
-      <div className="w-full max-w-md rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-md p-8 text-center shadow-2xl">
+    <div className="min-h-screen bg-[#0a1120] text-slate-100 flex items-center justify-center px-4 relative overflow-hidden">
+      <PortalBackdrop portal="patient" />
+      <div className="relative z-10 w-full max-w-md rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-md p-8 text-center shadow-2xl">
+
         <img src={logo} alt="D-Coramed" className="h-12 w-12 mx-auto mb-4" />
         <div className="text-[10px] uppercase tracking-[0.3em] text-teal-400 mb-2">Email preferences</div>
 
