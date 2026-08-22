@@ -391,8 +391,14 @@ function OnboardingStatusInner({ provider, onUpdated }: { provider: any; onUpdat
 }
 
 function FormCard({ children }: { children: React.ReactNode }) {
-  return <div className="glass-panel rounded-3xl p-6 md:p-8 space-y-4">{children}</div>;
+  return (
+    <div className="relative overflow-hidden rounded-3xl">
+      <PortalBackdrop portal="provider" tone="light" />
+      <div className="glass-panel rounded-3xl p-6 md:p-8 space-y-4 relative z-10">{children}</div>
+    </div>
+  );
 }
+
 
 function ProviderForm({ type, profile: roleSpec, onSubmitted }: {
   type: "independent_doctor" | "hospital_facility";
