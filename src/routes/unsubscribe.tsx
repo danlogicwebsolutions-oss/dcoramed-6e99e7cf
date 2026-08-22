@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Loader2, MailX, CheckCircle2, AlertTriangle } from "lucide-react";
 import logo from "@/assets/dcoramed-logo.png";
+import { PortalBackdrop } from "@/components/portal-backdrop";
+
 
 export const Route = createFileRoute("/unsubscribe")({
   head: () => ({
