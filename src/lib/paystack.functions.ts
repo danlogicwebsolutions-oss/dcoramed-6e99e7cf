@@ -25,10 +25,11 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: bk } = await supabaseAdmin
       .from("bookings")
-      .select("id, provider_id, patient_id")
+      .select("id, provider_id, patient_id, nurse_provider_id")
       .eq("id", data.bookingId)
       .maybeSingle();
     if (!bk) throw new Error("Booking not found");
+
     const { data: pat } = await supabaseAdmin
       .from("patients").select("user_id").eq("id", bk.patient_id).maybeSingle();
     if (!pat || pat.user_id !== context.userId) throw new Error("Forbidden");
