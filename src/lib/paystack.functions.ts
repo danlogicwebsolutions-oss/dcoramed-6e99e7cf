@@ -151,8 +151,9 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
       patient_user_id: context.userId,
       paystack_reference: reference,
       amount_ngn: amountNgn,
-      platform_amount_ngn: commissionKobo / 100,
+      platform_amount_ngn: (commissionKobo + nurse.nurseFeeKobo) / 100,
       provider_amount_ngn: providerShareKobo / 100,
+
       status: "pending",
     });
     if (paymentInsertError) {
