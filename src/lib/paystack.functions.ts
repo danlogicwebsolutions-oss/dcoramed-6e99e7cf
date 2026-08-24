@@ -228,7 +228,7 @@ export const verifyPaystackTransaction = createServerFn({ method: "POST" })
         status: "successful",
         channel: json.data.channel,
         paid_at: json.data.paid_at,
-        platform_amount_ngn: (amounts?.platform_commission_kobo ?? 0) / 100,
+        platform_amount_ngn: ((amounts?.platform_commission_kobo ?? 0) + (amounts?.nurse_fee_kobo ?? 0)) / 100,
         provider_amount_ngn: (amounts?.provider_share_kobo ?? 0) / 100,
         raw_event: json.data as any,
       }).eq("paystack_reference", data.reference);
