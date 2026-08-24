@@ -59,14 +59,19 @@ export async function quoteNurseFee(admin: any, nurseProviderId: string | null |
 }
 
 
-export async function quoteBookingFee(admin: any, providerId: string): Promise<FeeQuote> {
-  const [{ data: provider }, { data: settings }] = await Promise.all([
+export async function quoteBookingFee(
+  admin: any,
+  providerId: string,
+  nurseProviderId?: string | null,
+): Promise<FeeQuote> {
+  const [{ data: provider }, { data: settings }, nurse] = await Promise.all([
     admin
       .from("providers")
       .select("id, full_name, consultation_fee_kobo, paystack_subaccount_code, verification_status, is_active")
       .eq("id", providerId)
       .maybeSingle(),
     admin.from("system_settings").select("platform_commission_percent").limit(1).maybeSingle(),
+    quoteNurseFee(admin, nurseProviderId),
   ]);
 
   if (!provider) throw new Error("Provider not found");
@@ -77,6 +82,7 @@ export async function quoteBookingFee(admin: any, providerId: string): Promise<F
 
   const feeKobo = provider.consultation_fee_kobo ?? DEFAULT_CONSULT_FEE_KOBO;
   const split = splitFee(feeKobo, settings?.platform_commission_percent ?? DEFAULT_COMMISSION_PERCENT);
+  const totalKobo = feeKobo + nurse.nurseFeeKobo;
 
   return {
     providerId: provider.id,
@@ -85,5 +91,9 @@ export async function quoteBookingFee(admin: any, providerId: string): Promise<F
     feeNgn: Math.round(feeKobo / 100),
     splitReady: Boolean(provider.paystack_subaccount_code),
     ...split,
+    ...nurse,
+    totalKobo,
+    totalNgn: Math.round(totalKobo / 100),
   };
 }
+
