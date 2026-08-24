@@ -123,14 +123,16 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
       },
       body: JSON.stringify({
         email: data.email,
-        amount: feeKobo, // kobo — authoritative, server-derived
+        amount: totalKobo, // kobo — authoritative, server-derived (consult + optional nurse)
         reference,
         callback_url: data.callbackUrl,
-        metadata: { booking_id: data.bookingId, patient_user_id: context.userId },
+        metadata: { booking_id: data.bookingId, patient_user_id: context.userId, nurse_provider_id: nurse.nurseProviderId },
         subaccount: subaccountCode,
         // Explicit flat platform cut (kobo). This overrides the subaccount's
-        // stored percentage so the split can never be inverted.
-        transaction_charge: commissionKobo,
+        // stored percentage so the split can never be inverted. The nurse's
+        // share stays with the platform for separate settlement.
+        transaction_charge: commissionKobo + nurse.nurseFeeKobo,
+
         // The platform absorbs Paystack's processing fee so the provider's
         // settlement matches provider_share_kobo exactly.
         bearer: "account",
