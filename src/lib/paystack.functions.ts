@@ -90,7 +90,14 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
     const feeKobo = prov.consultation_fee_kobo ?? 1_500_000;
     const commissionKobo = Math.round((feeKobo * commissionPct) / 100);
     const providerShareKobo = feeKobo - commissionKobo;
-    const amountNgn = Math.round(feeKobo / 100);
+
+    // Optional nurse add-on (home vitals). The nurse's share is settled by the
+    // platform, so it is charged on top of the consult fee and added to the
+    // platform's transaction charge rather than the doctor's subaccount split.
+    const { quoteNurseFee } = await import("@/lib/booking-fee.server");
+    const nurse = await quoteNurseFee(supabaseAdmin as any, bk.nurse_provider_id);
+    const totalKobo = feeKobo + nurse.nurseFeeKobo;
+    const amountNgn = Math.round(totalKobo / 100);
 
     // Re-sync the subaccount's stored share with the current platform
     // commission. Without this, a subaccount created under an older setting
@@ -103,7 +110,10 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
       session_fee_kobo: feeKobo,
       platform_commission_kobo: commissionKobo,
       provider_share_kobo: providerShareKobo,
+      nurse_fee_kobo: nurse.nurseFeeKobo,
+      nurse_share_kobo: nurse.nurseFeeKobo,
     }).eq("id", data.bookingId);
+
 
     const res = await fetch("https://api.paystack.co/transaction/initialize", {
       method: "POST",
