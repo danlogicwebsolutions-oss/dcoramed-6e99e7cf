@@ -14,10 +14,16 @@ export type FeeQuote = {
   platformCommissionKobo: number;
   providerShareKobo: number;
   splitReady: boolean;
+  nurseProviderId: string | null;
+  nurseName: string | null;
+  nurseFeeKobo: number;
+  totalKobo: number;
+  totalNgn: number;
 };
 
 export const DEFAULT_CONSULT_FEE_KOBO = 1_500_000;
 export const DEFAULT_COMMISSION_PERCENT = 20;
+export const DEFAULT_NURSE_FEE_KOBO = 500_000;
 
 export function splitFee(feeKobo: number, commissionPercent: number) {
   const pct = Math.max(0, Math.min(100, commissionPercent));
@@ -28,6 +34,30 @@ export function splitFee(feeKobo: number, commissionPercent: number) {
     providerShareKobo: feeKobo - platformCommissionKobo,
   };
 }
+
+/**
+ * A nurse add-on is only chargeable when the nurse is a verified, active
+ * account. Anything else quotes zero so a tampered id cannot inflate a bill.
+ */
+export async function quoteNurseFee(admin: any, nurseProviderId: string | null | undefined) {
+  if (!nurseProviderId) return { nurseProviderId: null, nurseName: null, nurseFeeKobo: 0 };
+  const { data: nurse } = await admin
+    .from("providers")
+    .select("id, full_name, consultation_fee_kobo, verification_status, is_active")
+    .eq("id", nurseProviderId)
+    .maybeSingle();
+  if (!nurse) throw new Error("Selected nurse not found");
+  const status = String(nurse.verification_status ?? "").toLowerCase();
+  if (!["active", "verified", "approved"].includes(status) || nurse.is_active === false) {
+    throw new Error("This nurse is not currently available.");
+  }
+  return {
+    nurseProviderId: nurse.id as string,
+    nurseName: (nurse.full_name ?? null) as string | null,
+    nurseFeeKobo: (nurse.consultation_fee_kobo ?? DEFAULT_NURSE_FEE_KOBO) as number,
+  };
+}
+
 
 export async function quoteBookingFee(admin: any, providerId: string): Promise<FeeQuote> {
   const [{ data: provider }, { data: settings }] = await Promise.all([
