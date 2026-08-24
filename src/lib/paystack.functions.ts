@@ -25,10 +25,11 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: bk } = await supabaseAdmin
       .from("bookings")
-      .select("id, provider_id, patient_id")
+      .select("id, provider_id, patient_id, nurse_provider_id")
       .eq("id", data.bookingId)
       .maybeSingle();
     if (!bk) throw new Error("Booking not found");
+
     const { data: pat } = await supabaseAdmin
       .from("patients").select("user_id").eq("id", bk.patient_id).maybeSingle();
     if (!pat || pat.user_id !== context.userId) throw new Error("Forbidden");
@@ -89,7 +90,14 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
     const feeKobo = prov.consultation_fee_kobo ?? 1_500_000;
     const commissionKobo = Math.round((feeKobo * commissionPct) / 100);
     const providerShareKobo = feeKobo - commissionKobo;
-    const amountNgn = Math.round(feeKobo / 100);
+
+    // Optional nurse add-on (home vitals). The nurse's share is settled by the
+    // platform, so it is charged on top of the consult fee and added to the
+    // platform's transaction charge rather than the doctor's subaccount split.
+    const { quoteNurseFee } = await import("@/lib/booking-fee.server");
+    const nurse = await quoteNurseFee(supabaseAdmin as any, bk.nurse_provider_id);
+    const totalKobo = feeKobo + nurse.nurseFeeKobo;
+    const amountNgn = Math.round(totalKobo / 100);
 
     // Re-sync the subaccount's stored share with the current platform
     // commission. Without this, a subaccount created under an older setting
@@ -102,7 +110,10 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
       session_fee_kobo: feeKobo,
       platform_commission_kobo: commissionKobo,
       provider_share_kobo: providerShareKobo,
+      nurse_fee_kobo: nurse.nurseFeeKobo,
+      nurse_share_kobo: nurse.nurseFeeKobo,
     }).eq("id", data.bookingId);
+
 
     const res = await fetch("https://api.paystack.co/transaction/initialize", {
       method: "POST",
@@ -112,14 +123,16 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
       },
       body: JSON.stringify({
         email: data.email,
-        amount: feeKobo, // kobo — authoritative, server-derived
+        amount: totalKobo, // kobo — authoritative, server-derived (consult + optional nurse)
         reference,
         callback_url: data.callbackUrl,
-        metadata: { booking_id: data.bookingId, patient_user_id: context.userId },
+        metadata: { booking_id: data.bookingId, patient_user_id: context.userId, nurse_provider_id: nurse.nurseProviderId },
         subaccount: subaccountCode,
         // Explicit flat platform cut (kobo). This overrides the subaccount's
-        // stored percentage so the split can never be inverted.
-        transaction_charge: commissionKobo,
+        // stored percentage so the split can never be inverted. The nurse's
+        // share stays with the platform for separate settlement.
+        transaction_charge: commissionKobo + nurse.nurseFeeKobo,
+
         // The platform absorbs Paystack's processing fee so the provider's
         // settlement matches provider_share_kobo exactly.
         bearer: "account",
@@ -138,8 +151,9 @@ export const initPaystackTransaction = createServerFn({ method: "POST" })
       patient_user_id: context.userId,
       paystack_reference: reference,
       amount_ngn: amountNgn,
-      platform_amount_ngn: commissionKobo / 100,
+      platform_amount_ngn: (commissionKobo + nurse.nurseFeeKobo) / 100,
       provider_amount_ngn: providerShareKobo / 100,
+
       status: "pending",
     });
     if (paymentInsertError) {
@@ -187,10 +201,12 @@ export const verifyPaystackTransaction = createServerFn({ method: "POST" })
     // authoritative fee stored on the booking.
     const { data: amounts } = await supabaseAdmin
       .from("bookings")
-      .select("session_fee_kobo, platform_commission_kobo, provider_share_kobo")
+      .select("session_fee_kobo, platform_commission_kobo, provider_share_kobo, nurse_fee_kobo")
       .eq("id", bk.id)
       .maybeSingle();
-    const expectedKobo = amounts?.session_fee_kobo ?? null;
+    const expectedKobo =
+      amounts?.session_fee_kobo == null ? null : amounts.session_fee_kobo + (amounts.nurse_fee_kobo ?? 0);
+
     const amountOk = expectedKobo == null || json.data.amount >= expectedKobo;
     const paid = json.data.status === "success" && amountOk;
 
@@ -212,7 +228,7 @@ export const verifyPaystackTransaction = createServerFn({ method: "POST" })
         status: "successful",
         channel: json.data.channel,
         paid_at: json.data.paid_at,
-        platform_amount_ngn: (amounts?.platform_commission_kobo ?? 0) / 100,
+        platform_amount_ngn: ((amounts?.platform_commission_kobo ?? 0) + (amounts?.nurse_fee_kobo ?? 0)) / 100,
         provider_amount_ngn: (amounts?.provider_share_kobo ?? 0) / 100,
         raw_event: json.data as any,
       }).eq("paystack_reference", data.reference);

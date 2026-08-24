@@ -125,7 +125,13 @@ function BookConsult() {
   });
 
   const activeProvider = providers.find((p) => p.id === providerId);
-  const [quote, setQuote] = useState<{ feeNgn: number; commissionPercent: number; platformCommissionKobo: number; providerShareKobo: number } | null>(null);
+  const [nurses, setNurses] = useState<any[]>([]);
+  const [nurseId, setNurseId] = useState<string>("");
+  const activeNurse = nurses.find((n) => n.id === nurseId);
+  const [quote, setQuote] = useState<{
+    feeNgn: number; commissionPercent: number; platformCommissionKobo: number; providerShareKobo: number;
+    nurseFeeKobo: number; totalNgn: number;
+  } | null>(null);
 
   // The displayed price is the server's authoritative quote; the directory
   // value is only a fallback while the quote is in flight.
@@ -133,15 +139,28 @@ function BookConsult() {
   const effectivePct = quote?.commissionPercent ?? commissionPct;
   const commission = quote ? Math.round(quote.platformCommissionKobo / 100) : Math.round(fee * (effectivePct / 100));
   const payout = quote ? Math.round(quote.providerShareKobo / 100) : fee - commission;
+  const nurseFee = quote
+    ? Math.round((quote.nurseFeeKobo ?? 0) / 100)
+    : activeNurse ? Math.round((activeNurse.consultation_fee_kobo ?? 500000) / 100) : 0;
+  const total = quote?.totalNgn ?? fee + nurseFee;
 
   useEffect(() => {
     if (!providerId) { setQuote(null); return; }
     let cancelled = false;
-    quoteFee({ data: { providerId } })
+    quoteFee({ data: { providerId, nurseProviderId: nurseId || null } })
       .then((q) => { if (!cancelled) setQuote(q as any); })
       .catch(() => { if (!cancelled) setQuote(null); });
     return () => { cancelled = true; };
-  }, [providerId]);
+  }, [providerId, nurseId]);
+
+  // Verified nurses who can attend the patient and record vitals (optional).
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.rpc("list_nurse_directory" as any);
+      setNurses((data as any[]) ?? []);
+    })();
+  }, []);
+
 
   useEffect(() => {
     (async () => {
