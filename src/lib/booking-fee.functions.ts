@@ -11,8 +11,16 @@ import { quoteBookingFee } from "@/lib/booking-fee.server";
  */
 export const calculateBookingFee = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ providerId: z.string().uuid() }).parse(data))
+  .inputValidator((data) =>
+    z
+      .object({
+        providerId: z.string().uuid(),
+        nurseProviderId: z.string().uuid().nullish(),
+      })
+      .parse(data),
+  )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    return quoteBookingFee(supabaseAdmin as any, data.providerId);
+    return quoteBookingFee(supabaseAdmin as any, data.providerId, data.nurseProviderId ?? null);
   });
+
