@@ -201,10 +201,12 @@ export const verifyPaystackTransaction = createServerFn({ method: "POST" })
     // authoritative fee stored on the booking.
     const { data: amounts } = await supabaseAdmin
       .from("bookings")
-      .select("session_fee_kobo, platform_commission_kobo, provider_share_kobo")
+      .select("session_fee_kobo, platform_commission_kobo, provider_share_kobo, nurse_fee_kobo")
       .eq("id", bk.id)
       .maybeSingle();
-    const expectedKobo = amounts?.session_fee_kobo ?? null;
+    const expectedKobo =
+      amounts?.session_fee_kobo == null ? null : amounts.session_fee_kobo + (amounts.nurse_fee_kobo ?? 0);
+
     const amountOk = expectedKobo == null || json.data.amount >= expectedKobo;
     const paid = json.data.status === "success" && amountOk;
 
