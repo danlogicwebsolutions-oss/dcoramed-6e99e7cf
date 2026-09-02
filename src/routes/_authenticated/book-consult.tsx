@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { CalendarDays, CreditCard, ShieldCheck, Stethoscope, Clock, CalendarX2 } from "lucide-react";
+import { CalendarDays, CreditCard, ShieldCheck, Stethoscope, Clock, CalendarX2, HeartPulse, UserRoundPlus } from "lucide-react";
 import { findNextAvailable, weeklyDays, type AvailabilityRow, type NextAvailable } from "@/lib/next-available";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
@@ -268,6 +268,7 @@ function BookConsult() {
       const { data: booking, error: bErr } = await supabase.from("bookings").insert({
         patient_id: patientId,
         provider_id: providerId,
+        nurse_provider_id: nurseId || null,
         session_fee_kobo: fee * 100,
         platform_commission_kobo: commission * 100,
         provider_share_kobo: payout * 100,
@@ -293,7 +294,7 @@ function BookConsult() {
       })();
       await supabase.from("payment_attempts").insert({
         booking_id: booking.id, patient_user_id: user.id,
-        reference: ref || `attempt-${Date.now()}`, amount_kobo: fee * 100, status: "initialized",
+        reference: ref || `attempt-${Date.now()}`, amount_kobo: total * 100, status: "initialized",
       });
       window.location.href = authorizationUrl;
     } catch (e: any) {
@@ -426,6 +427,37 @@ function BookConsult() {
             </div>
           )}
 
+          <section className="space-y-3" aria-labelledby="nurse-addon-title">
+            <div>
+              <h2 id="nurse-addon-title" className="flex items-center gap-2 text-sm font-semibold text-primary">
+                <UserRoundPlus className="h-4 w-4 text-accent" aria-hidden="true" /> Add a nurse for vitals <span className="font-normal text-muted-foreground">(optional)</span>
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">A verified nurse can take and record your measurements for the doctor before the consultation.</p>
+            </div>
+            {nurses.length === 0 ? (
+              <p className="rounded-xl border border-border bg-background/60 p-3 text-xs text-muted-foreground">No verified nurses are currently available. You can continue with the doctor only.</p>
+            ) : (
+              <div role="radiogroup" aria-label="Optional nurse for vitals" className="grid sm:grid-cols-2 gap-2">
+                <button type="button" role="radio" aria-checked={!nurseId} onClick={() => setNurseId("")}
+                        className={`rounded-xl border p-3 text-left transition ${!nurseId ? "border-primary bg-primary/5" : "border-border bg-background/60 hover:border-primary/40"}`}>
+                  <span className="block text-sm font-semibold text-primary">Doctor only</span>
+                  <span className="block text-xs text-muted-foreground">No nurse add-on</span>
+                </button>
+                {nurses.map((nurse) => (
+                  <button key={nurse.id} type="button" role="radio" aria-checked={nurseId === nurse.id} onClick={() => setNurseId(nurse.id)}
+                          className={`flex items-center gap-3 rounded-xl border p-3 text-left transition ${nurseId === nurse.id ? "border-primary bg-primary/5" : "border-border bg-background/60 hover:border-primary/40"}`}>
+                    <ProfileAvatar path={nurse.photo_url} name={nurse.full_name} className="h-10 w-10" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-primary">{nurse.full_name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{nurse.specialty ?? "Registered nurse"}</span>
+                      <span className="block text-xs font-medium text-accent">+{NGN.format(Math.round((nurse.consultation_fee_kobo ?? 500000) / 100))}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+
           <label htmlFor="bc-consent" className="flex items-start gap-3 rounded-xl border border-accent/30 bg-accent/5 p-4 text-sm cursor-pointer">
             <Checkbox id="bc-consent" checked={consent} onCheckedChange={(v) => setConsent(Boolean(v))} className="mt-0.5" />
             <span className="text-primary">
@@ -447,7 +479,7 @@ function BookConsult() {
               ? "Creating your request…"
               : !triageSessionId
                 ? "Complete symptom check to continue"
-                : providerId ? `Request & pay · ${NGN.format(fee)}` : "Select a provider to continue"}
+                : providerId ? `Request & pay · ${NGN.format(total)}` : "Select a provider to continue"}
           </Button>
         </div>
 
@@ -460,12 +492,18 @@ function BookConsult() {
               <div className="flex justify-between"><span className="text-muted-foreground">Provider</span><span className="font-medium">{activeProvider.full_name}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Time</span><span className="font-medium">{slot ? new Date(slot).toLocaleString() : "—"}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Consultation fee</span><span>{NGN.format(fee)}</span></div>
-              <div className="border-t border-border pt-2 flex justify-between font-semibold text-primary"><span>You pay</span><span>{NGN.format(fee)}</span></div>
+              {activeNurse && (
+                <>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Vitals nurse</span><span className="font-medium">{activeNurse.full_name}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Nurse add-on</span><span>{NGN.format(nurseFee)}</span></div>
+                </>
+              )}
+              <div className="border-t border-border pt-2 flex justify-between font-semibold text-primary"><span>You pay</span><span>{NGN.format(total)}</span></div>
             </div>
           )}
           <div className="mt-6 flex items-start gap-2 text-[11px] text-muted-foreground">
-            <ShieldCheck className="h-4 w-4 text-accent shrink-0" />
-            Payment is processed by Paystack with an automatic split to your provider's verified settlement account.
+            {activeNurse ? <HeartPulse className="h-4 w-4 text-accent shrink-0" /> : <ShieldCheck className="h-4 w-4 text-accent shrink-0" />}
+            Payment is processed securely. {activeNurse ? "Your total includes the selected nurse's vitals visit." : "You can add a verified nurse before checkout if you need vitals taken."}
           </div>
         </div>
       </div>
