@@ -17,6 +17,7 @@ import { ConsultNotes } from "@/components/consult-notes";
 import { logMedicalAccess } from "@/lib/access-log.functions";
 import { ErxPad } from "@/components/erx-pad";
 import { getConsultSessionState } from "@/lib/consult-session.functions";
+import { BookingVitals } from "@/components/booking-vitals";
 
 export const Route = createFileRoute("/consult/$bookingId")({
   head: () => ({
@@ -286,6 +287,14 @@ function Consult() {
         </div>
 
         <ConsultChat bookingId={bookingId} />
+
+        {booking && (
+          <BookingVitals
+            bookingId={bookingId}
+            patientId={booking.patient_id ?? null}
+            hasAssignedNurse={Boolean(booking.nurse_provider_id)}
+          />
+        )}
 
         <ConsultNotes
           bookingId={bookingId}
