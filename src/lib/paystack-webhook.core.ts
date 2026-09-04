@@ -138,6 +138,41 @@ export async function processPaystackEvent(
     return { kind: "stale", reason: "event_too_old" };
   }
 
+  // Hospital billing charges use their own reference prefix and settle into
+  // the hospital's own account, so they never touch marketplace bookings.
+  if (reference.startsWith("DCH-")) {
+    if (success) {
+      const { data: inv } = await db
+        .from("hospital_invoices")
+        .select("id, encounter_id, total_kobo, status")
+        .eq("paystack_reference", reference)
+        .maybeSingle();
+      if (inv && inv.status !== "paid") {
+        await db.from("hospital_invoices").update({
+          status: "paid",
+          paid_online: true,
+          amount_paid_kobo: event.data.amount ?? inv.total_kobo,
+          payment_method: event.data.channel ?? "online",
+          paid_at: event.data.paid_at ?? new Date(now).toISOString(),
+        }).eq("id", inv.id);
+        await db.from("hospital_encounters").update({
+          stage: "completed", status: "closed", closed_at: new Date(now).toISOString(),
+        }).eq("id", inv.encounter_id);
+      }
+    }
+    await db.from("payment_audit_log").insert({
+      booking_id: null,
+      paystack_reference: reference,
+      event_type: event.event,
+      previous_status: null,
+      new_status: newStatus,
+      amount_kobo: event.data.amount ?? null,
+      actor: "paystack_webhook",
+      metadata: { scope: "hospital_invoice" },
+    });
+    return { kind: "processed", eventType: event.event, newStatus, bookingId: null };
+  }
+
   const { data: prev } = await db
     .from("bookings")
     .select("id, payment_status, platform_commission_kobo, provider_share_kobo")

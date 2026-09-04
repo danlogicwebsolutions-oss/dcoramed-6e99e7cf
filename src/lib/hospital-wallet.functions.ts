@@ -134,7 +134,7 @@ export const saveHospitalBankAccount = createServerFn({ method: "POST" })
         bank_code: data.bank_code,
         bank_name: data.bank_name ?? json.data.settlement_bank ?? null,
         account_number: data.account_number,
-        account_name: resolved.account_name,
+        account_name: resolved.accountName,
         paystack_subaccount_code: json.data.subaccount_code,
         payouts_ready: true,
       })
@@ -142,7 +142,7 @@ export const saveHospitalBankAccount = createServerFn({ method: "POST" })
     if (error) throw new Error("Bank verified, but we couldn't save it. Please try again.");
 
     return {
-      accountName: resolved.account_name,
+      accountName: resolved.accountName,
       bankName: json.data.settlement_bank ?? data.bank_name ?? null,
       hospitalSharePercent: 100 - percentageCharge,
     };
