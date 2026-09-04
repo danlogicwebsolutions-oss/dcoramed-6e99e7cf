@@ -8,7 +8,7 @@ import {
 const TITLE = "Preparing for an Online Consultation | D-Coramed";
 const DESCRIPTION =
   "A patient guide to getting ready for your D-Coramed video consultation: what to prepare, how to test your connection, and what happens afterwards.";
-const URL = "https://dcoramed.com/guides/online-consultation-prep";
+const URL = "https://www.dcoramed.com/guides/online-consultation-prep";
 
 const STEPS = [
   {

@@ -25,7 +25,7 @@ export const Route = createFileRoute("/auth")({
       { property: "og:title", content: "Sign in — D-Coramed" },
       { property: "og:description", content: "Sign in to your D-Coramed portal — patients, doctors, hospitals, pharmacies, labs and HMOs." },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://dcoramed.com/auth" },
+      { property: "og:url", content: "https://www.dcoramed.com/auth" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],

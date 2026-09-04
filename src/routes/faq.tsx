@@ -79,7 +79,7 @@ function Faq() {
       <PublicNav />
       <PublicHero
         eyebrow="Frequently asked questions"
-        title="Everything you need to know"
+        title="Frequently Asked Questions"
         subtitle="Common questions about consultations, prescriptions, payments, privacy and partnering with D-Coramed."
         image={team}
         imageAlt="Nigerian healthcare professionals in a hospital corridor"

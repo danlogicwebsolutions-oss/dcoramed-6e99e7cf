@@ -24,10 +24,10 @@ export function SiteHeader() {
           {loading ? null : session ? (
             <>
               <Button asChild size="sm" variant="outline" className="px-2 sm:px-3">
-                <Link to="/dashboard"><LayoutDashboard className="h-4 w-4" /> <span className="hidden sm:inline">Dashboard</span></Link>
+                <Link to="/dashboard"><LayoutDashboard className="h-4 w-4" /> <span className="sr-only sm:not-sr-only">Dashboard</span></Link>
               </Button>
               <Button size="sm" variant="ghost" onClick={() => signOut()} className="px-2 sm:px-3">
-                <LogOut className="h-4 w-4" /> <span className="hidden sm:inline">Sign out</span>
+                <LogOut className="h-4 w-4" /> <span className="sr-only sm:not-sr-only">Sign out</span>
               </Button>
             </>
           ) : (

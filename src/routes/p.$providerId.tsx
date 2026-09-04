@@ -6,19 +6,47 @@ import { useServerFn } from "@tanstack/react-start";
 import { listPublicProviders, type PublicProvider } from "@/lib/public-directory.functions";
 import { ShieldCheck, CalendarDays, Stethoscope } from "lucide-react";
 
+const SITE = "https://www.dcoramed.com";
+const OG_IMAGE = `${SITE}/og-image.jpg`;
+
 export const Route = createFileRoute("/p/$providerId")({
-  head: () => ({
-    meta: [
-      { title: "Book a Verified Provider — D-Coramed" },
-      { name: "description", content: "Create your D-Coramed patient account and book an online consultation with this MDCN-verified provider." },
-      { property: "og:title", content: "Book a Verified Provider — D-Coramed" },
-      { property: "og:description", content: "Create your D-Coramed patient account and book an online consultation with this MDCN-verified provider." },
-      { property: "og:type", content: "profile" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Book a Verified Provider — D-Coramed" },
-      { name: "twitter:description", content: "Create your D-Coramed patient account and book an online consultation with this MDCN-verified provider." },
-    ],
-  }),
+  loader: async ({ params }) => {
+    try {
+      const rows = (await listPublicProviders()) as PublicProvider[];
+      const p = rows.find((r) => r.id === params.providerId) ?? null;
+      return { name: p?.fullName ?? null, specialty: p?.specialty ?? null };
+    } catch {
+      return { name: null, specialty: null };
+    }
+  },
+  head: ({ params, loaderData }) => {
+    const name = loaderData?.name;
+    const specialty = loaderData?.specialty;
+    const title = name
+      ? `${name}${specialty ? ` — ${specialty}` : ""} | Book Online — D-Coramed`
+      : "Book a Verified Provider — D-Coramed";
+    const description = name
+      ? `Book a secure online consultation with ${name}${specialty ? `, ${specialty}` : ""} — verified and active on D-Coramed, Nigeria's telemedicine marketplace.`
+      : "Create your D-Coramed patient account and book an online consultation with this verified provider.";
+    const url = `${SITE}/p/${params.providerId}`;
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "profile" },
+        { property: "og:url", content: url },
+        { property: "og:image", content: OG_IMAGE },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+        { name: "twitter:image", content: OG_IMAGE },
+        ...(name ? [] : [{ name: "robots", content: "noindex" }]),
+      ],
+      links: [{ rel: "canonical", href: url }],
+    };
+  },
   component: ProviderPublicProfile,
 });
 
