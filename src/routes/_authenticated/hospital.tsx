@@ -1,0 +1,190 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { useHospital, STAGES, STAGE_LABEL, JOB_ROLE_LABEL, type Stage } from "@/hooks/use-hospital";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import {
+  Building2, Loader2, ClipboardList, Stethoscope, HeartPulse, Pill, ShieldCheck, ArrowRight,
+} from "lucide-react";
+
+export const Route = createFileRoute("/_authenticated/hospital")({
+  head: () => ({
+    meta: [
+      { title: "Hospital Workflow Hub — D-Coramed" },
+      { name: "description", content: "Run your hospital end to end on D-Coramed: reception, triage, doctor, diagnostics, pharmacy and billing in one connected workflow." },
+      { property: "og:title", content: "Hospital Workflow Hub — D-Coramed" },
+      { property: "og:description", content: "Reception, triage, doctor, diagnostics, pharmacy and billing in one connected hospital workflow." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: HospitalHub,
+});
+
+const PORTALS = [
+  { to: "/hospital-admin", label: "Hospital admin", icon: ShieldCheck, blurb: "Departments, staff accounts and invites" },
+  { to: "/hospital-reception", label: "Reception & billing", icon: ClipboardList, blurb: "Register patients, open visits, raise invoices" },
+  { to: "/hospital-nurse", label: "Nurse / triage", icon: HeartPulse, blurb: "Record vitals and send patients to the doctor" },
+  { to: "/hospital-doctor", label: "Doctor", icon: Stethoscope, blurb: "Consult, order tests, review results, prescribe" },
+  { to: "/hospital-pharmacy", label: "Pharmacy", icon: Pill, blurb: "Dispense prescriptions and close the visit" },
+] as const;
+
+function HospitalHub() {
+  const { user, hasRole } = useAuth();
+  const ctx = useHospital();
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [name, setName] = useState("");
+  const [address, setAddress] = useState("");
+  const [phone, setPhone] = useState("");
+  const [prefix, setPrefix] = useState("MRN");
+  const [saving, setSaving] = useState(false);
+
+  const hospitalId = ctx.hospital?.id ?? null;
+
+  const loadCounts = useCallback(async () => {
+    if (!hospitalId) return;
+    const { data } = await supabase
+      .from("hospital_encounters")
+      .select("stage")
+      .eq("hospital_id", hospitalId)
+      .eq("status", "open");
+    const next: Record<string, number> = {};
+    for (const row of data ?? []) next[row.stage] = (next[row.stage] ?? 0) + 1;
+    setCounts(next);
+  }, [hospitalId]);
+
+  useEffect(() => { void loadCounts(); }, [loadCounts]);
+
+  async function createHospital(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user) return;
+    setSaving(true);
+    const { error } = await supabase.from("hospitals").insert({
+      owner_user_id: user.id,
+      name: name.trim(),
+      address: address.trim() || null,
+      phone: phone.trim() || null,
+      email: user.email ?? null,
+      mrn_prefix: (prefix.trim() || "MRN").toUpperCase().slice(0, 8),
+    });
+    setSaving(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Hospital created. You can now add departments and staff.");
+    await ctx.refresh();
+  }
+
+  if (ctx.loading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!ctx.hospital) {
+    const mayCreate = hasRole("hospital_admin") || hasRole("platform_admin");
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
+        <h1 className="text-2xl font-bold sm:text-3xl">Hospital workflow hub</h1>
+        {mayCreate ? (
+          <Card className="mt-6">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><Building2 className="h-5 w-5" /> Set up your hospital</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form className="space-y-4" onSubmit={createHospital}>
+                <div className="space-y-2">
+                  <Label htmlFor="h-name">Hospital name</Label>
+                  <Input id="h-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Coramed Specialist Hospital" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="h-address">Address</Label>
+                  <Input id="h-address" value={address} onChange={(e) => setAddress(e.target.value)} />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="h-phone">Phone</Label>
+                    <Input id="h-phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="h-prefix">Record number prefix</Label>
+                    <Input id="h-prefix" value={prefix} onChange={(e) => setPrefix(e.target.value)} />
+                  </div>
+                </div>
+                <Button type="submit" disabled={saving || !name.trim()}>
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Create hospital
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card className="mt-6">
+            <CardHeader><CardTitle>No hospital linked to your account</CardTitle></CardHeader>
+            <CardContent className="text-sm text-muted-foreground">
+              Ask your hospital administrator to invite you as staff. Once your invite is accepted,
+              your department workspace appears here.
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <header className="mb-6">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Hospital workflow</p>
+        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{ctx.hospital.name}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Signed in as {ctx.jobRole ? JOB_ROLE_LABEL[ctx.jobRole] : "staff"} · record numbers use the {ctx.hospital.mrn_prefix} prefix
+        </p>
+      </header>
+
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+        {STAGES.map((stage: Stage, idx) => {
+          const tones = [
+            "bg-blue-500/10 text-blue-700 dark:text-blue-300",
+            "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+            "bg-amber-500/10 text-amber-700 dark:text-amber-300",
+            "bg-purple-500/10 text-purple-700 dark:text-purple-300",
+          ];
+          return (
+            <div key={stage} className={`rounded-xl p-4 ${tones[idx % tones.length]}`}>
+              <p className="text-2xl font-extrabold">{counts[stage] ?? 0}</p>
+              <p className="mt-1 text-xs font-semibold">{STAGE_LABEL[stage]}</p>
+            </div>
+          );
+        })}
+      </section>
+
+      <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {PORTALS.map((p) => (
+          <Card key={p.to}>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <p.icon className="h-5 w-5 text-primary" /> {p.label}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">{p.blurb}</p>
+              <Button asChild variant="outline" size="sm">
+                <Link to={p.to}>Open <ArrowRight className="h-4 w-4" /></Link>
+              </Button>
+            </CardContent>
+          </Card>
+        ))}
+      </section>
+
+      <p className="mt-8 text-xs text-muted-foreground">
+        <Badge variant="outline" className="mr-2">Workflow</Badge>
+        Reception → triage → doctor → lab &amp; radiology → doctor review → pharmacy → billing → completed.
+      </p>
+    </div>
+  );
+}
