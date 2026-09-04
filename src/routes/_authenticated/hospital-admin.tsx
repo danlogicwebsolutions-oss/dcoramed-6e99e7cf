@@ -69,8 +69,13 @@ function HospitalAdmin() {
   const createInvite = useServerFn(sendHospitalInvite);
   const resendInvite = useServerFn(resendHospitalInvite);
 
+  const [resending, setResending] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState<Record<string, number>>({});
+  const [tick, setTick] = useState(0);
+
   const [deptName, setDeptName] = useState("");
   const [deptCode, setDeptCode] = useState("");
+
 
   const [inviteName, setInviteName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
