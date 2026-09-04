@@ -13,6 +13,12 @@ import hero2 from "@/assets/hero-consult-2.jpg";
 import hero3 from "@/assets/hero-consult-3.jpg";
 import hero4 from "@/assets/hero-consult-4.jpg";
 import heroPromo from "@/assets/hero-promo.mp4.asset.json";
+import serviceVideo from "@/assets/service-video-consults.jpg";
+import serviceRx from "@/assets/service-eprescriptions.jpg";
+import serviceLab from "@/assets/service-lab-orders.jpg";
+import servicePay from "@/assets/service-secure-payments.jpg";
+import serviceHmo from "@/assets/service-hmo-claims.jpg";
+import serviceRecords from "@/assets/service-health-records.jpg";
 
 import { useEffect, useState } from "react";
 
@@ -214,20 +220,30 @@ function HeroStat({ value, label }: { value: string; label: string }) {
 
 function ServicesStrip() {
   const items = [
-    { i: Video, t: "Video consults" },
-    { i: Pill, t: "E-prescriptions" },
-    { i: FlaskConical, t: "Lab orders" },
-    { i: CreditCard, t: "Secure payments" },
-    { i: FileCheck2, t: "HMO claims" },
-    { i: Activity, t: "Health records" },
+    { i: Video, t: "Video consults", img: serviceVideo, alt: "Patient on a video consultation with a Nigerian doctor" },
+    { i: Pill, t: "E-prescriptions", img: serviceRx, alt: "Doctor writing a digital prescription on a tablet" },
+    { i: FlaskConical, t: "Lab orders", img: serviceLab, alt: "Laboratory scientist handling blood samples" },
+    { i: CreditCard, t: "Secure payments", img: servicePay, alt: "Patient paying securely on a smartphone" },
+    { i: FileCheck2, t: "HMO claims", img: serviceHmo, alt: "Administrator reviewing health insurance claims" },
+    { i: Activity, t: "Health records", img: serviceRecords, alt: "Nurse reviewing an electronic health record" },
   ];
   return (
     <section className="bg-background border-y border-border">
-      <div className="mx-auto max-w-5xl px-4 sm:px-6 py-12 grid grid-cols-2 md:grid-cols-6 gap-6 text-center">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-12 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-5 text-center">
         {items.map((c) => (
-          <div key={c.t} className="flex flex-col items-center gap-2">
-            <div className="h-12 w-12 rounded-2xl bg-primary/5 border border-primary/15 flex items-center justify-center">
-              <c.i className="h-5 w-5 text-primary" />
+          <div key={c.t} className="flex flex-col items-center gap-3">
+            <div className="relative w-full aspect-[4/3] overflow-hidden rounded-2xl border border-primary/15">
+              <img
+                src={c.img}
+                alt={c.alt}
+                loading="lazy"
+                width={800}
+                height={600}
+                className="h-full w-full object-cover"
+              />
+              <div className="absolute bottom-1.5 right-1.5 h-8 w-8 rounded-xl bg-background/90 border border-primary/20 flex items-center justify-center">
+                <c.i className="h-4 w-4 text-primary" />
+              </div>
             </div>
             <div className="text-xs font-semibold text-primary">{c.t}</div>
           </div>
@@ -236,6 +252,7 @@ function ServicesStrip() {
     </section>
   );
 }
+
 
 /* --------------------------------- Portals -------------------------------- */
 
