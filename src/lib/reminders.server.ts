@@ -62,6 +62,29 @@ export async function runBookingReminders() {
             `This message contains no clinical details (NDPA 2023).\n— D-Coramed`,
         });
 
+        try {
+          const { sendSms, phoneForUser } = await import("@/lib/sms.server");
+          const patientPhone = await phoneForUser(parties.patientUserId);
+          await sendSms({
+            to: patientPhone,
+            recipientUserId: parties.patientUserId,
+            bookingId: b.id,
+            template: `reminder_${w.key}_sms`,
+            body: `D-Coramed: your consultation with ${parties.providerName} is ${lead} (${when} WAT). Join: ${joinUrl}`,
+          });
+          const providerPhone = await phoneForUser(parties.providerUserId);
+          await sendSms({
+            to: providerPhone,
+            recipientUserId: parties.providerUserId,
+            bookingId: b.id,
+            template: `reminder_${w.key}_provider_sms`,
+            body: `D-Coramed: you have a consultation ${lead} (${when} WAT). Join: ${joinUrl}`,
+          });
+        } catch {
+          // SMS never blocks the reminder sweep.
+        }
+
+
         await supabaseAdmin
           .from("bookings")
           .update({ [w.column]: new Date().toISOString() } as never)
