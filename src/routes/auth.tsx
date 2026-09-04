@@ -407,9 +407,37 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
       <Button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold" disabled={busy}>
         {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Create account
       </Button>
+      {createdFor && (
+        <div className="space-y-2 rounded-lg border border-teal-400/30 bg-teal-400/10 p-3 text-xs text-teal-100">
+          <p>
+            We sent a confirmation link to <strong>{createdFor}</strong>. Open it to activate your{" "}
+            {ROLE_LABEL[role]} account, then sign in. Check your spam or promotions folder too.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={resendConfirm}
+            disabled={resending || cooldown > 0 || sendCount >= 5}
+            className="w-full border-white/20 bg-transparent text-slate-100 hover:bg-white/10 hover:text-white"
+          >
+            {resending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            {sendCount >= 5
+              ? "Resend limit reached — contact support"
+              : cooldown > 0
+                ? `Resend confirmation email (${cooldown}s)`
+                : "Didn't get it? Resend confirmation email"}
+          </Button>
+          {sendCount > 0 && sendCount < 5 && (
+            <p className="text-[10px] text-teal-200/80">
+              Sent {sendCount} {sendCount === 1 ? "time" : "times"} · {5 - sendCount} left today.
+            </p>
+          )}
+        </div>
+      )}
       <p className="text-[10px] text-slate-500 leading-relaxed">
         Provider, HMO, pharmacy and lab accounts remain unverified until credentials are approved by a D-Coramed super admin.
       </p>
+
     </form>
   );
 }
