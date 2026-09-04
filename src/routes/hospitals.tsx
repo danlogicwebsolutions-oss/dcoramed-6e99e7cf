@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 import { PublicNav, TrustBadges } from "@/components/public-nav";
 import { SiteFooter } from "@/components/site-header";
+import { MeetTheDoctors } from "@/components/meet-the-doctors";
 import { Button } from "@/components/ui/button";
 import logo from "@/assets/dcoramed-logo.png";
 import team from "@/assets/public-team.jpg";
@@ -34,27 +35,61 @@ export const Route = createFileRoute("/hospitals")({
     scripts: [
       {
         type: "application/ld+json",
-        children: JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "SoftwareApplication",
-          name: "D-Coramed Hospital Portal",
-          applicationCategory: "HealthApplication",
-          operatingSystem: "Web",
-          description: DESC,
-          url: "https://www.dcoramed.com/hospitals",
-          offers: { "@type": "Offer", priceCurrency: "NGN", price: "0" },
-          featureList: [
-            "Reception and medical records",
-            "Nursing triage and vitals",
-            "Doctor consultation and prescribing",
-            "Laboratory and radiology worklist",
-            "Pharmacy dispensing",
-            "Billing and cashiering",
-          ],
-        }),
+        children: JSON.stringify([
+          {
+            "@context": "https://schema.org",
+            "@type": "SoftwareApplication",
+            name: "D-Coramed Hospital Portal",
+            applicationCategory: "HealthApplication",
+            operatingSystem: "Web",
+            description: DESC,
+            url: "https://www.dcoramed.com/hospitals",
+            offers: { "@type": "Offer", priceCurrency: "NGN", price: "0" },
+            featureList: [
+              "Reception and medical records",
+              "Nursing triage and vitals",
+              "Doctor consultation and prescribing",
+              "Laboratory and radiology worklist",
+              "Pharmacy dispensing",
+              "Billing and cashiering",
+            ],
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "MedicalClinic",
+            name: "D-Coramed",
+            url: "https://www.dcoramed.com/hospitals",
+            image: "https://www.dcoramed.com/og-image.jpg",
+            medicalSpecialty: ["PrimaryCare", "Pathology", "Radiography", "Pharmacy"],
+            areaServed: { "@type": "Country", name: "Nigeria" },
+            availableService: STATIONS.map((s) => ({
+              "@type": "MedicalTherapy",
+              name: s.title,
+              description: s.body,
+            })),
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Home", item: "https://www.dcoramed.com/" },
+              { "@type": "ListItem", position: 2, name: "Hospitals", item: "https://www.dcoramed.com/hospitals" },
+            ],
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            mainEntity: FAQS.map((f) => ({
+              "@type": "Question",
+              name: f.q,
+              acceptedAnswer: { "@type": "Answer", text: f.a },
+            })),
+          },
+        ]),
       },
     ],
   }),
+
   component: Hospitals,
 });
 
@@ -73,6 +108,25 @@ const BENEFITS = [
   "Staff invited by email and locked to their job role",
   "NDPA-compliant storage, encrypted in transit and at rest",
   "Works on the phones and tablets your staff already carry",
+];
+
+const FAQS = [
+  {
+    q: "How do patients book an appointment with the hospital?",
+    a: "Patients tap the booking button on this page, choose a doctor and a time, pay online, and the visit appears on the hospital reception desk immediately.",
+  },
+  {
+    q: "Can our existing hospital staff use it without training?",
+    a: "Each staff member only sees the screen for their job — reception, nursing, doctor, laboratory, radiology, pharmacy or billing — so most teams are working the same day.",
+  },
+  {
+    q: "How do hospital payments reach our bank account?",
+    a: "A hospital administrator links the hospital's Nigerian bank account once in the wallet. Every invoice paid by card or transfer settles straight into that account.",
+  },
+  {
+    q: "Is patient data safe and legal in Nigeria?",
+    a: "Records are encrypted in transit and at rest, every action is tied to the staff member who performed it, and storage follows the Nigeria Data Protection Act.",
+  },
 ];
 
 function Hospitals() {
@@ -159,6 +213,31 @@ function Hospitals() {
           </div>
         </div>
       </section>
+
+      <MeetTheDoctors />
+
+      <section className="py-16">
+        <div className="mx-auto max-w-3xl px-4 sm:px-6">
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Hospital questions, answered</h2>
+          <dl className="mt-8 space-y-5">
+            {FAQS.map((f) => (
+              <div key={f.q} className="rounded-2xl border border-brand-cream-foreground/10 bg-background p-6">
+                <dt className="text-base font-semibold">{f.q}</dt>
+                <dd className="mt-2 text-sm leading-relaxed text-muted-foreground">{f.a}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Button asChild size="lg" className="rounded-full px-8 font-semibold">
+              <Link to="/booking" search={{ provider: undefined }}>Book an appointment <ArrowRight className="h-4 w-4" /></Link>
+            </Button>
+            <Button asChild size="lg" variant="outline" className="rounded-full px-8 font-semibold">
+              <Link to="/auth">Open the hospital portal</Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
 
       <section className="pb-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
