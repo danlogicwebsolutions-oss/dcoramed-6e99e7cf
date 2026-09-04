@@ -114,11 +114,12 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
     const password = temporaryPassword();
 
     // Reuse an existing login when the person already has a D-Coramed account.
-    const { data: existingStaff } = await supabaseAdmin
+    const { data: existingStaffRows } = await supabaseAdmin
       .from("hospital_staff")
       .select("id, hospital_id")
       .eq("email", email)
-      .maybeSingle();
+      .limit(1);
+    const existingStaff = existingStaffRows?.[0];
     if (existingStaff && existingStaff.hospital_id !== data.hospitalId) {
       throw new Error("This email already works at another hospital on D-Coramed.");
     }

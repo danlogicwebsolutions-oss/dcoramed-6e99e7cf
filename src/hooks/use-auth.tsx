@@ -9,6 +9,7 @@ export type AppRole =
   | "doctor"
   | "nurse"
   | "hospital_admin"
+  | "hospital_staff"
   | "pharmacy_admin"
   | "lab_admin"
   | "hmo_admin"
@@ -42,6 +43,7 @@ type Ctx = {
 export const ROLE_HOME: Record<AppRole, string> = {
   platform_admin: "/admin",
   hospital_admin: "/hospital",
+  hospital_staff: "/hospital-reception",
   pharmacy_admin: "/pharmacy",
   lab_admin: "/dashboard",
   hmo_admin: "/dashboard",
@@ -115,7 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   const primaryRole: AppRole | null =
-    (["platform_admin", "hospital_admin", "pharmacy_admin", "lab_admin", "hmo_admin", "doctor", "nurse", "patient"] as AppRole[]).find((r) =>
+    (["platform_admin", "hospital_admin", "hospital_staff", "pharmacy_admin", "lab_admin", "hmo_admin", "doctor", "nurse", "patient"] as AppRole[]).find((r) =>
       roles.includes(r),
     ) ?? null;
 
@@ -149,6 +151,7 @@ export const ROLE_LABEL: Record<AppRole, string> = {
   doctor: "Doctor",
   nurse: "Nurse",
   hospital_admin: "Hospital Admin",
+  hospital_staff: "Hospital Staff",
   pharmacy_admin: "Pharmacy Admin",
   lab_admin: "Lab Admin",
   hmo_admin: "HMO Admin",
