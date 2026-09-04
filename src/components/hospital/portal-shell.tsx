@@ -1,0 +1,90 @@
+import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { Loader2, Building2 } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { JOB_ROLE_LABEL, type JobRole, type HospitalContext } from "@/hooks/use-hospital";
+
+type Props = {
+  ctx: HospitalContext;
+  title: string;
+  description: string;
+  allowed: JobRole[];
+  children: ReactNode;
+};
+
+/**
+ * Shared frame for every hospital workflow portal: resolves the staff member's
+ * hospital, blocks staff whose job role does not cover this station, and
+ * renders the department workspace.
+ */
+export function HospitalPortalShell({ ctx, title, description, allowed, children }: Props) {
+  const { loading, hospital, jobRole } = ctx;
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!hospital) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Building2 className="h-5 w-5" /> No hospital linked to your account
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm text-muted-foreground">
+            <p>
+              You are not registered as staff of any hospital yet. A hospital administrator
+              must invite you, or you can set up your hospital from the hospital hub.
+            </p>
+            <Button asChild>
+              <Link to="/hospital">Go to hospital hub</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const permitted = jobRole === "hospital_admin" || (jobRole !== null && allowed.includes(jobRole));
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            {hospital.name}
+          </p>
+          <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{title}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          {jobRole ? <Badge variant="secondary">{JOB_ROLE_LABEL[jobRole]}</Badge> : null}
+          <Button asChild variant="outline" size="sm">
+            <Link to="/hospital">Hospital hub</Link>
+          </Button>
+        </div>
+      </header>
+
+      {permitted ? (
+        children
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle>This station is not part of your job role</CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm text-muted-foreground">
+            Ask your hospital administrator to update your job role if you should be working here.
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

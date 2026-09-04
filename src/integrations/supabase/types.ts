@@ -1004,6 +1004,850 @@ export type Database = {
           },
         ]
       }
+      hospital_clinical_notes: {
+        Row: {
+          assessment: string | null
+          author_user_id: string | null
+          created_at: string
+          diagnosis: string | null
+          encounter_id: string
+          examination_findings: string | null
+          finalized_at: string | null
+          history: string | null
+          hospital_id: string
+          id: string
+          plan: string | null
+          presenting_complaint: string | null
+          updated_at: string
+        }
+        Insert: {
+          assessment?: string | null
+          author_user_id?: string | null
+          created_at?: string
+          diagnosis?: string | null
+          encounter_id: string
+          examination_findings?: string | null
+          finalized_at?: string | null
+          history?: string | null
+          hospital_id: string
+          id?: string
+          plan?: string | null
+          presenting_complaint?: string | null
+          updated_at?: string
+        }
+        Update: {
+          assessment?: string | null
+          author_user_id?: string | null
+          created_at?: string
+          diagnosis?: string | null
+          encounter_id?: string
+          examination_findings?: string | null
+          finalized_at?: string | null
+          history?: string | null
+          hospital_id?: string
+          id?: string
+          plan?: string | null
+          presenting_complaint?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_clinical_notes_encounter_id_fkey"
+            columns: ["encounter_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_encounters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_clinical_notes_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_departments: {
+        Row: {
+          code: string | null
+          created_at: string
+          description: string | null
+          hospital_id: string
+          id: string
+          is_active: boolean
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          code?: string | null
+          created_at?: string
+          description?: string | null
+          hospital_id: string
+          id?: string
+          is_active?: boolean
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string | null
+          created_at?: string
+          description?: string | null
+          hospital_id?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_departments_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_diagnostic_orders: {
+        Row: {
+          clinical_notes: string | null
+          created_at: string
+          doctor_review_note: string | null
+          encounter_id: string
+          handled_by: string | null
+          hospital_id: string
+          id: string
+          order_kind: string
+          ordered_by: string | null
+          price_kobo: number
+          result_notes: string | null
+          result_path: string | null
+          result_uploaded_at: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          sample_collected_at: string | null
+          status: string
+          tests: string[]
+          updated_at: string
+        }
+        Insert: {
+          clinical_notes?: string | null
+          created_at?: string
+          doctor_review_note?: string | null
+          encounter_id: string
+          handled_by?: string | null
+          hospital_id: string
+          id?: string
+          order_kind?: string
+          ordered_by?: string | null
+          price_kobo?: number
+          result_notes?: string | null
+          result_path?: string | null
+          result_uploaded_at?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sample_collected_at?: string | null
+          status?: string
+          tests?: string[]
+          updated_at?: string
+        }
+        Update: {
+          clinical_notes?: string | null
+          created_at?: string
+          doctor_review_note?: string | null
+          encounter_id?: string
+          handled_by?: string | null
+          hospital_id?: string
+          id?: string
+          order_kind?: string
+          ordered_by?: string | null
+          price_kobo?: number
+          result_notes?: string | null
+          result_path?: string | null
+          result_uploaded_at?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sample_collected_at?: string | null
+          status?: string
+          tests?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_diagnostic_orders_encounter_id_fkey"
+            columns: ["encounter_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_encounters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_diagnostic_orders_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_encounter_stage_history: {
+        Row: {
+          actor_role: Database["public"]["Enums"]["hospital_job_role"] | null
+          actor_user_id: string | null
+          created_at: string
+          encounter_id: string
+          from_stage:
+            | Database["public"]["Enums"]["hospital_encounter_stage"]
+            | null
+          hospital_id: string
+          id: string
+          note: string | null
+          to_stage: Database["public"]["Enums"]["hospital_encounter_stage"]
+        }
+        Insert: {
+          actor_role?: Database["public"]["Enums"]["hospital_job_role"] | null
+          actor_user_id?: string | null
+          created_at?: string
+          encounter_id: string
+          from_stage?:
+            | Database["public"]["Enums"]["hospital_encounter_stage"]
+            | null
+          hospital_id: string
+          id?: string
+          note?: string | null
+          to_stage: Database["public"]["Enums"]["hospital_encounter_stage"]
+        }
+        Update: {
+          actor_role?: Database["public"]["Enums"]["hospital_job_role"] | null
+          actor_user_id?: string | null
+          created_at?: string
+          encounter_id?: string
+          from_stage?:
+            | Database["public"]["Enums"]["hospital_encounter_stage"]
+            | null
+          hospital_id?: string
+          id?: string
+          note?: string | null
+          to_stage?: Database["public"]["Enums"]["hospital_encounter_stage"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_encounter_stage_history_encounter_id_fkey"
+            columns: ["encounter_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_encounters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_encounter_stage_history_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_encounters: {
+        Row: {
+          assigned_doctor_staff_id: string | null
+          chief_complaint: string | null
+          closed_at: string | null
+          created_at: string
+          department_id: string | null
+          encounter_number: string | null
+          hospital_id: string
+          hospital_patient_id: string
+          id: string
+          opened_by: string | null
+          stage: Database["public"]["Enums"]["hospital_encounter_stage"]
+          status: string
+          updated_at: string
+          visit_type: string
+        }
+        Insert: {
+          assigned_doctor_staff_id?: string | null
+          chief_complaint?: string | null
+          closed_at?: string | null
+          created_at?: string
+          department_id?: string | null
+          encounter_number?: string | null
+          hospital_id: string
+          hospital_patient_id: string
+          id?: string
+          opened_by?: string | null
+          stage?: Database["public"]["Enums"]["hospital_encounter_stage"]
+          status?: string
+          updated_at?: string
+          visit_type?: string
+        }
+        Update: {
+          assigned_doctor_staff_id?: string | null
+          chief_complaint?: string | null
+          closed_at?: string | null
+          created_at?: string
+          department_id?: string | null
+          encounter_number?: string | null
+          hospital_id?: string
+          hospital_patient_id?: string
+          id?: string
+          opened_by?: string | null
+          stage?: Database["public"]["Enums"]["hospital_encounter_stage"]
+          status?: string
+          updated_at?: string
+          visit_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_encounters_assigned_doctor_staff_id_fkey"
+            columns: ["assigned_doctor_staff_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_encounters_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_encounters_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_encounters_hospital_patient_id_fkey"
+            columns: ["hospital_patient_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_invoice_items: {
+        Row: {
+          category: string
+          created_at: string
+          description: string
+          hospital_id: string
+          id: string
+          invoice_id: string
+          quantity: number
+          unit_price_kobo: number
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          description: string
+          hospital_id: string
+          id?: string
+          invoice_id: string
+          quantity?: number
+          unit_price_kobo?: number
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          description?: string
+          hospital_id?: string
+          id?: string
+          invoice_id?: string
+          quantity?: number
+          unit_price_kobo?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_invoice_items_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_invoice_items_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_invoices: {
+        Row: {
+          amount_paid_kobo: number
+          created_at: string
+          encounter_id: string
+          hospital_id: string
+          id: string
+          invoice_number: string | null
+          issued_by: string | null
+          paid_at: string | null
+          payment_method: string | null
+          status: string
+          total_kobo: number
+          updated_at: string
+        }
+        Insert: {
+          amount_paid_kobo?: number
+          created_at?: string
+          encounter_id: string
+          hospital_id: string
+          id?: string
+          invoice_number?: string | null
+          issued_by?: string | null
+          paid_at?: string | null
+          payment_method?: string | null
+          status?: string
+          total_kobo?: number
+          updated_at?: string
+        }
+        Update: {
+          amount_paid_kobo?: number
+          created_at?: string
+          encounter_id?: string
+          hospital_id?: string
+          id?: string
+          invoice_number?: string | null
+          issued_by?: string | null
+          paid_at?: string | null
+          payment_method?: string | null
+          status?: string
+          total_kobo?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_invoices_encounter_id_fkey"
+            columns: ["encounter_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_encounters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_invoices_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_patients: {
+        Row: {
+          address: string | null
+          allergies: string | null
+          blood_group: string | null
+          created_at: string
+          created_by: string | null
+          date_of_birth: string | null
+          email: string | null
+          full_name: string
+          gender: string | null
+          hospital_id: string
+          id: string
+          mrn: string
+          next_of_kin_name: string | null
+          next_of_kin_phone: string | null
+          notes: string | null
+          phone: string | null
+          platform_patient_id: string | null
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          address?: string | null
+          allergies?: string | null
+          blood_group?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_of_birth?: string | null
+          email?: string | null
+          full_name: string
+          gender?: string | null
+          hospital_id: string
+          id?: string
+          mrn: string
+          next_of_kin_name?: string | null
+          next_of_kin_phone?: string | null
+          notes?: string | null
+          phone?: string | null
+          platform_patient_id?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          address?: string | null
+          allergies?: string | null
+          blood_group?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_of_birth?: string | null
+          email?: string | null
+          full_name?: string
+          gender?: string | null
+          hospital_id?: string
+          id?: string
+          mrn?: string
+          next_of_kin_name?: string | null
+          next_of_kin_phone?: string | null
+          notes?: string | null
+          phone?: string | null
+          platform_patient_id?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_patients_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_patients_platform_patient_id_fkey"
+            columns: ["platform_patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_prescriptions: {
+        Row: {
+          created_at: string
+          dispensed_at: string | null
+          dispensed_by: string | null
+          dosage: string
+          duration: string
+          encounter_id: string
+          frequency: string
+          hospital_id: string
+          id: string
+          instructions: string | null
+          medication: string
+          pharmacy_note: string | null
+          prescribed_by: string | null
+          quantity: number | null
+          status: string
+          unit_price_kobo: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          dispensed_at?: string | null
+          dispensed_by?: string | null
+          dosage: string
+          duration: string
+          encounter_id: string
+          frequency: string
+          hospital_id: string
+          id?: string
+          instructions?: string | null
+          medication: string
+          pharmacy_note?: string | null
+          prescribed_by?: string | null
+          quantity?: number | null
+          status?: string
+          unit_price_kobo?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          dispensed_at?: string | null
+          dispensed_by?: string | null
+          dosage?: string
+          duration?: string
+          encounter_id?: string
+          frequency?: string
+          hospital_id?: string
+          id?: string
+          instructions?: string | null
+          medication?: string
+          pharmacy_note?: string | null
+          prescribed_by?: string | null
+          quantity?: number | null
+          status?: string
+          unit_price_kobo?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_prescriptions_encounter_id_fkey"
+            columns: ["encounter_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_encounters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_prescriptions_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_staff: {
+        Row: {
+          created_at: string
+          department_id: string | null
+          email: string
+          full_name: string
+          hospital_id: string
+          id: string
+          is_active: boolean
+          job_role: Database["public"]["Enums"]["hospital_job_role"]
+          license_number: string | null
+          phone: string | null
+          staff_number: string | null
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          department_id?: string | null
+          email: string
+          full_name: string
+          hospital_id: string
+          id?: string
+          is_active?: boolean
+          job_role: Database["public"]["Enums"]["hospital_job_role"]
+          license_number?: string | null
+          phone?: string | null
+          staff_number?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          department_id?: string | null
+          email?: string
+          full_name?: string
+          hospital_id?: string
+          id?: string
+          is_active?: boolean
+          job_role?: Database["public"]["Enums"]["hospital_job_role"]
+          license_number?: string | null
+          phone?: string | null
+          staff_number?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_staff_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_staff_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_staff_invites: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          created_at: string
+          department_id: string | null
+          email: string
+          expires_at: string
+          full_name: string | null
+          hospital_id: string
+          id: string
+          invited_by: string | null
+          job_role: Database["public"]["Enums"]["hospital_job_role"]
+          status: string
+          token: string
+          updated_at: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          department_id?: string | null
+          email: string
+          expires_at?: string
+          full_name?: string | null
+          hospital_id: string
+          id?: string
+          invited_by?: string | null
+          job_role: Database["public"]["Enums"]["hospital_job_role"]
+          status?: string
+          token?: string
+          updated_at?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          department_id?: string | null
+          email?: string
+          expires_at?: string
+          full_name?: string | null
+          hospital_id?: string
+          id?: string
+          invited_by?: string | null
+          job_role?: Database["public"]["Enums"]["hospital_job_role"]
+          status?: string
+          token?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_staff_invites_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_staff_invites_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_vitals: {
+        Row: {
+          blood_glucose_mmol: number | null
+          created_at: string
+          diastolic_bp: number | null
+          encounter_id: string
+          height_cm: number | null
+          hospital_id: string
+          id: string
+          muac_cm: number | null
+          notes: string | null
+          pain_score: number | null
+          pulse_bpm: number | null
+          recorded_at: string
+          recorded_by: string | null
+          respiratory_rate: number | null
+          spo2_percent: number | null
+          systolic_bp: number | null
+          temperature_c: number | null
+          updated_at: string
+          weight_kg: number | null
+        }
+        Insert: {
+          blood_glucose_mmol?: number | null
+          created_at?: string
+          diastolic_bp?: number | null
+          encounter_id: string
+          height_cm?: number | null
+          hospital_id: string
+          id?: string
+          muac_cm?: number | null
+          notes?: string | null
+          pain_score?: number | null
+          pulse_bpm?: number | null
+          recorded_at?: string
+          recorded_by?: string | null
+          respiratory_rate?: number | null
+          spo2_percent?: number | null
+          systolic_bp?: number | null
+          temperature_c?: number | null
+          updated_at?: string
+          weight_kg?: number | null
+        }
+        Update: {
+          blood_glucose_mmol?: number | null
+          created_at?: string
+          diastolic_bp?: number | null
+          encounter_id?: string
+          height_cm?: number | null
+          hospital_id?: string
+          id?: string
+          muac_cm?: number | null
+          notes?: string | null
+          pain_score?: number | null
+          pulse_bpm?: number | null
+          recorded_at?: string
+          recorded_by?: string | null
+          respiratory_rate?: number | null
+          spo2_percent?: number | null
+          systolic_bp?: number | null
+          temperature_c?: number | null
+          updated_at?: string
+          weight_kg?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_vitals_encounter_id_fkey"
+            columns: ["encounter_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_encounters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_vitals_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospitals: {
+        Row: {
+          address: string | null
+          cac_rc_number: string | null
+          created_at: string
+          email: string | null
+          id: string
+          is_active: boolean
+          mrn_prefix: string
+          mrn_seq: number
+          name: string
+          owner_user_id: string
+          phone: string | null
+          slug: string | null
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          cac_rc_number?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          is_active?: boolean
+          mrn_prefix?: string
+          mrn_seq?: number
+          name: string
+          owner_user_id: string
+          phone?: string | null
+          slug?: string | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          cac_rc_number?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          is_active?: boolean
+          mrn_prefix?: string
+          mrn_seq?: number
+          name?: string
+          owner_user_id?: string
+          phone?: string | null
+          slug?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       institution_access_requests: {
         Row: {
           created_at: string
@@ -2384,6 +3228,10 @@ export type Database = {
         Args: { payload: Json; queue_name: string }
         Returns: number
       }
+      has_hospital_role: {
+        Args: { _hospital_id: string; _roles: string[]; _user_id: string }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -2396,6 +3244,10 @@ export type Database = {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
+        Returns: boolean
+      }
+      is_hospital_staff: {
+        Args: { _hospital_id: string; _user_id: string }
         Returns: boolean
       }
       list_nurse_directory: {
@@ -2489,6 +3341,25 @@ export type Database = {
         | "lab_admin"
         | "hmo_admin"
         | "platform_admin"
+      hospital_encounter_stage:
+        | "reception"
+        | "triage"
+        | "doctor"
+        | "diagnostics"
+        | "review"
+        | "pharmacy"
+        | "billing"
+        | "completed"
+      hospital_job_role:
+        | "hospital_admin"
+        | "receptionist"
+        | "nurse"
+        | "doctor"
+        | "lab_scientist"
+        | "radiographer"
+        | "pharmacist"
+        | "cashier"
+        | "records_officer"
       institution_kind: "hospital" | "clinic" | "pharmacy" | "lab" | "hmo"
     }
     CompositeTypes: {
@@ -2505,12 +3376,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2534,11 +3405,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2559,11 +3430,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2584,11 +3455,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2601,11 +3472,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2626,6 +3497,27 @@ export const Constants = {
         "lab_admin",
         "hmo_admin",
         "platform_admin",
+      ],
+      hospital_encounter_stage: [
+        "reception",
+        "triage",
+        "doctor",
+        "diagnostics",
+        "review",
+        "pharmacy",
+        "billing",
+        "completed",
+      ],
+      hospital_job_role: [
+        "hospital_admin",
+        "receptionist",
+        "nurse",
+        "doctor",
+        "lab_scientist",
+        "radiographer",
+        "pharmacist",
+        "cashier",
+        "records_officer",
       ],
       institution_kind: ["hospital", "clinic", "pharmacy", "lab", "hmo"],
     },

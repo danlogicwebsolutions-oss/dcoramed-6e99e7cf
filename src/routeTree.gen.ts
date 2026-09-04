@@ -41,6 +41,14 @@ import { Route as AuthenticatedPatientsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
 import { Route as AuthenticatedLabOrdersRouteImport } from './routes/_authenticated/lab-orders'
 import { Route as AuthenticatedInventoryRouteImport } from './routes/_authenticated/inventory'
+import { Route as AuthenticatedHospitalReceptionRouteImport } from './routes/_authenticated/hospital-reception'
+import { Route as AuthenticatedHospitalPharmacyRouteImport } from './routes/_authenticated/hospital-pharmacy'
+import { Route as AuthenticatedHospitalNurseRouteImport } from './routes/_authenticated/hospital-nurse'
+import { Route as AuthenticatedHospitalJoinRouteImport } from './routes/_authenticated/hospital-join'
+import { Route as AuthenticatedHospitalDoctorRouteImport } from './routes/_authenticated/hospital-doctor'
+import { Route as AuthenticatedHospitalDiagnosticsRouteImport } from './routes/_authenticated/hospital-diagnostics'
+import { Route as AuthenticatedHospitalAdminRouteImport } from './routes/_authenticated/hospital-admin'
+import { Route as AuthenticatedHospitalRouteImport } from './routes/_authenticated/hospital'
 import { Route as AuthenticatedHmoClaimsRouteImport } from './routes/_authenticated/hmo-claims'
 import { Route as AuthenticatedGoLiveRouteImport } from './routes/_authenticated/go-live'
 import { Route as AuthenticatedEmailPreferencesRouteImport } from './routes/_authenticated/email-preferences'
@@ -240,6 +248,53 @@ const AuthenticatedLabOrdersRoute = AuthenticatedLabOrdersRouteImport.update({
 const AuthenticatedInventoryRoute = AuthenticatedInventoryRouteImport.update({
   id: '/inventory',
   path: '/inventory',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedHospitalReceptionRoute =
+  AuthenticatedHospitalReceptionRouteImport.update({
+    id: '/hospital-reception',
+    path: '/hospital-reception',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalPharmacyRoute =
+  AuthenticatedHospitalPharmacyRouteImport.update({
+    id: '/hospital-pharmacy',
+    path: '/hospital-pharmacy',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalNurseRoute =
+  AuthenticatedHospitalNurseRouteImport.update({
+    id: '/hospital-nurse',
+    path: '/hospital-nurse',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalJoinRoute =
+  AuthenticatedHospitalJoinRouteImport.update({
+    id: '/hospital-join',
+    path: '/hospital-join',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalDoctorRoute =
+  AuthenticatedHospitalDoctorRouteImport.update({
+    id: '/hospital-doctor',
+    path: '/hospital-doctor',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalDiagnosticsRoute =
+  AuthenticatedHospitalDiagnosticsRouteImport.update({
+    id: '/hospital-diagnostics',
+    path: '/hospital-diagnostics',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalAdminRoute =
+  AuthenticatedHospitalAdminRouteImport.update({
+    id: '/hospital-admin',
+    path: '/hospital-admin',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalRoute = AuthenticatedHospitalRouteImport.update({
+  id: '/hospital',
+  path: '/hospital',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedHmoClaimsRoute = AuthenticatedHmoClaimsRouteImport.update({
@@ -469,6 +524,14 @@ export interface FileRoutesByFullPath {
   '/email-preferences': typeof AuthenticatedEmailPreferencesRoute
   '/go-live': typeof AuthenticatedGoLiveRoute
   '/hmo-claims': typeof AuthenticatedHmoClaimsRoute
+  '/hospital': typeof AuthenticatedHospitalRoute
+  '/hospital-admin': typeof AuthenticatedHospitalAdminRoute
+  '/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
+  '/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
+  '/hospital-join': typeof AuthenticatedHospitalJoinRoute
+  '/hospital-nurse': typeof AuthenticatedHospitalNurseRoute
+  '/hospital-pharmacy': typeof AuthenticatedHospitalPharmacyRoute
+  '/hospital-reception': typeof AuthenticatedHospitalReceptionRoute
   '/inventory': typeof AuthenticatedInventoryRoute
   '/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/messages': typeof AuthenticatedMessagesRoute
@@ -536,6 +599,14 @@ export interface FileRoutesByTo {
   '/email-preferences': typeof AuthenticatedEmailPreferencesRoute
   '/go-live': typeof AuthenticatedGoLiveRoute
   '/hmo-claims': typeof AuthenticatedHmoClaimsRoute
+  '/hospital': typeof AuthenticatedHospitalRoute
+  '/hospital-admin': typeof AuthenticatedHospitalAdminRoute
+  '/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
+  '/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
+  '/hospital-join': typeof AuthenticatedHospitalJoinRoute
+  '/hospital-nurse': typeof AuthenticatedHospitalNurseRoute
+  '/hospital-pharmacy': typeof AuthenticatedHospitalPharmacyRoute
+  '/hospital-reception': typeof AuthenticatedHospitalReceptionRoute
   '/inventory': typeof AuthenticatedInventoryRoute
   '/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/messages': typeof AuthenticatedMessagesRoute
@@ -605,6 +676,14 @@ export interface FileRoutesById {
   '/_authenticated/email-preferences': typeof AuthenticatedEmailPreferencesRoute
   '/_authenticated/go-live': typeof AuthenticatedGoLiveRoute
   '/_authenticated/hmo-claims': typeof AuthenticatedHmoClaimsRoute
+  '/_authenticated/hospital': typeof AuthenticatedHospitalRoute
+  '/_authenticated/hospital-admin': typeof AuthenticatedHospitalAdminRoute
+  '/_authenticated/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
+  '/_authenticated/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
+  '/_authenticated/hospital-join': typeof AuthenticatedHospitalJoinRoute
+  '/_authenticated/hospital-nurse': typeof AuthenticatedHospitalNurseRoute
+  '/_authenticated/hospital-pharmacy': typeof AuthenticatedHospitalPharmacyRoute
+  '/_authenticated/hospital-reception': typeof AuthenticatedHospitalReceptionRoute
   '/_authenticated/inventory': typeof AuthenticatedInventoryRoute
   '/_authenticated/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
@@ -674,6 +753,14 @@ export interface FileRouteTypes {
     | '/email-preferences'
     | '/go-live'
     | '/hmo-claims'
+    | '/hospital'
+    | '/hospital-admin'
+    | '/hospital-diagnostics'
+    | '/hospital-doctor'
+    | '/hospital-join'
+    | '/hospital-nurse'
+    | '/hospital-pharmacy'
+    | '/hospital-reception'
     | '/inventory'
     | '/lab-orders'
     | '/messages'
@@ -741,6 +828,14 @@ export interface FileRouteTypes {
     | '/email-preferences'
     | '/go-live'
     | '/hmo-claims'
+    | '/hospital'
+    | '/hospital-admin'
+    | '/hospital-diagnostics'
+    | '/hospital-doctor'
+    | '/hospital-join'
+    | '/hospital-nurse'
+    | '/hospital-pharmacy'
+    | '/hospital-reception'
     | '/inventory'
     | '/lab-orders'
     | '/messages'
@@ -809,6 +904,14 @@ export interface FileRouteTypes {
     | '/_authenticated/email-preferences'
     | '/_authenticated/go-live'
     | '/_authenticated/hmo-claims'
+    | '/_authenticated/hospital'
+    | '/_authenticated/hospital-admin'
+    | '/_authenticated/hospital-diagnostics'
+    | '/_authenticated/hospital-doctor'
+    | '/_authenticated/hospital-join'
+    | '/_authenticated/hospital-nurse'
+    | '/_authenticated/hospital-pharmacy'
+    | '/_authenticated/hospital-reception'
     | '/_authenticated/inventory'
     | '/_authenticated/lab-orders'
     | '/_authenticated/messages'
@@ -1103,6 +1206,62 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedInventoryRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/hospital-reception': {
+      id: '/_authenticated/hospital-reception'
+      path: '/hospital-reception'
+      fullPath: '/hospital-reception'
+      preLoaderRoute: typeof AuthenticatedHospitalReceptionRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-pharmacy': {
+      id: '/_authenticated/hospital-pharmacy'
+      path: '/hospital-pharmacy'
+      fullPath: '/hospital-pharmacy'
+      preLoaderRoute: typeof AuthenticatedHospitalPharmacyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-nurse': {
+      id: '/_authenticated/hospital-nurse'
+      path: '/hospital-nurse'
+      fullPath: '/hospital-nurse'
+      preLoaderRoute: typeof AuthenticatedHospitalNurseRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-join': {
+      id: '/_authenticated/hospital-join'
+      path: '/hospital-join'
+      fullPath: '/hospital-join'
+      preLoaderRoute: typeof AuthenticatedHospitalJoinRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-doctor': {
+      id: '/_authenticated/hospital-doctor'
+      path: '/hospital-doctor'
+      fullPath: '/hospital-doctor'
+      preLoaderRoute: typeof AuthenticatedHospitalDoctorRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-diagnostics': {
+      id: '/_authenticated/hospital-diagnostics'
+      path: '/hospital-diagnostics'
+      fullPath: '/hospital-diagnostics'
+      preLoaderRoute: typeof AuthenticatedHospitalDiagnosticsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-admin': {
+      id: '/_authenticated/hospital-admin'
+      path: '/hospital-admin'
+      fullPath: '/hospital-admin'
+      preLoaderRoute: typeof AuthenticatedHospitalAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital': {
+      id: '/_authenticated/hospital'
+      path: '/hospital'
+      fullPath: '/hospital'
+      preLoaderRoute: typeof AuthenticatedHospitalRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/hmo-claims': {
       id: '/_authenticated/hmo-claims'
       path: '/hmo-claims'
@@ -1381,6 +1540,14 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEmailPreferencesRoute: typeof AuthenticatedEmailPreferencesRoute
   AuthenticatedGoLiveRoute: typeof AuthenticatedGoLiveRoute
   AuthenticatedHmoClaimsRoute: typeof AuthenticatedHmoClaimsRoute
+  AuthenticatedHospitalRoute: typeof AuthenticatedHospitalRoute
+  AuthenticatedHospitalAdminRoute: typeof AuthenticatedHospitalAdminRoute
+  AuthenticatedHospitalDiagnosticsRoute: typeof AuthenticatedHospitalDiagnosticsRoute
+  AuthenticatedHospitalDoctorRoute: typeof AuthenticatedHospitalDoctorRoute
+  AuthenticatedHospitalJoinRoute: typeof AuthenticatedHospitalJoinRoute
+  AuthenticatedHospitalNurseRoute: typeof AuthenticatedHospitalNurseRoute
+  AuthenticatedHospitalPharmacyRoute: typeof AuthenticatedHospitalPharmacyRoute
+  AuthenticatedHospitalReceptionRoute: typeof AuthenticatedHospitalReceptionRoute
   AuthenticatedInventoryRoute: typeof AuthenticatedInventoryRoute
   AuthenticatedLabOrdersRoute: typeof AuthenticatedLabOrdersRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
@@ -1415,6 +1582,14 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEmailPreferencesRoute: AuthenticatedEmailPreferencesRoute,
   AuthenticatedGoLiveRoute: AuthenticatedGoLiveRoute,
   AuthenticatedHmoClaimsRoute: AuthenticatedHmoClaimsRoute,
+  AuthenticatedHospitalRoute: AuthenticatedHospitalRoute,
+  AuthenticatedHospitalAdminRoute: AuthenticatedHospitalAdminRoute,
+  AuthenticatedHospitalDiagnosticsRoute: AuthenticatedHospitalDiagnosticsRoute,
+  AuthenticatedHospitalDoctorRoute: AuthenticatedHospitalDoctorRoute,
+  AuthenticatedHospitalJoinRoute: AuthenticatedHospitalJoinRoute,
+  AuthenticatedHospitalNurseRoute: AuthenticatedHospitalNurseRoute,
+  AuthenticatedHospitalPharmacyRoute: AuthenticatedHospitalPharmacyRoute,
+  AuthenticatedHospitalReceptionRoute: AuthenticatedHospitalReceptionRoute,
   AuthenticatedInventoryRoute: AuthenticatedInventoryRoute,
   AuthenticatedLabOrdersRoute: AuthenticatedLabOrdersRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
