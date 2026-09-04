@@ -144,22 +144,60 @@ export async function processPaystackEvent(
     if (success) {
       const { data: inv } = await db
         .from("hospital_invoices")
-        .select("id, encounter_id, total_kobo, status")
+        .select("id, encounter_id, total_kobo, status, invoice_number, payer_email, hospital_id")
         .eq("paystack_reference", reference)
         .maybeSingle();
       if (inv && inv.status !== "paid") {
+        const amountKobo = event.data.amount ?? inv.total_kobo;
         await db.from("hospital_invoices").update({
           status: "paid",
           paid_online: true,
-          amount_paid_kobo: event.data.amount ?? inv.total_kobo,
+          amount_paid_kobo: amountKobo,
           payment_method: event.data.channel ?? "online",
           paid_at: event.data.paid_at ?? new Date(now).toISOString(),
         }).eq("id", inv.id);
         await db.from("hospital_encounters").update({
           stage: "completed", status: "closed", closed_at: new Date(now).toISOString(),
         }).eq("id", inv.encounter_id);
+
+        // Receipt to the payer — best effort, never blocks the payment record.
+        if (inv.payer_email) {
+          try {
+            const [{ sendServerEmail }, { data: hospital }] = await Promise.all([
+              import("@/lib/email/enqueue.server"),
+              db.from("hospitals").select("name").eq("id", inv.hospital_id).maybeSingle(),
+            ]);
+            const { data: items } = await db
+              .from("hospital_invoice_items")
+              .select("description, quantity, amount_kobo")
+              .eq("invoice_id", inv.id);
+            const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG")}`;
+            await sendServerEmail({
+              templateName: "hospital-bill-receipt",
+              recipientEmail: inv.payer_email,
+              idempotencyKey: `hospital-receipt:${inv.id}`,
+              category: "booking_updates",
+              templateData: {
+                hospitalName: hospital?.name ?? "your hospital",
+                invoiceNumber: inv.invoice_number ?? undefined,
+                amount: naira(amountKobo),
+                paidAt: new Date(event.data.paid_at ?? now).toLocaleString("en-NG", {
+                  dateStyle: "medium", timeStyle: "short",
+                }),
+                items: (items ?? []).map((it: any) => ({
+                  description: it.description,
+                  quantity: it.quantity,
+                  amount: naira(it.amount_kobo ?? 0),
+                })),
+              },
+            });
+          } catch (e) {
+            console.error("hospital receipt email failed", e);
+          }
+        }
       }
     }
+
     await db.from("payment_audit_log").insert({
       booking_id: null,
       paystack_reference: reference,
