@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_authenticated/hospital-reception")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: Reception;
+  component: Reception,
 });
 
 type Patient = { id: string; mrn: string; full_name: string; phone: string | null; gender: string | null; date_of_birth: string | null };
