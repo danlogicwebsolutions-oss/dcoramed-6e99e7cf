@@ -385,7 +385,80 @@ function HospitalAdmin() {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Invite staff</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" /> Register a staff account</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Creates the login immediately for this hospital and gives the person only the screens their job needs.
+              Share the temporary password with them — they can change it after signing in.
+            </p>
+            <form className="space-y-3" onSubmit={registerStaff}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="s-name">Full name</Label>
+                  <Input id="s-name" required value={staffName} onChange={(e) => setStaffName(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="s-email">Work email</Label>
+                  <Input id="s-email" type="email" required value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} />
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="space-y-2">
+                  <Label htmlFor="s-phone">Phone</Label>
+                  <Input id="s-phone" value={staffPhone} onChange={(e) => setStaffPhone(e.target.value)} placeholder="Optional" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Job role</Label>
+                  <Select value={staffRole} onValueChange={(v) => setStaffRole(v as JobRole)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {JOB_ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Department</Label>
+                  <Select value={staffDept} onValueChange={setStaffDept}>
+                    <SelectTrigger><SelectValue placeholder="Optional" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No department</SelectItem>
+                      {depts.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <Button type="submit" disabled={busy || !staffEmail.trim() || !staffName.trim()}>
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} Create staff account
+              </Button>
+            </form>
+
+            {credential ? (
+              <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm">
+                <p className="font-semibold">Account ready — copy these details now</p>
+                <p className="mt-1">Email: <span className="font-mono">{credential.email}</span></p>
+                <p>Temporary password: <span className="font-mono">{credential.password}</span></p>
+                <p className="mt-1 text-xs text-muted-foreground">Signs in at /auth and lands on {credential.workstation}.</p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-2"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(`${credential.email} / ${credential.password}`);
+                    toast.success("Login details copied");
+                  }}
+                >
+                  <Copy className="h-3.5 w-3.5" /> Copy login details
+                </Button>
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle>Or invite staff by email</CardTitle></CardHeader>
+
           <CardContent className="space-y-4">
             <form className="space-y-3" onSubmit={sendInvite}>
               <div className="grid gap-3 sm:grid-cols-2">
