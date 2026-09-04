@@ -1821,6 +1821,7 @@ export type Database = {
           email: string | null
           id: string
           is_active: boolean
+          logo_path: string | null
           mrn_prefix: string
           mrn_seq: number
           name: string
@@ -1829,7 +1830,9 @@ export type Database = {
           paystack_subaccount_code: string | null
           phone: string | null
           slug: string | null
+          tagline: string | null
           updated_at: string
+          website: string | null
         }
         Insert: {
           account_name?: string | null
@@ -1842,6 +1845,7 @@ export type Database = {
           email?: string | null
           id?: string
           is_active?: boolean
+          logo_path?: string | null
           mrn_prefix?: string
           mrn_seq?: number
           name: string
@@ -1850,7 +1854,9 @@ export type Database = {
           paystack_subaccount_code?: string | null
           phone?: string | null
           slug?: string | null
+          tagline?: string | null
           updated_at?: string
+          website?: string | null
         }
         Update: {
           account_name?: string | null
@@ -1863,6 +1869,7 @@ export type Database = {
           email?: string | null
           id?: string
           is_active?: boolean
+          logo_path?: string | null
           mrn_prefix?: string
           mrn_seq?: number
           name?: string
@@ -1871,7 +1878,9 @@ export type Database = {
           paystack_subaccount_code?: string | null
           phone?: string | null
           slug?: string | null
+          tagline?: string | null
           updated_at?: string
+          website?: string | null
         }
         Relationships: []
       }
@@ -3271,6 +3280,10 @@ export type Database = {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
+        Returns: boolean
+      }
+      is_hospital_admin: {
+        Args: { _hospital_id: string; _user_id: string }
         Returns: boolean
       }
       is_hospital_staff: {

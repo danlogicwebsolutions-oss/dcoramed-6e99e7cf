@@ -33,6 +33,7 @@ const PORTALS = [
   { to: "/hospital-nurse", label: "Nurse / triage", icon: HeartPulse, blurb: "Record vitals and send patients to the doctor" },
   { to: "/hospital-doctor", label: "Doctor", icon: Stethoscope, blurb: "Consult, order tests, review results, prescribe" },
   { to: "/hospital-diagnostics", label: "Lab & radiology", icon: FlaskConical, blurb: "Accept requests, publish results to the doctor" },
+  { to: "/hospital-branding", label: "Portal branding", icon: Building2, blurb: "Your hospital name, contacts and logo on every screen" },
   { to: "/hospital-pharmacy", label: "Pharmacy", icon: Pill, blurb: "Dispense prescriptions and close the visit" },
 ] as const;
 

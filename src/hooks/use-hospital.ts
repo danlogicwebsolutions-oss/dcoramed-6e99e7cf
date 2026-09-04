@@ -70,6 +70,9 @@ export type HospitalRow = {
   email: string | null;
   mrn_prefix: string;
   owner_user_id: string;
+  logo_path: string | null;
+  tagline: string | null;
+  website: string | null;
 };
 
 export type HospitalContext = {
@@ -81,7 +84,7 @@ export type HospitalContext = {
   refresh: () => Promise<void>;
 };
 
-const HOSPITAL_COLUMNS = "id, name, address, phone, email, mrn_prefix, owner_user_id";
+const HOSPITAL_COLUMNS = "id, name, address, phone, email, mrn_prefix, owner_user_id, logo_path, tagline, website";
 
 /**
  * Resolves the hospital the signed-in user works in, plus their job role.
