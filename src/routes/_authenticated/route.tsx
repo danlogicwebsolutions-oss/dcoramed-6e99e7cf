@@ -73,12 +73,17 @@ function AuthenticatedLayout() {
   // Strict cross-role guard: if the current URL is not allowed for this
   // user's role, bounce them to their own portal's home.
   useEffect(() => {
-    if (loading || !session) return;
-    const key = menuKeyFor(primaryRole);
-    const allowed = ROLE_ALLOW[key];
+    // Roles are still loading (session present, roles empty) — wait rather
+    // than bouncing the user out of a page they are allowed to see.
+    if (loading || !session || !primaryRole) return;
+    const allowed = ROLE_ALLOW[primaryRole] ?? ROLE_ALLOW.patient;
     const ok = allowed.some((p) => pathname === p || pathname.startsWith(p + "/"));
-    if (!ok) nav({ to: ROLE_HOME[key], replace: true });
+    if (!ok) {
+      toast.error("That page belongs to a different portal.");
+      nav({ to: ROLE_LANDING[primaryRole] ?? "/dashboard", replace: true });
+    }
   }, [loading, session, primaryRole, pathname, nav]);
+
 
   // Second factor is mandatory for the platform administrator. A session that
   // has a verified TOTP factor but has not completed the challenge (aal1 while
