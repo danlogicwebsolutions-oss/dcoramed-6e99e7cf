@@ -184,7 +184,7 @@ function Hero() {
             </div>
           </div>
 
-          </div>
+
 
           {/* Stat band */}
           <div className="relative px-6 sm:px-10 lg:px-14 xl:px-20 pb-10 xl:pb-14">
