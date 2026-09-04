@@ -11,13 +11,17 @@ const logSchema = z.object({
     "consult_chat",
     "records_export",
     "patient_profile",
+    "hospital_chart",
   ]),
   resourceId: z.string().uuid().optional(),
   patientUserId: z.string().uuid().optional(),
   patientId: z.string().uuid().optional(),
+  /** Hospital record (MRN) whose chart was opened, when it is a hospital view. */
+  hospitalPatientId: z.string().uuid().optional(),
   bookingId: z.string().uuid().optional(),
   purpose: z.string().max(300).optional(),
 });
+
 
 /**
  * Append-only medical-history access log (NDPA 2023 accountability).
