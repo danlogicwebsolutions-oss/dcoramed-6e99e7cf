@@ -13,6 +13,12 @@ import hero2 from "@/assets/hero-consult-2.jpg";
 import hero3 from "@/assets/hero-consult-3.jpg";
 import hero4 from "@/assets/hero-consult-4.jpg";
 import heroPromo from "@/assets/hero-promo.mp4.asset.json";
+import serviceVideo from "@/assets/service-video-consults.jpg";
+import serviceRx from "@/assets/service-eprescriptions.jpg";
+import serviceLab from "@/assets/service-lab-orders.jpg";
+import servicePay from "@/assets/service-secure-payments.jpg";
+import serviceHmo from "@/assets/service-hmo-claims.jpg";
+import serviceRecords from "@/assets/service-health-records.jpg";
 
 import { useEffect, useState } from "react";
 
