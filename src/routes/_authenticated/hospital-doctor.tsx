@@ -1,0 +1,290 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { useHospital, STAGE_LABEL, type Stage } from "@/hooks/use-hospital";
+import { HospitalPortalShell } from "@/components/hospital/portal-shell";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
+import { Stethoscope } from "lucide-react";
+
+export const Route = createFileRoute("/_authenticated/hospital-doctor")({
+  head: () => ({
+    meta: [
+      { title: "Hospital Doctor Station — D-Coramed" },
+      { name: "description", content: "Consult hospital patients, review triage vitals, order lab and radiology tests, review results and prescribe medication." },
+      { property: "og:title", content: "Hospital Doctor Station — D-Coramed" },
+      { property: "og:description", content: "Consult patients, order diagnostics, review results and prescribe." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: DoctorStation,
+});
+
+type Encounter = {
+  id: string; stage: Stage; chief_complaint: string | null; created_at: string;
+  patient: { mrn: string; full_name: string; gender: string | null; date_of_birth: string | null } | null;
+};
+type Vitals = {
+  encounter_id: string; recorded_at: string; temperature_c: number | null; pulse_bpm: number | null;
+  systolic_bp: number | null; diastolic_bp: number | null; spo2_percent: number | null;
+  respiratory_rate: number | null; weight_kg: number | null; notes: string | null;
+};
+type DiagOrder = {
+  id: string; encounter_id: string; order_kind: string; tests: string[]; status: string;
+  result_notes: string | null; doctor_review_note: string | null;
+};
+type Rx = { id: string; encounter_id: string; medication: string; dosage: string | null; frequency: string | null; duration: string | null; status: string };
+
+function DoctorStation() {
+  const ctx = useHospital();
+  const { user } = useAuth();
+  const hospitalId = ctx.hospital?.id ?? null;
+
+  const [rows, setRows] = useState<Encounter[]>([]);
+  const [vitals, setVitals] = useState<Vitals[]>([]);
+  const [orders, setOrders] = useState<DiagOrder[]>([]);
+  const [scripts, setScripts] = useState<Rx[]>([]);
+
+  const load = useCallback(async () => {
+    if (!hospitalId) return;
+    const { data: enc } = await supabase
+      .from("hospital_encounters")
+      .select("id, stage, chief_complaint, created_at, patient:hospital_patients(mrn, full_name, gender, date_of_birth)")
+      .eq("hospital_id", hospitalId)
+      .eq("status", "open")
+      .in("stage", ["doctor", "review", "diagnostics"])
+      .order("created_at");
+    const list = (enc ?? []) as unknown as Encounter[];
+    setRows(list);
+    const ids = list.map((e) => e.id);
+    if (ids.length === 0) { setVitals([]); setOrders([]); setScripts([]); return; }
+    const [v, o, p] = await Promise.all([
+      supabase.from("hospital_vitals").select("encounter_id, recorded_at, temperature_c, pulse_bpm, systolic_bp, diastolic_bp, spo2_percent, respiratory_rate, weight_kg, notes").in("encounter_id", ids).order("recorded_at", { ascending: false }),
+      supabase.from("hospital_diagnostic_orders").select("id, encounter_id, order_kind, tests, status, result_notes, doctor_review_note").in("encounter_id", ids).order("created_at", { ascending: false }),
+      supabase.from("hospital_prescriptions").select("id, encounter_id, medication, dosage, frequency, duration, status").in("encounter_id", ids).order("created_at"),
+    ]);
+    setVitals((v.data ?? []) as Vitals[]);
+    setOrders((o.data ?? []) as DiagOrder[]);
+    setScripts((p.data ?? []) as Rx[]);
+  }, [hospitalId]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  return (
+    <HospitalPortalShell
+      ctx={ctx}
+      title="Doctor station"
+      description="Review triage vitals, document the consultation, order diagnostics, prescribe and route the patient onward."
+      allowed={["doctor"]}
+    >
+      {rows.length === 0 ? (
+        <Card><CardContent className="p-6 text-sm text-muted-foreground">No patients in your queue.</CardContent></Card>
+      ) : null}
+      <div className="space-y-4">
+        {rows.map((e) => (
+          <ConsultCard
+            key={e.id}
+            encounter={e}
+            hospitalId={hospitalId!}
+            userId={user?.id ?? null}
+            vitals={vitals.filter((v) => v.encounter_id === e.id)}
+            orders={orders.filter((o) => o.encounter_id === e.id)}
+            scripts={scripts.filter((s) => s.encounter_id === e.id)}
+            onDone={load}
+          />
+        ))}
+      </div>
+    </HospitalPortalShell>
+  );
+}
+
+function ConsultCard({
+  encounter, hospitalId, userId, vitals, orders, scripts, onDone,
+}: {
+  encounter: Encounter; hospitalId: string; userId: string | null;
+  vitals: Vitals[]; orders: DiagOrder[]; scripts: Rx[]; onDone: () => Promise<void>;
+}) {
+  const [note, setNote] = useState({ presenting_complaint: "", history: "", examination_findings: "", assessment: "", diagnosis: "", plan: "" });
+  const [orderKind, setOrderKind] = useState("lab");
+  const [tests, setTests] = useState("");
+  const [rx, setRx] = useState({ medication: "", dosage: "", frequency: "", duration: "", quantity: "", instructions: "" });
+  const [busy, setBusy] = useState(false);
+  const latest = vitals[0];
+
+  async function saveNote() {
+    setBusy(true);
+    const { error } = await supabase.from("hospital_clinical_notes").insert({
+      hospital_id: hospitalId, encounter_id: encounter.id, author_user_id: userId,
+      ...Object.fromEntries(Object.entries(note).map(([k, v]) => [k, v.trim() || null])),
+      finalized_at: new Date().toISOString(),
+    } as never);
+    setBusy(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Consultation note saved");
+    await onDone();
+  }
+
+  async function orderTests() {
+    const list = tests.split(",").map((t) => t.trim()).filter(Boolean);
+    if (list.length === 0) { toast.error("List at least one test"); return; }
+    setBusy(true);
+    const { error } = await supabase.from("hospital_diagnostic_orders").insert({
+      hospital_id: hospitalId, encounter_id: encounter.id, order_kind: orderKind, tests: list, ordered_by: userId,
+    });
+    if (!error) await supabase.from("hospital_encounters").update({ stage: "diagnostics" }).eq("id", encounter.id);
+    setBusy(false);
+    if (error) { toast.error(error.message); return; }
+    setTests("");
+    toast.success("Tests ordered — patient sent to diagnostics");
+    await onDone();
+  }
+
+  async function addRx() {
+    if (!rx.medication.trim()) { toast.error("Enter a medication"); return; }
+    setBusy(true);
+    const { error } = await supabase.from("hospital_prescriptions").insert({
+      hospital_id: hospitalId, encounter_id: encounter.id, prescribed_by: userId,
+      medication: rx.medication.trim(), dosage: rx.dosage.trim() || null, frequency: rx.frequency.trim() || null,
+      duration: rx.duration.trim() || null, quantity: rx.quantity ? Number(rx.quantity) : null,
+      instructions: rx.instructions.trim() || null,
+    });
+    setBusy(false);
+    if (error) { toast.error(error.message); return; }
+    setRx({ medication: "", dosage: "", frequency: "", duration: "", quantity: "", instructions: "" });
+    toast.success("Medication added");
+    await onDone();
+  }
+
+  async function moveTo(stage: Stage) {
+    const { error } = await supabase.from("hospital_encounters").update({ stage }).eq("id", encounter.id);
+    if (error) { toast.error(error.message); return; }
+    toast.success(`Sent to ${STAGE_LABEL[stage].toLowerCase()}`);
+    await onDone();
+  }
+
+  async function reviewOrder(id: string, reviewNote: string) {
+    const { error } = await supabase.from("hospital_diagnostic_orders").update({
+      doctor_review_note: reviewNote, reviewed_by: userId, reviewed_at: new Date().toISOString(),
+    }).eq("id", id);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Result reviewed");
+    await onDone();
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+          <Stethoscope className="h-4 w-4 text-primary" />
+          {encounter.patient?.full_name ?? "Patient"} · {encounter.patient?.mrn ?? ""}
+          <Badge variant="outline">{STAGE_LABEL[encounter.stage]}</Badge>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <p className="text-sm text-muted-foreground">{encounter.chief_complaint ?? "No complaint recorded."}</p>
+
+        <div className="rounded-lg border p-3 text-sm">
+          <p className="font-semibold">Latest vitals</p>
+          {latest ? (
+            <p className="mt-1 text-muted-foreground">
+              Temp {latest.temperature_c ?? "—"}°C · Pulse {latest.pulse_bpm ?? "—"} bpm · BP {latest.systolic_bp ?? "—"}/{latest.diastolic_bp ?? "—"} ·
+              SpO₂ {latest.spo2_percent ?? "—"}% · RR {latest.respiratory_rate ?? "—"} · Weight {latest.weight_kg ?? "—"} kg
+              {latest.notes ? ` · ${latest.notes}` : ""}
+            </p>
+          ) : <p className="mt-1 text-muted-foreground">No vitals recorded yet.</p>}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          {(["presenting_complaint", "history", "examination_findings", "assessment", "diagnosis", "plan"] as const).map((k) => (
+            <div key={k} className="space-y-1">
+              <Label className="text-xs capitalize" htmlFor={`${encounter.id}-${k}`}>{k.replace(/_/g, " ")}</Label>
+              <Textarea id={`${encounter.id}-${k}`} rows={2} value={note[k]} onChange={(e) => setNote({ ...note, [k]: e.target.value })} />
+            </div>
+          ))}
+        </div>
+        <Button size="sm" variant="outline" disabled={busy} onClick={saveNote}>Save consultation note</Button>
+
+        <div className="rounded-lg border p-3">
+          <p className="text-sm font-semibold">Diagnostics</p>
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <div className="w-40 space-y-1">
+              <Label className="text-xs">Order type</Label>
+              <Select value={orderKind} onValueChange={setOrderKind}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="lab">Laboratory</SelectItem>
+                  <SelectItem value="radiology">Radiology / imaging</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="min-w-[14rem] flex-1 space-y-1">
+              <Label className="text-xs">Tests (comma separated)</Label>
+              <Input value={tests} onChange={(e) => setTests(e.target.value)} placeholder="FBC, Malaria RDT" />
+            </div>
+            <Button size="sm" variant="outline" disabled={busy} onClick={orderTests}>Order</Button>
+          </div>
+          <ul className="mt-3 space-y-2">
+            {orders.map((o) => (
+              <ResultRow key={o.id} order={o} onReview={reviewOrder} />
+            ))}
+          </ul>
+        </div>
+
+        <div className="rounded-lg border p-3">
+          <p className="text-sm font-semibold">Prescriptions</p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-5">
+            <Input placeholder="Medication" value={rx.medication} onChange={(e) => setRx({ ...rx, medication: e.target.value })} />
+            <Input placeholder="Dosage" value={rx.dosage} onChange={(e) => setRx({ ...rx, dosage: e.target.value })} />
+            <Input placeholder="Frequency" value={rx.frequency} onChange={(e) => setRx({ ...rx, frequency: e.target.value })} />
+            <Input placeholder="Duration" value={rx.duration} onChange={(e) => setRx({ ...rx, duration: e.target.value })} />
+            <Input placeholder="Qty" inputMode="numeric" value={rx.quantity} onChange={(e) => setRx({ ...rx, quantity: e.target.value })} />
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Input className="min-w-[14rem] flex-1" placeholder="Instructions" value={rx.instructions} onChange={(e) => setRx({ ...rx, instructions: e.target.value })} />
+            <Button size="sm" variant="outline" disabled={busy} onClick={addRx}>Add medication</Button>
+          </div>
+          <ul className="mt-3 space-y-1 text-sm">
+            {scripts.map((s) => (
+              <li key={s.id} className="flex items-center justify-between rounded border px-3 py-2">
+                <span>{s.medication} {s.dosage ?? ""} {s.frequency ?? ""} {s.duration ?? ""}</span>
+                <Badge variant={s.status === "dispensed" ? "secondary" : "outline"}>{s.status}</Badge>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" disabled={busy || scripts.length === 0} onClick={() => moveTo("pharmacy")}>Send to pharmacy</Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => moveTo("billing")}>Send to billing</Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ResultRow({ order, onReview }: { order: DiagOrder; onReview: (id: string, note: string) => void }) {
+  const [text, setText] = useState(order.doctor_review_note ?? "");
+  return (
+    <li className="rounded border p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-medium">{order.order_kind === "lab" ? "Lab" : "Radiology"}: {order.tests.join(", ")}</span>
+        <Badge variant={order.status === "completed" ? "secondary" : "outline"}>{order.status}</Badge>
+      </div>
+      {order.result_notes ? <p className="mt-1 text-muted-foreground">Result: {order.result_notes}</p> : null}
+      {order.status === "completed" ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Input className="min-w-[12rem] flex-1" placeholder="Review note" value={text} onChange={(e) => setText(e.target.value)} />
+          <Button size="sm" variant="outline" onClick={() => onReview(order.id, text)}>Save review</Button>
+        </div>
+      ) : null}
+    </li>
+  );
+}
