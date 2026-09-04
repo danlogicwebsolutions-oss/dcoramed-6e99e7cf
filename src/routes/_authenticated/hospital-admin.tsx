@@ -15,7 +15,8 @@ import { sendHospitalInvite, resendHospitalInvite } from "@/lib/hospital-invite.
 import { getHospitalWallet, saveHospitalBankAccount } from "@/lib/hospital-wallet.functions";
 import { listNigerianBanks } from "@/lib/bank.functions";
 import { toast } from "sonner";
-import { Loader2, Copy, Mail, Wallet, Users, Clock, MailQuestion, ReceiptText, Banknote } from "lucide-react";
+import { Loader2, Copy, Mail, Wallet, Users, Clock, MailQuestion, ReceiptText, Banknote, UserPlus, KeyRound } from "lucide-react";
+import { createHospitalStaffAccount, resetHospitalStaffPassword, changeHospitalStaffRole } from "@/lib/hospital-staff.functions";
 
 export const Route = createFileRoute("/_authenticated/hospital-admin")({
   head: () => ({
@@ -76,6 +77,17 @@ function HospitalAdmin() {
   const [deptName, setDeptName] = useState("");
   const [deptCode, setDeptCode] = useState("");
 
+
+  const registerStaffAccount = useServerFn(createHospitalStaffAccount);
+  const resetStaffPassword = useServerFn(resetHospitalStaffPassword);
+  const changeStaffRole = useServerFn(changeHospitalStaffRole);
+
+  const [staffName, setStaffName] = useState("");
+  const [staffEmail, setStaffEmail] = useState("");
+  const [staffPhone, setStaffPhone] = useState("");
+  const [staffRole, setStaffRole] = useState<JobRole>("receptionist");
+  const [staffDept, setStaffDept] = useState<string>("none");
+  const [credential, setCredential] = useState<{ email: string; password: string; workstation: string } | null>(null);
 
   const [inviteName, setInviteName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
@@ -190,6 +202,60 @@ function HospitalAdmin() {
     setDeptName(""); setDeptCode("");
     toast.success("Department added");
     await load();
+  }
+
+  async function registerStaff(e: React.FormEvent) {
+    e.preventDefault();
+    if (!hospitalId) return;
+    setBusy(true);
+    try {
+      const res = await registerStaffAccount({
+        data: {
+          hospitalId,
+          email: staffEmail.trim().toLowerCase(),
+          fullName: staffName.trim(),
+          phone: staffPhone.trim() || undefined,
+          jobRole: staffRole,
+          departmentId: staffDept === "none" ? null : staffDept,
+        },
+      });
+      setCredential(
+        res.password
+          ? { email: res.email, password: res.password, workstation: res.workstation }
+          : null,
+      );
+      toast.success(
+        res.created
+          ? `Staff account created${res.emailed ? " and emailed" : ""}.`
+          : "This person already had a D-Coramed login — they are now linked to your hospital.",
+      );
+      setStaffName(""); setStaffEmail(""); setStaffPhone("");
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not create the staff account");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resetPassword(row: Staff) {
+    try {
+      const res = await resetStaffPassword({ data: { staffId: row.id } });
+      setCredential({ email: res.email, password: res.password, workstation: "their workstation" });
+      toast.success("New temporary password issued — copy it from the panel above.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not reset the password");
+    }
+  }
+
+  async function updateRole(row: Staff, jobRole: JobRole) {
+    try {
+      await changeStaffRole({ data: { staffId: row.id, jobRole } });
+      toast.success(`${row.full_name} now works as ${JOB_ROLE_LABEL[jobRole]}.`);
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not change the job role");
+    }
   }
 
   async function sendInvite(e: React.FormEvent) {
@@ -572,15 +638,27 @@ function HospitalAdmin() {
                 <TableRow key={s.id}>
                   <TableCell className="font-medium">{s.full_name}</TableCell>
                   <TableCell>{s.email}</TableCell>
-                  <TableCell>{JOB_ROLE_LABEL[s.job_role]}</TableCell>
+                  <TableCell>
+                    <Select value={s.job_role} onValueChange={(v) => updateRole(s, v as JobRole)}>
+                      <SelectTrigger className="h-8 w-[180px]" aria-label={`Job role for ${s.full_name}`}><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {JOB_ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
                   <TableCell>{depts.find((d) => d.id === s.department_id)?.name ?? "—"}</TableCell>
                   <TableCell>
                     <Badge variant={s.is_active ? "secondary" : "destructive"}>{s.is_active ? "Active" : "Inactive"}</Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button size="sm" variant="outline" onClick={() => toggleStaff(s)}>
-                      {s.is_active ? "Deactivate" : "Reactivate"}
-                    </Button>
+                    <div className="flex justify-end gap-2">
+                      <Button size="sm" variant="outline" onClick={() => resetPassword(s)}>
+                        <KeyRound className="h-3.5 w-3.5" /> Reset password
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => toggleStaff(s)}>
+                        {s.is_active ? "Deactivate" : "Reactivate"}
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
