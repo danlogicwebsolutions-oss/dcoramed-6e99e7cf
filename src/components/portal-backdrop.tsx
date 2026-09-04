@@ -1,26 +1,29 @@
 import { useEffect, useState } from "react";
 
-import hero1 from "@/assets/hero-consult-1.jpg";
 import hero2 from "@/assets/hero-consult-2.jpg";
-import hero3 from "@/assets/hero-consult-3.jpg";
-import hero4 from "@/assets/hero-consult-4.jpg";
-import portrait from "@/assets/public-doctor-portrait.jpg";
-import pharmacy from "@/assets/public-pharmacy.jpg";
-import team from "@/assets/public-team.jpg";
+import adminPhoto from "@/assets/portal-admin.jpg";
+import doctorPhoto from "@/assets/portal-doctor.jpg";
+import hmoPhoto from "@/assets/portal-hmo.jpg";
+import hospitalPhoto from "@/assets/portal-hospital.jpg";
+import labPhoto from "@/assets/portal-lab.jpg";
+import nursePhoto from "@/assets/portal-nurse.jpg";
+import patientPhoto from "@/assets/portal-patient.jpg";
+import pharmacyPhoto from "@/assets/portal-pharmacy.jpg";
 
-/** Role/portal → dimmed clinical photograph shown behind the sign-in panels. */
+/** Role/portal → photograph of that role at work, shown behind the sign-in panels. */
 const BY_PORTAL: Record<string, string> = {
-  patient: hero1,
-  provider: portrait,
-  doctor: portrait,
-  nurse: hero4,
-  hospital: team,
-  hmo: team,
-  pharmacy: pharmacy,
-  lab: hero3,
-  admin: hero4,
+  patient: patientPhoto,
+  provider: doctorPhoto,
+  doctor: doctorPhoto,
+  nurse: nursePhoto,
+  hospital: hospitalPhoto,
+  hmo: hmoPhoto,
+  pharmacy: pharmacyPhoto,
+  lab: labPhoto,
+  admin: adminPhoto,
   default: hero2,
 };
+
 
 /**
  * Warm the browser cache for every portal photo once, so switching portals on
