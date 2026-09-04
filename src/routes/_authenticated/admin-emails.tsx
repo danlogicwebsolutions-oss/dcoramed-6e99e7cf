@@ -8,9 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Mail, Send, Loader2, AlertCircle } from "lucide-react";
+import { Mail, Send, Loader2, AlertCircle, RefreshCw } from "lucide-react";
 import { previewEmailTemplates } from "@/lib/email-preview.functions";
+import { listEmailAuditLog, type EmailAuditRow } from "@/lib/email-audit.functions";
 import { sendTransactionalEmail } from "@/lib/email/send";
+
 
 export const Route = createFileRoute("/_authenticated/admin-emails")({
   head: () => ({
