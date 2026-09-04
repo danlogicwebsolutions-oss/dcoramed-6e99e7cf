@@ -40,6 +40,7 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'admin-alert': adminAlertTemplate,
   'lifecycle-notice': lifecycleNoticeTemplate,
   'support-message': supportMessageTemplate,
+  'hospital-invite': hospitalInviteTemplate,
   // Auth-flow templates. Supabase sends these automatically with real tokens;
   // they are registered here so admins can preview them and send test copies.
   signup: {
