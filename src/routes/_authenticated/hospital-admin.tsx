@@ -10,8 +10,10 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useServerFn } from "@tanstack/react-start";
+import { sendHospitalInvite, resendHospitalInvite } from "@/lib/hospital-invite.functions";
 import { toast } from "sonner";
-import { Loader2, Copy } from "lucide-react";
+import { Loader2, Copy, Mail } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/hospital-admin")({
   head: () => ({
@@ -39,6 +41,8 @@ function HospitalAdmin() {
   const [staff, setStaff] = useState<Staff[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [busy, setBusy] = useState(false);
+  const createInvite = useServerFn(sendHospitalInvite);
+  const resendInvite = useServerFn(resendHospitalInvite);
 
   const [deptName, setDeptName] = useState("");
   const [deptCode, setDeptCode] = useState("");
@@ -82,18 +86,37 @@ function HospitalAdmin() {
     e.preventDefault();
     if (!hospitalId) return;
     setBusy(true);
-    const { error } = await supabase.from("hospital_staff_invites").insert({
-      hospital_id: hospitalId,
-      email: inviteEmail.trim().toLowerCase(),
-      full_name: inviteName.trim() || null,
-      job_role: inviteRole,
-      department_id: inviteDept === "none" ? null : inviteDept,
-    });
-    setBusy(false);
-    if (error) { toast.error(error.message); return; }
-    setInviteEmail(""); setInviteName("");
-    toast.success("Invitation created. Share the join link with the staff member.");
-    await load();
+    try {
+      const res = await createInvite({
+        data: {
+          hospitalId,
+          email: inviteEmail.trim().toLowerCase(),
+          fullName: inviteName.trim() || undefined,
+          jobRole: inviteRole,
+          departmentId: inviteDept === "none" ? null : inviteDept,
+        },
+      });
+      setInviteEmail(""); setInviteName("");
+      toast.success(
+        res.emailed
+          ? "Invitation emailed to the staff member."
+          : "Invitation created, but the email could not be sent — copy the join link instead.",
+      );
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not create the invitation");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resend(id: string) {
+    try {
+      await resendInvite({ data: { inviteId: id } });
+      toast.success("Invitation email re-sent.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not re-send the invitation");
+    }
   }
 
   async function toggleStaff(row: Staff) {
@@ -185,7 +208,7 @@ function HospitalAdmin() {
                 </div>
               </div>
               <Button type="submit" disabled={busy || !inviteEmail.trim()}>
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Create invitation
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Send invitation email
               </Button>
             </form>
 
@@ -202,7 +225,12 @@ function HospitalAdmin() {
                       <Copy className="h-3.5 w-3.5" /> Link
                     </Button>
                     {inv.status === "pending" ? (
-                      <Button size="sm" variant="ghost" onClick={() => revokeInvite(inv.id)}>Revoke</Button>
+                      <>
+                        <Button size="sm" variant="outline" onClick={() => resend(inv.id)}>
+                          <Mail className="h-3.5 w-3.5" /> Resend
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => revokeInvite(inv.id)}>Revoke</Button>
+                      </>
                     ) : null}
                   </div>
                 </li>
