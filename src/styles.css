@@ -260,7 +260,7 @@
 /* Site-wide consistency: every plain light surface (cards, popovers, sheets,
    dialogs, plain white blocks) picks up the same cream paper texture without
    each component having to opt in. Dark mode keeps flat surfaces. */
-:where(.bg-card, .bg-popover, .bg-white, .bg-background, .bg-sidebar, .bg-muted) {
+:where(.bg-card, .bg-popover, .bg-white, .bg-background, .bg-muted) {
   background-image:
     linear-gradient(0deg, color-mix(in oklab, white 82%, transparent), color-mix(in oklab, white 82%, transparent)),
     var(--texture-paper);
@@ -268,7 +268,7 @@
   background-repeat: repeat, repeat;
 }
 
-.dark :where(.bg-card, .bg-popover, .bg-white, .bg-background, .bg-sidebar, .bg-muted) {
+.dark :where(.bg-card, .bg-popover, .bg-white, .bg-background, .bg-muted) {
   background-image: none;
 }
 
