@@ -75,7 +75,7 @@ function Hospitals() {
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Button asChild size="lg" className="rounded-full bg-brand-navy-foreground px-8 font-semibold text-brand-navy-deep hover:bg-brand-navy-foreground/90">
-                  <Link to="/booking">Book a consultation <ArrowRight className="h-4 w-4" /></Link>
+                  <Link to="/booking" search={{ provider: undefined }}>Book a consultation <ArrowRight className="h-4 w-4" /></Link>
                 </Button>
                 <Button asChild size="lg" variant="ghost" className="rounded-full px-8 font-semibold text-brand-navy-foreground hover:bg-brand-navy-foreground/10">
                   <Link to="/auth">Hospital staff login</Link>
