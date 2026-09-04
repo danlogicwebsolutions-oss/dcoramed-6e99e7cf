@@ -34,7 +34,8 @@ export const Route = createFileRoute("/_authenticated/hospital-doctor")({
 
 type Encounter = {
   id: string; stage: Stage; chief_complaint: string | null; created_at: string;
-  patient: { mrn: string; full_name: string; gender: string | null; date_of_birth: string | null } | null;
+  encounter_number: string | null; visit_type: string;
+  patient: ChartPatient | null;
 };
 type Vitals = {
   encounter_id: string; recorded_at: string; temperature_c: number | null; pulse_bpm: number | null;
@@ -47,27 +48,41 @@ type DiagOrder = {
 };
 type Rx = { id: string; encounter_id: string; medication: string; dosage: string | null; frequency: string | null; duration: string | null; status: string };
 
+const PATIENT_COLUMNS =
+  "id, mrn, full_name, gender, date_of_birth, phone, blood_group, allergies, next_of_kin_name, next_of_kin_phone, notes";
+
 function DoctorStation() {
   const ctx = useHospital();
   const { user } = useAuth();
+  const clinician = useClinicianIdentity();
   const hospitalId = ctx.hospital?.id ?? null;
 
   const [rows, setRows] = useState<Encounter[]>([]);
   const [vitals, setVitals] = useState<Vitals[]>([]);
   const [orders, setOrders] = useState<DiagOrder[]>([]);
   const [scripts, setScripts] = useState<Rx[]>([]);
+  const [seenToday, setSeenToday] = useState(0);
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
     const { data: enc } = await supabase
       .from("hospital_encounters")
-      .select("id, stage, chief_complaint, created_at, patient:hospital_patients(mrn, full_name, gender, date_of_birth)")
+      .select(`id, stage, chief_complaint, created_at, encounter_number, visit_type, patient:hospital_patients(${PATIENT_COLUMNS})`)
       .eq("hospital_id", hospitalId)
       .eq("status", "open")
       .in("stage", ["doctor", "review", "diagnostics"])
       .order("created_at");
     const list = (enc ?? []) as unknown as Encounter[];
     setRows(list);
+
+    const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
+    const { count } = await supabase
+      .from("hospital_clinical_notes")
+      .select("id", { count: "exact", head: true })
+      .eq("hospital_id", hospitalId)
+      .gte("created_at", startOfDay.toISOString());
+    setSeenToday(count ?? 0);
+
     const ids = list.map((e) => e.id);
     if (ids.length === 0) { setVitals([]); setOrders([]); setScripts([]); return; }
     const [v, o, p] = await Promise.all([
@@ -82,13 +97,30 @@ function DoctorStation() {
 
   useEffect(() => { void load(); }, [load]);
 
+  const stats = useMemo(() => ([
+    { label: "Waiting to be seen", value: rows.filter((r) => r.stage === "doctor").length, icon: Users, tone: "from-blue-500 to-blue-600" },
+    { label: "Awaiting my review", value: rows.filter((r) => r.stage === "review").length, icon: CheckCircle2, tone: "from-purple-500 to-purple-600" },
+    { label: "In lab / imaging", value: rows.filter((r) => r.stage === "diagnostics").length, icon: FlaskConical, tone: "from-amber-500 to-amber-600" },
+    { label: "Consultations today", value: seenToday, icon: Pill, tone: "from-emerald-500 to-emerald-600" },
+  ]), [rows, seenToday]);
+
   return (
     <HospitalPortalShell
       ctx={ctx}
       title="Doctor station"
-      description="Review triage vitals, document the consultation, order diagnostics, prescribe and route the patient onward."
+      description="Review triage vitals, document the consultation, order diagnostics, prescribe, print documents and route the patient onward."
       allowed={["doctor"]}
     >
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.label} className={`rounded-xl bg-gradient-to-br ${s.tone} p-4 text-white shadow-sm`}>
+            <s.icon className="h-5 w-5 opacity-90" aria-hidden />
+            <p className="mt-2 text-3xl font-bold">{s.value}</p>
+            <p className="text-xs opacity-90">{s.label}</p>
+          </div>
+        ))}
+      </div>
+
       {rows.length === 0 ? (
         <Card><CardContent className="p-6 text-sm text-muted-foreground">No patients in your queue.</CardContent></Card>
       ) : null}
@@ -98,6 +130,8 @@ function DoctorStation() {
             key={e.id}
             encounter={e}
             hospitalId={hospitalId!}
+            hospitalName={ctx.hospital?.name ?? "D-Coramed hospital"}
+            clinician={clinician}
             userId={user?.id ?? null}
             vitals={vitals.filter((v) => v.encounter_id === e.id)}
             orders={orders.filter((o) => o.encounter_id === e.id)}
@@ -106,14 +140,17 @@ function DoctorStation() {
           />
         ))}
       </div>
+
+      <PatientChartLookup hospitalId={hospitalId} />
     </HospitalPortalShell>
   );
 }
 
 function ConsultCard({
-  encounter, hospitalId, userId, vitals, orders, scripts, onDone,
+  encounter, hospitalId, hospitalName, clinician, userId, vitals, orders, scripts, onDone,
 }: {
-  encounter: Encounter; hospitalId: string; userId: string | null;
+  encounter: Encounter; hospitalId: string; hospitalName: string; clinician: PrescriberIdentity; userId: string | null;
+
   vitals: Vitals[]; orders: DiagOrder[]; scripts: Rx[]; onDone: () => Promise<void>;
 }) {
   const [note, setNote] = useState({ presenting_complaint: "", history: "", examination_findings: "", assessment: "", diagnosis: "", plan: "" });
