@@ -3387,6 +3387,7 @@ export type Database = {
         | "lab_admin"
         | "hmo_admin"
         | "platform_admin"
+        | "hospital_staff"
       hospital_encounter_stage:
         | "reception"
         | "triage"
@@ -3543,6 +3544,7 @@ export const Constants = {
         "lab_admin",
         "hmo_admin",
         "platform_admin",
+        "hospital_staff",
       ],
       hospital_encounter_stage: [
         "reception",
