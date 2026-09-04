@@ -24,6 +24,28 @@ const BY_PORTAL: Record<string, string> = {
   default: hero2,
 };
 
+/** Short caption describing what each portal photo shows (used as alt text). */
+const PORTAL_ALT: Record<string, string> = {
+  patient: "Patient consulting a doctor by video call from home",
+  provider: "Doctors reviewing a patient chart in a clinic",
+  doctor: "Doctors reviewing a patient chart in a clinic",
+  nurse: "Nurse taking a patient's blood pressure at triage",
+  hospital: "Hospital reception team attending to patients",
+  hmo: "Health insurance team reviewing claims",
+  pharmacy: "Pharmacist dispensing medication at the counter",
+  lab: "Laboratory scientists testing blood samples",
+  admin: "Administrator monitoring platform dashboards",
+  default: "D-Coramed clinical care",
+};
+
+/** Photo and caption for a portal, for use in cards and banners. */
+export function portalPhoto(portal: string) {
+  return {
+    src: BY_PORTAL[portal] ?? BY_PORTAL.default,
+    alt: PORTAL_ALT[portal] ?? PORTAL_ALT.default,
+  };
+}
+
 
 /**
  * Warm the browser cache for every portal photo once, so switching portals on
