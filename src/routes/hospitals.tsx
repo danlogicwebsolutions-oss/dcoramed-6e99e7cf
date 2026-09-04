@@ -325,9 +325,14 @@ function Hospitals() {
               Consultations, nursing and triage, laboratory and radiology, pharmacy and billing —
               all under one roof, with your record following you from desk to desk.
             </p>
-            <Button asChild className="mt-5 rounded-full px-6 font-semibold">
-              <Link to="/booking" search={{ provider: undefined }}>Book at {CLINIC.name}</Link>
-            </Button>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <Button asChild className="rounded-full px-6 font-semibold">
+                <Link to="/booking" search={{ provider: undefined }}>Book at {CLINIC.name}</Link>
+              </Button>
+              <Button asChild variant="outline" className="rounded-full px-6 font-semibold">
+                <Link to="/vicar-hospital">Visit the {CLINIC.name} website</Link>
+              </Button>
+            </div>
           </div>
         </div>
       </section>
