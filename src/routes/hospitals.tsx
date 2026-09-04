@@ -79,6 +79,14 @@ export const Route = createFileRoute("/hospitals")({
               addressRegion: CLINIC.region,
               addressCountry: CLINIC.country,
             },
+            telephone: CLINIC.phone,
+            contactPoint: {
+              "@type": "ContactPoint",
+              telephone: CLINIC.phone,
+              contactType: "reservations",
+              areaServed: "NG",
+              availableLanguage: ["en"],
+            },
             medicalSpecialty: ["PrimaryCare", "Pathology", "Radiography", "Pharmacy"],
             areaServed: [
               { "@type": "Place", name: "Mararaba" },
