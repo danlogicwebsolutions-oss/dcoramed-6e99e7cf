@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/use-auth";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
@@ -190,7 +190,71 @@ function AdminEmails() {
             </div>
           </div>
         )}
+
+        <section className="glass-panel rounded-2xl p-6 space-y-4" aria-labelledby="email-log-heading">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 id="email-log-heading" className="text-xl font-bold text-primary">Email delivery log</h2>
+              <p className="text-sm text-muted-foreground">Every email the platform attempted: who it went to, which template, when, and how it ended.</p>
+            </div>
+            <Button variant="outline" onClick={() => void refreshAudit()} disabled={auditLoading} className="rounded-xl">
+              {auditLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Refresh
+            </Button>
+          </div>
+
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex-1 min-w-[220px]">
+              <Label htmlFor="log-search">Search recipient</Label>
+              <Input id="log-search" value={auditSearch} placeholder="name@example.com"
+                     onChange={(e) => setAuditSearch(e.target.value)}
+                     onKeyDown={(e) => { if (e.key === "Enter") void refreshAudit(); }} />
+            </div>
+            <div>
+              <Label htmlFor="log-status">Status</Label>
+              <select id="log-status" value={auditStatus} onChange={(e) => setAuditStatus(e.target.value)}
+                      className="h-10 rounded-md border border-input bg-background px-3 text-sm">
+                {["all", "sent", "pending", "failed", "suppressed", "bounced", "complained", "dlq"].map((s) => (
+                  <option key={s} value={s}>{s === "all" ? "All statuses" : s}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-border">
+            <table className="w-full text-sm">
+              <thead className="bg-secondary/60 text-left">
+                <tr>
+                  <th className="p-3 font-semibold">Sent at</th>
+                  <th className="p-3 font-semibold">Recipient</th>
+                  <th className="p-3 font-semibold">Template</th>
+                  <th className="p-3 font-semibold">Status</th>
+                  <th className="p-3 font-semibold">Detail</th>
+                </tr>
+              </thead>
+              <tbody>
+                {audit.length === 0 ? (
+                  <tr><td colSpan={5} className="p-4 text-muted-foreground">No emails recorded yet.</td></tr>
+                ) : (
+                  audit.map((row) => (
+                    <tr key={row.id} className="border-t border-border align-top">
+                      <td className="p-3 whitespace-nowrap">{new Date(row.createdAt).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</td>
+                      <td className="p-3 break-all">{row.recipientEmail}</td>
+                      <td className="p-3">{row.templateName}</td>
+                      <td className="p-3">
+                        <Badge variant={row.status === "sent" ? "default" : row.status === "pending" ? "secondary" : "destructive"}>
+                          {row.status}
+                        </Badge>
+                      </td>
+                      <td className="p-3 text-muted-foreground break-words max-w-[280px]">{row.errorMessage ?? "—"}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
       </main>
+
       <SiteFooter />
     </div>
   );
