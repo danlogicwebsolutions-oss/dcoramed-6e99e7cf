@@ -1,0 +1,149 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import {
+  ArrowRight, ClipboardList, HeartPulse, Stethoscope, FlaskConical, Pill, Receipt, ShieldCheck, Check,
+} from "lucide-react";
+import { PublicNav, TrustBadges } from "@/components/public-nav";
+import { SiteFooter } from "@/components/site-header";
+import { Button } from "@/components/ui/button";
+import logo from "@/assets/dcoramed-logo.png";
+import team from "@/assets/public-team.jpg";
+
+const TITLE = "Hospital Portal — Run Your Hospital End to End | D-Coramed";
+const DESC =
+  "D-Coramed's hospital portal connects reception, triage, doctors, laboratory, radiology, pharmacy and billing in one secure Nigerian hospital workflow. Book a hospital consultation online.";
+
+export const Route = createFileRoute("/hospitals")({
+  head: () => ({
+    meta: [
+      { title: TITLE },
+      { name: "description", content: DESC },
+      { property: "og:title", content: TITLE },
+      { property: "og:description", content: DESC },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://www.dcoramed.com/hospitals" },
+      { property: "og:image", content: "https://www.dcoramed.com/og-image.jpg" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: "D-Coramed hospital portal" },
+      { name: "twitter:image", content: "https://www.dcoramed.com/og-image.jpg" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: TITLE },
+      { name: "twitter:description", content: DESC },
+    ],
+    links: [{ rel: "canonical", href: "https://www.dcoramed.com/hospitals" }],
+  }),
+  component: Hospitals,
+});
+
+const STATIONS = [
+  { icon: ClipboardList, title: "Reception & records", body: "Register walk-ins, issue medical record numbers automatically and open a visit in seconds." },
+  { icon: HeartPulse, title: "Nursing & triage", body: "Full vitals capture — BP, pulse, temperature, SpO₂, weight — sent straight to the doctor." },
+  { icon: Stethoscope, title: "Doctor consultation", body: "Review triage, document the consultation, order investigations and prescribe in one screen." },
+  { icon: FlaskConical, title: "Laboratory & radiology", body: "A live worklist for scientists and radiographers, with results published back to the doctor." },
+  { icon: Pill, title: "Pharmacy dispensing", body: "Dispense against the doctor's prescription, price each item and push the visit to billing." },
+  { icon: Receipt, title: "Billing & cashiering", body: "Invoices build up as the patient moves, so nothing is dispensed or billed twice." },
+];
+
+const BENEFITS = [
+  "One record per patient across every department",
+  "Every action tied to the staff member who performed it",
+  "Staff invited by email and locked to their job role",
+  "NDPA-compliant storage, encrypted in transit and at rest",
+  "Works on the phones and tablets your staff already carry",
+];
+
+function Hospitals() {
+  return (
+    <div className="min-h-screen bg-brand-cream text-brand-cream-foreground">
+      <PublicNav />
+
+      <section className="pt-8 pb-14 sm:pb-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="relative overflow-hidden rounded-[2rem] bg-brand-navy text-brand-navy-foreground">
+            <img src={team} alt="Hospital clinical team on duty" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-25" />
+            <div className="absolute inset-0 bg-gradient-to-r from-brand-navy via-brand-navy/90 to-brand-navy/50" />
+            <div className="relative max-w-3xl px-5 py-12 sm:px-10 sm:py-16 lg:px-14 lg:py-24">
+              <img src={logo} alt="D-Coramed" className="h-14 w-14 object-contain" />
+              <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.22em] text-brand-gold">Hospital portal</p>
+              <h1 className="mt-4 text-3xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl">
+                Run your whole hospital on one connected workflow
+              </h1>
+              <p className="mt-5 text-base leading-relaxed text-brand-navy-foreground/85 sm:text-lg">
+                From the moment a patient walks in, D-Coramed carries them through reception, triage,
+                the doctor, laboratory and radiology, pharmacy and billing — with every department
+                seeing exactly what it needs and nothing more.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Button asChild size="lg" className="rounded-full bg-brand-navy-foreground px-8 font-semibold text-brand-navy-deep hover:bg-brand-navy-foreground/90">
+                  <Link to="/booking">Book a consultation <ArrowRight className="h-4 w-4" /></Link>
+                </Button>
+                <Button asChild size="lg" variant="ghost" className="rounded-full px-8 font-semibold text-brand-navy-foreground hover:bg-brand-navy-foreground/10">
+                  <Link to="/auth">Hospital staff login</Link>
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="pb-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Every department, one patient journey</h2>
+          <p className="mt-3 max-w-2xl text-sm text-muted-foreground sm:text-base">
+            Each station is its own workspace, and the patient moves between them automatically.
+          </p>
+          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {STATIONS.map((s) => (
+              <div key={s.title} className="rounded-2xl border border-brand-cream-foreground/10 bg-background p-6 shadow-sm">
+                <s.icon className="h-6 w-6 text-primary" />
+                <h3 className="mt-4 text-lg font-semibold">{s.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="pb-16">
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-2">
+          <div className="rounded-2xl border border-brand-cream-foreground/10 bg-background p-7">
+            <h2 className="text-xl font-bold sm:text-2xl">Built for Nigerian hospitals</h2>
+            <ul className="mt-5 space-y-3">
+              {BENEFITS.map((b) => (
+                <li key={b} className="flex gap-3 text-sm">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <span>{b}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="rounded-2xl bg-brand-navy p-7 text-brand-navy-foreground">
+            <ShieldCheck className="h-7 w-7 text-brand-gold" />
+            <h2 className="mt-4 text-xl font-bold sm:text-2xl">Bring your hospital on board</h2>
+            <p className="mt-3 text-sm leading-relaxed text-brand-navy-foreground/85">
+              A hospital administrator creates the hospital, adds departments and invites each staff
+              member by email. Everyone signs in with their own account and lands directly on the
+              workstation for their job role.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Button asChild className="rounded-full bg-brand-navy-foreground px-6 font-semibold text-brand-navy-deep hover:bg-brand-navy-foreground/90">
+                <Link to="/auth">Create your hospital</Link>
+              </Button>
+              <Button asChild variant="ghost" className="rounded-full px-6 text-brand-navy-foreground hover:bg-brand-navy-foreground/10">
+                <Link to="/contact">Talk to our team</Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="pb-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <TrustBadges />
+        </div>
+      </section>
+
+      <SiteFooter />
+    </div>
+  );
+}
