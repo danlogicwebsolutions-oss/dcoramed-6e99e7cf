@@ -76,19 +76,19 @@ export function PortalBackdrop({
           fetchPriority="high"
           onError={() => setFailed(true)}
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${
-            tone === "dark" ? "opacity-[0.16]" : "opacity-[0.10]"
+            tone === "dark" ? "opacity-60" : "opacity-40"
           }`}
         />
       )}
       {tone === "dark" ? (
         <>
-          <div className="absolute inset-0 bg-[#0a1120]/70" />
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(10,17,32,0.85),rgba(10,17,32,0.55)_40%,rgba(10,17,32,0.92))]" />
+          <div className="absolute inset-0 bg-[#0a1120]/45" />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(10,17,32,0.72),rgba(10,17,32,0.5)_45%,rgba(10,17,32,0.88))]" />
         </>
       ) : (
         <>
-          <div className="absolute inset-0 bg-white/80" />
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.92),rgba(255,255,255,0.7)_40%,rgba(255,255,255,0.95))]" />
+          <div className="absolute inset-0 bg-white/60" />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.85),rgba(255,255,255,0.6)_45%,rgba(255,255,255,0.9))]" />
         </>
       )}
     </div>
