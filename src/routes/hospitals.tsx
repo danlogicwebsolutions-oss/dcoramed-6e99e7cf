@@ -9,9 +9,18 @@ import { Button } from "@/components/ui/button";
 import logo from "@/assets/dcoramed-logo.png";
 import team from "@/assets/public-team.jpg";
 
-const TITLE = "Hospital Portal — Run Your Hospital End to End | D-Coramed";
+const CLINIC = {
+  name: "Vicar Hospital",
+  street: "No 12, Vicare Street, beside Deeper Life Bible Church",
+  area: "Kabayi, Mararaba",
+  region: "Nasarawa",
+  country: "NG",
+};
+
+const TITLE = "Vicar Hospital, Mararaba — Consultations, Lab, Pharmacy | D-Coramed";
 const DESC =
-  "D-Coramed's hospital portal connects reception, triage, doctors, laboratory, radiology, pharmacy and billing in one secure Nigerian hospital workflow. Book a hospital consultation online.";
+  "Vicar Hospital, No 12 Vicare Street beside Deeper Life Bible Church, Kabayi Mararaba. Book a doctor online for consultation, nursing, laboratory, radiology, pharmacy and billing on D-Coramed.";
+
 
 export const Route = createFileRoute("/hospitals")({
   head: () => ({
@@ -57,17 +66,30 @@ export const Route = createFileRoute("/hospitals")({
           {
             "@context": "https://schema.org",
             "@type": "MedicalClinic",
-            name: "D-Coramed",
+            name: CLINIC.name,
             url: "https://www.dcoramed.com/hospitals",
             image: "https://www.dcoramed.com/og-image.jpg",
+            description: DESC,
+            address: {
+              "@type": "PostalAddress",
+              streetAddress: CLINIC.street,
+              addressLocality: CLINIC.area,
+              addressRegion: CLINIC.region,
+              addressCountry: CLINIC.country,
+            },
             medicalSpecialty: ["PrimaryCare", "Pathology", "Radiography", "Pharmacy"],
-            areaServed: { "@type": "Country", name: "Nigeria" },
+            areaServed: [
+              { "@type": "Place", name: "Mararaba" },
+              { "@type": "Place", name: "Karu, Nasarawa" },
+              { "@type": "Place", name: "Abuja" },
+            ],
             availableService: STATIONS.map((s) => ({
               "@type": "MedicalTherapy",
               name: s.title,
               description: s.body,
             })),
           },
+
           {
             "@context": "https://schema.org",
             "@type": "BreadcrumbList",
@@ -214,7 +236,28 @@ function Hospitals() {
         </div>
       </section>
 
+      <section className="pb-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="rounded-2xl border border-brand-cream-foreground/10 bg-background p-7">
+            <h2 className="text-xl font-bold sm:text-2xl">Visit {CLINIC.name}</h2>
+            <address className="mt-3 not-italic text-sm leading-relaxed text-muted-foreground">
+              {CLINIC.street}
+              <br />
+              {CLINIC.area}, {CLINIC.region} State, Nigeria
+            </address>
+            <p className="mt-3 text-sm text-muted-foreground">
+              Consultations, nursing and triage, laboratory and radiology, pharmacy and billing —
+              all under one roof, with your record following you from desk to desk.
+            </p>
+            <Button asChild className="mt-5 rounded-full px-6 font-semibold">
+              <Link to="/booking" search={{ provider: undefined }}>Book at {CLINIC.name}</Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
       <MeetTheDoctors />
+
 
       <section className="py-16">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
