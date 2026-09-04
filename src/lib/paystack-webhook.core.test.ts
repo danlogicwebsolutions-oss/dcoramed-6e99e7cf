@@ -114,7 +114,7 @@ describe("paystack webhook idempotency on (reference, event_id)", () => {
 
     const out = await processPaystackEvent(db, successEvent);
 
-    expect(out).toEqual({ kind: "processed", eventType: "charge.success", newStatus: "successful" });
+    expect(out).toEqual({ kind: "processed", eventType: "charge.success", newStatus: "successful", bookingId: "b1" });
     expect(db.tables.webhook_events).toHaveLength(1);
     expect(db.tables.payment_audit_log).toHaveLength(1);
     expect(db.tables.payment_audit_log[0]).toMatchObject({
