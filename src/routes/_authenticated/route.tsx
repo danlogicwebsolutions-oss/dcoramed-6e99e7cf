@@ -46,12 +46,6 @@ const ROLE_LANDING: Record<AppRole, string> = {
   platform_admin: "/admin",
 };
 
-function menuKeyFor(role: AppRole | null): "patient" | "doctor" | "facility" | "admin" {
-  if (role === "platform_admin") return "admin";
-  if (role === "doctor" || role === "nurse") return "doctor";
-  if (role === "pharmacy_admin" || role === "hospital_admin" || role === "lab_admin" || role === "hmo_admin") return "facility";
-  return "patient";
-}
 
 
 function AuthenticatedLayout() {
