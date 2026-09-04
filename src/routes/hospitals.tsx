@@ -236,7 +236,28 @@ function Hospitals() {
         </div>
       </section>
 
+      <section className="pb-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="rounded-2xl border border-brand-cream-foreground/10 bg-background p-7">
+            <h2 className="text-xl font-bold sm:text-2xl">Visit {CLINIC.name}</h2>
+            <address className="mt-3 not-italic text-sm leading-relaxed text-muted-foreground">
+              {CLINIC.street}
+              <br />
+              {CLINIC.area}, {CLINIC.region} State, Nigeria
+            </address>
+            <p className="mt-3 text-sm text-muted-foreground">
+              Consultations, nursing and triage, laboratory and radiology, pharmacy and billing —
+              all under one roof, with your record following you from desk to desk.
+            </p>
+            <Button asChild className="mt-5 rounded-full px-6 font-semibold">
+              <Link to="/booking" search={{ provider: undefined }}>Book at {CLINIC.name}</Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
       <MeetTheDoctors />
+
 
       <section className="py-16">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
