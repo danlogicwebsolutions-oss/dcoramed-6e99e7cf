@@ -295,16 +295,31 @@ function ConsultCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
+        <p className="text-sm text-muted-foreground">
+          {patient ? `${ageSex(patient)}${patient.blood_group ? ` · Blood group ${patient.blood_group}` : ""}${patient.phone ? ` · ${patient.phone}` : ""}` : ""}
+        </p>
+        <AllergyBanner allergies={patient?.allergies ?? null} />
         <p className="text-sm text-muted-foreground">{encounter.chief_complaint ?? "No complaint recorded."}</p>
 
         <div className="rounded-lg border p-3 text-sm">
-          <p className="font-semibold">Latest vitals</p>
+          <p className="font-semibold">Vitals</p>
           {latest ? (
-            <p className="mt-1 text-muted-foreground">
-              Temp {latest.temperature_c ?? "—"}°C · Pulse {latest.pulse_bpm ?? "—"} bpm · BP {latest.systolic_bp ?? "—"}/{latest.diastolic_bp ?? "—"} ·
-              SpO₂ {latest.spo2_percent ?? "—"}% · RR {latest.respiratory_rate ?? "—"} · Weight {latest.weight_kg ?? "—"} kg
-              {latest.notes ? ` · ${latest.notes}` : ""}
-            </p>
+            <>
+              <p className="mt-1 text-muted-foreground">
+                Temp {latest.temperature_c ?? "—"}°C · Pulse {latest.pulse_bpm ?? "—"} bpm · BP {latest.systolic_bp ?? "—"}/{latest.diastolic_bp ?? "—"} ·
+                SpO₂ {latest.spo2_percent ?? "—"}% · RR {latest.respiratory_rate ?? "—"} · Weight {latest.weight_kg ?? "—"} kg
+                {latest.notes ? ` · ${latest.notes}` : ""}
+              </p>
+              {vitals.length > 1 ? (
+                <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+                  {vitals.slice(1).map((v, i) => (
+                    <li key={i}>
+                      {new Date(v.recorded_at).toLocaleString()} — {v.temperature_c ?? "—"}°C · {v.pulse_bpm ?? "—"} bpm · {v.systolic_bp ?? "—"}/{v.diastolic_bp ?? "—"} · SpO₂ {v.spo2_percent ?? "—"}%
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </>
           ) : <p className="mt-1 text-muted-foreground">No vitals recorded yet.</p>}
         </div>
 
@@ -316,7 +331,45 @@ function ConsultCard({
             </div>
           ))}
         </div>
-        <Button size="sm" variant="outline" disabled={busy} onClick={saveNote}>Save consultation note</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" disabled={busy} onClick={saveNote}>Save consultation note</Button>
+          <Button size="sm" variant="outline" onClick={printConsult}>
+            <Printer className="mr-1 h-4 w-4" /> Print consultation summary
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setCert({ ...cert, open: !cert.open })}>
+            <FileText className="mr-1 h-4 w-4" /> Medical certificate
+          </Button>
+        </div>
+
+        {cert.open ? (
+          <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
+            <div className="space-y-1">
+              <Label className="text-xs">Certificate type</Label>
+              <Select value={cert.kind} onValueChange={(v) => setCert({ ...cert, kind: v as "sick_leave" | "fitness" })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="sick_leave">Sick leave</SelectItem>
+                  <SelectItem value="fitness">Fitness to resume</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">From</Label>
+              <Input type="date" value={cert.from} onChange={(e) => setCert({ ...cert, from: e.target.value })} />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">To</Label>
+              <Input type="date" value={cert.to} onChange={(e) => setCert({ ...cert, to: e.target.value })} />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Remarks</Label>
+              <Input value={cert.remarks} onChange={(e) => setCert({ ...cert, remarks: e.target.value })} placeholder="Optional" />
+            </div>
+            <Button size="sm" className="sm:col-span-4 sm:w-fit" onClick={printCertificate}>Generate certificate</Button>
+          </div>
+        ) : null}
+
+
 
         <div className="rounded-lg border p-3">
           <p className="text-sm font-semibold">Diagnostics</p>
