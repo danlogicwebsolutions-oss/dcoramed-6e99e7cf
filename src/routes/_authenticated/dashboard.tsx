@@ -130,9 +130,10 @@ function getCardsForRole(role: AppRole | null) {
       ];
     case "hospital_admin":
       return [
+        { title: "Hospital workflow hub", desc: "Reception, triage, doctor, lab, pharmacy, billing.", to: "/hospital", cta: "Open hub", icon: Building2 },
+        { title: "Staff & departments", desc: "Create staff accounts and send invites.", to: "/hospital-admin", cta: "Manage staff", icon: ShieldCheck },
         { title: "Appointments", desc: "Activity across your practice.", to: "/appointments", cta: "Open", icon: Stethoscope },
         { title: "Patients", desc: "Everyone under your license.", to: "/patients", cta: "Open list", icon: Users },
-        { title: "Credentials", desc: "MDCN folios and renewals.", to: "/dashboard", cta: "Review", icon: ShieldCheck },
       ];
     case "pharmacy_admin":
       return [
