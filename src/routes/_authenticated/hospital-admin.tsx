@@ -15,7 +15,7 @@ import { sendHospitalInvite, resendHospitalInvite } from "@/lib/hospital-invite.
 import { getHospitalWallet, saveHospitalBankAccount } from "@/lib/hospital-wallet.functions";
 import { listNigerianBanks } from "@/lib/bank.functions";
 import { toast } from "sonner";
-import { Loader2, Copy, Mail, Wallet, Users, Clock, MailQuestion } from "lucide-react";
+import { Loader2, Copy, Mail, Wallet, Users, Clock, MailQuestion, ReceiptText, Banknote } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/hospital-admin")({
   head: () => ({
@@ -36,6 +36,8 @@ type Staff = { id: string; full_name: string; email: string; job_role: JobRole; 
 type Invite = { id: string; email: string; job_role: JobRole; status: string; token: string; expires_at: string };
 type QueueRow = { id: string; stage: Stage; created_at: string; chief_complaint: string | null; patient: string; mrn: string };
 type Wallet = { bankName: string | null; accountNumber: string | null; accountName: string | null; ready: boolean };
+
+const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG", { maximumFractionDigits: 0 })}`;
 
 const STAGE_MINUTES: Record<string, number> = {
   reception: 10, triage: 15, doctor: 25, diagnostics: 45, review: 15, pharmacy: 15, billing: 10, completed: 0,
@@ -58,6 +60,7 @@ function HospitalAdmin() {
   const [queue, setQueue] = useState<QueueRow[]>([]);
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [banks, setBanks] = useState<{ code: string; name: string }[]>([]);
+  const [invoiceStats, setInvoiceStats] = useState({ pending: 0, pendingKobo: 0, paidKobo: 0 });
   const [bankCode, setBankCode] = useState("");
   const [nuban, setNuban] = useState("");
   const loadWallet = useServerFn(getHospitalWallet);
@@ -106,6 +109,19 @@ function HospitalAdmin() {
         mrn: byId.get(e.hospital_patient_id)?.mrn ?? "",
       })),
     );
+
+    const { data: inv } = await supabase
+      .from("hospital_invoices")
+      .select("id, status, total_kobo, amount_paid_kobo")
+      .eq("hospital_id", hospitalId);
+    const rows = (inv ?? []) as { status: string; total_kobo: number | null; amount_paid_kobo: number | null }[];
+    setInvoiceStats({
+      pending: rows.filter((r) => r.status !== "paid" && r.status !== "cancelled").length,
+      pendingKobo: rows
+        .filter((r) => r.status !== "paid" && r.status !== "cancelled")
+        .reduce((sum, r) => sum + Math.max((r.total_kobo ?? 0) - (r.amount_paid_kobo ?? 0), 0), 0),
+      paidKobo: rows.reduce((sum, r) => sum + (r.amount_paid_kobo ?? 0), 0),
+    });
   }, [hospitalId]);
 
   useEffect(() => {
@@ -228,12 +244,20 @@ function HospitalAdmin() {
       description="Create departments, register staff accounts and invite your team to their workstations."
       allowed={["hospital_admin"]}
     >
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <StatTile tone="bg-amber-500/10 text-amber-700" icon={<MailQuestion className="h-5 w-5" />} label="Pending invitations" value={pendingInvites.length} />
         <StatTile tone="bg-emerald-500/10 text-emerald-700" icon={<Users className="h-5 w-5" />} label="Active staff" value={staff.filter((s) => s.is_active).length} />
         <StatTile tone="bg-blue-500/10 text-blue-700" icon={<Clock className="h-5 w-5" />} label="Patients in the building" value={queue.length} />
+        <StatTile tone="bg-rose-500/10 text-rose-700" icon={<ReceiptText className="h-5 w-5" />} label="Unpaid bills" value={invoiceStats.pending} />
+        <StatTile tone="bg-teal-500/10 text-teal-700" icon={<Banknote className="h-5 w-5" />} label="Payments received" value={naira(invoiceStats.paidKobo)} />
         <StatTile tone="bg-purple-500/10 text-purple-700" icon={<Wallet className="h-5 w-5" />} label="Hospital wallet" value={wallet?.ready ? "Linked" : "Not set up"} />
       </div>
+      {invoiceStats.pendingKobo > 0 ? (
+        <p className="mb-6 text-sm text-muted-foreground">
+          {naira(invoiceStats.pendingKobo)} is still outstanding across {invoiceStats.pending} bill
+          {invoiceStats.pending === 1 ? "" : "s"}.
+        </p>
+      ) : null}
 
       <div className="mb-6 grid gap-6 lg:grid-cols-2">
         <Card>
