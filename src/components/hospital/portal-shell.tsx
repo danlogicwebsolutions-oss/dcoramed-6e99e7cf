@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { JOB_ROLE_LABEL, type JobRole, type HospitalContext } from "@/hooks/use-hospital";
 import dcoramedLogo from "@/assets/dcoramed-logo.png";
+import { useHospitalLogo } from "@/hooks/use-hospital-logo";
 
 type Props = {
   ctx: HospitalContext;
@@ -22,6 +23,7 @@ type Props = {
  */
 export function HospitalPortalShell({ ctx, title, description, allowed, children }: Props) {
   const { loading, hospital, jobRole } = ctx;
+  const logoUrl = useHospitalLogo(hospital?.logo_path ?? null);
 
   if (loading) {
     return (
@@ -61,20 +63,20 @@ export function HospitalPortalShell({ ctx, title, description, allowed, children
       <header className="mb-6 flex flex-wrap items-start justify-between gap-3 rounded-2xl border bg-card/70 p-4 sm:p-5">
         <div className="flex items-start gap-4">
           <img
-            src={dcoramedLogo}
-            alt="D-Coramed"
+            src={logoUrl ?? dcoramedLogo}
+            alt={hospital.name}
             className="h-12 w-12 shrink-0 rounded-xl object-contain"
             loading="lazy"
           />
           <div>
             <p className="text-base font-bold leading-tight">{hospital.name}</p>
             <p className="text-xs text-muted-foreground">
-              Powered by D-Coramed Hospital Suite
+              {hospital.tagline ? hospital.tagline : "Powered by D-Coramed Hospital Suite"}
               {hospital.address ? ` · ${hospital.address}` : ""}
             </p>
-            {hospital.phone || hospital.email ? (
+            {hospital.phone || hospital.email || hospital.website ? (
               <p className="text-xs text-muted-foreground">
-                {[hospital.phone, hospital.email].filter(Boolean).join(" · ")}
+                {[hospital.phone, hospital.email, hospital.website].filter(Boolean).join(" · ")}
               </p>
             ) : null}
             <h1 className="mt-2 text-2xl font-bold sm:text-3xl">{title}</h1>

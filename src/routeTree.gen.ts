@@ -48,6 +48,7 @@ import { Route as AuthenticatedHospitalNurseRouteImport } from './routes/_authen
 import { Route as AuthenticatedHospitalJoinRouteImport } from './routes/_authenticated/hospital-join'
 import { Route as AuthenticatedHospitalDoctorRouteImport } from './routes/_authenticated/hospital-doctor'
 import { Route as AuthenticatedHospitalDiagnosticsRouteImport } from './routes/_authenticated/hospital-diagnostics'
+import { Route as AuthenticatedHospitalBrandingRouteImport } from './routes/_authenticated/hospital-branding'
 import { Route as AuthenticatedHospitalAdminRouteImport } from './routes/_authenticated/hospital-admin'
 import { Route as AuthenticatedHospitalRouteImport } from './routes/_authenticated/hospital'
 import { Route as AuthenticatedHmoClaimsRouteImport } from './routes/_authenticated/hmo-claims'
@@ -292,6 +293,12 @@ const AuthenticatedHospitalDiagnosticsRoute =
     path: '/hospital-diagnostics',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedHospitalBrandingRoute =
+  AuthenticatedHospitalBrandingRouteImport.update({
+    id: '/hospital-branding',
+    path: '/hospital-branding',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedHospitalAdminRoute =
   AuthenticatedHospitalAdminRouteImport.update({
     id: '/hospital-admin',
@@ -533,6 +540,7 @@ export interface FileRoutesByFullPath {
   '/hmo-claims': typeof AuthenticatedHmoClaimsRoute
   '/hospital': typeof AuthenticatedHospitalRoute
   '/hospital-admin': typeof AuthenticatedHospitalAdminRoute
+  '/hospital-branding': typeof AuthenticatedHospitalBrandingRoute
   '/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
   '/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
   '/hospital-join': typeof AuthenticatedHospitalJoinRoute
@@ -609,6 +617,7 @@ export interface FileRoutesByTo {
   '/hmo-claims': typeof AuthenticatedHmoClaimsRoute
   '/hospital': typeof AuthenticatedHospitalRoute
   '/hospital-admin': typeof AuthenticatedHospitalAdminRoute
+  '/hospital-branding': typeof AuthenticatedHospitalBrandingRoute
   '/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
   '/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
   '/hospital-join': typeof AuthenticatedHospitalJoinRoute
@@ -687,6 +696,7 @@ export interface FileRoutesById {
   '/_authenticated/hmo-claims': typeof AuthenticatedHmoClaimsRoute
   '/_authenticated/hospital': typeof AuthenticatedHospitalRoute
   '/_authenticated/hospital-admin': typeof AuthenticatedHospitalAdminRoute
+  '/_authenticated/hospital-branding': typeof AuthenticatedHospitalBrandingRoute
   '/_authenticated/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
   '/_authenticated/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
   '/_authenticated/hospital-join': typeof AuthenticatedHospitalJoinRoute
@@ -765,6 +775,7 @@ export interface FileRouteTypes {
     | '/hmo-claims'
     | '/hospital'
     | '/hospital-admin'
+    | '/hospital-branding'
     | '/hospital-diagnostics'
     | '/hospital-doctor'
     | '/hospital-join'
@@ -841,6 +852,7 @@ export interface FileRouteTypes {
     | '/hmo-claims'
     | '/hospital'
     | '/hospital-admin'
+    | '/hospital-branding'
     | '/hospital-diagnostics'
     | '/hospital-doctor'
     | '/hospital-join'
@@ -918,6 +930,7 @@ export interface FileRouteTypes {
     | '/_authenticated/hmo-claims'
     | '/_authenticated/hospital'
     | '/_authenticated/hospital-admin'
+    | '/_authenticated/hospital-branding'
     | '/_authenticated/hospital-diagnostics'
     | '/_authenticated/hospital-doctor'
     | '/_authenticated/hospital-join'
@@ -1268,6 +1281,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHospitalDiagnosticsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/hospital-branding': {
+      id: '/_authenticated/hospital-branding'
+      path: '/hospital-branding'
+      fullPath: '/hospital-branding'
+      preLoaderRoute: typeof AuthenticatedHospitalBrandingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/hospital-admin': {
       id: '/_authenticated/hospital-admin'
       path: '/hospital-admin'
@@ -1562,6 +1582,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHmoClaimsRoute: typeof AuthenticatedHmoClaimsRoute
   AuthenticatedHospitalRoute: typeof AuthenticatedHospitalRoute
   AuthenticatedHospitalAdminRoute: typeof AuthenticatedHospitalAdminRoute
+  AuthenticatedHospitalBrandingRoute: typeof AuthenticatedHospitalBrandingRoute
   AuthenticatedHospitalDiagnosticsRoute: typeof AuthenticatedHospitalDiagnosticsRoute
   AuthenticatedHospitalDoctorRoute: typeof AuthenticatedHospitalDoctorRoute
   AuthenticatedHospitalJoinRoute: typeof AuthenticatedHospitalJoinRoute
@@ -1604,6 +1625,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHmoClaimsRoute: AuthenticatedHmoClaimsRoute,
   AuthenticatedHospitalRoute: AuthenticatedHospitalRoute,
   AuthenticatedHospitalAdminRoute: AuthenticatedHospitalAdminRoute,
+  AuthenticatedHospitalBrandingRoute: AuthenticatedHospitalBrandingRoute,
   AuthenticatedHospitalDiagnosticsRoute: AuthenticatedHospitalDiagnosticsRoute,
   AuthenticatedHospitalDoctorRoute: AuthenticatedHospitalDoctorRoute,
   AuthenticatedHospitalJoinRoute: AuthenticatedHospitalJoinRoute,
