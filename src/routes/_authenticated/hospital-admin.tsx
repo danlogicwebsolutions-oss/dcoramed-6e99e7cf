@@ -58,6 +58,7 @@ function HospitalAdmin() {
   const [queue, setQueue] = useState<QueueRow[]>([]);
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [banks, setBanks] = useState<{ code: string; name: string }[]>([]);
+  const [invoiceStats, setInvoiceStats] = useState({ pending: 0, pendingKobo: 0, paidKobo: 0 });
   const [bankCode, setBankCode] = useState("");
   const [nuban, setNuban] = useState("");
   const loadWallet = useServerFn(getHospitalWallet);
