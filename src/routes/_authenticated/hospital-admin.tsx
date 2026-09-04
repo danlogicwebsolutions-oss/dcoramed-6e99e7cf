@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_authenticated/hospital-admin")({
 
 type Dept = { id: string; name: string; code: string | null; is_active: boolean };
 type Staff = { id: string; full_name: string; email: string; job_role: JobRole; is_active: boolean; department_id: string | null };
-type Invite = { id: string; email: string; job_role: JobRole; status: string; token: string; expires_at: string };
+type Invite = { id: string; email: string; job_role: JobRole; status: string; token: string; expires_at: string; last_sent_at: string | null; send_count: number | null };
 type QueueRow = { id: string; stage: Stage; created_at: string; chief_complaint: string | null; patient: string; mrn: string };
 type Wallet = { bankName: string | null; accountNumber: string | null; accountName: string | null; ready: boolean };
 
@@ -69,8 +69,13 @@ function HospitalAdmin() {
   const createInvite = useServerFn(sendHospitalInvite);
   const resendInvite = useServerFn(resendHospitalInvite);
 
+  const [resending, setResending] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState<Record<string, number>>({});
+  const [tick, setTick] = useState(0);
+
   const [deptName, setDeptName] = useState("");
   const [deptCode, setDeptCode] = useState("");
+
 
   const [inviteName, setInviteName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
@@ -82,7 +87,7 @@ function HospitalAdmin() {
     const [d, s, i] = await Promise.all([
       supabase.from("hospital_departments").select("id, name, code, is_active").eq("hospital_id", hospitalId).order("name"),
       supabase.from("hospital_staff").select("id, full_name, email, job_role, is_active, department_id").eq("hospital_id", hospitalId).order("created_at"),
-      supabase.from("hospital_staff_invites").select("id, email, job_role, status, token, expires_at").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
+      supabase.from("hospital_staff_invites").select("id, email, job_role, status, token, expires_at, last_sent_at, send_count").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
     ]);
     setDepts((d.data ?? []) as Dept[]);
     setStaff((s.data ?? []) as Staff[]);
@@ -163,6 +168,14 @@ function HospitalAdmin() {
 
   useEffect(() => { void load(); }, [load]);
 
+  // Keeps the "wait Ns" label on the resend buttons counting down.
+  useEffect(() => {
+    if (!Object.keys(cooldown).length) return;
+    const t = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [cooldown]);
+
+
   async function addDepartment(e: React.FormEvent) {
     e.preventDefault();
     if (!hospitalId) return;
@@ -208,13 +221,23 @@ function HospitalAdmin() {
   }
 
   async function resend(id: string) {
+    setResending(id);
     try {
-      await resendInvite({ data: { inviteId: id } });
-      toast.success("Invitation email re-sent.");
+      const res = await resendInvite({ data: { inviteId: id } });
+      setCooldown((c) => ({ ...c, [id]: Date.now() + 120_000 }));
+      toast.success(
+        res.remaining > 0
+          ? `Invitation email sent again. ${res.remaining} re-send${res.remaining === 1 ? "" : "s"} left for this invitation.`
+          : "Invitation email sent again. This was the last re-send — share the join link if it is still missed.",
+      );
+      await load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not re-send the invitation");
+    } finally {
+      setResending(null);
     }
   }
+
 
   async function toggleStaff(row: Staff) {
     const { error } = await supabase.from("hospital_staff").update({ is_active: !row.is_active }).eq("id", row.id);
@@ -407,7 +430,12 @@ function HospitalAdmin() {
                 <li key={inv.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
                   <div>
                     <p className="font-medium">{inv.email}</p>
-                    <p className="text-xs text-muted-foreground">{JOB_ROLE_LABEL[inv.job_role]} · {inv.status}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {JOB_ROLE_LABEL[inv.job_role]} · {inv.status}
+                      {inv.last_sent_at
+                        ? ` · emailed ${inv.send_count ?? 1} time${(inv.send_count ?? 1) === 1 ? "" : "s"}, last ${new Date(inv.last_sent_at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}`
+                        : null}
+                    </p>
                   </div>
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" onClick={() => copyLink(inv.token)}>
@@ -415,9 +443,29 @@ function HospitalAdmin() {
                     </Button>
                     {inv.status === "pending" ? (
                       <>
-                        <Button size="sm" variant="outline" onClick={() => resend(inv.id)}>
-                          <Mail className="h-3.5 w-3.5" /> Resend
-                        </Button>
+                        {(() => {
+                          void tick;
+                          const waitMs = (cooldown[inv.id] ?? 0) - Date.now();
+                          const waiting = waitMs > 0;
+                          const maxedOut = (inv.send_count ?? 1) >= 5;
+                          return (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={waiting || maxedOut || resending === inv.id}
+                              title={maxedOut ? "Re-send limit reached — share the join link instead" : undefined}
+                              onClick={() => resend(inv.id)}
+                            >
+                              {resending === inv.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Mail className="h-3.5 w-3.5" />
+                              )}
+                              {maxedOut ? "Limit reached" : waiting ? `Wait ${Math.ceil(waitMs / 1000)}s` : "Resend"}
+                            </Button>
+                          );
+                        })()}
+
                         <Button size="sm" variant="ghost" onClick={() => revokeInvite(inv.id)}>Revoke</Button>
                       </>
                     ) : null}

@@ -9,6 +9,7 @@ import { template as credentialStatusTemplate } from './credential-status'
 import { template as lifecycleNoticeTemplate } from './lifecycle-notice'
 import { template as supportMessageTemplate } from './support-message'
 import { template as hospitalInviteTemplate } from './hospital-invite'
+import { template as hospitalBillReceiptTemplate } from './hospital-bill-receipt'
 import SignupEmail from './signup'
 import RecoveryEmail from './recovery'
 import MagicLinkEmail from './magic-link'
@@ -41,6 +42,7 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'lifecycle-notice': lifecycleNoticeTemplate,
   'support-message': supportMessageTemplate,
   'hospital-invite': hospitalInviteTemplate,
+  'hospital-bill-receipt': hospitalBillReceiptTemplate,
   // Auth-flow templates. Supabase sends these automatically with real tokens;
   // they are registered here so admins can preview them and send test copies.
   signup: {

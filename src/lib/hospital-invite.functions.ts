@@ -139,7 +139,12 @@ export const sendHospitalInvite = createServerFn({ method: "POST" })
     return { ok: true, token: invite.token, emailed };
   });
 
-/** Re-sends the invitation email for a pending invite. */
+/** Minimum gap between two invitation emails to the same invite. */
+const RESEND_COOLDOWN_SECONDS = 120;
+/** Total invitation emails allowed per invite (first send included). */
+const RESEND_MAX_SENDS = 5;
+
+/** Re-sends the invitation email for a pending invite, at a limited pace. */
 export const resendHospitalInvite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({ inviteId: z.string().uuid() }).parse(data))
@@ -147,7 +152,7 @@ export const resendHospitalInvite = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: invite, error } = await supabaseAdmin
       .from("hospital_staff_invites")
-      .select("id, token, job_role, full_name, email, hospital_id, status")
+      .select("id, token, job_role, full_name, email, hospital_id, status, last_sent_at, send_count")
       .eq("id", data.inviteId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -155,10 +160,36 @@ export const resendHospitalInvite = createServerFn({ method: "POST" })
     if (invite.status !== "pending") throw new Error("Only pending invitations can be re-sent.");
 
     const hospital = await assertHospitalAdmin(context.supabase as never, invite.hospital_id, context.userId);
+
+    const sendCount = Number(invite.send_count ?? 1);
+    if (sendCount >= RESEND_MAX_SENDS) {
+      throw new Error(
+        `This invitation has already been emailed ${sendCount} times. Copy the join link and share it directly, or revoke it and create a new invitation.`,
+      );
+    }
+    const lastSent = invite.last_sent_at ? new Date(invite.last_sent_at).getTime() : 0;
+    const waitSeconds = Math.ceil((lastSent + RESEND_COOLDOWN_SECONDS * 1000 - Date.now()) / 1000);
+    if (waitSeconds > 0) {
+      throw new Error(`Please wait ${waitSeconds} second${waitSeconds === 1 ? "" : "s"} before sending this invitation again.`);
+    }
+
     const emailed = await deliverInvite(invite, hospital.name);
     if (!emailed) throw new Error("The invitation email could not be sent. Share the join link instead.");
-    return { ok: true };
+
+    const now = new Date().toISOString();
+    await supabaseAdmin
+      .from("hospital_staff_invites")
+      .update({ last_sent_at: now, send_count: sendCount + 1 })
+      .eq("id", invite.id);
+
+    return {
+      ok: true,
+      sendCount: sendCount + 1,
+      remaining: RESEND_MAX_SENDS - (sendCount + 1),
+      nextAllowedAt: new Date(Date.now() + RESEND_COOLDOWN_SECONDS * 1000).toISOString(),
+    };
   });
+
 
 async function deliverInvite(
   invite: { id: string; token: string; job_role: string; full_name: string | null; email: string },
