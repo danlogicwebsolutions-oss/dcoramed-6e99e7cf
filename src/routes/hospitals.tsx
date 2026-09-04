@@ -99,6 +99,68 @@ export const Route = createFileRoute("/hospitals")({
               description: s.body,
             })),
           },
+          {
+            "@context": "https://schema.org",
+            "@type": "LocalBusiness",
+            "@id": "https://www.dcoramed.com/hospitals#clinic",
+            name: CLINIC.name,
+            legalName: CLINIC.name,
+            url: "https://www.dcoramed.com/hospitals",
+            image: "https://www.dcoramed.com/og-image.jpg",
+            logo: "https://www.dcoramed.com/og-image.jpg",
+            description: DESC,
+            telephone: CLINIC.phone,
+            priceRange: "₦₦",
+            currenciesAccepted: "NGN",
+            paymentAccepted: "Cash, Card, Bank transfer, HMO",
+            address: {
+              "@type": "PostalAddress",
+              streetAddress: CLINIC.street,
+              addressLocality: CLINIC.area,
+              addressRegion: CLINIC.region,
+              addressCountry: CLINIC.country,
+            },
+            openingHoursSpecification: [
+              {
+                "@type": "OpeningHoursSpecification",
+                dayOfWeek: [
+                  "Monday", "Tuesday", "Wednesday", "Thursday",
+                  "Friday", "Saturday", "Sunday",
+                ],
+                opens: "00:00",
+                closes: "23:59",
+              },
+            ],
+            areaServed: [
+              { "@type": "Place", name: "Mararaba" },
+              { "@type": "Place", name: "Karu, Nasarawa" },
+              { "@type": "Place", name: "Abuja" },
+            ],
+            hasOfferCatalog: {
+              "@type": "OfferCatalog",
+              name: `${CLINIC.name} services`,
+              itemListElement: STATIONS.map((s) => ({
+                "@type": "Offer",
+                itemOffered: { "@type": "Service", name: s.title, description: s.body },
+                priceCurrency: "NGN",
+                availability: "https://schema.org/InStock",
+              })),
+            },
+            potentialAction: {
+              "@type": "ReserveAction",
+              name: "Book an appointment",
+              target: {
+                "@type": "EntryPoint",
+                urlTemplate: "https://www.dcoramed.com/book-consult",
+                actionPlatform: [
+                  "https://schema.org/DesktopWebPlatform",
+                  "https://schema.org/MobileWebPlatform",
+                ],
+              },
+              result: { "@type": "Reservation", name: "Clinic appointment" },
+            },
+          },
+
 
           {
             "@context": "https://schema.org",
