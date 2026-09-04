@@ -115,15 +115,28 @@ function AuthPage() {
               <button
                 key={p.key}
                 onClick={() => setPortal(p)}
-                className="group text-left rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-sm p-6 hover:bg-white/[0.06] hover:border-emerald-400/40 transition"
+                className="group text-left rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-sm overflow-hidden hover:bg-white/[0.06] hover:border-emerald-400/40 transition"
               >
-                <div className={`inline-flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br ${p.tone} shadow-lg mb-4`}>
-                  <p.icon className="h-6 w-6 text-white" />
+                <div className="relative h-32 w-full overflow-hidden">
+                  <img
+                    src={portalPhoto(p.key).src}
+                    alt={portalPhoto(p.key).alt}
+                    loading="lazy"
+                    width={1280}
+                    height={832}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0a1120] via-[#0a1120]/40 to-transparent" />
+                  <div className={`absolute bottom-3 left-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br ${p.tone} shadow-lg`}>
+                    <p.icon className="h-5 w-5 text-white" />
+                  </div>
                 </div>
-                <div className="font-semibold text-lg text-white">{p.title}</div>
-                <p className="text-sm text-slate-400 mt-2 leading-relaxed">{p.blurb}</p>
-                <div className="mt-5 inline-flex items-center gap-2 text-emerald-400 text-xs uppercase tracking-widest">
-                  Enter <ArrowRight className="h-3 w-3 group-hover:translate-x-1 transition-transform" />
+                <div className="p-6">
+                  <div className="font-semibold text-lg text-white">{p.title}</div>
+                  <p className="text-sm text-slate-400 mt-2 leading-relaxed">{p.blurb}</p>
+                  <div className="mt-5 inline-flex items-center gap-2 text-emerald-400 text-xs uppercase tracking-widest">
+                    Enter <ArrowRight className="h-3 w-3 group-hover:translate-x-1 transition-transform" />
+                  </div>
                 </div>
               </button>
             ))}
