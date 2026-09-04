@@ -213,6 +213,31 @@ function Hospitals() {
         </div>
       </section>
 
+      <MeetTheDoctors />
+
+      <section className="py-16">
+        <div className="mx-auto max-w-3xl px-4 sm:px-6">
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Hospital questions, answered</h2>
+          <dl className="mt-8 space-y-5">
+            {FAQS.map((f) => (
+              <div key={f.q} className="rounded-2xl border border-brand-cream-foreground/10 bg-background p-6">
+                <dt className="text-base font-semibold">{f.q}</dt>
+                <dd className="mt-2 text-sm leading-relaxed text-muted-foreground">{f.a}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Button asChild size="lg" className="rounded-full px-8 font-semibold">
+              <Link to="/booking" search={{ provider: undefined }}>Book an appointment <ArrowRight className="h-4 w-4" /></Link>
+            </Button>
+            <Button asChild size="lg" variant="outline" className="rounded-full px-8 font-semibold">
+              <Link to="/auth">Open the hospital portal</Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+
       <section className="pb-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <TrustBadges />
