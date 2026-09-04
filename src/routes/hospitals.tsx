@@ -34,27 +34,61 @@ export const Route = createFileRoute("/hospitals")({
     scripts: [
       {
         type: "application/ld+json",
-        children: JSON.stringify({
-          "@context": "https://schema.org",
-          "@type": "SoftwareApplication",
-          name: "D-Coramed Hospital Portal",
-          applicationCategory: "HealthApplication",
-          operatingSystem: "Web",
-          description: DESC,
-          url: "https://www.dcoramed.com/hospitals",
-          offers: { "@type": "Offer", priceCurrency: "NGN", price: "0" },
-          featureList: [
-            "Reception and medical records",
-            "Nursing triage and vitals",
-            "Doctor consultation and prescribing",
-            "Laboratory and radiology worklist",
-            "Pharmacy dispensing",
-            "Billing and cashiering",
-          ],
-        }),
+        children: JSON.stringify([
+          {
+            "@context": "https://schema.org",
+            "@type": "SoftwareApplication",
+            name: "D-Coramed Hospital Portal",
+            applicationCategory: "HealthApplication",
+            operatingSystem: "Web",
+            description: DESC,
+            url: "https://www.dcoramed.com/hospitals",
+            offers: { "@type": "Offer", priceCurrency: "NGN", price: "0" },
+            featureList: [
+              "Reception and medical records",
+              "Nursing triage and vitals",
+              "Doctor consultation and prescribing",
+              "Laboratory and radiology worklist",
+              "Pharmacy dispensing",
+              "Billing and cashiering",
+            ],
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "MedicalClinic",
+            name: "D-Coramed",
+            url: "https://www.dcoramed.com/hospitals",
+            image: "https://www.dcoramed.com/og-image.jpg",
+            medicalSpecialty: ["PrimaryCare", "Pathology", "Radiography", "Pharmacy"],
+            areaServed: { "@type": "Country", name: "Nigeria" },
+            availableService: STATIONS.map((s) => ({
+              "@type": "MedicalTherapy",
+              name: s.title,
+              description: s.body,
+            })),
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Home", item: "https://www.dcoramed.com/" },
+              { "@type": "ListItem", position: 2, name: "Hospitals", item: "https://www.dcoramed.com/hospitals" },
+            ],
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            mainEntity: FAQS.map((f) => ({
+              "@type": "Question",
+              name: f.q,
+              acceptedAnswer: { "@type": "Answer", text: f.a },
+            })),
+          },
+        ]),
       },
     ],
   }),
+
   component: Hospitals,
 });
 
