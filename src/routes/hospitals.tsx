@@ -66,17 +66,30 @@ export const Route = createFileRoute("/hospitals")({
           {
             "@context": "https://schema.org",
             "@type": "MedicalClinic",
-            name: "D-Coramed",
+            name: CLINIC.name,
             url: "https://www.dcoramed.com/hospitals",
             image: "https://www.dcoramed.com/og-image.jpg",
+            description: DESC,
+            address: {
+              "@type": "PostalAddress",
+              streetAddress: CLINIC.street,
+              addressLocality: CLINIC.area,
+              addressRegion: CLINIC.region,
+              addressCountry: CLINIC.country,
+            },
             medicalSpecialty: ["PrimaryCare", "Pathology", "Radiography", "Pharmacy"],
-            areaServed: { "@type": "Country", name: "Nigeria" },
+            areaServed: [
+              { "@type": "Place", name: "Mararaba" },
+              { "@type": "Place", name: "Karu, Nasarawa" },
+              { "@type": "Place", name: "Abuja" },
+            ],
             availableService: STATIONS.map((s) => ({
               "@type": "MedicalTherapy",
               name: s.title,
               description: s.body,
             })),
           },
+
           {
             "@context": "https://schema.org",
             "@type": "BreadcrumbList",
