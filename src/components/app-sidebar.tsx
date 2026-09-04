@@ -128,17 +128,16 @@ export function AppSidebar() {
   const RoleIcon = ROLE_ICON[key];
 
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader>
-        <Link to="/dashboard" className="flex items-center gap-2 px-2 py-2">
-          <div className="relative shrink-0">
-            <div className="absolute inset-0 rounded-lg bg-gradient-to-br from-sidebar-primary/40 to-transparent blur-md" />
-            <img src={logo} alt="" className="relative h-8 w-8" />
+    <Sidebar collapsible="icon" className="border-r border-sidebar-border/40">
+      <SidebarHeader className="border-b border-sidebar-border/30 pb-3">
+        <Link to="/dashboard" className="flex items-center gap-3 px-2 py-2.5">
+          <div className="relative shrink-0 rounded-lg bg-white/10 p-1.5 backdrop-blur-sm">
+            <img src={logo} alt="" className="relative h-7 w-7" />
           </div>
           {!collapsed && (
-            <div className="leading-tight">
-              <div className="font-bold text-sidebar-foreground text-sm tracking-wide">D-CORAMED</div>
-              <div className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-sidebar-primary">
+            <div className="leading-tight min-w-0">
+              <div className="font-bold text-white text-sm tracking-wide">D-CORAMED</div>
+              <div className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-white/80">
                 <RoleIcon className="h-3 w-3" />
                 {primaryRole ? ROLE_LABEL[primaryRole] : "Account"}
               </div>
@@ -146,41 +145,71 @@ export function AppSidebar() {
           )}
         </Link>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="gap-1 py-2">
         {groups.map((group) => (
-          <SidebarGroup key={group.label}>
-            {!collapsed && <SidebarGroupLabel className="text-sidebar-primary/70">{group.label}</SidebarGroupLabel>}
+          <SidebarGroup key={group.label} className="py-1.5">
+            {!collapsed && (
+              <SidebarGroupLabel className="text-[10px] font-bold uppercase tracking-wider text-white/60 px-3 mb-1">
+                {group.label}
+              </SidebarGroupLabel>
+            )}
             <SidebarGroupContent>
-              <SidebarMenu>
-                {group.items.map((item) => (
-                  <SidebarMenuItem key={item.title + item.to}>
-                    <SidebarMenuButton asChild isActive={pathname === item.to}>
-                      <Link to={item.to} className="flex items-center gap-2">
-                        <item.icon className="h-4 w-4" />
-                        {!collapsed && <span>{item.title}</span>}
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+              <SidebarMenu className="gap-1 px-2">
+                {group.items.map((item) => {
+                  const active = pathname === item.to || pathname.startsWith(item.to + "/");
+                  return (
+                    <SidebarMenuItem key={item.title + item.to}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={active}
+                        tooltip={collapsed ? item.title : undefined}
+                        className="group/menu-button relative h-9 text-[13px] font-medium text-white/90 hover:text-white hover:bg-white/10 data-[active=true]:bg-white data-[active=true]:text-sidebar-primary-foreground data-[active=true]:font-semibold data-[active=true]:shadow-sm"
+                      >
+                        <Link to={item.to} className="flex items-center gap-3 px-3">
+                          <span className="relative flex items-center justify-center">
+                            <item.icon className="h-[18px] w-[18px]" />
+                            {active && (
+                              <span className="absolute -left-3 top-1/2 -translate-y-1/2 h-5 w-1 rounded-r-full bg-sidebar-primary-foreground" />
+                            )}
+                          </span>
+                          {!collapsed && <span>{item.title}</span>}
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
         ))}
-        <SidebarGroup>
-          {!collapsed && <SidebarGroupLabel className="text-sidebar-primary/70">Account</SidebarGroupLabel>}
+        <SidebarGroup className="py-1.5 mt-auto">
+          {!collapsed && (
+            <SidebarGroupLabel className="text-[10px] font-bold uppercase tracking-wider text-white/60 px-3 mb-1">
+              Account
+            </SidebarGroupLabel>
+          )}
           <SidebarGroupContent>
-            <SidebarMenu>
+            <SidebarMenu className="gap-1 px-2">
               <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={pathname === "/email-preferences"}>
-                  <Link to="/email-preferences" className="flex items-center gap-2">
-                    <BellRing className="h-4 w-4" />
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname === "/email-preferences"}
+                  tooltip={collapsed ? "Email Preferences" : undefined}
+                  className="group/menu-button relative h-9 text-[13px] font-medium text-white/90 hover:text-white hover:bg-white/10 data-[active=true]:bg-white data-[active=true]:text-sidebar-primary-foreground data-[active=true]:font-semibold"
+                >
+                  <Link to="/email-preferences" className="flex items-center gap-3 px-3">
+                    <BellRing className="h-[18px] w-[18px]" />
                     {!collapsed && <span>Email Preferences</span>}
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton onClick={signOut} className="flex items-center gap-2 w-full text-sidebar-foreground hover:text-destructive hover:bg-destructive/10">
-                  <LogOut className="h-4 w-4" />
+                <SidebarMenuButton
+                  onClick={signOut}
+                  tooltip={collapsed ? "Sign out" : undefined}
+                  className="group/menu-button relative h-9 text-[13px] font-medium text-white/90 hover:text-white hover:bg-white/10"
+                >
+                  <LogOut className="h-[18px] w-[18px]" />
                   {!collapsed && <span>Sign out</span>}
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -188,15 +217,21 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="border-t border-sidebar-border/30 pt-2 pb-3">
         {!collapsed && user && (
-          <div className="px-2 pb-1 text-[11px] text-sidebar-foreground/70 truncate">
+          <div className="px-3 pb-2 text-[11px] text-white/70 truncate">
             {profile?.full_name ?? user.email}
-            {profile?.profile_number && <span className="ml-1 text-sidebar-primary">· {profile.profile_number}</span>}
+            {profile?.profile_number && <span className="ml-1 text-white/90">· {profile.profile_number}</span>}
           </div>
         )}
-        <Button variant="ghost" size="sm" onClick={signOut} className="justify-start text-sidebar-foreground hover:bg-sidebar-accent">
-          <LogOut className="h-4 w-4" /> {!collapsed && <span className="ml-2">Sign out</span>}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={signOut}
+          className="justify-start text-white/90 hover:text-white hover:bg-white/10 h-9 px-3 mx-2"
+        >
+          <LogOut className="h-4 w-4" />
+          {!collapsed && <span className="ml-2 text-[13px]">Sign out</span>}
         </Button>
       </SidebarFooter>
     </Sidebar>
