@@ -19,22 +19,34 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 // Strict role → allowed URL prefixes. Direct-URL access to another portal's
-// pages is intercepted here and redirected to the role's default landing.
-const ROLE_ALLOW: Record<string, string[]> = {
-  patient:  ["/dashboard", "/booking", "/book-consult", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/download-records", "/profile", "/consult", "/audit-logs", "/access-logs", "/disputes", "/hmo-claims", "/email-preferences"],
-  doctor:   ["/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/lab-orders", "/availability", "/earnings", "/performance", "/messages", "/profile", "/consult", "/provider-onboarding", "/credentials", "/audit-logs", "/disputes", "/email-preferences"],
-  facility: ["/dashboard", "/pharmacy", "/inventory", "/lab-orders", "/earnings", "/messages", "/profile", "/provider-onboarding", "/credentials", "/disputes", "/hmo-claims", "/email-preferences"],
-  admin:    ["/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-emails", "/access-logs", "/audit-logs", "/system-status", "/auth-health", "/privacy-and-terms-and-compliance", "/profile", "/disputes", "/go-live", "/hmo-claims", "/email-preferences"],
+// pages is intercepted here and redirected to the role's own landing page,
+// so a doctor, nurse or hospital staff account can never sit on a screen
+// that belongs to a different portal even by typing the URL.
+const SHARED = ["/profile", "/email-preferences", "/disputes", "/audit-logs", "/messages"];
+
+const ROLE_ALLOW: Record<AppRole, string[]> = {
+  patient: [...SHARED, "/dashboard", "/booking", "/book-consult", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/payment-status", "/download-records", "/consult", "/access-logs", "/hmo-claims", "/hospital-care"],
+  doctor: [...SHARED, "/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/lab-orders", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/records", "/hospital-doctor", "/hospital-join"],
+  nurse: [...SHARED, "/dashboard", "/appointments", "/patients", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/hospital-nurse", "/hospital-join"],
+  hospital_admin: [...SHARED, "/dashboard", "/hospital", "/hospital-admin", "/hospital-branding", "/hospital-reception", "/hospital-nurse", "/hospital-doctor", "/hospital-diagnostics", "/hospital-pharmacy", "/hospital-join", "/appointments", "/patients", "/earnings", "/provider-onboarding", "/credentials", "/hmo-claims"],
+  pharmacy_admin: [...SHARED, "/dashboard", "/pharmacy", "/inventory", "/prescriptions", "/earnings", "/provider-onboarding", "/credentials", "/hospital-pharmacy", "/hospital-join", "/hmo-claims"],
+  lab_admin: [...SHARED, "/dashboard", "/lab-orders", "/inventory", "/earnings", "/provider-onboarding", "/credentials", "/hospital-diagnostics", "/hospital-join", "/hmo-claims"],
+  hmo_admin: [...SHARED, "/dashboard", "/hmo-claims", "/earnings", "/provider-onboarding", "/credentials", "/payments"],
+  platform_admin: [...SHARED, "/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-emails", "/access-logs", "/system-status", "/auth-health", "/privacy-and-terms-and-compliance", "/go-live", "/hmo-claims", "/hospital", "/hospital-admin"],
 };
-const ROLE_HOME: Record<string, string> = {
-  patient: "/dashboard", doctor: "/dashboard", facility: "/dashboard", admin: "/dashboard",
+
+const ROLE_LANDING: Record<AppRole, string> = {
+  patient: "/dashboard",
+  doctor: "/dashboard",
+  nurse: "/dashboard",
+  hospital_admin: "/hospital",
+  pharmacy_admin: "/pharmacy",
+  lab_admin: "/lab-orders",
+  hmo_admin: "/hmo-claims",
+  platform_admin: "/admin",
 };
-function menuKeyFor(role: AppRole | null): keyof typeof ROLE_ALLOW {
-  if (role === "platform_admin") return "admin";
-  if (role === "doctor" || role === "nurse") return "doctor";
-  if (role === "pharmacy_admin" || role === "hospital_admin" || role === "lab_admin" || role === "hmo_admin") return "facility";
-  return "patient";
-}
+
+
 
 function AuthenticatedLayout() {
   const { session, loading, profile, user, primaryRole } = useAuth();
@@ -55,12 +67,17 @@ function AuthenticatedLayout() {
   // Strict cross-role guard: if the current URL is not allowed for this
   // user's role, bounce them to their own portal's home.
   useEffect(() => {
-    if (loading || !session) return;
-    const key = menuKeyFor(primaryRole);
-    const allowed = ROLE_ALLOW[key];
+    // Roles are still loading (session present, roles empty) — wait rather
+    // than bouncing the user out of a page they are allowed to see.
+    if (loading || !session || !primaryRole) return;
+    const allowed = ROLE_ALLOW[primaryRole] ?? ROLE_ALLOW.patient;
     const ok = allowed.some((p) => pathname === p || pathname.startsWith(p + "/"));
-    if (!ok) nav({ to: ROLE_HOME[key], replace: true });
+    if (!ok) {
+      toast.error("That page belongs to a different portal.");
+      nav({ to: ROLE_LANDING[primaryRole] ?? "/dashboard", replace: true });
+    }
   }, [loading, session, primaryRole, pathname, nav]);
+
 
   // Second factor is mandatory for the platform administrator. A session that
   // has a verified TOTP factor but has not completed the challenge (aal1 while
