@@ -31,7 +31,7 @@ export const Route = createFileRoute("/_authenticated/hospital-reception")({
   component: Reception,
 });
 
-type Patient = { id: string; mrn: string; full_name: string; phone: string | null; gender: string | null; date_of_birth: string | null };
+type Patient = { id: string; mrn: string; full_name: string; email: string | null; phone: string | null; gender: string | null; date_of_birth: string | null };
 type Encounter = {
   id: string; hospital_patient_id: string; stage: Stage; status: string;
   chief_complaint: string | null; visit_type: string; created_at: string;
@@ -62,7 +62,7 @@ function Reception() {
   const load = useCallback(async () => {
     if (!hospitalId) return;
     const [p, e, i] = await Promise.all([
-      supabase.from("hospital_patients").select("id, mrn, full_name, phone, gender, date_of_birth").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200),
+      supabase.from("hospital_patients").select("id, mrn, full_name, email, phone, gender, date_of_birth").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200),
       supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, visit_type, created_at").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false }),
       supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo, paystack_reference").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
     ]);
