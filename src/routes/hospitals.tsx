@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 import { PublicNav, TrustBadges } from "@/components/public-nav";
 import { SiteFooter } from "@/components/site-header";
+import { MeetTheDoctors } from "@/components/meet-the-doctors";
 import { Button } from "@/components/ui/button";
 import logo from "@/assets/dcoramed-logo.png";
 import team from "@/assets/public-team.jpg";
