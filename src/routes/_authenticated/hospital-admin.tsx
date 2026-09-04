@@ -430,7 +430,12 @@ function HospitalAdmin() {
                 <li key={inv.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
                   <div>
                     <p className="font-medium">{inv.email}</p>
-                    <p className="text-xs text-muted-foreground">{JOB_ROLE_LABEL[inv.job_role]} · {inv.status}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {JOB_ROLE_LABEL[inv.job_role]} · {inv.status}
+                      {inv.last_sent_at
+                        ? ` · emailed ${inv.send_count ?? 1} time${(inv.send_count ?? 1) === 1 ? "" : "s"}, last ${new Date(inv.last_sent_at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}`
+                        : null}
+                    </p>
                   </div>
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" onClick={() => copyLink(inv.token)}>
@@ -438,9 +443,29 @@ function HospitalAdmin() {
                     </Button>
                     {inv.status === "pending" ? (
                       <>
-                        <Button size="sm" variant="outline" onClick={() => resend(inv.id)}>
-                          <Mail className="h-3.5 w-3.5" /> Resend
-                        </Button>
+                        {(() => {
+                          void tick;
+                          const waitMs = (cooldown[inv.id] ?? 0) - Date.now();
+                          const waiting = waitMs > 0;
+                          const maxedOut = (inv.send_count ?? 1) >= 5;
+                          return (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={waiting || maxedOut || resending === inv.id}
+                              title={maxedOut ? "Re-send limit reached — share the join link instead" : undefined}
+                              onClick={() => resend(inv.id)}
+                            >
+                              {resending === inv.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Mail className="h-3.5 w-3.5" />
+                              )}
+                              {maxedOut ? "Limit reached" : waiting ? `Wait ${Math.ceil(waitMs / 1000)}s` : "Resend"}
+                            </Button>
+                          );
+                        })()}
+
                         <Button size="sm" variant="ghost" onClick={() => revokeInvite(inv.id)}>Revoke</Button>
                       </>
                     ) : null}
