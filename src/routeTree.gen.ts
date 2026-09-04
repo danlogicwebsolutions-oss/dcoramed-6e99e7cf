@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as VicarHospitalRouteImport } from './routes/vicar-hospital'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -87,6 +88,11 @@ import { Route as ApiPublicHooksBookingRemindersRouteImport } from './routes/api
 import { Route as ApiPublicHooksBookingMaintenanceRouteImport } from './routes/api/public/hooks/booking-maintenance'
 import { Route as ApiPublicHooksAvailabilityRemindersRouteImport } from './routes/api/public/hooks/availability-reminders'
 
+const VicarHospitalRoute = VicarHospitalRouteImport.update({
+  id: '/vicar-hospital',
+  path: '/vicar-hospital',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UnsubscribeRoute = UnsubscribeRouteImport.update({
   id: '/unsubscribe',
   path: '/unsubscribe',
@@ -526,6 +532,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
+  '/vicar-hospital': typeof VicarHospitalRoute
   '/access-logs': typeof AuthenticatedAccessLogsRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/admin-emails': typeof AuthenticatedAdminEmailsRoute
@@ -604,6 +611,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
+  '/vicar-hospital': typeof VicarHospitalRoute
   '/access-logs': typeof AuthenticatedAccessLogsRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/admin-emails': typeof AuthenticatedAdminEmailsRoute
@@ -684,6 +692,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
+  '/vicar-hospital': typeof VicarHospitalRoute
   '/_authenticated/access-logs': typeof AuthenticatedAccessLogsRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/admin-emails': typeof AuthenticatedAdminEmailsRoute
@@ -764,6 +773,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/unsubscribe'
+    | '/vicar-hospital'
     | '/access-logs'
     | '/admin'
     | '/admin-emails'
@@ -842,6 +852,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/unsubscribe'
+    | '/vicar-hospital'
     | '/access-logs'
     | '/admin'
     | '/admin-emails'
@@ -921,6 +932,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/unsubscribe'
+    | '/vicar-hospital'
     | '/_authenticated/access-logs'
     | '/_authenticated/admin'
     | '/_authenticated/admin-emails'
@@ -1001,6 +1013,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
+  VicarHospitalRoute: typeof VicarHospitalRoute
   ConsultBookingIdRoute: typeof ConsultBookingIdRoute
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
   GuidesOnlineConsultationPrepRoute: typeof GuidesOnlineConsultationPrepRoute
@@ -1021,6 +1034,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/vicar-hospital': {
+      id: '/vicar-hospital'
+      path: '/vicar-hospital'
+      fullPath: '/vicar-hospital'
+      preLoaderRoute: typeof VicarHospitalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/unsubscribe': {
       id: '/unsubscribe'
       path: '/unsubscribe'
@@ -1689,6 +1709,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   UnsubscribeRoute: UnsubscribeRoute,
+  VicarHospitalRoute: VicarHospitalRoute,
   ConsultBookingIdRoute: ConsultBookingIdRoute,
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
   GuidesOnlineConsultationPrepRoute: GuidesOnlineConsultationPrepRoute,
