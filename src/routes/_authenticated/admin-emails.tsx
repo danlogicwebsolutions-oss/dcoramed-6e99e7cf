@@ -70,7 +70,26 @@ function AdminEmails() {
     })();
   }, [primaryRole, loadPreviews]);
 
+  const refreshAudit = useCallback(async () => {
+    setAuditLoading(true);
+    try {
+      const res = await loadAudit({ data: { search: auditSearch.trim() || undefined, status: auditStatus } });
+      setAudit(res.rows);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not load the email log");
+    } finally {
+      setAuditLoading(false);
+    }
+  }, [loadAudit, auditSearch, auditStatus]);
+
+  useEffect(() => {
+    if (primaryRole !== "platform_admin") return;
+    void refreshAudit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [primaryRole, auditStatus]);
+
   if (authLoading || primaryRole !== "platform_admin") return null;
+
 
   const current = templates.find((t) => t.templateName === selected);
 
