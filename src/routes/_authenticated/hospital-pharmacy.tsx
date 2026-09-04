@@ -73,7 +73,7 @@ function PharmacyStation() {
       status: "dispensed",
       dispensed_by: user?.id ?? null,
       dispensed_at: new Date().toISOString(),
-      unit_price_kobo: Number.isFinite(price as number) ? price : null,
+      unit_price_kobo: typeof price === "number" && Number.isFinite(price) ? price : undefined,
     }).eq("id", item.id);
     setBusy(null);
     if (error) { toast.error(error.message); return; }
