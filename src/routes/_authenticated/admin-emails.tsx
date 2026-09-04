@@ -37,6 +37,12 @@ function AdminEmails() {
   const { primaryRole, loading: authLoading } = useAuth();
   const nav = useNavigate();
   const loadPreviews = useServerFn(previewEmailTemplates);
+  const loadAudit = useServerFn(listEmailAuditLog);
+  const [audit, setAudit] = useState<EmailAuditRow[]>([]);
+  const [auditSearch, setAuditSearch] = useState("");
+  const [auditStatus, setAuditStatus] = useState("all");
+  const [auditLoading, setAuditLoading] = useState(false);
+
   const [templates, setTemplates] = useState<Preview[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [recipient, setRecipient] = useState("");
