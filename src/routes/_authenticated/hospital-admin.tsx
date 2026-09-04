@@ -106,6 +106,19 @@ function HospitalAdmin() {
         mrn: byId.get(e.hospital_patient_id)?.mrn ?? "",
       })),
     );
+
+    const { data: inv } = await supabase
+      .from("hospital_invoices")
+      .select("id, status, total_kobo, amount_paid_kobo")
+      .eq("hospital_id", hospitalId);
+    const rows = (inv ?? []) as { status: string; total_kobo: number | null; amount_paid_kobo: number | null }[];
+    setInvoiceStats({
+      pending: rows.filter((r) => r.status !== "paid" && r.status !== "cancelled").length,
+      pendingKobo: rows
+        .filter((r) => r.status !== "paid" && r.status !== "cancelled")
+        .reduce((sum, r) => sum + Math.max((r.total_kobo ?? 0) - (r.amount_paid_kobo ?? 0), 0), 0),
+      paidKobo: rows.reduce((sum, r) => sum + (r.amount_paid_kobo ?? 0), 0),
+    });
   }, [hospitalId]);
 
   useEffect(() => {
