@@ -1384,7 +1384,10 @@ export type Database = {
           invoice_number: string | null
           issued_by: string | null
           paid_at: string | null
+          paid_online: boolean
+          payer_email: string | null
           payment_method: string | null
+          paystack_reference: string | null
           status: string
           total_kobo: number
           updated_at: string
@@ -1398,7 +1401,10 @@ export type Database = {
           invoice_number?: string | null
           issued_by?: string | null
           paid_at?: string | null
+          paid_online?: boolean
+          payer_email?: string | null
           payment_method?: string | null
+          paystack_reference?: string | null
           status?: string
           total_kobo?: number
           updated_at?: string
@@ -1412,7 +1418,10 @@ export type Database = {
           invoice_number?: string | null
           issued_by?: string | null
           paid_at?: string | null
+          paid_online?: boolean
+          payer_email?: string | null
           payment_method?: string | null
+          paystack_reference?: string | null
           status?: string
           total_kobo?: number
           updated_at?: string
@@ -1802,7 +1811,11 @@ export type Database = {
       }
       hospitals: {
         Row: {
+          account_name: string | null
+          account_number: string | null
           address: string | null
+          bank_code: string | null
+          bank_name: string | null
           cac_rc_number: string | null
           created_at: string
           email: string | null
@@ -1812,12 +1825,18 @@ export type Database = {
           mrn_seq: number
           name: string
           owner_user_id: string
+          payouts_ready: boolean
+          paystack_subaccount_code: string | null
           phone: string | null
           slug: string | null
           updated_at: string
         }
         Insert: {
+          account_name?: string | null
+          account_number?: string | null
           address?: string | null
+          bank_code?: string | null
+          bank_name?: string | null
           cac_rc_number?: string | null
           created_at?: string
           email?: string | null
@@ -1827,12 +1846,18 @@ export type Database = {
           mrn_seq?: number
           name: string
           owner_user_id: string
+          payouts_ready?: boolean
+          paystack_subaccount_code?: string | null
           phone?: string | null
           slug?: string | null
           updated_at?: string
         }
         Update: {
+          account_name?: string | null
+          account_number?: string | null
           address?: string | null
+          bank_code?: string | null
+          bank_name?: string | null
           cac_rc_number?: string | null
           created_at?: string
           email?: string | null
@@ -1842,6 +1867,8 @@ export type Database = {
           mrn_seq?: number
           name?: string
           owner_user_id?: string
+          payouts_ready?: boolean
+          paystack_subaccount_code?: string | null
           phone?: string | null
           slug?: string | null
           updated_at?: string

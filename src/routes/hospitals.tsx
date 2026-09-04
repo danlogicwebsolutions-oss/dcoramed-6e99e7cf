@@ -31,6 +31,29 @@ export const Route = createFileRoute("/hospitals")({
       { name: "twitter:description", content: DESC },
     ],
     links: [{ rel: "canonical", href: "https://www.dcoramed.com/hospitals" }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "SoftwareApplication",
+          name: "D-Coramed Hospital Portal",
+          applicationCategory: "HealthApplication",
+          operatingSystem: "Web",
+          description: DESC,
+          url: "https://www.dcoramed.com/hospitals",
+          offers: { "@type": "Offer", priceCurrency: "NGN", price: "0" },
+          featureList: [
+            "Reception and medical records",
+            "Nursing triage and vitals",
+            "Doctor consultation and prescribing",
+            "Laboratory and radiology worklist",
+            "Pharmacy dispensing",
+            "Billing and cashiering",
+          ],
+        }),
+      },
+    ],
   }),
   component: Hospitals,
 });

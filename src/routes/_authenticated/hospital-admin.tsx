@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useHospital, JOB_ROLES, JOB_ROLE_LABEL, type JobRole } from "@/hooks/use-hospital";
+import { useHospital, JOB_ROLES, JOB_ROLE_LABEL, STAGE_LABEL, type JobRole, type Stage } from "@/hooks/use-hospital";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,8 +12,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useServerFn } from "@tanstack/react-start";
 import { sendHospitalInvite, resendHospitalInvite } from "@/lib/hospital-invite.functions";
+import { getHospitalWallet, saveHospitalBankAccount } from "@/lib/hospital-wallet.functions";
+import { listNigerianBanks } from "@/lib/bank.functions";
 import { toast } from "sonner";
-import { Loader2, Copy, Mail } from "lucide-react";
+import { Loader2, Copy, Mail, Wallet, Users, Clock, MailQuestion } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/hospital-admin")({
   head: () => ({
@@ -32,6 +34,18 @@ export const Route = createFileRoute("/_authenticated/hospital-admin")({
 type Dept = { id: string; name: string; code: string | null; is_active: boolean };
 type Staff = { id: string; full_name: string; email: string; job_role: JobRole; is_active: boolean; department_id: string | null };
 type Invite = { id: string; email: string; job_role: JobRole; status: string; token: string; expires_at: string };
+type QueueRow = { id: string; stage: Stage; created_at: string; chief_complaint: string | null; patient: string; mrn: string };
+type Wallet = { bankName: string | null; accountNumber: string | null; accountName: string | null; ready: boolean };
+
+const STAGE_MINUTES: Record<string, number> = {
+  reception: 10, triage: 15, doctor: 25, diagnostics: 45, review: 15, pharmacy: 15, billing: 10, completed: 0,
+};
+
+/** Rough "seen by" clock so the front desk can tell a patient when they are up. */
+function nextSlot(row: QueueRow, aheadInQueue: number): string {
+  const wait = (STAGE_MINUTES[row.stage] ?? 15) * (aheadInQueue + 1);
+  return new Date(Date.now() + wait * 60_000).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" });
+}
 
 function HospitalAdmin() {
   const ctx = useHospital();
@@ -41,6 +55,14 @@ function HospitalAdmin() {
   const [staff, setStaff] = useState<Staff[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [busy, setBusy] = useState(false);
+  const [queue, setQueue] = useState<QueueRow[]>([]);
+  const [wallet, setWallet] = useState<Wallet | null>(null);
+  const [banks, setBanks] = useState<{ code: string; name: string }[]>([]);
+  const [bankCode, setBankCode] = useState("");
+  const [nuban, setNuban] = useState("");
+  const loadWallet = useServerFn(getHospitalWallet);
+  const saveWallet = useServerFn(saveHospitalBankAccount);
+  const loadBanks = useServerFn(listNigerianBanks);
   const createInvite = useServerFn(sendHospitalInvite);
   const resendInvite = useServerFn(resendHospitalInvite);
 
@@ -62,7 +84,66 @@ function HospitalAdmin() {
     setDepts((d.data ?? []) as Dept[]);
     setStaff((s.data ?? []) as Staff[]);
     setInvites((i.data ?? []) as Invite[]);
+
+    const { data: enc } = await supabase
+      .from("hospital_encounters")
+      .select("id, stage, created_at, chief_complaint, hospital_patient_id")
+      .eq("hospital_id", hospitalId)
+      .neq("stage", "completed")
+      .order("created_at", { ascending: true });
+    const ids = [...new Set((enc ?? []).map((e) => e.hospital_patient_id))];
+    const { data: pats } = ids.length
+      ? await supabase.from("hospital_patients").select("id, full_name, mrn").in("id", ids)
+      : { data: [] as { id: string; full_name: string; mrn: string }[] };
+    const byId = new Map((pats ?? []).map((p) => [p.id, p]));
+    setQueue(
+      (enc ?? []).map((e) => ({
+        id: e.id,
+        stage: e.stage as Stage,
+        created_at: e.created_at,
+        chief_complaint: e.chief_complaint,
+        patient: byId.get(e.hospital_patient_id)?.full_name ?? "Patient",
+        mrn: byId.get(e.hospital_patient_id)?.mrn ?? "",
+      })),
+    );
   }, [hospitalId]);
+
+  useEffect(() => {
+    if (!hospitalId) return;
+    void (async () => {
+      try {
+        setWallet(await loadWallet({ data: { hospitalId } }));
+      } catch { /* wallet stays hidden until it can be read */ }
+    })();
+  }, [hospitalId, loadWallet]);
+
+  async function openBankPicker() {
+    if (banks.length) return;
+    try {
+      setBanks(await loadBanks());
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not load the bank list");
+    }
+  }
+
+  async function saveBank(e: React.FormEvent) {
+    e.preventDefault();
+    if (!hospitalId) return;
+    setBusy(true);
+    try {
+      const bank = banks.find((b) => b.code === bankCode);
+      const res = await saveWallet({
+        data: { hospitalId, bank_code: bankCode, bank_name: bank?.name, account_number: nuban.trim() },
+      });
+      toast.success(`Hospital wallet linked to ${res.accountName}`);
+      setWallet(await loadWallet({ data: { hospitalId } }));
+      setNuban("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save the bank account");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => { void load(); }, [load]);
 
@@ -138,6 +219,8 @@ function HospitalAdmin() {
     toast.success("Join link copied");
   }
 
+  const pendingInvites = invites.filter((i) => i.status === "pending");
+
   return (
     <HospitalPortalShell
       ctx={ctx}
@@ -145,6 +228,88 @@ function HospitalAdmin() {
       description="Create departments, register staff accounts and invite your team to their workstations."
       allowed={["hospital_admin"]}
     >
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatTile tone="bg-amber-500/10 text-amber-700" icon={<MailQuestion className="h-5 w-5" />} label="Pending invitations" value={pendingInvites.length} />
+        <StatTile tone="bg-emerald-500/10 text-emerald-700" icon={<Users className="h-5 w-5" />} label="Active staff" value={staff.filter((s) => s.is_active).length} />
+        <StatTile tone="bg-blue-500/10 text-blue-700" icon={<Clock className="h-5 w-5" />} label="Patients in the building" value={queue.length} />
+        <StatTile tone="bg-purple-500/10 text-purple-700" icon={<Wallet className="h-5 w-5" />} label="Hospital wallet" value={wallet?.ready ? "Linked" : "Not set up"} />
+      </div>
+
+      <div className="mb-6 grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader><CardTitle>Live patient queue</CardTitle></CardHeader>
+          <CardContent>
+            <ul className="divide-y rounded-lg border">
+              {queue.length === 0 ? <li className="p-4 text-sm text-muted-foreground">Nobody is waiting right now.</li> : null}
+              {queue.map((row, idx) => (
+                <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+                  <div>
+                    <p className="font-medium">{row.patient} <span className="text-xs text-muted-foreground">{row.mrn}</span></p>
+                    <p className="text-xs text-muted-foreground">
+                      Arrived {new Date(row.created_at).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })} · {row.chief_complaint ?? "No complaint noted"}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <Badge variant="outline">{STAGE_LABEL[row.stage]}</Badge>
+                    <p className="mt-1 text-xs text-muted-foreground">Seen by ~{nextSlot(row, idx)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+
+        <div className="space-y-6">
+          <Card>
+            <CardHeader><CardTitle>Staff by role</CardTitle></CardHeader>
+            <CardContent>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {JOB_ROLES.map((r) => (
+                  <li key={r.value} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
+                    <span>{r.label}</span>
+                    <span className="font-semibold">{staff.filter((s) => s.job_role === r.value && s.is_active).length}</span>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="h-5 w-5" /> Hospital wallet</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              {wallet?.ready ? (
+                <p className="text-sm">
+                  Billing payments settle into <span className="font-semibold">{wallet.accountName}</span> · {wallet.bankName} ·
+                  {" "}****{(wallet.accountNumber ?? "").slice(-4)}
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Add the hospital's bank account so card and transfer payments taken at billing reach the hospital directly.
+                </p>
+              )}
+              <form className="flex flex-wrap items-end gap-3" onSubmit={saveBank}>
+                <div className="min-w-[12rem] flex-1 space-y-2">
+                  <Label>Bank</Label>
+                  <Select value={bankCode} onValueChange={setBankCode} onOpenChange={(o) => { if (o) void openBankPicker(); }}>
+                    <SelectTrigger><SelectValue placeholder="Select bank" /></SelectTrigger>
+                    <SelectContent>
+                      {banks.map((b) => <SelectItem key={b.code} value={b.code}>{b.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="w-40 space-y-2">
+                  <Label htmlFor="nuban">Account number</Label>
+                  <Input id="nuban" inputMode="numeric" maxLength={10} value={nuban} onChange={(e) => setNuban(e.target.value.replace(/\D/g, ""))} />
+                </div>
+                <Button type="submit" disabled={busy || !bankCode || nuban.length !== 10}>
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Verify &amp; link
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader><CardTitle>Departments</CardTitle></CardHeader>
@@ -279,5 +444,17 @@ function HospitalAdmin() {
         </CardContent>
       </Card>
     </HospitalPortalShell>
+  );
+}
+
+function StatTile({ tone, icon, label, value }: { tone: string; icon: React.ReactNode; label: string; value: number | string }) {
+  return (
+    <div className={`flex items-center gap-3 rounded-xl border p-4 ${tone}`}>
+      <div className="rounded-lg bg-background/70 p-2">{icon}</div>
+      <div>
+        <p className="text-xs font-medium uppercase tracking-wide opacity-80">{label}</p>
+        <p className="text-2xl font-bold leading-tight">{value}</p>
+      </div>
+    </div>
   );
 }
