@@ -152,8 +152,9 @@ function ConsultCard({
     setBusy(true);
     const { error } = await supabase.from("hospital_prescriptions").insert({
       hospital_id: hospitalId, encounter_id: encounter.id, prescribed_by: userId,
-      medication: rx.medication.trim(), dosage: rx.dosage.trim() || null, frequency: rx.frequency.trim() || null,
-      duration: rx.duration.trim() || null, quantity: rx.quantity ? Number(rx.quantity) : null,
+      medication: rx.medication.trim(), dosage: rx.dosage.trim() || "As directed",
+      frequency: rx.frequency.trim() || "As directed", duration: rx.duration.trim() || "As directed",
+      quantity: rx.quantity ? Number(rx.quantity) : null,
       instructions: rx.instructions.trim() || null,
     });
     setBusy(false);
