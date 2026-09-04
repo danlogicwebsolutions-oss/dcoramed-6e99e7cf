@@ -1,9 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useHospital, STAGE_LABEL, type Stage } from "@/hooks/use-hospital";
+import { useClinicianIdentity } from "@/hooks/use-clinician-identity";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
+import { AllergyBanner, PatientChartLookup, ageSex, type ChartPatient } from "@/components/hospital/patient-chart";
+import { downloadHospitalConsultPdf, downloadMedicalCertificatePdf, type PrescriberIdentity } from "@/lib/pdf";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +15,8 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Stethoscope } from "lucide-react";
+import { Stethoscope, Printer, FileText, Users, FlaskConical, Pill, CheckCircle2 } from "lucide-react";
+
 
 export const Route = createFileRoute("/_authenticated/hospital-doctor")({
   head: () => ({
@@ -30,7 +34,8 @@ export const Route = createFileRoute("/_authenticated/hospital-doctor")({
 
 type Encounter = {
   id: string; stage: Stage; chief_complaint: string | null; created_at: string;
-  patient: { mrn: string; full_name: string; gender: string | null; date_of_birth: string | null } | null;
+  encounter_number: string | null; visit_type: string;
+  patient: ChartPatient | null;
 };
 type Vitals = {
   encounter_id: string; recorded_at: string; temperature_c: number | null; pulse_bpm: number | null;
@@ -43,27 +48,41 @@ type DiagOrder = {
 };
 type Rx = { id: string; encounter_id: string; medication: string; dosage: string | null; frequency: string | null; duration: string | null; status: string };
 
+const PATIENT_COLUMNS =
+  "id, mrn, full_name, gender, date_of_birth, phone, blood_group, allergies, next_of_kin_name, next_of_kin_phone, notes";
+
 function DoctorStation() {
   const ctx = useHospital();
   const { user } = useAuth();
+  const clinician = useClinicianIdentity();
   const hospitalId = ctx.hospital?.id ?? null;
 
   const [rows, setRows] = useState<Encounter[]>([]);
   const [vitals, setVitals] = useState<Vitals[]>([]);
   const [orders, setOrders] = useState<DiagOrder[]>([]);
   const [scripts, setScripts] = useState<Rx[]>([]);
+  const [seenToday, setSeenToday] = useState(0);
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
     const { data: enc } = await supabase
       .from("hospital_encounters")
-      .select("id, stage, chief_complaint, created_at, patient:hospital_patients(mrn, full_name, gender, date_of_birth)")
+      .select(`id, stage, chief_complaint, created_at, encounter_number, visit_type, patient:hospital_patients(${PATIENT_COLUMNS})`)
       .eq("hospital_id", hospitalId)
       .eq("status", "open")
       .in("stage", ["doctor", "review", "diagnostics"])
       .order("created_at");
     const list = (enc ?? []) as unknown as Encounter[];
     setRows(list);
+
+    const startOfDay = new Date(); startOfDay.setHours(0, 0, 0, 0);
+    const { count } = await supabase
+      .from("hospital_clinical_notes")
+      .select("id", { count: "exact", head: true })
+      .eq("hospital_id", hospitalId)
+      .gte("created_at", startOfDay.toISOString());
+    setSeenToday(count ?? 0);
+
     const ids = list.map((e) => e.id);
     if (ids.length === 0) { setVitals([]); setOrders([]); setScripts([]); return; }
     const [v, o, p] = await Promise.all([
@@ -78,13 +97,30 @@ function DoctorStation() {
 
   useEffect(() => { void load(); }, [load]);
 
+  const stats = useMemo(() => ([
+    { label: "Waiting to be seen", value: rows.filter((r) => r.stage === "doctor").length, icon: Users, tone: "from-blue-500 to-blue-600" },
+    { label: "Awaiting my review", value: rows.filter((r) => r.stage === "review").length, icon: CheckCircle2, tone: "from-purple-500 to-purple-600" },
+    { label: "In lab / imaging", value: rows.filter((r) => r.stage === "diagnostics").length, icon: FlaskConical, tone: "from-amber-500 to-amber-600" },
+    { label: "Consultations today", value: seenToday, icon: Pill, tone: "from-emerald-500 to-emerald-600" },
+  ]), [rows, seenToday]);
+
   return (
     <HospitalPortalShell
       ctx={ctx}
       title="Doctor station"
-      description="Review triage vitals, document the consultation, order diagnostics, prescribe and route the patient onward."
+      description="Review triage vitals, document the consultation, order diagnostics, prescribe, print documents and route the patient onward."
       allowed={["doctor"]}
     >
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.label} className={`rounded-xl bg-gradient-to-br ${s.tone} p-4 text-white shadow-sm`}>
+            <s.icon className="h-5 w-5 opacity-90" aria-hidden />
+            <p className="mt-2 text-3xl font-bold">{s.value}</p>
+            <p className="text-xs opacity-90">{s.label}</p>
+          </div>
+        ))}
+      </div>
+
       {rows.length === 0 ? (
         <Card><CardContent className="p-6 text-sm text-muted-foreground">No patients in your queue.</CardContent></Card>
       ) : null}
@@ -94,6 +130,8 @@ function DoctorStation() {
             key={e.id}
             encounter={e}
             hospitalId={hospitalId!}
+            hospitalName={ctx.hospital?.name ?? "D-Coramed hospital"}
+            clinician={clinician}
             userId={user?.id ?? null}
             vitals={vitals.filter((v) => v.encounter_id === e.id)}
             orders={orders.filter((o) => o.encounter_id === e.id)}
@@ -102,14 +140,16 @@ function DoctorStation() {
           />
         ))}
       </div>
+
+      <PatientChartLookup hospitalId={hospitalId} />
     </HospitalPortalShell>
   );
 }
 
 function ConsultCard({
-  encounter, hospitalId, userId, vitals, orders, scripts, onDone,
+  encounter, hospitalId, hospitalName, clinician, userId, vitals, orders, scripts, onDone,
 }: {
-  encounter: Encounter; hospitalId: string; userId: string | null;
+  encounter: Encounter; hospitalId: string; hospitalName: string; clinician: PrescriberIdentity; userId: string | null;
   vitals: Vitals[]; orders: DiagOrder[]; scripts: Rx[]; onDone: () => Promise<void>;
 }) {
   const [note, setNote] = useState({ presenting_complaint: "", history: "", examination_findings: "", assessment: "", diagnosis: "", plan: "" });
@@ -117,7 +157,72 @@ function ConsultCard({
   const [tests, setTests] = useState("");
   const [rx, setRx] = useState({ medication: "", dosage: "", frequency: "", duration: "", quantity: "", instructions: "" });
   const [busy, setBusy] = useState(false);
+  const [cert, setCert] = useState({ open: false, kind: "sick_leave" as "sick_leave" | "fitness", from: "", to: "", remarks: "" });
   const latest = vitals[0];
+  const patient = encounter.patient;
+
+  /** Reload the last saved note so the doctor continues an in-progress chart. */
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase
+        .from("hospital_clinical_notes")
+        .select("presenting_complaint, history, examination_findings, assessment, diagnosis, plan")
+        .eq("encounter_id", encounter.id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (data) {
+        setNote({
+          presenting_complaint: data.presenting_complaint ?? "",
+          history: data.history ?? "",
+          examination_findings: data.examination_findings ?? "",
+          assessment: data.assessment ?? "",
+          diagnosis: data.diagnosis ?? "",
+          plan: data.plan ?? "",
+        });
+      }
+    })();
+  }, [encounter.id]);
+
+  function printConsult() {
+    if (!patient) return;
+    downloadHospitalConsultPdf({
+      hospitalName,
+      patientName: patient.full_name,
+      mrn: patient.mrn,
+      ageGender: ageSex(patient),
+      bloodGroup: patient.blood_group,
+      allergies: patient.allergies,
+      encounterNumber: encounter.encounter_number,
+      visitDate: new Date(encounter.created_at).toLocaleString(),
+      chiefComplaint: encounter.chief_complaint,
+      note,
+      vitals: latest ? [
+        `Temp ${latest.temperature_c ?? "—"}°C · Pulse ${latest.pulse_bpm ?? "—"} bpm · BP ${latest.systolic_bp ?? "—"}/${latest.diastolic_bp ?? "—"}`,
+        `SpO₂ ${latest.spo2_percent ?? "—"}% · RR ${latest.respiratory_rate ?? "—"} · Weight ${latest.weight_kg ?? "—"} kg`,
+      ] : [],
+      results: orders.map((o) => `${o.order_kind === "lab" ? "Lab" : "Radiology"}: ${o.tests.join(", ")} — ${o.status}${o.result_notes ? ` · ${o.result_notes}` : ""}`),
+      medications: scripts.map((s) => `${s.medication} ${s.dosage ?? ""} ${s.frequency ?? ""} ${s.duration ?? ""}`.trim()),
+      clinician,
+    });
+  }
+
+  function printCertificate() {
+    if (!patient) return;
+    if (!cert.from) { toast.error("Choose the start date"); return; }
+    downloadMedicalCertificatePdf({
+      hospitalName,
+      patientName: patient.full_name,
+      mrn: patient.mrn,
+      kind: cert.kind,
+      diagnosis: note.diagnosis || null,
+      fromDate: new Date(cert.from).toLocaleDateString(),
+      toDate: cert.to ? new Date(cert.to).toLocaleDateString() : new Date(cert.from).toLocaleDateString(),
+      remarks: cert.remarks || null,
+      clinician,
+    });
+  }
+
 
   async function saveNote() {
     setBusy(true);
@@ -190,16 +295,31 @@ function ConsultCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
+        <p className="text-sm text-muted-foreground">
+          {patient ? `${ageSex(patient)}${patient.blood_group ? ` · Blood group ${patient.blood_group}` : ""}${patient.phone ? ` · ${patient.phone}` : ""}` : ""}
+        </p>
+        <AllergyBanner allergies={patient?.allergies ?? null} />
         <p className="text-sm text-muted-foreground">{encounter.chief_complaint ?? "No complaint recorded."}</p>
 
         <div className="rounded-lg border p-3 text-sm">
-          <p className="font-semibold">Latest vitals</p>
+          <p className="font-semibold">Vitals</p>
           {latest ? (
-            <p className="mt-1 text-muted-foreground">
-              Temp {latest.temperature_c ?? "—"}°C · Pulse {latest.pulse_bpm ?? "—"} bpm · BP {latest.systolic_bp ?? "—"}/{latest.diastolic_bp ?? "—"} ·
-              SpO₂ {latest.spo2_percent ?? "—"}% · RR {latest.respiratory_rate ?? "—"} · Weight {latest.weight_kg ?? "—"} kg
-              {latest.notes ? ` · ${latest.notes}` : ""}
-            </p>
+            <>
+              <p className="mt-1 text-muted-foreground">
+                Temp {latest.temperature_c ?? "—"}°C · Pulse {latest.pulse_bpm ?? "—"} bpm · BP {latest.systolic_bp ?? "—"}/{latest.diastolic_bp ?? "—"} ·
+                SpO₂ {latest.spo2_percent ?? "—"}% · RR {latest.respiratory_rate ?? "—"} · Weight {latest.weight_kg ?? "—"} kg
+                {latest.notes ? ` · ${latest.notes}` : ""}
+              </p>
+              {vitals.length > 1 ? (
+                <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+                  {vitals.slice(1).map((v, i) => (
+                    <li key={i}>
+                      {new Date(v.recorded_at).toLocaleString()} — {v.temperature_c ?? "—"}°C · {v.pulse_bpm ?? "—"} bpm · {v.systolic_bp ?? "—"}/{v.diastolic_bp ?? "—"} · SpO₂ {v.spo2_percent ?? "—"}%
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </>
           ) : <p className="mt-1 text-muted-foreground">No vitals recorded yet.</p>}
         </div>
 
@@ -211,7 +331,45 @@ function ConsultCard({
             </div>
           ))}
         </div>
-        <Button size="sm" variant="outline" disabled={busy} onClick={saveNote}>Save consultation note</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" disabled={busy} onClick={saveNote}>Save consultation note</Button>
+          <Button size="sm" variant="outline" onClick={printConsult}>
+            <Printer className="mr-1 h-4 w-4" /> Print consultation summary
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setCert({ ...cert, open: !cert.open })}>
+            <FileText className="mr-1 h-4 w-4" /> Medical certificate
+          </Button>
+        </div>
+
+        {cert.open ? (
+          <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
+            <div className="space-y-1">
+              <Label className="text-xs">Certificate type</Label>
+              <Select value={cert.kind} onValueChange={(v) => setCert({ ...cert, kind: v as "sick_leave" | "fitness" })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="sick_leave">Sick leave</SelectItem>
+                  <SelectItem value="fitness">Fitness to resume</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">From</Label>
+              <Input type="date" value={cert.from} onChange={(e) => setCert({ ...cert, from: e.target.value })} />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">To</Label>
+              <Input type="date" value={cert.to} onChange={(e) => setCert({ ...cert, to: e.target.value })} />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Remarks</Label>
+              <Input value={cert.remarks} onChange={(e) => setCert({ ...cert, remarks: e.target.value })} placeholder="Optional" />
+            </div>
+            <Button size="sm" className="sm:col-span-4 sm:w-fit" onClick={printCertificate}>Generate certificate</Button>
+          </div>
+        ) : null}
+
+
 
         <div className="rounded-lg border p-3">
           <p className="text-sm font-semibold">Diagnostics</p>
