@@ -15,7 +15,7 @@ import {
 import logo from "@/assets/dcoramed-logo.png";
 import { lovable } from "@/integrations/lovable";
 import { friendlyAuthError } from "@/lib/auth-errors";
-import { PortalBackdrop } from "@/components/portal-backdrop";
+import { PortalBackdrop, portalPhoto } from "@/components/portal-backdrop";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -115,29 +115,55 @@ function AuthPage() {
               <button
                 key={p.key}
                 onClick={() => setPortal(p)}
-                className="group text-left rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-sm p-6 hover:bg-white/[0.06] hover:border-emerald-400/40 transition"
+                className="group text-left rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-sm overflow-hidden hover:bg-white/[0.06] hover:border-emerald-400/40 transition"
               >
-                <div className={`inline-flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br ${p.tone} shadow-lg mb-4`}>
-                  <p.icon className="h-6 w-6 text-white" />
+                <div className="relative h-32 w-full overflow-hidden">
+                  <img
+                    src={portalPhoto(p.key).src}
+                    alt={portalPhoto(p.key).alt}
+                    loading="lazy"
+                    width={1280}
+                    height={832}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0a1120] via-[#0a1120]/40 to-transparent" />
+                  <div className={`absolute bottom-3 left-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br ${p.tone} shadow-lg`}>
+                    <p.icon className="h-5 w-5 text-white" />
+                  </div>
                 </div>
-                <div className="font-semibold text-lg text-white">{p.title}</div>
-                <p className="text-sm text-slate-400 mt-2 leading-relaxed">{p.blurb}</p>
-                <div className="mt-5 inline-flex items-center gap-2 text-emerald-400 text-xs uppercase tracking-widest">
-                  Enter <ArrowRight className="h-3 w-3 group-hover:translate-x-1 transition-transform" />
+                <div className="p-6">
+                  <div className="font-semibold text-lg text-white">{p.title}</div>
+                  <p className="text-sm text-slate-400 mt-2 leading-relaxed">{p.blurb}</p>
+                  <div className="mt-5 inline-flex items-center gap-2 text-emerald-400 text-xs uppercase tracking-widest">
+                    Enter <ArrowRight className="h-3 w-3 group-hover:translate-x-1 transition-transform" />
+                  </div>
                 </div>
               </button>
             ))}
             <Link
               to="/admin-login"
-              className="group text-left rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-sm p-6 hover:bg-white/[0.06] hover:border-teal-400/40 transition"
+              className="group text-left rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-sm overflow-hidden hover:bg-white/[0.06] hover:border-teal-400/40 transition"
             >
-              <div className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-emerald-700 shadow-lg mb-4">
-                <ShieldCheck className="h-6 w-6 text-white" />
+              <div className="relative h-32 w-full overflow-hidden">
+                <img
+                  src={portalPhoto("admin").src}
+                  alt={portalPhoto("admin").alt}
+                  loading="lazy"
+                  width={1280}
+                  height={832}
+                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0a1120] via-[#0a1120]/40 to-transparent" />
+                <div className="absolute bottom-3 left-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-emerald-700 shadow-lg">
+                  <ShieldCheck className="h-5 w-5 text-white" />
+                </div>
               </div>
-              <div className="font-semibold text-lg text-white">{ADMIN_PORTAL.title}</div>
-              <p className="text-sm text-slate-400 mt-2 leading-relaxed">{ADMIN_PORTAL.blurb}</p>
-              <div className="mt-5 inline-flex items-center gap-2 text-teal-400 text-xs uppercase tracking-widest">
-                Enter console <ArrowRight className="h-3 w-3 group-hover:translate-x-1 transition-transform" />
+              <div className="p-6">
+                <div className="font-semibold text-lg text-white">{ADMIN_PORTAL.title}</div>
+                <p className="text-sm text-slate-400 mt-2 leading-relaxed">{ADMIN_PORTAL.blurb}</p>
+                <div className="mt-5 inline-flex items-center gap-2 text-teal-400 text-xs uppercase tracking-widest">
+                  Enter console <ArrowRight className="h-3 w-3 group-hover:translate-x-1 transition-transform" />
+                </div>
               </div>
             </Link>
           </div>
@@ -146,16 +172,27 @@ function AuthPage() {
             <button onClick={() => setPortal(null)} className="text-xs text-slate-400 hover:text-slate-200 mb-4 inline-flex items-center gap-1">
               <ArrowLeft className="h-3 w-3" /> Choose a different portal
             </button>
-            <div className="rounded-2xl border border-white/10 bg-black/50 backdrop-blur-md p-8 shadow-2xl">
-              <div className="flex items-center gap-3 mb-6">
-                <div className={`h-11 w-11 rounded-full bg-gradient-to-br ${portal.tone} flex items-center justify-center`}>
-                  <portal.icon className="h-5 w-5 text-white" />
-                </div>
-                <div>
-                  <div className="font-semibold text-white text-lg">{portal.title}</div>
-                  <div className="text-xs text-slate-400">Sign in to continue</div>
+            <div className="rounded-2xl border border-white/10 bg-black/50 backdrop-blur-md shadow-2xl overflow-hidden">
+              <div className="relative h-40 w-full overflow-hidden">
+                <img
+                  src={portalPhoto(portal.key).src}
+                  alt={portalPhoto(portal.key).alt}
+                  width={1280}
+                  height={832}
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
+                <div className="absolute bottom-4 left-6 flex items-center gap-3">
+                  <div className={`h-11 w-11 rounded-full bg-gradient-to-br ${portal.tone} flex items-center justify-center shadow-lg`}>
+                    <portal.icon className="h-5 w-5 text-white" />
+                  </div>
+                  <div>
+                    <div className="font-semibold text-white text-lg">{portal.title}</div>
+                    <div className="text-xs text-slate-300">{portal.blurb}</div>
+                  </div>
                 </div>
               </div>
+              <div className="p-8 pt-6">
               <Tabs defaultValue="signin">
                 <TabsList className="grid grid-cols-2 w-full bg-white/5">
                   <TabsTrigger value="signin">Sign in</TabsTrigger>
@@ -167,6 +204,7 @@ function AuthPage() {
               <p className="text-[11px] text-slate-500 text-center mt-5">
                 Provider & institutional accounts must be verified by a D-Coramed super admin before elevated access.
               </p>
+              </div>
             </div>
             <p className="text-center text-[11px] text-slate-500 mt-6">
               By continuing you agree to our{" "}
