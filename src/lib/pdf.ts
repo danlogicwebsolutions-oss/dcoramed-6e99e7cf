@@ -309,3 +309,98 @@ export function downloadErxPdf(doc_: ErxDocument) {
   footer(doc);
   doc.save(`d-coramed-prescription-${doc_.bookingId.slice(0, 8)}-v${doc_.version}.pdf`);
 }
+
+export type HospitalConsultDoc = {
+  hospitalName: string;
+  patientName: string;
+  mrn: string;
+  ageGender?: string;
+  bloodGroup?: string | null;
+  allergies?: string | null;
+  encounterNumber?: string | null;
+  visitDate: string;
+  chiefComplaint?: string | null;
+  note: {
+    presenting_complaint?: string | null;
+    history?: string | null;
+    examination_findings?: string | null;
+    assessment?: string | null;
+    diagnosis?: string | null;
+    plan?: string | null;
+  };
+  vitals?: string[];
+  results?: string[];
+  medications?: string[];
+  clinician: PrescriberIdentity;
+};
+
+/** Full consultation summary a hospital doctor can print or hand to the patient. */
+export function downloadHospitalConsultPdf(d: HospitalConsultDoc) {
+  const doc = new jsPDF();
+  header(doc, `Consultation summary — ${d.hospitalName}`, d.patientName);
+  let y = 58;
+  y = block(doc, [
+    `MRN: ${d.mrn}`,
+    d.encounterNumber ? `Visit number: ${d.encounterNumber}` : "",
+    `Visit date: ${d.visitDate}`,
+    d.ageGender ? `Age / sex: ${d.ageGender}` : "",
+    d.bloodGroup ? `Blood group: ${d.bloodGroup}` : "",
+    d.allergies ? `ALLERGIES: ${d.allergies}` : "Allergies: none recorded",
+    d.chiefComplaint ? `Chief complaint: ${d.chiefComplaint}` : "",
+  ].filter(Boolean), y);
+
+  const n = d.note;
+  const sections: [string, string | null | undefined][] = [
+    ["Presenting complaint", n.presenting_complaint],
+    ["History", n.history],
+    ["Examination findings", n.examination_findings],
+    ["Assessment", n.assessment],
+    ["Diagnosis", n.diagnosis],
+    ["Plan", n.plan],
+  ];
+  for (const [label, value] of sections) {
+    if (!value) continue;
+    y = block(doc, [`${label.toUpperCase()}`, value, " "], y);
+  }
+  if (d.vitals?.length) y = block(doc, ["VITALS", ...d.vitals, " "], y);
+  if (d.results?.length) y = block(doc, ["INVESTIGATIONS", ...d.results, " "], y);
+  if (d.medications?.length) y = block(doc, ["MEDICATIONS", ...d.medications, " "], y);
+
+  prescriberBlock(doc, [d.clinician], y);
+  footer(doc);
+  doc.save(`consultation-${d.mrn}-${Date.now()}.pdf`);
+}
+
+export type MedicalCertificateDoc = {
+  hospitalName: string;
+  patientName: string;
+  mrn: string;
+  kind: "sick_leave" | "fitness";
+  diagnosis?: string | null;
+  fromDate: string;
+  toDate: string;
+  remarks?: string | null;
+  clinician: PrescriberIdentity;
+};
+
+/** Sick-leave or fitness-to-work certificate signed by the attending doctor. */
+export function downloadMedicalCertificatePdf(d: MedicalCertificateDoc) {
+  const doc = new jsPDF();
+  const title = d.kind === "sick_leave" ? "Medical certificate — sick leave" : "Certificate of fitness";
+  header(doc, `${title} — ${d.hospitalName}`, d.patientName);
+  let y = 58;
+  y = block(doc, [
+    `MRN: ${d.mrn}`,
+    `Issued: ${new Date().toLocaleDateString()}`,
+    " ",
+    d.kind === "sick_leave"
+      ? `This is to certify that ${d.patientName} was examined at ${d.hospitalName} and is medically unfit for work or school from ${d.fromDate} to ${d.toDate}.`
+      : `This is to certify that ${d.patientName} was examined at ${d.hospitalName} and is medically fit to resume work or school with effect from ${d.fromDate}.`,
+    " ",
+    d.diagnosis ? `Clinical summary: ${d.diagnosis}` : "",
+    d.remarks ? `Remarks: ${d.remarks}` : "",
+  ].filter(Boolean), y);
+  prescriberBlock(doc, [d.clinician], y + 4);
+  footer(doc);
+  doc.save(`medical-certificate-${d.mrn}-${Date.now()}.pdf`);
+}
