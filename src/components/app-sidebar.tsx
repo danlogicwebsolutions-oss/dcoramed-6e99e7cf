@@ -25,6 +25,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Book a Consultation", to: "/book-consult", icon: CalendarDays },
       { title: "My Appointments", to: "/appointments", icon: CalendarDays },
       { title: "My Medical Records", to: "/records", icon: FileText },
+      { title: "My Hospital Care", to: "/hospital-care", icon: Building2 },
       { title: "My Prescriptions", to: "/prescriptions", icon: Pill },
       { title: "My Lab Orders", to: "/lab-orders", icon: FlaskConical },
     ]},
