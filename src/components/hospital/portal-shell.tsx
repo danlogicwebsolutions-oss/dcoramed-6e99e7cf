@@ -57,13 +57,28 @@ export function HospitalPortalShell({ ctx, title, description, allowed, children
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            {hospital.name}
-          </p>
-          <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{title}</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-3 rounded-2xl border bg-card/70 p-4 sm:p-5">
+        <div className="flex items-start gap-4">
+          <img
+            src={dcoramedLogo}
+            alt="D-Coramed"
+            className="h-12 w-12 shrink-0 rounded-xl object-contain"
+            loading="lazy"
+          />
+          <div>
+            <p className="text-base font-bold leading-tight">{hospital.name}</p>
+            <p className="text-xs text-muted-foreground">
+              Powered by D-Coramed Hospital Suite
+              {hospital.address ? ` · ${hospital.address}` : ""}
+            </p>
+            {hospital.phone || hospital.email ? (
+              <p className="text-xs text-muted-foreground">
+                {[hospital.phone, hospital.email].filter(Boolean).join(" · ")}
+              </p>
+            ) : null}
+            <h1 className="mt-2 text-2xl font-bold sm:text-3xl">{title}</h1>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           {jobRole ? <Badge variant="secondary">{JOB_ROLE_LABEL[jobRole]}</Badge> : null}
