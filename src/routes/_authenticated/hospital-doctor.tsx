@@ -150,7 +150,6 @@ function ConsultCard({
   encounter, hospitalId, hospitalName, clinician, userId, vitals, orders, scripts, onDone,
 }: {
   encounter: Encounter; hospitalId: string; hospitalName: string; clinician: PrescriberIdentity; userId: string | null;
-
   vitals: Vitals[]; orders: DiagOrder[]; scripts: Rx[]; onDone: () => Promise<void>;
 }) {
   const [note, setNote] = useState({ presenting_complaint: "", history: "", examination_findings: "", assessment: "", diagnosis: "", plan: "" });
@@ -158,7 +157,72 @@ function ConsultCard({
   const [tests, setTests] = useState("");
   const [rx, setRx] = useState({ medication: "", dosage: "", frequency: "", duration: "", quantity: "", instructions: "" });
   const [busy, setBusy] = useState(false);
+  const [cert, setCert] = useState({ open: false, kind: "sick_leave" as "sick_leave" | "fitness", from: "", to: "", remarks: "" });
   const latest = vitals[0];
+  const patient = encounter.patient;
+
+  /** Reload the last saved note so the doctor continues an in-progress chart. */
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase
+        .from("hospital_clinical_notes")
+        .select("presenting_complaint, history, examination_findings, assessment, diagnosis, plan")
+        .eq("encounter_id", encounter.id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (data) {
+        setNote({
+          presenting_complaint: data.presenting_complaint ?? "",
+          history: data.history ?? "",
+          examination_findings: data.examination_findings ?? "",
+          assessment: data.assessment ?? "",
+          diagnosis: data.diagnosis ?? "",
+          plan: data.plan ?? "",
+        });
+      }
+    })();
+  }, [encounter.id]);
+
+  function printConsult() {
+    if (!patient) return;
+    downloadHospitalConsultPdf({
+      hospitalName,
+      patientName: patient.full_name,
+      mrn: patient.mrn,
+      ageGender: ageSex(patient),
+      bloodGroup: patient.blood_group,
+      allergies: patient.allergies,
+      encounterNumber: encounter.encounter_number,
+      visitDate: new Date(encounter.created_at).toLocaleString(),
+      chiefComplaint: encounter.chief_complaint,
+      note,
+      vitals: latest ? [
+        `Temp ${latest.temperature_c ?? "—"}°C · Pulse ${latest.pulse_bpm ?? "—"} bpm · BP ${latest.systolic_bp ?? "—"}/${latest.diastolic_bp ?? "—"}`,
+        `SpO₂ ${latest.spo2_percent ?? "—"}% · RR ${latest.respiratory_rate ?? "—"} · Weight ${latest.weight_kg ?? "—"} kg`,
+      ] : [],
+      results: orders.map((o) => `${o.order_kind === "lab" ? "Lab" : "Radiology"}: ${o.tests.join(", ")} — ${o.status}${o.result_notes ? ` · ${o.result_notes}` : ""}`),
+      medications: scripts.map((s) => `${s.medication} ${s.dosage ?? ""} ${s.frequency ?? ""} ${s.duration ?? ""}`.trim()),
+      clinician,
+    });
+  }
+
+  function printCertificate() {
+    if (!patient) return;
+    if (!cert.from) { toast.error("Choose the start date"); return; }
+    downloadMedicalCertificatePdf({
+      hospitalName,
+      patientName: patient.full_name,
+      mrn: patient.mrn,
+      kind: cert.kind,
+      diagnosis: note.diagnosis || null,
+      fromDate: new Date(cert.from).toLocaleDateString(),
+      toDate: cert.to ? new Date(cert.to).toLocaleDateString() : new Date(cert.from).toLocaleDateString(),
+      remarks: cert.remarks || null,
+      clinician,
+    });
+  }
+
 
   async function saveNote() {
     setBusy(true);
