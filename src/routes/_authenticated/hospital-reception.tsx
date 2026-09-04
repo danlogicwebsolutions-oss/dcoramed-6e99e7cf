@@ -1,0 +1,409 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { useHospital, STAGE_LABEL, type Stage } from "@/hooks/use-hospital";
+import { HospitalPortalShell } from "@/components/hospital/portal-shell";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
+import { Loader2, UserPlus, Receipt } from "lucide-react";
+
+export const Route = createFileRoute("/_authenticated/hospital-reception")({
+  head: () => ({
+    meta: [
+      { title: "Hospital Reception — D-Coramed" },
+      { name: "description", content: "Register walk-in patients, issue medical record numbers, open visits and raise hospital invoices from the reception desk." },
+      { property: "og:title", content: "Hospital Reception — D-Coramed" },
+      { property: "og:description", content: "Register patients, open visits and handle billing at the hospital front desk." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: Reception;
+});
+
+type Patient = { id: string; mrn: string; full_name: string; phone: string | null; gender: string | null; date_of_birth: string | null };
+type Encounter = {
+  id: string; hospital_patient_id: string; stage: Stage; status: string;
+  chief_complaint: string | null; visit_type: string; created_at: string;
+};
+type Invoice = { id: string; encounter_id: string; status: string; total_kobo: number; amount_paid_kobo: number };
+
+const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`;
+
+function Reception() {
+  const ctx = useHospital();
+  const { user } = useAuth();
+  const hospitalId = ctx.hospital?.id ?? null;
+
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [encounters, setEncounters] = useState<Encounter[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "" });
+  const [visitPatient, setVisitPatient] = useState<string>("");
+  const [complaint, setComplaint] = useState("");
+  const [visitType, setVisitType] = useState("walk_in");
+
+  const load = useCallback(async () => {
+    if (!hospitalId) return;
+    const [p, e, i] = await Promise.all([
+      supabase.from("hospital_patients").select("id, mrn, full_name, phone, gender, date_of_birth").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200),
+      supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, visit_type, created_at").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false }),
+      supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
+    ]);
+    setPatients((p.data ?? []) as Patient[]);
+    setEncounters((e.data ?? []) as Encounter[]);
+    setInvoices((i.data ?? []) as Invoice[]);
+  }, [hospitalId]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const patientOf = (id: string) => patients.find((p) => p.id === id);
+
+  async function registerPatient(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (!hospitalId) return;
+    setBusy(true);
+    const { error } = await supabase.from("hospital_patients").insert({
+      hospital_id: hospitalId,
+      mrn: "",
+      full_name: form.full_name.trim(),
+      phone: form.phone.trim() || null,
+      email: form.email.trim() || null,
+      gender: form.gender || null,
+      date_of_birth: form.dob || null,
+      address: form.address.trim() || null,
+      next_of_kin_name: form.nok.trim() || null,
+      next_of_kin_phone: form.nokPhone.trim() || null,
+      created_by: user?.id ?? null,
+    });
+    setBusy(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Patient registered with a new medical record number");
+    setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "" });
+    await load();
+  }
+
+  async function openVisit(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (!hospitalId || !visitPatient) return;
+    setBusy(true);
+    const { error } = await supabase.from("hospital_encounters").insert({
+      hospital_id: hospitalId,
+      hospital_patient_id: visitPatient,
+      chief_complaint: complaint.trim() || null,
+      visit_type: visitType,
+      opened_by: user?.id ?? null,
+    });
+    setBusy(false);
+    if (error) { toast.error(error.message); return; }
+    setComplaint("");
+    toast.success("Visit opened at reception");
+    await load();
+  }
+
+  async function sendToTriage(id: string) {
+    const { error } = await supabase.from("hospital_encounters").update({ stage: "triage" }).eq("id", id);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Patient sent to triage");
+    await load();
+  }
+
+  async function createInvoice(encounterId: string) {
+    if (!hospitalId) return;
+    const { error } = await supabase.from("hospital_invoices").insert({
+      hospital_id: hospitalId,
+      encounter_id: encounterId,
+      issued_by: user?.id ?? null,
+    });
+    if (error) { toast.error(error.message); return; }
+    toast.success("Invoice opened");
+    await load();
+  }
+
+  async function addItem(invoiceId: string, description: string, amountNaira: string, quantity: string) {
+    if (!hospitalId) return;
+    const unit = Math.round(Number(amountNaira) * 100);
+    const qty = Math.max(1, Number(quantity) || 1);
+    if (!description.trim() || !Number.isFinite(unit) || unit <= 0) { toast.error("Enter a description and amount"); return; }
+    const { error } = await supabase.from("hospital_invoice_items").insert({
+      hospital_id: hospitalId, invoice_id: invoiceId, description: description.trim(), quantity: qty, unit_price_kobo: unit,
+    });
+    if (error) { toast.error(error.message); return; }
+    const inv = invoices.find((i) => i.id === invoiceId);
+    const { error: upErr } = await supabase.from("hospital_invoices")
+      .update({ total_kobo: (inv?.total_kobo ?? 0) + unit * qty })
+      .eq("id", invoiceId);
+    if (upErr) { toast.error(upErr.message); return; }
+    toast.success("Charge added");
+    await load();
+  }
+
+  async function markPaid(invoice: Invoice, method: string) {
+    const { error } = await supabase.from("hospital_invoices").update({
+      status: "paid", amount_paid_kobo: invoice.total_kobo, payment_method: method, paid_at: new Date().toISOString(),
+    }).eq("id", invoice.id);
+    if (error) { toast.error(error.message); return; }
+    await supabase.from("hospital_encounters").update({ stage: "completed", status: "closed", closed_at: new Date().toISOString() }).eq("id", invoice.encounter_id);
+    toast.success("Payment recorded and visit closed");
+    await load();
+  }
+
+  const filtered = patients.filter((p) =>
+    !query.trim() || `${p.full_name} ${p.mrn} ${p.phone ?? ""}`.toLowerCase().includes(query.toLowerCase()),
+  );
+  const billing = encounters.filter((e) => e.stage === "billing");
+  const atReception = encounters.filter((e) => e.stage === "reception");
+
+  return (
+    <HospitalPortalShell
+      ctx={ctx}
+      title="Reception & billing"
+      description="Register patients, open visits and settle bills before the patient leaves."
+      allowed={["receptionist", "records_officer", "cashier"]}
+    >
+      <Tabs defaultValue="register">
+        <TabsList>
+          <TabsTrigger value="register">Register</TabsTrigger>
+          <TabsTrigger value="visits">Open visit ({atReception.length})</TabsTrigger>
+          <TabsTrigger value="billing">Billing ({billing.length})</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="register" className="mt-6 grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader><CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" /> New patient</CardTitle></CardHeader>
+            <CardContent>
+              <form className="space-y-3" onSubmit={registerPatient}>
+                <div className="space-y-2">
+                  <Label htmlFor="p-name">Full name</Label>
+                  <Input id="p-name" required value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="p-phone">Phone</Label>
+                    <Input id="p-phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="p-email">Email</Label>
+                    <Input id="p-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                  </div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label>Gender</Label>
+                    <Select value={form.gender} onValueChange={(v) => setForm({ ...form, gender: v })}>
+                      <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="female">Female</SelectItem>
+                        <SelectItem value="male">Male</SelectItem>
+                        <SelectItem value="other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="p-dob">Date of birth</Label>
+                    <Input id="p-dob" type="date" value={form.dob} onChange={(e) => setForm({ ...form, dob: e.target.value })} />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="p-addr">Address</Label>
+                  <Input id="p-addr" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="p-nok">Next of kin</Label>
+                    <Input id="p-nok" value={form.nok} onChange={(e) => setForm({ ...form, nok: e.target.value })} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="p-nokp">Next of kin phone</Label>
+                    <Input id="p-nokp" value={form.nokPhone} onChange={(e) => setForm({ ...form, nokPhone: e.target.value })} />
+                  </div>
+                </div>
+                <Button type="submit" disabled={busy || !form.full_name.trim()}>
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register patient
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>Patient register</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <Input placeholder="Search by name, record number or phone" value={query} onChange={(e) => setQuery(e.target.value)} />
+              <ul className="max-h-[26rem] divide-y overflow-y-auto rounded-lg border">
+                {filtered.length === 0 ? <li className="p-4 text-sm text-muted-foreground">No patients found.</li> : null}
+                {filtered.map((p) => (
+                  <li key={p.id} className="flex items-center justify-between gap-2 p-3 text-sm">
+                    <div>
+                      <p className="font-medium">{p.full_name}</p>
+                      <p className="text-xs text-muted-foreground">{p.mrn}{p.phone ? ` · ${p.phone}` : ""}</p>
+                    </div>
+                    <Button size="sm" variant="outline" onClick={() => setVisitPatient(p.id)}>Select</Button>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="visits" className="mt-6 grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader><CardTitle>Open a visit</CardTitle></CardHeader>
+            <CardContent>
+              <form className="space-y-3" onSubmit={openVisit}>
+                <div className="space-y-2">
+                  <Label>Patient</Label>
+                  <Select value={visitPatient} onValueChange={setVisitPatient}>
+                    <SelectTrigger><SelectValue placeholder="Choose a registered patient" /></SelectTrigger>
+                    <SelectContent>
+                      {patients.map((p) => <SelectItem key={p.id} value={p.id}>{p.mrn} — {p.full_name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Visit type</Label>
+                  <Select value={visitType} onValueChange={setVisitType}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="walk_in">Walk-in</SelectItem>
+                      <SelectItem value="appointment">Appointment</SelectItem>
+                      <SelectItem value="emergency">Emergency</SelectItem>
+                      <SelectItem value="follow_up">Follow-up</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="v-complaint">Chief complaint</Label>
+                  <Textarea id="v-complaint" value={complaint} onChange={(e) => setComplaint(e.target.value)} rows={3} />
+                </div>
+                <Button type="submit" disabled={busy || !visitPatient}>Open visit</Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>Waiting at reception</CardTitle></CardHeader>
+            <CardContent>
+              <ul className="divide-y rounded-lg border">
+                {atReception.length === 0 ? <li className="p-4 text-sm text-muted-foreground">Nobody waiting.</li> : null}
+                {atReception.map((e) => (
+                  <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+                    <div>
+                      <p className="font-medium">{patientOf(e.hospital_patient_id)?.full_name ?? "Patient"}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {patientOf(e.hospital_patient_id)?.mrn} · {e.chief_complaint ?? "No complaint noted"}
+                      </p>
+                    </div>
+                    <Button size="sm" onClick={() => sendToTriage(e.id)}>Send to triage</Button>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="billing" className="mt-6 space-y-4">
+          {billing.length === 0 ? (
+            <Card><CardContent className="p-6 text-sm text-muted-foreground">No visits waiting for billing.</CardContent></Card>
+          ) : null}
+          {billing.map((e) => {
+            const invoice = invoices.find((i) => i.encounter_id === e.id);
+            return (
+              <BillingCard
+                key={e.id}
+                title={`${patientOf(e.hospital_patient_id)?.full_name ?? "Patient"} · ${patientOf(e.hospital_patient_id)?.mrn ?? ""}`}
+                invoice={invoice}
+                onCreate={() => createInvoice(e.id)}
+                onAddItem={addItem}
+                onPay={markPaid}
+              />
+            );
+          })}
+        </TabsContent>
+      </Tabs>
+    </HospitalPortalShell>
+  );
+}
+
+function BillingCard({
+  title, invoice, onCreate, onAddItem, onPay,
+}: {
+  title: string;
+  invoice: Invoice | undefined;
+  onCreate: () => void;
+  onAddItem: (invoiceId: string, description: string, amount: string, qty: string) => void;
+  onPay: (invoice: Invoice, method: string) => void;
+}) {
+  const [desc, setDesc] = useState("");
+  const [amount, setAmount] = useState("");
+  const [qty, setQty] = useState("1");
+  const [method, setMethod] = useState("cash");
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+          <Receipt className="h-4 w-4" /> {title}
+          {invoice ? <Badge variant={invoice.status === "paid" ? "secondary" : "outline"}>{invoice.status}</Badge> : null}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {!invoice ? (
+          <Button size="sm" onClick={onCreate}>Open invoice</Button>
+        ) : (
+          <>
+            <p className="text-sm">Total due: <span className="font-semibold">{naira(invoice.total_kobo)}</span></p>
+            {invoice.status !== "paid" ? (
+              <>
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="min-w-[10rem] flex-1 space-y-1">
+                    <Label className="text-xs">Charge description</Label>
+                    <Input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Consultation fee" />
+                  </div>
+                  <div className="w-24 space-y-1">
+                    <Label className="text-xs">Amount ₦</Label>
+                    <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
+                  </div>
+                  <div className="w-16 space-y-1">
+                    <Label className="text-xs">Qty</Label>
+                    <Input value={qty} onChange={(e) => setQty(e.target.value)} inputMode="numeric" />
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => { onAddItem(invoice.id, desc, amount, qty); setDesc(""); setAmount(""); setQty("1"); }}>
+                    Add charge
+                  </Button>
+                </div>
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="w-40 space-y-1">
+                    <Label className="text-xs">Payment method</Label>
+                    <Select value={method} onValueChange={setMethod}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="cash">Cash</SelectItem>
+                        <SelectItem value="pos">POS / card</SelectItem>
+                        <SelectItem value="transfer">Bank transfer</SelectItem>
+                        <SelectItem value="hmo">HMO cover</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button size="sm" disabled={invoice.total_kobo <= 0} onClick={() => onPay(invoice, method)}>
+                    Mark paid &amp; close visit
+                  </Button>
+                </div>
+              </>
+            ) : null}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
