@@ -76,6 +76,7 @@ export async function dispatchBookingEmails(bookingId: string): Promise<{ patien
   // NDPA-safe SMS companions: time and provider name only.
   try {
     const { sendSms, phoneForUser } = await import('@/lib/sms.server')
+    const { SMS_SIGNOFF } = await import('@/lib/clinic-contact')
     const whenText = when ?? 'your scheduled time'
     const [patientPhone, providerPhone] = await Promise.all([
       phoneForUser(patient?.user_id),
@@ -86,14 +87,14 @@ export async function dispatchBookingEmails(bookingId: string): Promise<{ patien
       recipientUserId: patient?.user_id ?? null,
       bookingId: booking.id,
       template: 'booking_confirmation_sms',
-      body: `D-Coramed: your consultation with ${provider?.full_name ?? 'your provider'} is booked for ${whenText}. Manage it at https://dcoramed.com/appointments`,
+      body: `D-Coramed: your consultation with ${provider?.full_name ?? 'your provider'} is booked for ${whenText}. Manage it at https://dcoramed.com/appointments. ${SMS_SIGNOFF}`,
     })
     await sendSms({
       to: providerPhone,
       recipientUserId: provider?.user_id ?? null,
       bookingId: booking.id,
       template: 'provider_booking_alert_sms',
-      body: `D-Coramed: a new consultation has been booked for ${whenText}. Open your booking inbox: https://dcoramed.com/booking-inbox`,
+      body: `D-Coramed: a new consultation has been booked for ${whenText}. Open your booking inbox: https://dcoramed.com/booking-inbox. ${SMS_SIGNOFF}`,
     })
   } catch {
     // SMS is a best-effort companion to email; never fail the booking on it.

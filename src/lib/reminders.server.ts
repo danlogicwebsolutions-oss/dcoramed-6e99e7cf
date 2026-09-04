@@ -64,13 +64,14 @@ export async function runBookingReminders() {
 
         try {
           const { sendSms, phoneForUser } = await import("@/lib/sms.server");
+          const { SMS_SIGNOFF } = await import("@/lib/clinic-contact");
           const patientPhone = await phoneForUser(parties.patientUserId);
           await sendSms({
             to: patientPhone,
             recipientUserId: parties.patientUserId,
             bookingId: b.id,
             template: `reminder_${w.key}_sms`,
-            body: `D-Coramed: your consultation with ${parties.providerName} is ${lead} (${when} WAT). Join: ${joinUrl}`,
+            body: `D-Coramed: your consultation with ${parties.providerName} is ${lead} (${when} WAT). Join: ${joinUrl}. ${SMS_SIGNOFF}`,
           });
           const providerPhone = await phoneForUser(parties.providerUserId);
           await sendSms({
@@ -78,7 +79,7 @@ export async function runBookingReminders() {
             recipientUserId: parties.providerUserId,
             bookingId: b.id,
             template: `reminder_${w.key}_provider_sms`,
-            body: `D-Coramed: you have a consultation ${lead} (${when} WAT). Join: ${joinUrl}`,
+            body: `D-Coramed: you have a consultation ${lead} (${when} WAT). Join: ${joinUrl}. ${SMS_SIGNOFF}`,
           });
         } catch {
           // SMS never blocks the reminder sweep.
