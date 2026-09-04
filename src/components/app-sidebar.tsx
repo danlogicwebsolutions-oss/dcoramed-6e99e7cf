@@ -58,6 +58,28 @@ const MENUS: Record<string, Group[]> = {
       { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
     ]},
   ],
+  hospital: [
+    { label: "Hospital", items: [
+      { title: "Workflow Hub", to: "/hospital", icon: Building2 },
+      { title: "Administration", to: "/hospital-admin", icon: ShieldCheck },
+      { title: "Reception & Billing", to: "/hospital-reception", icon: ClipboardList },
+      { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
+      { title: "Doctor Workstation", to: "/hospital-doctor", icon: Stethoscope },
+      { title: "Lab & Radiology", to: "/hospital-diagnostics", icon: FlaskConical },
+      { title: "Pharmacy", to: "/hospital-pharmacy", icon: Pill },
+    ]},
+    { label: "Hospital settings", items: [
+      { title: "Portal Branding", to: "/hospital-branding", icon: Building2 },
+      { title: "Messages", to: "/messages", icon: MessageSquare },
+      { title: "Audit Trail", to: "/audit-logs", icon: ScrollText },
+    ]},
+  ],
+  hospital_desk: [
+    { label: "Front desk", items: [
+      { title: "Reception & Billing", to: "/hospital-reception", icon: ClipboardList },
+      { title: "Messages", to: "/messages", icon: MessageSquare },
+    ]},
+  ],
   facility: [
     { label: "Fulfilment", items: [
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
@@ -110,12 +132,15 @@ function menuKeyFor(role: AppRole | null): keyof typeof MENUS {
   if (role === "platform_admin") return "admin";
   if (role === "doctor" || role === "nurse") return "doctor";
   if (role === "lab_admin") return "lab";
-  if (role === "pharmacy_admin" || role === "hospital_admin" || role === "hmo_admin") return "facility";
+  if (role === "hospital_admin") return "hospital";
+  if (role === "hospital_staff") return "hospital_desk";
+  if (role === "pharmacy_admin" || role === "hmo_admin") return "facility";
   return "patient";
 }
 
 const ROLE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   patient: HeartPulse, doctor: Stethoscope, facility: Building2, lab: FlaskConical, admin: ShieldCheck,
+  hospital: Building2, hospital_desk: ClipboardList,
 };
 
 export function AppSidebar() {
