@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_authenticated/hospital-admin")({
 
 type Dept = { id: string; name: string; code: string | null; is_active: boolean };
 type Staff = { id: string; full_name: string; email: string; job_role: JobRole; is_active: boolean; department_id: string | null };
-type Invite = { id: string; email: string; job_role: JobRole; status: string; token: string; expires_at: string };
+type Invite = { id: string; email: string; job_role: JobRole; status: string; token: string; expires_at: string; last_sent_at: string | null; send_count: number | null };
 type QueueRow = { id: string; stage: Stage; created_at: string; chief_complaint: string | null; patient: string; mrn: string };
 type Wallet = { bankName: string | null; accountNumber: string | null; accountName: string | null; ready: boolean };
 
@@ -82,7 +82,7 @@ function HospitalAdmin() {
     const [d, s, i] = await Promise.all([
       supabase.from("hospital_departments").select("id, name, code, is_active").eq("hospital_id", hospitalId).order("name"),
       supabase.from("hospital_staff").select("id, full_name, email, job_role, is_active, department_id").eq("hospital_id", hospitalId).order("created_at"),
-      supabase.from("hospital_staff_invites").select("id, email, job_role, status, token, expires_at").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
+      supabase.from("hospital_staff_invites").select("id, email, job_role, status, token, expires_at, last_sent_at, send_count").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
     ]);
     setDepts((d.data ?? []) as Dept[]);
     setStaff((s.data ?? []) as Staff[]);
@@ -208,13 +208,23 @@ function HospitalAdmin() {
   }
 
   async function resend(id: string) {
+    setResending(id);
     try {
-      await resendInvite({ data: { inviteId: id } });
-      toast.success("Invitation email re-sent.");
+      const res = await resendInvite({ data: { inviteId: id } });
+      setCooldown((c) => ({ ...c, [id]: Date.now() + 120_000 }));
+      toast.success(
+        res.remaining > 0
+          ? `Invitation email sent again. ${res.remaining} re-send${res.remaining === 1 ? "" : "s"} left for this invitation.`
+          : "Invitation email sent again. This was the last re-send — share the join link if it is still missed.",
+      );
+      await load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not re-send the invitation");
+    } finally {
+      setResending(null);
     }
   }
+
 
   async function toggleStaff(row: Staff) {
     const { error } = await supabase.from("hospital_staff").update({ is_active: !row.is_active }).eq("id", row.id);
