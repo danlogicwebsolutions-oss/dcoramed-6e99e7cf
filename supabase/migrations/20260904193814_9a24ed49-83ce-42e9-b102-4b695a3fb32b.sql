@@ -1,0 +1,3 @@
+ALTER TABLE public.hospital_staff_invites
+  ADD COLUMN IF NOT EXISTS last_sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS send_count INTEGER NOT NULL DEFAULT 1;

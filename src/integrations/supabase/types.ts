@@ -1675,6 +1675,8 @@ export type Database = {
           id: string
           invited_by: string | null
           job_role: Database["public"]["Enums"]["hospital_job_role"]
+          last_sent_at: string
+          send_count: number
           status: string
           token: string
           updated_at: string
@@ -1691,6 +1693,8 @@ export type Database = {
           id?: string
           invited_by?: string | null
           job_role: Database["public"]["Enums"]["hospital_job_role"]
+          last_sent_at?: string
+          send_count?: number
           status?: string
           token?: string
           updated_at?: string
@@ -1707,6 +1711,8 @@ export type Database = {
           id?: string
           invited_by?: string | null
           job_role?: Database["public"]["Enums"]["hospital_job_role"]
+          last_sent_at?: string
+          send_count?: number
           status?: string
           token?: string
           updated_at?: string
