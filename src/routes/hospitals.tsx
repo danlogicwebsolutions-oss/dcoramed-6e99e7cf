@@ -15,11 +15,13 @@ const CLINIC = {
   area: "Kabayi, Mararaba",
   region: "Nasarawa",
   country: "NG",
+  phone: "+2349131308414",
+  phoneDisplay: "0913 130 8414",
 };
 
 const TITLE = "Vicar Hospital, Mararaba — Consultations, Lab, Pharmacy | D-Coramed";
 const DESC =
-  "Vicar Hospital, No 12 Vicare Street beside Deeper Life Bible Church, Kabayi Mararaba. Book a doctor online for consultation, nursing, laboratory, radiology, pharmacy and billing on D-Coramed.";
+  "Vicar Hospital, No 12 Vicare Street, Kabayi Mararaba. Consultation, nursing, lab, pharmacy and billing. Book online or call 0913 130 8414.";
 
 
 export const Route = createFileRoute("/hospitals")({
@@ -76,6 +78,14 @@ export const Route = createFileRoute("/hospitals")({
               addressLocality: CLINIC.area,
               addressRegion: CLINIC.region,
               addressCountry: CLINIC.country,
+            },
+            telephone: CLINIC.phone,
+            contactPoint: {
+              "@type": "ContactPoint",
+              telephone: CLINIC.phone,
+              contactType: "reservations",
+              areaServed: "NG",
+              availableLanguage: ["en"],
             },
             medicalSpecialty: ["PrimaryCare", "Pathology", "Radiography", "Pharmacy"],
             areaServed: [
@@ -244,6 +254,10 @@ function Hospitals() {
               {CLINIC.street}
               <br />
               {CLINIC.area}, {CLINIC.region} State, Nigeria
+              <br />
+              <a href={`tel:${CLINIC.phone}`} className="font-semibold text-primary hover:underline">
+                {CLINIC.phoneDisplay}
+              </a>
             </address>
             <p className="mt-3 text-sm text-muted-foreground">
               Consultations, nursing and triage, laboratory and radiology, pharmacy and billing —
