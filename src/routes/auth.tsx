@@ -36,13 +36,15 @@ export const Route = createFileRoute("/auth")({
 // Roles are now scoped per portal (see SignUpForm).
 
 type Portal = {
-  key: "patient" | "provider" | "hmo" | "pharmacy" | "lab" | "admin";
+  key: "patient" | "doctor" | "nurse" | "hospital" | "hmo" | "pharmacy" | "lab" | "admin";
   title: string; blurb: string; icon: any; tone: string; defaultRole: AppRole;
 };
 
 const PORTALS: Portal[] = [
   { key: "patient",  title: "Patient / Enrollee Login", blurb: "View your health benefits, book verified doctors and access your encrypted consulting room.", icon: HeartPulse,  tone: "from-emerald-500 to-emerald-700", defaultRole: "patient" },
-  { key: "provider", title: "Provider Login",           blurb: "Doctors, nurses and hospital staff — access medical records, submit claims and manage patient care.", icon: Stethoscope, tone: "from-sky-500 to-sky-700",      defaultRole: "doctor" },
+  { key: "doctor",   title: "Doctor Login",             blurb: "Run consultations, access patient medical records, write e-prescriptions and order tests.", icon: Stethoscope, tone: "from-sky-500 to-sky-700",      defaultRole: "doctor" },
+  { key: "nurse",    title: "Nurse Login",              blurb: "Take patient vitals, manage triage and support ward and consultation care.", icon: Users,       tone: "from-rose-500 to-rose-700",    defaultRole: "nurse" },
+  { key: "hospital", title: "Hospital Staff Login",     blurb: "Reception, records, billing and hospital administration — manage patient flow and submit claims.", icon: Building2,   tone: "from-blue-500 to-blue-800",    defaultRole: "hospital_admin" },
   { key: "hmo",      title: "HMO Login",                 blurb: "Adjudicate claims, manage pre-authorisations and oversee partner hospital activity for your HMO.", icon: Building2,   tone: "from-teal-500 to-teal-700",    defaultRole: "hmo_admin" },
   { key: "pharmacy", title: "Pharmacy Login",            blurb: "Fulfil e-prescriptions and manage your pharmacy order queue.", icon: Pill,        tone: "from-amber-500 to-amber-700",  defaultRole: "pharmacy_admin" },
   { key: "lab",      title: "Laboratory Login",          blurb: "Receive lab orders, post results and track patient testing pipelines.", icon: FlaskConical,tone: "from-indigo-500 to-indigo-700",defaultRole: "lab_admin" },
@@ -299,8 +301,12 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<AppRole>(defaultRole);
   const [busy, setBusy] = useState(false);
-  const availableRoles = portal === "provider"
-    ? (["doctor", "nurse", "hospital_admin"] as AppRole[])
+  const availableRoles = portal === "doctor"
+    ? (["doctor"] as AppRole[])
+    : portal === "nurse"
+    ? (["nurse"] as AppRole[])
+    : portal === "hospital"
+    ? (["hospital_admin"] as AppRole[])
     : portal === "patient"
     ? (["patient"] as AppRole[])
     : portal === "hmo"

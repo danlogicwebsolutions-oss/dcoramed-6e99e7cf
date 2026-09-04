@@ -12,6 +12,9 @@ import team from "@/assets/public-team.jpg";
 const BY_PORTAL: Record<string, string> = {
   patient: hero1,
   provider: portrait,
+  doctor: portrait,
+  nurse: hero4,
+  hospital: team,
   hmo: team,
   pharmacy: pharmacy,
   lab: hero3,
