@@ -168,6 +168,14 @@ function HospitalAdmin() {
 
   useEffect(() => { void load(); }, [load]);
 
+  // Keeps the "wait Ns" label on the resend buttons counting down.
+  useEffect(() => {
+    if (!Object.keys(cooldown).length) return;
+    const t = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [cooldown]);
+
+
   async function addDepartment(e: React.FormEvent) {
     e.preventDefault();
     if (!hospitalId) return;
