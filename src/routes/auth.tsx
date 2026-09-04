@@ -191,6 +191,7 @@ function AuthPage() {
               <p className="text-[11px] text-slate-500 text-center mt-5">
                 Provider & institutional accounts must be verified by a D-Coramed super admin before elevated access.
               </p>
+              </div>
             </div>
             <p className="text-center text-[11px] text-slate-500 mt-6">
               By continuing you agree to our{" "}
