@@ -12,8 +12,10 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useServerFn } from "@tanstack/react-start";
+import { startHospitalInvoicePayment, confirmHospitalInvoicePayment } from "@/lib/hospital-wallet.functions";
 import { toast } from "sonner";
-import { Loader2, UserPlus, Receipt } from "lucide-react";
+import { Loader2, UserPlus, Receipt, CreditCard } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/hospital-reception")({
   head: () => ({
@@ -34,7 +36,10 @@ type Encounter = {
   id: string; hospital_patient_id: string; stage: Stage; status: string;
   chief_complaint: string | null; visit_type: string; created_at: string;
 };
-type Invoice = { id: string; encounter_id: string; status: string; total_kobo: number; amount_paid_kobo: number };
+type Invoice = {
+  id: string; encounter_id: string; status: string; total_kobo: number; amount_paid_kobo: number;
+  paystack_reference?: string | null;
+};
 
 const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`;
 
@@ -59,7 +64,7 @@ function Reception() {
     const [p, e, i] = await Promise.all([
       supabase.from("hospital_patients").select("id, mrn, full_name, phone, gender, date_of_birth").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200),
       supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, visit_type, created_at").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false }),
-      supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
+      supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo, paystack_reference").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
     ]);
     setPatients((p.data ?? []) as Patient[]);
     setEncounters((e.data ?? []) as Encounter[]);
@@ -157,6 +162,36 @@ function Reception() {
     await supabase.from("hospital_encounters").update({ stage: "completed", status: "closed", closed_at: new Date().toISOString() }).eq("id", invoice.encounter_id);
     toast.success("Payment recorded and visit closed");
     await load();
+  }
+
+  const startOnlinePayment = useServerFn(startHospitalInvoicePayment);
+  const confirmOnlinePayment = useServerFn(confirmHospitalInvoicePayment);
+
+  /** Opens a Paystack checkout that settles straight into the hospital's account. */
+  async function payOnline(invoice: Invoice, email: string) {
+    try {
+      const res = await startOnlinePayment({
+        data: { invoiceId: invoice.id, email, callbackUrl: `${window.location.origin}/hospital-reception` },
+      });
+      window.open(res.authorizationUrl, "_blank", "noopener");
+      toast.success("Payment page opened — confirm once the patient has paid.");
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not start the payment");
+    }
+  }
+
+  async function confirmOnline(invoice: Invoice) {
+    if (!invoice.paystack_reference) return;
+    try {
+      const res = await confirmOnlinePayment({ data: { reference: invoice.paystack_reference } });
+      toast[res.paid ? "success" : "error"](
+        res.paid ? "Payment received — visit closed." : "No payment received for this invoice yet.",
+      );
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not confirm the payment");
+    }
   }
 
   const filtered = patients.filter((p) =>
@@ -326,6 +361,9 @@ function Reception() {
                 onCreate={() => createInvoice(e.id)}
                 onAddItem={addItem}
                 onPay={markPaid}
+                defaultEmail={patientOf(e.hospital_patient_id)?.email ?? ""}
+                onPayOnline={payOnline}
+                onConfirmOnline={confirmOnline}
               />
             );
           })}
@@ -336,18 +374,22 @@ function Reception() {
 }
 
 function BillingCard({
-  title, invoice, onCreate, onAddItem, onPay,
+  title, invoice, onCreate, onAddItem, onPay, defaultEmail, onPayOnline, onConfirmOnline,
 }: {
   title: string;
   invoice: Invoice | undefined;
   onCreate: () => void;
   onAddItem: (invoiceId: string, description: string, amount: string, qty: string) => void;
   onPay: (invoice: Invoice, method: string) => void;
+  defaultEmail: string;
+  onPayOnline: (invoice: Invoice, email: string) => void;
+  onConfirmOnline: (invoice: Invoice) => void;
 }) {
   const [desc, setDesc] = useState("");
   const [amount, setAmount] = useState("");
   const [qty, setQty] = useState("1");
   const [method, setMethod] = useState("cash");
+  const [payerEmail, setPayerEmail] = useState(defaultEmail);
 
   return (
     <Card>
@@ -398,6 +440,23 @@ function BillingCard({
                   <Button size="sm" disabled={invoice.total_kobo <= 0} onClick={() => onPay(invoice, method)}>
                     Mark paid &amp; close visit
                   </Button>
+                </div>
+                <div className="flex flex-wrap items-end gap-2 rounded-lg border border-dashed p-3">
+                  <div className="min-w-[12rem] flex-1 space-y-1">
+                    <Label className="text-xs">Card / transfer — patient email for the receipt</Label>
+                    <Input value={payerEmail} onChange={(e) => setPayerEmail(e.target.value)} type="email" placeholder="patient@email.com" />
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={invoice.total_kobo <= 0 || !payerEmail.trim()}
+                    onClick={() => onPayOnline(invoice, payerEmail.trim())}
+                  >
+                    <CreditCard className="h-3.5 w-3.5" /> Pay into hospital account
+                  </Button>
+                  {invoice.paystack_reference ? (
+                    <Button size="sm" variant="ghost" onClick={() => onConfirmOnline(invoice)}>Confirm payment</Button>
+                  ) : null}
                 </div>
               </>
             ) : null}
