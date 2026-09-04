@@ -15,7 +15,7 @@ import {
 import logo from "@/assets/dcoramed-logo.png";
 import { lovable } from "@/integrations/lovable";
 import { friendlyAuthError } from "@/lib/auth-errors";
-import { PortalBackdrop } from "@/components/portal-backdrop";
+import { PortalBackdrop, portalPhoto } from "@/components/portal-backdrop";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
