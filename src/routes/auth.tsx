@@ -405,7 +405,10 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
     });
     setBusy(false);
     if (error) return toast.error(friendlyAuthError(error.message));
+    setCreatedFor(email.trim());
+    setCooldown(60);
     toast.success(`${ROLE_LABEL[role]} account created — verify your email, then sign in to your portal.`);
+
   }
 
   return (
