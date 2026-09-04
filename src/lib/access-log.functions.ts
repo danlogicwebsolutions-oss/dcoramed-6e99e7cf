@@ -44,7 +44,17 @@ export const logMedicalAccess = createServerFn({ method: "POST" })
         .from("patients").select("user_id").eq("id", patientId).maybeSingle();
       patientUserId = p?.user_id ?? null;
     }
-    if (!patientUserId && !patientId) patientUserId = context.userId;
+    if (data.hospitalPatientId) {
+      const { data: hp } = await supabaseAdmin
+        .from("hospital_patients")
+        .select("user_id, platform_patient_id")
+        .eq("id", data.hospitalPatientId)
+        .maybeSingle();
+      patientUserId = patientUserId ?? hp?.user_id ?? null;
+      patientId = patientId ?? hp?.platform_patient_id ?? null;
+    }
+    if (!patientUserId && !patientId && !data.hospitalPatientId) patientUserId = context.userId;
+
 
     await supabaseAdmin.from("medical_access_logs").insert({
       patient_user_id: patientUserId,
