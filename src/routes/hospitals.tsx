@@ -254,6 +254,10 @@ function Hospitals() {
               {CLINIC.street}
               <br />
               {CLINIC.area}, {CLINIC.region} State, Nigeria
+              <br />
+              <a href={`tel:${CLINIC.phone}`} className="font-semibold text-primary hover:underline">
+                {CLINIC.phoneDisplay}
+              </a>
             </address>
             <p className="mt-3 text-sm text-muted-foreground">
               Consultations, nursing and triage, laboratory and radiology, pharmacy and billing —
