@@ -19,6 +19,12 @@ import serviceLab from "@/assets/service-lab-orders.jpg";
 import servicePay from "@/assets/service-secure-payments.jpg";
 import serviceHmo from "@/assets/service-hmo-claims.jpg";
 import serviceRecords from "@/assets/service-health-records.jpg";
+import portalPatients from "@/assets/portal-card-patients.jpg";
+import portalDoctors from "@/assets/portal-card-doctors.jpg";
+import portalHospitals from "@/assets/portal-card-hospitals.jpg";
+import portalPharmacies from "@/assets/portal-card-pharmacies.jpg";
+import portalLabs from "@/assets/portal-card-labs.jpg";
+import portalAdmins from "@/assets/portal-card-admins.jpg";
 
 import { useEffect, useState } from "react";
 
@@ -271,29 +277,34 @@ function PortalGrid() {
           </p>
         </div>
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-          <PortalCard icon={HeartPulse} title="Patients" desc="Book verified doctors, join encrypted consultations and keep every record in one place." to="/auth" />
-          <PortalCard icon={Stethoscope} title="Doctors & Nurses" desc="Run consultations, issue e-prescriptions, order labs and get paid automatically." to="/auth" />
-          <PortalCard icon={Building2} title="Hospitals & Health Plans" desc="Manage partner facilities, review claims and coordinate enrollee care." to="/auth" />
-          <PortalCard icon={Pill} title="Pharmacies" desc="Receive dispatched prescriptions, fulfil orders and track deliveries." to="/auth" />
-          <PortalCard icon={FlaskConical} title="Laboratories" desc="Accept test orders and publish structured results straight to the patient record." to="/auth" />
-          <PortalCard icon={ShieldCheck} title="Administrators" desc="Verify practitioner credentials, monitor payments and keep the platform trustworthy." to="/auth" />
+          <PortalCard icon={HeartPulse} title="Patients" desc="Book verified doctors, join encrypted consultations and keep every record in one place." to="/auth" img={portalPatients} alt="Nigerian patient consulting a doctor on a laptop from home" />
+          <PortalCard icon={Stethoscope} title="Doctors & Nurses" desc="Run consultations, issue e-prescriptions, order labs and get paid automatically." to="/auth" img={portalDoctors} alt="Nigerian doctor and nurse reviewing a tablet together" />
+          <PortalCard icon={Building2} title="Hospitals & Health Plans" desc="Manage partner facilities, review claims and coordinate enrollee care." to="/auth" img={portalHospitals} alt="Modern Nigerian hospital reception with staff at work" />
+          <PortalCard icon={Pill} title="Pharmacies" desc="Receive dispatched prescriptions, fulfil orders and track deliveries." to="/auth" img={portalPharmacies} alt="Nigerian pharmacist checking medicine shelves" />
+          <PortalCard icon={FlaskConical} title="Laboratories" desc="Accept test orders and publish structured results straight to the patient record." to="/auth" img={portalLabs} alt="Nigerian lab scientist analyzing samples with a microscope" />
+          <PortalCard icon={ShieldCheck} title="Administrators" desc="Verify practitioner credentials, monitor payments and keep the platform trustworthy." to="/auth" img={portalAdmins} alt="Healthcare administrator reviewing dashboards on a computer" />
         </div>
       </div>
     </section>
   );
 }
 
-function PortalCard({ icon: Icon, title, desc, to }: { icon: any; title: string; desc: string; to: string }) {
+function PortalCard({ icon: Icon, title, desc, to, img, alt }: { icon: any; title: string; desc: string; to: string; img: string; alt: string }) {
   return (
     <Link to={to} className="group block">
-      <div className="h-full rounded-3xl bg-card border border-border p-7 shadow-soft hover:shadow-clinical transition-all hover:-translate-y-1">
-        <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl mb-5 bg-brand-navy text-brand-navy-foreground">
-          <Icon className="h-6 w-6" />
+      <div className="h-full rounded-3xl bg-card border border-border shadow-soft hover:shadow-clinical transition-all hover:-translate-y-1 overflow-hidden">
+        <div className="relative aspect-[4/3] overflow-hidden">
+          <img src={img} alt={alt} loading="lazy" width={800} height={600} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300" />
+          <div className="absolute bottom-3 left-3 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy/95 text-brand-navy-foreground shadow-soft">
+            <Icon className="h-5 w-5" />
+          </div>
         </div>
-        <h3 className="text-xl font-bold text-primary">{title}</h3>
-        <p className="text-muted-foreground mt-2.5 text-sm leading-relaxed">{desc}</p>
-        <div className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-accent group-hover:gap-3 transition-all">
-          Continue <ArrowRight className="h-4 w-4" />
+        <div className="p-6">
+          <h3 className="text-xl font-bold text-primary">{title}</h3>
+          <p className="text-muted-foreground mt-2 text-sm leading-relaxed">{desc}</p>
+          <div className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-accent group-hover:gap-3 transition-all">
+            Continue <ArrowRight className="h-4 w-4" />
+          </div>
         </div>
       </div>
     </Link>
