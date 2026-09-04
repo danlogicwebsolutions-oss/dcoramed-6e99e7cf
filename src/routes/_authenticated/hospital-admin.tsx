@@ -15,7 +15,7 @@ import { sendHospitalInvite, resendHospitalInvite } from "@/lib/hospital-invite.
 import { getHospitalWallet, saveHospitalBankAccount } from "@/lib/hospital-wallet.functions";
 import { listNigerianBanks } from "@/lib/bank.functions";
 import { toast } from "sonner";
-import { Loader2, Copy, Mail, Wallet, Users, Clock, MailQuestion } from "lucide-react";
+import { Loader2, Copy, Mail, Wallet, Users, Clock, MailQuestion, ReceiptText, Banknote } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/hospital-admin")({
   head: () => ({
@@ -36,6 +36,8 @@ type Staff = { id: string; full_name: string; email: string; job_role: JobRole; 
 type Invite = { id: string; email: string; job_role: JobRole; status: string; token: string; expires_at: string };
 type QueueRow = { id: string; stage: Stage; created_at: string; chief_complaint: string | null; patient: string; mrn: string };
 type Wallet = { bankName: string | null; accountNumber: string | null; accountName: string | null; ready: boolean };
+
+const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG", { maximumFractionDigits: 0 })}`;
 
 const STAGE_MINUTES: Record<string, number> = {
   reception: 10, triage: 15, doctor: 25, diagnostics: 45, review: 15, pharmacy: 15, billing: 10, completed: 0,
