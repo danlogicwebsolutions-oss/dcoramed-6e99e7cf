@@ -136,6 +136,22 @@ export function PatientChart({ patient, onClose }: { patient: ChartPatient; onCl
   const [detail, setDetail] = useState<Record<string, { notes: any[]; orders: any[]; meds: any[]; vitals: any[] }>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const logAccess = useServerFn(logMedicalAccess);
+
+  // NDPA accountability: every chart opened by a clinician or hospital staff
+  // member is stamped with who looked, at what and when.
+  useEffect(() => {
+    void logAccess({
+      data: {
+        resource: "hospital_chart",
+        resourceId: patient.id,
+        hospitalPatientId: patient.id,
+        purpose: "hospital_chart_view",
+      },
+    }).catch(() => undefined);
+  }, [patient.id, logAccess]);
+
+
 
   useEffect(() => {
     (async () => {
