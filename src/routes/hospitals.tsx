@@ -109,6 +109,25 @@ const BENEFITS = [
   "Works on the phones and tablets your staff already carry",
 ];
 
+const FAQS = [
+  {
+    q: "How do patients book an appointment with the hospital?",
+    a: "Patients tap the booking button on this page, choose a doctor and a time, pay online, and the visit appears on the hospital reception desk immediately.",
+  },
+  {
+    q: "Can our existing hospital staff use it without training?",
+    a: "Each staff member only sees the screen for their job — reception, nursing, doctor, laboratory, radiology, pharmacy or billing — so most teams are working the same day.",
+  },
+  {
+    q: "How do hospital payments reach our bank account?",
+    a: "A hospital administrator links the hospital's Nigerian bank account once in the wallet. Every invoice paid by card or transfer settles straight into that account.",
+  },
+  {
+    q: "Is patient data safe and legal in Nigeria?",
+    a: "Records are encrypted in transit and at rest, every action is tied to the staff member who performed it, and storage follows the Nigeria Data Protection Act.",
+  },
+];
+
 function Hospitals() {
   return (
     <div className="min-h-screen bg-brand-cream text-brand-cream-foreground">
