@@ -1,9 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useHospital, STAGE_LABEL, type Stage } from "@/hooks/use-hospital";
+import { useClinicianIdentity } from "@/hooks/use-clinician-identity";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
+import { AllergyBanner, PatientChartLookup, ageSex, type ChartPatient } from "@/components/hospital/patient-chart";
+import { downloadHospitalConsultPdf, downloadMedicalCertificatePdf, type PrescriberIdentity } from "@/lib/pdf";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +15,8 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Stethoscope } from "lucide-react";
+import { Stethoscope, Printer, FileText, Users, FlaskConical, Pill, CheckCircle2 } from "lucide-react";
+
 
 export const Route = createFileRoute("/_authenticated/hospital-doctor")({
   head: () => ({
