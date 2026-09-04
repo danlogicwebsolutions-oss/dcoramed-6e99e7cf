@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useHospital } from "@/hooks/use-hospital";
@@ -8,15 +8,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { FlaskConical } from "lucide-react";
+import { FlaskConical, ScanLine, CheckCircle2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/hospital-diagnostics")({
   head: () => ({
     meta: [
-      { title: "Hospital Lab & Radiology — D-Coramed" },
-      { name: "description", content: "Laboratory and radiology station: accept test requests, record sample collection and publish results back to the treating doctor." },
-      { property: "og:title", content: "Hospital Lab & Radiology — D-Coramed" },
+      { title: "Hospital Lab & Radiology Worklist — D-Coramed" },
+      { name: "description", content: "Laboratory and radiology worklist: accept test requests, record sample collection and publish results back to the treating doctor for review." },
+      { property: "og:title", content: "Hospital Lab & Radiology Worklist — D-Coramed" },
       { property: "og:description", content: "Accept requests, collect samples and publish results to the doctor." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -27,7 +28,17 @@ export const Route = createFileRoute("/_authenticated/hospital-diagnostics")({
 
 type Order = {
   id: string; encounter_id: string; order_kind: string; tests: string[]; status: string;
-  clinical_notes: string | null; result_notes: string | null; created_at: string;
+  clinical_notes: string | null; result_notes: string | null; doctor_review_note: string | null;
+  created_at: string;
+};
+
+type PatientInfo = { name: string; mrn: string };
+
+const STATUS_LABEL: Record<string, string> = {
+  ordered: "New request",
+  accepted: "Accepted",
+  sample_collected: "Sample collected",
+  completed: "Result published",
 };
 
 function Diagnostics() {
@@ -35,6 +46,7 @@ function Diagnostics() {
   const { user } = useAuth();
   const hospitalId = ctx.hospital?.id ?? null;
   const [orders, setOrders] = useState<Order[]>([]);
+  const [patients, setPatients] = useState<Record<string, PatientInfo>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
 
@@ -42,11 +54,31 @@ function Diagnostics() {
     if (!hospitalId) return;
     const { data } = await supabase
       .from("hospital_diagnostic_orders")
-      .select("id, encounter_id, order_kind, tests, status, clinical_notes, result_notes, created_at")
+      .select("id, encounter_id, order_kind, tests, status, clinical_notes, result_notes, doctor_review_note, created_at")
       .eq("hospital_id", hospitalId)
-      .neq("status", "completed")
-      .order("created_at");
-    setOrders((data ?? []) as Order[]);
+      .order("created_at", { ascending: false })
+      .limit(200);
+    const rows = (data ?? []) as Order[];
+    setOrders(rows);
+
+    const encounterIds = Array.from(new Set(rows.map((r) => r.encounter_id)));
+    if (encounterIds.length === 0) { setPatients({}); return; }
+    const { data: encs } = await supabase
+      .from("hospital_encounters")
+      .select("id, hospital_patient_id")
+      .in("id", encounterIds);
+    const patientIds = Array.from(new Set((encs ?? []).map((e) => e.hospital_patient_id)));
+    const { data: pats } = await supabase
+      .from("hospital_patients")
+      .select("id, full_name, mrn")
+      .in("id", patientIds.length ? patientIds : ["00000000-0000-0000-0000-000000000000"]);
+    const byPatient = new Map((pats ?? []).map((p) => [p.id, { name: p.full_name, mrn: p.mrn }]));
+    const map: Record<string, PatientInfo> = {};
+    for (const e of encs ?? []) {
+      const info = byPatient.get(e.hospital_patient_id);
+      if (info) map[e.id] = info;
+    }
+    setPatients(map);
   }, [hospitalId]);
 
   useEffect(() => { void load(); }, [load]);
@@ -71,28 +103,42 @@ function Diagnostics() {
     await load();
   }
 
-  return (
-    <HospitalPortalShell
-      ctx={ctx}
-      title="Laboratory & radiology"
-      description="Work through requested investigations and publish results straight back to the doctor for review."
-      allowed={["lab_scientist", "radiographer", "nurse"]}
-    >
-      {orders.length === 0 ? (
-        <Card><CardContent className="p-6 text-sm text-muted-foreground">No outstanding investigations.</CardContent></Card>
-      ) : null}
-      <div className="space-y-4">
-        {orders.map((o) => (
-          <Card key={o.id}>
-            <CardHeader>
-              <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-                <FlaskConical className="h-4 w-4 text-primary" />
-                {o.order_kind === "lab" ? "Laboratory" : "Radiology"}: {o.tests.join(", ")}
-                <Badge variant="outline">{o.status}</Badge>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {o.clinical_notes ? <p className="text-sm text-muted-foreground">{o.clinical_notes}</p> : null}
+  const lab = useMemo(() => orders.filter((o) => o.order_kind !== "radiology" && o.status !== "completed"), [orders]);
+  const radiology = useMemo(() => orders.filter((o) => o.order_kind === "radiology" && o.status !== "completed"), [orders]);
+  const published = useMemo(() => orders.filter((o) => o.status === "completed"), [orders]);
+
+  function renderOrder(o: Order) {
+    const patient = patients[o.encounter_id];
+    const isRad = o.order_kind === "radiology";
+    return (
+      <Card key={o.id}>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+            {isRad ? <ScanLine className="h-4 w-4 text-primary" /> : <FlaskConical className="h-4 w-4 text-primary" />}
+            {isRad ? "Radiology" : "Laboratory"}: {o.tests.join(", ")}
+            <Badge variant="outline">{STATUS_LABEL[o.status] ?? o.status}</Badge>
+          </CardTitle>
+          <p className="text-sm text-muted-foreground">
+            {patient ? `${patient.name} · ${patient.mrn}` : "Patient record loading…"} ·{" "}
+            {new Date(o.created_at).toLocaleString()}
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {o.clinical_notes ? (
+            <p className="rounded-md bg-muted/50 p-3 text-sm">
+              <span className="font-medium">Clinical details: </span>{o.clinical_notes}
+            </p>
+          ) : null}
+          {o.status === "completed" ? (
+            <div className="space-y-2 text-sm">
+              <p className="rounded-md border p-3"><span className="font-medium">Result: </span>{o.result_notes}</p>
+              <p className="flex items-center gap-2 text-muted-foreground">
+                <CheckCircle2 className="h-4 w-4" />
+                {o.doctor_review_note ? `Doctor review: ${o.doctor_review_note}` : "Awaiting doctor review"}
+              </p>
+            </div>
+          ) : (
+            <>
               <div className="flex flex-wrap gap-2">
                 {o.status === "ordered" ? (
                   <Button size="sm" variant="outline" disabled={busy === o.id}
@@ -102,24 +148,57 @@ function Diagnostics() {
                 ) : null}
                 {o.status === "accepted" ? (
                   <Button size="sm" variant="outline" disabled={busy === o.id}
-                    onClick={() => update(o.id, { status: "sample_collected", sample_collected_at: new Date().toISOString() }, "Sample collected")}>
-                    Mark sample collected
+                    onClick={() => update(o.id, { status: "sample_collected", sample_collected_at: new Date().toISOString() }, isRad ? "Imaging done" : "Sample collected")}>
+                    {isRad ? "Mark imaging done" : "Mark sample collected"}
                   </Button>
                 ) : null}
               </div>
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <Textarea
                   rows={3}
-                  placeholder="Result / report findings"
+                  placeholder={isRad ? "Radiology report findings and impression" : "Laboratory result values and interpretation"}
                   value={notes[o.id] ?? ""}
                   onChange={(e) => setNotes({ ...notes, [o.id]: e.target.value })}
                 />
-                <Button size="sm" disabled={busy === o.id} onClick={() => publish(o)}>Publish result</Button>
+                <Button size="sm" disabled={busy === o.id} onClick={() => publish(o)}>Publish result to doctor</Button>
               </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
+
+  function renderList(list: Order[], empty: string) {
+    if (list.length === 0) {
+      return <Card><CardContent className="p-6 text-sm text-muted-foreground">{empty}</CardContent></Card>;
+    }
+    return <div className="space-y-4">{list.map(renderOrder)}</div>;
+  }
+
+  return (
+    <HospitalPortalShell
+      ctx={ctx}
+      title="Laboratory & radiology worklist"
+      description="Work through requested investigations by department and publish results straight back to the doctor for review."
+      allowed={["lab_scientist", "radiographer", "nurse"]}
+    >
+      <Tabs defaultValue="lab">
+        <TabsList>
+          <TabsTrigger value="lab">Laboratory ({lab.length})</TabsTrigger>
+          <TabsTrigger value="radiology">Radiology ({radiology.length})</TabsTrigger>
+          <TabsTrigger value="published">Published ({published.length})</TabsTrigger>
+        </TabsList>
+        <TabsContent value="lab" className="mt-4">
+          {renderList(lab, "No outstanding laboratory requests.")}
+        </TabsContent>
+        <TabsContent value="radiology" className="mt-4">
+          {renderList(radiology, "No outstanding radiology requests.")}
+        </TabsContent>
+        <TabsContent value="published" className="mt-4">
+          {renderList(published, "No published results yet.")}
+        </TabsContent>
+      </Tabs>
     </HospitalPortalShell>
   );
 }

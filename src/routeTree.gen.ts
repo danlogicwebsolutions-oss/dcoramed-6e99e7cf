@@ -17,6 +17,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as PrivacyAndTermsAndComplianceRouteImport } from './routes/privacy-and-terms-and-compliance'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as HospitalsRouteImport } from './routes/hospitals'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as BookingRouteImport } from './routes/booking'
@@ -123,6 +124,11 @@ const PrivacyAndTermsAndComplianceRoute =
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HospitalsRoute = HospitalsRouteImport.update({
+  id: '/hospitals',
+  path: '/hospitals',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FaqRoute = FaqRouteImport.update({
@@ -497,6 +503,7 @@ export interface FileRoutesByFullPath {
   '/booking': typeof BookingRoute
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
+  '/hospitals': typeof HospitalsRoute
   '/privacy': typeof PrivacyRoute
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
@@ -572,6 +579,7 @@ export interface FileRoutesByTo {
   '/booking': typeof BookingRoute
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
+  '/hospitals': typeof HospitalsRoute
   '/privacy': typeof PrivacyRoute
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
@@ -649,6 +657,7 @@ export interface FileRoutesById {
   '/booking': typeof BookingRoute
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
+  '/hospitals': typeof HospitalsRoute
   '/privacy': typeof PrivacyRoute
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
@@ -726,6 +735,7 @@ export interface FileRouteTypes {
     | '/booking'
     | '/contact'
     | '/faq'
+    | '/hospitals'
     | '/privacy'
     | '/privacy-and-terms-and-compliance'
     | '/profile'
@@ -801,6 +811,7 @@ export interface FileRouteTypes {
     | '/booking'
     | '/contact'
     | '/faq'
+    | '/hospitals'
     | '/privacy'
     | '/privacy-and-terms-and-compliance'
     | '/profile'
@@ -877,6 +888,7 @@ export interface FileRouteTypes {
     | '/booking'
     | '/contact'
     | '/faq'
+    | '/hospitals'
     | '/privacy'
     | '/privacy-and-terms-and-compliance'
     | '/profile'
@@ -954,6 +966,7 @@ export interface RootRouteChildren {
   BookingRoute: typeof BookingRoute
   ContactRoute: typeof ContactRoute
   FaqRoute: typeof FaqRoute
+  HospitalsRoute: typeof HospitalsRoute
   PrivacyRoute: typeof PrivacyRoute
   PrivacyAndTermsAndComplianceRoute: typeof PrivacyAndTermsAndComplianceRoute
   ProfileRoute: typeof ProfileRoute
@@ -1036,6 +1049,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hospitals': {
+      id: '/hospitals'
+      path: '/hospitals'
+      fullPath: '/hospitals'
+      preLoaderRoute: typeof HospitalsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/faq': {
@@ -1616,6 +1636,7 @@ const rootRouteChildren: RootRouteChildren = {
   BookingRoute: BookingRoute,
   ContactRoute: ContactRoute,
   FaqRoute: FaqRoute,
+  HospitalsRoute: HospitalsRoute,
   PrivacyRoute: PrivacyRoute,
   PrivacyAndTermsAndComplianceRoute: PrivacyAndTermsAndComplianceRoute,
   ProfileRoute: ProfileRoute,

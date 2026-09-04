@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import {
-  Building2, Loader2, ClipboardList, Stethoscope, HeartPulse, Pill, ShieldCheck, ArrowRight,
+  Building2, Loader2, ClipboardList, Stethoscope, HeartPulse, Pill, ShieldCheck, ArrowRight, FlaskConical,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/hospital")({
@@ -32,6 +32,7 @@ const PORTALS = [
   { to: "/hospital-reception", label: "Reception & billing", icon: ClipboardList, blurb: "Register patients, open visits, raise invoices" },
   { to: "/hospital-nurse", label: "Nurse / triage", icon: HeartPulse, blurb: "Record vitals and send patients to the doctor" },
   { to: "/hospital-doctor", label: "Doctor", icon: Stethoscope, blurb: "Consult, order tests, review results, prescribe" },
+  { to: "/hospital-diagnostics", label: "Lab & radiology", icon: FlaskConical, blurb: "Accept requests, publish results to the doctor" },
   { to: "/hospital-pharmacy", label: "Pharmacy", icon: Pill, blurb: "Dispense prescriptions and close the visit" },
 ] as const;
 
