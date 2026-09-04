@@ -159,16 +159,27 @@ function AuthPage() {
             <button onClick={() => setPortal(null)} className="text-xs text-slate-400 hover:text-slate-200 mb-4 inline-flex items-center gap-1">
               <ArrowLeft className="h-3 w-3" /> Choose a different portal
             </button>
-            <div className="rounded-2xl border border-white/10 bg-black/50 backdrop-blur-md p-8 shadow-2xl">
-              <div className="flex items-center gap-3 mb-6">
-                <div className={`h-11 w-11 rounded-full bg-gradient-to-br ${portal.tone} flex items-center justify-center`}>
-                  <portal.icon className="h-5 w-5 text-white" />
-                </div>
-                <div>
-                  <div className="font-semibold text-white text-lg">{portal.title}</div>
-                  <div className="text-xs text-slate-400">Sign in to continue</div>
+            <div className="rounded-2xl border border-white/10 bg-black/50 backdrop-blur-md shadow-2xl overflow-hidden">
+              <div className="relative h-40 w-full overflow-hidden">
+                <img
+                  src={portalPhoto(portal.key).src}
+                  alt={portalPhoto(portal.key).alt}
+                  width={1280}
+                  height={832}
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
+                <div className="absolute bottom-4 left-6 flex items-center gap-3">
+                  <div className={`h-11 w-11 rounded-full bg-gradient-to-br ${portal.tone} flex items-center justify-center shadow-lg`}>
+                    <portal.icon className="h-5 w-5 text-white" />
+                  </div>
+                  <div>
+                    <div className="font-semibold text-white text-lg">{portal.title}</div>
+                    <div className="text-xs text-slate-300">{portal.blurb}</div>
+                  </div>
                 </div>
               </div>
+              <div className="p-8 pt-6">
               <Tabs defaultValue="signin">
                 <TabsList className="grid grid-cols-2 w-full bg-white/5">
                   <TabsTrigger value="signin">Sign in</TabsTrigger>
