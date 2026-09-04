@@ -339,6 +339,39 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<AppRole>(defaultRole);
   const [busy, setBusy] = useState(false);
+  const [createdFor, setCreatedFor] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const [sendCount, setSendCount] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
+  async function resendConfirm() {
+    if (!createdFor || resending || cooldown > 0 || sendCount >= 5) return;
+    setResending(true);
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: createdFor,
+      options: { emailRedirectTo: `${window.location.origin}/dashboard` },
+    });
+    setResending(false);
+    if (error) {
+      if (/already confirmed|already registered/i.test(error.message)) {
+        toast.success("This account is already confirmed — you can sign in now.");
+        return;
+      }
+      toast.error(friendlyAuthError(error.message));
+      return;
+    }
+    setSendCount((c) => c + 1);
+    setCooldown(60);
+    toast.success("Confirmation email sent again — check your inbox and spam folder.");
+  }
+
   const availableRoles = portal === "doctor"
     ? (["doctor"] as AppRole[])
     : portal === "nurse"
