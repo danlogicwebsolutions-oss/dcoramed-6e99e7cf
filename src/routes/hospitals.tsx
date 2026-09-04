@@ -9,9 +9,18 @@ import { Button } from "@/components/ui/button";
 import logo from "@/assets/dcoramed-logo.png";
 import team from "@/assets/public-team.jpg";
 
-const TITLE = "Hospital Portal — Run Your Hospital End to End | D-Coramed";
+const CLINIC = {
+  name: "Vicar Hospital",
+  street: "No 12, Vicare Street, beside Deeper Life Bible Church",
+  area: "Kabayi, Mararaba",
+  region: "Nasarawa",
+  country: "NG",
+};
+
+const TITLE = "Vicar Hospital, Mararaba — Consultations, Lab, Pharmacy | D-Coramed";
 const DESC =
-  "D-Coramed's hospital portal connects reception, triage, doctors, laboratory, radiology, pharmacy and billing in one secure Nigerian hospital workflow. Book a hospital consultation online.";
+  "Vicar Hospital, No 12 Vicare Street beside Deeper Life Bible Church, Kabayi Mararaba. Book a doctor online for consultation, nursing, laboratory, radiology, pharmacy and billing on D-Coramed.";
+
 
 export const Route = createFileRoute("/hospitals")({
   head: () => ({
