@@ -242,12 +242,20 @@ function HospitalAdmin() {
       description="Create departments, register staff accounts and invite your team to their workstations."
       allowed={["hospital_admin"]}
     >
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <StatTile tone="bg-amber-500/10 text-amber-700" icon={<MailQuestion className="h-5 w-5" />} label="Pending invitations" value={pendingInvites.length} />
         <StatTile tone="bg-emerald-500/10 text-emerald-700" icon={<Users className="h-5 w-5" />} label="Active staff" value={staff.filter((s) => s.is_active).length} />
         <StatTile tone="bg-blue-500/10 text-blue-700" icon={<Clock className="h-5 w-5" />} label="Patients in the building" value={queue.length} />
+        <StatTile tone="bg-rose-500/10 text-rose-700" icon={<ReceiptText className="h-5 w-5" />} label="Unpaid bills" value={invoiceStats.pending} />
+        <StatTile tone="bg-teal-500/10 text-teal-700" icon={<Banknote className="h-5 w-5" />} label="Payments received" value={naira(invoiceStats.paidKobo)} />
         <StatTile tone="bg-purple-500/10 text-purple-700" icon={<Wallet className="h-5 w-5" />} label="Hospital wallet" value={wallet?.ready ? "Linked" : "Not set up"} />
       </div>
+      {invoiceStats.pendingKobo > 0 ? (
+        <p className="mb-6 text-sm text-muted-foreground">
+          {naira(invoiceStats.pendingKobo)} is still outstanding across {invoiceStats.pending} bill
+          {invoiceStats.pending === 1 ? "" : "s"}.
+        </p>
+      ) : null}
 
       <div className="mb-6 grid gap-6 lg:grid-cols-2">
         <Card>
