@@ -12,6 +12,8 @@ import hero1 from "@/assets/hero-consult-1.jpg";
 import hero2 from "@/assets/hero-consult-2.jpg";
 import hero3 from "@/assets/hero-consult-3.jpg";
 import hero4 from "@/assets/hero-consult-4.jpg";
+import heroPromo from "@/assets/hero-promo.mp4.asset.json";
+
 import { useEffect, useState } from "react";
 
 const HERO_SLIDES = [
@@ -148,19 +150,20 @@ function Hero() {
 
             <div className="relative rounded-3xl border border-white/15 bg-white/[0.07] p-3 backdrop-blur-sm">
               <div className="grid sm:grid-cols-[1fr_1fr] gap-3 items-stretch">
-                <div className="relative overflow-hidden rounded-2xl aspect-[4/5] sm:aspect-auto sm:min-h-[240px] lg:min-h-[300px] xl:min-h-[360px]">
-                  {HERO_SLIDES.map((s, idx) => (
-                    <img
-                      key={s.src}
-                      src={s.src}
-                      alt={s.alt}
-                      width={800}
-                      height={1000}
-                      loading={idx === 0 ? "eager" : "lazy"}
-                      className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${idx === i ? "opacity-100" : "opacity-0"}`}
-                    />
-                  ))}
+                <div className="relative overflow-hidden rounded-2xl aspect-[4/5] sm:aspect-auto sm:min-h-[240px] lg:min-h-[300px] xl:min-h-[360px] bg-brand-navy-deep">
+                  <video
+                    src={heroPromo.url}
+                    poster={hero1}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    preload="metadata"
+                    aria-label="D-Coramed showreel: Nigerian doctors, nurses, patients and hospital teams delivering care"
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
                 </div>
+
                 <div className="rounded-2xl bg-card text-card-foreground p-5 xl:p-6 flex flex-col justify-center">
                   <h2 className="text-lg xl:text-xl font-bold text-primary leading-snug">Comprehensive Healthcare</h2>
                   <p className="mt-2 text-sm xl:text-base text-muted-foreground leading-relaxed">
@@ -169,11 +172,10 @@ function Hero() {
                   </p>
                   <div className="mt-4 flex gap-1.5">
                     {HERO_SLIDES.map((_, idx) => (
-                      <button
+                      <span
                         key={idx}
-                        onClick={() => setI(idx)}
-                        aria-label={`Show image ${idx + 1}`}
-                        className={`h-1.5 rounded-full transition-all ${idx === i ? "w-6 bg-accent" : "w-3 bg-border hover:bg-muted-foreground/50"}`}
+                        aria-hidden="true"
+                        className={`h-1.5 rounded-full transition-all ${idx === i ? "w-6 bg-accent" : "w-3 bg-border"}`}
                       />
                     ))}
                   </div>
@@ -181,6 +183,8 @@ function Hero() {
               </div>
             </div>
           </div>
+
+
 
           {/* Stat band */}
           <div className="relative px-6 sm:px-10 lg:px-14 xl:px-20 pb-10 xl:pb-14">
