@@ -15,6 +15,8 @@ const CLINIC = {
   area: "Kabayi, Mararaba",
   region: "Nasarawa",
   country: "NG",
+  phone: "+2349131308414",
+  phoneDisplay: "0913 130 8414",
 };
 
 const TITLE = "Vicar Hospital, Mararaba — Consultations, Lab, Pharmacy | D-Coramed";
