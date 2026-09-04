@@ -160,18 +160,8 @@ function Hero() {
                     aria-label="D-Coramed showreel: Nigerian doctors, nurses, patients and hospital teams delivering care"
                     className="absolute inset-0 h-full w-full object-cover"
                   />
-                  {HERO_SLIDES.map((s, idx) => (
-                    <img
-                      key={s.src}
-                      src={s.src}
-                      alt={s.alt}
-                      width={800}
-                      height={1000}
-                      loading="lazy"
-                      className="sr-only"
-                    />
-                  ))}
                 </div>
+
                 <div className="rounded-2xl bg-card text-card-foreground p-5 xl:p-6 flex flex-col justify-center">
                   <h2 className="text-lg xl:text-xl font-bold text-primary leading-snug">Comprehensive Healthcare</h2>
                   <p className="mt-2 text-sm xl:text-base text-muted-foreground leading-relaxed">
