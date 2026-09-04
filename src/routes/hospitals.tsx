@@ -21,7 +21,7 @@ const CLINIC = {
 
 const TITLE = "Vicar Hospital, Mararaba — Consultations, Lab, Pharmacy | D-Coramed";
 const DESC =
-  "Vicar Hospital, No 12 Vicare Street beside Deeper Life Bible Church, Kabayi Mararaba. Book a doctor online for consultation, nursing, laboratory, radiology, pharmacy and billing on D-Coramed.";
+  "Vicar Hospital, No 12 Vicare Street, Kabayi Mararaba. Consultation, nursing, lab, pharmacy and billing. Book online or call 0913 130 8414.";
 
 
 export const Route = createFileRoute("/hospitals")({
