@@ -301,8 +301,12 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<AppRole>(defaultRole);
   const [busy, setBusy] = useState(false);
-  const availableRoles = portal === "provider"
-    ? (["doctor", "nurse", "hospital_admin"] as AppRole[])
+  const availableRoles = portal === "doctor"
+    ? (["doctor"] as AppRole[])
+    : portal === "nurse"
+    ? (["nurse"] as AppRole[])
+    : portal === "hospital"
+    ? (["hospital_admin"] as AppRole[])
     : portal === "patient"
     ? (["patient"] as AppRole[])
     : portal === "hmo"
