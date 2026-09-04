@@ -12,6 +12,8 @@ import hero1 from "@/assets/hero-consult-1.jpg";
 import hero2 from "@/assets/hero-consult-2.jpg";
 import hero3 from "@/assets/hero-consult-3.jpg";
 import hero4 from "@/assets/hero-consult-4.jpg";
+import heroPromo from "@/assets/hero-promo.mp4.asset.json";
+
 import { useEffect, useState } from "react";
 
 const HERO_SLIDES = [
