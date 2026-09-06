@@ -62,9 +62,9 @@ export function MeetTheDoctors() {
       <div className="mx-auto max-w-6xl px-4 py-16 sm:py-24">
         <div className="text-center max-w-2xl mx-auto">
           <p className="text-[11px] uppercase tracking-[0.25em] text-muted-foreground">Meet the Doctors</p>
-          <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-primary">Browse Verified Health Workers</h2>
+          <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-primary">Browse Verified Doctors, Nurses &amp; Hospitals</h2>
           <p className="mt-3 text-muted-foreground">
-            Every practitioner below is MDCN/SMOH-verified, approved by our compliance team and available to book online.
+            Every doctor, nurse, hospital, pharmacy and laboratory below has been vetted and approved by our compliance team.
           </p>
         </div>
 
@@ -82,7 +82,10 @@ export function MeetTheDoctors() {
                       : <Stethoscope className="h-8 w-8 text-primary/60" aria-hidden="true" />}
                   </div>
                   <h3 className="mt-4 text-lg font-semibold text-primary">{p.fullName}</h3>
-                  <p className="text-sm text-muted-foreground">{p.specialty}</p>
+                  <p className="mt-1 inline-block rounded-full border border-border bg-secondary/60 px-2.5 py-0.5 text-[11px] font-medium text-primary">
+                    {p.roleLabel}
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">{p.specialty}</p>
                   <div className="mt-2 flex items-center justify-center gap-1 text-sm">
                     <span className="flex" aria-hidden="true">
                       {Array.from({ length: 5 }).map((_, i) => (
@@ -92,10 +95,14 @@ export function MeetTheDoctors() {
                     <span className="font-medium text-primary">{p.rating.toFixed(1)}</span>
                     <span className="text-muted-foreground">({p.reviews})</span>
                   </div>
-                  <p className="mt-3 text-xl font-bold text-primary">
-                    {NGN.format(Math.round(p.feeKobo / 100))}
-                    <span className="text-xs font-normal text-muted-foreground"> / session</span>
-                  </p>
+                  {p.feeKobo > 0 ? (
+                    <p className="mt-3 text-xl font-bold text-primary">
+                      {NGN.format(Math.round(p.feeKobo / 100))}
+                      <span className="text-xs font-normal text-muted-foreground"> / session</span>
+                    </p>
+                  ) : (
+                    <p className="mt-3 text-sm font-medium text-muted-foreground">Verified &amp; approved</p>
+                  )}
                   <Button asChild variant="outline" className="mt-4 rounded-xl w-full">
                     <Link to="/p/$providerId" params={{ providerId: p.id }}>
                       View Profile <ArrowRight className="h-4 w-4" aria-hidden="true" />
