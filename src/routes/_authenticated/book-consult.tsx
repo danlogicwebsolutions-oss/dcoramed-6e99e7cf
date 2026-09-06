@@ -169,7 +169,8 @@ function BookConsult() {
         supabase.rpc("list_provider_directory"),
       ]);
       if (settings) setCommissionPct(settings.platform_commission_percent);
-      setProviders((provs as any[]) ?? []);
+      // Only practitioners with opening hours are bookable.
+      setProviders(((provs as any[]) ?? []).filter((p) => p.availability_set !== false));
     })();
   }, []);
 

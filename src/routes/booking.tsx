@@ -74,7 +74,8 @@ function Booking() {
       const { data: settings } = await supabase.from("system_settings").select("platform_commission_percent").limit(1).maybeSingle();
       if (settings) setCommissionPct(settings.platform_commission_percent);
       const { data: provs } = await supabase.rpc("list_provider_directory");
-      setProviders((provs as any[]) ?? []);
+      // Only practitioners who have opening hours can actually be booked here.
+      setProviders(((provs as any[]) ?? []).filter((p) => p.availability_set !== false));
     })();
   }, []);
 
