@@ -58,6 +58,39 @@ const MENUS: Record<string, Group[]> = {
       { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
     ]},
   ],
+  nurse: [
+    { label: "Care", items: [
+      { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "My Appointments", to: "/appointments", icon: CalendarDays },
+      { title: "My Patients", to: "/patients", icon: Users },
+      { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
+      { title: "Availability & Schedule", to: "/availability", icon: CalendarDays },
+    ]},
+    { label: "Business", items: [
+      { title: "Earnings & Payouts", to: "/earnings", icon: Wallet },
+      { title: "Performance & Ratings", to: "/performance", icon: Star },
+      { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
+      { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
+      { title: "Messages", to: "/messages", icon: MessageSquare },
+      { title: "My Audit Trail", to: "/audit-logs", icon: ScrollText },
+      { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
+    ]},
+  ],
+  hmo: [
+    { label: "Health plan", items: [
+      { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "HMO Claims", to: "/hmo-claims", icon: FileText },
+      { title: "Payments & Receipts", to: "/payments", icon: Receipt },
+      { title: "Earnings & Payouts", to: "/earnings", icon: Wallet },
+    ]},
+    { label: "Account", items: [
+      { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
+      { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
+      { title: "Messages", to: "/messages", icon: MessageSquare },
+      { title: "Audit Trail", to: "/audit-logs", icon: ScrollText },
+      { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
+    ]},
+  ],
   hospital: [
     { label: "Hospital", items: [
       { title: "Workflow Hub", to: "/hospital", icon: Building2 },
@@ -70,6 +103,8 @@ const MENUS: Record<string, Group[]> = {
     ]},
     { label: "Hospital settings", items: [
       { title: "Portal Branding", to: "/hospital-branding", icon: Building2 },
+      { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
+      { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
       { title: "Audit Trail", to: "/audit-logs", icon: ScrollText },
     ]},
@@ -130,17 +165,19 @@ const MENUS: Record<string, Group[]> = {
 
 function menuKeyFor(role: AppRole | null): keyof typeof MENUS {
   if (role === "platform_admin") return "admin";
-  if (role === "doctor" || role === "nurse") return "doctor";
+  if (role === "doctor") return "doctor";
+  if (role === "nurse") return "nurse";
+  if (role === "hmo_admin") return "hmo";
   if (role === "lab_admin") return "lab";
   if (role === "hospital_admin") return "hospital";
   if (role === "hospital_staff") return "hospital_desk";
-  if (role === "pharmacy_admin" || role === "hmo_admin") return "facility";
+  if (role === "pharmacy_admin") return "facility";
   return "patient";
 }
 
 const ROLE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   patient: HeartPulse, doctor: Stethoscope, facility: Building2, lab: FlaskConical, admin: ShieldCheck,
-  hospital: Building2, hospital_desk: ClipboardList,
+  hospital: Building2, hospital_desk: ClipboardList, nurse: HeartPulse, hmo: ShieldCheck,
 };
 
 export function AppSidebar() {

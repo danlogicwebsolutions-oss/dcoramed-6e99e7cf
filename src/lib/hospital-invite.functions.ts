@@ -46,13 +46,52 @@ export const acceptHospitalInvite = createServerFn({ method: "POST" })
       );
     if (staffErr) throw new Error(staffErr.message);
 
+    // The invitee also needs the matching account role, otherwise the portal
+    // guard keeps them on the patient dashboard after accepting.
+    const appRole = APP_ROLE_FOR_JOB[invite.job_role] ?? "hospital_staff";
+    await supabaseAdmin
+      .from("user_roles")
+      .upsert({ user_id: context.userId, role: appRole as never }, { onConflict: "user_id,role" });
+
     await supabaseAdmin
       .from("hospital_staff_invites")
       .update({ status: "accepted", accepted_by: context.userId, accepted_at: new Date().toISOString() })
       .eq("id", invite.id);
 
-    return { ok: true, hospitalId: invite.hospital_id, jobRole: invite.job_role };
+    return {
+      ok: true,
+      hospitalId: invite.hospital_id,
+      jobRole: invite.job_role,
+      appRole,
+      workstation: WORKSTATION_FOR_JOB[invite.job_role] ?? "/hospital-reception",
+    };
   });
+
+/** Job role inside a hospital → D-Coramed account role that unlocks the portal. */
+const APP_ROLE_FOR_JOB: Record<string, string> = {
+  hospital_admin: "hospital_admin",
+  doctor: "doctor",
+  nurse: "nurse",
+  pharmacist: "pharmacy_admin",
+  lab_scientist: "lab_admin",
+  radiographer: "lab_admin",
+  receptionist: "hospital_staff",
+  cashier: "hospital_staff",
+  records_officer: "hospital_staff",
+};
+
+/** Where each hospital job role starts work after accepting the invitation. */
+const WORKSTATION_FOR_JOB: Record<string, string> = {
+  hospital_admin: "/hospital",
+  doctor: "/hospital-doctor",
+  nurse: "/hospital-nurse",
+  pharmacist: "/hospital-pharmacy",
+  lab_scientist: "/hospital-diagnostics",
+  radiographer: "/hospital-diagnostics",
+  receptionist: "/hospital-reception",
+  cashier: "/hospital-reception",
+  records_officer: "/hospital-reception",
+};
 
 const JOB_ROLE_LABELS: Record<string, string> = {
   hospital_admin: "Hospital administrator",

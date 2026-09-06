@@ -3311,6 +3311,7 @@ export type Database = {
       list_provider_directory: {
         Args: never
         Returns: {
+          account_role: string
           availability_set: boolean
           consultation_fee_kobo: number
           full_name: string
