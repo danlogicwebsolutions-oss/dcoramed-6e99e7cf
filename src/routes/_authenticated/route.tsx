@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_authenticated")({
 // that belongs to a different portal even by typing the URL.
 // "/hospital-join" is shared: any signed-in account may open a staff invite link,
 // and accepting it grants the role that unlocks their workstation.
-const SHARED = ["/profile", "/email-preferences", "/disputes", "/audit-logs", "/messages"];
+const SHARED = ["/profile", "/email-preferences", "/disputes", "/audit-logs", "/messages", "/hospital-join"];
 
 const ROLE_ALLOW: Record<AppRole, string[]> = {
   patient: [...SHARED, "/dashboard", "/booking", "/book-consult", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/payment-status", "/download-records", "/consult", "/access-logs", "/hmo-claims", "/hospital-care"],
