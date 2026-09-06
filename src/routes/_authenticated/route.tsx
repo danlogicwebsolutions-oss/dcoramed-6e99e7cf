@@ -22,16 +22,18 @@ export const Route = createFileRoute("/_authenticated")({
 // pages is intercepted here and redirected to the role's own landing page,
 // so a doctor, nurse or hospital staff account can never sit on a screen
 // that belongs to a different portal even by typing the URL.
+// "/hospital-join" is shared: any signed-in account may open a staff invite link,
+// and accepting it grants the role that unlocks their workstation.
 const SHARED = ["/profile", "/email-preferences", "/disputes", "/audit-logs", "/messages"];
 
 const ROLE_ALLOW: Record<AppRole, string[]> = {
   patient: [...SHARED, "/dashboard", "/booking", "/book-consult", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/payment-status", "/download-records", "/consult", "/access-logs", "/hmo-claims", "/hospital-care"],
-  doctor: [...SHARED, "/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/lab-orders", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/records", "/hospital-doctor", "/hospital-join"],
-  nurse: [...SHARED, "/dashboard", "/appointments", "/patients", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/hospital-nurse", "/hospital-join"],
-  hospital_admin: [...SHARED, "/dashboard", "/hospital", "/hospital-admin", "/hospital-branding", "/hospital-reception", "/hospital-nurse", "/hospital-doctor", "/hospital-diagnostics", "/hospital-pharmacy", "/hospital-join", "/appointments", "/patients", "/earnings", "/provider-onboarding", "/credentials", "/hmo-claims"],
-  hospital_staff: [...SHARED, "/hospital-reception", "/hospital-join", "/patients"],
-  pharmacy_admin: [...SHARED, "/dashboard", "/pharmacy", "/inventory", "/prescriptions", "/earnings", "/provider-onboarding", "/credentials", "/hospital-pharmacy", "/hospital-join", "/hmo-claims"],
-  lab_admin: [...SHARED, "/dashboard", "/lab-orders", "/inventory", "/earnings", "/provider-onboarding", "/credentials", "/hospital-diagnostics", "/hospital-join", "/hmo-claims"],
+  doctor: [...SHARED, "/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/lab-orders", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/records", "/hospital-doctor"],
+  nurse: [...SHARED, "/dashboard", "/appointments", "/patients", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/hospital-nurse"],
+  hospital_admin: [...SHARED, "/dashboard", "/hospital", "/hospital-admin", "/hospital-branding", "/hospital-reception", "/hospital-nurse", "/hospital-doctor", "/hospital-diagnostics", "/hospital-pharmacy", "/appointments", "/patients", "/earnings", "/provider-onboarding", "/credentials", "/hmo-claims"],
+  hospital_staff: [...SHARED, "/hospital-reception", "/patients"],
+  pharmacy_admin: [...SHARED, "/dashboard", "/pharmacy", "/inventory", "/prescriptions", "/earnings", "/provider-onboarding", "/credentials", "/hospital-pharmacy", "/hmo-claims"],
+  lab_admin: [...SHARED, "/dashboard", "/lab-orders", "/inventory", "/earnings", "/provider-onboarding", "/credentials", "/hospital-diagnostics", "/hmo-claims"],
   hmo_admin: [...SHARED, "/dashboard", "/hmo-claims", "/earnings", "/provider-onboarding", "/credentials", "/payments"],
   platform_admin: [...SHARED, "/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-emails", "/access-logs", "/system-status", "/auth-health", "/privacy-and-terms-and-compliance", "/go-live", "/hmo-claims", "/hospital", "/hospital-admin"],
 };
