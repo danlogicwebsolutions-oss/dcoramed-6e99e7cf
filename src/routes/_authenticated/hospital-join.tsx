@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { acceptHospitalInvite } from "@/lib/hospital-invite.functions";
@@ -31,7 +31,6 @@ function HospitalJoin() {
   const [token, setToken] = useState(initial);
   const [busy, setBusy] = useState(false);
   const accept = useServerFn(acceptHospitalInvite);
-  const navigate = useNavigate();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
