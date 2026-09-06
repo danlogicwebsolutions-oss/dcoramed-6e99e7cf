@@ -37,12 +37,13 @@ function HospitalJoin() {
     e.preventDefault();
     setBusy(true);
     try {
-      await accept({ data: { token: token.trim() } });
+      const res = (await accept({ data: { token: token.trim() } })) as { workstation?: string };
       toast.success("Welcome aboard — your hospital workspace is ready.");
-      await navigate({ to: "/hospital" });
+      // The account role was just granted server-side; reload so the portal
+      // guard and menus pick it up, landing on this person's own workstation.
+      window.location.assign(res?.workstation ?? "/hospital-reception");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not accept this invitation");
-    } finally {
       setBusy(false);
     }
   }
