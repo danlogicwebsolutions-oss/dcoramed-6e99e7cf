@@ -5,10 +5,31 @@ export type PublicProvider = {
   fullName: string;
   specialty: string;
   providerType: string;
+  accountRole: string;
+  roleLabel: string;
+  bookable: boolean;
   feeKobo: number;
   photoUrl: string | null;
   rating: number;
   reviews: number;
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  doctor: "Doctor",
+  nurse: "Nurse / Midwife",
+  hospital_admin: "Hospital / Clinic",
+  pharmacy_admin: "Pharmacy",
+  lab_admin: "Laboratory",
+  hmo_admin: "Health plan (HMO)",
+};
+
+const DEFAULT_SPECIALTY: Record<string, string> = {
+  doctor: "General Practitioner",
+  nurse: "Registered Nurse",
+  hospital_admin: "Hospital / Clinic",
+  pharmacy_admin: "Community Pharmacy",
+  lab_admin: "Diagnostic Laboratory",
+  hmo_admin: "Health Maintenance Organisation",
 };
 
 /**
@@ -57,13 +78,15 @@ export const listPublicProviders = createServerFn({ method: "GET" }).handler(asy
     }
 
     const agg = ratingsByUser.get(r.user_id);
+    const role: string = r.account_role ?? (r.provider_type === "hospital_facility" ? "hospital_admin" : "doctor");
     out.push({
       id: r.id,
       fullName: r.full_name ?? "D-Coramed provider",
-      specialty:
-        r.specialty ||
-        (r.provider_type === "independent_doctor" ? "General Practitioner" : "Hospital / Clinic"),
+      specialty: r.specialty || DEFAULT_SPECIALTY[role] || "Verified health provider",
       providerType: r.provider_type ?? "",
+      accountRole: role,
+      roleLabel: ROLE_LABELS[role] ?? "Verified provider",
+      bookable: r.availability_set !== false,
       feeKobo: r.consultation_fee_kobo ?? 0,
       photoUrl,
       rating: agg && agg.count ? Math.round((agg.total / agg.count) * 10) / 10 : 5,
