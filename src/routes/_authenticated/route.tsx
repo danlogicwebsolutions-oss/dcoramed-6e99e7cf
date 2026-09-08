@@ -35,7 +35,7 @@ const ROLE_ALLOW: Record<AppRole, string[]> = {
   pharmacy_admin: [...SHARED, "/dashboard", "/pharmacy", "/inventory", "/prescriptions", "/earnings", "/provider-onboarding", "/credentials", "/hospital-pharmacy", "/hmo-claims"],
   lab_admin: [...SHARED, "/dashboard", "/lab-orders", "/inventory", "/earnings", "/provider-onboarding", "/credentials", "/hospital-diagnostics", "/hmo-claims"],
   hmo_admin: [...SHARED, "/dashboard", "/hmo-claims", "/earnings", "/provider-onboarding", "/credentials", "/payments"],
-  platform_admin: [...SHARED, "/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-emails", "/access-logs", "/system-status", "/auth-health", "/privacy-and-terms-and-compliance", "/go-live", "/hmo-claims", "/hospital", "/hospital-admin"],
+  platform_admin: [...SHARED, "/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-emails", "/admin-onboarding", "/access-logs", "/system-status", "/auth-health", "/privacy-and-terms-and-compliance", "/go-live", "/hmo-claims", "/hospital", "/hospital-admin"],
 };
 
 const ROLE_LANDING: Record<AppRole, string> = {

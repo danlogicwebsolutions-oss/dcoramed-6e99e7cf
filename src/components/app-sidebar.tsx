@@ -151,6 +151,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Vetting Queue", to: "/admin", icon: ShieldCheck },
       { title: "Payment Integrity", to: "/admin-payments", icon: ShieldAlert },
       { title: "Email Delivery", to: "/admin-emails", icon: MessageSquare },
+      { title: "Onboarding Queue", to: "/admin-onboarding", icon: ClipboardList },
       { title: "Go-Live Readiness", to: "/go-live", icon: Rocket },
       { title: "Record Access Logs", to: "/access-logs", icon: FileText },
       { title: "Audit Trail", to: "/audit-logs", icon: ScrollText },

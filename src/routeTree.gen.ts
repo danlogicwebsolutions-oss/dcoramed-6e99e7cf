@@ -69,6 +69,7 @@ import { Route as AuthenticatedAuditLogsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authenticated/appointments'
 import { Route as AuthenticatedAdminVerificationRouteImport } from './routes/_authenticated/admin-verification'
 import { Route as AuthenticatedAdminPaymentsRouteImport } from './routes/_authenticated/admin-payments'
+import { Route as AuthenticatedAdminOnboardingRouteImport } from './routes/_authenticated/admin-onboarding'
 import { Route as AuthenticatedAdminEmailsRouteImport } from './routes/_authenticated/admin-emails'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAccessLogsRouteImport } from './routes/_authenticated/access-logs'
@@ -412,6 +413,12 @@ const AuthenticatedAdminPaymentsRoute =
     path: '/admin-payments',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminOnboardingRoute =
+  AuthenticatedAdminOnboardingRouteImport.update({
+    id: '/admin-onboarding',
+    path: '/admin-onboarding',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminEmailsRoute =
   AuthenticatedAdminEmailsRouteImport.update({
     id: '/admin-emails',
@@ -536,6 +543,7 @@ export interface FileRoutesByFullPath {
   '/access-logs': typeof AuthenticatedAccessLogsRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/admin-emails': typeof AuthenticatedAdminEmailsRoute
+  '/admin-onboarding': typeof AuthenticatedAdminOnboardingRoute
   '/admin-payments': typeof AuthenticatedAdminPaymentsRoute
   '/admin-verification': typeof AuthenticatedAdminVerificationRoute
   '/appointments': typeof AuthenticatedAppointmentsRoute
@@ -615,6 +623,7 @@ export interface FileRoutesByTo {
   '/access-logs': typeof AuthenticatedAccessLogsRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/admin-emails': typeof AuthenticatedAdminEmailsRoute
+  '/admin-onboarding': typeof AuthenticatedAdminOnboardingRoute
   '/admin-payments': typeof AuthenticatedAdminPaymentsRoute
   '/admin-verification': typeof AuthenticatedAdminVerificationRoute
   '/appointments': typeof AuthenticatedAppointmentsRoute
@@ -696,6 +705,7 @@ export interface FileRoutesById {
   '/_authenticated/access-logs': typeof AuthenticatedAccessLogsRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/admin-emails': typeof AuthenticatedAdminEmailsRoute
+  '/_authenticated/admin-onboarding': typeof AuthenticatedAdminOnboardingRoute
   '/_authenticated/admin-payments': typeof AuthenticatedAdminPaymentsRoute
   '/_authenticated/admin-verification': typeof AuthenticatedAdminVerificationRoute
   '/_authenticated/appointments': typeof AuthenticatedAppointmentsRoute
@@ -777,6 +787,7 @@ export interface FileRouteTypes {
     | '/access-logs'
     | '/admin'
     | '/admin-emails'
+    | '/admin-onboarding'
     | '/admin-payments'
     | '/admin-verification'
     | '/appointments'
@@ -856,6 +867,7 @@ export interface FileRouteTypes {
     | '/access-logs'
     | '/admin'
     | '/admin-emails'
+    | '/admin-onboarding'
     | '/admin-payments'
     | '/admin-verification'
     | '/appointments'
@@ -936,6 +948,7 @@ export interface FileRouteTypes {
     | '/_authenticated/access-logs'
     | '/_authenticated/admin'
     | '/_authenticated/admin-emails'
+    | '/_authenticated/admin-onboarding'
     | '/_authenticated/admin-payments'
     | '/_authenticated/admin-verification'
     | '/_authenticated/appointments'
@@ -1454,6 +1467,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminPaymentsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin-onboarding': {
+      id: '/_authenticated/admin-onboarding'
+      path: '/admin-onboarding'
+      fullPath: '/admin-onboarding'
+      preLoaderRoute: typeof AuthenticatedAdminOnboardingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin-emails': {
       id: '/_authenticated/admin-emails'
       path: '/admin-emails'
@@ -1604,6 +1624,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccessLogsRoute: typeof AuthenticatedAccessLogsRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAdminEmailsRoute: typeof AuthenticatedAdminEmailsRoute
+  AuthenticatedAdminOnboardingRoute: typeof AuthenticatedAdminOnboardingRoute
   AuthenticatedAdminPaymentsRoute: typeof AuthenticatedAdminPaymentsRoute
   AuthenticatedAdminVerificationRoute: typeof AuthenticatedAdminVerificationRoute
   AuthenticatedAppointmentsRoute: typeof AuthenticatedAppointmentsRoute
@@ -1648,6 +1669,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccessLogsRoute: AuthenticatedAccessLogsRoute,
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAdminEmailsRoute: AuthenticatedAdminEmailsRoute,
+  AuthenticatedAdminOnboardingRoute: AuthenticatedAdminOnboardingRoute,
   AuthenticatedAdminPaymentsRoute: AuthenticatedAdminPaymentsRoute,
   AuthenticatedAdminVerificationRoute: AuthenticatedAdminVerificationRoute,
   AuthenticatedAppointmentsRoute: AuthenticatedAppointmentsRoute,
