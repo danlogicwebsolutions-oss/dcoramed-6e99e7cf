@@ -60,7 +60,7 @@ export const listOnboardingPipeline = createServerFn({ method: "POST" })
     const { data: roles } = await supabaseAdmin
       .from("user_roles")
       .select("user_id, role")
-      .in("role", ONBOARDING_ROLES as unknown as string[]);
+      .in("role", [...ONBOARDING_ROLES]);
 
     const roleByUser = new Map<string, string>();
     for (const r of roles ?? []) roleByUser.set(r.user_id, String(r.role));
