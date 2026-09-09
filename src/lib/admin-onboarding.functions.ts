@@ -218,8 +218,12 @@ export const adminSubmitOnboarding = createServerFn({ method: "POST" })
       return { id: existing.id as string, created: false };
     }
 
+    // providers.bank_code / nuban_account_number are NOT NULL; the applicant
+    // supplies real payout details later, so seed blanks on admin intake.
     const { data: inserted, error } = await supabaseAdmin
-      .from("providers").insert(payload as any).select("id").single();
+      .from("providers")
+      .insert({ bank_code: "", nuban_account_number: "", ...payload } as any)
+      .select("id").single();
     if (error) throw new Error(error.message);
     return { id: inserted.id as string, created: true };
   });

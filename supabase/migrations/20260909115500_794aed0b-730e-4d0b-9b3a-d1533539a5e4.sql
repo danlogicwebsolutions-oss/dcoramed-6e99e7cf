@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public.list_provider_directory() TO anon;
