@@ -62,7 +62,7 @@ function AdminOnboarding() {
   const [rows, setRows] = useState<PipelineRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"outstanding" | "all">("outstanding");
+  const [filter, setFilter] = useState<"outstanding" | "submitted" | "all">("outstanding");
   const [intakeFor, setIntakeFor] = useState<PipelineRow | "new" | null>(null);
 
   useEffect(() => {
@@ -86,7 +86,13 @@ function AdminOnboarding() {
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (rows ?? [])
-      .filter((r) => (filter === "all" ? true : r.status !== "verified"))
+      .filter((r) =>
+        filter === "all"
+          ? true
+          : filter === "submitted"
+            ? r.status === "pending" || r.status === "verified"
+            : r.status === "not_started" || r.status === "incomplete" || r.status === "rejected",
+      )
       .filter((r) =>
         q
           ? r.fullName.toLowerCase().includes(q) ||
