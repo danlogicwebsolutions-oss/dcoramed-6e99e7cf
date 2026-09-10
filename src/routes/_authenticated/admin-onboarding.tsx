@@ -161,6 +161,9 @@ function AdminOnboarding() {
             <Button variant={filter === "outstanding" ? "default" : "outline"} size="sm" onClick={() => setFilter("outstanding")}>
               Needs attention
             </Button>
+            <Button variant={filter === "submitted" ? "default" : "outline"} size="sm" onClick={() => setFilter("submitted")}>
+              Submitted
+            </Button>
             <Button variant={filter === "all" ? "default" : "outline"} size="sm" onClick={() => setFilter("all")}>
               All accounts
             </Button>
