@@ -10,6 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { decideLabOrder, markSampleCollected, publishLabResult, getLabResultLink } from "@/lib/lab.functions";
+import { TestPicker } from "@/components/lab/test-picker";
+import { ResultEntry } from "@/components/lab/result-entry";
 import { toast } from "sonner";
 import { FlaskConical, Download, Loader2 } from "lucide-react";
 
@@ -215,9 +217,14 @@ function LabActions({
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
           <Textarea
+            rows={5}
             placeholder="Summary for the clinician (optional)"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
+          />
+          <ResultEntry
+            tests={order.tests}
+            onGenerate={(report) => setNotes((prev) => (prev ? `${prev}\n\n${report}` : report))}
           />
           <Button size="sm" disabled={busy || !file} onClick={() => file && onUpload(order, file, notes)}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
@@ -294,8 +301,14 @@ function NewOrderPanel({ userId, onCreated }: { userId: string | null; onCreated
           </Select>
         </div>
         <div>
-          <Label htmlFor="tests">Tests (comma separated)</Label>
-          <Input id="tests" placeholder="FBC, Malaria RDT" value={tests} onChange={(e) => setTests(e.target.value)} />
+          <Label htmlFor="tests">Tests</Label>
+          <div className="flex gap-2">
+            <Input id="tests" placeholder="FBC, Malaria RDT" value={tests} onChange={(e) => setTests(e.target.value)} />
+            <TestPicker
+              selected={tests.split(",").map((t) => t.trim()).filter(Boolean)}
+              onChange={(list) => setTests(list.join(", "))}
+            />
+          </div>
         </div>
       </div>
       <div>

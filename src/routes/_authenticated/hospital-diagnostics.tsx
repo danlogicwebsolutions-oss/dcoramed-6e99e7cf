@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ResultEntry } from "@/components/lab/result-entry";
 import { toast } from "sonner";
 import { FlaskConical, ScanLine, CheckCircle2 } from "lucide-react";
 
@@ -155,12 +156,20 @@ function Diagnostics() {
               </div>
               <div className="space-y-2">
                 <Textarea
-                  rows={3}
+                  rows={5}
                   placeholder={isRad ? "Radiology report findings and impression" : "Laboratory result values and interpretation"}
                   value={notes[o.id] ?? ""}
                   onChange={(e) => setNotes({ ...notes, [o.id]: e.target.value })}
                 />
-                <Button size="sm" disabled={busy === o.id} onClick={() => publish(o)}>Publish result to doctor</Button>
+                <div className="flex flex-wrap gap-2">
+                  <ResultEntry
+                    tests={o.tests}
+                    onGenerate={(report) =>
+                      setNotes((prev) => ({ ...prev, [o.id]: prev[o.id] ? `${prev[o.id]}\n\n${report}` : report }))
+                    }
+                  />
+                  <Button size="sm" disabled={busy === o.id} onClick={() => publish(o)}>Publish result to doctor</Button>
+                </div>
               </div>
             </>
           )}

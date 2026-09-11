@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TestPicker } from "@/components/lab/test-picker";
 import { toast } from "sonner";
 import { Stethoscope, Printer, FileText, Users, FlaskConical, Pill, CheckCircle2 } from "lucide-react";
 
@@ -385,9 +386,14 @@ function ConsultCard({
               </Select>
             </div>
             <div className="min-w-[14rem] flex-1 space-y-1">
-              <Label className="text-xs">Tests (comma separated)</Label>
+              <Label className="text-xs">Tests</Label>
               <Input value={tests} onChange={(e) => setTests(e.target.value)} placeholder="FBC, Malaria RDT" />
             </div>
+            <TestPicker
+              kind={orderKind === "radiology" ? "radiology" : "lab"}
+              selected={tests.split(",").map((t) => t.trim()).filter(Boolean)}
+              onChange={(list) => setTests(list.join(", "))}
+            />
             <Button size="sm" variant="outline" disabled={busy} onClick={orderTests}>Order</Button>
           </div>
           <ul className="mt-3 space-y-2">
