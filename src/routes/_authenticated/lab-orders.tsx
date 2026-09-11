@@ -215,9 +215,14 @@ function LabActions({
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
           <Textarea
+            rows={5}
             placeholder="Summary for the clinician (optional)"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
+          />
+          <ResultEntry
+            tests={order.tests}
+            onGenerate={(report) => setNotes((prev) => (prev ? `${prev}\n\n${report}` : report))}
           />
           <Button size="sm" disabled={busy || !file} onClick={() => file && onUpload(order, file, notes)}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
