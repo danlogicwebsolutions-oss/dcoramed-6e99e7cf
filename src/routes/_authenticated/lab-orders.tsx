@@ -10,6 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { decideLabOrder, markSampleCollected, publishLabResult, getLabResultLink } from "@/lib/lab.functions";
+import { TestPicker } from "@/components/lab/test-picker";
+import { ResultEntry } from "@/components/lab/result-entry";
 import { toast } from "sonner";
 import { FlaskConical, Download, Loader2 } from "lucide-react";
 
