@@ -294,8 +294,14 @@ function NewOrderPanel({ userId, onCreated }: { userId: string | null; onCreated
           </Select>
         </div>
         <div>
-          <Label htmlFor="tests">Tests (comma separated)</Label>
-          <Input id="tests" placeholder="FBC, Malaria RDT" value={tests} onChange={(e) => setTests(e.target.value)} />
+          <Label htmlFor="tests">Tests</Label>
+          <div className="flex gap-2">
+            <Input id="tests" placeholder="FBC, Malaria RDT" value={tests} onChange={(e) => setTests(e.target.value)} />
+            <TestPicker
+              selected={tests.split(",").map((t) => t.trim()).filter(Boolean)}
+              onChange={(list) => setTests(list.join(", "))}
+            />
+          </div>
         </div>
       </div>
       <div>
