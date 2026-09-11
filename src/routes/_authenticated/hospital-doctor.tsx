@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TestPicker } from "@/components/lab/test-picker";
 import { toast } from "sonner";
 import { Stethoscope, Printer, FileText, Users, FlaskConical, Pill, CheckCircle2 } from "lucide-react";
 
