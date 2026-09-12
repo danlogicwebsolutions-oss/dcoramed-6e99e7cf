@@ -181,8 +181,25 @@ function Booking() {
                 <SelectTrigger id="provider-select" aria-label="Choose a verified provider"><SelectValue placeholder={providers.length ? "Select a provider" : "No active providers yet — approve one in Admin Console"} /></SelectTrigger>
                 <SelectContent>
                   {providers.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.full_name} · {p.provider_type === "independent_doctor" ? "Doctor" : "Hospital"} · {NGN.format(Math.round((p.consultation_fee_kobo ?? 1500000)/100))}
+                    <SelectItem key={p.id} value={p.id} disabled={p.bookable === false}>
+                      {p.full_name} · {p.specialty || (p.provider_type === "independent_doctor" ? "Doctor" : "Hospital")} · {NGN.format(Math.round((p.consultation_fee_kobo ?? 1500000)/100))}
+                      {p.bookable === false ? " · hours not published yet" : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="nurse-select">Add a nurse for vitals (optional)</Label>
+              <Select value={selectedNurse || "none"} onValueChange={(v) => setSelectedNurse(v === "none" ? "" : v)}>
+                <SelectTrigger id="nurse-select" aria-label="Add a nurse for vitals">
+                  <SelectValue placeholder="No nurse" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No nurse</SelectItem>
+                  {nurses.map((n) => (
+                    <SelectItem key={n.id} value={n.id}>
+                      {n.fullName} · {n.specialty} · {NGN.format(Math.round(n.feeKobo / 100))}
                     </SelectItem>
                   ))}
                 </SelectContent>
