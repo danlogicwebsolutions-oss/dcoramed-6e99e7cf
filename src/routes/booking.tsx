@@ -315,11 +315,12 @@ function SplitRow({ label, amount, tone }: { label: string; amount: number; tone
   );
 }
 
-function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, providerId, scheduledAt, durationMinutes, reason, userId }: {
+function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, payout, patient, providerId, nurseProviderId, scheduledAt, durationMinutes, reason, userId }: {
   open: boolean; onOpenChange: (o: boolean) => void;
-  fee: number; commission: number; payout: number;
+  fee: number; nurseFee: number; total: number; commission: number; payout: number;
   patient: { full_name: string; email: string; phone: string };
   providerId: string;
+  nurseProviderId: string | null;
   scheduledAt: string;
   durationMinutes: number;
   reason: string;
