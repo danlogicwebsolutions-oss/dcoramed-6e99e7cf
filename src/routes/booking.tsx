@@ -347,7 +347,31 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
   async function authorize() {
     if (!agreed) return;
     setSubmitting(true);
-    if (!userId) { setSubmitting(false); return toast.error("Please sign in to book a consultation."); }
+    if (!userId) {
+      // Guest checkout — no account required. Everything is validated and
+      // priced server-side; we only pass who, when and with whom.
+      try {
+        const res = await guestBook({
+          data: {
+            providerId,
+            nurseProviderId,
+            fullName: patient.full_name,
+            email: patient.email,
+            phone: patient.phone,
+            reason: reason || undefined,
+            scheduledAt,
+            durationMinutes,
+            consent: true as const,
+            callbackOrigin: window.location.origin,
+          },
+        });
+        window.location.href = res.authorizationUrl;
+      } catch (e: any) {
+        setSubmitting(false);
+        toast.error(e?.message ?? "We couldn't start your booking. Please try again.");
+      }
+      return;
+    }
     // Resolve (or claim) the caller's patient record server-side: patients.email
     // is unique, so guest/legacy rows used to block signed-in patients here.
     let patientId: string;
