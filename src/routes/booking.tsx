@@ -74,9 +74,20 @@ function Booking() {
     (async () => {
       const { data: settings } = await supabase.from("system_settings").select("platform_commission_percent").limit(1).maybeSingle();
       if (settings) setCommissionPct(settings.platform_commission_percent);
-      const { data: provs } = await supabase.rpc("list_provider_directory");
-      // Only practitioners who have opening hours can actually be booked here.
-      setProviders(((provs as any[]) ?? []).filter((p) => p.availability_set !== false));
+      // Public server fn: works for signed-out visitors too.
+      const [provs, nrs] = await Promise.all([listBookableProviders(), listBookableNurses()]);
+      setProviders(
+        (provs ?? []).map((p) => ({
+          id: p.id,
+          full_name: p.fullName,
+          provider_type: p.providerType,
+          account_role: p.accountRole,
+          specialty: p.specialty,
+          consultation_fee_kobo: p.feeKobo,
+          bookable: p.bookable,
+        })),
+      );
+      setNurses(nrs ?? []);
     })();
   }, []);
 
