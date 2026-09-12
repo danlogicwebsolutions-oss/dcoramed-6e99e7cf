@@ -57,8 +57,14 @@ function Booking() {
   const [quickPn, setQuickPn] = useState("");
   const [quickBusy, setQuickBusy] = useState(false);
 
+  const [nurses, setNurses] = useState<{ id: string; fullName: string; specialty: string; feeKobo: number }[]>([]);
+  const [selectedNurse, setSelectedNurse] = useState<string>("");
+
   const activeProvider = providers.find((p) => p.id === selectedProvider);
   const fee = activeProvider ? Math.round((activeProvider.consultation_fee_kobo ?? 1500000) / 100) : 0;
+  const activeNurse = nurses.find((n) => n.id === selectedNurse);
+  const nurseFee = activeNurse ? Math.round(activeNurse.feeKobo / 100) : 0;
+  const total = fee + nurseFee;
 
   useEffect(() => {
     if (user) {
