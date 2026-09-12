@@ -15,6 +15,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { initPaystackTransaction } from "@/lib/paystack.functions";
 import { sendBookingReminder } from "@/lib/notifications.functions";
 import { getOrCreatePatient } from "@/lib/patient-record.functions";
+import { createGuestBooking, listBookableNurses, listBookableProviders } from "@/lib/guest-booking.functions";
 import { useServerFn } from "@tanstack/react-start";
 
 export const Route = createFileRoute("/booking")({
@@ -56,8 +57,14 @@ function Booking() {
   const [quickPn, setQuickPn] = useState("");
   const [quickBusy, setQuickBusy] = useState(false);
 
+  const [nurses, setNurses] = useState<{ id: string; fullName: string; specialty: string; feeKobo: number }[]>([]);
+  const [selectedNurse, setSelectedNurse] = useState<string>("");
+
   const activeProvider = providers.find((p) => p.id === selectedProvider);
   const fee = activeProvider ? Math.round((activeProvider.consultation_fee_kobo ?? 1500000) / 100) : 0;
+  const activeNurse = nurses.find((n) => n.id === selectedNurse);
+  const nurseFee = activeNurse ? Math.round(activeNurse.feeKobo / 100) : 0;
+  const total = fee + nurseFee;
 
   useEffect(() => {
     if (user) {
@@ -73,9 +80,20 @@ function Booking() {
     (async () => {
       const { data: settings } = await supabase.from("system_settings").select("platform_commission_percent").limit(1).maybeSingle();
       if (settings) setCommissionPct(settings.platform_commission_percent);
-      const { data: provs } = await supabase.rpc("list_provider_directory");
-      // Only practitioners who have opening hours can actually be booked here.
-      setProviders(((provs as any[]) ?? []).filter((p) => p.availability_set !== false));
+      // Public server fn: works for signed-out visitors too.
+      const [provs, nrs] = await Promise.all([listBookableProviders(), listBookableNurses()]);
+      setProviders(
+        (provs ?? []).map((p) => ({
+          id: p.id,
+          full_name: p.fullName,
+          provider_type: p.providerType,
+          account_role: p.accountRole,
+          specialty: p.specialty,
+          consultation_fee_kobo: p.feeKobo,
+          bookable: p.bookable,
+        })),
+      );
+      setNurses(nrs ?? []);
     })();
   }, []);
 
@@ -163,8 +181,25 @@ function Booking() {
                 <SelectTrigger id="provider-select" aria-label="Choose a verified provider"><SelectValue placeholder={providers.length ? "Select a provider" : "No active providers yet — approve one in Admin Console"} /></SelectTrigger>
                 <SelectContent>
                   {providers.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.full_name} · {p.provider_type === "independent_doctor" ? "Doctor" : "Hospital"} · {NGN.format(Math.round((p.consultation_fee_kobo ?? 1500000)/100))}
+                    <SelectItem key={p.id} value={p.id} disabled={p.bookable === false}>
+                      {p.full_name} · {p.specialty || (p.provider_type === "independent_doctor" ? "Doctor" : "Hospital")} · {NGN.format(Math.round((p.consultation_fee_kobo ?? 1500000)/100))}
+                      {p.bookable === false ? " · hours not published yet" : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="nurse-select">Add a nurse for vitals (optional)</Label>
+              <Select value={selectedNurse || "none"} onValueChange={(v) => setSelectedNurse(v === "none" ? "" : v)}>
+                <SelectTrigger id="nurse-select" aria-label="Add a nurse for vitals">
+                  <SelectValue placeholder="No nurse" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No nurse</SelectItem>
+                  {nurses.map((n) => (
+                    <SelectItem key={n.id} value={n.id}>
+                      {n.fullName} · {n.specialty} · {NGN.format(Math.round(n.feeKobo / 100))}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -214,8 +249,9 @@ function Booking() {
                 </div>
                 <div className="mt-6 space-y-2 text-sm">
                   <SplitRow label="Consultation fee" amount={fee} tone="muted" />
+                  {activeNurse && <SplitRow label={`Nurse vitals · ${activeNurse.fullName}`} amount={nurseFee} tone="muted" />}
                   <div className="border-t border-border pt-2 flex justify-between font-semibold text-primary">
-                    <span>You Pay</span><span>{NGN.format(fee)}</span>
+                    <span>You Pay</span><span>{NGN.format(total)}</span>
                   </div>
                 </div>
               </div>
@@ -223,16 +259,23 @@ function Booking() {
           </div>
         </div>
 
+        {!user && (
+          <p className="text-center text-sm text-muted-foreground">
+            No account needed — just fill in your details and pay. We email your consultation link to you.
+          </p>
+        )}
+
         <div className="flex justify-end">
-          {selectedProvider && slot && patient.full_name && patient.email && (
+          {selectedProvider && slot && patient.full_name && patient.email && patient.phone && (
             <Button size="lg" onClick={() => setConsentOpen(true)} className="btn-gradient rounded-2xl h-12 px-6">
-              <CreditCard className="h-5 w-5" /> Proceed to Checkout · {NGN.format(fee)}
+              <CreditCard className="h-5 w-5" /> Proceed to Checkout · {NGN.format(total)}
             </Button>
           )}
         </div>
 
-        <ConsentModal open={consentOpen} onOpenChange={setConsentOpen} fee={fee} commission={commission} payout={payout}
-                      patient={patient} providerId={selectedProvider}
+        <ConsentModal open={consentOpen} onOpenChange={setConsentOpen} fee={fee} nurseFee={nurseFee} total={total}
+                      commission={commission} payout={payout}
+                      patient={patient} providerId={selectedProvider} nurseProviderId={selectedNurse || null}
                       scheduledAt={slot} durationMinutes={slotMinutes} reason={reason} userId={user?.id ?? null} />
       </main>
       <SiteFooter />
@@ -272,11 +315,12 @@ function SplitRow({ label, amount, tone }: { label: string; amount: number; tone
   );
 }
 
-function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, providerId, scheduledAt, durationMinutes, reason, userId }: {
+function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, payout, patient, providerId, nurseProviderId, scheduledAt, durationMinutes, reason, userId }: {
   open: boolean; onOpenChange: (o: boolean) => void;
-  fee: number; commission: number; payout: number;
+  fee: number; nurseFee: number; total: number; commission: number; payout: number;
   patient: { full_name: string; email: string; phone: string };
   providerId: string;
+  nurseProviderId: string | null;
   scheduledAt: string;
   durationMinutes: number;
   reason: string;
@@ -290,6 +334,7 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
   const initPaystack = useServerFn(initPaystackTransaction);
   const notify = useServerFn(sendBookingReminder);
   const ensurePatient = useServerFn(getOrCreatePatient);
+  const guestBook = useServerFn(createGuestBooking);
 
   useEffect(() => { if (!open) { setScrolledToEnd(false); setAgreed(false); } }, [open]);
 
@@ -302,7 +347,31 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
   async function authorize() {
     if (!agreed) return;
     setSubmitting(true);
-    if (!userId) { setSubmitting(false); return toast.error("Please sign in to book a consultation."); }
+    if (!userId) {
+      // Guest checkout — no account required. Everything is validated and
+      // priced server-side; we only pass who, when and with whom.
+      try {
+        const res = await guestBook({
+          data: {
+            providerId,
+            nurseProviderId,
+            fullName: patient.full_name,
+            email: patient.email,
+            phone: patient.phone,
+            reason: reason || undefined,
+            scheduledAt,
+            durationMinutes,
+            consent: true as const,
+            callbackOrigin: window.location.origin,
+          },
+        });
+        window.location.href = res.authorizationUrl;
+      } catch (e: any) {
+        setSubmitting(false);
+        toast.error(e?.message ?? "We couldn't start your booking. Please try again.");
+      }
+      return;
+    }
     // Resolve (or claim) the caller's patient record server-side: patients.email
     // is unique, so guest/legacy rows used to block signed-in patients here.
     let patientId: string;
@@ -316,6 +385,8 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
     }
     const { data: booking, error: bErr } = await supabase.from("bookings").insert({
       patient_id: patientId, provider_id: providerId,
+      nurse_provider_id: nurseProviderId,
+      nurse_fee_kobo: nurseFee * 100,
       session_fee_kobo: fee * 100,
       platform_commission_kobo: commission * 100,
       provider_share_kobo: payout * 100,
@@ -343,7 +414,7 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
       await supabase.from("payment_attempts").insert({
         booking_id: booking.id, patient_user_id: userId,
         reference,
-        amount_kobo: fee * 100, status: "initialized",
+        amount_kobo: total * 100, status: "initialized",
       });
       window.location.href = authorizationUrl;
     } catch (e: any) {
@@ -351,7 +422,7 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
       const reason = e?.message ?? "Paystack init failed";
       await supabase.from("payment_attempts").insert({
         booking_id: booking.id, patient_user_id: userId,
-        reference: `failed-${Date.now()}`, amount_kobo: fee * 100,
+        reference: `failed-${Date.now()}`, amount_kobo: total * 100,
         status: "failed", failure_reason: reason,
       });
       toast.error(`${reason}. You can retry from your appointments list.`, { duration: 8000 });
@@ -375,7 +446,7 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
           <p><strong>3. Emergency Disclaimer.</strong> D-Coramed is <strong>not</strong> an emergency service. Do not use this platform for chest pain, heavy bleeding, breathing difficulty, or any life-threatening condition. Proceed directly to the nearest hospital emergency department.</p>
           <p><strong>4. Controlled Substances.</strong> Controlled narcotics (including tramadol, codeine, diazepam, fentanyl, morphine) will <strong>not</strong> be prescribed via this platform. You will be referred to a physical clinic for supervised evaluation.</p>
           <p><strong>5. NDPA Data Processing.</strong> Your data is processed under the Nigeria Data Protection Act 2023. Clinical logs are protected by row-level security — only you and your assigned provider may view them; Dan Logic administrators cannot access clinical dialogue.</p>
-          <p><strong>6. Payment.</strong> You authorise a single secure Paystack transaction of {NGN.format(fee)} for this consultation. No other charge is made for this booking.</p>
+          <p><strong>6. Payment.</strong> You authorise a single secure Paystack transaction of {NGN.format(total)} for this consultation. No other charge is made for this booking.</p>
           <p><strong>7. Consent to Record.</strong> The consultation may be logged (chat, clinical notes, prescriptions) for regulatory and continuity-of-care purposes, protected by NDPA safeguards.</p>
           <p><strong>8. Right to Withdraw.</strong> You may terminate the consultation at any time. Refund policy follows the provider's discretion and MDCN telemedicine guidelines.</p>
           <p className="text-primary font-semibold">You must scroll to the very bottom of this notice before you can agree.</p>
@@ -398,7 +469,7 @@ function ConsentModal({ open, onOpenChange, fee, commission, payout, patient, pr
           )}
           <Button size="lg" onClick={authorize} disabled={!agreed || submitting} className="w-full shadow-clinical">
             <CreditCard className="h-5 w-5" />
-            {submitting ? "Authorizing..." : `Authorize Secure Paystack Transaction · ${NGN.format(fee)}`}
+            {submitting ? "Authorizing..." : `Authorize Secure Paystack Transaction · ${NGN.format(total)}`}
           </Button>
         </div>
       </DialogContent>
