@@ -385,6 +385,8 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
     }
     const { data: booking, error: bErr } = await supabase.from("bookings").insert({
       patient_id: patientId, provider_id: providerId,
+      nurse_provider_id: nurseProviderId,
+      nurse_fee_kobo: nurseFee * 100,
       session_fee_kobo: fee * 100,
       platform_commission_kobo: commission * 100,
       provider_share_kobo: payout * 100,
@@ -412,7 +414,7 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
       await supabase.from("payment_attempts").insert({
         booking_id: booking.id, patient_user_id: userId,
         reference,
-        amount_kobo: fee * 100, status: "initialized",
+        amount_kobo: total * 100, status: "initialized",
       });
       window.location.href = authorizationUrl;
     } catch (e: any) {
@@ -420,7 +422,7 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
       const reason = e?.message ?? "Paystack init failed";
       await supabase.from("payment_attempts").insert({
         booking_id: booking.id, patient_user_id: userId,
-        reference: `failed-${Date.now()}`, amount_kobo: fee * 100,
+        reference: `failed-${Date.now()}`, amount_kobo: total * 100,
         status: "failed", failure_reason: reason,
       });
       toast.error(`${reason}. You can retry from your appointments list.`, { duration: 8000 });
