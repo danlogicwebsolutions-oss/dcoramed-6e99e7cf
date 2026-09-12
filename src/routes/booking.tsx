@@ -15,6 +15,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { initPaystackTransaction } from "@/lib/paystack.functions";
 import { sendBookingReminder } from "@/lib/notifications.functions";
 import { getOrCreatePatient } from "@/lib/patient-record.functions";
+import { createGuestBooking, listBookableNurses, listBookableProviders } from "@/lib/guest-booking.functions";
 import { useServerFn } from "@tanstack/react-start";
 
 export const Route = createFileRoute("/booking")({
