@@ -249,8 +249,9 @@ function Booking() {
                 </div>
                 <div className="mt-6 space-y-2 text-sm">
                   <SplitRow label="Consultation fee" amount={fee} tone="muted" />
+                  {activeNurse && <SplitRow label={`Nurse vitals · ${activeNurse.fullName}`} amount={nurseFee} tone="muted" />}
                   <div className="border-t border-border pt-2 flex justify-between font-semibold text-primary">
-                    <span>You Pay</span><span>{NGN.format(fee)}</span>
+                    <span>You Pay</span><span>{NGN.format(total)}</span>
                   </div>
                 </div>
               </div>
@@ -258,16 +259,23 @@ function Booking() {
           </div>
         </div>
 
+        {!user && (
+          <p className="text-center text-sm text-muted-foreground">
+            No account needed — just fill in your details and pay. We email your consultation link to you.
+          </p>
+        )}
+
         <div className="flex justify-end">
-          {selectedProvider && slot && patient.full_name && patient.email && (
+          {selectedProvider && slot && patient.full_name && patient.email && patient.phone && (
             <Button size="lg" onClick={() => setConsentOpen(true)} className="btn-gradient rounded-2xl h-12 px-6">
-              <CreditCard className="h-5 w-5" /> Proceed to Checkout · {NGN.format(fee)}
+              <CreditCard className="h-5 w-5" /> Proceed to Checkout · {NGN.format(total)}
             </Button>
           )}
         </div>
 
-        <ConsentModal open={consentOpen} onOpenChange={setConsentOpen} fee={fee} commission={commission} payout={payout}
-                      patient={patient} providerId={selectedProvider}
+        <ConsentModal open={consentOpen} onOpenChange={setConsentOpen} fee={fee} nurseFee={nurseFee} total={total}
+                      commission={commission} payout={payout}
+                      patient={patient} providerId={selectedProvider} nurseProviderId={selectedNurse || null}
                       scheduledAt={slot} durationMinutes={slotMinutes} reason={reason} userId={user?.id ?? null} />
       </main>
       <SiteFooter />
