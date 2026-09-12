@@ -334,6 +334,7 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
   const initPaystack = useServerFn(initPaystackTransaction);
   const notify = useServerFn(sendBookingReminder);
   const ensurePatient = useServerFn(getOrCreatePatient);
+  const guestBook = useServerFn(createGuestBooking);
 
   useEffect(() => { if (!open) { setScrolledToEnd(false); setAgreed(false); } }, [open]);
 
