@@ -291,7 +291,7 @@ function Reception() {
                       <p className="font-medium">{p.full_name}</p>
                       <p className="text-xs text-muted-foreground">{p.mrn}{p.phone ? ` · ${p.phone}` : ""}</p>
                     </div>
-                    <Button size="sm" variant="outline" onClick={() => setVisitPatient(p.id)}>Select</Button>
+                    <Button size="sm" variant="outline" onClick={() => { setVisitPatient(p.id); setProfileId(p.id); }}>Select</Button>
                   </li>
                 ))}
               </ul>
