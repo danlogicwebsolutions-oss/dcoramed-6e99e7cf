@@ -155,18 +155,30 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
       .upsert({ user_id: userId, role: appRole as never }, { onConflict: "user_id,role" });
     if (roleErr) throw new Error(roleErr.message);
 
-    const { error: staffErr } = await supabaseAdmin.from("hospital_staff").upsert(
-      {
-        hospital_id: data.hospitalId,
-        user_id: userId,
-        department_id: data.departmentId ?? null,
-        job_role: data.jobRole as never,
-        full_name: data.fullName.trim(),
-        email,
-        is_active: true,
-      },
-      { onConflict: "hospital_id,user_id" },
-    );
+    // hospital_staff has no (hospital_id, user_id) unique constraint — its
+    // unique key includes job_role — so resolve any existing row by hand
+    // instead of relying on ON CONFLICT.
+    const staffRow = {
+      hospital_id: data.hospitalId,
+      user_id: userId,
+      department_id: data.departmentId ?? null,
+      job_role: data.jobRole as never,
+      full_name: data.fullName.trim(),
+      email,
+      is_active: true,
+    };
+
+    const { data: priorRows } = await supabaseAdmin
+      .from("hospital_staff")
+      .select("id")
+      .eq("hospital_id", data.hospitalId)
+      .eq("user_id", userId)
+      .limit(1);
+    const prior = priorRows?.[0];
+
+    const { error: staffErr } = prior
+      ? await supabaseAdmin.from("hospital_staff").update(staffRow).eq("id", prior.id)
+      : await supabaseAdmin.from("hospital_staff").insert(staffRow);
     if (staffErr) throw new Error(staffErr.message);
 
     let emailed = false;
