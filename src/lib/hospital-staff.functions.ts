@@ -194,7 +194,9 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
           roleLabel: JOB_ROLE_LABELS[data.jobRole] ?? "staff member",
           fullName: data.fullName.trim(),
           joinUrl: `${(process.env['PUBLIC_SITE_URL'] || "https://www.dcoramed.com").replace(/\/$/, "")}/auth`,
-          inviteCode: created ? password : "Use your existing D-Coramed password",
+          loginEmail: email,
+          tempPassword: created ? password : "",
+          workstationLabel: JOB_ROLE_LABELS[data.jobRole] ?? "staff member",
         },
       });
       emailed = res.ok;
