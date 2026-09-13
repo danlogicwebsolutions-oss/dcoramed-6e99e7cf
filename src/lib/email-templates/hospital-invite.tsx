@@ -25,6 +25,8 @@ const Email = ({
   fullName,
   joinUrl = 'https://www.dcoramed.com/hospital-join',
   inviteCode = '',
+  loginEmail = '',
+  tempPassword = '',
 }: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
