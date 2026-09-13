@@ -14,6 +14,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useServerFn } from "@tanstack/react-start";
 import { startHospitalInvoicePayment, confirmHospitalInvoicePayment } from "@/lib/hospital-wallet.functions";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { PatientChart, ageSex, type ChartPatient } from "@/components/hospital/patient-chart";
 import { toast } from "sonner";
 import { Loader2, UserPlus, Receipt, CreditCard } from "lucide-react";
 
@@ -31,7 +33,7 @@ export const Route = createFileRoute("/_authenticated/hospital-reception")({
   component: Reception,
 });
 
-type Patient = { id: string; mrn: string; full_name: string; email: string | null; phone: string | null; gender: string | null; date_of_birth: string | null };
+type Patient = ChartPatient & { email: string | null };
 type Encounter = {
   id: string; hospital_patient_id: string; stage: Stage; status: string;
   chief_complaint: string | null; visit_type: string; created_at: string;
@@ -58,11 +60,12 @@ function Reception() {
   const [visitPatient, setVisitPatient] = useState<string>("");
   const [complaint, setComplaint] = useState("");
   const [visitType, setVisitType] = useState("walk_in");
+  const [profileId, setProfileId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
     const [p, e, i] = await Promise.all([
-      supabase.from("hospital_patients").select("id, mrn, full_name, email, phone, gender, date_of_birth").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200),
+      supabase.from("hospital_patients").select("id, mrn, full_name, email, phone, gender, date_of_birth, blood_group, allergies, next_of_kin_name, next_of_kin_phone, notes").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200),
       supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, visit_type, created_at").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false }),
       supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo, paystack_reference").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
     ]);
@@ -99,22 +102,27 @@ function Reception() {
     await load();
   }
 
-  async function openVisit(ev: React.FormEvent) {
-    ev.preventDefault();
-    if (!hospitalId || !visitPatient) return;
+  /** Opens a fresh visit on an existing patient profile. */
+  async function startVisit(patientId: string, chiefComplaint: string, type: string) {
+    if (!hospitalId || !patientId) return false;
     setBusy(true);
     const { error } = await supabase.from("hospital_encounters").insert({
       hospital_id: hospitalId,
-      hospital_patient_id: visitPatient,
-      chief_complaint: complaint.trim() || null,
-      visit_type: visitType,
+      hospital_patient_id: patientId,
+      chief_complaint: chiefComplaint.trim() || null,
+      visit_type: type,
       opened_by: user?.id ?? null,
     });
     setBusy(false);
-    if (error) { toast.error(error.message); return; }
-    setComplaint("");
+    if (error) { toast.error(error.message); return false; }
     toast.success("Visit opened at reception");
     await load();
+    return true;
+  }
+
+  async function openVisit(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (await startVisit(visitPatient, complaint, visitType)) setComplaint("");
   }
 
   async function sendToTriage(id: string) {
@@ -283,7 +291,7 @@ function Reception() {
                       <p className="font-medium">{p.full_name}</p>
                       <p className="text-xs text-muted-foreground">{p.mrn}{p.phone ? ` · ${p.phone}` : ""}</p>
                     </div>
-                    <Button size="sm" variant="outline" onClick={() => setVisitPatient(p.id)}>Select</Button>
+                    <Button size="sm" variant="outline" onClick={() => { setVisitPatient(p.id); setProfileId(p.id); }}>Select</Button>
                   </li>
                 ))}
               </ul>
@@ -369,7 +377,82 @@ function Reception() {
           })}
         </TabsContent>
       </Tabs>
+
+      <PatientProfileDialog
+        patient={patients.find((p) => p.id === profileId) ?? null}
+        openVisits={encounters.filter((e) => e.hospital_patient_id === profileId)}
+        busy={busy}
+        onClose={() => setProfileId(null)}
+        onStartVisit={startVisit}
+      />
     </HospitalPortalShell>
+  );
+}
+
+/** One place for everything on a registered patient, plus a new visit button. */
+function PatientProfileDialog({
+  patient, openVisits, busy, onClose, onStartVisit,
+}: {
+  patient: Patient | null;
+  openVisits: Encounter[];
+  busy: boolean;
+  onClose: () => void;
+  onStartVisit: (patientId: string, complaint: string, type: string) => Promise<boolean>;
+}) {
+  const [complaint, setComplaint] = useState("");
+  const [type, setType] = useState("walk_in");
+
+  return (
+    <Dialog open={!!patient} onOpenChange={(o) => { if (!o) { onClose(); setComplaint(""); } }}>
+      <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
+        {patient ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>{patient.full_name}</DialogTitle>
+              <DialogDescription>
+                {patient.mrn} · {ageSex(patient)}{patient.phone ? ` · ${patient.phone}` : ""}{patient.email ? ` · ${patient.email}` : ""}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3 rounded-lg border p-3">
+              <p className="text-sm font-medium">Start a new visit</p>
+              {openVisits.length ? (
+                <p className="text-xs text-muted-foreground">
+                  Already in the hospital today at {STAGE_LABEL[openVisits[0].stage]}. Opening another visit will queue a second record.
+                </p>
+              ) : null}
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="w-40 space-y-1">
+                  <Label className="text-xs">Visit type</Label>
+                  <Select value={type} onValueChange={setType}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="walk_in">Walk-in</SelectItem>
+                      <SelectItem value="appointment">Appointment</SelectItem>
+                      <SelectItem value="emergency">Emergency</SelectItem>
+                      <SelectItem value="follow_up">Follow-up</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="min-w-[12rem] flex-1 space-y-1">
+                  <Label className="text-xs">Chief complaint</Label>
+                  <Input value={complaint} onChange={(e) => setComplaint(e.target.value)} placeholder="Fever for three days" />
+                </div>
+                <Button
+                  size="sm"
+                  disabled={busy}
+                  onClick={async () => { if (await onStartVisit(patient.id, complaint, type)) { setComplaint(""); onClose(); } }}
+                >
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Start new visit
+                </Button>
+              </div>
+            </div>
+
+            <PatientChart patient={patient} />
+          </>
+        ) : null}
+      </DialogContent>
+    </Dialog>
   );
 }
 
