@@ -102,22 +102,27 @@ function Reception() {
     await load();
   }
 
-  async function openVisit(ev: React.FormEvent) {
-    ev.preventDefault();
-    if (!hospitalId || !visitPatient) return;
+  /** Opens a fresh visit on an existing patient profile. */
+  async function startVisit(patientId: string, chiefComplaint: string, type: string) {
+    if (!hospitalId || !patientId) return false;
     setBusy(true);
     const { error } = await supabase.from("hospital_encounters").insert({
       hospital_id: hospitalId,
-      hospital_patient_id: visitPatient,
-      chief_complaint: complaint.trim() || null,
-      visit_type: visitType,
+      hospital_patient_id: patientId,
+      chief_complaint: chiefComplaint.trim() || null,
+      visit_type: type,
       opened_by: user?.id ?? null,
     });
     setBusy(false);
-    if (error) { toast.error(error.message); return; }
-    setComplaint("");
+    if (error) { toast.error(error.message); return false; }
     toast.success("Visit opened at reception");
     await load();
+    return true;
+  }
+
+  async function openVisit(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (await startVisit(visitPatient, complaint, visitType)) setComplaint("");
   }
 
   async function sendToTriage(id: string) {
