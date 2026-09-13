@@ -11,6 +11,8 @@ interface Props {
   fullName?: string
   joinUrl?: string
   inviteCode?: string
+  loginEmail?: string
+  tempPassword?: string
 }
 
 /**
