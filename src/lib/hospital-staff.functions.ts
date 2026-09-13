@@ -234,7 +234,35 @@ export const resetHospitalStaffPassword = createServerFn({ method: "POST" })
     const password = temporaryPassword();
     const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(staff.user_id, { password });
     if (updErr) throw new Error(updErr.message);
-    return { ok: true, email: staff.email, password };
+
+    // Send the new sign-in details to the staff member's own inbox.
+    let emailed = false;
+    if (staff.email) {
+      try {
+        const { data: hospitalRow } = await supabaseAdmin
+          .from("hospitals").select("name").eq("id", staff.hospital_id).maybeSingle();
+        const { sendServerEmail } = await import("@/lib/email/enqueue.server");
+        const res = await sendServerEmail({
+          templateName: "hospital-invite",
+          recipientEmail: staff.email,
+          idempotencyKey: `hospital-staff-reset:${staff.id}:${Date.now()}`,
+          category: "account_security",
+          templateData: {
+            hospitalName: hospitalRow?.name ?? "your hospital",
+            roleLabel: JOB_ROLE_LABELS[String(staff.job_role)] ?? "staff member",
+            fullName: staff.full_name ?? undefined,
+            joinUrl: `${(process.env['PUBLIC_SITE_URL'] || "https://www.dcoramed.com").replace(/\/$/, "")}/auth`,
+            loginEmail: staff.email,
+            tempPassword: password,
+          },
+        });
+        emailed = res.ok;
+      } catch {
+        emailed = false;
+      }
+    }
+
+    return { ok: true, email: staff.email, password, emailed };
   });
 
 /** Changes the job role (and matching portal access) of a staff member. */
