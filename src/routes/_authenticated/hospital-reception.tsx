@@ -389,6 +389,73 @@ function Reception() {
   );
 }
 
+/** One place for everything on a registered patient, plus a new visit button. */
+function PatientProfileDialog({
+  patient, openVisits, busy, onClose, onStartVisit,
+}: {
+  patient: Patient | null;
+  openVisits: Encounter[];
+  busy: boolean;
+  onClose: () => void;
+  onStartVisit: (patientId: string, complaint: string, type: string) => Promise<boolean>;
+}) {
+  const [complaint, setComplaint] = useState("");
+  const [type, setType] = useState("walk_in");
+
+  return (
+    <Dialog open={!!patient} onOpenChange={(o) => { if (!o) { onClose(); setComplaint(""); } }}>
+      <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
+        {patient ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>{patient.full_name}</DialogTitle>
+              <DialogDescription>
+                {patient.mrn} · {ageSex(patient)}{patient.phone ? ` · ${patient.phone}` : ""}{patient.email ? ` · ${patient.email}` : ""}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3 rounded-lg border p-3">
+              <p className="text-sm font-medium">Start a new visit</p>
+              {openVisits.length ? (
+                <p className="text-xs text-muted-foreground">
+                  Already in the hospital today at {STAGE_LABEL[openVisits[0].stage]}. Opening another visit will queue a second record.
+                </p>
+              ) : null}
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="w-40 space-y-1">
+                  <Label className="text-xs">Visit type</Label>
+                  <Select value={type} onValueChange={setType}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="walk_in">Walk-in</SelectItem>
+                      <SelectItem value="appointment">Appointment</SelectItem>
+                      <SelectItem value="emergency">Emergency</SelectItem>
+                      <SelectItem value="follow_up">Follow-up</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="min-w-[12rem] flex-1 space-y-1">
+                  <Label className="text-xs">Chief complaint</Label>
+                  <Input value={complaint} onChange={(e) => setComplaint(e.target.value)} placeholder="Fever for three days" />
+                </div>
+                <Button
+                  size="sm"
+                  disabled={busy}
+                  onClick={async () => { if (await onStartVisit(patient.id, complaint, type)) { setComplaint(""); onClose(); } }}
+                >
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Start new visit
+                </Button>
+              </div>
+            </div>
+
+            <PatientChart patient={patient} />
+          </>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function BillingCard({
   title, invoice, onCreate, onAddItem, onPay, defaultEmail, onPayOnline, onConfirmOnline,
 }: {
