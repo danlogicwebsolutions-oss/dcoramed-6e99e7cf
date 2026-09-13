@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_authenticated/hospital-reception")({
   component: Reception,
 });
 
-type Patient = { id: string; mrn: string; full_name: string; email: string | null; phone: string | null; gender: string | null; date_of_birth: string | null };
+type Patient = ChartPatient & { email: string | null };
 type Encounter = {
   id: string; hospital_patient_id: string; stage: Stage; status: string;
   chief_complaint: string | null; visit_type: string; created_at: string;
