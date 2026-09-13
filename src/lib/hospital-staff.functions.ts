@@ -223,7 +223,7 @@ export const resetHospitalStaffPassword = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: staff, error } = await supabaseAdmin
       .from("hospital_staff")
-      .select("id, hospital_id, user_id, email")
+      .select("id, hospital_id, user_id, email, full_name, job_role")
       .eq("id", data.staffId)
       .maybeSingle();
     if (error) throw new Error(error.message);
