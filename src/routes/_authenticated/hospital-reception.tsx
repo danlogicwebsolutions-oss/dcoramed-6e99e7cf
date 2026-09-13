@@ -377,6 +377,14 @@ function Reception() {
           })}
         </TabsContent>
       </Tabs>
+
+      <PatientProfileDialog
+        patient={patients.find((p) => p.id === profileId) ?? null}
+        openVisits={encounters.filter((e) => e.hospital_patient_id === profileId)}
+        busy={busy}
+        onClose={() => setProfileId(null)}
+        onStartVisit={startVisit}
+      />
     </HospitalPortalShell>
   );
 }
