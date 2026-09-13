@@ -11,6 +11,8 @@ interface Props {
   fullName?: string
   joinUrl?: string
   inviteCode?: string
+  loginEmail?: string
+  tempPassword?: string
 }
 
 /**
@@ -23,6 +25,8 @@ const Email = ({
   fullName,
   joinUrl = 'https://www.dcoramed.com/hospital-join',
   inviteCode = '',
+  loginEmail = '',
+  tempPassword = '',
 }: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
@@ -46,6 +50,24 @@ const Email = ({
         <Section style={{ margin: '22px 0' }}>
           <Button href={joinUrl} style={button}>Accept invitation</Button>
         </Section>
+        {loginEmail ? (
+          <Text style={paragraph}>
+            Sign-in email: <strong>{loginEmail}</strong>
+            {tempPassword ? (
+              <>
+                <br />
+                Temporary password: <strong>{tempPassword}</strong>
+                <br />
+                Please change this password after your first sign-in.
+              </>
+            ) : (
+              <>
+                <br />
+                Use the D-Coramed password you already have for this email address.
+              </>
+            )}
+          </Text>
+        ) : null}
         {inviteCode ? (
           <Text style={paragraph}>
             If the button does not work, open {joinUrl} and paste this invitation code:{' '}
@@ -75,6 +97,8 @@ export const template = {
     fullName: 'Chinwe Okafor',
     joinUrl: 'https://www.dcoramed.com/hospital-join?token=example-token',
     inviteCode: 'example-token',
+    loginEmail: 'chinwe@example.com',
+    tempPassword: 'Kbfjrtq-4821',
   },
 } satisfies TemplateEntry
 

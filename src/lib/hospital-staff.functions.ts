@@ -155,18 +155,30 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
       .upsert({ user_id: userId, role: appRole as never }, { onConflict: "user_id,role" });
     if (roleErr) throw new Error(roleErr.message);
 
-    const { error: staffErr } = await supabaseAdmin.from("hospital_staff").upsert(
-      {
-        hospital_id: data.hospitalId,
-        user_id: userId,
-        department_id: data.departmentId ?? null,
-        job_role: data.jobRole as never,
-        full_name: data.fullName.trim(),
-        email,
-        is_active: true,
-      },
-      { onConflict: "hospital_id,user_id" },
-    );
+    // hospital_staff has no (hospital_id, user_id) unique constraint — its
+    // unique key includes job_role — so resolve any existing row by hand
+    // instead of relying on ON CONFLICT.
+    const staffRow = {
+      hospital_id: data.hospitalId,
+      user_id: userId,
+      department_id: data.departmentId ?? null,
+      job_role: data.jobRole as never,
+      full_name: data.fullName.trim(),
+      email,
+      is_active: true,
+    };
+
+    const { data: priorRows } = await supabaseAdmin
+      .from("hospital_staff")
+      .select("id")
+      .eq("hospital_id", data.hospitalId)
+      .eq("user_id", userId)
+      .limit(1);
+    const prior = priorRows?.[0];
+
+    const { error: staffErr } = prior
+      ? await supabaseAdmin.from("hospital_staff").update(staffRow).eq("id", prior.id)
+      : await supabaseAdmin.from("hospital_staff").insert(staffRow);
     if (staffErr) throw new Error(staffErr.message);
 
     let emailed = false;
@@ -182,7 +194,9 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
           roleLabel: JOB_ROLE_LABELS[data.jobRole] ?? "staff member",
           fullName: data.fullName.trim(),
           joinUrl: `${(process.env['PUBLIC_SITE_URL'] || "https://www.dcoramed.com").replace(/\/$/, "")}/auth`,
-          inviteCode: created ? password : "Use your existing D-Coramed password",
+          loginEmail: email,
+          tempPassword: created ? password : "",
+          workstationLabel: JOB_ROLE_LABELS[data.jobRole] ?? "staff member",
         },
       });
       emailed = res.ok;
@@ -209,7 +223,7 @@ export const resetHospitalStaffPassword = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: staff, error } = await supabaseAdmin
       .from("hospital_staff")
-      .select("id, hospital_id, user_id, email")
+      .select("id, hospital_id, user_id, email, full_name, job_role")
       .eq("id", data.staffId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -220,7 +234,35 @@ export const resetHospitalStaffPassword = createServerFn({ method: "POST" })
     const password = temporaryPassword();
     const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(staff.user_id, { password });
     if (updErr) throw new Error(updErr.message);
-    return { ok: true, email: staff.email, password };
+
+    // Send the new sign-in details to the staff member's own inbox.
+    let emailed = false;
+    if (staff.email) {
+      try {
+        const { data: hospitalRow } = await supabaseAdmin
+          .from("hospitals").select("name").eq("id", staff.hospital_id).maybeSingle();
+        const { sendServerEmail } = await import("@/lib/email/enqueue.server");
+        const res = await sendServerEmail({
+          templateName: "hospital-invite",
+          recipientEmail: staff.email,
+          idempotencyKey: `hospital-staff-reset:${staff.id}:${Date.now()}`,
+          category: "account_security",
+          templateData: {
+            hospitalName: hospitalRow?.name ?? "your hospital",
+            roleLabel: JOB_ROLE_LABELS[String(staff.job_role)] ?? "staff member",
+            fullName: staff.full_name ?? undefined,
+            joinUrl: `${(process.env['PUBLIC_SITE_URL'] || "https://www.dcoramed.com").replace(/\/$/, "")}/auth`,
+            loginEmail: staff.email,
+            tempPassword: password,
+          },
+        });
+        emailed = res.ok;
+      } catch {
+        emailed = false;
+      }
+    }
+
+    return { ok: true, email: staff.email, password, emailed };
   });
 
 /** Changes the job role (and matching portal access) of a staff member. */
