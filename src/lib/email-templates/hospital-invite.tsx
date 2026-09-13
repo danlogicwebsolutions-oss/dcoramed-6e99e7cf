@@ -97,6 +97,8 @@ export const template = {
     fullName: 'Chinwe Okafor',
     joinUrl: 'https://www.dcoramed.com/hospital-join?token=example-token',
     inviteCode: 'example-token',
+    loginEmail: 'chinwe@example.com',
+    tempPassword: 'Kbfjrtq-4821',
   },
 } satisfies TemplateEntry
 
