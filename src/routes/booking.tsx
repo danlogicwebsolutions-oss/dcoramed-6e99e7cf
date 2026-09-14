@@ -99,19 +99,24 @@ function Booking() {
 
   useEffect(() => {
     if (!selectedProvider) { setAvailability([]); setTaken(new Set()); return; }
+    let cancelled = false;
     (async () => {
-      const [{ data: av }, { data: bk }] = await Promise.all([
-        supabase.from("provider_availability").select("*").eq("provider_id", selectedProvider).eq("active", true),
-        supabase.from("bookings").select("scheduled_at,duration_minutes")
-          .eq("provider_id", selectedProvider)
-          .gte("scheduled_at", `${date}T00:00:00Z`)
-          .lte("scheduled_at", `${date}T23:59:59Z`),
-      ]);
-      setAvailability(av ?? []);
-      setTaken(new Set((bk ?? []).map((b: any) => b.scheduled_at)));
+      try {
+        // Public server fn: availability + taken slots for signed-out visitors too.
+        const res = await getProviderDaySlots({ data: { providerId: selectedProvider, date } });
+        if (cancelled) return;
+        setAvailability(res?.availability ?? []);
+        setTaken(new Set((res?.taken ?? []) as string[]));
+      } catch {
+        if (cancelled) return;
+        setAvailability([]);
+        setTaken(new Set());
+      }
       setSlot("");
     })();
+    return () => { cancelled = true; };
   }, [selectedProvider, date]);
+
 
   const slots = buildSlots(date, availability, taken);
   const slotMinutes = slots.find((s) => s.iso === slot)?.minutes ?? 30;
