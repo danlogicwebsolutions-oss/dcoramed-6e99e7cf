@@ -1189,6 +1189,74 @@ export type Database = {
           },
         ]
       }
+      hospital_drugs: {
+        Row: {
+          batch_number: string | null
+          code: string | null
+          cost_price_kobo: number
+          created_at: string
+          created_by: string | null
+          expiry_date: string | null
+          form: string | null
+          hospital_id: string
+          id: string
+          is_active: boolean
+          name: string
+          pack_unit: string
+          reorder_level: number
+          stock_on_hand: number
+          strength: string | null
+          unit_price_kobo: number
+          updated_at: string
+        }
+        Insert: {
+          batch_number?: string | null
+          code?: string | null
+          cost_price_kobo?: number
+          created_at?: string
+          created_by?: string | null
+          expiry_date?: string | null
+          form?: string | null
+          hospital_id: string
+          id?: string
+          is_active?: boolean
+          name: string
+          pack_unit?: string
+          reorder_level?: number
+          stock_on_hand?: number
+          strength?: string | null
+          unit_price_kobo?: number
+          updated_at?: string
+        }
+        Update: {
+          batch_number?: string | null
+          code?: string | null
+          cost_price_kobo?: number
+          created_at?: string
+          created_by?: string | null
+          expiry_date?: string | null
+          form?: string | null
+          hospital_id?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          pack_unit?: string
+          reorder_level?: number
+          stock_on_hand?: number
+          strength?: string | null
+          unit_price_kobo?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_drugs_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hospital_encounter_stage_history: {
         Row: {
           actor_role: Database["public"]["Enums"]["hospital_job_role"] | null
@@ -1730,6 +1798,83 @@ export type Database = {
             columns: ["hospital_id"]
             isOneToOne: false
             referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_stock_movements: {
+        Row: {
+          created_at: string
+          direction: string
+          drug_id: string
+          encounter_id: string | null
+          hospital_id: string
+          id: string
+          note: string | null
+          prescription_id: string | null
+          quantity: number
+          reason: string
+          recorded_by: string | null
+          reference: string | null
+          unit_value_kobo: number
+        }
+        Insert: {
+          created_at?: string
+          direction: string
+          drug_id: string
+          encounter_id?: string | null
+          hospital_id: string
+          id?: string
+          note?: string | null
+          prescription_id?: string | null
+          quantity: number
+          reason?: string
+          recorded_by?: string | null
+          reference?: string | null
+          unit_value_kobo?: number
+        }
+        Update: {
+          created_at?: string
+          direction?: string
+          drug_id?: string
+          encounter_id?: string | null
+          hospital_id?: string
+          id?: string
+          note?: string | null
+          prescription_id?: string | null
+          quantity?: number
+          reason?: string
+          recorded_by?: string | null
+          reference?: string | null
+          unit_value_kobo?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_stock_movements_drug_id_fkey"
+            columns: ["drug_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_drugs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_stock_movements_encounter_id_fkey"
+            columns: ["encounter_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_encounters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_stock_movements_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_stock_movements_prescription_id_fkey"
+            columns: ["prescription_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_prescriptions"
             referencedColumns: ["id"]
           },
         ]
@@ -3408,6 +3553,7 @@ export type Database = {
         | "pharmacist"
         | "cashier"
         | "records_officer"
+        | "accountant"
       institution_kind: "hospital" | "clinic" | "pharmacy" | "lab" | "hmo"
     }
     CompositeTypes: {
@@ -3567,6 +3713,7 @@ export const Constants = {
         "pharmacist",
         "cashier",
         "records_officer",
+        "accountant",
       ],
       institution_kind: ["hospital", "clinic", "pharmacy", "lab", "hmo"],
     },
