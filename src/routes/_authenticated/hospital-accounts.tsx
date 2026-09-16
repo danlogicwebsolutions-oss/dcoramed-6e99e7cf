@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/hospital-accounts")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: HospitalAccounts;
+  component: HospitalAccounts,
 });
 
 type Invoice = {
