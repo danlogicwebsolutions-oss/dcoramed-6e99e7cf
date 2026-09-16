@@ -1449,6 +1449,7 @@ export type Database = {
           encounter_id: string
           hospital_id: string
           id: string
+          invoice_kind: string
           invoice_number: string | null
           issued_by: string | null
           paid_at: string | null
@@ -1466,6 +1467,7 @@ export type Database = {
           encounter_id: string
           hospital_id: string
           id?: string
+          invoice_kind?: string
           invoice_number?: string | null
           issued_by?: string | null
           paid_at?: string | null
@@ -1483,6 +1485,7 @@ export type Database = {
           encounter_id?: string
           hospital_id?: string
           id?: string
+          invoice_kind?: string
           invoice_number?: string | null
           issued_by?: string | null
           paid_at?: string | null
@@ -1660,6 +1663,56 @@ export type Database = {
           },
           {
             foreignKeyName: "hospital_prescriptions_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_service_prices: {
+        Row: {
+          amount_kobo: number
+          category: string
+          code: string
+          created_at: string
+          created_by: string | null
+          hospital_id: string
+          id: string
+          is_active: boolean
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          amount_kobo?: number
+          category?: string
+          code: string
+          created_at?: string
+          created_by?: string | null
+          hospital_id: string
+          id?: string
+          is_active?: boolean
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          amount_kobo?: number
+          category?: string
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          hospital_id?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_service_prices_hospital_id_fkey"
             columns: ["hospital_id"]
             isOneToOne: false
             referencedRelation: "hospitals"
