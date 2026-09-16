@@ -78,6 +78,7 @@ const APP_ROLE_FOR_JOB: Record<string, string> = {
   receptionist: "hospital_staff",
   cashier: "hospital_staff",
   records_officer: "hospital_staff",
+  accountant: "hospital_staff",
 };
 
 /** Where each hospital job role starts work after accepting the invitation. */
@@ -91,6 +92,7 @@ const WORKSTATION_FOR_JOB: Record<string, string> = {
   receptionist: "/hospital-reception",
   cashier: "/hospital-reception",
   records_officer: "/hospital-reception",
+  accountant: "/hospital-accounts",
 };
 
 const JOB_ROLE_LABELS: Record<string, string> = {
@@ -103,6 +105,7 @@ const JOB_ROLE_LABELS: Record<string, string> = {
   pharmacist: "Pharmacist",
   cashier: "Cashier / billing",
   records_officer: "Records officer",
+  accountant: "Accountant",
 };
 
 const JOB_ROLE_VALUES = Object.keys(JOB_ROLE_LABELS) as [string, ...string[]];
