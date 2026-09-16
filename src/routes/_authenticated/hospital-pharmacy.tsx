@@ -67,17 +67,50 @@ function PharmacyStation() {
   useEffect(() => { void load(); }, [load]);
 
   async function dispense(item: Rx) {
+    if (!hospitalId) return;
     setBusy(item.id);
-    const price = prices[item.id] ? Math.round(Number(prices[item.id]) * 100) : item.unit_price_kobo;
+    // Match the prescription against the hospital drug store so dispensing
+    // deducts stock automatically and keeps inventory accounting accurate.
+    const { data: drug } = await supabase
+      .from("hospital_drugs")
+      .select("id, unit_price_kobo, stock_on_hand")
+      .eq("hospital_id", hospitalId)
+      .eq("is_active", true)
+      .ilike("name", item.medication.trim())
+      .maybeSingle();
+
+    const typedPrice = prices[item.id] ? Math.round(Number(prices[item.id]) * 100) : null;
+    const price =
+      typedPrice !== null && Number.isFinite(typedPrice)
+        ? typedPrice
+        : (drug?.unit_price_kobo ?? item.unit_price_kobo);
+
     const { error } = await supabase.from("hospital_prescriptions").update({
       status: "dispensed",
       dispensed_by: user?.id ?? null,
       dispensed_at: new Date().toISOString(),
       unit_price_kobo: typeof price === "number" && Number.isFinite(price) ? price : undefined,
     }).eq("id", item.id);
+    if (error) { setBusy(null); toast.error(error.message); return; }
+
+    const qty = item.quantity && item.quantity > 0 ? item.quantity : 1;
+    if (drug) {
+      const { error: moveErr } = await supabase.from("hospital_stock_movements").insert({
+        hospital_id: hospitalId,
+        drug_id: drug.id,
+        direction: "out",
+        quantity: qty,
+        unit_value_kobo: typeof price === "number" && Number.isFinite(price) ? price : drug.unit_price_kobo,
+        reason: "dispensed",
+        reference: `RX-${item.id.slice(0, 8)}`,
+        recorded_by: user?.id ?? null,
+      });
+      if (moveErr) toast.warning(`Dispensed, but stock was not deducted: ${moveErr.message}`);
+      else toast.success(`Medication dispensed · ${qty} deducted from the drug store`);
+    } else {
+      toast.success("Medication dispensed (not found in the drug store, so stock was unchanged)");
+    }
     setBusy(null);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Medication dispensed");
     await load();
   }
 
