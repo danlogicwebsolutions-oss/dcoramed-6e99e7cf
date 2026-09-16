@@ -100,6 +100,8 @@ const MENUS: Record<string, Group[]> = {
       { title: "Doctor Workstation", to: "/hospital-doctor", icon: Stethoscope },
       { title: "Lab & Radiology", to: "/hospital-diagnostics", icon: FlaskConical },
       { title: "Pharmacy", to: "/hospital-pharmacy", icon: Pill },
+      { title: "Drug Store & Inventory", to: "/hospital-inventory", icon: Boxes },
+      { title: "Accounts & Finance", to: "/hospital-accounts", icon: Calculator },
     ]},
     { label: "Hospital settings", items: [
       { title: "Portal Branding", to: "/hospital-branding", icon: Building2 },
