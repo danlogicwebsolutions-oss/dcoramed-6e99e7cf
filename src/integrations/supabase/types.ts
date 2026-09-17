@@ -1009,6 +1009,7 @@ export type Database = {
           assessment: string | null
           author_user_id: string | null
           created_at: string
+          diagnoses: Json
           diagnosis: string | null
           encounter_id: string
           examination_findings: string | null
@@ -1016,14 +1017,18 @@ export type Database = {
           history: string | null
           hospital_id: string
           id: string
+          investigations: Json
+          medications: Json
           plan: string | null
           presenting_complaint: string | null
+          procedures: Json
           updated_at: string
         }
         Insert: {
           assessment?: string | null
           author_user_id?: string | null
           created_at?: string
+          diagnoses?: Json
           diagnosis?: string | null
           encounter_id: string
           examination_findings?: string | null
@@ -1031,14 +1036,18 @@ export type Database = {
           history?: string | null
           hospital_id: string
           id?: string
+          investigations?: Json
+          medications?: Json
           plan?: string | null
           presenting_complaint?: string | null
+          procedures?: Json
           updated_at?: string
         }
         Update: {
           assessment?: string | null
           author_user_id?: string | null
           created_at?: string
+          diagnoses?: Json
           diagnosis?: string | null
           encounter_id?: string
           examination_findings?: string | null
@@ -1046,8 +1055,11 @@ export type Database = {
           history?: string | null
           hospital_id?: string
           id?: string
+          investigations?: Json
+          medications?: Json
           plan?: string | null
           presenting_complaint?: string | null
+          procedures?: Json
           updated_at?: string
         }
         Relationships: [
@@ -1208,6 +1220,8 @@ export type Database = {
           strength: string | null
           unit_price_kobo: number
           updated_at: string
+          who_code: string | null
+          who_code_label: string | null
         }
         Insert: {
           batch_number?: string | null
@@ -1227,6 +1241,8 @@ export type Database = {
           strength?: string | null
           unit_price_kobo?: number
           updated_at?: string
+          who_code?: string | null
+          who_code_label?: string | null
         }
         Update: {
           batch_number?: string | null
@@ -1246,6 +1262,8 @@ export type Database = {
           strength?: string | null
           unit_price_kobo?: number
           updated_at?: string
+          who_code?: string | null
+          who_code_label?: string | null
         }
         Relationships: [
           {
@@ -1683,6 +1701,8 @@ export type Database = {
           name: string
           sort_order: number
           updated_at: string
+          who_code: string | null
+          who_code_label: string | null
         }
         Insert: {
           amount_kobo?: number
@@ -1696,6 +1716,8 @@ export type Database = {
           name: string
           sort_order?: number
           updated_at?: string
+          who_code?: string | null
+          who_code_label?: string | null
         }
         Update: {
           amount_kobo?: number
@@ -1709,6 +1731,8 @@ export type Database = {
           name?: string
           sort_order?: number
           updated_at?: string
+          who_code?: string | null
+          who_code_label?: string | null
         }
         Relationships: [
           {

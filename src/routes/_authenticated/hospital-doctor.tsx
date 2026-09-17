@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TestPicker } from "@/components/lab/test-picker";
+import { ClinicalCodingSelector, type CodedEntry } from "@/components/clinical-coding-selector";
 import { toast } from "sonner";
 import { Stethoscope, Printer, FileText, Users, FlaskConical, Pill, CheckCircle2 } from "lucide-react";
 
@@ -158,6 +159,7 @@ function ConsultCard({
   const [tests, setTests] = useState("");
   const [rx, setRx] = useState({ medication: "", dosage: "", frequency: "", duration: "", quantity: "", instructions: "" });
   const [busy, setBusy] = useState(false);
+  const [coded, setCoded] = useState<CodedEntry[]>([]);
   const [cert, setCert] = useState({ open: false, kind: "sick_leave" as "sick_leave" | "fitness", from: "", to: "", remarks: "" });
   const latest = vitals[0];
   const patient = encounter.patient;
@@ -167,7 +169,7 @@ function ConsultCard({
     (async () => {
       const { data } = await supabase
         .from("hospital_clinical_notes")
-        .select("presenting_complaint, history, examination_findings, assessment, diagnosis, plan")
+        .select("presenting_complaint, history, examination_findings, assessment, diagnosis, plan, diagnoses, procedures, investigations, medications")
         .eq("encounter_id", encounter.id)
         .order("created_at", { ascending: false })
         .limit(1)
@@ -181,6 +183,13 @@ function ConsultCard({
           diagnosis: data.diagnosis ?? "",
           plan: data.plan ?? "",
         });
+        const row = data as unknown as Record<string, CodedEntry[] | null>;
+        setCoded([
+          ...(row.diagnoses ?? []),
+          ...(row.procedures ?? []),
+          ...(row.investigations ?? []),
+          ...(row.medications ?? []),
+        ]);
       }
     })();
   }, [encounter.id]);
@@ -230,6 +239,10 @@ function ConsultCard({
     const { error } = await supabase.from("hospital_clinical_notes").insert({
       hospital_id: hospitalId, encounter_id: encounter.id, author_user_id: userId,
       ...Object.fromEntries(Object.entries(note).map(([k, v]) => [k, v.trim() || null])),
+      diagnoses: coded.filter((c) => c.kind === "diagnosis"),
+      procedures: coded.filter((c) => c.kind === "procedure"),
+      investigations: coded.filter((c) => c.kind === "investigation"),
+      medications: coded.filter((c) => c.kind === "medication"),
       finalized_at: new Date().toISOString(),
     } as never);
     setBusy(false);
@@ -332,8 +345,10 @@ function ConsultCard({
             </div>
           ))}
         </div>
+        <ClinicalCodingSelector value={coded} onChange={setCoded} disabled={busy} />
+
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" disabled={busy} onClick={saveNote}>Save consultation note</Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={saveNote}>Submit chart note</Button>
           <Button size="sm" variant="outline" onClick={printConsult}>
             <Printer className="mr-1 h-4 w-4" /> Print consultation summary
           </Button>
