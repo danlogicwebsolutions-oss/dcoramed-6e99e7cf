@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { Boxes, Plus, ArrowDownToLine, ArrowUpFromLine, AlertTriangle, Lock } from "lucide-react";
+import { CodeLookupField } from "@/components/clinical-coding-selector";
 
 export const Route = createFileRoute("/_authenticated/hospital-inventory")({
   head: () => ({
@@ -61,6 +62,7 @@ function HospitalInventory() {
   const [form, setForm] = useState({ ...emptyDrug });
   const [editing, setEditing] = useState<Record<string, { price: string; cost: string }>>({});
   const [movement, setMovement] = useState<Record<string, { qty: string; reason: string; ref: string }>>({});
+  const [who, setWho] = useState<{ code: string; name: string } | null>(null);
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
@@ -105,11 +107,14 @@ function HospitalInventory() {
       reorder_level: Math.max(0, Number(form.reorder || 0)),
       batch_number: form.batch.trim() || null,
       expiry_date: form.expiry || null,
+      who_code: who?.code ?? null,
+      who_code_label: who?.name ?? null,
       created_by: user?.id ?? null,
-    });
+    } as never);
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     setForm({ ...emptyDrug });
+    setWho(null);
     toast.success("Medicine added to the store");
     await load();
   }
@@ -213,6 +218,14 @@ function HospitalInventory() {
                 <Input type="number" placeholder="Reorder level" value={form.reorder} onChange={(e) => setForm({ ...form, reorder: e.target.value })} />
                 <Input placeholder="Batch No." value={form.batch} onChange={(e) => setForm({ ...form, batch: e.target.value })} />
                 <Input type="date" value={form.expiry} onChange={(e) => setForm({ ...form, expiry: e.target.value })} />
+                <div className="md:col-span-2">
+                  <CodeLookupField
+                    label="Official medicine code (optional)"
+                    kind="medication"
+                    value={who}
+                    onPick={setWho}
+                  />
+                </div>
                 <Button onClick={addDrug} disabled={busy} className="md:col-span-1">Add medicine</Button>
               </CardContent>
             </Card>
