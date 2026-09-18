@@ -83,7 +83,8 @@ export function HospitalPortalShell({ ctx, title, description, allowed, children
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <LocalServerStatus hospitalId={hospital.id} />
           {jobRole ? <Badge variant="secondary">{JOB_ROLE_LABEL[jobRole]}</Badge> : null}
           <Button asChild variant="outline" size="sm">
             <Link to="/hospital">Hospital hub</Link>
