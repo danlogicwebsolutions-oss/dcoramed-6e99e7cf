@@ -65,6 +65,59 @@ export type Database = {
         }
         Relationships: []
       }
+      admissions: {
+        Row: {
+          admission_date: string | null
+          admission_reason: string
+          admitted_by: string | null
+          bed_number: string
+          created_at: string | null
+          discharge_date: string | null
+          hospital_id: string
+          id: string
+          patient_id: string
+          status: Database["public"]["Enums"]["admission_status_type"] | null
+          status_color_badge: string | null
+          ward_name: string
+        }
+        Insert: {
+          admission_date?: string | null
+          admission_reason: string
+          admitted_by?: string | null
+          bed_number: string
+          created_at?: string | null
+          discharge_date?: string | null
+          hospital_id: string
+          id?: string
+          patient_id: string
+          status?: Database["public"]["Enums"]["admission_status_type"] | null
+          status_color_badge?: string | null
+          ward_name: string
+        }
+        Update: {
+          admission_date?: string | null
+          admission_reason?: string
+          admitted_by?: string | null
+          bed_number?: string
+          created_at?: string | null
+          discharge_date?: string | null
+          hospital_id?: string
+          id?: string
+          patient_id?: string
+          status?: Database["public"]["Enums"]["admission_status_type"] | null
+          status_color_badge?: string | null
+          ward_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admissions_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       auth_telemetry: {
         Row: {
           created_at: string
@@ -2294,6 +2347,56 @@ export type Database = {
           },
         ]
       }
+      local_sync_queue: {
+        Row: {
+          attempts: number
+          created_at: string
+          created_by: string | null
+          hospital_id: string | null
+          id: string
+          kind: string
+          last_error: string | null
+          payload: Json
+          reference_id: string | null
+          status: string
+          synced_at: string | null
+        }
+        Insert: {
+          attempts?: number
+          created_at?: string
+          created_by?: string | null
+          hospital_id?: string | null
+          id?: string
+          kind: string
+          last_error?: string | null
+          payload?: Json
+          reference_id?: string | null
+          status?: string
+          synced_at?: string | null
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          created_by?: string | null
+          hospital_id?: string | null
+          id?: string
+          kind?: string
+          last_error?: string | null
+          payload?: Json
+          reference_id?: string | null
+          status?: string
+          synced_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "local_sync_queue_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       medical_access_logs: {
         Row: {
           accessor_role: string | null
@@ -2550,28 +2653,61 @@ export type Database = {
         Row: {
           avatar_url: string | null
           created_at: string
+          credentials_sent_via_email: boolean | null
+          credentials_sent_via_sms: boolean | null
+          current_clinical_status:
+            | Database["public"]["Enums"]["admission_status_type"]
+            | null
+          date_of_birth: string | null
           email: string
           full_name: string
+          gender: string | null
+          hospital_file_number: string | null
           id: string
+          medical_history: string | null
           phone: string | null
+          phone_number: string | null
+          primary_hospital_id: string | null
           user_id: string | null
         }
         Insert: {
           avatar_url?: string | null
           created_at?: string
+          credentials_sent_via_email?: boolean | null
+          credentials_sent_via_sms?: boolean | null
+          current_clinical_status?:
+            | Database["public"]["Enums"]["admission_status_type"]
+            | null
+          date_of_birth?: string | null
           email: string
           full_name: string
+          gender?: string | null
+          hospital_file_number?: string | null
           id?: string
+          medical_history?: string | null
           phone?: string | null
+          phone_number?: string | null
+          primary_hospital_id?: string | null
           user_id?: string | null
         }
         Update: {
           avatar_url?: string | null
           created_at?: string
+          credentials_sent_via_email?: boolean | null
+          credentials_sent_via_sms?: boolean | null
+          current_clinical_status?:
+            | Database["public"]["Enums"]["admission_status_type"]
+            | null
+          date_of_birth?: string | null
           email?: string
           full_name?: string
+          gender?: string | null
+          hospital_file_number?: string | null
           id?: string
+          medical_history?: string | null
           phone?: string | null
+          phone_number?: string | null
+          primary_hospital_id?: string | null
           user_id?: string | null
         }
         Relationships: []
@@ -3510,6 +3646,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_clinical_staff: { Args: { user_uid: string }; Returns: boolean }
       is_hospital_admin: {
         Args: { _hospital_id: string; _user_id: string }
         Returns: boolean
@@ -3601,6 +3738,11 @@ export type Database = {
       }
     }
     Enums: {
+      admission_status_type:
+        | "outpatient"
+        | "observation"
+        | "admitted"
+        | "discharged"
       app_role:
         | "patient"
         | "doctor"
@@ -3611,6 +3753,7 @@ export type Database = {
         | "hmo_admin"
         | "platform_admin"
         | "hospital_staff"
+      consultation_type: "physical" | "online"
       hospital_encounter_stage:
         | "reception"
         | "triage"
@@ -3759,6 +3902,12 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      admission_status_type: [
+        "outpatient",
+        "observation",
+        "admitted",
+        "discharged",
+      ],
       app_role: [
         "patient",
         "doctor",
@@ -3770,6 +3919,7 @@ export const Constants = {
         "platform_admin",
         "hospital_staff",
       ],
+      consultation_type: ["physical", "online"],
       hospital_encounter_stage: [
         "reception",
         "triage",

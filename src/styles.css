@@ -74,53 +74,54 @@
   --radius: 0.875rem;
   /* Subtle cream diagonal-grid paper texture used on all light surfaces */
   --texture-paper: url("/__l5e/assets-v1/e973939f-5e5d-4268-9cad-98938e79a6fb/cream-grid-texture.jpg");
-  --background: oklch(0.995 0.003 240);
-  --foreground: oklch(0.22 0.06 255);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.06 255);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.06 255);
-  --primary: oklch(0.33 0.09 255);
-  --primary-foreground: oklch(0.99 0.005 240);
-  --primary-bright: oklch(0.55 0.15 255);
-  --secondary: oklch(0.965 0.012 240);
-  --secondary-foreground: oklch(0.33 0.09 255);
-  --muted: oklch(0.965 0.012 240);
-  --muted-foreground: oklch(0.52 0.03 250);
-  --accent: oklch(0.72 0.16 165);
-  --accent-foreground: oklch(0.99 0.005 240);
-  --destructive: oklch(0.58 0.24 27);
-  --destructive-foreground: oklch(0.99 0.005 240);
-  --border: oklch(0.92 0.012 245);
-  --input: oklch(0.92 0.012 245);
-  --ring: oklch(0.55 0.15 255);
-  --emergency: oklch(0.55 0.15 255);
-  --emergency-foreground: oklch(0.99 0.005 240);
-  /* Landing brand band: warm cream header, deep navy hero, gold highlight */
-  --brand-cream: oklch(0.955 0.022 85);
-  --brand-cream-foreground: oklch(0.28 0.06 258);
-  --brand-navy: oklch(0.36 0.11 258);
-  --brand-navy-deep: oklch(0.26 0.10 262);
-  --brand-navy-foreground: oklch(0.98 0.008 240);
-  --brand-gold: oklch(0.85 0.15 92);
-  --gradient-hero: linear-gradient(135deg, oklch(0.33 0.09 255), oklch(0.55 0.15 255));
-  --gradient-wellness: linear-gradient(135deg, oklch(0.55 0.15 255), oklch(0.72 0.16 165));
-  --shadow-clinical: 0 10px 40px -12px color-mix(in oklab, oklch(0.33 0.09 255) 25%, transparent);
-  --shadow-soft: 0 4px 20px -8px color-mix(in oklab, oklch(0.33 0.09 255) 15%, transparent);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  /* D-Coramed sidebar: crisp navy + white for maximum clarity (always dark) */
-  --sidebar: oklch(0.30 0.09 258);
-  --sidebar-foreground: oklch(1 0 0);
-  --sidebar-primary: oklch(1 0 0);
-  --sidebar-primary-foreground: oklch(0.30 0.09 258);
-  --sidebar-accent: oklch(0.38 0.10 258);
-  --sidebar-accent-foreground: oklch(1 0 0);
-  --sidebar-border: oklch(1 0 0 / 16%);
-  --sidebar-ring: oklch(0.72 0.16 175);
+  /* D-CORAMED official palette */
+  --background: #F8FAFC;
+  --foreground: #0F172A;
+  --card: #FFFFFF;
+  --card-foreground: #0F172A;
+  --popover: #FFFFFF;
+  --popover-foreground: #0F172A;
+  --primary: #0E7490;
+  --primary-foreground: #F8FAFC;
+  --primary-bright: #06B6D4;
+  --secondary: #ECFEFF;
+  --secondary-foreground: #0E7490;
+  --muted: #F1F5F9;
+  --muted-foreground: #475569;
+  --accent: #06B6D4;
+  --accent-foreground: #04252C;
+  --destructive: #EF4444;
+  --destructive-foreground: #F8FAFC;
+  --border: #E2E8F0;
+  --input: #E2E8F0;
+  --ring: #06B6D4;
+  --emergency: #0E7490;
+  --emergency-foreground: #F8FAFC;
+  /* Landing brand band */
+  --brand-cream: #ECFEFF;
+  --brand-cream-foreground: #0F172A;
+  --brand-navy: #0E7490;
+  --brand-navy-deep: #0B5A70;
+  --brand-navy-foreground: #F8FAFC;
+  --brand-gold: #06B6D4;
+  --gradient-hero: linear-gradient(135deg, #0E7490, #06B6D4);
+  --gradient-wellness: linear-gradient(135deg, #0E7490, #06B6D4);
+  --shadow-clinical: 0 10px 40px -12px color-mix(in oklab, #0E7490 30%, transparent);
+  --shadow-soft: 0 4px 20px -8px color-mix(in oklab, #0E7490 18%, transparent);
+  --chart-1: #0E7490;
+  --chart-2: #06B6D4;
+  --chart-3: #10B981;
+  --chart-4: #F59E0B;
+  --chart-5: #8B5CF6;
+  /* Sidebar: deep cyan with white type */
+  --sidebar: #0E7490;
+  --sidebar-foreground: #FFFFFF;
+  --sidebar-primary: #FFFFFF;
+  --sidebar-primary-foreground: #0E7490;
+  --sidebar-accent: #06B6D4;
+  --sidebar-accent-foreground: #04252C;
+  --sidebar-border: color-mix(in oklab, #FFFFFF 22%, transparent);
+  --sidebar-ring: #06B6D4;
 }
 
 .dark {
@@ -148,14 +149,14 @@
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.30 0.09 258);
-  --sidebar-foreground: oklch(1 0 0);
-  --sidebar-primary: oklch(1 0 0);
-  --sidebar-primary-foreground: oklch(0.30 0.09 258);
-  --sidebar-accent: oklch(0.38 0.10 258);
-  --sidebar-accent-foreground: oklch(1 0 0);
-  --sidebar-border: oklch(1 0 0 / 16%);
-  --sidebar-ring: oklch(0.72 0.16 175);
+  --sidebar: #0B5A70;
+  --sidebar-foreground: #FFFFFF;
+  --sidebar-primary: #FFFFFF;
+  --sidebar-primary-foreground: #0B5A70;
+  --sidebar-accent: #06B6D4;
+  --sidebar-accent-foreground: #04252C;
+  --sidebar-border: color-mix(in oklab, #FFFFFF 22%, transparent);
+  --sidebar-ring: #06B6D4;
 }
 
 @layer base {
@@ -205,13 +206,9 @@
 }
 
 @utility emergency-strip {
-  background: linear-gradient(90deg,
-    oklch(0.33 0.09 255),
-    oklch(0.55 0.15 255) 40%,
-    oklch(0.72 0.16 165) 70%,
-    oklch(0.33 0.09 255));
+  background: linear-gradient(90deg, #0E7490, #06B6D4 40%, #0E7490 70%, #06B6D4);
   box-shadow:
-    0 -10px 30px -12px color-mix(in oklab, oklch(0.55 0.15 255) 70%, transparent),
+    0 -10px 30px -12px color-mix(in oklab, #06B6D4 70%, transparent),
     inset 0 1px 0 color-mix(in oklab, white 22%, transparent);
 }
 
@@ -284,28 +281,28 @@
 }
 
 @utility gradient-text {
-  background: linear-gradient(120deg, oklch(0.33 0.09 255), oklch(0.55 0.15 255) 40%, oklch(0.72 0.16 165) 75%, oklch(0.60 0.20 300));
+  background: linear-gradient(120deg, #0E7490, #06B6D4 60%, #0E7490);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 @utility btn-gradient {
-  background-image: linear-gradient(120deg, oklch(0.45 0.16 255), oklch(0.60 0.16 200) 50%, oklch(0.72 0.16 165));
+  background-image: linear-gradient(120deg, #0E7490, #06B6D4);
   color: white;
-  box-shadow: 0 12px 30px -12px color-mix(in oklab, oklch(0.55 0.15 255) 60%, transparent);
+  box-shadow: 0 12px 30px -12px color-mix(in oklab, #0E7490 60%, transparent);
   transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
   &:hover {
     filter: brightness(1.05);
     transform: translateY(-1px);
-    box-shadow: 0 18px 40px -16px color-mix(in oklab, oklch(0.55 0.15 255) 70%, transparent);
+    box-shadow: 0 18px 40px -16px color-mix(in oklab, #06B6D4 70%, transparent);
   }
 }
 
 @utility role-card-gradient {
   background:
     linear-gradient(180deg, color-mix(in oklab, white 80%, transparent), color-mix(in oklab, white 55%, transparent)),
-    linear-gradient(135deg, var(--tw-role-a, oklch(0.55 0.15 255)), var(--tw-role-b, oklch(0.72 0.16 165)));
+    linear-gradient(135deg, var(--tw-role-a, #0E7490), var(--tw-role-b, #06B6D4));
   border: 1px solid color-mix(in oklab, white 60%, transparent);
 }
 

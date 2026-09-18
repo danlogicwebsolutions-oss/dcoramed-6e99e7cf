@@ -17,7 +17,8 @@ import { startHospitalInvoicePayment, confirmHospitalInvoicePayment } from "@/li
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { PatientChart, ageSex, type ChartPatient } from "@/components/hospital/patient-chart";
 import { toast } from "sonner";
-import { Loader2, UserPlus, Receipt, CreditCard } from "lucide-react";
+import { Loader2, UserPlus, Receipt, CreditCard, Search } from "lucide-react";
+import { syncToLocalServer } from "@/services/hospitalSync";
 
 export const Route = createFileRoute("/_authenticated/hospital-reception")({
   head: () => ({
@@ -56,7 +57,8 @@ function Reception() {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "" });
+  const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "" });
+  const [lookup, setLookup] = useState("");
   const [visitPatient, setVisitPatient] = useState<string>("");
   const [complaint, setComplaint] = useState("");
   const [visitType, setVisitType] = useState("walk_in");
@@ -78,11 +80,29 @@ function Reception() {
 
   const patientOf = (id: string) => patients.find((p) => p.id === id);
 
+  /** Fills the form from a returning patient's existing record. */
+  function applyReturningPatient(p: Patient) {
+    setForm({
+      full_name: p.full_name ?? "",
+      phone: p.phone ?? "",
+      email: p.email ?? "",
+      gender: p.gender ?? "",
+      dob: p.date_of_birth ?? "",
+      address: "",
+      nok: p.next_of_kin_name ?? "",
+      nokPhone: p.next_of_kin_phone ?? "",
+      history: [p.allergies ? `Allergies: ${p.allergies}` : "", p.notes ?? ""].filter(Boolean).join("\n"),
+    });
+    setVisitPatient(p.id);
+    setLookup("");
+    toast.success(`Loaded ${p.full_name} (${p.mrn})`);
+  }
+
   async function registerPatient(ev: React.FormEvent) {
     ev.preventDefault();
     if (!hospitalId) return;
     setBusy(true);
-    const { error } = await supabase.from("hospital_patients").insert({
+    const { data, error } = await supabase.from("hospital_patients").insert({
       hospital_id: hospitalId,
       mrn: "",
       full_name: form.full_name.trim(),
@@ -93,12 +113,20 @@ function Reception() {
       address: form.address.trim() || null,
       next_of_kin_name: form.nok.trim() || null,
       next_of_kin_phone: form.nokPhone.trim() || null,
+      notes: form.history.trim() || null,
       created_by: user?.id ?? null,
-    });
+    }).select("id, mrn").maybeSingle();
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     toast.success("Patient registered with a new medical record number");
-    setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "" });
+    const res = await syncToLocalServer({
+      kind: "patient",
+      hospitalId,
+      referenceId: data?.id ?? null,
+      payload: { ...form, mrn: data?.mrn ?? null },
+    });
+    if (!res.synced) toast.message("Saved here — queued for the hospital server", { description: "It will sync when the local server is reachable." });
+    setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "" });
     await load();
   }
 
@@ -202,6 +230,11 @@ function Reception() {
     }
   }
 
+  const lq = lookup.trim().toLowerCase();
+  const matches = lq.length >= 2
+    ? patients.filter((p) => `${p.full_name} ${p.mrn} ${p.phone ?? ""}`.toLowerCase().includes(lq)).slice(0, 8)
+    : [];
+
   const filtered = patients.filter((p) =>
     !query.trim() || `${p.full_name} ${p.mrn} ${p.phone ?? ""}`.toLowerCase().includes(query.toLowerCase()),
   );
@@ -227,6 +260,40 @@ function Reception() {
             <CardHeader><CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" /> New patient</CardTitle></CardHeader>
             <CardContent>
               <form className="space-y-3" onSubmit={registerPatient}>
+                <div className="space-y-2">
+                  <Label htmlFor="p-lookup" className="flex items-center gap-1.5">
+                    <Search className="h-3.5 w-3.5" /> Returning patient? Search name or file number
+                  </Label>
+                  <Input
+                    id="p-lookup"
+                    autoComplete="off"
+                    placeholder="e.g. Amaka or VIC-000123"
+                    value={lookup}
+                    onChange={(e) => setLookup(e.target.value)}
+                  />
+                  {lookup.trim().length >= 2 ? (
+                    <ul className="max-h-48 divide-y overflow-y-auto rounded-lg border bg-card">
+                      {matches.length === 0 ? (
+                        <li className="p-3 text-xs text-muted-foreground">No existing record matches — continue below to register a new patient.</li>
+                      ) : null}
+                      {matches.map((p) => (
+                        <li key={p.id}>
+                          <button
+                            type="button"
+                            className="flex w-full items-center justify-between gap-2 p-3 text-left text-sm hover:bg-muted"
+                            onClick={() => applyReturningPatient(p)}
+                          >
+                            <span>
+                              <span className="font-medium">{p.full_name}</span>
+                              <span className="block text-xs text-muted-foreground">{p.mrn}{p.phone ? ` · ${p.phone}` : ""}</span>
+                            </span>
+                            <Badge variant="secondary">Use record</Badge>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
                 <div className="space-y-2">
                   <Label htmlFor="p-name">Full name</Label>
                   <Input id="p-name" required value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
@@ -271,6 +338,10 @@ function Reception() {
                     <Label htmlFor="p-nokp">Next of kin phone</Label>
                     <Input id="p-nokp" value={form.nokPhone} onChange={(e) => setForm({ ...form, nokPhone: e.target.value })} />
                   </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="p-history">Medical history</Label>
+                  <Textarea id="p-history" rows={3} value={form.history} onChange={(e) => setForm({ ...form, history: e.target.value })} />
                 </div>
                 <Button type="submit" disabled={busy || !form.full_name.trim()}>
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register patient

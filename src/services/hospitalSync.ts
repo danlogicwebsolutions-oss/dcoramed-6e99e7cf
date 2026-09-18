@@ -1,0 +1,135 @@
+/**
+ * Local Hospital Server Sync Engine.
+ *
+ * Sends patient registrations, consultation notes and e-prescriptions to the
+ * hospital's on-premise server (VITE_LOCAL_SERVER_URL). When that server is not
+ * configured, unreachable or returns an error, the record is queued in the
+ * cloud database with status "pending_sync" so nothing is ever lost.
+ */
+import { supabase } from "@/integrations/supabase/client";
+
+export type SyncKind = "patient" | "consultation_note" | "prescription";
+
+export type SyncResult = {
+  synced: boolean;
+  queued: boolean;
+  reason?: string;
+};
+
+const TIMEOUT_MS = 6000;
+
+export function localServerUrl(): string {
+  return (import.meta.env["VITE_LOCAL_SERVER_URL"] as string | undefined)?.replace(/\/+$/, "") ?? "";
+}
+
+async function timedFetch(url: string, init?: RequestInit) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...init, signal: ctrl.signal });
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/** Health probe used by the dashboard status badge. */
+export async function pingLocalServer(): Promise<{ online: boolean; configured: boolean }> {
+  const base = localServerUrl();
+  if (!base) return { online: false, configured: false };
+  try {
+    const res = await timedFetch(`${base}/api/health`, { method: "GET" });
+    return { online: res.ok, configured: true };
+  } catch {
+    return { online: false, configured: true };
+  }
+}
+
+async function queueLocally(
+  kind: SyncKind,
+  hospitalId: string | null,
+  referenceId: string | null,
+  payload: Record<string, unknown>,
+  reason: string,
+): Promise<SyncResult> {
+  const { error } = await supabase.from("local_sync_queue").insert({
+    hospital_id: hospitalId,
+    kind,
+    reference_id: referenceId,
+    payload: payload as never,
+    status: "pending_sync",
+    last_error: reason.slice(0, 500),
+  });
+  return { synced: false, queued: !error, reason: error ? error.message : reason };
+}
+
+/**
+ * Pushes a record to the local hospital server, falling back to the cloud queue.
+ * Never throws — callers treat the result as advisory.
+ */
+export async function syncToLocalServer(args: {
+  kind: SyncKind;
+  hospitalId: string | null;
+  referenceId?: string | null;
+  payload: Record<string, unknown>;
+}): Promise<SyncResult> {
+  const { kind, hospitalId, referenceId = null, payload } = args;
+  const base = localServerUrl();
+  if (!base) return queueLocally(kind, hospitalId, referenceId, payload, "local_server_not_configured");
+
+  const pushed = await pushToLocal(base, { kind, hospitalId, referenceId, payload });
+  if (pushed.ok) return { synced: true, queued: false };
+  return queueLocally(kind, hospitalId, referenceId, payload, pushed.reason);
+}
+
+/** Single raw push attempt; no queueing side effects. */
+async function pushToLocal(
+  base: string,
+  body: { kind: SyncKind; hospitalId: string | null; referenceId: string | null; payload: Record<string, unknown> },
+): Promise<{ ok: boolean; reason: string }> {
+  try {
+    const res = await timedFetch(`${base}/api/sync/patient`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, sentAt: new Date().toISOString() }),
+    });
+    return { ok: res.ok, reason: res.ok ? "" : `local_server_http_${res.status}` };
+  } catch (err) {
+    return { ok: false, reason: err instanceof Error ? err.message : "local_server_unreachable" };
+  }
+}
+
+/** Retries everything still queued for this hospital. */
+export async function flushSyncQueue(hospitalId: string | null): Promise<{ sent: number; left: number }> {
+  if (!hospitalId || !localServerUrl()) return { sent: 0, left: 0 };
+  const { data } = await supabase
+    .from("local_sync_queue")
+    .select("id, kind, reference_id, payload, attempts")
+    .eq("hospital_id", hospitalId)
+    .eq("status", "pending_sync")
+    .order("created_at", { ascending: true })
+    .limit(50);
+
+  const base = localServerUrl();
+  let sent = 0;
+  for (const row of data ?? []) {
+    const res = await pushToLocal(base, {
+      kind: row.kind as SyncKind,
+      hospitalId,
+      referenceId: row.reference_id,
+      payload: (row.payload ?? {}) as Record<string, unknown>,
+    });
+    if (res.ok) {
+      await supabase
+        .from("local_sync_queue")
+        .update({ status: "synced", synced_at: new Date().toISOString() })
+        .eq("id", row.id);
+      sent += 1;
+    } else {
+      await supabase
+        .from("local_sync_queue")
+        .update({ attempts: (row.attempts ?? 0) + 1 })
+        .eq("id", row.id);
+    }
+  }
+  return { sent, left: (data?.length ?? 0) - sent };
+}
