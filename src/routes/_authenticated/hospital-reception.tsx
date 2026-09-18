@@ -78,11 +78,29 @@ function Reception() {
 
   const patientOf = (id: string) => patients.find((p) => p.id === id);
 
+  /** Fills the form from a returning patient's existing record. */
+  function useReturningPatient(p: Patient) {
+    setForm({
+      full_name: p.full_name ?? "",
+      phone: p.phone ?? "",
+      email: p.email ?? "",
+      gender: p.gender ?? "",
+      dob: p.date_of_birth ?? "",
+      address: "",
+      nok: p.next_of_kin_name ?? "",
+      nokPhone: p.next_of_kin_phone ?? "",
+      history: [p.allergies ? `Allergies: ${p.allergies}` : "", p.notes ?? ""].filter(Boolean).join("\n"),
+    });
+    setVisitPatient(p.id);
+    setLookup("");
+    toast.success(`Loaded ${p.full_name} (${p.mrn})`);
+  }
+
   async function registerPatient(ev: React.FormEvent) {
     ev.preventDefault();
     if (!hospitalId) return;
     setBusy(true);
-    const { error } = await supabase.from("hospital_patients").insert({
+    const { data, error } = await supabase.from("hospital_patients").insert({
       hospital_id: hospitalId,
       mrn: "",
       full_name: form.full_name.trim(),
@@ -93,12 +111,20 @@ function Reception() {
       address: form.address.trim() || null,
       next_of_kin_name: form.nok.trim() || null,
       next_of_kin_phone: form.nokPhone.trim() || null,
+      notes: form.history.trim() || null,
       created_by: user?.id ?? null,
-    });
+    }).select("id, mrn").maybeSingle();
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     toast.success("Patient registered with a new medical record number");
-    setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "" });
+    const res = await syncToLocalServer({
+      kind: "patient",
+      hospitalId,
+      referenceId: data?.id ?? null,
+      payload: { ...form, mrn: data?.mrn ?? null },
+    });
+    if (!res.synced) toast.message("Saved here — queued for the hospital server", { description: "It will sync when the local server is reachable." });
+    setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "" });
     await load();
   }
 
