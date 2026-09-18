@@ -81,7 +81,7 @@ function Reception() {
   const patientOf = (id: string) => patients.find((p) => p.id === id);
 
   /** Fills the form from a returning patient's existing record. */
-  function useReturningPatient(p: Patient) {
+  function applyReturningPatient(p: Patient) {
     setForm({
       full_name: p.full_name ?? "",
       phone: p.phone ?? "",
@@ -281,7 +281,7 @@ function Reception() {
                           <button
                             type="button"
                             className="flex w-full items-center justify-between gap-2 p-3 text-left text-sm hover:bg-muted"
-                            onClick={() => useReturningPatient(p)}
+                            onClick={() => applyReturningPatient(p)}
                           >
                             <span>
                               <span className="font-medium">{p.full_name}</span>
