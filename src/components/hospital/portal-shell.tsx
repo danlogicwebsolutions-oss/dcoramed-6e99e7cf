@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { JOB_ROLE_LABEL, type JobRole, type HospitalContext } from "@/hooks/use-hospital";
 import dcoramedLogo from "@/assets/dcoramed-logo.png";
 import { useHospitalLogo } from "@/hooks/use-hospital-logo";
+import { LocalServerStatus } from "@/components/local-server-status";
 
 type Props = {
   ctx: HospitalContext;
