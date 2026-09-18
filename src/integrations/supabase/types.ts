@@ -2347,6 +2347,56 @@ export type Database = {
           },
         ]
       }
+      local_sync_queue: {
+        Row: {
+          attempts: number
+          created_at: string
+          created_by: string | null
+          hospital_id: string | null
+          id: string
+          kind: string
+          last_error: string | null
+          payload: Json
+          reference_id: string | null
+          status: string
+          synced_at: string | null
+        }
+        Insert: {
+          attempts?: number
+          created_at?: string
+          created_by?: string | null
+          hospital_id?: string | null
+          id?: string
+          kind: string
+          last_error?: string | null
+          payload?: Json
+          reference_id?: string | null
+          status?: string
+          synced_at?: string | null
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          created_by?: string | null
+          hospital_id?: string | null
+          id?: string
+          kind?: string
+          last_error?: string | null
+          payload?: Json
+          reference_id?: string | null
+          status?: string
+          synced_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "local_sync_queue_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       medical_access_logs: {
         Row: {
           accessor_role: string | null
