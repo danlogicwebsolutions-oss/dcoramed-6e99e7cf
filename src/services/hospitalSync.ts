@@ -76,19 +76,25 @@ export async function syncToLocalServer(args: {
   const base = localServerUrl();
   if (!base) return queueLocally(kind, hospitalId, referenceId, payload, "local_server_not_configured");
 
+  const pushed = await pushToLocal(base, { kind, hospitalId, referenceId, payload });
+  if (pushed.ok) return { synced: true, queued: false };
+  return queueLocally(kind, hospitalId, referenceId, payload, pushed.reason);
+}
+
+/** Single raw push attempt; no queueing side effects. */
+async function pushToLocal(
+  base: string,
+  body: { kind: SyncKind; hospitalId: string | null; referenceId: string | null; payload: Record<string, unknown> },
+): Promise<{ ok: boolean; reason: string }> {
   try {
     const res = await timedFetch(`${base}/api/sync/patient`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind, hospitalId, referenceId, payload, sentAt: new Date().toISOString() }),
+      body: JSON.stringify({ ...body, sentAt: new Date().toISOString() }),
     });
-    if (!res.ok) {
-      return queueLocally(kind, hospitalId, referenceId, payload, `local_server_http_${res.status}`);
-    }
-    return { synced: true, queued: false };
+    return { ok: res.ok, reason: res.ok ? "" : `local_server_http_${res.status}` };
   } catch (err) {
-    const reason = err instanceof Error ? err.message : "local_server_unreachable";
-    return queueLocally(kind, hospitalId, referenceId, payload, reason);
+    return { ok: false, reason: err instanceof Error ? err.message : "local_server_unreachable" };
   }
 }
 
@@ -103,15 +109,16 @@ export async function flushSyncQueue(hospitalId: string | null): Promise<{ sent:
     .order("created_at", { ascending: true })
     .limit(50);
 
+  const base = localServerUrl();
   let sent = 0;
   for (const row of data ?? []) {
-    const res = await syncToLocalServer({
+    const res = await pushToLocal(base, {
       kind: row.kind as SyncKind,
       hospitalId,
       referenceId: row.reference_id,
       payload: (row.payload ?? {}) as Record<string, unknown>,
     });
-    if (res.synced) {
+    if (res.ok) {
       await supabase
         .from("local_sync_queue")
         .update({ status: "synced", synced_at: new Date().toISOString() })
