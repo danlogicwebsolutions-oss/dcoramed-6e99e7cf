@@ -48,6 +48,7 @@ import { Route as AuthenticatedHospitalPharmacyRouteImport } from './routes/_aut
 import { Route as AuthenticatedHospitalNurseRouteImport } from './routes/_authenticated/hospital-nurse'
 import { Route as AuthenticatedHospitalJoinRouteImport } from './routes/_authenticated/hospital-join'
 import { Route as AuthenticatedHospitalInventoryRouteImport } from './routes/_authenticated/hospital-inventory'
+import { Route as AuthenticatedHospitalInjectionsRouteImport } from './routes/_authenticated/hospital-injections'
 import { Route as AuthenticatedHospitalDoctorRouteImport } from './routes/_authenticated/hospital-doctor'
 import { Route as AuthenticatedHospitalDiagnosticsRouteImport } from './routes/_authenticated/hospital-diagnostics'
 import { Route as AuthenticatedHospitalCareRouteImport } from './routes/_authenticated/hospital-care'
@@ -73,6 +74,7 @@ import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authent
 import { Route as AuthenticatedAdminVerificationRouteImport } from './routes/_authenticated/admin-verification'
 import { Route as AuthenticatedAdminPaymentsRouteImport } from './routes/_authenticated/admin-payments'
 import { Route as AuthenticatedAdminOnboardingRouteImport } from './routes/_authenticated/admin-onboarding'
+import { Route as AuthenticatedAdminHospitalsRouteImport } from './routes/_authenticated/admin-hospitals'
 import { Route as AuthenticatedAdminEmailsRouteImport } from './routes/_authenticated/admin-emails'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAccessLogsRouteImport } from './routes/_authenticated/access-logs'
@@ -298,6 +300,12 @@ const AuthenticatedHospitalInventoryRoute =
     path: '/hospital-inventory',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedHospitalInjectionsRoute =
+  AuthenticatedHospitalInjectionsRouteImport.update({
+    id: '/hospital-injections',
+    path: '/hospital-injections',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedHospitalDoctorRoute =
   AuthenticatedHospitalDoctorRouteImport.update({
     id: '/hospital-doctor',
@@ -440,6 +448,12 @@ const AuthenticatedAdminOnboardingRoute =
     path: '/admin-onboarding',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminHospitalsRoute =
+  AuthenticatedAdminHospitalsRouteImport.update({
+    id: '/admin-hospitals',
+    path: '/admin-hospitals',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminEmailsRoute =
   AuthenticatedAdminEmailsRouteImport.update({
     id: '/admin-emails',
@@ -564,6 +578,7 @@ export interface FileRoutesByFullPath {
   '/access-logs': typeof AuthenticatedAccessLogsRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/admin-emails': typeof AuthenticatedAdminEmailsRoute
+  '/admin-hospitals': typeof AuthenticatedAdminHospitalsRoute
   '/admin-onboarding': typeof AuthenticatedAdminOnboardingRoute
   '/admin-payments': typeof AuthenticatedAdminPaymentsRoute
   '/admin-verification': typeof AuthenticatedAdminVerificationRoute
@@ -589,6 +604,7 @@ export interface FileRoutesByFullPath {
   '/hospital-care': typeof AuthenticatedHospitalCareRoute
   '/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
   '/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
+  '/hospital-injections': typeof AuthenticatedHospitalInjectionsRoute
   '/hospital-inventory': typeof AuthenticatedHospitalInventoryRoute
   '/hospital-join': typeof AuthenticatedHospitalJoinRoute
   '/hospital-nurse': typeof AuthenticatedHospitalNurseRoute
@@ -647,6 +663,7 @@ export interface FileRoutesByTo {
   '/access-logs': typeof AuthenticatedAccessLogsRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/admin-emails': typeof AuthenticatedAdminEmailsRoute
+  '/admin-hospitals': typeof AuthenticatedAdminHospitalsRoute
   '/admin-onboarding': typeof AuthenticatedAdminOnboardingRoute
   '/admin-payments': typeof AuthenticatedAdminPaymentsRoute
   '/admin-verification': typeof AuthenticatedAdminVerificationRoute
@@ -672,6 +689,7 @@ export interface FileRoutesByTo {
   '/hospital-care': typeof AuthenticatedHospitalCareRoute
   '/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
   '/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
+  '/hospital-injections': typeof AuthenticatedHospitalInjectionsRoute
   '/hospital-inventory': typeof AuthenticatedHospitalInventoryRoute
   '/hospital-join': typeof AuthenticatedHospitalJoinRoute
   '/hospital-nurse': typeof AuthenticatedHospitalNurseRoute
@@ -732,6 +750,7 @@ export interface FileRoutesById {
   '/_authenticated/access-logs': typeof AuthenticatedAccessLogsRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/admin-emails': typeof AuthenticatedAdminEmailsRoute
+  '/_authenticated/admin-hospitals': typeof AuthenticatedAdminHospitalsRoute
   '/_authenticated/admin-onboarding': typeof AuthenticatedAdminOnboardingRoute
   '/_authenticated/admin-payments': typeof AuthenticatedAdminPaymentsRoute
   '/_authenticated/admin-verification': typeof AuthenticatedAdminVerificationRoute
@@ -757,6 +776,7 @@ export interface FileRoutesById {
   '/_authenticated/hospital-care': typeof AuthenticatedHospitalCareRoute
   '/_authenticated/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
   '/_authenticated/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
+  '/_authenticated/hospital-injections': typeof AuthenticatedHospitalInjectionsRoute
   '/_authenticated/hospital-inventory': typeof AuthenticatedHospitalInventoryRoute
   '/_authenticated/hospital-join': typeof AuthenticatedHospitalJoinRoute
   '/_authenticated/hospital-nurse': typeof AuthenticatedHospitalNurseRoute
@@ -817,6 +837,7 @@ export interface FileRouteTypes {
     | '/access-logs'
     | '/admin'
     | '/admin-emails'
+    | '/admin-hospitals'
     | '/admin-onboarding'
     | '/admin-payments'
     | '/admin-verification'
@@ -842,6 +863,7 @@ export interface FileRouteTypes {
     | '/hospital-care'
     | '/hospital-diagnostics'
     | '/hospital-doctor'
+    | '/hospital-injections'
     | '/hospital-inventory'
     | '/hospital-join'
     | '/hospital-nurse'
@@ -900,6 +922,7 @@ export interface FileRouteTypes {
     | '/access-logs'
     | '/admin'
     | '/admin-emails'
+    | '/admin-hospitals'
     | '/admin-onboarding'
     | '/admin-payments'
     | '/admin-verification'
@@ -925,6 +948,7 @@ export interface FileRouteTypes {
     | '/hospital-care'
     | '/hospital-diagnostics'
     | '/hospital-doctor'
+    | '/hospital-injections'
     | '/hospital-inventory'
     | '/hospital-join'
     | '/hospital-nurse'
@@ -984,6 +1008,7 @@ export interface FileRouteTypes {
     | '/_authenticated/access-logs'
     | '/_authenticated/admin'
     | '/_authenticated/admin-emails'
+    | '/_authenticated/admin-hospitals'
     | '/_authenticated/admin-onboarding'
     | '/_authenticated/admin-payments'
     | '/_authenticated/admin-verification'
@@ -1009,6 +1034,7 @@ export interface FileRouteTypes {
     | '/_authenticated/hospital-care'
     | '/_authenticated/hospital-diagnostics'
     | '/_authenticated/hospital-doctor'
+    | '/_authenticated/hospital-injections'
     | '/_authenticated/hospital-inventory'
     | '/_authenticated/hospital-join'
     | '/_authenticated/hospital-nurse'
@@ -1359,6 +1385,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHospitalInventoryRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/hospital-injections': {
+      id: '/_authenticated/hospital-injections'
+      path: '/hospital-injections'
+      fullPath: '/hospital-injections'
+      preLoaderRoute: typeof AuthenticatedHospitalInjectionsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/hospital-doctor': {
       id: '/_authenticated/hospital-doctor'
       path: '/hospital-doctor'
@@ -1534,6 +1567,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminOnboardingRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin-hospitals': {
+      id: '/_authenticated/admin-hospitals'
+      path: '/admin-hospitals'
+      fullPath: '/admin-hospitals'
+      preLoaderRoute: typeof AuthenticatedAdminHospitalsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin-emails': {
       id: '/_authenticated/admin-emails'
       path: '/admin-emails'
@@ -1684,6 +1724,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccessLogsRoute: typeof AuthenticatedAccessLogsRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAdminEmailsRoute: typeof AuthenticatedAdminEmailsRoute
+  AuthenticatedAdminHospitalsRoute: typeof AuthenticatedAdminHospitalsRoute
   AuthenticatedAdminOnboardingRoute: typeof AuthenticatedAdminOnboardingRoute
   AuthenticatedAdminPaymentsRoute: typeof AuthenticatedAdminPaymentsRoute
   AuthenticatedAdminVerificationRoute: typeof AuthenticatedAdminVerificationRoute
@@ -1709,6 +1750,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHospitalCareRoute: typeof AuthenticatedHospitalCareRoute
   AuthenticatedHospitalDiagnosticsRoute: typeof AuthenticatedHospitalDiagnosticsRoute
   AuthenticatedHospitalDoctorRoute: typeof AuthenticatedHospitalDoctorRoute
+  AuthenticatedHospitalInjectionsRoute: typeof AuthenticatedHospitalInjectionsRoute
   AuthenticatedHospitalInventoryRoute: typeof AuthenticatedHospitalInventoryRoute
   AuthenticatedHospitalJoinRoute: typeof AuthenticatedHospitalJoinRoute
   AuthenticatedHospitalNurseRoute: typeof AuthenticatedHospitalNurseRoute
@@ -1732,6 +1774,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccessLogsRoute: AuthenticatedAccessLogsRoute,
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAdminEmailsRoute: AuthenticatedAdminEmailsRoute,
+  AuthenticatedAdminHospitalsRoute: AuthenticatedAdminHospitalsRoute,
   AuthenticatedAdminOnboardingRoute: AuthenticatedAdminOnboardingRoute,
   AuthenticatedAdminPaymentsRoute: AuthenticatedAdminPaymentsRoute,
   AuthenticatedAdminVerificationRoute: AuthenticatedAdminVerificationRoute,
@@ -1757,6 +1800,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHospitalCareRoute: AuthenticatedHospitalCareRoute,
   AuthenticatedHospitalDiagnosticsRoute: AuthenticatedHospitalDiagnosticsRoute,
   AuthenticatedHospitalDoctorRoute: AuthenticatedHospitalDoctorRoute,
+  AuthenticatedHospitalInjectionsRoute: AuthenticatedHospitalInjectionsRoute,
   AuthenticatedHospitalInventoryRoute: AuthenticatedHospitalInventoryRoute,
   AuthenticatedHospitalJoinRoute: AuthenticatedHospitalJoinRoute,
   AuthenticatedHospitalNurseRoute: AuthenticatedHospitalNurseRoute,
