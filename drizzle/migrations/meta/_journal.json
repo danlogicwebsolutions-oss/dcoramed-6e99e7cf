@@ -57,6 +57,13 @@
       "when": 1790859965831,
       "tag": "0007_hms_registration_hmo",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1790859987775,
+      "tag": "0008_intake_payment_hmo_exempt",
+      "breakpoints": true
     }
   ]
 }
