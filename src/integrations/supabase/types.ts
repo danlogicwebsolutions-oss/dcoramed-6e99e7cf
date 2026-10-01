@@ -2030,6 +2030,277 @@ export type Database = {
           },
         ]
       }
+      hospital_oxygen_cylinders: {
+        Row: {
+          created_at: string
+          hospital_id: string
+          id: string
+          kind: string
+          last_checked_at: string | null
+          location: string | null
+          pressure_bar: number | null
+          serial: string
+          size: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          hospital_id: string
+          id?: string
+          kind?: string
+          last_checked_at?: string | null
+          location?: string | null
+          pressure_bar?: number | null
+          serial: string
+          size?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          hospital_id?: string
+          id?: string
+          kind?: string
+          last_checked_at?: string | null
+          location?: string | null
+          pressure_bar?: number | null
+          serial?: string
+          size?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_oxygen_cylinders_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_oxygen_logs: {
+        Row: {
+          at: string
+          event: string
+          hospital_id: string
+          id: string
+          lpm: number | null
+          notes: string | null
+          nurse_user_id: string | null
+          order_id: string
+          source: string | null
+        }
+        Insert: {
+          at?: string
+          event: string
+          hospital_id: string
+          id?: string
+          lpm?: number | null
+          notes?: string | null
+          nurse_user_id?: string | null
+          order_id: string
+          source?: string | null
+        }
+        Update: {
+          at?: string
+          event?: string
+          hospital_id?: string
+          id?: string
+          lpm?: number | null
+          notes?: string | null
+          nurse_user_id?: string | null
+          order_id?: string
+          source?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_oxygen_logs_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_oxygen_logs_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_oxygen_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_oxygen_orders: {
+        Row: {
+          amount_due_kobo: number
+          amount_paid_kobo: number
+          billing_status: string
+          copay_percent: number | null
+          created_at: string
+          current_lpm: number | null
+          current_source: string | null
+          delivery_mode: string
+          encounter_id: string | null
+          hospital_id: string
+          hospital_patient_id: string
+          hours: number
+          id: string
+          invoice_id: string | null
+          lpm_hours: number
+          notes: string | null
+          preauth_code: string | null
+          prescribed_by: string | null
+          priority: string
+          started_at: string | null
+          status: string
+          stopped_at: string | null
+          target_hours: number | null
+          target_lpm: number
+          total_kobo: number
+          updated_at: string
+        }
+        Insert: {
+          amount_due_kobo?: number
+          amount_paid_kobo?: number
+          billing_status?: string
+          copay_percent?: number | null
+          created_at?: string
+          current_lpm?: number | null
+          current_source?: string | null
+          delivery_mode: string
+          encounter_id?: string | null
+          hospital_id: string
+          hospital_patient_id: string
+          hours?: number
+          id?: string
+          invoice_id?: string | null
+          lpm_hours?: number
+          notes?: string | null
+          preauth_code?: string | null
+          prescribed_by?: string | null
+          priority?: string
+          started_at?: string | null
+          status?: string
+          stopped_at?: string | null
+          target_hours?: number | null
+          target_lpm: number
+          total_kobo?: number
+          updated_at?: string
+        }
+        Update: {
+          amount_due_kobo?: number
+          amount_paid_kobo?: number
+          billing_status?: string
+          copay_percent?: number | null
+          created_at?: string
+          current_lpm?: number | null
+          current_source?: string | null
+          delivery_mode?: string
+          encounter_id?: string | null
+          hospital_id?: string
+          hospital_patient_id?: string
+          hours?: number
+          id?: string
+          invoice_id?: string | null
+          lpm_hours?: number
+          notes?: string | null
+          preauth_code?: string | null
+          prescribed_by?: string | null
+          priority?: string
+          started_at?: string | null
+          status?: string
+          stopped_at?: string | null
+          target_hours?: number | null
+          target_lpm?: number
+          total_kobo?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_oxygen_orders_encounter_id_fkey"
+            columns: ["encounter_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_encounters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_oxygen_orders_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_oxygen_orders_hospital_patient_id_fkey"
+            columns: ["hospital_patient_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_oxygen_orders_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_oxygen_refills: {
+        Row: {
+          cost_kobo: number
+          created_at: string
+          cylinder_id: string | null
+          hospital_id: string
+          id: string
+          notes: string | null
+          pressure_after_bar: number | null
+          recorded_by: string | null
+          status: string
+          vendor: string | null
+        }
+        Insert: {
+          cost_kobo?: number
+          created_at?: string
+          cylinder_id?: string | null
+          hospital_id: string
+          id?: string
+          notes?: string | null
+          pressure_after_bar?: number | null
+          recorded_by?: string | null
+          status?: string
+          vendor?: string | null
+        }
+        Update: {
+          cost_kobo?: number
+          created_at?: string
+          cylinder_id?: string | null
+          hospital_id?: string
+          id?: string
+          notes?: string | null
+          pressure_after_bar?: number | null
+          recorded_by?: string | null
+          status?: string
+          vendor?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_oxygen_refills_cylinder_id_fkey"
+            columns: ["cylinder_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_oxygen_cylinders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_oxygen_refills_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hospital_patients: {
         Row: {
           address: string | null
@@ -2628,6 +2899,9 @@ export type Database = {
           mrn_seq: number
           name: string
           owner_user_id: string
+          oxygen_billing_mode: string
+          oxygen_rate_per_hour_kobo: number
+          oxygen_rate_per_lpm_hour_kobo: number
           payouts_ready: boolean
           paystack_subaccount_code: string | null
           phone: string | null
@@ -2661,6 +2935,9 @@ export type Database = {
           mrn_seq?: number
           name: string
           owner_user_id: string
+          oxygen_billing_mode?: string
+          oxygen_rate_per_hour_kobo?: number
+          oxygen_rate_per_lpm_hour_kobo?: number
           payouts_ready?: boolean
           paystack_subaccount_code?: string | null
           phone?: string | null
@@ -2694,6 +2971,9 @@ export type Database = {
           mrn_seq?: number
           name?: string
           owner_user_id?: string
+          oxygen_billing_mode?: string
+          oxygen_rate_per_hour_kobo?: number
+          oxygen_rate_per_lpm_hour_kobo?: number
           payouts_ready?: boolean
           paystack_subaccount_code?: string | null
           phone?: string | null
@@ -4260,6 +4540,24 @@ export type Database = {
         Returns: undefined
       }
       hms_complete_injection: { Args: { _rx_id: string }; Returns: undefined }
+      hms_oxygen_event: {
+        Args: {
+          _event: string
+          _lpm: number
+          _notes: string
+          _order_id: string
+          _source: string
+        }
+        Returns: undefined
+      }
+      hms_oxygen_pay: {
+        Args: { _method: string; _order_id: string }
+        Returns: undefined
+      }
+      hms_oxygen_vet: {
+        Args: { _copay_percent: number; _order_id: string; _preauth: string }
+        Returns: undefined
+      }
       hms_vet_order: {
         Args: {
           _copay_percent: number
