@@ -165,7 +165,6 @@ function RootComponent() {
             {`Navigated to ${pathname}`}
           </div>
           <Toaster position="top-center" richColors closeButton />
-          <EmergencyBanner />
           <CookieConsent />
         </AuthProvider>
       </AccessibilityProvider>
