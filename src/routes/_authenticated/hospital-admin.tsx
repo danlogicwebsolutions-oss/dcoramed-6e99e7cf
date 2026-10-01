@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useHospital, JOB_ROLES, JOB_ROLE_LABEL, STAGE_LABEL, type JobRole, type Stage } from "@/hooks/use-hospital";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
 import { ServicePriceEditor } from "@/components/hospital/service-price-editor";
+import { MedicalCatalogEditor } from "@/components/hospital/medical-catalog-editor";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -349,7 +350,7 @@ function HospitalAdmin() {
         </p>
       ) : null}
 
-      {ctx.hospital ? <div className="mb-6"><ServicePriceEditor hospitalId={ctx.hospital.id} /></div> : null}
+      {ctx.hospital ? <div className="mb-6 space-y-6"><ServicePriceEditor hospitalId={ctx.hospital.id} /><MedicalCatalogEditor hospitalId={ctx.hospital.id} /></div> : null}
 
 
       <div className="mb-6 grid gap-6 lg:grid-cols-2">
