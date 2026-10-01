@@ -11,6 +11,7 @@ import { template as supportMessageTemplate } from './support-message'
 import { template as hospitalInviteTemplate } from './hospital-invite'
 import { template as hospitalBillReceiptTemplate } from './hospital-bill-receipt'
 import { template as patientWelcomeTemplate } from './patient-welcome'
+import { template as hospitalBroadcastTemplate } from './hospital-broadcast'
 import SignupEmail from './signup'
 import RecoveryEmail from './recovery'
 import MagicLinkEmail from './magic-link'
@@ -33,6 +34,7 @@ export interface TemplateEntry {
  *   // then add to TEMPLATES: 'welcome': welcomeTemplate
  */
 export const TEMPLATES: Record<string, TemplateEntry> = {
+  'hospital-broadcast': hospitalBroadcastTemplate,
   welcome: welcomeTemplate,
   'booking-confirmation': bookingConfirmationTemplate,
   'order-confirmation': orderConfirmationTemplate,
