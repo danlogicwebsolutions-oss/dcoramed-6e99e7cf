@@ -293,13 +293,13 @@ function SignInForm() {
 
   return (
     <form onSubmit={submit} className="space-y-4 mt-5">
-      <Button type="button" onClick={google} disabled={googleBusy} className="w-full bg-white text-slate-900 hover:bg-slate-100 font-semibold border border-slate-300">
+      <Button type="button" onClick={google} disabled={googleBusy} className="w-full bg-card text-foreground hover:bg-muted font-semibold border border-border">
         {googleBusy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : (
           <svg className="h-4 w-4 mr-2" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
         )}
         Continue with Google
       </Button>
-      <div className="relative py-1"><div className="absolute inset-0 flex items-center"><div className="w-full border-t border-white/10" /></div><div className="relative flex justify-center text-[10px] uppercase tracking-widest"><span className="bg-black/50 px-2 text-slate-500">or with email</span></div></div>
+      <div className="relative py-1"><div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div><div className="relative flex justify-center text-[10px] uppercase tracking-widest"><span className="bg-card px-2 text-muted-foreground">or with email</span></div></div>
       <div className="space-y-1.5">
         <Label htmlFor="si-email" className="font-medium text-muted-foreground">Email</Label>
         <Input id="si-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="bg-muted/40" />
@@ -415,22 +415,22 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
   return (
     <form onSubmit={submit} className="space-y-4 mt-5">
       <div className="space-y-1.5">
-        <Label htmlFor="su-name" className="text-slate-300">Full name</Label>
-        <Input id="su-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} className="bg-white text-slate-900" />
+        <Label htmlFor="su-name" className="font-medium text-muted-foreground">Full name</Label>
+        <Input id="su-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} className="bg-muted/40" />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="su-email" className="text-slate-300">Email</Label>
-        <Input id="su-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="bg-white text-slate-900" />
+        <Label htmlFor="su-email" className="font-medium text-muted-foreground">Email</Label>
+        <Input id="su-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="bg-muted/40" />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="su-phone" className="text-slate-300">Phone</Label>
-        <Input id="su-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+234…" className="bg-white text-slate-900" />
+        <Label htmlFor="su-phone" className="font-medium text-muted-foreground">Phone</Label>
+        <Input id="su-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+234…" className="bg-muted/40" />
       </div>
       {availableRoles.length > 1 && (
         <div className="space-y-1.5">
-          <Label htmlFor="su-role" className="text-slate-300">I am a…</Label>
+          <Label htmlFor="su-role" className="font-medium text-muted-foreground">I am a…</Label>
           <Select value={role} onValueChange={(v) => setRole(v as AppRole)}>
-            <SelectTrigger id="su-role" className="bg-white text-slate-900"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="su-role" className="bg-muted/40"><SelectValue /></SelectTrigger>
             <SelectContent>
               {availableRoles.map((r) => <SelectItem key={r} value={r}>{ROLE_LABEL[r]}</SelectItem>)}
             </SelectContent>
@@ -438,14 +438,14 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
         </div>
       )}
       <div className="space-y-1.5">
-        <Label htmlFor="su-pw" className="text-slate-300">Password (min. 8 characters)</Label>
-        <Input id="su-pw" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className="bg-white text-slate-900" />
+        <Label htmlFor="su-pw" className="font-medium text-muted-foreground">Password (min. 8 characters)</Label>
+        <Input id="su-pw" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className="bg-muted/40" />
       </div>
-      <Button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold" disabled={busy}>
+      <Button type="submit" className="w-full font-semibold shadow-lg shadow-primary/20" disabled={busy}>
         {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Create account
       </Button>
       {createdFor && (
-        <div className="space-y-2 rounded-lg border border-teal-400/30 bg-teal-400/10 p-3 text-xs text-teal-100">
+        <div className="space-y-2 rounded-lg border border-primary/20 bg-primary/10 p-3 text-xs text-foreground/80">
           <p>
             We sent a confirmation link to <strong>{createdFor}</strong>. Open it to activate your{" "}
             {ROLE_LABEL[role]} account, then sign in. Check your spam or promotions folder too.
@@ -455,7 +455,7 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
             variant="outline"
             onClick={resendConfirm}
             disabled={resending || cooldown > 0 || sendCount >= 5}
-            className="w-full border-white/20 bg-transparent text-slate-100 hover:bg-white/10 hover:text-white"
+            className="w-full text-foreground hover:bg-muted"
           >
             {resending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
             {sendCount >= 5
@@ -465,13 +465,13 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
                 : "Didn't get it? Resend confirmation email"}
           </Button>
           {sendCount > 0 && sendCount < 5 && (
-            <p className="text-[10px] text-teal-200/80">
+            <p className="text-[10px] text-muted-foreground">
               Sent {sendCount} {sendCount === 1 ? "time" : "times"} · {5 - sendCount} left today.
             </p>
           )}
         </div>
       )}
-      <p className="text-[10px] text-slate-500 leading-relaxed">
+      <p className="text-[10px] text-muted-foreground leading-relaxed">
         Provider, HMO, pharmacy and lab accounts remain unverified until credentials are approved by a D-Coramed super admin.
       </p>
 
