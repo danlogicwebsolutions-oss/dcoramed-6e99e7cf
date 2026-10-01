@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { CalendarDays, Stethoscope, User } from "lucide-react";
 import { BookingActions } from "@/components/booking-actions";
 import { RatingDialog } from "@/components/rating-dialog";
+import { QueueStatusCard, CallPatientButton } from "@/components/queue-status-card";
 
 export const Route = createFileRoute("/_authenticated/appointments")({
   head: () => ({ meta: [{ title: "Appointments — D-Coramed" }, { name: "robots", content: "noindex" }] }),
@@ -34,7 +35,7 @@ function Appointments() {
     if (!user) return;
     const { data } = await supabase
       .from("bookings")
-      .select("id, scheduled_at, duration_minutes, status, reason, payment_status, provider_id, patient:patient_id(full_name,email), provider:provider_id(full_name,provider_type,user_id)")
+      .select("id, scheduled_at, duration_minutes, status, reason, payment_status, provider_id, queue_number, consultation_mode, patient:patient_id(full_name,email), provider:provider_id(full_name,provider_type,user_id)")
       .order("scheduled_at", { ascending: true, nullsFirst: false });
     setRows((data as unknown as Row[]) ?? []);
     setLoading(false);

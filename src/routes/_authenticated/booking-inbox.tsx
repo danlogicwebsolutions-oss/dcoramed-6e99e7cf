@@ -12,6 +12,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { respondToBookingRequest } from "@/lib/booking-lifecycle.functions";
 import { BookingActions } from "@/components/booking-actions";
 import { toast } from "sonner";
+import { CallPatientButton } from "@/components/queue-status-card";
 import { Inbox, MessageSquare, Check, X, Mail, Phone } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/booking-inbox")({
