@@ -1679,6 +1679,103 @@ export type Database = {
           },
         ]
       }
+      hospital_expenses: {
+        Row: {
+          amount_kobo: number
+          category: string
+          created_at: string
+          department: string | null
+          description: string
+          hospital_id: string
+          id: string
+          recorded_by: string | null
+          spent_on: string
+          vendor: string | null
+        }
+        Insert: {
+          amount_kobo: number
+          category: string
+          created_at?: string
+          department?: string | null
+          description: string
+          hospital_id: string
+          id?: string
+          recorded_by?: string | null
+          spent_on?: string
+          vendor?: string | null
+        }
+        Update: {
+          amount_kobo?: number
+          category?: string
+          created_at?: string
+          department?: string | null
+          description?: string
+          hospital_id?: string
+          id?: string
+          recorded_by?: string | null
+          spent_on?: string
+          vendor?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_expenses_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_hmo_receivables: {
+        Row: {
+          amount_kobo: number
+          amount_settled_kobo: number
+          created_at: string
+          hmo_name: string
+          hospital_id: string
+          id: string
+          notes: string | null
+          period_label: string
+          recorded_by: string | null
+          settled_at: string | null
+          status: string
+        }
+        Insert: {
+          amount_kobo: number
+          amount_settled_kobo?: number
+          created_at?: string
+          hmo_name: string
+          hospital_id: string
+          id?: string
+          notes?: string | null
+          period_label: string
+          recorded_by?: string | null
+          settled_at?: string | null
+          status?: string
+        }
+        Update: {
+          amount_kobo?: number
+          amount_settled_kobo?: number
+          created_at?: string
+          hmo_name?: string
+          hospital_id?: string
+          id?: string
+          notes?: string | null
+          period_label?: string
+          recorded_by?: string | null
+          settled_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_hmo_receivables_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hospital_hmo_tariffs: {
         Row: {
           amount_kobo: number
