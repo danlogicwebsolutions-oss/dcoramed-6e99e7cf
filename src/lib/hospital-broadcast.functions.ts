@@ -19,7 +19,7 @@ export const broadcastToPatients = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: ann, error } = await context.supabase
       .from("hospital_announcements")
-      .insert({ hospital_id: data.hospitalId, message: `${data.title}: ${data.message}`, kind: "update", audience: "patients", created_by: context.userId, ends_at: new Date(Date.now() + 7 * 864e5).toISOString() })
+      .insert({ hospital_id: data.hospitalId, message: `${data.title}: ${data.message}`, kind: "update", audience: "all", created_by: context.userId, ends_at: new Date(Date.now() + 7 * 864e5).toISOString() })
       .select("id")
       .single();
     if (error || !ann) throw new Error("Only the hospital admin can send messages to all patients.");
