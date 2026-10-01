@@ -9,5 +9,5 @@
 - [x] HMS P2: extra registrations (ANC/immunization/specialist), 30-day consult rule, HMO registration form
 - [x] HMS P3: routing engine (private pay-before-release, HMO vetting, pharmacy cashier partial pay)
 - [x] HMS P4: admin config (HMO list, tariffs, co-pay, validity days)
-- [ ] HMS P5: announcement ticker + patient broadcasts
+- [x] HMS P5: announcement ticker + patient broadcasts
 - [ ] HMS P6: accounting expenses, profit/loss, HMO receivables

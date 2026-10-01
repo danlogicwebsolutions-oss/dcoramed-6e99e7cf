@@ -43,3 +43,17 @@ export function AnnouncementTicker({ hospitalId, audience }: { hospitalId: strin
     </div>
   );
 }
+
+/** Patient-side: shows the news bar for each hospital the signed-in patient is registered with. */
+export function PatientAnnouncementTicker() {
+  const [ids, setIds] = useState<string[]>([]);
+  useEffect(() => {
+    void (async () => {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) return;
+      const { data } = await supabase.from("hospital_patients").select("hospital_id").eq("user_id", u.user.id);
+      setIds([...new Set((data ?? []).map((r) => r.hospital_id))]);
+    })();
+  }, []);
+  return <>{ids.map((id) => <AnnouncementTicker key={id} hospitalId={id} audience="patients" />)}</>;
+}
