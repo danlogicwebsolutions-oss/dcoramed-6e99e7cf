@@ -159,7 +159,7 @@ function Hero({ onDemo }: { onDemo: () => void }) {
                   <Link to="/auth">Hospital login</Link>
                 </Button>
                 <Button asChild size="lg" variant="ghost" className="rounded-full px-6 text-brand-navy-foreground hover:bg-brand-navy-foreground/10 font-semibold">
-                  <Link to="/booking">Book a doctor</Link>
+                  <Link to="/booking" search={{} as never}>Book a doctor</Link>
                 </Button>
               </div>
               <div className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-xs font-semibold">
