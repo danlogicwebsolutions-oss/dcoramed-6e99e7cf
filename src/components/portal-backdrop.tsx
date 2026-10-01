@@ -109,8 +109,8 @@ export function PortalBackdrop({
         </>
       ) : (
         <>
-          <div className="absolute inset-0 bg-white/60" />
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.85),rgba(255,255,255,0.6)_45%,rgba(255,255,255,0.9))]" />
+          <div className="absolute inset-0 bg-white/40" />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.78),rgba(255,255,255,0.45)_45%,rgba(255,255,255,0.88))]" />
         </>
       )}
     </div>
