@@ -207,8 +207,27 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
       emailed = false;
     }
 
+    let texted = false;
+    if (data.phone?.trim()) {
+      try {
+        const { sendSms } = await import("@/lib/sms.server");
+        const site = (process.env['PUBLIC_SITE_URL'] || "https://dcoramed.com").replace(/\/$/, "");
+        texted = await sendSms({
+          to: data.phone,
+          template: "hospital_staff_welcome",
+          recipientUserId: userId,
+          body: created
+            ? `Welcome to D-CORAMED! You've been added to ${hospital.name} as ${JOB_ROLE_LABELS[data.jobRole] ?? "staff"}. Login: ${email} | Password: ${password} | Sign in: ${site}/auth`
+            : `D-CORAMED: You've been added to ${hospital.name} as ${JOB_ROLE_LABELS[data.jobRole] ?? "staff"}. Sign in with your existing account at ${site}/auth`,
+        });
+      } catch {
+        texted = false;
+      }
+    }
+
     return {
       ok: true,
+      texted,
       created,
       emailed,
       email,
