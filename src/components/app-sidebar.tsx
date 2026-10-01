@@ -119,6 +119,7 @@ const MENUS: Record<string, Group[]> = {
   hospital_desk: [
     { label: "Front desk", items: [
       { title: "Reception & Billing", to: "/hospital-reception", icon: ClipboardList },
+      { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
   ],
