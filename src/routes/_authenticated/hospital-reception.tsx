@@ -60,7 +60,7 @@ function Reception() {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "" });
+  const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "" });
   const [lookup, setLookup] = useState("");
   const [visitPatient, setVisitPatient] = useState<string>("");
   const [complaint, setComplaint] = useState("");
@@ -70,7 +70,7 @@ function Reception() {
   const load = useCallback(async () => {
     if (!hospitalId) return;
     const [p, e, i] = await Promise.all([
-      supabase.from("hospital_patients").select("id, mrn, full_name, email, phone, gender, date_of_birth, blood_group, allergies, next_of_kin_name, next_of_kin_phone, notes").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200),
+      supabase.from("hospital_patients").select("id, mrn, full_name, email, phone, gender, date_of_birth, blood_group, allergies, next_of_kin_name, next_of_kin_phone, notes, payer_type, hmo_provider").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200),
       supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, visit_type, created_at").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false }),
       supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo, paystack_reference, invoice_kind").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
     ]);
@@ -86,6 +86,7 @@ function Reception() {
   /** Fills the form from a returning patient's existing record. */
   function applyReturningPatient(p: Patient) {
     setForm({
+      payer: "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "",
       full_name: p.full_name ?? "",
       phone: p.phone ?? "",
       email: p.email ?? "",
@@ -117,6 +118,13 @@ function Reception() {
       next_of_kin_name: form.nok.trim() || null,
       next_of_kin_phone: form.nokPhone.trim() || null,
       notes: form.history.trim() || null,
+      payer_type: form.payer,
+      hmo_provider: form.payer === "hmo" ? form.hmo.trim() || null : null,
+      hmo_enrollee_id: form.payer === "hmo" ? form.enrollee.trim() || null : null,
+      hmo_plan_type: form.payer === "hmo" ? form.plan || null : null,
+      hmo_employer: form.payer === "hmo" ? form.employer.trim() || null : null,
+      hmo_principal_name: form.payer === "hmo" ? form.principal.trim() || null : null,
+      hmo_principal_relationship: form.payer === "hmo" ? form.relationship || null : null,
       created_by: user?.id ?? null,
     }).select("id, mrn").maybeSingle();
     setBusy(false);
@@ -143,7 +151,7 @@ function Reception() {
       payload: { ...form, mrn: data?.mrn ?? null },
     });
     if (!res.synced) toast.message("Saved here — queued for the hospital server", { description: "It will sync when the local server is reachable." });
-    setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "" });
+    setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "" });
     await load();
   }
 
@@ -360,7 +368,39 @@ function Reception() {
                   <Label htmlFor="p-history">Medical history</Label>
                   <Textarea id="p-history" rows={3} value={form.history} onChange={(e) => setForm({ ...form, history: e.target.value })} />
                 </div>
-                <Button type="submit" disabled={busy || !form.full_name.trim()}>
+                <div className="space-y-2 rounded-md border p-3">
+                  <Label>Patient type</Label>
+                  <div className="flex gap-4 text-sm">
+                    {[["private", "Private (self-paying)"], ["hmo", "NHIS / HMO"]].map(([v, l]) => (
+                      <label key={v} className="flex items-center gap-2">
+                        <input type="radio" name="payer" checked={form.payer === v} onChange={() => setForm({ ...form, payer: v })} /> {l}
+                      </label>
+                    ))}
+                  </div>
+                  {form.payer === "hmo" ? (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1"><Label htmlFor="h-prov">HMO provider</Label>
+                        <Input id="h-prov" list="hmo-list" value={form.hmo} onChange={(e) => setForm({ ...form, hmo: e.target.value })} />
+                        <datalist id="hmo-list">{["NHIA (NHIS)", "Hygeia HMO", "AXA Mansard Health", "Leadway Health", "Reliance HMO", "Avon HMO", "Clearline HMO", "Total Health Trust", "Hallmark HMO", "Sterling Health"].map((h) => <option key={h} value={h} />)}</datalist>
+                      </div>
+                      <div className="space-y-1"><Label htmlFor="h-id">Policy / Enrollee ID</Label>
+                        <Input id="h-id" value={form.enrollee} onChange={(e) => setForm({ ...form, enrollee: e.target.value })} /></div>
+                      <div className="space-y-1"><Label htmlFor="h-plan">Plan type</Label>
+                        <select id="h-plan" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={form.plan} onChange={(e) => setForm({ ...form, plan: e.target.value })}>
+                          <option value="">Choose…</option><option value="primary">Primary</option><option value="secondary">Secondary</option><option value="tertiary">Tertiary</option>
+                        </select></div>
+                      <div className="space-y-1"><Label htmlFor="h-emp">Company / Employer</Label>
+                        <Input id="h-emp" value={form.employer} onChange={(e) => setForm({ ...form, employer: e.target.value })} /></div>
+                      <div className="space-y-1"><Label htmlFor="h-pri">Principal name</Label>
+                        <Input id="h-pri" value={form.principal} onChange={(e) => setForm({ ...form, principal: e.target.value })} /></div>
+                      <div className="space-y-1"><Label htmlFor="h-rel">Relationship to principal</Label>
+                        <select id="h-rel" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={form.relationship} onChange={(e) => setForm({ ...form, relationship: e.target.value })}>
+                          <option value="">Choose…</option>{["Self", "Spouse", "Child", "Parent", "Other dependant"].map((r) => <option key={r} value={r}>{r}</option>)}
+                        </select></div>
+                    </div>
+                  ) : null}
+                </div>
+                <Button type="submit" disabled={busy || !form.full_name.trim() || (form.payer === "hmo" && (!form.hmo.trim() || !form.enrollee.trim()))}>
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register patient
                 </Button>
               </form>
@@ -430,7 +470,8 @@ function Reception() {
                 {atReception.map((e) => {
                   const intake = invoices.find((i) => i.encounter_id === e.id && i.invoice_kind === "intake");
                   const emergency = e.visit_type === "emergency";
-                  const cleared = emergency || intake?.status === "paid";
+                  const hmo = (patientOf(e.hospital_patient_id) as { payer_type?: string } | undefined)?.payer_type === "hmo";
+                  const cleared = emergency || hmo || intake?.status === "paid";
                   const priorVisits = encounters.filter((x) => x.hospital_patient_id === e.hospital_patient_id).length;
                   return (
                     <li key={e.id} className="space-y-2 p-3 text-sm">
@@ -446,10 +487,12 @@ function Reception() {
                           Send to triage
                         </Button>
                       </div>
-                      {hospitalId && !emergency ? (
+                      {hmo ? <Badge variant="outline">NHIS / HMO — no upfront payment</Badge> : null}
+                      {hospitalId && !emergency && !hmo ? (
                         <IntakeBill
                           hospitalId={hospitalId}
                           encounterId={e.id}
+                          patientId={e.hospital_patient_id}
                           userId={user?.id ?? null}
                           invoice={intake}
                           isNewPatient={priorVisits <= 1}
