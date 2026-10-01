@@ -82,29 +82,30 @@ function AuthPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#0a1120] text-slate-100 relative overflow-hidden">
-      <PortalBackdrop portal={portal?.key ?? "default"} />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.15),transparent_55%),radial-gradient(ellipse_at_bottom,rgba(26,54,93,0.6),transparent_60%)]" />
-      <div className="absolute inset-0 bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2260%22 height=%2260%22><path d=%22M0 30h60M30 0v60%22 stroke=%22%23ffffff08%22 stroke-width=%221%22/></svg>')]" />
+    <div className="min-h-screen bg-background text-foreground relative overflow-hidden">
+      <PortalBackdrop portal={portal?.key ?? "default"} tone="light" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(6,182,212,0.10),transparent_55%)]" />
 
       <header className="relative z-10 mx-auto max-w-6xl px-4 pt-8 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-2">
           <img src={logo} alt="" className="h-9 w-9" />
           <div className="leading-tight">
             <div className="font-bold tracking-wide">D-CORAMED</div>
-            <div className="text-[10px] uppercase tracking-[0.3em] text-emerald-400/80">Healthcare Portal</div>
+            <div className="text-[10px] uppercase tracking-[0.3em] text-primary/80">Healthcare Portal</div>
           </div>
         </Link>
-        <Link to="/" className="text-xs text-slate-400 hover:text-slate-200 inline-flex items-center gap-1">
+        <Link to="/" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
           <ArrowLeft className="h-3 w-3" /> Back to home
         </Link>
       </header>
 
       <main className="relative z-10 mx-auto max-w-6xl px-4 py-10">
         <div className="text-center mb-10">
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight">D-Coramed Healthcare Technology Portal</h1>
-          <p className="italic text-slate-400 mt-2">Your Health… We Care</p>
-          <div className="inline-flex items-center gap-2 mt-5 rounded-full bg-black/50 border border-white/10 px-4 py-1.5 text-[11px] uppercase tracking-[0.25em] text-emerald-400">
+          <h1 className="text-3xl md:text-4xl font-bold tracking-tight">
+            D-Cora<span className="text-primary">med</span> Healthcare Technology Portal
+          </h1>
+          <p className="italic text-muted-foreground mt-2">Your Health… We Care</p>
+          <div className="inline-flex items-center gap-2 mt-5 rounded-full border border-primary/20 bg-primary/10 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.25em] text-primary">
             <ShieldCheck className="h-3 w-3" /> Secure Health Portal
           </div>
         </div>
@@ -115,7 +116,7 @@ function AuthPage() {
               <button
                 key={p.key}
                 onClick={() => setPortal(p)}
-                className="group text-left rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-sm overflow-hidden hover:bg-white/[0.06] hover:border-emerald-400/40 transition"
+                className="group text-left rounded-2xl border border-border bg-card shadow-sm overflow-hidden hover:border-primary/40 hover:shadow-lg hover:shadow-primary/10 transition"
               >
                 <div className="relative h-32 w-full overflow-hidden">
                   <img
@@ -126,15 +127,15 @@ function AuthPage() {
                     height={832}
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0a1120] via-[#0a1120]/40 to-transparent" />
-                  <div className={`absolute bottom-3 left-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br ${p.tone} shadow-lg`}>
+                  <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" />
+                  <div className={`absolute bottom-3 left-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br ${p.tone} shadow-lg ring-4 ring-card`}>
                     <p.icon className="h-5 w-5 text-white" />
                   </div>
                 </div>
                 <div className="p-6">
-                  <div className="font-semibold text-lg text-white">{p.title}</div>
-                  <p className="text-sm text-slate-400 mt-2 leading-relaxed">{p.blurb}</p>
-                  <div className="mt-5 inline-flex items-center gap-2 text-emerald-400 text-xs uppercase tracking-widest">
+                  <div className="font-semibold text-lg text-foreground">{p.title}</div>
+                  <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{p.blurb}</p>
+                  <div className="mt-5 inline-flex items-center gap-2 font-semibold text-primary text-xs uppercase tracking-widest">
                     Enter <ArrowRight className="h-3 w-3 group-hover:translate-x-1 transition-transform" />
                   </div>
                 </div>
@@ -142,7 +143,7 @@ function AuthPage() {
             ))}
             <Link
               to="/admin-login"
-              className="group text-left rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-sm overflow-hidden hover:bg-white/[0.06] hover:border-teal-400/40 transition"
+              className="group text-left rounded-2xl border border-border bg-card shadow-sm overflow-hidden hover:border-primary/40 hover:shadow-lg hover:shadow-primary/10 transition"
             >
               <div className="relative h-32 w-full overflow-hidden">
                 <img
@@ -153,15 +154,15 @@ function AuthPage() {
                   height={832}
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0a1120] via-[#0a1120]/40 to-transparent" />
-                <div className="absolute bottom-3 left-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-emerald-700 shadow-lg">
+                <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" />
+                <div className="absolute bottom-3 left-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-emerald-700 shadow-lg ring-4 ring-card">
                   <ShieldCheck className="h-5 w-5 text-white" />
                 </div>
               </div>
               <div className="p-6">
-                <div className="font-semibold text-lg text-white">{ADMIN_PORTAL.title}</div>
-                <p className="text-sm text-slate-400 mt-2 leading-relaxed">{ADMIN_PORTAL.blurb}</p>
-                <div className="mt-5 inline-flex items-center gap-2 text-teal-400 text-xs uppercase tracking-widest">
+                <div className="font-semibold text-lg text-foreground">{ADMIN_PORTAL.title}</div>
+                <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{ADMIN_PORTAL.blurb}</p>
+                <div className="mt-5 inline-flex items-center gap-2 font-semibold text-primary text-xs uppercase tracking-widest">
                   Enter console <ArrowRight className="h-3 w-3 group-hover:translate-x-1 transition-transform" />
                 </div>
               </div>
@@ -169,10 +170,10 @@ function AuthPage() {
           </div>
         ) : (
           <div className="max-w-lg mx-auto">
-            <button onClick={() => setPortal(null)} className="text-xs text-slate-400 hover:text-slate-200 mb-4 inline-flex items-center gap-1">
+            <button onClick={() => setPortal(null)} className="text-xs text-muted-foreground hover:text-foreground mb-4 inline-flex items-center gap-1">
               <ArrowLeft className="h-3 w-3" /> Choose a different portal
             </button>
-            <div className="rounded-2xl border border-white/10 bg-black/50 backdrop-blur-md shadow-2xl overflow-hidden">
+            <div className="rounded-2xl border border-border bg-card shadow-xl overflow-hidden">
               <div className="relative h-40 w-full overflow-hidden">
                 <img
                   src={portalPhoto(portal.key).src}
@@ -181,40 +182,40 @@ function AuthPage() {
                   height={832}
                   className="h-full w-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-card via-card/60 to-transparent" />
                 <div className="absolute bottom-4 left-6 flex items-center gap-3">
-                  <div className={`h-11 w-11 rounded-full bg-gradient-to-br ${portal.tone} flex items-center justify-center shadow-lg`}>
+                  <div className={`h-11 w-11 rounded-full bg-gradient-to-br ${portal.tone} flex items-center justify-center shadow-lg ring-4 ring-card`}>
                     <portal.icon className="h-5 w-5 text-white" />
                   </div>
                   <div>
-                    <div className="font-semibold text-white text-lg">{portal.title}</div>
-                    <div className="text-xs text-slate-300">{portal.blurb}</div>
+                    <div className="font-semibold text-foreground text-lg">{portal.title}</div>
+                    <div className="text-xs text-muted-foreground">{portal.blurb}</div>
                   </div>
                 </div>
               </div>
               <div className="p-8 pt-6">
               <Tabs defaultValue="signin">
-                <TabsList className="grid grid-cols-2 w-full bg-white/5">
+                <TabsList className="grid grid-cols-2 w-full bg-muted">
                   <TabsTrigger value="signin">Sign in</TabsTrigger>
                   <TabsTrigger value="signup">Create account</TabsTrigger>
                 </TabsList>
                 <TabsContent value="signin"><SignInForm /></TabsContent>
                 <TabsContent value="signup"><SignUpForm defaultRole={portal.defaultRole} portal={portal.key} /></TabsContent>
               </Tabs>
-              <p className="text-[11px] text-slate-500 text-center mt-5">
+              <p className="text-[11px] text-muted-foreground text-center mt-5">
                 Provider & institutional accounts must be verified by a D-Coramed super admin before elevated access.
               </p>
               </div>
             </div>
-            <p className="text-center text-[11px] text-slate-500 mt-6">
+            <p className="text-center text-[11px] text-muted-foreground mt-6">
               By continuing you agree to our{" "}
-              <Link to="/terms" className="underline hover:text-slate-300">Terms</Link> and{" "}
-              <Link to="/privacy" className="underline hover:text-slate-300">Privacy Policy</Link>.
+              <Link to="/terms" className="underline hover:text-foreground">Terms</Link> and{" "}
+              <Link to="/privacy" className="underline hover:text-foreground">Privacy Policy</Link>.
             </p>
           </div>
         )}
 
-        <footer className="mt-16 text-center text-[11px] text-slate-500">
+        <footer className="mt-16 text-center text-[11px] text-muted-foreground">
           © {new Date().getFullYear()} D-Coramed Healthcare Technology · Operated by Dan Logic Web Solutions · CAC BNR: 9473019 · NDPC/DCP/12884<br />
           Secure · Modern · Compliant Healthcare
         </footer>
