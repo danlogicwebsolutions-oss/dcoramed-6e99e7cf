@@ -102,6 +102,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Pharmacy", to: "/hospital-pharmacy", icon: Pill },
       { title: "Drug Store & Inventory", to: "/hospital-inventory", icon: Boxes },
       { title: "Accounts & Finance", to: "/hospital-accounts", icon: Calculator },
+      { title: "Cashier & NHIS Vetting", to: "/hospital-billing", icon: Calculator },
     ]},
     { label: "Hospital settings", items: [
       { title: "Portal Branding", to: "/hospital-branding", icon: Building2 },

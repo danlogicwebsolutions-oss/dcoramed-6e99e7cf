@@ -32,6 +32,7 @@ type Encounter = {
 type Rx = {
   id: string; encounter_id: string; medication: string; dosage: string | null; frequency: string | null;
   duration: string | null; quantity: number | null; instructions: string | null; status: string; unit_price_kobo: number | null;
+  release_status: string; amount_due_kobo: number; amount_paid_kobo: number; payer_type: string; copay_percent: number; preauth_code: string | null;
 };
 
 function PharmacyStation() {
@@ -58,7 +59,7 @@ function PharmacyStation() {
     if (ids.length === 0) { setScripts([]); return; }
     const { data } = await supabase
       .from("hospital_prescriptions")
-      .select("id, encounter_id, medication, dosage, frequency, duration, quantity, instructions, status, unit_price_kobo")
+      .select("id, encounter_id, medication, dosage, frequency, duration, quantity, instructions, status, unit_price_kobo, release_status, amount_due_kobo, amount_paid_kobo, payer_type, copay_percent, preauth_code")
       .in("encounter_id", ids)
       .order("created_at");
     setScripts((data ?? []) as Rx[]);
@@ -114,6 +115,24 @@ function PharmacyStation() {
     await load();
   }
 
+  async function billRx(item: Rx) {
+    if (!hospitalId) return;
+    let kobo = prices[item.id] ? Math.round(Number(prices[item.id]) * 100) : NaN;
+    if (!Number.isFinite(kobo)) {
+      const { data: drug } = await supabase.from("hospital_drugs").select("unit_price_kobo, stock_on_hand")
+        .eq("hospital_id", hospitalId).eq("is_active", true).ilike("name", item.medication.trim()).maybeSingle();
+      if (drug && (drug.stock_on_hand ?? 0) < (item.quantity ?? 1)) toast.warning("Stock is lower than the quantity prescribed");
+      kobo = drug?.unit_price_kobo ?? NaN;
+    }
+    if (!Number.isFinite(kobo)) { toast.error("Enter a unit price (not found in the drug store)"); return; }
+    setBusy(item.id);
+    const { error } = await supabase.rpc("hms_bill_prescription", { _rx_id: item.id, _unit_price_kobo: kobo });
+    setBusy(null);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Bill sent to the cashier");
+    await load();
+  }
+
   async function toBilling(encounterId: string) {
     const { error } = await supabase.from("hospital_encounters").update({ stage: "billing" }).eq("id", encounterId);
     if (error) { toast.error(error.message); return; }
@@ -156,15 +175,22 @@ function PharmacyStation() {
                       </div>
                       {i.status === "dispensed" ? (
                         <Badge variant="secondary">Dispensed</Badge>
+                      ) : i.release_status === "awaiting_vetting" ? (
+                        <Badge variant="outline">Waiting for NHIS vetting</Badge>
+                      ) : i.release_status === "awaiting_payment" ? (
+                        <Badge variant="outline">At cashier · ₦{(i.amount_due_kobo / 100).toLocaleString()}</Badge>
+                      ) : i.release_status === "awaiting_bill" ? (
+                        <div className="flex items-center gap-2">
+                          {i.payer_type === "hmo" ? <Badge variant="outline">HMO co-pay {i.copay_percent}%{i.preauth_code ? ` · ${i.preauth_code}` : ""}</Badge> : null}
+                          <Input className="w-28" inputMode="decimal" placeholder="Unit ₦" value={prices[i.id] ?? ""}
+                            onChange={(ev) => setPrices({ ...prices, [i.id]: ev.target.value })} />
+                          <Button size="sm" variant="secondary" disabled={busy === i.id} onClick={() => billRx(i)}>Prepare bill</Button>
+                        </div>
                       ) : (
                         <div className="flex items-center gap-2">
-                          <Input
-                            className="w-28"
-                            inputMode="decimal"
-                            placeholder="Price ₦"
-                            value={prices[i.id] ?? ""}
-                            onChange={(ev) => setPrices({ ...prices, [i.id]: ev.target.value })}
-                          />
+                          <Badge className={i.release_status === "partial" ? "bg-amber-500 text-white hover:bg-amber-500" : "bg-emerald-600 text-white hover:bg-emerald-600"}>
+                            {i.release_status === "partial" ? "PARTIALLY PAID" : "PAID"}
+                          </Badge>
                           <Button size="sm" disabled={busy === i.id} onClick={() => dispense(i)}>Dispense</Button>
                         </div>
                       )}
@@ -179,6 +205,17 @@ function PharmacyStation() {
           );
         })}
       </div>
+      {(() => {
+        const owing = scripts.filter((s) => s.release_status === "partial" && s.status !== "dispensed" || (s.release_status === "partial" && s.amount_paid_kobo < s.amount_due_kobo));
+        if (!owing.length) return null;
+        const bal = owing.reduce((t, s) => t + (s.amount_due_kobo - s.amount_paid_kobo), 0);
+        return (
+          <div role="alert" className="fixed bottom-4 right-4 z-30 max-w-xs rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900 shadow-lg">
+            <p className="font-semibold">Outstanding balance ₦{(bal / 100).toLocaleString()}</p>
+            <ul className="mt-1 text-xs">{owing.map((s) => <li key={s.id}>{s.medication}: ₦{((s.amount_due_kobo - s.amount_paid_kobo) / 100).toLocaleString()} owed</li>)}</ul>
+          </div>
+        );
+      })()}
     </HospitalPortalShell>
   );
 }
