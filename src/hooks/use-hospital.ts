@@ -12,7 +12,10 @@ export type JobRole =
   | "pharmacist"
   | "cashier"
   | "records_officer"
-  | "accountant";
+  | "accountant"
+  | "nhis_front_desk"
+  | "billing_officer"
+  | "nhis_billing_officer";
 
 export const JOB_ROLES: { value: JobRole; label: string }[] = [
   { value: "hospital_admin", label: "Hospital administrator" },
@@ -25,6 +28,9 @@ export const JOB_ROLES: { value: JobRole; label: string }[] = [
   { value: "cashier", label: "Cashier / billing" },
   { value: "records_officer", label: "Records officer" },
   { value: "accountant", label: "Accountant" },
+  { value: "nhis_front_desk", label: "NHIS front desk officer" },
+  { value: "billing_officer", label: "Billing officer" },
+  { value: "nhis_billing_officer", label: "NHIS billing officer" },
 ];
 
 export const JOB_ROLE_LABEL: Record<JobRole, string> = JOB_ROLES.reduce(

@@ -5,3 +5,9 @@
 - [ ] Booking queue numbers, queue status card, virtual room gating
 - [ ] Hospital admin price editor; reception bill-before-triage gate
 - [ ] VITE_LOCAL_SERVER_URL (waiting on user's server address)
+- [x] HMS P1: NHIS front desk, billing officer, NHIS billing officer roles
+- [ ] HMS P2: extra registrations (ANC/immunization/specialist), 30-day consult rule, HMO registration form
+- [ ] HMS P3: routing engine (private pay-before-release, HMO vetting, pharmacy cashier partial pay)
+- [ ] HMS P4: admin config (HMO list, tariffs, co-pay, validity days)
+- [ ] HMS P5: announcement ticker + patient broadcasts
+- [ ] HMS P6: accounting expenses, profit/loss, HMO receivables

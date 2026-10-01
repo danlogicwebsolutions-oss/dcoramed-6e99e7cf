@@ -22,6 +22,9 @@ const JOB_ROLE_LABELS: Record<string, string> = {
   cashier: "Cashier / billing",
   records_officer: "Records officer",
   accountant: "Accountant",
+  nhis_front_desk: "NHIS front desk officer",
+  billing_officer: "Billing officer",
+  nhis_billing_officer: "NHIS billing officer",
 };
 
 const JOB_ROLE_VALUES = Object.keys(JOB_ROLE_LABELS) as [string, ...string[]];
@@ -38,6 +41,9 @@ const APP_ROLE_FOR_JOB: Record<string, string> = {
   cashier: "hospital_staff",
   records_officer: "hospital_staff",
   accountant: "hospital_staff",
+  nhis_front_desk: "hospital_staff",
+  billing_officer: "hospital_staff",
+  nhis_billing_officer: "hospital_staff",
 };
 
 /** Where each job role starts work after signing in. */
@@ -47,6 +53,9 @@ export const WORKSTATION_FOR_JOB: Record<string, string> = {
   cashier: "/hospital-reception",
   records_officer: "/hospital-reception",
   accountant: "/hospital-accounts",
+  nhis_front_desk: "/hospital-reception",
+  billing_officer: "/hospital-reception",
+  nhis_billing_officer: "/hospital-reception",
   nurse: "/hospital-nurse",
   doctor: "/hospital-doctor",
   lab_scientist: "/hospital-diagnostics",
