@@ -86,6 +86,7 @@ function Reception() {
   /** Fills the form from a returning patient's existing record. */
   function applyReturningPatient(p: Patient) {
     setForm({
+      payer: "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "",
       full_name: p.full_name ?? "",
       phone: p.phone ?? "",
       email: p.email ?? "",
