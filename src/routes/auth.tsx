@@ -16,6 +16,8 @@ import logo from "@/assets/dcoramed-logo.png";
 import { lovable } from "@/integrations/lovable";
 import { friendlyAuthError } from "@/lib/auth-errors";
 import { PortalBackdrop, portalPhoto } from "@/components/portal-backdrop";
+import { useServerFn } from "@tanstack/react-start";
+import { submitSupportMessage } from "@/lib/support.functions";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -479,6 +481,82 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
         Provider, HMO, pharmacy and lab accounts remain unverified until credentials are approved by a D-Coramed super admin.
       </p>
 
+    </form>
+  );
+}
+
+const HOSPITAL_CONSENT =
+  "I agree that D-Coramed may store these details and contact me to set up our hospital's administrator account.";
+
+function HospitalRequestForm() {
+  const send = useServerFn(submitSupportMessage);
+  const [f, setF] = useState({ hospital: "", contact: "", email: "", phone: "", address: "", note: "" });
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setF((s) => ({ ...s, [k]: e.target.value }));
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!f.hospital.trim() || !f.contact.trim() || !f.email.trim()) {
+      toast.error("Please fill in hospital name, contact person and email.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const message = [
+        "NEW HOSPITAL ACCESS REQUEST — please create a hospital admin account.",
+        `Hospital: ${f.hospital}`,
+        `Contact person: ${f.contact}`,
+        `Address: ${f.address || "—"}`,
+        `Message: ${f.note || "—"}`,
+      ].join("\n");
+      await send({
+        data: {
+          fullName: f.contact, email: f.email, phone: f.phone, topic: "provider_onboarding",
+          message, consent: true, consentText: HOSPITAL_CONSENT, sourcePath: "/auth#hospital-request",
+        },
+      });
+      setDone(true);
+    } catch (err: any) {
+      toast.error(err?.message ?? "Could not send your request. Please retry.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (done) {
+    return (
+      <div className="mt-4 rounded-xl border border-border bg-muted/40 p-5 text-sm">
+        <div className="font-semibold text-foreground">Request sent — thank you.</div>
+        <p className="mt-1 text-muted-foreground">
+          The D-Coramed team will verify your hospital and email the administrator login details to {f.email}.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-4 space-y-3">
+      <p className="text-xs text-muted-foreground">
+        Want your hospital on D-Coramed? Send us your details and we'll create your hospital admin account.
+      </p>
+      <div><Label>Hospital name *</Label><Input value={f.hospital} onChange={set("hospital")} maxLength={160} /></div>
+      <div><Label>Contact person *</Label><Input value={f.contact} onChange={set("contact")} maxLength={120} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label>Email *</Label><Input type="email" value={f.email} onChange={set("email")} maxLength={255} /></div>
+        <div><Label>Phone</Label><Input value={f.phone} onChange={set("phone")} maxLength={40} /></div>
+      </div>
+      <div><Label>Hospital address</Label><Input value={f.address} onChange={set("address")} maxLength={300} /></div>
+      <div>
+        <Label>Message</Label>
+        <textarea value={f.note} onChange={set("note")} maxLength={2000} rows={3}
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
+      </div>
+      <p className="text-[11px] text-muted-foreground">{HOSPITAL_CONSENT}</p>
+      <Button type="submit" className="w-full" disabled={busy}>
+        {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Send request
+      </Button>
     </form>
   );
 }
