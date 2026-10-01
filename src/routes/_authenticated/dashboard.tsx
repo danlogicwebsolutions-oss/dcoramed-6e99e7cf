@@ -13,6 +13,7 @@ import { PayoutReadiness } from "@/components/payout-readiness";
 import { ProfileCompleteness } from "@/components/profile-completeness";
 import { ComplianceStatus } from "@/components/compliance-status";
 import { DashboardStats } from "@/components/dashboard-stats";
+import { RoleGuide } from "@/components/role-guide";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — D-Coramed" }, { name: "robots", content: "noindex" }] }),
@@ -39,6 +40,7 @@ function Dashboard() {
         </div>
       </div>
 
+      <RoleGuide guideKey={primaryRole} />
       {user?.id && (
         <ComplianceStatus
           userId={user.id}
