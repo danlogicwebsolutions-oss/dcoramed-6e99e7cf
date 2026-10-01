@@ -3949,6 +3949,9 @@ export type Database = {
         | "cashier"
         | "records_officer"
         | "accountant"
+        | "nhis_front_desk"
+        | "billing_officer"
+        | "nhis_billing_officer"
       institution_kind: "hospital" | "clinic" | "pharmacy" | "lab" | "hmo"
     }
     CompositeTypes: {
@@ -4116,6 +4119,9 @@ export const Constants = {
         "cashier",
         "records_officer",
         "accountant",
+        "nhis_front_desk",
+        "billing_officer",
+        "nhis_billing_officer",
       ],
       institution_kind: ["hospital", "clinic", "pharmacy", "lab", "hmo"],
     },
