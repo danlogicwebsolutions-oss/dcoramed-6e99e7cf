@@ -1,3 +1,4 @@
+import { PatientAnnouncementTicker } from "@/components/hospital/announcement-ticker";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -89,6 +90,7 @@ function HospitalCarePage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-6">
+      <PatientAnnouncementTicker />
       <header>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">My hospital care</h1>
         <p className="mt-1 text-sm text-muted-foreground">

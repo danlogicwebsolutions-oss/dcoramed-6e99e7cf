@@ -1,3 +1,4 @@
+import { AnnouncementTicker } from "@/components/hospital/announcement-ticker";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Loader2, Building2 } from "lucide-react";
@@ -61,6 +62,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, children
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <AnnouncementTicker hospitalId={hospital.id} audience="staff" />
       <header className="mb-6 flex flex-wrap items-start justify-between gap-3 rounded-2xl border bg-card/70 p-4 sm:p-5">
         <div className="flex items-start gap-4">
           <img
