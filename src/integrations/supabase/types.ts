@@ -1635,6 +1635,86 @@ export type Database = {
           },
         ]
       }
+      hospital_hmo_tariffs: {
+        Row: {
+          amount_kobo: number
+          category: string
+          created_at: string
+          hmo_id: string
+          hospital_id: string
+          id: string
+          item_name: string
+        }
+        Insert: {
+          amount_kobo?: number
+          category?: string
+          created_at?: string
+          hmo_id: string
+          hospital_id: string
+          id?: string
+          item_name: string
+        }
+        Update: {
+          amount_kobo?: number
+          category?: string
+          created_at?: string
+          hmo_id?: string
+          hospital_id?: string
+          id?: string
+          item_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_hmo_tariffs_hmo_id_fkey"
+            columns: ["hmo_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_hmos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_hmo_tariffs_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_hmos: {
+        Row: {
+          created_at: string
+          default_copay_percent: number
+          hospital_id: string
+          id: string
+          is_active: boolean
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          default_copay_percent?: number
+          hospital_id: string
+          id?: string
+          is_active?: boolean
+          name: string
+        }
+        Update: {
+          created_at?: string
+          default_copay_percent?: number
+          hospital_id?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_hmos_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hospital_invoice_items: {
         Row: {
           category: string
@@ -4028,6 +4108,10 @@ export type Database = {
       }
       seed_hospital_extra_prices: {
         Args: { _hospital_id: string }
+        Returns: undefined
+      }
+      set_consult_validity_days: {
+        Args: { _days: number; _hospital_id: string }
         Returns: undefined
       }
     }
