@@ -1,3 +1,4 @@
+import { csvSafe } from "@/lib/csv-safe";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
@@ -92,7 +93,7 @@ export function PaymentAuditLog() {
       r.booking_id ?? "",
     ]);
     const csv = [header, ...lines]
-      .map((cols) => cols.map((c) => `"${String(c).replace(/"/gu, '""')}"`).join(","))
+      .map((cols) => cols.map((c) => csvSafe(c)).join(","))
       .join("\r\n");
     const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" }));
     const a = document.createElement("a");

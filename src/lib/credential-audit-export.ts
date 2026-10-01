@@ -1,3 +1,4 @@
+import { csvSafe } from "@/lib/csv-safe";
 import { jsPDF } from "jspdf";
 
 export type AuditRow = {
@@ -18,8 +19,7 @@ const COLUMNS = [
 ] as const;
 
 function csvCell(v: unknown): string {
-  const s = v === null || v === undefined ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  return csvSafe(v);
 }
 
 function download(blob: Blob, filename: string) {

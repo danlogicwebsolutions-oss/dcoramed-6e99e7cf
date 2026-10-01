@@ -1,3 +1,4 @@
+import { csvSafe } from "@/lib/csv-safe";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -86,7 +87,7 @@ function AdminPayments() {
     const head = ["created_at", "booking_id", "action", "actor_role", "actor_user_id", "from_status", "to_status", "from_payment_status", "to_payment_status", "note"];
     const csv = [
       head.join(","),
-      ...filtered.map((e) => head.map((k) => `"${String((e as any)[k] ?? "").replace(/"/g, '""')}"`).join(",")),
+      ...filtered.map((e) => head.map((k) => csvSafe((e as any)[k])).join(",")),
     ].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");

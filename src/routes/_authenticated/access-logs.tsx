@@ -1,3 +1,4 @@
+import { csvSafe } from "@/lib/csv-safe";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -36,7 +37,7 @@ function AccessLogs() {
   function exportCsv() {
     const head = "when,resource,accessor_role,purpose,booking_id\n";
     const body = filtered.map((r) =>
-      [new Date(r.created_at).toISOString(), r.resource, r.accessor_role ?? "", (r.purpose ?? "").replace(/,/gu, ";"), r.booking_id ?? ""].join(",")).join("\n");
+      [new Date(r.created_at).toISOString(), r.resource, r.accessor_role ?? "", r.purpose ?? "", r.booking_id ?? ""].map(csvSafe).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([head + body], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url; a.download = `d-coramed-access-log-${Date.now()}.csv`; a.click();

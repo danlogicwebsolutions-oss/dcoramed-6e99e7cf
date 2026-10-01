@@ -1,3 +1,4 @@
+import { csvSafe } from "@/lib/csv-safe";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getAdminReport } from "@/lib/analytics.functions";
@@ -17,7 +18,7 @@ const COLORS = ["#14B8A6", "#0EA5E9", "#A78BFA", "#F59E0B", "#F43F5E", "#22C55E"
 function toCsv(rows: Array<Record<string, unknown>>) {
   if (!rows.length) return "";
   const cols = Object.keys(rows[0]!);
-  const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const esc = csvSafe;
   return [cols.join(","), ...rows.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
 }
 
