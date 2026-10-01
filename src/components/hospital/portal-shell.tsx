@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { JOB_ROLE_LABEL, type JobRole, type HospitalContext } from "@/hooks/use-hospital";
 import dcoramedLogo from "@/assets/dcoramed-logo.png";
 import { useHospitalLogo } from "@/hooks/use-hospital-logo";
+import { RoleGuide } from "@/components/role-guide";
 import { LocalServerStatus } from "@/components/local-server-status";
 
 export type HospitalModule = "private_emr" | "hmo_emr" | "telemedicine" | "oxygen_management" | "injection_portal" | "accounting_suite";
@@ -113,6 +114,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
         </div>
       </header>
 
+      <RoleGuide guideKey={jobRole === "nurse" ? "nurse_desk" : jobRole === "doctor" ? "doctor_desk" : jobRole} />
       {!moduleOn ? (
         <Card className="border-amber-300 bg-amber-50">
           <CardHeader><CardTitle>Module inactive</CardTitle></CardHeader>
