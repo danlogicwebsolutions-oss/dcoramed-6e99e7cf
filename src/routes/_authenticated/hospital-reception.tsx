@@ -102,6 +102,13 @@ function Reception() {
     toast.success(`Loaded ${p.full_name} (${p.mrn})`);
   }
 
+  const [hmoNames, setHmoNames] = useState<string[]>([]);
+  useEffect(() => {
+    if (!hospitalId) return;
+    void supabase.from("hospital_hmos").select("name").eq("hospital_id", hospitalId).eq("is_active", true).order("name")
+      .then(({ data }) => setHmoNames((data ?? []).map((h) => h.name)));
+  }, [hospitalId]);
+
   async function registerPatient(ev: React.FormEvent) {
     ev.preventDefault();
     if (!hospitalId) return;
@@ -381,7 +388,7 @@ function Reception() {
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-1"><Label htmlFor="h-prov">HMO provider</Label>
                         <Input id="h-prov" list="hmo-list" value={form.hmo} onChange={(e) => setForm({ ...form, hmo: e.target.value })} />
-                        <datalist id="hmo-list">{["NHIA (NHIS)", "Hygeia HMO", "AXA Mansard Health", "Leadway Health", "Reliance HMO", "Avon HMO", "Clearline HMO", "Total Health Trust", "Hallmark HMO", "Sterling Health"].map((h) => <option key={h} value={h} />)}</datalist>
+                        <datalist id="hmo-list">{(hmoNames.length ? hmoNames : ["NHIA (NHIS)", "Hygeia HMO", "AXA Mansard Health", "Leadway Health", "Reliance HMO", "Avon HMO", "Clearline HMO", "Total Health Trust", "Hallmark HMO", "Sterling Health"]).map((h) => <option key={h} value={h} />)}</datalist>
                       </div>
                       <div className="space-y-1"><Label htmlFor="h-id">Policy / Enrollee ID</Label>
                         <Input id="h-id" value={form.enrollee} onChange={(e) => setForm({ ...form, enrollee: e.target.value })} /></div>
