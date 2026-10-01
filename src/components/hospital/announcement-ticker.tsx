@@ -22,7 +22,15 @@ export function AnnouncementTicker({ hospitalId, audience }: { hospitalId: strin
         .or(`ends_at.is.null,ends_at.gt.${now}`)
         .order("starts_at", { ascending: false })
         .limit(10);
-      if (alive) setRows((data ?? []) as Row[]);
+      const { data: sys } = await supabase
+        .from("system_announcements")
+        .select("id, message, kind")
+        .lte("starts_at", now)
+        .or(`ends_at.is.null,ends_at.gt.${now}`)
+        .order("starts_at", { ascending: false })
+        .limit(5);
+      const sysRows = (sys ?? []).map((r) => ({ ...r, message: `D-CORAMED: ${r.message}`, kind: r.kind === "maintenance" ? "urgent" : r.kind }));
+      if (alive) setRows([...sysRows, ...((data ?? []) as Row[])]);
     };
     void load();
     const t = setInterval(load, 120_000);
