@@ -70,7 +70,7 @@ function Reception() {
   const load = useCallback(async () => {
     if (!hospitalId) return;
     const [p, e, i] = await Promise.all([
-      supabase.from("hospital_patients").select("id, mrn, full_name, email, phone, gender, date_of_birth, blood_group, allergies, next_of_kin_name, next_of_kin_phone, notes").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200),
+      supabase.from("hospital_patients").select("id, mrn, full_name, email, phone, gender, date_of_birth, blood_group, allergies, next_of_kin_name, next_of_kin_phone, notes, payer_type, hmo_provider").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200),
       supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, visit_type, created_at").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false }),
       supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo, paystack_reference, invoice_kind").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
     ]);
@@ -469,7 +469,8 @@ function Reception() {
                 {atReception.map((e) => {
                   const intake = invoices.find((i) => i.encounter_id === e.id && i.invoice_kind === "intake");
                   const emergency = e.visit_type === "emergency";
-                  const cleared = emergency || intake?.status === "paid";
+                  const hmo = (patientOf(e.hospital_patient_id) as { payer_type?: string } | undefined)?.payer_type === "hmo";
+                  const cleared = emergency || hmo || intake?.status === "paid";
                   const priorVisits = encounters.filter((x) => x.hospital_patient_id === e.hospital_patient_id).length;
                   return (
                     <li key={e.id} className="space-y-2 p-3 text-sm">
@@ -485,7 +486,8 @@ function Reception() {
                           Send to triage
                         </Button>
                       </div>
-                      {hospitalId && !emergency ? (
+                      {hmo ? <Badge variant="outline">NHIS / HMO — no upfront payment</Badge> : null}
+                      {hospitalId && !emergency && !hmo ? (
                         <IntakeBill
                           hospitalId={hospitalId}
                           encounterId={e.id}
