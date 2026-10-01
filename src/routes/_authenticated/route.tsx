@@ -12,6 +12,9 @@ import { ensureValidSession, hardSignOut } from "@/lib/session-guard";
 import { verifyAuthSession } from "@/lib/auth-verify.functions";
 import { AccountPhotoDialog } from "@/components/account-photo-dialog";
 import { ProfileAvatar } from "@/components/profile-avatar";
+import { useHospitalAccount } from "@/hooks/use-hospital-account";
+
+const HOSPITAL_BLOCKED = ["/provider-onboarding", "/credentials", "/earnings", "/email-preferences", "/audit-logs", "/availability", "/booking-inbox", "/appointments", "/performance"];
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -68,6 +71,8 @@ function AuthenticatedLayout() {
     if (!loading && !session) nav({ to: "/auth", replace: true });
   }, [loading, session, nav]);
 
+  const { loading: hLoading, isHospital } = useHospitalAccount();
+
   // Strict cross-role guard: if the current URL is not allowed for this
   // user's role, bounce them to their own portal's home.
   useEffect(() => {
@@ -79,8 +84,17 @@ function AuthenticatedLayout() {
     if (!ok) {
       toast.error("That page belongs to a different portal.");
       nav({ to: ROLE_LANDING[primaryRole] ?? "/dashboard", replace: true });
+      return;
     }
-  }, [loading, session, primaryRole, pathname, nav]);
+    // Hospital accounts get the hospital workflow only — no independent tools.
+    if (!hLoading && isHospital && primaryRole !== "platform_admin") {
+      const blocked = HOSPITAL_BLOCKED.some((p) => pathname === p || pathname.startsWith(p + "/"));
+      if (blocked) {
+        toast.info("Hospital accounts use the hospital workflow. Register a separate account to practise independently.");
+        nav({ to: "/dashboard", replace: true });
+      }
+    }
+  }, [loading, session, primaryRole, pathname, nav, hLoading, isHospital]);
 
 
   // Second factor is mandatory for the platform administrator. A session that

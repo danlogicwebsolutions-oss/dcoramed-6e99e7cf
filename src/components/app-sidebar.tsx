@@ -12,6 +12,7 @@ import {
   Star, ShieldQuestion, Boxes, Calculator, Syringe, Wind, Globe2,
 } from "lucide-react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
+import { useHospitalAccount } from "@/hooks/use-hospital-account";
 import { Button } from "@/components/ui/button";
 
 type Item = { title: string; to: string; icon: React.ComponentType<{ className?: string }> };
@@ -110,10 +111,7 @@ const MENUS: Record<string, Group[]> = {
     ]},
     { label: "Hospital settings", items: [
       { title: "Portal Branding", to: "/hospital-branding", icon: Building2 },
-      { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
-      { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
-      { title: "Audit Trail", to: "/audit-logs", icon: ScrollText },
     ]},
   ],
   hospital_desk: [
@@ -122,6 +120,21 @@ const MENUS: Record<string, Group[]> = {
       { title: "Cashier & NHIS Vetting", to: "/hospital-billing", icon: Calculator },
       { title: "Accounts & Finance", to: "/hospital-accounts", icon: Calculator },
       { title: "Drug Store", to: "/hospital-inventory", icon: ClipboardList },
+      { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
+      { title: "Messages", to: "/messages", icon: MessageSquare },
+    ]},
+  ],
+  hospital_doctor: [
+    { label: "Hospital", items: [
+      { title: "Doctor Workstation", to: "/hospital-doctor", icon: Stethoscope },
+      { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
+      { title: "Messages", to: "/messages", icon: MessageSquare },
+    ]},
+  ],
+  hospital_nurse: [
+    { label: "Hospital", items: [
+      { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
+      { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
@@ -191,6 +204,7 @@ function menuKeyFor(role: AppRole | null): keyof typeof MENUS {
 const ROLE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   patient: HeartPulse, doctor: Stethoscope, facility: Building2, lab: FlaskConical, admin: ShieldCheck,
   hospital: Building2, hospital_desk: ClipboardList, nurse: HeartPulse, hmo: ShieldCheck,
+  hospital_doctor: Stethoscope, hospital_nurse: HeartPulse,
 };
 
 export function AppSidebar() {
@@ -198,8 +212,11 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { primaryRole, profile, user, signOut } = useAuth();
+  const { isHospital } = useHospitalAccount();
 
-  const key = menuKeyFor(primaryRole);
+  let key = menuKeyFor(primaryRole);
+  if (isHospital && key === "doctor") key = "hospital_doctor";
+  if (isHospital && key === "nurse") key = "hospital_nurse";
   const groups = MENUS[key];
   const RoleIcon = ROLE_ICON[key];
 
@@ -266,6 +283,7 @@ export function AppSidebar() {
           )}
           <SidebarGroupContent>
             <SidebarMenu className="gap-1 px-2">
+              {!isHospital && (
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
@@ -279,6 +297,7 @@ export function AppSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              )}
               <SidebarMenuItem>
                 <SidebarMenuButton
                   onClick={signOut}
