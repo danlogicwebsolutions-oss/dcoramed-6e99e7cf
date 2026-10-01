@@ -197,10 +197,14 @@ function AuthPage() {
               <Tabs defaultValue="signin">
                 <TabsList className="grid grid-cols-2 w-full bg-muted">
                   <TabsTrigger value="signin">Sign in</TabsTrigger>
-                  <TabsTrigger value="signup">Create account</TabsTrigger>
+                  <TabsTrigger value="signup">{portal.key === "hospital" ? "Request access" : "Create account"}</TabsTrigger>
                 </TabsList>
                 <TabsContent value="signin"><SignInForm /></TabsContent>
-                <TabsContent value="signup"><SignUpForm defaultRole={portal.defaultRole} portal={portal.key} /></TabsContent>
+                <TabsContent value="signup">
+                  {portal.key === "hospital"
+                    ? <HospitalRequestForm />
+                    : <SignUpForm defaultRole={portal.defaultRole} portal={portal.key} />}
+                </TabsContent>
               </Tabs>
               <p className="text-[11px] text-muted-foreground text-center mt-5">
                 Provider & institutional accounts must be verified by a D-Coramed super admin before elevated access.
