@@ -8,6 +8,13 @@
       "when": 1789718165025,
       "tag": "0000_create_local_sync_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1790851027903,
+      "tag": "0001_lock_reference_lists_to_staff",
+      "breakpoints": true
     }
   ]
 }

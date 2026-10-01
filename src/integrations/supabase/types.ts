@@ -3646,6 +3646,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_care_staff: { Args: { _uid: string }; Returns: boolean }
       is_clinical_staff: { Args: { user_uid: string }; Returns: boolean }
       is_hospital_admin: {
         Args: { _hospital_id: string; _user_id: string }
