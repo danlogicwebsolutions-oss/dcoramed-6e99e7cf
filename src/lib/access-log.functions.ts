@@ -55,6 +55,39 @@ export const logMedicalAccess = createServerFn({ method: "POST" })
     }
     if (!patientUserId && !patientId && !data.hospitalPatientId) patientUserId = context.userId;
 
+    // Only allow logging access to a patient the caller is self, or is a
+    // clinician/staff with a real relationship to (booking or hospital staff).
+    const isSelf = patientUserId === context.userId;
+    if (!isSelf) {
+      let authorised = roleRow?.role === "platform_admin";
+      if (!authorised && patientId) {
+        const { data: prov } = await supabaseAdmin
+          .from("providers").select("id").eq("user_id", context.userId);
+        const provIds = (prov ?? []).map((p: any) => p.id);
+        if (provIds.length) {
+          const { data: bk } = await supabaseAdmin
+            .from("bookings").select("id")
+            .eq("patient_id", patientId)
+            .or(`provider_id.in.(${provIds.join(",")}),nurse_provider_id.in.(${provIds.join(",")})`)
+            .limit(1);
+          authorised = !!bk?.length;
+        }
+      }
+      if (!authorised && data.hospitalPatientId) {
+        const { data: hp } = await supabaseAdmin
+          .from("hospital_patients").select("hospital_id").eq("id", data.hospitalPatientId).maybeSingle();
+        if (hp?.hospital_id) {
+          const { data: staff } = await supabaseAdmin
+            .from("hospital_staff").select("id")
+            .eq("hospital_id", hp.hospital_id).eq("user_id", context.userId).limit(1);
+          const { data: hosp } = await supabaseAdmin
+            .from("hospitals").select("id").eq("id", hp.hospital_id).eq("admin_user_id", context.userId).maybeSingle();
+          authorised = !!staff?.length || !!hosp;
+        }
+      }
+      if (!authorised) throw new Error("You are not authorised to record access for this patient.");
+    }
+
 
     await supabaseAdmin.from("medical_access_logs").insert({
       patient_user_id: patientUserId,

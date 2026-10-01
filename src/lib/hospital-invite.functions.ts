@@ -162,6 +162,13 @@ export const sendHospitalInvite = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const hospital = await assertHospitalAdmin(context.supabase as never, data.hospitalId, context.userId);
 
+    if (data.departmentId) {
+      const { data: dept } = await supabaseAdmin
+        .from("hospital_departments").select("id")
+        .eq("id", data.departmentId).eq("hospital_id", data.hospitalId).maybeSingle();
+      if (!dept) throw new Error("That department does not belong to this hospital.");
+    }
+
     const email = data.email.trim().toLowerCase();
     const { data: invite, error } = await supabaseAdmin
       .from("hospital_staff_invites")

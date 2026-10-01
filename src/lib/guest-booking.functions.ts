@@ -1,3 +1,4 @@
+import { safeOrigin } from "@/lib/callback-origin";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -138,11 +139,9 @@ export const createGuestBooking = createServerFn({ method: "POST" })
       .eq("email", email)
       .maybeSingle();
     if (existing) {
+      // Never let an unauthenticated caller overwrite an existing patient's
+      // details; the booking is linked but the record is left untouched.
       patientId = existing.id as string;
-      await supabaseAdmin
-        .from("patients")
-        .update({ full_name: data.fullName, phone: data.phone })
-        .eq("id", patientId);
     } else {
       const { data: created, error } = await supabaseAdmin
         .from("patients")
@@ -178,7 +177,7 @@ export const createGuestBooking = createServerFn({ method: "POST" })
     const { authorizationUrl } = await initBookingTransaction({
       bookingId: booking.id as string,
       email,
-      callbackUrl: `${data.callbackOrigin}/payment-status?booking=${booking.id}`,
+      callbackUrl: `${safeOrigin(data.callbackOrigin)}/payment-status?booking=${booking.id}`,
     });
 
     return { bookingId: booking.id as string, authorizationUrl, totalNgn: quote.totalNgn };
