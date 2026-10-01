@@ -2614,6 +2614,12 @@ export type Database = {
           created_at: string
           db_mode: string
           email: string | null
+          has_accounting_suite: boolean
+          has_hmo_emr: boolean
+          has_injection_portal: boolean
+          has_oxygen_management: boolean
+          has_private_emr: boolean
+          has_telemedicine: boolean
           id: string
           is_active: boolean
           local_server_url: string | null
@@ -2641,6 +2647,12 @@ export type Database = {
           created_at?: string
           db_mode?: string
           email?: string | null
+          has_accounting_suite?: boolean
+          has_hmo_emr?: boolean
+          has_injection_portal?: boolean
+          has_oxygen_management?: boolean
+          has_private_emr?: boolean
+          has_telemedicine?: boolean
           id?: string
           is_active?: boolean
           local_server_url?: string | null
@@ -2668,6 +2680,12 @@ export type Database = {
           created_at?: string
           db_mode?: string
           email?: string | null
+          has_accounting_suite?: boolean
+          has_hmo_emr?: boolean
+          has_injection_portal?: boolean
+          has_oxygen_management?: boolean
+          has_private_emr?: boolean
+          has_telemedicine?: boolean
           id?: string
           is_active?: boolean
           local_server_url?: string | null
@@ -4251,6 +4269,10 @@ export type Database = {
           _total_kobo: number
         }
         Returns: undefined
+      }
+      hospital_has_module: {
+        Args: { _hospital_id: string; _module: string }
+        Returns: boolean
       }
       institution_access_approved: {
         Args: {
