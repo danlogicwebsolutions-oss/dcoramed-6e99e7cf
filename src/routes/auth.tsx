@@ -301,18 +301,18 @@ function SignInForm() {
       </Button>
       <div className="relative py-1"><div className="absolute inset-0 flex items-center"><div className="w-full border-t border-white/10" /></div><div className="relative flex justify-center text-[10px] uppercase tracking-widest"><span className="bg-black/50 px-2 text-slate-500">or with email</span></div></div>
       <div className="space-y-1.5">
-        <Label htmlFor="si-email" className="text-slate-300">Email</Label>
-        <Input id="si-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="bg-white text-slate-900" />
+        <Label htmlFor="si-email" className="font-medium text-muted-foreground">Email</Label>
+        <Input id="si-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="bg-muted/40" />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="si-pw" className="text-slate-300">Password</Label>
-        <Input id="si-pw" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="bg-white text-slate-900" />
+        <Label htmlFor="si-pw" className="font-medium text-muted-foreground">Password</Label>
+        <Input id="si-pw" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="bg-muted/40" />
       </div>
-      <Button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold" disabled={busy}>
+      <Button type="submit" className="w-full font-semibold shadow-lg shadow-primary/20" disabled={busy}>
         {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Sign in
       </Button>
       {needsVerify && (
-        <div className="rounded-lg border border-teal-400/30 bg-teal-400/10 p-3 text-xs text-teal-100">
+        <div className="rounded-lg border border-primary/20 bg-primary/10 p-3 text-xs text-foreground/80">
           Your email address isn't verified yet. We sent a confirmation link when you registered.
         </div>
       )}
@@ -321,12 +321,12 @@ function SignInForm() {
         variant="outline"
         onClick={resendVerification}
         disabled={resending || cooldown > 0}
-        className="w-full border-white/20 bg-transparent text-slate-200 hover:bg-white/10 hover:text-white"
+        className="w-full text-foreground hover:bg-muted"
       >
         {resending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
         {cooldown > 0 ? `Resend verification email (${cooldown}s)` : "Resend verification email"}
       </Button>
-      <button type="button" onClick={forgot} className="text-xs text-slate-400 hover:text-slate-200 underline w-full text-center">
+      <button type="button" onClick={forgot} className="text-xs font-medium text-primary hover:text-primary/80 underline w-full text-center">
         Forgot password?
       </button>
     </form>
