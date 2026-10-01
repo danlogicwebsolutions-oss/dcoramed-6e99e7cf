@@ -30,7 +30,13 @@ export const Route = createFileRoute("/_authenticated/admin-hospitals")({
 export interface TenantHospital {
   id: string; name: string; email: string | null; phone: string | null; is_active: boolean;
   db_mode: string; local_server_url: string | null; created_at: string;
+  has_private_emr: boolean; has_hmo_emr: boolean; has_telemedicine: boolean;
+  has_oxygen_management: boolean; has_injection_portal: boolean; has_accounting_suite: boolean;
 }
+const MODULES = [
+  ["has_private_emr", "Private EMR"], ["has_hmo_emr", "HMO / NHIS"], ["has_telemedicine", "Telemedicine"],
+  ["has_oxygen_management", "Oxygen"], ["has_injection_portal", "Injection & IV"], ["has_accounting_suite", "Accounting"],
+] as const;
 type Overview = Awaited<ReturnType<typeof getSuperAdminOverview>>;
 type SysAnn = { id: string; message: string; kind: string; starts_at: string; ends_at: string | null };
 const naira = (k: number) => `₦${(k / 100).toLocaleString("en-NG")}`;
@@ -47,7 +53,7 @@ function MasterControl() {
 
   const load = useCallback(async () => {
     const [{ data }, { data: a }] = await Promise.all([
-      supabase.from("hospitals").select("id, name, email, phone, is_active, db_mode, local_server_url, created_at").order("created_at", { ascending: false }),
+      supabase.from("hospitals").select("id, name, email, phone, is_active, db_mode, local_server_url, created_at, has_private_emr, has_hmo_emr, has_telemedicine, has_oxygen_management, has_injection_portal, has_accounting_suite").order("created_at", { ascending: false }),
       supabase.from("system_announcements").select("id, message, kind, starts_at, ends_at").order("created_at", { ascending: false }).limit(20),
     ]);
     setHospitals((data ?? []) as TenantHospital[]);
@@ -102,10 +108,10 @@ function MasterControl() {
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
           <Table>
-            <TableHeader><TableRow><TableHead>Hospital</TableHead><TableHead>Contact</TableHead><TableHead>Patients</TableHead><TableHead>Today</TableHead><TableHead>Server</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Hospital</TableHead><TableHead>Contact</TableHead><TableHead>Patients</TableHead><TableHead>Today</TableHead><TableHead>Server</TableHead><TableHead>Modules (tap to switch)</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
             <TableBody>
               {list.map((h) => <HospitalRow key={h.id} h={h} patients={ov?.patientsBy[h.id] ?? 0} revenue={ov?.revenueBy[h.id] ?? 0} onUpdate={update} />)}
-              {list.length === 0 ? <TableRow><TableCell colSpan={7} className="text-muted-foreground">No hospitals found.</TableCell></TableRow> : null}
+              {list.length === 0 ? <TableRow><TableCell colSpan={8} className="text-muted-foreground">No hospitals found.</TableCell></TableRow> : null}
             </TableBody>
           </Table>
         </CardContent>
@@ -161,7 +167,7 @@ function HospitalRow({ h, patients, revenue, onUpdate }: { h: TenantHospital; pa
   if (edit) {
     return (
       <TableRow>
-        <TableCell colSpan={7}>
+        <TableCell colSpan={8}>
           <div className="flex flex-wrap items-center gap-2">
             <Input className="w-56" value={name} onChange={(e) => setName(e.target.value)} aria-label="Hospital name" />
             <select aria-label="Server mode" className="h-9 rounded-md border bg-background px-2 text-sm" value={mode} onChange={(e) => setMode(e.target.value)}>
@@ -182,6 +188,16 @@ function HospitalRow({ h, patients, revenue, onUpdate }: { h: TenantHospital; pa
       <TableCell>{patients}</TableCell>
       <TableCell>{naira(revenue)}</TableCell>
       <TableCell className="text-xs">{h.db_mode === "local" ? h.local_server_url ?? "Local (no address)" : "Cloud"}</TableCell>
+      <TableCell>
+        <div className="flex max-w-xs flex-wrap gap-1">
+          {MODULES.map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={h[k]} onClick={() => onUpdate(h.id, { [k]: !h[k] })}
+              className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${h[k] ? "border-primary bg-primary text-primary-foreground" : "bg-muted text-muted-foreground line-through"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </TableCell>
       <TableCell><Badge variant={h.is_active ? "default" : "destructive"}>{h.is_active ? "Active" : "Suspended"}</Badge></TableCell>
       <TableCell className="whitespace-nowrap">
         <Button size="sm" variant="outline" onClick={() => setEdit(true)}>Edit</Button>{" "}
