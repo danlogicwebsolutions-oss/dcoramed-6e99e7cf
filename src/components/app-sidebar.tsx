@@ -1,4 +1,4 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { BedDouble, Link, useRouterState } from "@tanstack/react-router";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter, useSidebar,
@@ -67,6 +67,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
+      { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
       { title: "Availability & Schedule", to: "/availability", icon: CalendarDays },
     ]},
     { label: "Business", items: [
@@ -102,6 +103,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
+      { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
       { title: "Doctor Workstation", to: "/hospital-doctor", icon: Stethoscope },
       { title: "Lab & Radiology", to: "/hospital-diagnostics", icon: FlaskConical },
       { title: "Pharmacy", to: "/hospital-pharmacy", icon: Pill },
@@ -128,6 +130,7 @@ const MENUS: Record<string, Group[]> = {
     { label: "Hospital", items: [
       { title: "Doctor Workstation", to: "/hospital-doctor", icon: Stethoscope },
       { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
+      { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
   ],
@@ -136,6 +139,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
+      { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
   ],
