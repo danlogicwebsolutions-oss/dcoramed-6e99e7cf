@@ -275,6 +275,7 @@ function Reception() {
 
   return (
     <HospitalPortalShell
+      module="private_emr"
       ctx={ctx}
       title="Reception & billing"
       description="Register patients, open visits and settle bills before the patient leaves."

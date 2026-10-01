@@ -70,6 +70,7 @@ function NurseStation() {
 
   return (
     <HospitalPortalShell
+      module="private_emr"
       ctx={ctx}
       title="Triage & vitals"
       description="Take vitals for every waiting patient, then send them into the doctor's queue."

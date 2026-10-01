@@ -108,6 +108,7 @@ function DoctorStation() {
 
   return (
     <HospitalPortalShell
+      module="private_emr"
       ctx={ctx}
       title="Doctor station"
       description="Review triage vitals, document the consultation, order diagnostics, prescribe, print documents and route the patient onward."

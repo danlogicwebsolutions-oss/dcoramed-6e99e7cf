@@ -144,6 +144,7 @@ function HospitalAccounts() {
       title="Accounts & finance desk"
       description="Money billed, money collected, what patients still owe, and how pharmacy stock affects the books — for any date range you choose."
       allowed={["accountant", "cashier", "billing_officer", "nhis_billing_officer"]}
+      module="accounting_suite"
     >
       <div className="mb-6 flex flex-wrap items-end gap-3">
         <div>
