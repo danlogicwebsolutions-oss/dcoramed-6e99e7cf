@@ -9,7 +9,7 @@ import {
   Settings, LogOut, FileText, Wallet, MessageSquare, ClipboardList, Package,
   CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse, BadgeCheck, Inbox, ShieldAlert,
   ScrollText, Activity, BellRing, Rocket,
-  Star, ShieldQuestion, Boxes, Calculator, Syringe, Wind, Globe2,
+  Star, ShieldQuestion, Boxes, Calculator, Syringe, Wind, Globe2, BedDouble,
 } from "lucide-react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { useHospitalAccount } from "@/hooks/use-hospital-account";
@@ -67,6 +67,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
+      { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
       { title: "Availability & Schedule", to: "/availability", icon: CalendarDays },
     ]},
     { label: "Business", items: [
@@ -102,6 +103,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
+      { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
       { title: "Doctor Workstation", to: "/hospital-doctor", icon: Stethoscope },
       { title: "Lab & Radiology", to: "/hospital-diagnostics", icon: FlaskConical },
       { title: "Pharmacy", to: "/hospital-pharmacy", icon: Pill },
@@ -128,6 +130,7 @@ const MENUS: Record<string, Group[]> = {
     { label: "Hospital", items: [
       { title: "Doctor Workstation", to: "/hospital-doctor", icon: Stethoscope },
       { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
+      { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
   ],
@@ -136,6 +139,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
+      { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
   ],
