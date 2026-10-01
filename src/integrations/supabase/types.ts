@@ -1142,6 +1142,50 @@ export type Database = {
           },
         ]
       }
+      hospital_announcements: {
+        Row: {
+          audience: string
+          created_at: string
+          created_by: string | null
+          ends_at: string | null
+          hospital_id: string
+          id: string
+          kind: string
+          message: string
+          starts_at: string
+        }
+        Insert: {
+          audience?: string
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          hospital_id: string
+          id?: string
+          kind?: string
+          message: string
+          starts_at?: string
+        }
+        Update: {
+          audience?: string
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          hospital_id?: string
+          id?: string
+          kind?: string
+          message?: string
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_announcements_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hospital_catalog_items: {
         Row: {
           category: string

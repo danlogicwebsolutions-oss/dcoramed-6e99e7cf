@@ -85,6 +85,13 @@
       "when": 1790860449708,
       "tag": "0011_hms_hmo_config",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1790860645774,
+      "tag": "0012_hms_announcements",
+      "breakpoints": true
     }
   ]
 }
