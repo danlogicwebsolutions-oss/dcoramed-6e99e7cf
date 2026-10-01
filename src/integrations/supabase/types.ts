@@ -1732,12 +1732,19 @@ export type Database = {
           email: string | null
           full_name: string
           gender: string | null
+          hmo_employer: string | null
+          hmo_enrollee_id: string | null
+          hmo_plan_type: string | null
+          hmo_principal_name: string | null
+          hmo_principal_relationship: string | null
+          hmo_provider: string | null
           hospital_id: string
           id: string
           mrn: string
           next_of_kin_name: string | null
           next_of_kin_phone: string | null
           notes: string | null
+          payer_type: string
           phone: string | null
           platform_patient_id: string | null
           updated_at: string
@@ -1753,12 +1760,19 @@ export type Database = {
           email?: string | null
           full_name: string
           gender?: string | null
+          hmo_employer?: string | null
+          hmo_enrollee_id?: string | null
+          hmo_plan_type?: string | null
+          hmo_principal_name?: string | null
+          hmo_principal_relationship?: string | null
+          hmo_provider?: string | null
           hospital_id: string
           id?: string
           mrn: string
           next_of_kin_name?: string | null
           next_of_kin_phone?: string | null
           notes?: string | null
+          payer_type?: string
           phone?: string | null
           platform_patient_id?: string | null
           updated_at?: string
@@ -1774,12 +1788,19 @@ export type Database = {
           email?: string | null
           full_name?: string
           gender?: string | null
+          hmo_employer?: string | null
+          hmo_enrollee_id?: string | null
+          hmo_plan_type?: string | null
+          hmo_principal_name?: string | null
+          hmo_principal_relationship?: string | null
+          hmo_provider?: string | null
           hospital_id?: string
           id?: string
           mrn?: string
           next_of_kin_name?: string | null
           next_of_kin_phone?: string | null
           notes?: string | null
+          payer_type?: string
           phone?: string | null
           platform_patient_id?: string | null
           updated_at?: string
@@ -2234,6 +2255,7 @@ export type Database = {
           bank_code: string | null
           bank_name: string | null
           cac_rc_number: string | null
+          consult_validity_days: number
           created_at: string
           email: string | null
           id: string
@@ -2258,6 +2280,7 @@ export type Database = {
           bank_code?: string | null
           bank_name?: string | null
           cac_rc_number?: string | null
+          consult_validity_days?: number
           created_at?: string
           email?: string | null
           id?: string
@@ -2282,6 +2305,7 @@ export type Database = {
           bank_code?: string | null
           bank_name?: string | null
           cac_rc_number?: string | null
+          consult_validity_days?: number
           created_at?: string
           email?: string | null
           id?: string
@@ -3910,6 +3934,10 @@ export type Database = {
           _title: string
         }
         Returns: string
+      }
+      seed_hospital_extra_prices: {
+        Args: { _hospital_id: string }
+        Returns: undefined
       }
     }
     Enums: {
