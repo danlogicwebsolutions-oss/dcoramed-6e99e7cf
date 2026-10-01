@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { TestPicker } from "@/components/lab/test-picker";
 import { ClinicalCodingSelector, type CodedEntry } from "@/components/clinical-coding-selector";
 import { toast } from "sonner";
+import { smsPatientAboutOrder } from "@/lib/hospital-order-sms.functions";
 import { Stethoscope, Printer, FileText, Users, FlaskConical, Pill, CheckCircle2 } from "lucide-react";
 
 
@@ -260,6 +261,7 @@ function ConsultCard({
       hospital_id: hospitalId, encounter_id: encounter.id, order_kind: orderKind, tests: list, ordered_by: userId,
     });
     if (!error) await supabase.from("hospital_encounters").update({ stage: "diagnostics" }).eq("id", encounter.id);
+    if (!error) void smsPatientAboutOrder({ data: { encounterId: encounter.id, kind: orderKind === "radiology" ? "radiology" : "lab", detail: list.join(", ").slice(0, 150) } }).catch(() => {});
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     setTests("");
@@ -280,6 +282,7 @@ function ConsultCard({
     });
     setBusy(false);
     if (error) { toast.error(error.message); return; }
+    void smsPatientAboutOrder({ data: { encounterId: encounter.id, kind: ["iv","im","sc","infusion"].includes(rx.route) ? "injection" : "prescription", detail: rx.medication.trim().slice(0, 150) } }).catch(() => {});
     setRx({ medication: "", dosage: "", frequency: "", duration: "", quantity: "", instructions: "", route: "oral" });
     toast.success(["iv","im","sc","infusion"].includes(rx.route) ? "Injection added — sent to the nurse injection queue" : "Medication added");
     await onDone();
