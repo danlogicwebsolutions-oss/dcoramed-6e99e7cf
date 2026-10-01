@@ -78,6 +78,13 @@
       "when": 1790860357402,
       "tag": "0010_hms_collect_unpriced",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1790860449708,
+      "tag": "0011_hms_hmo_config",
+      "breakpoints": true
     }
   ]
 }

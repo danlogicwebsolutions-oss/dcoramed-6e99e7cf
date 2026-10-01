@@ -37,6 +37,9 @@ function BillingDesk() {
   const [names, setNames] = useState<Record<string, string>>({});
   const [input, setInput] = useState<Record<string, { amt?: string; pre?: string; pct?: string; total?: string; method?: string }>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [hmoOf, setHmoOf] = useState<Record<string, string>>({});
+  const [hmoCfg, setHmoCfg] = useState<{ id: string; name: string; default_copay_percent: number }[]>([]);
+  const [tariffs, setTariffs] = useState<{ hmo_id: string; item_name: string; amount_kobo: number }[]>([]);
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
@@ -59,6 +62,14 @@ function BillingDesk() {
     if (!encIds.length) return;
     const { data: encs } = await supabase.from("hospital_encounters").select("id, patient:hospital_patients(full_name, mrn, hmo_provider, hmo_enrollee_id)").in("id", encIds);
     const map: Record<string, string> = {};
+    const hm: Record<string, string> = {};
+    for (const e of (encs ?? []) as unknown as { id: string; patient: { hmo_provider: string | null } | null }[]) if (e.patient?.hmo_provider) hm[e.id] = e.patient.hmo_provider;
+    setHmoOf(hm);
+    const [{ data: hl }, { data: tl }] = await Promise.all([
+      supabase.from("hospital_hmos").select("id, name, default_copay_percent").eq("hospital_id", hospitalId!),
+      supabase.from("hospital_hmo_tariffs").select("hmo_id, item_name, amount_kobo").eq("hospital_id", hospitalId!),
+    ]);
+    setHmoCfg(hl ?? []); setTariffs(tl ?? []);
     for (const e of (encs ?? []) as unknown as { id: string; patient: { full_name: string; mrn: string; hmo_provider: string | null; hmo_enrollee_id: string | null } | null }[]) {
       const p = e.patient;
       map[e.id] = p ? `${p.full_name} · ${p.mrn}${p.hmo_provider ? ` · ${p.hmo_provider} ${p.hmo_enrollee_id ?? ""}` : ""}` : "Patient";
@@ -78,10 +89,18 @@ function BillingDesk() {
 
   const set = (id: string, k: string, v: string) => setInput((s) => ({ ...s, [id]: { ...s[id], [k]: v } }));
 
+  function suggest(i: Item) {
+    const h = hmoCfg.find((x) => x.name.toLowerCase() === (hmoOf[i.encounter_id] ?? "").toLowerCase());
+    const name = i.label.replace(/^[^:]+:\s*/, "").replace(/\s×.*$/, "").toLowerCase();
+    const t = h ? tariffs.filter((x) => x.hmo_id === h.id && name.includes(x.item_name.toLowerCase())).reduce((s, x) => s + x.amount_kobo, 0) : 0;
+    return { pct: h?.default_copay_percent ?? 0, tariff: t || i.price_kobo };
+  }
+
   async function vet(i: Item) {
     const f = input[i.id] ?? {};
-    const pct = Number(f.pct ?? "0");
-    const total = Math.round(Number(f.total ?? String(i.price_kobo / 100)) * 100);
+    const sg = suggest(i);
+    const pct = Number(f.pct ?? String(sg.pct));
+    const total = Math.round(Number(f.total ?? String(sg.tariff / 100)) * 100);
     if (!Number.isFinite(pct) || pct < 0 || pct > 100) return toast.error("Co-pay must be 0–100%");
     setBusy(i.id);
     const { error } = await supabase.rpc("hms_vet_order", {
@@ -168,9 +187,9 @@ function BillingDesk() {
             <ul className="space-y-3">{vetting.map((i) => row(i, (
               <div className="flex flex-wrap items-center gap-2">
                 <Input className="h-8 w-40" placeholder="Pre-auth code" value={input[i.id]?.pre ?? ""} onChange={(e) => set(i.id, "pre", e.target.value)} />
-                <Input className="h-8 w-24" inputMode="decimal" placeholder="Co-pay %" value={input[i.id]?.pct ?? ""} onChange={(e) => set(i.id, "pct", e.target.value)} />
+                <Input className="h-8 w-24" inputMode="decimal" placeholder={`Co-pay ${suggest(i).pct}%`} value={input[i.id]?.pct ?? ""} onChange={(e) => set(i.id, "pct", e.target.value)} />
                 {i.kind === "diagnostic" ? (
-                  <Input className="h-8 w-32" inputMode="decimal" placeholder={`Tariff ₦${i.price_kobo / 100}`} value={input[i.id]?.total ?? ""} onChange={(e) => set(i.id, "total", e.target.value)} />
+                  <Input className="h-8 w-32" inputMode="decimal" placeholder={`Tariff ₦${suggest(i).tariff / 100}`} value={input[i.id]?.total ?? ""} onChange={(e) => set(i.id, "total", e.target.value)} />
                 ) : null}
                 <Button size="sm" disabled={busy === i.id || ctx.jobRole !== "nhis_billing_officer" && ctx.jobRole !== "hospital_admin"} onClick={() => vet(i)}>Approve & route</Button>
               </div>
