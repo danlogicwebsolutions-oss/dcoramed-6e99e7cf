@@ -1,3 +1,4 @@
+import { csvSafe } from "@/lib/csv-safe";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -79,7 +80,7 @@ function AuditLogs() {
   const visibleStreams = STREAMS.filter((s) => allowed.length === 0 || allowed.includes(s.value));
 
   function exportCsv() {
-    const cell = (v: unknown) => `"${String(v ?? "").replace(/"/gu, '""')}"`;
+    const cell = csvSafe;
     const head = ["timestamp", "stream", "action", "entity", "patient", "provider", "actor", "actor_role", "subject", "detail"];
     const body = filtered.map((r) => [
       new Date(r.created_at).toISOString(), r.stream, r.action, r.entity,

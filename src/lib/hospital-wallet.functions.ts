@@ -1,3 +1,4 @@
+import { safeCallbackUrl } from "@/lib/callback-origin";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
@@ -205,7 +206,7 @@ export const startHospitalInvoicePayment = createServerFn({ method: "POST" })
         email: data.email,
         amount: total,
         reference,
-        callback_url: data.callbackUrl,
+        callback_url: safeCallbackUrl(data.callbackUrl),
         subaccount: hospital.paystack_subaccount_code,
         bearer: "subaccount",
         metadata: { hospital_invoice_id: invoice.id, hospital_name: hospital.name },

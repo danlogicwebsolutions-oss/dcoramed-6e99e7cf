@@ -1,3 +1,4 @@
+import { safeCallbackUrl } from "@/lib/callback-origin";
 /**
  * Shared, server-only Paystack transaction initialisation for a booking.
  *
@@ -109,7 +110,7 @@ export async function initBookingTransaction(opts: {
       email: opts.email,
       amount: totalKobo,
       reference,
-      callback_url: opts.callbackUrl,
+      callback_url: safeCallbackUrl(opts.callbackUrl),
       metadata: {
         booking_id: opts.bookingId,
         patient_user_id: pat.user_id ?? null,

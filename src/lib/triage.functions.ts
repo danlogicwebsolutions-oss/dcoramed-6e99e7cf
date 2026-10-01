@@ -34,7 +34,24 @@ Always reply with STRICT JSON only, no markdown fences, in this shape:
 export const runTriage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => schema.parse(d))
-  .handler(async ({ data, context }): Promise<TriageResult> => {
+  .handler(async ({ data: input, context }): Promise<TriageResult> => {
+    // Assistant turns are never trusted from the caller: history is rebuilt from
+    // the stored transcript, and only the caller's newest user message is added.
+    const lastUser = [...input.messages].reverse().find((m) => m.role === "user");
+    if (!lastUser) throw new Error("Please describe your symptoms.");
+    let history: Array<{ role: "user" | "assistant"; content: string }> = [];
+    if (input.sessionId) {
+      const { data: prev } = await context.supabase
+        .from("triage_sessions").select("transcript")
+        .eq("id", input.sessionId).eq("patient_user_id", context.userId).maybeSingle();
+      if (Array.isArray(prev?.transcript)) {
+        history = (prev!.transcript as any[])
+          .filter((m) => (m?.role === "user" || m?.role === "assistant") && typeof m?.content === "string")
+          .map((m) => ({ role: m.role, content: String(m.content).slice(0, 4000) }))
+          .slice(-28);
+      }
+    }
+    const data = { ...input, messages: [...history, { role: "user" as const, content: lastUser.content }] };
     const key = process.env["LOVABLE_API_KEY"];
     const { logAdminAlert } = await import("@/lib/admin-alerts.server");
     const alertFailure = async (reason: string, extra: Record<string, unknown>, severity: "warning" | "critical" = "warning") => {
