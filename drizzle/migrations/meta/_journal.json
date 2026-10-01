@@ -92,6 +92,13 @@
       "when": 1790860645774,
       "tag": "0012_hms_announcements",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1790860825735,
+      "tag": "0013_hms_accounting",
+      "breakpoints": true
     }
   ]
 }
