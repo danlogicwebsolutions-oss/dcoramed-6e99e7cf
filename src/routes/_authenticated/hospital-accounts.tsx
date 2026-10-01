@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
+import { FinanceBooks } from "@/components/hospital/finance-books";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -170,8 +171,9 @@ function HospitalAccounts() {
         <Stat icon={Calculator} label="Stock on hand (cost / sale)" value={`${naira(totals.stockCost)} / ${naira(totals.stockSale)}`} />
       </div>
 
-      <Tabs defaultValue="bills" className="mt-6">
-        <TabsList>
+      <Tabs defaultValue="pl" className="mt-6">
+        <TabsList className="flex-wrap">
+          <TabsTrigger value="pl">Profit & loss</TabsTrigger>
           <TabsTrigger value="bills">Bills</TabsTrigger>
           <TabsTrigger value="debtors">Outstanding</TabsTrigger>
           <TabsTrigger value="income">Income by service</TabsTrigger>
@@ -290,6 +292,9 @@ function HospitalAccounts() {
               </table>
             </CardContent>
           </Card>
+        </TabsContent>
+        <TabsContent value="pl" className="pt-4">
+          {hospitalId ? <FinanceBooks hospitalId={hospitalId} from={from} to={to} invoices={invoices} items={items} /> : null}
         </TabsContent>
       </Tabs>
     </HospitalPortalShell>
