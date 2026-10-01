@@ -57,6 +57,7 @@ function Diagnostics() {
       .from("hospital_diagnostic_orders")
       .select("id, encounter_id, order_kind, tests, status, clinical_notes, result_notes, doctor_review_note, created_at")
       .eq("hospital_id", hospitalId)
+      .eq("release_status", "released")
       .order("created_at", { ascending: false })
       .limit(200);
     const rows = (data ?? []) as Order[];
@@ -104,9 +105,12 @@ function Diagnostics() {
     await load();
   }
 
-  const lab = useMemo(() => orders.filter((o) => o.order_kind !== "radiology" && o.status !== "completed"), [orders]);
-  const radiology = useMemo(() => orders.filter((o) => o.order_kind === "radiology" && o.status !== "completed"), [orders]);
-  const published = useMemo(() => orders.filter((o) => o.status === "completed"), [orders]);
+  // Strict department split: lab scientists see only lab work, radiographers only imaging.
+  const seesLab = ctx.jobRole !== "radiographer";
+  const seesRad = ctx.jobRole !== "lab_scientist";
+  const lab = useMemo(() => seesLab ? orders.filter((o) => o.order_kind !== "radiology" && o.status !== "completed") : [], [orders, seesLab]);
+  const radiology = useMemo(() => seesRad ? orders.filter((o) => o.order_kind === "radiology" && o.status !== "completed") : [], [orders, seesRad]);
+  const published = useMemo(() => orders.filter((o) => o.status === "completed" && (o.order_kind === "radiology" ? seesRad : seesLab)), [orders, seesLab, seesRad]);
 
   function renderOrder(o: Order) {
     const patient = patients[o.encounter_id];
@@ -192,7 +196,7 @@ function Diagnostics() {
       description="Work through requested investigations by department and publish results straight back to the doctor for review."
       allowed={["lab_scientist", "radiographer", "nurse"]}
     >
-      <Tabs defaultValue="lab">
+      <Tabs defaultValue={seesLab ? "lab" : "radiology"}>
         <TabsList>
           <TabsTrigger value="lab">Laboratory ({lab.length})</TabsTrigger>
           <TabsTrigger value="radiology">Radiology ({radiology.length})</TabsTrigger>
