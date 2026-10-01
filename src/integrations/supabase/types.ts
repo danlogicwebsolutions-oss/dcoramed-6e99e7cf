@@ -311,7 +311,9 @@ export type Database = {
       }
       bookings: {
         Row: {
+          called_at: string | null
           consent_agreed: boolean
+          consultation_mode: string
           created_at: string
           duration_minutes: number
           id: string
@@ -324,6 +326,9 @@ export type Database = {
           platform_commission_kobo: number
           provider_id: string
           provider_share_kobo: number
+          queue_date: string | null
+          queue_number: string | null
+          queue_seq: number | null
           reason: string | null
           reminder_1h_sent_at: string | null
           reminder_24h_sent_at: string | null
@@ -332,7 +337,9 @@ export type Database = {
           status: string
         }
         Insert: {
+          called_at?: string | null
           consent_agreed: boolean
+          consultation_mode?: string
           created_at?: string
           duration_minutes?: number
           id?: string
@@ -345,6 +352,9 @@ export type Database = {
           platform_commission_kobo: number
           provider_id: string
           provider_share_kobo: number
+          queue_date?: string | null
+          queue_number?: string | null
+          queue_seq?: number | null
           reason?: string | null
           reminder_1h_sent_at?: string | null
           reminder_24h_sent_at?: string | null
@@ -353,7 +363,9 @@ export type Database = {
           status?: string
         }
         Update: {
+          called_at?: string | null
           consent_agreed?: boolean
+          consultation_mode?: string
           created_at?: string
           duration_minutes?: number
           id?: string
@@ -366,6 +378,9 @@ export type Database = {
           platform_commission_kobo?: number
           provider_id?: string
           provider_share_kobo?: number
+          queue_date?: string | null
+          queue_number?: string | null
+          queue_seq?: number | null
           reason?: string | null
           reminder_1h_sent_at?: string | null
           reminder_24h_sent_at?: string | null
@@ -3689,6 +3704,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      booking_queue_status: {
+        Args: { _booking_id: string }
+        Returns: {
+          ahead: number
+          called: boolean
+          est_wait_minutes: number
+          now_serving: string
+          queue_number: string
+          queue_seq: number
+        }[]
+      }
       delete_email: {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
