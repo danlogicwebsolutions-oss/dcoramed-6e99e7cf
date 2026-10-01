@@ -49,6 +49,7 @@ function Booking() {
   const [patient, setPatient] = useState({ full_name: "", email: "", phone: "" });
   const [consentOpen, setConsentOpen] = useState(false);
   const [reason, setReason] = useState("");
+  const [mode, setMode] = useState<"online" | "physical">("online");
   const [date, setDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [availability, setAvailability] = useState<any[]>([]);
   const [taken, setTaken] = useState<Set<string>>(new Set());
@@ -211,6 +212,14 @@ function Booking() {
               </Select>
             </div>
             <div>
+              <Label>Visit type</Label>
+              <div className="mt-1 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Visit type">
+                {([["physical", "Physical In-Person Visit"], ["online", "Online Virtual Consultation"]] as const).map(([v, l]) => (
+                  <Button key={v} type="button" role="radio" aria-checked={mode === v} variant={mode === v ? "default" : "outline"} onClick={() => setMode(v)}>{l}</Button>
+                ))}
+              </div>
+            </div>
+            <div>
               <Label htmlFor="consult-reason">Reason for consult</Label>
               <Input id="consult-reason" name="reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. persistent cough, follow-up" />
             </div>
@@ -364,6 +373,7 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
             email: patient.email,
             phone: patient.phone,
             reason: reason || undefined,
+            consultationMode: mode,
             scheduledAt,
             durationMinutes,
             consent: true as const,
@@ -400,6 +410,7 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
       scheduled_at: scheduledAt || null,
       duration_minutes: durationMinutes,
       reason: reason || null,
+      consultation_mode: mode,
       status: "pending_payment",
     }).select("id").single();
     if (bErr || !booking) { setSubmitting(false); toast.error(bErr?.message ?? "Booking failed"); return; }

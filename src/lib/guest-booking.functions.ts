@@ -104,6 +104,7 @@ const guestSchema = z.object({
   email: z.string().trim().email(),
   phone: z.string().trim().min(7).max(30),
   reason: z.string().trim().max(500).optional(),
+  consultationMode: z.enum(["online", "physical"]).optional(),
   scheduledAt: z.string().datetime(),
   durationMinutes: z.number().int().min(5).max(180).default(30),
   consent: z.literal(true),
@@ -167,6 +168,7 @@ export const createGuestBooking = createServerFn({ method: "POST" })
         scheduled_at: data.scheduledAt,
         duration_minutes: data.durationMinutes,
         reason: data.reason || null,
+        consultation_mode: data.consultationMode ?? "online",
         status: "pending_payment",
       } as any)
       .select("id")
