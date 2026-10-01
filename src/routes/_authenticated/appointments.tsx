@@ -94,9 +94,14 @@ function Appointments() {
                 {!asProvider && r.status === "completed" && (
                   <RatingDialog bookingId={r.id} providerUserId={r.provider?.user_id ?? null} patientUserId={user?.id ?? null} />
                 )}
-                <Button size="sm" variant="outline" asChild>
-                  <Link to="/consult/$bookingId" params={{ bookingId: r.id }} search={{ reference: undefined, trxref: undefined }}>Open consult room</Link>
-                </Button>
+                {asProvider ? <CallPatientButton bookingId={r.id} /> : null}
+                {!asProvider && group.title === "Upcoming" && (r as any).queue_number ? (
+                  <QueueStatusCard bookingId={r.id} mode={(r as any).consultation_mode ?? null} />
+                ) : (
+                  <Button size="sm" variant="outline" asChild>
+                    <Link to="/consult/$bookingId" params={{ bookingId: r.id }} search={{ reference: undefined, trxref: undefined }}>Open consult room</Link>
+                  </Button>
+                )}
                 {!["successful", "paid"].includes(String(r.payment_status ?? "").toLowerCase()) && (
                   <Button size="sm" variant="outline" asChild>
                     <Link to="/payment-status" search={{ booking: r.id }}>Payment status</Link>
