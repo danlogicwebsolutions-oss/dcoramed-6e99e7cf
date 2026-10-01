@@ -20,6 +20,7 @@ import { IntakeBill } from "@/components/hospital/intake-bill";
 import { toast } from "sonner";
 import { Loader2, UserPlus, Receipt, CreditCard, Search } from "lucide-react";
 import { syncToLocalServer } from "@/services/hospitalSync";
+import { createPatientLogin } from "@/lib/patient-account.functions";
 
 export const Route = createFileRoute("/_authenticated/hospital-reception")({
   head: () => ({
@@ -120,6 +121,20 @@ function Reception() {
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     toast.success("Patient registered with a new medical record number");
+    if (data?.id) {
+      void createLogin({ data: { hospitalPatientId: data.id } })
+        .then((r) => {
+          if (r.created) {
+            const via = [r.texted ? "SMS" : null, r.emailed ? "email" : null].filter(Boolean).join(" and ");
+            toast.success(via ? `Patient login sent by ${via}` : "Patient login created — delivery pending");
+          } else if (r.reason === "no_contact") {
+            toast.message("No phone or email on file — patient login not created");
+          } else if (r.reason === "login_already_in_use") {
+            toast.message("That phone/email already has a D-CORAMED account");
+          }
+        })
+        .catch((e: Error) => toast.error(`Patient login not created: ${e.message}`));
+    }
     const res = await syncToLocalServer({
       kind: "patient",
       hospitalId,
