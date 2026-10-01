@@ -142,7 +142,7 @@ function HospitalAccounts() {
       ctx={ctx}
       title="Accounts & finance desk"
       description="Money billed, money collected, what patients still owe, and how pharmacy stock affects the books — for any date range you choose."
-      allowed={["accountant", "cashier"]}
+      allowed={["accountant", "cashier", "billing_officer", "nhis_billing_officer"]}
     >
       <div className="mb-6 flex flex-wrap items-end gap-3">
         <div>

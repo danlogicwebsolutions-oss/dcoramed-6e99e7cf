@@ -263,7 +263,7 @@ function Reception() {
       ctx={ctx}
       title="Reception & billing"
       description="Register patients, open visits and settle bills before the patient leaves."
-      allowed={["receptionist", "records_officer", "cashier"]}
+      allowed={["receptionist", "records_officer", "cashier", "nhis_front_desk", "billing_officer", "nhis_billing_officer"]}
     >
       <Tabs defaultValue="register">
         <TabsList>
