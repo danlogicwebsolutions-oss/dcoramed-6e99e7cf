@@ -178,8 +178,6 @@
     font-family: ui-sans-serif, system-ui, -apple-system, "Inter", sans-serif;
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
-    /* keep content clear of the fixed emergency marquee */
-    padding-bottom: 2rem;
   }
 
   .dark body {
@@ -195,22 +193,6 @@
   }
 }
 
-@keyframes emergency-marquee {
-  0%   { transform: translateX(100%); }
-  100% { transform: translateX(-100%); }
-}
-
-@utility emergency-marquee {
-  animation: emergency-marquee 38s linear infinite;
-  will-change: transform;
-}
-
-@utility emergency-strip {
-  background: linear-gradient(90deg, #0E7490, #06B6D4 40%, #0E7490 70%, #06B6D4);
-  box-shadow:
-    0 -10px 30px -12px color-mix(in oklab, #06B6D4 70%, transparent),
-    inset 0 1px 0 color-mix(in oklab, white 22%, transparent);
-}
 
 @utility gradient-hero-bg {
   background: var(--gradient-hero);
