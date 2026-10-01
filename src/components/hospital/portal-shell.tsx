@@ -12,11 +12,14 @@ import dcoramedLogo from "@/assets/dcoramed-logo.png";
 import { useHospitalLogo } from "@/hooks/use-hospital-logo";
 import { LocalServerStatus } from "@/components/local-server-status";
 
+export type HospitalModule = "private_emr" | "hmo_emr" | "telemedicine" | "oxygen_management" | "injection_portal" | "accounting_suite";
+
 type Props = {
   ctx: HospitalContext;
   title: string;
   description: string;
   allowed: JobRole[];
+  module?: HospitalModule;
   children: ReactNode;
 };
 
@@ -25,19 +28,22 @@ type Props = {
  * hospital, blocks staff whose job role does not cover this station, and
  * renders the department workspace.
  */
-export function HospitalPortalShell({ ctx, title, description, allowed, children }: Props) {
+export function HospitalPortalShell({ ctx, title, description, allowed, module, children }: Props) {
   const { loading, hospital, jobRole } = ctx;
   const logoUrl = useHospitalLogo(hospital?.logo_path ?? null);
   const [serverKey, setServerKey] = useState("cloud");
+  const [moduleOn, setModuleOn] = useState(true);
   const hid = hospital?.id;
   useEffect(() => {
     if (!hid) return;
-    void supabase.from("hospitals").select("db_mode, local_server_url").eq("id", hid).maybeSingle().then(({ data }) => {
-      const url = data?.db_mode === "local" ? data.local_server_url : null;
+    void supabase.from("hospitals").select("*").eq("id", hid).maybeSingle().then(({ data }) => {
+      const row = data as Record<string, unknown> | null;
+      const url = row?.["db_mode"] === "local" ? (row["local_server_url"] as string | null) : null;
       setTenantServerUrl(url);
       setServerKey(url ?? "cloud");
+      if (module && row) setModuleOn(row[`has_${module}`] !== false);
     });
-  }, [hid]);
+  }, [hid, module]);
 
   if (loading) {
     return (
@@ -107,7 +113,14 @@ export function HospitalPortalShell({ ctx, title, description, allowed, children
         </div>
       </header>
 
-      {permitted ? (
+      {!moduleOn ? (
+        <Card className="border-amber-300 bg-amber-50">
+          <CardHeader><CardTitle>Module inactive</CardTitle></CardHeader>
+          <CardContent className="text-sm text-muted-foreground">
+            This module is not active for your hospital. Contact the D-CORAMED admin on +234 913 130 8414 or providers@dcoramed.com to activate it.
+          </CardContent>
+        </Card>
+      ) : permitted ? (
         children
       ) : (
         <Card>
