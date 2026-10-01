@@ -290,7 +290,7 @@ function Booking() {
         <ConsentModal open={consentOpen} onOpenChange={setConsentOpen} fee={fee} nurseFee={nurseFee} total={total}
                       commission={commission} payout={payout}
                       patient={patient} providerId={selectedProvider} nurseProviderId={selectedNurse || null}
-                      scheduledAt={slot} durationMinutes={slotMinutes} reason={reason} userId={user?.id ?? null} />
+                      scheduledAt={slot} durationMinutes={slotMinutes} reason={reason} mode={mode} userId={user?.id ?? null} />
       </main>
       <SiteFooter />
     </div>
@@ -329,7 +329,7 @@ function SplitRow({ label, amount, tone }: { label: string; amount: number; tone
   );
 }
 
-function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, payout, patient, providerId, nurseProviderId, scheduledAt, durationMinutes, reason, userId }: {
+function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, payout, patient, providerId, nurseProviderId, scheduledAt, durationMinutes, reason, mode, userId }: {
   open: boolean; onOpenChange: (o: boolean) => void;
   fee: number; nurseFee: number; total: number; commission: number; payout: number;
   patient: { full_name: string; email: string; phone: string };
@@ -338,6 +338,7 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
   scheduledAt: string;
   durationMinutes: number;
   reason: string;
+  mode: "online" | "physical";
   userId: string | null;
 }) {
   const [scrolledToEnd, setScrolledToEnd] = useState(false);
