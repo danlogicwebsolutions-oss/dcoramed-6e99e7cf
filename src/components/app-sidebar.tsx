@@ -9,7 +9,7 @@ import {
   Settings, LogOut, FileText, Wallet, MessageSquare, ClipboardList, Package,
   CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse, BadgeCheck, Inbox, ShieldAlert,
   ScrollText, Activity, BellRing, Rocket,
-  Star, ShieldQuestion, Boxes, Calculator, Syringe, Globe2,
+  Star, ShieldQuestion, Boxes, Calculator, Syringe, Wind, Globe2,
 } from "lucide-react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -65,6 +65,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "My Patients", to: "/patients", icon: Users },
       { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
+      { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
       { title: "Availability & Schedule", to: "/availability", icon: CalendarDays },
     ]},
     { label: "Business", items: [
@@ -99,6 +100,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Reception & Billing", to: "/hospital-reception", icon: ClipboardList },
       { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
+      { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
       { title: "Doctor Workstation", to: "/hospital-doctor", icon: Stethoscope },
       { title: "Lab & Radiology", to: "/hospital-diagnostics", icon: FlaskConical },
       { title: "Pharmacy", to: "/hospital-pharmacy", icon: Pill },
@@ -117,6 +119,7 @@ const MENUS: Record<string, Group[]> = {
   hospital_desk: [
     { label: "Front desk", items: [
       { title: "Reception & Billing", to: "/hospital-reception", icon: ClipboardList },
+      { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
   ],
