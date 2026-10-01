@@ -12,6 +12,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { respondToBookingRequest } from "@/lib/booking-lifecycle.functions";
 import { BookingActions } from "@/components/booking-actions";
 import { toast } from "sonner";
+import { CallPatientButton } from "@/components/queue-status-card";
 import { Inbox, MessageSquare, Check, X, Mail, Phone } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/booking-inbox")({
@@ -146,6 +147,7 @@ function BookingInbox() {
                 )}
                 <div className="flex flex-wrap gap-2 justify-end">
                   <BookingActions bookingId={r.id} scheduledAt={r.scheduled_at} status={r.status} providerId={(r as any).provider_id} onDone={load} />
+                  <CallPatientButton bookingId={r.id} />
                   <Button size="sm" variant="outline" asChild>
                     <Link to="/consult/$bookingId" params={{ bookingId: r.id }} search={{ reference: undefined, trxref: undefined }}>
                       <MessageSquare className="h-4 w-4" /> Chat with patient
