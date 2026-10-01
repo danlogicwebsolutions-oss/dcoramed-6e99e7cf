@@ -81,7 +81,7 @@ export const logMedicalAccess = createServerFn({ method: "POST" })
             .from("hospital_staff").select("id")
             .eq("hospital_id", hp.hospital_id).eq("user_id", context.userId).limit(1);
           const { data: hosp } = await supabaseAdmin
-            .from("hospitals").select("id").eq("id", hp.hospital_id).eq("admin_user_id", context.userId).maybeSingle();
+            .from("hospitals").select("id").eq("id", hp.hospital_id).eq("owner_user_id", context.userId).maybeSingle();
           authorised = !!staff?.length || !!hosp;
         }
       }
