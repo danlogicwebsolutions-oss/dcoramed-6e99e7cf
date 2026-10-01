@@ -8,8 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { STAGE_LABEL, type Stage } from "@/hooks/use-hospital";
-import { Search, AlertTriangle, Loader2, FolderOpen } from "lucide-react";
+import { STAGE_LABEL, useHospital, type Stage } from "@/hooks/use-hospital";
+import { Search, AlertTriangle, Loader2, FolderOpen, Lock } from "lucide-react";
+import { AdmissionPanel } from "./admission-panel";
 
 export type ChartPatient = {
   id: string;
@@ -137,10 +138,13 @@ export function PatientChart({ patient, onClose }: { patient: ChartPatient; onCl
   const [open, setOpen] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const logAccess = useServerFn(logMedicalAccess);
+  const ctx = useHospital();
+  const isClinician = ctx.jobRole === "doctor" || ctx.jobRole === "nurse";
 
-  // NDPA accountability: every chart opened by a clinician or hospital staff
-  // member is stamped with who looked, at what and when.
+  // NDPA accountability: every chart opened by a clinician is stamped with
+  // who looked, at what and when.
   useEffect(() => {
+    if (!isClinician) return;
     void logAccess({
       data: {
         resource: "hospital_chart",
@@ -149,11 +153,10 @@ export function PatientChart({ patient, onClose }: { patient: ChartPatient; onCl
         purpose: "hospital_chart_view",
       },
     }).catch(() => undefined);
-  }, [patient.id, logAccess]);
-
-
+  }, [patient.id, logAccess, isClinician]);
 
   useEffect(() => {
+    if (!isClinician) return;
     (async () => {
       setLoading(true);
       const { data } = await supabase
@@ -165,7 +168,7 @@ export function PatientChart({ patient, onClose }: { patient: ChartPatient; onCl
       setVisits((data ?? []) as PastVisit[]);
       setLoading(false);
     })();
-  }, [patient.id]);
+  }, [patient.id, isClinician]);
 
   async function loadVisit(id: string) {
     setOpen(open === id ? null : id);
@@ -196,7 +199,16 @@ export function PatientChart({ patient, onClose }: { patient: ChartPatient; onCl
         {onClose ? <Button size="sm" variant="ghost" onClick={onClose}>Close chart</Button> : null}
       </div>
 
+      {!isClinician ? (
+        <div className="flex items-start gap-2 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>The full medical record — history, vitals and admission log — is visible to doctors and nurses only.</span>
+        </div>
+      ) : (
+      <>
       <AllergyBanner allergies={patient.allergies} />
+
+      {ctx.hospital ? <AdmissionPanel hospitalId={ctx.hospital.id} patientId={patient.id} /> : null}
 
       {loading ? (
         <p className="text-sm text-muted-foreground">Loading visit history…</p>
@@ -253,6 +265,8 @@ export function PatientChart({ patient, onClose }: { patient: ChartPatient; onCl
             );
           })}
         </ul>
+      )}
+      </>
       )}
     </div>
   );

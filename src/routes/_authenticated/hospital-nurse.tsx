@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useHospital } from "@/hooks/use-hospital";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
+import { PatientChartLookup } from "@/components/hospital/patient-chart";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -82,6 +83,7 @@ function NurseStation() {
           <TriageCard key={r.id} row={r} hospitalId={hospitalId!} userId={user?.id ?? null} onDone={load} />
         ))}
       </div>
+      <PatientChartLookup hospitalId={hospitalId} />
     </HospitalPortalShell>
   );
 }

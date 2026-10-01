@@ -15,6 +15,13 @@
       "when": 1790851027903,
       "tag": "0001_lock_reference_lists_to_staff",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1790851242518,
+      "tag": "0002_hospital_admissions",
+      "breakpoints": true
     }
   ]
 }

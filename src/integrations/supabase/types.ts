@@ -1057,6 +1057,76 @@ export type Database = {
           },
         ]
       }
+      hospital_admissions: {
+        Row: {
+          admission_reason: string
+          admitted_at: string
+          admitted_by: string | null
+          attending_doctor: string
+          bed_number: string
+          discharged_at: string | null
+          encounter_id: string | null
+          hospital_id: string
+          hospital_patient_id: string
+          id: string
+          status: string
+          updated_at: string
+          ward_name: string
+        }
+        Insert: {
+          admission_reason?: string
+          admitted_at?: string
+          admitted_by?: string | null
+          attending_doctor?: string
+          bed_number?: string
+          discharged_at?: string | null
+          encounter_id?: string | null
+          hospital_id: string
+          hospital_patient_id: string
+          id?: string
+          status?: string
+          updated_at?: string
+          ward_name?: string
+        }
+        Update: {
+          admission_reason?: string
+          admitted_at?: string
+          admitted_by?: string | null
+          attending_doctor?: string
+          bed_number?: string
+          discharged_at?: string | null
+          encounter_id?: string | null
+          hospital_id?: string
+          hospital_patient_id?: string
+          id?: string
+          status?: string
+          updated_at?: string
+          ward_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_admissions_encounter_id_fkey"
+            columns: ["encounter_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_encounters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_admissions_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_admissions_hospital_patient_id_fkey"
+            columns: ["hospital_patient_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hospital_clinical_notes: {
         Row: {
           assessment: string | null
