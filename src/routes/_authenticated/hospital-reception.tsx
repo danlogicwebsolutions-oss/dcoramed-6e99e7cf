@@ -52,6 +52,7 @@ function Reception() {
   const ctx = useHospital();
   const { user } = useAuth();
   const hospitalId = ctx.hospital?.id ?? null;
+  const createLogin = useServerFn(createPatientLogin);
 
   const [patients, setPatients] = useState<Patient[]>([]);
   const [encounters, setEncounters] = useState<Encounter[]>([]);
