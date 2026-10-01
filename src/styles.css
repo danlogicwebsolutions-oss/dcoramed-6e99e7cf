@@ -349,3 +349,19 @@ html.a11y-high-contrast :focus-visible {
 @keyframes ticker-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .ticker-track { animation: ticker-scroll 40s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .ticker-track { animation: none; } }
+
+/* Homepage-only electric blue theme (the rest of the platform keeps the cyan palette) */
+.theme-electric {
+  --primary: #0052FF;
+  --primary-foreground: #FFFFFF;
+  --accent: #00C2E0;
+  --ring: #0052FF;
+  --brand-cream: #EEF4FF;
+  --brand-navy: #0052FF;
+  --brand-navy-deep: #003BB8;
+  --brand-navy-foreground: #FFFFFF;
+  --brand-gold: #00F0FF;
+}
+@keyframes electric-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.electric-marquee { animation: electric-marquee 30s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .electric-marquee { animation: none; } }
