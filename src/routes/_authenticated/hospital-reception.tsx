@@ -16,6 +16,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { startHospitalInvoicePayment, confirmHospitalInvoicePayment } from "@/lib/hospital-wallet.functions";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { PatientChart, ageSex, type ChartPatient } from "@/components/hospital/patient-chart";
+import { IntakeBill } from "@/components/hospital/intake-bill";
 import { toast } from "sonner";
 import { Loader2, UserPlus, Receipt, CreditCard, Search } from "lucide-react";
 import { syncToLocalServer } from "@/services/hospitalSync";
@@ -41,7 +42,7 @@ type Encounter = {
 };
 type Invoice = {
   id: string; encounter_id: string; status: string; total_kobo: number; amount_paid_kobo: number;
-  paystack_reference?: string | null;
+  paystack_reference?: string | null; invoice_kind?: string;
 };
 
 const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`;
@@ -69,7 +70,7 @@ function Reception() {
     const [p, e, i] = await Promise.all([
       supabase.from("hospital_patients").select("id, mrn, full_name, email, phone, gender, date_of_birth, blood_group, allergies, next_of_kin_name, next_of_kin_phone, notes").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200),
       supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, visit_type, created_at").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false }),
-      supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo, paystack_reference").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
+      supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo, paystack_reference, invoice_kind").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
     ]);
     setPatients((p.data ?? []) as Patient[]);
     setEncounters((e.data ?? []) as Encounter[]);
@@ -410,17 +411,38 @@ function Reception() {
             <CardContent>
               <ul className="divide-y rounded-lg border">
                 {atReception.length === 0 ? <li className="p-4 text-sm text-muted-foreground">Nobody waiting.</li> : null}
-                {atReception.map((e) => (
-                  <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-                    <div>
-                      <p className="font-medium">{patientOf(e.hospital_patient_id)?.full_name ?? "Patient"}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {patientOf(e.hospital_patient_id)?.mrn} · {e.chief_complaint ?? "No complaint noted"}
-                      </p>
-                    </div>
-                    <Button size="sm" onClick={() => sendToTriage(e.id)}>Send to triage</Button>
-                  </li>
-                ))}
+                {atReception.map((e) => {
+                  const intake = invoices.find((i) => i.encounter_id === e.id && i.invoice_kind === "intake");
+                  const emergency = e.visit_type === "emergency";
+                  const cleared = emergency || intake?.status === "paid";
+                  const priorVisits = encounters.filter((x) => x.hospital_patient_id === e.hospital_patient_id).length;
+                  return (
+                    <li key={e.id} className="space-y-2 p-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="font-medium">{patientOf(e.hospital_patient_id)?.full_name ?? "Patient"}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {patientOf(e.hospital_patient_id)?.mrn} · {e.chief_complaint ?? "No complaint noted"}
+                            {emergency ? " · Emergency — payment can follow" : ""}
+                          </p>
+                        </div>
+                        <Button size="sm" disabled={!cleared} title={cleared ? undefined : "Collect registration/consultation payment first"} onClick={() => sendToTriage(e.id)}>
+                          Send to triage
+                        </Button>
+                      </div>
+                      {hospitalId && !emergency ? (
+                        <IntakeBill
+                          hospitalId={hospitalId}
+                          encounterId={e.id}
+                          userId={user?.id ?? null}
+                          invoice={intake}
+                          isNewPatient={priorVisits <= 1}
+                          onChange={() => void load()}
+                        />
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
             </CardContent>
           </Card>
@@ -431,7 +453,7 @@ function Reception() {
             <Card><CardContent className="p-6 text-sm text-muted-foreground">No visits waiting for billing.</CardContent></Card>
           ) : null}
           {billing.map((e) => {
-            const invoice = invoices.find((i) => i.encounter_id === e.id);
+            const invoice = invoices.find((i) => i.encounter_id === e.id && i.invoice_kind !== "intake");
             return (
               <BillingCard
                 key={e.id}
