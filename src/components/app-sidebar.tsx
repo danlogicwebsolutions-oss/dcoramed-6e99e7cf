@@ -1,4 +1,4 @@
-import { Wind, Link, useRouterState } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter, useSidebar,
@@ -9,7 +9,7 @@ import {
   Settings, LogOut, FileText, Wallet, MessageSquare, ClipboardList, Package,
   CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse, BadgeCheck, Inbox, ShieldAlert,
   ScrollText, Activity, BellRing, Rocket,
-  Star, ShieldQuestion, Boxes, Calculator, Syringe, Globe2,
+  Star, ShieldQuestion, Boxes, Calculator, Syringe, Wind, Globe2,
 } from "lucide-react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
