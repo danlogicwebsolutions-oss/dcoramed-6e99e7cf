@@ -83,6 +83,7 @@ function NurseStation() {
           <TriageCard key={r.id} row={r} hospitalId={hospitalId!} userId={user?.id ?? null} onDone={load} />
         ))}
       </div>
+      <PatientChartLookup hospitalId={hospitalId} />
     </HospitalPortalShell>
   );
 }
