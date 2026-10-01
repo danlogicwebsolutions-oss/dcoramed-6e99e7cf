@@ -27,6 +27,7 @@ import portalLabs from "@/assets/portal-card-labs.jpg";
 import portalAdmins from "@/assets/portal-card-admins.jpg";
 
 import { useEffect, useState } from "react";
+import { MetricsTicker, FeatureGrid, Pricing, DemoDialog } from "@/components/home-sections";
 
 const HERO_SLIDES = [
   { src: hero1, alt: "Nigerian doctor consulting an adult patient in a modern clinic" },
@@ -101,24 +102,29 @@ export const Route = createFileRoute("/")({
 });
 
 function Landing() {
+  const [demo, setDemo] = useState(false);
   return (
-    <div className="min-h-screen bg-brand-cream flex flex-col">
+    <div className="theme-electric min-h-screen bg-brand-cream flex flex-col">
       <PublicNav />
-      <Hero />
+      <Hero onDemo={() => setDemo(true)} />
+      <MetricsTicker />
+      <FeatureGrid />
       <ServicesStrip />
       <TrustBadges />
       <MeetTheDoctors />
       <PortalGrid />
       <Testimonials />
       <HowItWorks />
+      <Pricing onDemo={() => setDemo(true)} />
       <SiteFooter />
+      <DemoDialog open={demo} onOpenChange={setDemo} />
     </div>
   );
 }
 
 /* ---------------------------------- Hero --------------------------------- */
 
-function Hero() {
+function Hero({ onDemo }: { onDemo: () => void }) {
   const [i, setI] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setI((n) => (n + 1) % HERO_SLIDES.length), 5000);
@@ -146,11 +152,14 @@ function Hero() {
                 built around your needs — because quality care is something everyone deserves.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <Button asChild size="lg" className="rounded-full px-8 bg-brand-navy-foreground text-brand-navy-deep hover:bg-brand-navy-foreground/90 font-semibold">
-                  <Link to="/auth">Book a consultation with a verified doctor <ArrowRight className="h-4 w-4" /></Link>
+                <Button size="lg" onClick={onDemo} className="rounded-full px-8 bg-brand-navy-foreground text-brand-navy-deep hover:bg-brand-navy-foreground/90 font-semibold">
+                  Book a demo <ArrowRight className="h-4 w-4" />
                 </Button>
-                <Button asChild size="lg" variant="ghost" className="rounded-full px-8 text-brand-navy-foreground hover:bg-brand-navy-foreground/10 font-semibold">
-                  <Link to="/auth">Log in to your D-Coramed portal</Link>
+                <Button asChild size="lg" variant="ghost" className="rounded-full px-8 text-brand-navy-foreground border border-white/40 hover:bg-brand-navy-foreground/10 font-semibold">
+                  <Link to="/auth">Hospital login</Link>
+                </Button>
+                <Button asChild size="lg" variant="ghost" className="rounded-full px-6 text-brand-navy-foreground hover:bg-brand-navy-foreground/10 font-semibold">
+                  <Link to="/booking">Book a doctor</Link>
                 </Button>
               </div>
               <div className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-xs font-semibold">
