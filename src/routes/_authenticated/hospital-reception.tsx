@@ -16,6 +16,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { startHospitalInvoicePayment, confirmHospitalInvoicePayment } from "@/lib/hospital-wallet.functions";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { PatientChart, ageSex, type ChartPatient } from "@/components/hospital/patient-chart";
+import { IntakeBill } from "@/components/hospital/intake-bill";
 import { toast } from "sonner";
 import { Loader2, UserPlus, Receipt, CreditCard, Search } from "lucide-react";
 import { syncToLocalServer } from "@/services/hospitalSync";
@@ -452,7 +453,7 @@ function Reception() {
             <Card><CardContent className="p-6 text-sm text-muted-foreground">No visits waiting for billing.</CardContent></Card>
           ) : null}
           {billing.map((e) => {
-            const invoice = invoices.find((i) => i.encounter_id === e.id);
+            const invoice = invoices.find((i) => i.encounter_id === e.id && i.invoice_kind !== "intake");
             return (
               <BillingCard
                 key={e.id}
