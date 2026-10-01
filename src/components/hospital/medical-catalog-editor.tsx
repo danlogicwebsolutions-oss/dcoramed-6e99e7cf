@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { BookOpen, Trash2 } from "lucide-react";
 
-const CATS = ["DIAGNOSIS", "PROCEDURE", "IMAGING", "LAB"] as const;
+const CATS = ["DIAGNOSIS", "PROCEDURE", "IMAGING", "LAB", "DRUG"] as const;
 type Cat = (typeof CATS)[number];
 type Master = { id: string; code: string; name: string; category: string };
 type Item = {
