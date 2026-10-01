@@ -4,7 +4,9 @@
 - [ ] Staff invite form with credential dispatch (email + phone)
 - [ ] Booking queue numbers, queue status card, virtual room gating
 - [ ] Hospital admin price editor; reception bill-before-triage gate
-- [ ] VITE_LOCAL_SERVER_URL (waiting on user's server address)
+- [x] Per-hospital local server URL (admin settings + dynamic routing)
+- [x] Nurse injection & IV portal
+- [x] Super admin master control panel + global broadcast
 - [x] HMS P1: NHIS front desk, billing officer, NHIS billing officer roles
 - [x] HMS P2: extra registrations (ANC/immunization/specialist), 30-day consult rule, HMO registration form
 - [x] HMS P3: routing engine (private pay-before-release, HMO vetting, pharmacy cashier partial pay)
