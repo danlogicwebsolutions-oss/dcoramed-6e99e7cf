@@ -198,8 +198,8 @@ function Diagnostics() {
     >
       <Tabs defaultValue={seesLab ? "lab" : "radiology"}>
         <TabsList>
-          <TabsTrigger value="lab">Laboratory ({lab.length})</TabsTrigger>
-          <TabsTrigger value="radiology">Radiology ({radiology.length})</TabsTrigger>
+          {seesLab ? <TabsTrigger value="lab">Laboratory ({lab.length})</TabsTrigger> : null}
+          {seesRad ? <TabsTrigger value="radiology">Radiology ({radiology.length})</TabsTrigger> : null}
           <TabsTrigger value="published">Published ({published.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="lab" className="mt-4">
