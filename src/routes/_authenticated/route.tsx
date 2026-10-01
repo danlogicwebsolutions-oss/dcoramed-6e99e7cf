@@ -29,13 +29,13 @@ const SHARED = ["/profile", "/email-preferences", "/disputes", "/audit-logs", "/
 const ROLE_ALLOW: Record<AppRole, string[]> = {
   patient: [...SHARED, "/dashboard", "/booking", "/book-consult", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/payment-status", "/download-records", "/consult", "/access-logs", "/hmo-claims", "/hospital-care"],
   doctor: [...SHARED, "/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/lab-orders", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/records", "/hospital-doctor"],
-  nurse: [...SHARED, "/dashboard", "/appointments", "/patients", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/hospital-nurse"],
-  hospital_admin: [...SHARED, "/dashboard", "/hospital", "/hospital-admin", "/hospital-branding", "/hospital-reception", "/hospital-nurse", "/hospital-doctor", "/hospital-diagnostics", "/hospital-pharmacy", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/appointments", "/patients", "/earnings", "/provider-onboarding", "/credentials", "/hmo-claims"],
+  nurse: [...SHARED, "/dashboard", "/appointments", "/patients", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/hospital-nurse", "/hospital-injections"],
+  hospital_admin: [...SHARED, "/dashboard", "/hospital", "/hospital-admin", "/hospital-branding", "/hospital-reception", "/hospital-nurse", "/hospital-injections", "/hospital-doctor", "/hospital-diagnostics", "/hospital-pharmacy", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/appointments", "/patients", "/earnings", "/provider-onboarding", "/credentials", "/hmo-claims"],
   hospital_staff: [...SHARED, "/hospital-reception", "/patients", "/hospital-inventory", "/hospital-accounts", "/hospital-billing"],
   pharmacy_admin: [...SHARED, "/dashboard", "/pharmacy", "/inventory", "/prescriptions", "/earnings", "/provider-onboarding", "/credentials", "/hospital-pharmacy", "/hmo-claims"],
   lab_admin: [...SHARED, "/dashboard", "/lab-orders", "/inventory", "/earnings", "/provider-onboarding", "/credentials", "/hospital-diagnostics", "/hmo-claims"],
   hmo_admin: [...SHARED, "/dashboard", "/hmo-claims", "/earnings", "/provider-onboarding", "/credentials", "/payments"],
-  platform_admin: [...SHARED, "/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-emails", "/admin-onboarding", "/access-logs", "/system-status", "/auth-health", "/privacy-and-terms-and-compliance", "/go-live", "/hmo-claims", "/hospital", "/hospital-admin"],
+  platform_admin: [...SHARED, "/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-emails", "/admin-onboarding", "/access-logs", "/system-status", "/auth-health", "/privacy-and-terms-and-compliance", "/go-live", "/hmo-claims", "/hospital", "/hospital-admin", "/admin-hospitals"],
 };
 
 const ROLE_LANDING: Record<AppRole, string> = {

@@ -157,7 +157,7 @@ function ConsultCard({
   const [note, setNote] = useState({ presenting_complaint: "", history: "", examination_findings: "", assessment: "", diagnosis: "", plan: "" });
   const [orderKind, setOrderKind] = useState("lab");
   const [tests, setTests] = useState("");
-  const [rx, setRx] = useState({ medication: "", dosage: "", frequency: "", duration: "", quantity: "", instructions: "" });
+  const [rx, setRx] = useState({ medication: "", dosage: "", frequency: "", duration: "", quantity: "", instructions: "", route: "oral" });
   const [busy, setBusy] = useState(false);
   const [coded, setCoded] = useState<CodedEntry[]>([]);
   const [cert, setCert] = useState({ open: false, kind: "sick_leave" as "sick_leave" | "fitness", from: "", to: "", remarks: "" });
@@ -275,11 +275,12 @@ function ConsultCard({
       frequency: rx.frequency.trim() || "As directed", duration: rx.duration.trim() || "As directed",
       quantity: rx.quantity ? Number(rx.quantity) : null,
       instructions: rx.instructions.trim() || null,
+      route: rx.route,
     });
     setBusy(false);
     if (error) { toast.error(error.message); return; }
-    setRx({ medication: "", dosage: "", frequency: "", duration: "", quantity: "", instructions: "" });
-    toast.success("Medication added");
+    setRx({ medication: "", dosage: "", frequency: "", duration: "", quantity: "", instructions: "", route: "oral" });
+    toast.success(["iv","im","sc","infusion"].includes(rx.route) ? "Injection added — sent to the nurse injection queue" : "Medication added");
     await onDone();
   }
 
@@ -428,6 +429,10 @@ function ConsultCard({
             <Input placeholder="Qty" inputMode="numeric" value={rx.quantity} onChange={(e) => setRx({ ...rx, quantity: e.target.value })} />
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
+            <select aria-label="Route" className="h-9 rounded-md border bg-background px-2 text-sm" value={rx.route} onChange={(e) => setRx({ ...rx, route: e.target.value })}>
+              <option value="oral">Oral</option><option value="topical">Topical</option><option value="iv">IV injection</option>
+              <option value="im">IM injection</option><option value="sc">Subcutaneous</option><option value="infusion">Infusion / drip</option>
+            </select>
             <Input className="min-w-[14rem] flex-1" placeholder="Instructions" value={rx.instructions} onChange={(e) => setRx({ ...rx, instructions: e.target.value })} />
             <Button size="sm" variant="outline" disabled={busy} onClick={addRx}>Add medication</Button>
           </div>

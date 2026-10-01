@@ -1856,6 +1856,60 @@ export type Database = {
           },
         ]
       }
+      hospital_injection_doses: {
+        Row: {
+          administered_at: string
+          administered_by: string
+          created_at: string
+          dose: string
+          hospital_id: string
+          id: string
+          notes: string | null
+          nurse_name: string | null
+          prescriber_name: string | null
+          prescription_id: string
+        }
+        Insert: {
+          administered_at?: string
+          administered_by?: string
+          created_at?: string
+          dose: string
+          hospital_id: string
+          id?: string
+          notes?: string | null
+          nurse_name?: string | null
+          prescriber_name?: string | null
+          prescription_id: string
+        }
+        Update: {
+          administered_at?: string
+          administered_by?: string
+          created_at?: string
+          dose?: string
+          hospital_id?: string
+          id?: string
+          notes?: string | null
+          nurse_name?: string | null
+          prescriber_name?: string | null
+          prescription_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_injection_doses_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_injection_doses_prescription_id_fkey"
+            columns: ["prescription_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_prescriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hospital_invoice_items: {
         Row: {
           category: string
@@ -2089,9 +2143,11 @@ export type Database = {
           dosage: string
           duration: string
           encounter_id: string
+          end_date: string | null
           frequency: string
           hospital_id: string
           id: string
+          injection_status: string | null
           instructions: string | null
           invoice_id: string | null
           medication: string
@@ -2101,6 +2157,8 @@ export type Database = {
           prescribed_by: string | null
           quantity: number | null
           release_status: string
+          route: string
+          start_date: string | null
           status: string
           unit_price_kobo: number
           updated_at: string
@@ -2117,9 +2175,11 @@ export type Database = {
           dosage: string
           duration: string
           encounter_id: string
+          end_date?: string | null
           frequency: string
           hospital_id: string
           id?: string
+          injection_status?: string | null
           instructions?: string | null
           invoice_id?: string | null
           medication: string
@@ -2129,6 +2189,8 @@ export type Database = {
           prescribed_by?: string | null
           quantity?: number | null
           release_status?: string
+          route?: string
+          start_date?: string | null
           status?: string
           unit_price_kobo?: number
           updated_at?: string
@@ -2145,9 +2207,11 @@ export type Database = {
           dosage?: string
           duration?: string
           encounter_id?: string
+          end_date?: string | null
           frequency?: string
           hospital_id?: string
           id?: string
+          injection_status?: string | null
           instructions?: string | null
           invoice_id?: string | null
           medication?: string
@@ -2157,6 +2221,8 @@ export type Database = {
           prescribed_by?: string | null
           quantity?: number | null
           release_status?: string
+          route?: string
+          start_date?: string | null
           status?: string
           unit_price_kobo?: number
           updated_at?: string
@@ -2546,9 +2612,11 @@ export type Database = {
           cac_rc_number: string | null
           consult_validity_days: number
           created_at: string
+          db_mode: string
           email: string | null
           id: string
           is_active: boolean
+          local_server_url: string | null
           logo_path: string | null
           mrn_prefix: string
           mrn_seq: number
@@ -2571,9 +2639,11 @@ export type Database = {
           cac_rc_number?: string | null
           consult_validity_days?: number
           created_at?: string
+          db_mode?: string
           email?: string | null
           id?: string
           is_active?: boolean
+          local_server_url?: string | null
           logo_path?: string | null
           mrn_prefix?: string
           mrn_seq?: number
@@ -2596,9 +2666,11 @@ export type Database = {
           cac_rc_number?: string | null
           consult_validity_days?: number
           created_at?: string
+          db_mode?: string
           email?: string | null
           id?: string
           is_active?: boolean
+          local_server_url?: string | null
           logo_path?: string | null
           mrn_prefix?: string
           mrn_seq?: number
@@ -3974,6 +4046,36 @@ export type Database = {
         }
         Relationships: []
       }
+      system_announcements: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          ends_at: string | null
+          id: string
+          kind: string
+          message: string
+          starts_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          id?: string
+          kind?: string
+          message: string
+          starts_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          id?: string
+          kind?: string
+          message?: string
+          starts_at?: string
+        }
+        Relationships: []
+      }
       system_settings: {
         Row: {
           id: string
@@ -4139,6 +4241,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      hms_complete_injection: { Args: { _rx_id: string }; Returns: undefined }
       hms_vet_order: {
         Args: {
           _copay_percent: number

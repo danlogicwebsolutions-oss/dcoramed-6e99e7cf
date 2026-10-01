@@ -1,5 +1,7 @@
 import { AnnouncementTicker } from "@/components/hospital/announcement-ticker";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { setTenantServerUrl } from "@/services/hospitalSync";
 import { Link } from "@tanstack/react-router";
 import { Loader2, Building2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,6 +28,16 @@ type Props = {
 export function HospitalPortalShell({ ctx, title, description, allowed, children }: Props) {
   const { loading, hospital, jobRole } = ctx;
   const logoUrl = useHospitalLogo(hospital?.logo_path ?? null);
+  const [serverKey, setServerKey] = useState("cloud");
+  const hid = hospital?.id;
+  useEffect(() => {
+    if (!hid) return;
+    void supabase.from("hospitals").select("db_mode, local_server_url").eq("id", hid).maybeSingle().then(({ data }) => {
+      const url = data?.db_mode === "local" ? data.local_server_url : null;
+      setTenantServerUrl(url);
+      setServerKey(url ?? "cloud");
+    });
+  }, [hid]);
 
   if (loading) {
     return (
@@ -87,7 +99,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, children
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <LocalServerStatus hospitalId={hospital.id} />
+          <LocalServerStatus key={serverKey} hospitalId={hospital.id} />
           {jobRole ? <Badge variant="secondary">{JOB_ROLE_LABEL[jobRole]}</Badge> : null}
           <Button asChild variant="outline" size="sm">
             <Link to="/hospital">Hospital hub</Link>

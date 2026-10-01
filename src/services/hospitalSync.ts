@@ -18,8 +18,30 @@ export type SyncResult = {
 
 const TIMEOUT_MS = 6000;
 
+let tenantUrl = "";
+/** Per-hospital server URL (set from the hospital's settings); overrides the build-time default. */
+export function setTenantServerUrl(url: string | null | undefined) {
+  tenantUrl = (url ?? "").trim().replace(/\/+$/, "");
+}
+
 export function localServerUrl(): string {
+  if (tenantUrl) return tenantUrl;
   return (import.meta.env["VITE_LOCAL_SERVER_URL"] as string | undefined)?.replace(/\/+$/, "") ?? "";
+}
+
+/**
+ * Dynamic API routing: sends the request to the hospital's own server when one is
+ * configured and reachable; otherwise returns null so callers fall back to the cloud database.
+ */
+export async function tenantFetch(path: string, init?: RequestInit): Promise<Response | null> {
+  const base = localServerUrl();
+  if (!base) return null;
+  try {
+    const res = await timedFetch(`${base}${path.startsWith("/") ? path : `/${path}`}`, init);
+    return res.ok ? res : null;
+  } catch {
+    return null;
+  }
 }
 
 async function timedFetch(url: string, init?: RequestInit) {

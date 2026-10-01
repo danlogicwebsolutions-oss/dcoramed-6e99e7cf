@@ -9,7 +9,7 @@ import {
   Settings, LogOut, FileText, Wallet, MessageSquare, ClipboardList, Package,
   CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse, BadgeCheck, Inbox, ShieldAlert,
   ScrollText, Activity, BellRing, Rocket,
-  Star, ShieldQuestion, Boxes, Calculator,
+  Star, ShieldQuestion, Boxes, Calculator, Syringe, Globe2,
 } from "lucide-react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -64,6 +64,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "My Appointments", to: "/appointments", icon: CalendarDays },
       { title: "My Patients", to: "/patients", icon: Users },
       { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
+      { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Availability & Schedule", to: "/availability", icon: CalendarDays },
     ]},
     { label: "Business", items: [
@@ -97,6 +98,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Administration", to: "/hospital-admin", icon: ShieldCheck },
       { title: "Reception & Billing", to: "/hospital-reception", icon: ClipboardList },
       { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
+      { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Doctor Workstation", to: "/hospital-doctor", icon: Stethoscope },
       { title: "Lab & Radiology", to: "/hospital-diagnostics", icon: FlaskConical },
       { title: "Pharmacy", to: "/hospital-pharmacy", icon: Pill },
@@ -150,6 +152,7 @@ const MENUS: Record<string, Group[]> = {
   admin: [
     { label: "Administration", items: [
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "Master Control Panel", to: "/admin-hospitals", icon: Globe2 },
       { title: "Verification Queue", to: "/admin-verification", icon: BadgeCheck },
       { title: "Vetting Queue", to: "/admin", icon: ShieldCheck },
       { title: "Payment Integrity", to: "/admin-payments", icon: ShieldAlert },
