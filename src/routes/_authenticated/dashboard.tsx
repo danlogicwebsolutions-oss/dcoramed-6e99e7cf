@@ -14,6 +14,7 @@ import { ProfileCompleteness } from "@/components/profile-completeness";
 import { ComplianceStatus } from "@/components/compliance-status";
 import { DashboardStats } from "@/components/dashboard-stats";
 import { RoleGuide } from "@/components/role-guide";
+import { useHospitalAccount } from "@/hooks/use-hospital-account";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — D-Coramed" }, { name: "robots", content: "noindex" }] }),
@@ -22,7 +23,9 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 
 function Dashboard() {
   const { profile, user, roles, primaryRole } = useAuth();
+  const { loading: hLoading, isHospital } = useHospitalAccount();
   const name = profile?.full_name ?? user?.email ?? "there";
+  const independent = !hLoading && !isHospital;
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
@@ -41,21 +44,46 @@ function Dashboard() {
       </div>
 
       <RoleGuide guideKey={primaryRole} />
-      {user?.id && (
+      {independent && user?.id && (
         <ComplianceStatus
           userId={user.id}
           isProvider={primaryRole === "doctor" || primaryRole === "nurse" || primaryRole === "hospital_admin"}
         />
       )}
-      {user?.id && <ProfileCompleteness userId={user.id} role={primaryRole} />}
-      <DashboardStats role={primaryRole} userId={user?.id ?? null} />
-      {(primaryRole === "doctor" || primaryRole === "nurse") && <ProviderFirstRunPrompt userId={user?.id ?? null} />}
-      {(primaryRole === "doctor" || primaryRole === "nurse" || primaryRole === "hospital_admin") && user?.id && (
+      {independent && user?.id && <ProfileCompleteness userId={user.id} role={primaryRole} />}
+      {independent && <DashboardStats role={primaryRole} userId={user?.id ?? null} />}
+      {independent && (primaryRole === "doctor" || primaryRole === "nurse") && <ProviderFirstRunPrompt userId={user?.id ?? null} />}
+      {independent && (primaryRole === "doctor" || primaryRole === "nurse") && user?.id && (
         <PayoutReadiness userId={user.id} />
       )}
 
-      <RoleCards role={primaryRole} />
+      {isHospital ? <HospitalCards role={primaryRole} /> : independent ? <RoleCards role={primaryRole} /> : null}
+      {isHospital && (
+        <p className="text-xs text-muted-foreground">
+          This is a hospital account. To practise independently on D-CORAMED, register a separate account with a different email.
+        </p>
+      )}
     </div>
+  );
+}
+
+function HospitalCards({ role }: { role: AppRole | null }) {
+  const c =
+    role === "doctor" ? { title: "Doctor workstation", to: "/hospital-doctor", icon: Stethoscope }
+    : role === "nurse" ? { title: "Triage / vitals desk", to: "/hospital-nurse", icon: ClipboardList }
+    : role === "hospital_admin" ? { title: "Hospital workflow hub", to: "/hospital", icon: Building2 }
+    : { title: "Reception & billing", to: "/hospital-reception", icon: ClipboardList };
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center gap-3">
+        <div className="h-10 w-10 rounded-md bg-primary/10 text-primary flex items-center justify-center"><c.icon className="h-5 w-5" /></div>
+        <div>
+          <CardTitle className="text-base">{c.title}</CardTitle>
+          <CardDescription className="text-xs">Your hospital workflow.</CardDescription>
+        </div>
+      </CardHeader>
+      <CardContent><Button asChild size="sm"><Link to={c.to}>Open</Link></Button></CardContent>
+    </Card>
   );
 }
 
