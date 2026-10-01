@@ -1142,6 +1142,57 @@ export type Database = {
           },
         ]
       }
+      hospital_catalog_items: {
+        Row: {
+          category: string
+          created_at: string
+          custom_code: string | null
+          custom_name: string | null
+          hospital_id: string
+          id: string
+          is_active: boolean
+          master_item_id: string | null
+          price: number
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          custom_code?: string | null
+          custom_name?: string | null
+          hospital_id: string
+          id?: string
+          is_active?: boolean
+          master_item_id?: string | null
+          price?: number
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          custom_code?: string | null
+          custom_name?: string | null
+          hospital_id?: string
+          id?: string
+          is_active?: boolean
+          master_item_id?: string | null
+          price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_catalog_items_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_catalog_items_master_item_id_fkey"
+            columns: ["master_item_id"]
+            isOneToOne: false
+            referencedRelation: "master_medical_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hospital_clinical_notes: {
         Row: {
           assessment: string | null
@@ -2481,6 +2532,33 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      master_medical_items: {
+        Row: {
+          category: string
+          code: string
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+        }
+        Insert: {
+          category: string
+          code: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+        }
+        Update: {
+          category?: string
+          code?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+        }
+        Relationships: []
       }
       medical_access_logs: {
         Row: {
