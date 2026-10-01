@@ -97,8 +97,8 @@ const WORKSTATION_FOR_JOB: Record<string, string> = {
   records_officer: "/hospital-reception",
   accountant: "/hospital-accounts",
   nhis_front_desk: "/hospital-reception",
-  billing_officer: "/hospital-reception",
-  nhis_billing_officer: "/hospital-reception",
+  billing_officer: "/hospital-billing",
+  nhis_billing_officer: "/hospital-billing",
 };
 
 const JOB_ROLE_LABELS: Record<string, string> = {

@@ -37,6 +37,7 @@ const PORTALS = [
   { to: "/hospital-branding", label: "Portal branding", icon: Building2, blurb: "Your hospital name, contacts and logo on every screen" },
   { to: "/hospital-pharmacy", label: "Pharmacy", icon: Pill, blurb: "Dispense prescriptions and close the visit" },
   { to: "/hospital-inventory", label: "Drug store & inventory", icon: Boxes, blurb: "Drugs, prices, stock in and stock out" },
+  { to: "/hospital-billing", label: "Cashier & NHIS vetting", icon: Calculator, blurb: "Pay-before-release queue, co-pays and pre-authorization" },
   { to: "/hospital-accounts", label: "Accounts & finance", icon: Calculator, blurb: "Income, collections, debts and stock valuation" },
 ] as const;
 

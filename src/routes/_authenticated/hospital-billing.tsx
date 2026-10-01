@@ -145,7 +145,14 @@ function BillingDesk() {
                 <select aria-label="Payment method" className="h-8 rounded-md border bg-background px-2" value={input[i.id]?.method ?? "cash"} onChange={(e) => set(i.id, "method", e.target.value)}>
                   <option value="cash">Cash</option><option value="transfer">Transfer</option><option value="pos">POS</option>
                 </select>
-                <Button size="sm" disabled={busy === i.id} onClick={() => collect(i, true)}>Collect full</Button>
+                {i.kind === "diagnostic" && i.amount_due_kobo === 0 ? (
+                  <>
+                    <Input className="h-8 w-28" inputMode="decimal" placeholder="Price ₦" value={input[i.id]?.amt ?? ""} onChange={(e) => set(i.id, "amt", e.target.value)} />
+                    <Button size="sm" disabled={busy === i.id} onClick={() => collect(i, false)}>Collect</Button>
+                  </>
+                ) : (
+                  <Button size="sm" disabled={busy === i.id} onClick={() => collect(i, true)}>Collect full</Button>
+                )}
                 {i.kind === "rx" ? (
                   <>
                     <Input className="h-8 w-28" inputMode="decimal" placeholder="Part ₦" value={input[i.id]?.amt ?? ""} onChange={(e) => set(i.id, "amt", e.target.value)} />
