@@ -196,7 +196,16 @@ export function PatientChart({ patient, onClose }: { patient: ChartPatient; onCl
         {onClose ? <Button size="sm" variant="ghost" onClick={onClose}>Close chart</Button> : null}
       </div>
 
+      {!isClinician ? (
+        <div className="flex items-start gap-2 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>The full medical record — history, vitals and admission log — is visible to doctors and nurses only.</span>
+        </div>
+      ) : (
+      <>
       <AllergyBanner allergies={patient.allergies} />
+
+      {ctx.hospital ? <AdmissionPanel hospitalId={ctx.hospital.id} patientId={patient.id} /> : null}
 
       {loading ? (
         <p className="text-sm text-muted-foreground">Loading visit history…</p>
@@ -253,6 +262,8 @@ export function PatientChart({ patient, onClose }: { patient: ChartPatient; onCl
             );
           })}
         </ul>
+      )}
+      </>
       )}
     </div>
   );
