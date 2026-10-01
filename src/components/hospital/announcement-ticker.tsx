@@ -33,8 +33,13 @@ export function AnnouncementTicker({ hospitalId, audience }: { hospitalId: strin
       if (alive) setRows([...sysRows, ...((data ?? []) as Row[])]);
     };
     void load();
-    const t = setInterval(load, 120_000);
-    return () => { alive = false; clearInterval(t); };
+    const t = setInterval(load, 60_000);
+    // Instant refresh the moment the admin posts or sends
+    const ch = supabase
+      .channel(`ticker-${hospitalId}-${audience}-${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_announcements", filter: `hospital_id=eq.${hospitalId}` }, () => void load())
+      .subscribe();
+    return () => { alive = false; clearInterval(t); void supabase.removeChannel(ch); };
   }, [hospitalId, audience]);
 
   if (!rows.length) return null;

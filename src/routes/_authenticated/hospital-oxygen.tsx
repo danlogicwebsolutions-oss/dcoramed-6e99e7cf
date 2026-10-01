@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
+import { smsPatientAboutOrder } from "@/lib/hospital-order-sms.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital, type JobRole } from "@/hooks/use-hospital";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
@@ -174,6 +175,7 @@ function Prescribe({ hid, onDone }: { hid: string; onDone: () => Promise<void> }
       target_hours: f.hours ? Number(f.hours) : null, priority: f.priority, notes: f.notes.trim() || null,
     });
     if (error) { toast.error(error.message); return; }
+    if (enc?.id) void smsPatientAboutOrder({ data: { encounterId: enc.id, kind: "oxygen" } }).catch(() => {});
     toast.success("Oxygen order sent to the nurses' oxygen queue");
     setPat(null); setQ(""); setF({ mode: "nasal_cannula", lpm: "2", hours: "", priority: "routine", notes: "" });
     await onDone();
