@@ -96,7 +96,8 @@ export async function syncToLocalServer(args: {
 }): Promise<SyncResult> {
   const { kind, hospitalId, referenceId = null, payload } = args;
   const base = localServerUrl();
-  if (!base) return queueLocally(kind, hospitalId, referenceId, payload, "local_server_not_configured");
+  // Cloud-only hospitals have no local server: the cloud save is complete, nothing to queue.
+  if (!base) return { synced: true, queued: false, reason: "cloud_mode" };
 
   const pushed = await pushToLocal(base, { kind, hospitalId, referenceId, payload });
   if (pushed.ok) return { synced: true, queued: false };
