@@ -1,52 +1,39 @@
+# Hospital Management System – 6 sections, built in 6 phases
 
-# D-Coramed — Backend hardening, PWA, then premium redesign
+Much of this already exists (reception, triage, doctor, lab/radiology, pharmacy, drug store, accounts, intake bills, price list, medical catalog). Each phase below extends what's there rather than rebuilding it. One phase per "continue", each typechecked and reported honestly.
 
-Delivered in 4 sequential slices. Each slice ships in one pass and is verified before the next starts.
+## Phase 1 – Roles & NHIS department
+- New staff job roles: NHIS Front Desk Officer, Billing Officer, NHIS Billing Officer (Cashier, Accountant, Lab, Radiographer, Pharmacist, Nurse, Doctor, Front Desk already exist).
+- Each gets its own menu, workstation and access rules; invites and "add staff" support them.
+- New "NHIS desk" and "Billing / Cashier desk" workstations.
 
-## Slice 1 — Paystack subaccount hard gate on doctor signup
+## Phase 2 – Registration & specialist add-ons
+- Private registration: attach extra registrations (ANC, Immunization, specialist consult for Cardiology, Neurology, O&G, Paediatrics, Orthopaedics, Ophthalmology, Dermatology, Nephrology, General Surgery).
+- 30-day consultation rule: if consultation paid within the validity window, no fee; otherwise auto-added to the bill. Admin sets the window.
+- NHIS/HMO registration form: HMO provider (from admin's HMO list), enrollee ID, plan type, employer, principal name, relationship.
 
-Goal: no doctor/hospital record is written unless Paystack accepts the NUBAN and returns a `subaccount_code`.
+## Phase 3 – Routing engine
+- Visits carry a payer type (private or HMO).
+- Doctor orders split into lab, radiology and pharmacy items, each routed only to its own department.
+- Private: lab/radiology orders wait in the cashier queue and unlock to their department only after payment.
+- HMO: all orders go to the NHIS Billing Officer for vetting, co-pay and pre-authorization code, then dispatch.
+- Pharmacy: pharmacist vets and bills → cashier takes full or partial payment → returns to pharmacy as PAID / PARTIALLY PAID with a floating outstanding-balance alert → dispense.
+- Database rules stop any department seeing or acting on unpaid/unvetted orders.
 
-- New server function `createPaystackSubaccount` (`src/lib/paystack.functions.ts`) — no auth middleware (signup is pre-auth). Input: `business_name`, `bank_code`, `account_number`, `percentage_charge` (defaults to provider share = 100 − platform commission). Calls `POST https://api.paystack.co/subaccount` with `PAYSTACK_SECRET_KEY`, returns `{ subaccount_code, account_name }` or a structured error the UI can render.
-- Update `src/routes/onboarding.tsx` `ProviderForm`: after bank fields, add a **"Verify bank account"** step. Button calls `createPaystackSubaccount`. On success the resolved account holder name is displayed for confirmation and `paystack_subaccount_code` is stored in local state. The "Submit for verification" button stays disabled until a subaccount code is present. Duplicate NUBAN errors surface as inline messages.
-- On final submit, insert `paystack_subaccount_code` into `providers`.
+## Phase 4 – Admin configuration
+- One settings page: consultation fee + validity days, specialist fees per specialty, ANC/programme fees, link to medical catalog and drug prices, HMO list, default co-pay %, and HMO tariff tables (price per item per HMO).
 
-## Slice 2 — Split payments at booking + webhook
+## Phase 5 – Announcement ticker & broadcasts
+- Admin broadcast page: post notices, birthdays, updates with start/end dates.
+- Smooth scrolling ticker at the top of staff and patient dashboards, replacing warning banners.
+- One-click message to all hospital patients by SMS, email and in-app notification.
 
-- Update `initPaystackTransaction` to accept optional `subaccountCode` and pass `subaccount` + `bearer: "subaccount"` in the initialize payload so Paystack routes the provider's cut automatically.
-- `src/routes/booking.tsx`: after fetching the chosen provider, pass `provider.paystack_subaccount_code` into the init call. If the provider has no subaccount, block booking with a clear message ("Provider bank not verified yet").
-- `src/routes/api/public/paystack-webhook.ts`: verify HMAC, on `charge.success` update `payments.status='successful'`, `bookings.payment_status='successful'`, and log split amounts. Already-existing verify path stays for the callback URL.
+## Phase 6 – Accounting
+- Expense form (salaries, equipment, utilities, vendor invoices, drug restocking) by department.
+- Daily/weekly/monthly income split by private, HMO co-pay, specialist/ANC.
+- Gross revenue vs expenses, net profit/loss margin, HMO receivables (pending vs settled), live uncollected patient balances.
 
-## Slice 3 — Post-approval slot editing
-
-- Verified doctors already reach `/_authenticated/availability`. Ensure the sidebar surfaces it prominently for `doctor`/`nurse` roles and that a first-run empty-state card on `/_authenticated/dashboard` (for verified providers with zero slots) links directly to availability with a "Add your first availability" CTA.
-
-## Slice 4 — PWA
-
-- Add `public/manifest.webmanifest` (name "D-Coramed", short_name "D-Coramed", theme_color `#0F172A`, background_color `#0F172A`, display `standalone`, icons 192/512).
-- Add `apple-touch-icon` PNG (reuse existing D-Coramed mark).
-- Add head tags in `src/routes/__root.tsx`: `manifest`, `theme-color`, `apple-touch-icon`, `apple-mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style`.
-- No service worker (per Lovable PWA default: installability only; add offline later on request).
-
-## Slice 5 — Premium 2026-2028 redesign (registration + booking first, then platform-wide)
-
-After slices 1–4 are green, redesign begins on the two pages you called out (Registration and Booking), then radiates to dashboards, consult, admin. Uses existing tokens (deep navy `#0F172A`, teal `#14B8A6`) plus new gradient tokens (indigo→teal→violet) and glass surfaces. Adds:
-- Registration: colorful role cards with gradient borders, glass form panel, "Quick consultation by profile number" input above the tabs.
-- Booking: hero search bar, doctor grid (photo, name, specialty, rating, availability chip), filters, slot modal, reason field, prominent gradient CTA.
-
-## Technical notes
-
-- New secret required: `PAYSTACK_SECRET_KEY` (checked via `fetch_secrets`; requested with `add_secret` if missing before Slice 1 runs).
-- No schema changes needed — `providers.paystack_subaccount_code` and `consultation_fee_kobo` already exist.
-- Paystack subaccount `percentage_charge` = provider's share (100 − `system_settings.platform_commission_percent`), fetched inside the server fn.
-- Webhook idempotency by `paystack_reference`; already partially handled — hardened in Slice 2.
-
-## Verification per slice
-
-- Slice 1: `tsgo` typecheck + view onboarding to confirm gate.
-- Slice 2: log inspection of a test init call payload contains `subaccount`.
-- Slice 3: visual check of dashboard empty state.
-- Slice 4: `curl` of `/manifest.webmanifest` and head tag presence.
-- Slice 5: Playwright screenshots of Registration and Booking after redesign.
-
-Proceed?
+## Technical details
+- New tables: hospital_hmos, hospital_hmo_tariffs, hospital_patient_coverage, hospital_order_items (dept, payer, status: awaiting_payment / awaiting_vetting / released / done, preauth_code, copay_kobo), hospital_consult_validity, hospital_announcements, hospital_expenses, hospital_settings; extend hospital_job_role enum and hospital_service_prices categories.
+- All tables: GRANTs + RLS via has_hospital_role; triggers enforce payment/vetting before release and partial-payment balances.
+- Broadcasts via server functions reusing existing SMS and email queue.
