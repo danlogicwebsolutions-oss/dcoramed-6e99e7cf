@@ -1311,16 +1311,23 @@ export type Database = {
       }
       hospital_diagnostic_orders: {
         Row: {
+          amount_due_kobo: number
+          amount_paid_kobo: number
           clinical_notes: string | null
+          copay_percent: number
           created_at: string
           doctor_review_note: string | null
           encounter_id: string
           handled_by: string | null
           hospital_id: string
           id: string
+          invoice_id: string | null
           order_kind: string
           ordered_by: string | null
+          payer_type: string
+          preauth_code: string | null
           price_kobo: number
+          release_status: string
           result_notes: string | null
           result_path: string | null
           result_uploaded_at: string | null
@@ -1330,18 +1337,27 @@ export type Database = {
           status: string
           tests: string[]
           updated_at: string
+          vetted_at: string | null
+          vetted_by: string | null
         }
         Insert: {
+          amount_due_kobo?: number
+          amount_paid_kobo?: number
           clinical_notes?: string | null
+          copay_percent?: number
           created_at?: string
           doctor_review_note?: string | null
           encounter_id: string
           handled_by?: string | null
           hospital_id: string
           id?: string
+          invoice_id?: string | null
           order_kind?: string
           ordered_by?: string | null
+          payer_type?: string
+          preauth_code?: string | null
           price_kobo?: number
+          release_status?: string
           result_notes?: string | null
           result_path?: string | null
           result_uploaded_at?: string | null
@@ -1351,18 +1367,27 @@ export type Database = {
           status?: string
           tests?: string[]
           updated_at?: string
+          vetted_at?: string | null
+          vetted_by?: string | null
         }
         Update: {
+          amount_due_kobo?: number
+          amount_paid_kobo?: number
           clinical_notes?: string | null
+          copay_percent?: number
           created_at?: string
           doctor_review_note?: string | null
           encounter_id?: string
           handled_by?: string | null
           hospital_id?: string
           id?: string
+          invoice_id?: string | null
           order_kind?: string
           ordered_by?: string | null
+          payer_type?: string
+          preauth_code?: string | null
           price_kobo?: number
+          release_status?: string
           result_notes?: string | null
           result_path?: string | null
           result_uploaded_at?: string | null
@@ -1372,6 +1397,8 @@ export type Database = {
           status?: string
           tests?: string[]
           updated_at?: string
+          vetted_at?: string | null
+          vetted_by?: string | null
         }
         Relationships: [
           {
@@ -1386,6 +1413,13 @@ export type Database = {
             columns: ["hospital_id"]
             isOneToOne: false
             referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_diagnostic_orders_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_invoices"
             referencedColumns: ["id"]
           },
         ]
@@ -1825,6 +1859,9 @@ export type Database = {
       }
       hospital_prescriptions: {
         Row: {
+          amount_due_kobo: number
+          amount_paid_kobo: number
+          copay_percent: number
           created_at: string
           dispensed_at: string | null
           dispensed_by: string | null
@@ -1835,15 +1872,24 @@ export type Database = {
           hospital_id: string
           id: string
           instructions: string | null
+          invoice_id: string | null
           medication: string
+          payer_type: string
           pharmacy_note: string | null
+          preauth_code: string | null
           prescribed_by: string | null
           quantity: number | null
+          release_status: string
           status: string
           unit_price_kobo: number
           updated_at: string
+          vetted_at: string | null
+          vetted_by: string | null
         }
         Insert: {
+          amount_due_kobo?: number
+          amount_paid_kobo?: number
+          copay_percent?: number
           created_at?: string
           dispensed_at?: string | null
           dispensed_by?: string | null
@@ -1854,15 +1900,24 @@ export type Database = {
           hospital_id: string
           id?: string
           instructions?: string | null
+          invoice_id?: string | null
           medication: string
+          payer_type?: string
           pharmacy_note?: string | null
+          preauth_code?: string | null
           prescribed_by?: string | null
           quantity?: number | null
+          release_status?: string
           status?: string
           unit_price_kobo?: number
           updated_at?: string
+          vetted_at?: string | null
+          vetted_by?: string | null
         }
         Update: {
+          amount_due_kobo?: number
+          amount_paid_kobo?: number
+          copay_percent?: number
           created_at?: string
           dispensed_at?: string | null
           dispensed_by?: string | null
@@ -1873,13 +1928,19 @@ export type Database = {
           hospital_id?: string
           id?: string
           instructions?: string | null
+          invoice_id?: string | null
           medication?: string
+          payer_type?: string
           pharmacy_note?: string | null
+          preauth_code?: string | null
           prescribed_by?: string | null
           quantity?: number | null
+          release_status?: string
           status?: string
           unit_price_kobo?: number
           updated_at?: string
+          vetted_at?: string | null
+          vetted_by?: string | null
         }
         Relationships: [
           {
@@ -1894,6 +1955,13 @@ export type Database = {
             columns: ["hospital_id"]
             isOneToOne: false
             referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_prescriptions_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_invoices"
             referencedColumns: ["id"]
           },
         ]
@@ -3836,6 +3904,29 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      hms_bill_prescription: {
+        Args: { _rx_id: string; _unit_price_kobo: number }
+        Returns: undefined
+      }
+      hms_collect_payment: {
+        Args: {
+          _amount_kobo: number
+          _kind: string
+          _method: string
+          _order_id: string
+        }
+        Returns: undefined
+      }
+      hms_vet_order: {
+        Args: {
+          _copay_percent: number
+          _kind: string
+          _order_id: string
+          _preauth: string
+          _total_kobo: number
+        }
+        Returns: undefined
       }
       institution_access_approved: {
         Args: {
