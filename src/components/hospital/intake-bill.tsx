@@ -54,8 +54,8 @@ export function IntakeBill({
     })();
   }, [hospitalId, patientId, encounterId]);
 
-  const regs = prices.filter((p) => p.category === "registration");
-  const consults = prices.filter((p) => p.category === "consultation");
+  const regs = prices.filter((p) => p.category === "registration" || p.category === "extra");
+  const consults = prices.filter((p) => p.category === "consultation" || p.category === "specialist");
   const addOns = prices.filter((p) => p.category === "extra" || p.category === "specialist");
   const picked = [reg, consult, ...extras].map((c) => prices.find((p) => p.code === c)).filter(Boolean) as Price[];
   const total = picked.reduce((s, p) => s + p.amount_kobo, 0);
