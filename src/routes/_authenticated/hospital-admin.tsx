@@ -21,7 +21,7 @@ import { getHospitalWallet, saveHospitalBankAccount } from "@/lib/hospital-walle
 import { listNigerianBanks } from "@/lib/bank.functions";
 import { toast } from "sonner";
 import { Loader2, Copy, Mail, Wallet, Users, Clock, MailQuestion, ReceiptText, Banknote, UserPlus, KeyRound } from "lucide-react";
-import { createHospitalStaffAccount, resetHospitalStaffPassword, changeHospitalStaffRole } from "@/lib/hospital-staff.functions";
+import { createHospitalStaffAccount, resetHospitalStaffPassword, changeHospitalStaffRole, addHospitalStaffRole, removeHospitalStaffRole } from "@/lib/hospital-staff.functions";
 
 export const Route = createFileRoute("/_authenticated/hospital-admin")({
   head: () => ({
@@ -86,6 +86,8 @@ function HospitalAdmin() {
   const registerStaffAccount = useServerFn(createHospitalStaffAccount);
   const resetStaffPassword = useServerFn(resetHospitalStaffPassword);
   const changeStaffRole = useServerFn(changeHospitalStaffRole);
+  const addStaffRole = useServerFn(addHospitalStaffRole);
+  const removeStaffRole = useServerFn(removeHospitalStaffRole);
 
   const [staffName, setStaffName] = useState("");
   const [staffEmail, setStaffEmail] = useState("");
@@ -250,6 +252,26 @@ function HospitalAdmin() {
       toast.success("New temporary password issued — copy it from the panel above.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not reset the password");
+    }
+  }
+
+  async function addRole(row: Staff, jobRole: JobRole) {
+    try {
+      await addStaffRole({ data: { staffId: row.id, jobRole } });
+      toast.success(`${row.full_name} can now also work as ${JOB_ROLE_LABEL[jobRole]}.`);
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not add the role");
+    }
+  }
+
+  async function removeRole(row: Staff) {
+    try {
+      await removeStaffRole({ data: { staffId: row.id } });
+      toast.success(`Removed ${JOB_ROLE_LABEL[row.job_role]} from ${row.full_name}.`);
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not remove the role");
     }
   }
 
@@ -660,6 +682,17 @@ function HospitalAdmin() {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
+                      <Select value="" onValueChange={(v) => addRole(s, v as JobRole)}>
+                        <SelectTrigger className="h-8 w-[150px]" aria-label={`Add another role for ${s.full_name}`}><SelectValue placeholder="+ Add role" /></SelectTrigger>
+                        <SelectContent>
+                          {JOB_ROLES.filter((r) => !staff.some((o) => o.email === s.email && o.job_role === r.value)).map((r) => (
+                            <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {staff.filter((o) => o.email === s.email).length > 1 ? (
+                        <Button size="sm" variant="outline" onClick={() => removeRole(s)}>Remove role</Button>
+                      ) : null}
                       <Button size="sm" variant="outline" onClick={() => resetPassword(s)}>
                         <KeyRound className="h-3.5 w-3.5" /> Reset password
                       </Button>

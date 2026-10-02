@@ -336,15 +336,85 @@ export const changeHospitalStaffRole = createServerFn({ method: "POST" })
         { user_id: staff.user_id, role: nextRole as never },
         { onConflict: "user_id,role" },
       );
-      // Drop the old portal role so the account cannot sit in two portals.
+      // Drop the old portal role unless another job at this account still needs it.
       if (prevRole && prevRole !== nextRole) {
-        await supabaseAdmin
-          .from("user_roles")
-          .delete()
-          .eq("user_id", staff.user_id)
-          .eq("role", prevRole as never);
+        await dropAppRoleIfUnused(supabaseAdmin, staff.user_id, prevRole);
       }
     }
 
     return { ok: true, workstation: WORKSTATION_FOR_JOB[data.jobRole] ?? "/hospital" };
+  });
+
+async function dropAppRoleIfUnused(admin: any, userId: string, appRole: string) {
+  const { data: rows } = await admin.from("hospital_staff").select("job_role").eq("user_id", userId);
+  const stillUsed = (rows ?? []).some((r: { job_role: string }) => APP_ROLE_FOR_JOB[r.job_role] === appRole);
+  if (!stillUsed) await admin.from("user_roles").delete().eq("user_id", userId).eq("role", appRole);
+}
+
+/** Gives an existing staff member an extra job role on top of their current one. */
+export const addHospitalStaffRole = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z.object({ staffId: z.string().uuid(), jobRole: z.enum(JOB_ROLE_VALUES) }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: staff } = await supabaseAdmin
+      .from("hospital_staff")
+      .select("id, hospital_id, user_id, department_id, full_name, email")
+      .eq("id", data.staffId)
+      .maybeSingle();
+    if (!staff) throw new Error("Staff member not found.");
+    await assertHospitalAdmin(context.supabase as never, staff.hospital_id, context.userId);
+
+    let dup = supabaseAdmin.from("hospital_staff").select("id").eq("hospital_id", staff.hospital_id).eq("job_role", data.jobRole as never);
+    dup = staff.user_id ? dup.eq("user_id", staff.user_id) : dup.eq("email", staff.email);
+    const { data: existing } = await dup.limit(1);
+    if (existing && existing.length) throw new Error("This staff member already has that role.");
+
+    const { error } = await supabaseAdmin.from("hospital_staff").insert({
+      hospital_id: staff.hospital_id,
+      user_id: staff.user_id,
+      department_id: staff.department_id,
+      job_role: data.jobRole as never,
+      full_name: staff.full_name,
+      email: staff.email,
+      is_active: true,
+    });
+    if (error) throw new Error(error.message);
+
+    if (staff.user_id) {
+      await supabaseAdmin
+        .from("user_roles")
+        .upsert({ user_id: staff.user_id, role: (APP_ROLE_FOR_JOB[data.jobRole] ?? "hospital_staff") as never }, { onConflict: "user_id,role" });
+    }
+    return { ok: true };
+  });
+
+/** Removes one extra job role from a staff member who holds more than one. */
+export const removeHospitalStaffRole = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ staffId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: staff } = await supabaseAdmin
+      .from("hospital_staff")
+      .select("id, hospital_id, user_id, email, job_role")
+      .eq("id", data.staffId)
+      .maybeSingle();
+    if (!staff) throw new Error("Staff member not found.");
+    await assertHospitalAdmin(context.supabase as never, staff.hospital_id, context.userId);
+
+    let q = supabaseAdmin.from("hospital_staff").select("id").eq("hospital_id", staff.hospital_id);
+    q = staff.user_id ? q.eq("user_id", staff.user_id) : q.eq("email", staff.email);
+    const { data: all } = await q;
+    if ((all ?? []).length < 2) throw new Error("This is their only role — change it instead of removing it.");
+
+    const { error } = await supabaseAdmin.from("hospital_staff").delete().eq("id", staff.id);
+    if (error) throw new Error(error.message);
+    if (staff.user_id) {
+      const appRole = APP_ROLE_FOR_JOB[staff.job_role as string];
+      if (appRole) await dropAppRoleIfUnused(supabaseAdmin, staff.user_id, appRole);
+    }
+    return { ok: true };
   });
