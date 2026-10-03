@@ -134,6 +134,13 @@
       "when": 1790885478999,
       "tag": "0018_catalog_drug_category",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1791026925574,
+      "tag": "0019_hospital_server_configs",
+      "breakpoints": true
     }
   ]
 }
