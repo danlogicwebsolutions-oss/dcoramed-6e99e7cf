@@ -2524,6 +2524,44 @@ export type Database = {
           },
         ]
       }
+      hospital_server_configs: {
+        Row: {
+          api_key: string | null
+          hospital_id: string
+          last_checked_at: string | null
+          last_latency_ms: number | null
+          last_status: string | null
+          sync_frequency_minutes: number
+          updated_at: string
+        }
+        Insert: {
+          api_key?: string | null
+          hospital_id: string
+          last_checked_at?: string | null
+          last_latency_ms?: number | null
+          last_status?: string | null
+          sync_frequency_minutes?: number
+          updated_at?: string
+        }
+        Update: {
+          api_key?: string | null
+          hospital_id?: string
+          last_checked_at?: string | null
+          last_latency_ms?: number | null
+          last_status?: string | null
+          sync_frequency_minutes?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_server_configs_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: true
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hospital_service_prices: {
         Row: {
           amount_kobo: number

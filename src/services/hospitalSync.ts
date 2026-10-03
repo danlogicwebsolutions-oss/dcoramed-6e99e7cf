@@ -44,11 +44,19 @@ export async function tenantFetch(path: string, init?: RequestInit): Promise<Res
   }
 }
 
+let tenantKey = "";
+/** Hospital-specific API key sent to the local server on every request. */
+export function setTenantApiKey(key: string | null | undefined) {
+  tenantKey = (key ?? "").trim();
+}
+
 async function timedFetch(url: string, init?: RequestInit) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const headers = new Headers(init?.headers);
+  if (tenantKey) { headers.set("x-api-key", tenantKey); headers.set("Authorization", `Bearer ${tenantKey}`); }
   try {
-    return await fetch(url, { ...init, signal: ctrl.signal });
+    return await fetch(url, { ...init, headers, signal: ctrl.signal });
   } finally {
     clearTimeout(t);
   }

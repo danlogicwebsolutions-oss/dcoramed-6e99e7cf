@@ -13,6 +13,7 @@ import dcoramedLogo from "@/assets/dcoramed-logo.png";
 import { useHospitalLogo } from "@/hooks/use-hospital-logo";
 import { RoleGuide } from "@/components/role-guide";
 import { LocalServerStatus } from "@/components/local-server-status";
+import { useServerConnection } from "@/services/serverConnectionManager";
 
 export type HospitalModule = "private_emr" | "hmo_emr" | "telemedicine" | "oxygen_management" | "injection_portal" | "accounting_suite";
 
@@ -36,6 +37,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
   const [serverKey, setServerKey] = useState("cloud");
   const [moduleOn, setModuleOn] = useState(true);
   const hid = hospital?.id;
+  const conn = useServerConnection(hid);
   useEffect(() => {
     if (!hid) return;
     void supabase.from("hospitals").select("*").eq("id", hid).maybeSingle().then(({ data }) => {
@@ -83,6 +85,11 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
       <AnnouncementTicker hospitalId={hospital.id} audience="staff" />
+      {conn.mode === "HYBRID_LOCAL" && conn.reachable === false ? (
+        <div role="alert" className="mb-4 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
+          Local Server Unreachable. Re-connect local router network. Records are being kept in the cloud and will be sent once it's back.
+        </div>
+      ) : null}
       <OrderAlerts hospitalId={hospital.id} jobRole={jobRole} />
       <header className="mb-6 flex flex-wrap items-start justify-between gap-3 rounded-2xl border bg-card/70 p-4 sm:p-5">
         <div className="flex items-start gap-4">

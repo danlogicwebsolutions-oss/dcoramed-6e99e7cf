@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import { Globe2, Building2, Users, Banknote, Megaphone } from "lucide-react";
+import { ServerTopology } from "@/components/hospital/server-topology";
 
 export const Route = createFileRoute("/_authenticated/admin-hospitals")({
   head: () => ({
@@ -116,6 +117,8 @@ function MasterControl() {
           </Table>
         </CardContent>
       </Card>
+
+      <ServerTopology hospitals={hospitals} />
 
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Megaphone className="h-4 w-4 text-primary" /> Global broadcast</CardTitle></CardHeader>
