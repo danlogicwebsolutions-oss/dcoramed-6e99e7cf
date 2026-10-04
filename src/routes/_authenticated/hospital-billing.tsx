@@ -47,7 +47,7 @@ function BillingDesk() {
       supabase.from("hospital_diagnostic_orders").select("id, encounter_id, order_kind, tests, release_status, amount_due_kobo, amount_paid_kobo, price_kobo, payer_type")
         .eq("hospital_id", hospitalId).in("release_status", ["awaiting_vetting", "awaiting_payment"]).order("created_at"),
       supabase.from("hospital_prescriptions").select("id, encounter_id, medication, quantity, unit_price_kobo, release_status, amount_due_kobo, amount_paid_kobo, payer_type")
-        .eq("hospital_id", hospitalId).in("release_status", ["awaiting_vetting", "awaiting_payment", "partial"]).order("created_at"),
+        .eq("hospital_id", hospitalId).in("release_status", ["awaiting_vetting", "vetted", "awaiting_payment", "partial"]).order("created_at"),
     ]);
     const list: Item[] = [
       ...(dx ?? []).map((d) => ({ kind: "diagnostic" as const, id: d.id, encounter_id: d.encounter_id,
@@ -108,7 +108,7 @@ function BillingDesk() {
     });
     setBusy(null);
     if (error) return toast.error(error.message);
-    toast.success(i.kind === "rx" ? "Vetted — sent to pharmacy for billing" : pct > 0 ? "Vetted — co-pay sent to cashier" : "Vetted — released to department");
+    toast.success(i.kind === "rx" ? "Approved — billing officer / front desk will send it on" : pct > 0 ? "Vetted — co-pay sent to cashier" : "Vetted — released to department");
     void load();
   }
 
@@ -127,7 +127,17 @@ function BillingDesk() {
     void load();
   }
 
+  async function release(i: Item) {
+    setBusy(i.id);
+    const { data, error } = await supabase.rpc("hms_release_vetted_rx", { _rx_id: i.id });
+    setBusy(null);
+    if (error) return toast.error(error.message);
+    toast.success(data === "released" ? "Sent to pharmacy for dispensing" : "Co-pay sent to hospital billing for payment");
+    void load();
+  }
+
   const vetting = items.filter((i) => i.release_status === "awaiting_vetting");
+  const approved = items.filter((i) => i.release_status === "vetted");
   const cashier = items.filter((i) => i.release_status === "awaiting_payment" || i.release_status === "partial");
 
   const row = (i: Item, body: React.ReactNode) => (
@@ -148,12 +158,13 @@ function BillingDesk() {
       ctx={ctx}
       title="Cashier & NHIS vetting desk"
       description="Lab, scan and pharmacy requests wait here until they're paid for or vetted, then go only to their own department."
-      allowed={["cashier", "billing_officer", "nhis_billing_officer", "receptionist"]}
+      allowed={["cashier", "billing_officer", "nhis_billing_officer", "receptionist", "nhis_front_desk"]}
     >
       <Tabs defaultValue={ctx.jobRole === "nhis_billing_officer" ? "vetting" : "cashier"}>
         <TabsList>
           <TabsTrigger value="cashier">Cashier queue ({cashier.length})</TabsTrigger>
           <TabsTrigger value="vetting">NHIS vetting ({vetting.length})</TabsTrigger>
+          <TabsTrigger value="approved">HMO approved — send on ({approved.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="cashier" className="mt-4">
           {cashier.length === 0 ? <Card><CardContent className="p-6 text-sm text-muted-foreground">Nothing waiting for payment.</CardContent></Card> : (
@@ -188,10 +199,24 @@ function BillingDesk() {
               <div className="flex flex-wrap items-center gap-2">
                 <Input className="h-8 w-40" placeholder="Pre-auth code" value={input[i.id]?.pre ?? ""} onChange={(e) => set(i.id, "pre", e.target.value)} />
                 <Input className="h-8 w-24" inputMode="decimal" placeholder={`Co-pay ${suggest(i).pct}%`} value={input[i.id]?.pct ?? ""} onChange={(e) => set(i.id, "pct", e.target.value)} />
-                {i.kind === "diagnostic" ? (
+                {true ? (
                   <Input className="h-8 w-32" inputMode="decimal" placeholder={`Tariff ₦${suggest(i).tariff / 100}`} value={input[i.id]?.total ?? ""} onChange={(e) => set(i.id, "total", e.target.value)} />
                 ) : null}
                 <Button size="sm" disabled={busy === i.id || ctx.jobRole !== "nhis_billing_officer" && ctx.jobRole !== "hospital_admin"} onClick={() => vet(i)}>Approve & route</Button>
+              </div>
+            )))}</ul>
+          )}
+        </TabsContent>
+        <TabsContent value="approved" className="mt-4">
+          {approved.length === 0 ? <Card><CardContent className="p-6 text-sm text-muted-foreground">No approved HMO prescriptions waiting.</CardContent></Card> : (
+            <ul className="space-y-3">{approved.map((i) => row(i, (
+              <div className="flex flex-wrap items-center gap-2">
+                {i.amount_due_kobo > 0
+                  ? <Badge variant="outline" className="border-amber-500 text-amber-700">Co-pay {naira(i.amount_due_kobo)}</Badge>
+                  : <Badge variant="outline">Fully covered by HMO</Badge>}
+                <Button size="sm" disabled={busy === i.id} onClick={() => release(i)}>
+                  {i.amount_due_kobo > 0 ? "Send to hospital billing for co-pay" : "Send to pharmacy"}
+                </Button>
               </div>
             )))}</ul>
           )}

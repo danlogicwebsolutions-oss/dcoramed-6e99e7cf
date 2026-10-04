@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-export type ClinicalCodeKind = "diagnosis" | "procedure" | "medication";
+export type ClinicalCodeKind = "diagnosis" | "procedure" | "investigation" | "medication";
 
 export type CodedResult = {
   code: string;
@@ -10,43 +10,47 @@ export type CodedResult = {
   uri?: string | null;
 };
 
+const CATEGORIES: Record<ClinicalCodeKind, string[]> = {
+  diagnosis: ["DIAGNOSIS"],
+  procedure: ["PROCEDURE"],
+  investigation: ["LAB", "IMAGING"],
+  medication: ["DRUG"],
+};
+
+const SYSTEM: Record<string, string> = {
+  DIAGNOSIS: "ICD-10",
+  PROCEDURE: "Procedure",
+  LAB: "Laboratory",
+  IMAGING: "Scan / X-ray",
+  DRUG: "Drug",
+};
+
 /**
- * Coded clinical lookup for the charting timeline and the drug store.
- * Diagnoses and procedures/investigations use the official WHO ICD-11 MMS API
- * (credentials stay on the server); medications fall back to the in-app
- * clinical drug vocabulary when WHO data is unavailable.
+ * Coded clinical lookup (ICD-10 diagnoses plus the hospital master list of
+ * procedures, lab tests, scans/X-rays and drugs). Starts after 3 letters.
  */
 export const searchClinicalCodes = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { q: string; kind: ClinicalCodeKind }) => ({
     q: String(input.q ?? "").slice(0, 120).trim(),
-    kind: (["diagnosis", "procedure", "medication"] as const).includes(input.kind) ? input.kind : "diagnosis",
+    kind: (["diagnosis", "procedure", "investigation", "medication"] as const).includes(input.kind) ? input.kind : "diagnosis",
   }))
   .handler(async ({ data, context }): Promise<{ items: CodedResult[]; source: string }> => {
     if (data.q.length < 3) return { items: [], source: "none" };
+    const term = data.q.replace(/[%,_()]/gu, " ").trim();
+    if (!term) return { items: [], source: "none" };
 
-    if (data.kind !== "medication") {
-      const { searchIcd } = await import("./icd-search.server");
-      const items = await searchIcd(
-        data.kind === "procedure" ? data.q : data.q,
-      );
-      if (items.length > 0) return { items, source: "WHO ICD-11" };
-    }
+    const { data: rows } = await context.supabase
+      .from("master_medical_items")
+      .select("code, name, category")
+      .in("category", CATEGORIES[data.kind])
+      .or(`name.ilike.%${term}%,code.ilike.%${term}%`)
+      .order("name")
+      .limit(30);
 
-    // Medication vocabulary (and graceful fallback when WHO is unreachable).
-    const term = data.q.replace(/[%,_]/gu, " ").trim();
-    const { data: meds } = await context.supabase
-      .from("medications")
-      .select("id, drug_name, generic_name, form, category")
-      .or(`drug_name.ilike.%${term}%,generic_name.ilike.%${term}%`)
-      .order("drug_name")
-      .limit(25);
-
-    const items: CodedResult[] = (meds ?? []).map((m) => ({
-      code: (m.category ?? "RX").toString().slice(0, 12).toUpperCase(),
-      name: `${m.drug_name}${m.form ? ` (${m.form})` : ""}${m.generic_name && m.generic_name !== m.drug_name ? ` · ${m.generic_name}` : ""}`,
-      system: "Clinical drug list",
-      uri: null,
+    const items: CodedResult[] = (rows ?? []).map((r) => ({
+      code: r.code, name: r.name, system: SYSTEM[r.category] ?? r.category, uri: null,
     }));
-    return { items, source: items.length ? "Clinical drug list" : "none" };
+    const source = data.kind === "diagnosis" ? "ICD-10" : "Hospital master list";
+    return { items, source: items.length ? source : "none" };
   });
