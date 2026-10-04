@@ -177,6 +177,8 @@ function PharmacyStation() {
                         <Badge variant="secondary">Dispensed</Badge>
                       ) : i.release_status === "awaiting_vetting" ? (
                         <Badge variant="outline">Waiting for NHIS vetting</Badge>
+                      ) : i.release_status === "vetted" ? (
+                        <Badge variant="outline">Approved by NHIS · waiting for billing officer / front desk</Badge>
                       ) : i.release_status === "awaiting_payment" ? (
                         <Badge variant="outline">At cashier · ₦{(i.amount_due_kobo / 100).toLocaleString()}</Badge>
                       ) : i.release_status === "awaiting_bill" ? (
@@ -189,7 +191,7 @@ function PharmacyStation() {
                       ) : (
                         <div className="flex items-center gap-2">
                           <Badge className={i.release_status === "partial" ? "bg-amber-500 text-white hover:bg-amber-500" : "bg-emerald-600 text-white hover:bg-emerald-600"}>
-                            {i.release_status === "partial" ? "PARTIALLY PAID" : "PAID"}
+                            {i.release_status === "partial" ? "PARTIALLY PAID" : i.release_status === "released" ? (i.payer_type === "hmo" ? "HMO APPROVED" : "CLEARED") : "PAID"}
                           </Badge>
                           <Button size="sm" disabled={busy === i.id} onClick={() => dispense(i)}>Dispense</Button>
                         </div>
