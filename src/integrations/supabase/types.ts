@@ -4596,6 +4596,7 @@ export type Database = {
         Args: { _copay_percent: number; _order_id: string; _preauth: string }
         Returns: undefined
       }
+      hms_release_vetted_rx: { Args: { _rx_id: string }; Returns: string }
       hms_vet_order: {
         Args: {
           _copay_percent: number
