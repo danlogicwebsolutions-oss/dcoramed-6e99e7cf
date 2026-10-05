@@ -18,6 +18,10 @@ import { TestPicker } from "@/components/lab/test-picker";
 import { ClinicalCodingSelector, type CodedEntry } from "@/components/clinical-coding-selector";
 import { toast } from "sonner";
 import { smsPatientAboutOrder } from "@/lib/hospital-order-sms.functions";
+import { CodeLookupField } from "@/components/clinical-coding-selector";
+import { DOSE_UNITS, FREQUENCIES, DURATIONS } from "@/components/clinical-search";
+
+const EMPTY_RX = { medication: "", dosage: "", unit: "mg", frequency: "", duration: "", quantity: "", instructions: "", route: "oral" };
 import { Stethoscope, Printer, FileText, Users, FlaskConical, Pill, CheckCircle2 } from "lucide-react";
 
 
@@ -159,7 +163,8 @@ function ConsultCard({
   const [note, setNote] = useState({ presenting_complaint: "", history: "", examination_findings: "", assessment: "", diagnosis: "", plan: "" });
   const [orderKind, setOrderKind] = useState("lab");
   const [tests, setTests] = useState("");
-  const [rx, setRx] = useState({ medication: "", dosage: "", frequency: "", duration: "", quantity: "", instructions: "", route: "oral" });
+  const [rx, setRx] = useState({ ...EMPTY_RX });
+  const [draft, setDraft] = useState<Array<typeof EMPTY_RX>>([]);
   const [busy, setBusy] = useState(false);
   const [coded, setCoded] = useState<CodedEntry[]>([]);
   const [cert, setCert] = useState({ open: false, kind: "sick_leave" as "sick_leave" | "fitness", from: "", to: "", remarks: "" });
@@ -269,22 +274,28 @@ function ConsultCard({
     await onDone();
   }
 
-  async function addRx() {
-    if (!rx.medication.trim()) { toast.error("Enter a medication"); return; }
+  function addRx() {
+    if (!rx.medication.trim()) { toast.error("Search and pick a drug first"); return; }
+    if (!rx.dosage.trim() || !rx.frequency || !rx.duration || !rx.quantity) { toast.error("Choose dosage, frequency, duration and quantity"); return; }
+    setDraft((d) => [...d, { ...rx, dosage: `${rx.dosage.trim()} ${rx.unit}` }]);
+    setRx({ ...EMPTY_RX });
+  }
+
+  async function sendPrescriptions() {
+    if (draft.length === 0) { toast.error("Add at least one drug"); return; }
     setBusy(true);
-    const { error } = await supabase.from("hospital_prescriptions").insert({
+    const { error } = await supabase.from("hospital_prescriptions").insert(draft.map((r) => ({
       hospital_id: hospitalId, encounter_id: encounter.id, prescribed_by: userId,
-      medication: rx.medication.trim(), dosage: rx.dosage.trim() || "As directed",
-      frequency: rx.frequency.trim() || "As directed", duration: rx.duration.trim() || "As directed",
-      quantity: rx.quantity ? Number(rx.quantity) : null,
-      instructions: rx.instructions.trim() || null,
-      route: rx.route,
-    });
+      medication: r.medication.trim(), dosage: r.dosage, frequency: r.frequency, duration: r.duration,
+      quantity: Number(r.quantity) || null, instructions: r.instructions.trim() || null, route: r.route,
+    })));
+    if (error) { setBusy(false); toast.error(error.message); return; }
+    const hasInjection = draft.some((r) => ["iv","im","sc","infusion"].includes(r.route));
+    void smsPatientAboutOrder({ data: { encounterId: encounter.id, kind: "prescription", detail: draft.map((r) => r.medication).join(", ").slice(0, 150) } }).catch(() => {});
+    await supabase.from("hospital_encounters").update({ stage: "pharmacy" }).eq("id", encounter.id);
     setBusy(false);
-    if (error) { toast.error(error.message); return; }
-    void smsPatientAboutOrder({ data: { encounterId: encounter.id, kind: ["iv","im","sc","infusion"].includes(rx.route) ? "injection" : "prescription", detail: rx.medication.trim().slice(0, 150) } }).catch(() => {});
-    setRx({ medication: "", dosage: "", frequency: "", duration: "", quantity: "", instructions: "", route: "oral" });
-    toast.success(["iv","im","sc","infusion"].includes(rx.route) ? "Injection added — sent to the nurse injection queue" : "Medication added");
+    setDraft([]);
+    toast.success(hasInjection ? "Prescriptions sent — injections also queued for nurses" : "All prescriptions sent. HMO patients go to NHIS vetting first; private patients to pharmacy.");
     await onDone();
   }
 
