@@ -436,12 +436,30 @@ function ConsultCard({
 
         <div className="rounded-lg border p-3">
           <p className="text-sm font-semibold">Prescriptions</p>
+          <p className="text-xs text-muted-foreground">Add every drug to the list, then send them all together.</p>
+          <div className="mt-2">
+            <CodeLookupField
+              label="Drug (type 3 letters)"
+              kind="medication"
+              value={rx.medication ? { code: "", name: rx.medication } : null}
+              onPick={(p) => setRx({ ...rx, medication: p ? p.name : "" })}
+            />
+          </div>
           <div className="mt-2 grid gap-2 sm:grid-cols-5">
-            <Input placeholder="Medication" value={rx.medication} onChange={(e) => setRx({ ...rx, medication: e.target.value })} />
-            <Input placeholder="Dosage" value={rx.dosage} onChange={(e) => setRx({ ...rx, dosage: e.target.value })} />
-            <Input placeholder="Frequency" value={rx.frequency} onChange={(e) => setRx({ ...rx, frequency: e.target.value })} />
-            <Input placeholder="Duration" value={rx.duration} onChange={(e) => setRx({ ...rx, duration: e.target.value })} />
-            <Input placeholder="Qty" inputMode="numeric" value={rx.quantity} onChange={(e) => setRx({ ...rx, quantity: e.target.value })} />
+            <Input placeholder="Dose" inputMode="decimal" value={rx.dosage} onChange={(e) => setRx({ ...rx, dosage: e.target.value })} />
+            <Select value={rx.unit} onValueChange={(v) => setRx({ ...rx, unit: v })}>
+              <SelectTrigger aria-label="Dose unit"><SelectValue /></SelectTrigger>
+              <SelectContent>{DOSE_UNITS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
+            </Select>
+            <Select value={rx.frequency} onValueChange={(v) => setRx({ ...rx, frequency: v })}>
+              <SelectTrigger aria-label="Frequency"><SelectValue placeholder="Frequency" /></SelectTrigger>
+              <SelectContent>{FREQUENCIES.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
+            </Select>
+            <Select value={rx.duration} onValueChange={(v) => setRx({ ...rx, duration: v })}>
+              <SelectTrigger aria-label="Duration"><SelectValue placeholder="Duration" /></SelectTrigger>
+              <SelectContent>{DURATIONS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
+            </Select>
+            <Input placeholder="Quantity" inputMode="numeric" value={rx.quantity} onChange={(e) => setRx({ ...rx, quantity: e.target.value.replace(/\D/g, "") })} />
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <select aria-label="Route" className="h-9 rounded-md border bg-background px-2 text-sm" value={rx.route} onChange={(e) => setRx({ ...rx, route: e.target.value })}>
@@ -449,8 +467,22 @@ function ConsultCard({
               <option value="im">IM injection</option><option value="sc">Subcutaneous</option><option value="infusion">Infusion / drip</option>
             </select>
             <Input className="min-w-[14rem] flex-1" placeholder="Instructions" value={rx.instructions} onChange={(e) => setRx({ ...rx, instructions: e.target.value })} />
-            <Button size="sm" variant="outline" disabled={busy} onClick={addRx}>Add medication</Button>
+            <Button size="sm" variant="outline" disabled={busy} onClick={addRx}>Add to list</Button>
           </div>
+          {draft.length > 0 ? (
+            <div className="mt-3 rounded-md border border-dashed p-2">
+              <p className="text-xs font-semibold">Not sent yet ({draft.length})</p>
+              <ul className="mt-1 space-y-1 text-sm">
+                {draft.map((r, i) => (
+                  <li key={i} className="flex items-center justify-between gap-2 rounded border px-3 py-1.5">
+                    <span>{r.medication} — {r.dosage} · {r.frequency} · {r.duration} · Qty {r.quantity} · {r.route.toUpperCase()}</span>
+                    <Button size="sm" variant="ghost" onClick={() => setDraft((d) => d.filter((_, idx) => idx !== i))}>Remove</Button>
+                  </li>
+                ))}
+              </ul>
+              <Button className="mt-2" size="sm" disabled={busy} onClick={sendPrescriptions}>Send all prescriptions</Button>
+            </div>
+          ) : null}
           <ul className="mt-3 space-y-1 text-sm">
             {scripts.map((s) => (
               <li key={s.id} className="flex items-center justify-between rounded border px-3 py-2">

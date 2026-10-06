@@ -21,7 +21,7 @@ export type CodedEntry = {
 const TABS: Array<{ key: CodedEntryKind; label: string; lookup: ClinicalCodeKind }> = [
   { key: "diagnosis", label: "Diagnosis", lookup: "diagnosis" },
   { key: "procedure", label: "Procedure", lookup: "procedure" },
-  { key: "investigation", label: "Investigation", lookup: "procedure" },
+  { key: "investigation", label: "Investigation", lookup: "investigation" },
   { key: "medication", label: "Medication", lookup: "medication" },
 ];
 
@@ -106,7 +106,7 @@ export function ClinicalCodingSelector({
     <div className="rounded-lg border p-3">
       <p className="text-sm font-semibold">Clinical coding</p>
       <p className="text-xs text-muted-foreground">
-        Search the official WHO ICD-11 list for diagnoses, procedures and investigations, and the drug list for medicines.
+        Type 3 letters to search ICD-10 diagnoses, procedures, lab tests and scans, and the drug list.
       </p>
 
       <div className="mt-3 flex flex-wrap gap-1" role="tablist" aria-label="Coding entry mode">
