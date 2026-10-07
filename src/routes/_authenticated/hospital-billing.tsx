@@ -88,6 +88,7 @@ function BillingDesk() {
     const ch = supabase.channel(`billing-${hospitalId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "hospital_diagnostic_orders", filter: `hospital_id=eq.${hospitalId}` }, () => void load())
       .on("postgres_changes", { event: "*", schema: "public", table: "hospital_prescriptions", filter: `hospital_id=eq.${hospitalId}` }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_oxygen_orders", filter: `hospital_id=eq.${hospitalId}` }, () => void load())
       .subscribe();
     return () => { void supabase.removeChannel(ch); };
   }, [hospitalId, load]);
@@ -132,6 +133,37 @@ function BillingDesk() {
     void load();
   }
 
+  /** Pay a whole patient bill (amount=null) or spread a part payment across its items in order. */
+  async function collectGroup(enc: string, list: Item[], amount: number | null) {
+    const key = `g-${enc}`;
+    const method = input[key]?.method ?? "cash";
+    const payable = list.filter((i) => i.amount_due_kobo - i.amount_paid_kobo > 0);
+    if (amount !== null && (!Number.isFinite(amount) || amount <= 0)) return toast.error("Enter the amount received");
+    let left = amount ?? Infinity;
+    setBusy(key);
+    let paid = 0;
+    for (const i of payable) {
+      if (left <= 0) break;
+      const owed = i.amount_due_kobo - i.amount_paid_kobo;
+      if (i.kind === "oxygen") {
+        if (left < owed) continue; // oxygen can only be settled in full
+        const { error } = await supabase.rpc("hms_oxygen_pay", { _order_id: i.id, _method: method });
+        if (error) { toast.error(`${i.label}: ${error.message}`); continue; }
+        left -= owed; paid += owed; continue;
+      }
+      const amt = Math.min(owed, left);
+      if (amt < owed && i.kind !== "rx") continue; // tests/scans need full payment to release
+      const { error } = await supabase.rpc("hms_collect_payment", { _kind: i.kind, _order_id: i.id, _amount_kobo: amt, _method: method });
+      if (error) { toast.error(`${i.label}: ${error.message}`); continue; }
+      left -= amt; paid += amt;
+    }
+    setBusy(null);
+    if (paid > 0) toast.success(`Collected ${naira(paid)} — departments notified`);
+    else toast.error("Nothing could be paid with that amount");
+    setInput((s) => ({ ...s, [key]: { ...s[key], amt: "" } }));
+    void load();
+  }
+
   async function release(i: Item) {
     setBusy(i.id);
     const { data, error } = await supabase.rpc("hms_release_vetted_rx", { _rx_id: i.id });
@@ -144,6 +176,7 @@ function BillingDesk() {
   const vetting = items.filter((i) => i.release_status === "awaiting_vetting");
   const approved = items.filter((i) => i.release_status === "vetted");
   const cashier = items.filter((i) => i.release_status === "awaiting_payment" || i.release_status === "partial");
+  const groups = Object.entries(cashier.reduce<Record<string, Item[]>>((m, i) => { (m[i.encounter_id] ??= []).push(i); return m; }, {}));
 
   const row = (i: Item, body: React.ReactNode) => (
     <li key={i.id} className="space-y-2 rounded-md border p-3 text-sm">
@@ -173,29 +206,44 @@ function BillingDesk() {
         </TabsList>
         <TabsContent value="cashier" className="mt-4">
           {cashier.length === 0 ? <Card><CardContent className="p-6 text-sm text-muted-foreground">Nothing waiting for payment.</CardContent></Card> : (
-            <ul className="space-y-3">{cashier.map((i) => row(i, (
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge>Owed {naira(i.amount_due_kobo - i.amount_paid_kobo)}</Badge>
-                {i.amount_paid_kobo > 0 ? <Badge variant="outline" className="border-amber-500 text-amber-700">Part-paid {naira(i.amount_paid_kobo)}</Badge> : null}
-                <select aria-label="Payment method" className="h-8 rounded-md border bg-background px-2" value={input[i.id]?.method ?? "cash"} onChange={(e) => set(i.id, "method", e.target.value)}>
-                  <option value="cash">Cash</option><option value="transfer">Transfer</option><option value="pos">POS</option>
-                </select>
-                {i.kind === "diagnostic" && i.amount_due_kobo === 0 ? (
-                  <>
-                    <Input className="h-8 w-28" inputMode="decimal" placeholder="Price ₦" value={input[i.id]?.amt ?? ""} onChange={(e) => set(i.id, "amt", e.target.value)} />
-                    <Button size="sm" disabled={busy === i.id} onClick={() => collect(i, false)}>Collect</Button>
-                  </>
-                ) : (
-                  <Button size="sm" disabled={busy === i.id} onClick={() => collect(i, true)}>Collect full</Button>
-                )}
-                {i.kind === "rx" ? (
-                  <>
-                    <Input className="h-8 w-28" inputMode="decimal" placeholder="Part ₦" value={input[i.id]?.amt ?? ""} onChange={(e) => set(i.id, "amt", e.target.value)} />
-                    <Button size="sm" variant="outline" disabled={busy === i.id} onClick={() => collect(i, false)}>Collect part</Button>
-                  </>
-                ) : null}
-              </div>
-            )))}</ul>
+            <ul className="space-y-4">{groups.map(([enc, list]) => {
+              const total = list.reduce((s, i) => s + i.amount_due_kobo - i.amount_paid_kobo, 0);
+              const key = `g-${enc}`;
+              const unpriced = list.some((i) => i.kind === "diagnostic" && i.amount_due_kobo === 0);
+              return (
+                <li key={enc} className="space-y-2 rounded-lg border p-4 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold">{names[enc] ?? "Patient"}</p>
+                    <Badge className="text-sm">Total owed {naira(total)}</Badge>
+                  </div>
+                  <ul className="divide-y rounded border">
+                    {list.map((i) => (
+                      <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                        <span>{i.label}</span>
+                        <span className="flex items-center gap-2">
+                          {i.amount_paid_kobo > 0 ? <Badge variant="outline" className="border-amber-500 text-amber-700">Part-paid {naira(i.amount_paid_kobo)}</Badge> : null}
+                          {i.kind === "diagnostic" && i.amount_due_kobo === 0 ? (
+                            <>
+                              <Input className="h-8 w-28" inputMode="decimal" placeholder="Price ₦" value={input[i.id]?.amt ?? ""} onChange={(e) => set(i.id, "amt", e.target.value)} />
+                              <Button size="sm" variant="outline" disabled={busy === i.id} onClick={() => collect(i, false)}>Collect</Button>
+                            </>
+                          ) : <strong>{naira(i.amount_due_kobo - i.amount_paid_kobo)}</strong>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select aria-label="Payment method" className="h-8 rounded-md border bg-background px-2" value={input[key]?.method ?? "cash"} onChange={(e) => set(key, "method", e.target.value)}>
+                      <option value="cash">Cash</option><option value="transfer">Transfer</option><option value="pos">POS</option>
+                    </select>
+                    <Button size="sm" disabled={busy === key || total <= 0} onClick={() => collectGroup(enc, list, null)}>Collect all {naira(total)}</Button>
+                    <Input className="h-8 w-28" inputMode="decimal" placeholder="Part ₦" value={input[key]?.amt ?? ""} onChange={(e) => set(key, "amt", e.target.value)} />
+                    <Button size="sm" variant="outline" disabled={busy === key} onClick={() => collectGroup(enc, list, Math.round(Number(input[key]?.amt ?? "0") * 100))}>Collect part</Button>
+                    {unpriced ? <span className="text-xs text-muted-foreground">Price unpriced tests above first.</span> : null}
+                  </div>
+                </li>
+              );
+            })}</ul>
           )}
         </TabsContent>
         <TabsContent value="vetting" className="mt-4">
