@@ -133,6 +133,36 @@ function PharmacyStation() {
     await load();
   }
 
+  /** Price every unbilled drug for a patient together and send one combined bill. */
+  async function billAll(encounterId: string) {
+    if (!hospitalId) return;
+    const pending = scripts.filter((s) => s.encounter_id === encounterId && s.release_status === "awaiting_bill" && s.status !== "dispensed");
+    if (!pending.length) return;
+    const { data: drugs } = await supabase.from("hospital_drugs").select("name, unit_price_kobo, stock_on_hand")
+      .eq("hospital_id", hospitalId).eq("is_active", true);
+    const byName = new Map((drugs ?? []).map((d) => [d.name.trim().toLowerCase(), d]));
+    const priced: { rx: Rx; kobo: number }[] = [];
+    const missing: string[] = [];
+    for (const rx of pending) {
+      const typed = prices[rx.id] ? Math.round(Number(prices[rx.id]) * 100) : NaN;
+      const d = byName.get(rx.medication.trim().toLowerCase());
+      const kobo = Number.isFinite(typed) ? typed : (d?.unit_price_kobo ?? NaN);
+      if (!Number.isFinite(kobo)) missing.push(rx.medication); else priced.push({ rx, kobo });
+      if (d && (d.stock_on_hand ?? 0) < (rx.quantity ?? 1)) toast.warning(`Low stock: ${rx.medication}`);
+    }
+    if (missing.length) { toast.error(`Enter a unit price for: ${missing.join(", ")}`); return; }
+    setBusy(encounterId);
+    let total = 0;
+    for (const { rx, kobo } of priced) {
+      const { error } = await supabase.rpc("hms_bill_prescription", { _rx_id: rx.id, _unit_price_kobo: kobo });
+      if (error) { setBusy(null); toast.error(`${rx.medication}: ${error.message}`); await load(); return; }
+      total += kobo * (rx.quantity && rx.quantity > 0 ? rx.quantity : 1);
+    }
+    setBusy(null);
+    toast.success(`${priced.length} drugs billed together · ₦${(total / 100).toLocaleString()} sent to the cashier`);
+    await load();
+  }
+
   async function toBilling(encounterId: string) {
     const { error } = await supabase.from("hospital_encounters").update({ stage: "billing" }).eq("id", encounterId);
     if (error) { toast.error(error.message); return; }
@@ -199,6 +229,20 @@ function PharmacyStation() {
                     </li>
                   ))}
                 </ul>
+                {(() => {
+                  const toBill = items.filter((i) => i.release_status === "awaiting_bill" && i.status !== "dispensed");
+                  if (!toBill.length) return null;
+                  const est = toBill.reduce((t, i) => {
+                    const typed = prices[i.id] ? Number(prices[i.id]) * 100 : (i.unit_price_kobo ?? 0);
+                    return t + (Number.isFinite(typed) ? typed : 0) * (i.quantity && i.quantity > 0 ? i.quantity : 1);
+                  }, 0);
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted p-3 text-sm">
+                      <span>{toBill.length} drug{toBill.length > 1 ? "s" : ""} to bill{est > 0 ? ` · est. ₦${(est / 100).toLocaleString()}` : ""}</span>
+                      <Button size="sm" disabled={busy === e.id} onClick={() => billAll(e.id)}>Bill all drugs</Button>
+                    </div>
+                  );
+                })()}
                 <Button size="sm" variant={allDone ? "default" : "outline"} onClick={() => toBilling(e.id)}>
                   Send to billing
                 </Button>
