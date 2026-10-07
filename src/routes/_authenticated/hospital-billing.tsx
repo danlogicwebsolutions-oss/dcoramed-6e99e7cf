@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/hospital-billing")({
 });
 
 type Item = {
-  kind: "diagnostic" | "rx"; id: string; encounter_id: string; label: string; release_status: string;
+  kind: "diagnostic" | "rx" | "oxygen"; id: string; encounter_id: string; label: string; release_status: string;
   amount_due_kobo: number; amount_paid_kobo: number; price_kobo: number; payer_type: string;
 };
 const naira = (k: number) => `₦${(k / 100).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`;
@@ -43,11 +43,13 @@ function BillingDesk() {
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
-    const [{ data: dx }, { data: rx }] = await Promise.all([
+    const [{ data: dx }, { data: rx }, { data: ox }] = await Promise.all([
       supabase.from("hospital_diagnostic_orders").select("id, encounter_id, order_kind, tests, release_status, amount_due_kobo, amount_paid_kobo, price_kobo, payer_type")
         .eq("hospital_id", hospitalId).in("release_status", ["awaiting_vetting", "awaiting_payment"]).order("created_at"),
       supabase.from("hospital_prescriptions").select("id, encounter_id, medication, quantity, unit_price_kobo, release_status, amount_due_kobo, amount_paid_kobo, payer_type")
         .eq("hospital_id", hospitalId).in("release_status", ["awaiting_vetting", "vetted", "awaiting_payment", "partial"]).order("created_at"),
+      supabase.from("hospital_oxygen_orders").select("id, encounter_id, hospital_patient_id, hours, amount_due_kobo, amount_paid_kobo, total_kobo, copay_percent")
+        .eq("hospital_id", hospitalId).eq("billing_status", "awaiting_payment").order("created_at"),
     ]);
     const list: Item[] = [
       ...(dx ?? []).map((d) => ({ kind: "diagnostic" as const, id: d.id, encounter_id: d.encounter_id,
@@ -56,9 +58,12 @@ function BillingDesk() {
       ...(rx ?? []).map((r) => ({ kind: "rx" as const, id: r.id, encounter_id: r.encounter_id,
         label: `Pharmacy: ${r.medication}${r.quantity ? ` × ${r.quantity}` : ""}`, release_status: r.release_status,
         amount_due_kobo: r.amount_due_kobo, amount_paid_kobo: r.amount_paid_kobo, price_kobo: (r.unit_price_kobo ?? 0) * (r.quantity ?? 1), payer_type: r.payer_type })),
+      ...((ox ?? []) as any[]).map((o) => ({ kind: "oxygen" as const, id: o.id, encounter_id: o.encounter_id ?? `pt-${o.hospital_patient_id}`,
+        label: `Oxygen: ${o.hours ?? 0} h`, release_status: "awaiting_payment",
+        amount_due_kobo: o.amount_due_kobo ?? 0, amount_paid_kobo: o.amount_paid_kobo ?? 0, price_kobo: o.total_kobo ?? 0, payer_type: Number(o.copay_percent) > 0 ? "hmo" : "private" })),
     ];
     setItems(list);
-    const encIds = Array.from(new Set(list.map((i) => i.encounter_id)));
+    const encIds = Array.from(new Set(list.map((i) => i.encounter_id).filter((x) => !x.startsWith("pt-"))));
     if (!encIds.length) return;
     const { data: encs } = await supabase.from("hospital_encounters").select("id, patient:hospital_patients(full_name, mrn, hmo_provider, hmo_enrollee_id)").in("id", encIds);
     const map: Record<string, string> = {};
