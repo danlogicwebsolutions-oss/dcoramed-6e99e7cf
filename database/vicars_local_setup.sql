@@ -1,0 +1,6 @@
+CREATE DATABASE IF NOT EXISTS dcoramed_local;
+USE dcoramed_local;
+CREATE TABLE patients_local (id BIGINT AUTO_INCREMENT PRIMARY KEY, hospital_id VARCHAR(50) DEFAULT 'vicars_001', patient_uuid VARCHAR(100) UNIQUE NOT NULL, full_name VARCHAR(255) NOT NULL, phone VARCHAR(50), data_json JSON, sync_status VARCHAR(20) DEFAULT 'pending', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE visits_local (id BIGINT AUTO_INCREMENT PRIMARY KEY, hospital_id VARCHAR(50) DEFAULT 'vicars_001', visit_uuid VARCHAR(100) UNIQUE NOT NULL, patient_uuid VARCHAR(100) NOT NULL, data_json JSON, sync_status VARCHAR(20) DEFAULT 'pending', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE bills_local (id BIGINT AUTO_INCREMENT PRIMARY KEY, hospital_id VARCHAR(50) DEFAULT 'vicars_001', bill_uuid VARCHAR(100) UNIQUE NOT NULL, patient_uuid VARCHAR(100) NOT NULL, amount DECIMAL(10,2), data_json JSON, sync_status VARCHAR(20) DEFAULT 'pending', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE lab_results_local (id BIGINT AUTO_INCREMENT PRIMARY KEY, hospital_id VARCHAR(50) DEFAULT 'vicars_001', lab_uuid VARCHAR(100) UNIQUE NOT NULL, patient_uuid VARCHAR(100) NOT NULL, test_name VARCHAR(255), data_json JSON, sync_status VARCHAR(20) DEFAULT 'pending', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
