@@ -148,6 +148,13 @@
       "when": 1791098611967,
       "tag": "0020_hmo_rx_vetted_release",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1791334865007,
+      "tag": "0021_nhis_front_desk_register_and_bill_all_rx",
+      "breakpoints": true
     }
   ]
 }
