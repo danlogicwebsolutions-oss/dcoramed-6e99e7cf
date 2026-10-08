@@ -1,6 +1,6 @@
 # D-Coramed
 
-MASTER SYSTEM PROMPT: BUILD POLYCARE TELEMEDICINE MARKETPLACE (LEGAL & COMPLIANT EDITION)
+MASTER SYSTEM PROMPT: BUILD TELEMEDICINE MARKETPLACE (LEGAL & COMPLIANT EDITION)
 
 Act as an expert Full-Stack Software Engineer, Principal Database Administrator, and Healthcare Tech Compliance Expert. Build a production-ready, medical-grade, and legally compliant Telemedicine Marketplace named Polycare, owned and operated by the technology firm Dan Logic Web Solutions as an independent SaaS portal.
 
