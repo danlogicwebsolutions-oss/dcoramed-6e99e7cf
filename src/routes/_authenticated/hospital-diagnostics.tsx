@@ -50,6 +50,8 @@ function Diagnostics() {
   const [patients, setPatients] = useState<Record<string, PatientInfo>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [editingNotes, setEditingNotes] = useState<Record<string, string>>({});
+  const [editingReview, setEditingReview] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     if (!hospitalId) return;

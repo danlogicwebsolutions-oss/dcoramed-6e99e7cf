@@ -9,11 +9,11 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
-import { decideLabOrder, markSampleCollected, publishLabResult, getLabResultLink } from "@/lib/lab.functions";
+import { decideLabOrder, markSampleCollected, publishLabResult, getLabResultLink, updateLabOrder } from "@/lib/lab.functions";
 import { TestPicker } from "@/components/lab/test-picker";
 import { ResultEntry } from "@/components/lab/result-entry";
 import { toast } from "sonner";
-import { FlaskConical, Download, Loader2 } from "lucide-react";
+import { FlaskConical, Download, Loader2, CheckCircle2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/lab-orders")({
   head: () => ({
@@ -42,6 +42,7 @@ type Order = {
   created_at: string;
   booking_id: string | null;
   patient_user_id: string | null;
+  doctor_review_note: string | null;
 };
 
 const STATUS_TONE: Record<string, string> = {
@@ -62,7 +63,7 @@ function LabOrders() {
   const load = useCallback(async () => {
     const { data } = await supabase
       .from("lab_orders")
-      .select("id, tests, status, clinical_notes, result_notes, result_path, rejection_reason, accepted_at, sample_collected_at, created_at, booking_id, patient_user_id")
+      .select("id, tests, status, clinical_notes, result_notes, result_path, rejection_reason, accepted_at, sample_collected_at, created_at, booking_id, patient_user_id, doctor_review_note")
       .order("created_at", { ascending: false });
     setRows((data ?? []) as Order[]);
   }, []);
@@ -71,6 +72,7 @@ function LabOrders() {
   const decide = useServerFn(decideLabOrder);
   const collect = useServerFn(markSampleCollected);
   const publish = useServerFn(publishLabResult);
+  const update = useServerFn(updateLabOrder);
   const link = useServerFn(getLabResultLink);
 
   async function run(id: string, fn: () => Promise<unknown>, ok: string) {
@@ -147,15 +149,26 @@ function LabOrders() {
                   </Button>
                 )}
 
-                {isLab && r.status !== "completed" && (
-                  <LabActions
-                    order={r}
-                    busy={busy === r.id}
-                    onAccept={() => run(r.id, () => decide({ data: { orderId: r.id, decision: "accept" } }), "Order accepted")}
-                    onReject={(reason) => run(r.id, () => decide({ data: { orderId: r.id, decision: "reject", reason } }), "Order declined")}
-                    onCollect={() => run(r.id, () => collect({ data: { orderId: r.id } }), "Sample marked as collected")}
-                    onUpload={uploadResult}
-                  />
+                {isLab && (
+                  <>
+                    {r.status !== "completed" && (
+                      <LabActions
+                        order={r}
+                        busy={busy === r.id}
+                        onAccept={() => run(r.id, () => decide({ data: { orderId: r.id, decision: "accept" } }), "Order accepted")}
+                        onReject={(reason) => run(r.id, () => decide({ data: { orderId: r.id, decision: "reject", reason } }), "Order declined")}
+                        onCollect={() => run(r.id, () => collect({ data: { orderId: r.id } }), "Sample marked as collected")}
+                        onUpload={uploadResult}
+                      />
+                    )}
+                    {r.status === "completed" && (
+                      <LabReviewUpdate
+                        order={r}
+                        busy={busy === r.id}
+                        onUpdate={(data) => update({ data: data }).then(() => load())}
+                      />
+                    )}
+                  </>
                 )}
 
                 <div className="mt-3 text-xs text-muted-foreground">
@@ -316,6 +329,72 @@ function NewOrderPanel({ userId, onCreated }: { userId: string | null; onCreated
         <Textarea id="lab-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
       </div>
       <Button onClick={create} disabled={saving}>{saving ? "Sending…" : "Send lab order"}</Button>
+    </div>
+  );
+}
+
+function LabReviewUpdate({
+  order,
+  busy,
+  onUpdate,
+}: {
+  order: Order;
+  busy: boolean;
+  onUpdate: (data: { orderId: string; resultNotes?: string; doctorReviewNote?: string }) => Promise<void>;
+}) {
+  const [resultNotes, setResultNotes] = useState(order.result_notes ?? "");
+  const [doctorReviewNote, setDoctorReviewNote] = useState(order.doctor_review_note ?? "");
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    setSaving(true);
+    try {
+      await onUpdate({
+        orderId: order.id,
+        resultNotes: resultNotes,
+        doctorReviewNote: doctorReviewNote,
+      });
+      toast.success("Result updated and re-published to the patient");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Update failed");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 space-y-2 border-t border-border/60 pt-4">
+      <h4 className="font-medium text-sm flex items-center gap-2">
+        <CheckCircle2 className="h-3 w-3 text-green-500" /> Review & Update
+      </h4>
+      <div className="space-y-2">
+        <label className="block text-sm font-medium mb-1">Result Notes</label>
+        <textarea
+          value={resultNotes}
+          onChange={(e) => setResultNotes(e.target.value)}
+          disabled={busy || saving}
+          rows="3"
+          placeholder="Edit result notes..."
+          className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary/20"
+        />
+        <label className="block text-sm font-medium mb-1">Doctor Review Comment</label>
+        <textarea
+          value={doctorReviewNote}
+          onChange={(e) => setDoctorReviewNote(e.target.value)}
+          disabled={busy || saving}
+          rows="2"
+          placeholder="Add your review/comments..."
+          className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary/20"
+        />
+        {(busy || saving) && (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        )}
+        {(!busy && !saving) && (
+          <Button size="sm" variant="secondary" onClick={save}>
+            Update Result
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

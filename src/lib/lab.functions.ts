@@ -96,6 +96,36 @@ export const publishLabResult = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * Update a published lab order's result notes and doctor review comment.
+ * Only lab staff or platform admins may edit a published result.
+ */
+export const updateLabOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    orderId: z.string().uuid(),
+    resultNotes: z.string().max(2000).optional(),
+    doctorReviewNote: z.string().max(2000).optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const lib = await import("@/lib/lab.server");
+    await lib.assertLabStaff(context.userId);
+    const order = await lib.loadLabOrder(data.orderId);
+    if (order.status !== "completed") {
+      throw new Error("Only published results can be updated.");
+    }
+    const patch: Record<string, unknown> = {};
+    if (data.resultNotes !== undefined) patch.result_notes = data.resultNotes;
+    if (data.doctorReviewNote !== undefined) patch.doctor_review_note = data.doctorReviewNote;
+    await lib.updateLabOrder(order.id, patch);
+    await lib.notifyLab([order.patient_user_id, order.provider_user_id], {
+      orderId: order.id, bookingId: order.booking_id, kind: "lab_result_updated",
+      title: "Lab result updated",
+      body: "A lab result has been updated. Open your lab orders for the latest version.",
+    });
+    return { ok: true };
+  });
+
 /** Short-lived signed link to a report, for the patient, ordering doctor, lab or admin. */
 export const getLabResultLink = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
