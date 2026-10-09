@@ -53,10 +53,12 @@ import { Route as AuthenticatedHospitalAccountsRouteImport } from './routes/_aut
 import { Route as AuthenticatedHospitalAdminRouteImport } from './routes/_authenticated/hospital-admin'
 import { Route as AuthenticatedHospitalAdmissionsRouteImport } from './routes/_authenticated/hospital-admissions'
 import { Route as AuthenticatedHospitalBillingRouteImport } from './routes/_authenticated/hospital-billing'
+import { Route as AuthenticatedHospitalBillingDashboardRouteImport } from './routes/_authenticated/hospital-billing-dashboard'
 import { Route as AuthenticatedHospitalBrandingRouteImport } from './routes/_authenticated/hospital-branding'
 import { Route as AuthenticatedHospitalCareRouteImport } from './routes/_authenticated/hospital-care'
 import { Route as AuthenticatedHospitalDiagnosticsRouteImport } from './routes/_authenticated/hospital-diagnostics'
 import { Route as AuthenticatedHospitalDoctorRouteImport } from './routes/_authenticated/hospital-doctor'
+import { Route as AuthenticatedHospitalDoctorDashboardRouteImport } from './routes/_authenticated/hospital-doctor-dashboard'
 import { Route as AuthenticatedHospitalInjectionsRouteImport } from './routes/_authenticated/hospital-injections'
 import { Route as AuthenticatedHospitalInventoryRouteImport } from './routes/_authenticated/hospital-inventory'
 import { Route as AuthenticatedHospitalJoinRouteImport } from './routes/_authenticated/hospital-join'
@@ -80,6 +82,8 @@ import { Route as ConsultBookingIdRouteImport } from './routes/consult.$bookingI
 import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe'
 import { Route as GuidesOnlineConsultationPrepRouteImport } from './routes/guides.online-consultation-prep'
 import { Route as PProviderIdRouteImport } from './routes/p.$providerId'
+import { Route as AuthenticatedHospitalBillingPendingRouteImport } from './routes/_authenticated/hospital-billing.pending'
+import { Route as AuthenticatedHospitalBillingRejectedRouteImport } from './routes/_authenticated/hospital-billing.rejected'
 import { Route as AuthenticatedPharmacyCompletedRouteImport } from './routes/_authenticated/pharmacy.completed'
 import { Route as AuthenticatedPharmacyNewRouteImport } from './routes/_authenticated/pharmacy.new'
 import { Route as AuthenticatedPharmacyPendingRouteImport } from './routes/_authenticated/pharmacy.pending'
@@ -332,6 +336,12 @@ const AuthenticatedHospitalBillingRoute =
     path: '/hospital-billing',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedHospitalBillingDashboardRoute =
+  AuthenticatedHospitalBillingDashboardRouteImport.update({
+    id: '/hospital-billing-dashboard',
+    path: '/hospital-billing-dashboard',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedHospitalBrandingRoute =
   AuthenticatedHospitalBrandingRouteImport.update({
     id: '/hospital-branding',
@@ -354,6 +364,12 @@ const AuthenticatedHospitalDoctorRoute =
   AuthenticatedHospitalDoctorRouteImport.update({
     id: '/hospital-doctor',
     path: '/hospital-doctor',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalDoctorDashboardRoute =
+  AuthenticatedHospitalDoctorDashboardRouteImport.update({
+    id: '/hospital-doctor-dashboard',
+    path: '/hospital-doctor-dashboard',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedHospitalInjectionsRoute =
@@ -484,6 +500,18 @@ const PProviderIdRoute = PProviderIdRouteImport.update({
   path: '/p/$providerId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedHospitalBillingPendingRoute =
+  AuthenticatedHospitalBillingPendingRouteImport.update({
+    id: '/pending',
+    path: '/pending',
+    getParentRoute: () => AuthenticatedHospitalBillingRoute,
+  } as any)
+const AuthenticatedHospitalBillingRejectedRoute =
+  AuthenticatedHospitalBillingRejectedRouteImport.update({
+    id: '/rejected',
+    path: '/rejected',
+    getParentRoute: () => AuthenticatedHospitalBillingRoute,
+  } as any)
 const AuthenticatedPharmacyCompletedRoute =
   AuthenticatedPharmacyCompletedRouteImport.update({
     id: '/completed',
@@ -614,11 +642,13 @@ export interface FileRoutesByFullPath {
   '/hospital-accounts': typeof AuthenticatedHospitalAccountsRoute
   '/hospital-admin': typeof AuthenticatedHospitalAdminRoute
   '/hospital-admissions': typeof AuthenticatedHospitalAdmissionsRoute
-  '/hospital-billing': typeof AuthenticatedHospitalBillingRoute
+  '/hospital-billing': typeof AuthenticatedHospitalBillingRouteWithChildren
+  '/hospital-billing-dashboard': typeof AuthenticatedHospitalBillingDashboardRoute
   '/hospital-branding': typeof AuthenticatedHospitalBrandingRoute
   '/hospital-care': typeof AuthenticatedHospitalCareRoute
   '/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
   '/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
+  '/hospital-doctor-dashboard': typeof AuthenticatedHospitalDoctorDashboardRoute
   '/hospital-injections': typeof AuthenticatedHospitalInjectionsRoute
   '/hospital-inventory': typeof AuthenticatedHospitalInventoryRoute
   '/hospital-join': typeof AuthenticatedHospitalJoinRoute
@@ -642,6 +672,8 @@ export interface FileRoutesByFullPath {
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
   '/p/$providerId': typeof PProviderIdRoute
+  '/hospital-billing/pending': typeof AuthenticatedHospitalBillingPendingRoute
+  '/hospital-billing/rejected': typeof AuthenticatedHospitalBillingRejectedRoute
   '/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
   '/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
@@ -701,11 +733,13 @@ export interface FileRoutesByTo {
   '/hospital-accounts': typeof AuthenticatedHospitalAccountsRoute
   '/hospital-admin': typeof AuthenticatedHospitalAdminRoute
   '/hospital-admissions': typeof AuthenticatedHospitalAdmissionsRoute
-  '/hospital-billing': typeof AuthenticatedHospitalBillingRoute
+  '/hospital-billing': typeof AuthenticatedHospitalBillingRouteWithChildren
+  '/hospital-billing-dashboard': typeof AuthenticatedHospitalBillingDashboardRoute
   '/hospital-branding': typeof AuthenticatedHospitalBrandingRoute
   '/hospital-care': typeof AuthenticatedHospitalCareRoute
   '/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
   '/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
+  '/hospital-doctor-dashboard': typeof AuthenticatedHospitalDoctorDashboardRoute
   '/hospital-injections': typeof AuthenticatedHospitalInjectionsRoute
   '/hospital-inventory': typeof AuthenticatedHospitalInventoryRoute
   '/hospital-join': typeof AuthenticatedHospitalJoinRoute
@@ -729,6 +763,8 @@ export interface FileRoutesByTo {
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
   '/p/$providerId': typeof PProviderIdRoute
+  '/hospital-billing/pending': typeof AuthenticatedHospitalBillingPendingRoute
+  '/hospital-billing/rejected': typeof AuthenticatedHospitalBillingRejectedRoute
   '/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
   '/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
@@ -790,11 +826,13 @@ export interface FileRoutesById {
   '/_authenticated/hospital-accounts': typeof AuthenticatedHospitalAccountsRoute
   '/_authenticated/hospital-admin': typeof AuthenticatedHospitalAdminRoute
   '/_authenticated/hospital-admissions': typeof AuthenticatedHospitalAdmissionsRoute
-  '/_authenticated/hospital-billing': typeof AuthenticatedHospitalBillingRoute
+  '/_authenticated/hospital-billing': typeof AuthenticatedHospitalBillingRouteWithChildren
+  '/_authenticated/hospital-billing-dashboard': typeof AuthenticatedHospitalBillingDashboardRoute
   '/_authenticated/hospital-branding': typeof AuthenticatedHospitalBrandingRoute
   '/_authenticated/hospital-care': typeof AuthenticatedHospitalCareRoute
   '/_authenticated/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
   '/_authenticated/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
+  '/_authenticated/hospital-doctor-dashboard': typeof AuthenticatedHospitalDoctorDashboardRoute
   '/_authenticated/hospital-injections': typeof AuthenticatedHospitalInjectionsRoute
   '/_authenticated/hospital-inventory': typeof AuthenticatedHospitalInventoryRoute
   '/_authenticated/hospital-join': typeof AuthenticatedHospitalJoinRoute
@@ -818,6 +856,8 @@ export interface FileRoutesById {
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
   '/p/$providerId': typeof PProviderIdRoute
+  '/_authenticated/hospital-billing/pending': typeof AuthenticatedHospitalBillingPendingRoute
+  '/_authenticated/hospital-billing/rejected': typeof AuthenticatedHospitalBillingRejectedRoute
   '/_authenticated/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
   '/_authenticated/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/_authenticated/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
@@ -880,10 +920,12 @@ export interface FileRouteTypes {
     | '/hospital-admin'
     | '/hospital-admissions'
     | '/hospital-billing'
+    | '/hospital-billing-dashboard'
     | '/hospital-branding'
     | '/hospital-care'
     | '/hospital-diagnostics'
     | '/hospital-doctor'
+    | '/hospital-doctor-dashboard'
     | '/hospital-injections'
     | '/hospital-inventory'
     | '/hospital-join'
@@ -907,6 +949,8 @@ export interface FileRouteTypes {
     | '/email/unsubscribe'
     | '/guides/online-consultation-prep'
     | '/p/$providerId'
+    | '/hospital-billing/pending'
+    | '/hospital-billing/rejected'
     | '/pharmacy/completed'
     | '/pharmacy/new'
     | '/pharmacy/pending'
@@ -967,10 +1011,12 @@ export interface FileRouteTypes {
     | '/hospital-admin'
     | '/hospital-admissions'
     | '/hospital-billing'
+    | '/hospital-billing-dashboard'
     | '/hospital-branding'
     | '/hospital-care'
     | '/hospital-diagnostics'
     | '/hospital-doctor'
+    | '/hospital-doctor-dashboard'
     | '/hospital-injections'
     | '/hospital-inventory'
     | '/hospital-join'
@@ -994,6 +1040,8 @@ export interface FileRouteTypes {
     | '/email/unsubscribe'
     | '/guides/online-consultation-prep'
     | '/p/$providerId'
+    | '/hospital-billing/pending'
+    | '/hospital-billing/rejected'
     | '/pharmacy/completed'
     | '/pharmacy/new'
     | '/pharmacy/pending'
@@ -1055,10 +1103,12 @@ export interface FileRouteTypes {
     | '/_authenticated/hospital-admin'
     | '/_authenticated/hospital-admissions'
     | '/_authenticated/hospital-billing'
+    | '/_authenticated/hospital-billing-dashboard'
     | '/_authenticated/hospital-branding'
     | '/_authenticated/hospital-care'
     | '/_authenticated/hospital-diagnostics'
     | '/_authenticated/hospital-doctor'
+    | '/_authenticated/hospital-doctor-dashboard'
     | '/_authenticated/hospital-injections'
     | '/_authenticated/hospital-inventory'
     | '/_authenticated/hospital-join'
@@ -1082,6 +1132,8 @@ export interface FileRouteTypes {
     | '/email/unsubscribe'
     | '/guides/online-consultation-prep'
     | '/p/$providerId'
+    | '/_authenticated/hospital-billing/pending'
+    | '/_authenticated/hospital-billing/rejected'
     | '/_authenticated/pharmacy/completed'
     | '/_authenticated/pharmacy/new'
     | '/_authenticated/pharmacy/pending'
@@ -1446,6 +1498,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHospitalBillingRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/hospital-billing-dashboard': {
+      id: '/_authenticated/hospital-billing-dashboard'
+      path: '/hospital-billing-dashboard'
+      fullPath: '/hospital-billing-dashboard'
+      preLoaderRoute: typeof AuthenticatedHospitalBillingDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/hospital-branding': {
       id: '/_authenticated/hospital-branding'
       path: '/hospital-branding'
@@ -1472,6 +1531,13 @@ declare module '@tanstack/react-router' {
       path: '/hospital-doctor'
       fullPath: '/hospital-doctor'
       preLoaderRoute: typeof AuthenticatedHospitalDoctorRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-doctor-dashboard': {
+      id: '/_authenticated/hospital-doctor-dashboard'
+      path: '/hospital-doctor-dashboard'
+      fullPath: '/hospital-doctor-dashboard'
+      preLoaderRoute: typeof AuthenticatedHospitalDoctorDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/hospital-injections': {
@@ -1635,6 +1701,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PProviderIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/hospital-billing/pending': {
+      id: '/_authenticated/hospital-billing/pending'
+      path: '/pending'
+      fullPath: '/hospital-billing/pending'
+      preLoaderRoute: typeof AuthenticatedHospitalBillingPendingRouteImport
+      parentRoute: typeof AuthenticatedHospitalBillingRoute
+    }
+    '/_authenticated/hospital-billing/rejected': {
+      id: '/_authenticated/hospital-billing/rejected'
+      path: '/rejected'
+      fullPath: '/hospital-billing/rejected'
+      preLoaderRoute: typeof AuthenticatedHospitalBillingRejectedRouteImport
+      parentRoute: typeof AuthenticatedHospitalBillingRoute
+    }
     '/_authenticated/pharmacy/completed': {
       id: '/_authenticated/pharmacy/completed'
       path: '/completed'
@@ -1743,6 +1823,24 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedHospitalBillingRouteChildren {
+  AuthenticatedHospitalBillingPendingRoute: typeof AuthenticatedHospitalBillingPendingRoute
+  AuthenticatedHospitalBillingRejectedRoute: typeof AuthenticatedHospitalBillingRejectedRoute
+}
+
+const AuthenticatedHospitalBillingRouteChildren: AuthenticatedHospitalBillingRouteChildren =
+  {
+    AuthenticatedHospitalBillingPendingRoute:
+      AuthenticatedHospitalBillingPendingRoute,
+    AuthenticatedHospitalBillingRejectedRoute:
+      AuthenticatedHospitalBillingRejectedRoute,
+  }
+
+const AuthenticatedHospitalBillingRouteWithChildren =
+  AuthenticatedHospitalBillingRoute._addFileChildren(
+    AuthenticatedHospitalBillingRouteChildren,
+  )
+
 interface AuthenticatedPharmacyRouteChildren {
   AuthenticatedPharmacyCompletedRoute: typeof AuthenticatedPharmacyCompletedRoute
   AuthenticatedPharmacyNewRoute: typeof AuthenticatedPharmacyNewRoute
@@ -1786,11 +1884,13 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHospitalAccountsRoute: typeof AuthenticatedHospitalAccountsRoute
   AuthenticatedHospitalAdminRoute: typeof AuthenticatedHospitalAdminRoute
   AuthenticatedHospitalAdmissionsRoute: typeof AuthenticatedHospitalAdmissionsRoute
-  AuthenticatedHospitalBillingRoute: typeof AuthenticatedHospitalBillingRoute
+  AuthenticatedHospitalBillingRoute: typeof AuthenticatedHospitalBillingRouteWithChildren
+  AuthenticatedHospitalBillingDashboardRoute: typeof AuthenticatedHospitalBillingDashboardRoute
   AuthenticatedHospitalBrandingRoute: typeof AuthenticatedHospitalBrandingRoute
   AuthenticatedHospitalCareRoute: typeof AuthenticatedHospitalCareRoute
   AuthenticatedHospitalDiagnosticsRoute: typeof AuthenticatedHospitalDiagnosticsRoute
   AuthenticatedHospitalDoctorRoute: typeof AuthenticatedHospitalDoctorRoute
+  AuthenticatedHospitalDoctorDashboardRoute: typeof AuthenticatedHospitalDoctorDashboardRoute
   AuthenticatedHospitalInjectionsRoute: typeof AuthenticatedHospitalInjectionsRoute
   AuthenticatedHospitalInventoryRoute: typeof AuthenticatedHospitalInventoryRoute
   AuthenticatedHospitalJoinRoute: typeof AuthenticatedHospitalJoinRoute
@@ -1838,11 +1938,16 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHospitalAccountsRoute: AuthenticatedHospitalAccountsRoute,
   AuthenticatedHospitalAdminRoute: AuthenticatedHospitalAdminRoute,
   AuthenticatedHospitalAdmissionsRoute: AuthenticatedHospitalAdmissionsRoute,
-  AuthenticatedHospitalBillingRoute: AuthenticatedHospitalBillingRoute,
+  AuthenticatedHospitalBillingRoute:
+    AuthenticatedHospitalBillingRouteWithChildren,
+  AuthenticatedHospitalBillingDashboardRoute:
+    AuthenticatedHospitalBillingDashboardRoute,
   AuthenticatedHospitalBrandingRoute: AuthenticatedHospitalBrandingRoute,
   AuthenticatedHospitalCareRoute: AuthenticatedHospitalCareRoute,
   AuthenticatedHospitalDiagnosticsRoute: AuthenticatedHospitalDiagnosticsRoute,
   AuthenticatedHospitalDoctorRoute: AuthenticatedHospitalDoctorRoute,
+  AuthenticatedHospitalDoctorDashboardRoute:
+    AuthenticatedHospitalDoctorDashboardRoute,
   AuthenticatedHospitalInjectionsRoute: AuthenticatedHospitalInjectionsRoute,
   AuthenticatedHospitalInventoryRoute: AuthenticatedHospitalInventoryRoute,
   AuthenticatedHospitalJoinRoute: AuthenticatedHospitalJoinRoute,
