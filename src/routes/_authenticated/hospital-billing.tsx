@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital";
@@ -33,6 +33,8 @@ const naira = (k: number) => `₦${(k / 100).toLocaleString("en-NG", { minimumFr
 function BillingDesk() {
   const ctx = useHospital();
   const hospitalId = ctx.hospital?.id ?? null;
+  const navigate = useNavigate();
+  const location = useLocation();
   const [items, setItems] = useState<Item[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [input, setInput] = useState<Record<string, { amt?: string; pre?: string; pct?: string; total?: string; method?: string }>>({});
@@ -40,6 +42,13 @@ function BillingDesk() {
   const [hmoOf, setHmoOf] = useState<Record<string, string>>({});
   const [hmoCfg, setHmoCfg] = useState<{ id: string; name: string; default_copay_percent: number }[]>([]);
   const [tariffs, setTariffs] = useState<{ hmo_id: string; item_name: string; amount_kobo: number }[]>([]);
+
+  const searchTab = typeof location.search === "string"
+    ? new URLSearchParams(location.search).get("tab")
+    : (location.search as Record<string, string | undefined> | undefined)?.tab;
+
+  const defaultTab = ctx.jobRole === "nhis_billing_officer" ? "vetting" : "cashier";
+  const activeTab = (searchTab ?? defaultTab) as "cashier" | "vetting" | "approved" | "pending" | "rejected";
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
@@ -133,7 +142,6 @@ function BillingDesk() {
     void load();
   }
 
-  /** Pay a whole patient bill (amount=null) or spread a part payment across its items in order. */
   async function collectGroup(enc: string, list: Item[], amount: number | null) {
     const key = `g-${enc}`;
     const method = input[key]?.method ?? "cash";
@@ -146,13 +154,13 @@ function BillingDesk() {
       if (left <= 0) break;
       const owed = i.amount_due_kobo - i.amount_paid_kobo;
       if (i.kind === "oxygen") {
-        if (left < owed) continue; // oxygen can only be settled in full
+        if (left < owed) continue;
         const { error } = await supabase.rpc("hms_oxygen_pay", { _order_id: i.id, _method: method });
         if (error) { toast.error(`${i.label}: ${error.message}`); continue; }
         left -= owed; paid += owed; continue;
       }
       const amt = Math.min(owed, left);
-      if (amt < owed && i.kind !== "rx") continue; // tests/scans need full payment to release
+      if (amt < owed && i.kind !== "rx") continue;
       const { error } = await supabase.rpc("hms_collect_payment", { _kind: i.kind, _order_id: i.id, _amount_kobo: amt, _method: method });
       if (error) { toast.error(`${i.label}: ${error.message}`); continue; }
       left -= amt; paid += amt;
@@ -198,7 +206,10 @@ function BillingDesk() {
       description="Lab, scan and pharmacy requests wait here until they're paid for or vetted, then go only to their own department."
       allowed={["cashier", "billing_officer", "nhis_billing_officer", "receptionist", "nhis_front_desk"]}
     >
-      <Tabs defaultValue={ctx.jobRole === "nhis_billing_officer" ? "vetting" : "cashier"}>
+      <Tabs
+        value={activeTab}
+        onValueChange={(next) => navigate({ to: "/hospital-billing", search: { tab: next } })}
+      >
         <TabsList>
           <TabsTrigger value="cashier">Cashier queue ({cashier.length})</TabsTrigger>
           <TabsTrigger value="vetting">NHIS vetting ({vetting.length})</TabsTrigger>
@@ -255,7 +266,7 @@ function BillingDesk() {
                 {true ? (
                   <Input className="h-8 w-32" inputMode="decimal" placeholder={`Tariff ₦${suggest(i).tariff / 100}`} value={input[i.id]?.total ?? ""} onChange={(e) => set(i.id, "total", e.target.value)} />
                 ) : null}
-                <Button size="sm" disabled={busy === i.id || ctx.jobRole !== "nhis_billing_officer" && ctx.jobRole !== "hospital_admin"} onClick={() => vet(i)}>Approve & route</Button>
+                <Button size="sm" disabled={busy === i.id || (ctx.jobRole !== "nhis_billing_officer" && ctx.jobRole !== "hospital_admin")} onClick={() => vet(i)}>Approve & route</Button>
               </div>
             )))}</ul>
           )}
