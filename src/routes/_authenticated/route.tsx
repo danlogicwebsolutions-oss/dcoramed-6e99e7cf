@@ -34,7 +34,7 @@ const ROLE_ALLOW: Record<AppRole, string[]> = {
   doctor: [...SHARED, "/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/lab-orders", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/records", "/hospital-doctor", "/hospital-oxygen", "/hospital-admissions"],
   nurse: [...SHARED, "/dashboard", "/appointments", "/patients", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/hospital-nurse", "/hospital-injections", "/hospital-oxygen", "/hospital-admissions"],
   hospital_admin: [...SHARED, "/dashboard", "/hospital", "/hospital-admin", "/hospital-branding", "/hospital-reception", "/hospital-nurse", "/hospital-injections", "/hospital-doctor", "/hospital-diagnostics", "/hospital-pharmacy", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/appointments", "/patients", "/earnings", "/provider-onboarding", "/credentials", "/hmo-claims", "/hospital-oxygen", "/hospital-admissions"],
-  hospital_staff: [...SHARED, "/hospital-reception", "/patients", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/hospital-oxygen"],
+  hospital_staff: [...SHARED, "/hospital-billing-dashboard", "/hospital-billing/vetting", "/hospital-billing/approved", "/hospital-billing/rejected", "/hospital-billing/pending"],
   pharmacy_admin: [...SHARED, "/dashboard", "/pharmacy", "/inventory", "/prescriptions", "/earnings", "/provider-onboarding", "/credentials", "/hospital-pharmacy", "/hmo-claims", "/hospital-oxygen"],
   lab_admin: [...SHARED, "/dashboard", "/lab-orders", "/inventory", "/earnings", "/provider-onboarding", "/credentials", "/hospital-diagnostics", "/hmo-claims"],
   hmo_admin: [...SHARED, "/dashboard", "/hmo-claims", "/earnings", "/provider-onboarding", "/credentials", "/payments"],
@@ -46,25 +46,19 @@ const ROLE_LANDING: Record<AppRole, string> = {
   doctor: "/dashboard",
   nurse: "/dashboard",
   hospital_admin: "/hospital",
-  hospital_staff: "/hospital-reception",
+  hospital_staff: "/hospital-billing-dashboard",
   pharmacy_admin: "/pharmacy",
   lab_admin: "/lab-orders",
   hmo_admin: "/hmo-claims",
   platform_admin: "/admin",
 };
 
-
-
 function AuthenticatedLayout() {
   const { session, loading, profile, user, primaryRole } = useAuth();
   const nav = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  // Backend `sub` verification gate for the admin console. Protected admin
-  // screens do not render until the server confirms the token's sub claim.
   const [adminVerify, setAdminVerify] = useState<"idle" | "pending" | "ok" | "failed">("idle");
   const isAdmin = primaryRole === "platform_admin";
-  // /auth-health stays reachable so the operator can read the failure reason
-  // and follow the recovery steps.
   const gatedAdminRoute = isAdmin && pathname !== "/auth-health";
 
   useEffect(() => {
@@ -73,11 +67,7 @@ function AuthenticatedLayout() {
 
   const { loading: hLoading, isHospital } = useHospitalAccount();
 
-  // Strict cross-role guard: if the current URL is not allowed for this
-  // user's role, bounce them to their own portal's home.
   useEffect(() => {
-    // Roles are still loading (session present, roles empty) — wait rather
-    // than bouncing the user out of a page they are allowed to see.
     if (loading || !session || !primaryRole) return;
     const allowed = ROLE_ALLOW[primaryRole] ?? ROLE_ALLOW.patient;
     const ok = allowed.some((p) => pathname === p || pathname.startsWith(p + "/"));
@@ -86,7 +76,6 @@ function AuthenticatedLayout() {
       nav({ to: ROLE_LANDING[primaryRole] ?? "/dashboard", replace: true });
       return;
     }
-    // Hospital accounts get the hospital workflow only — no independent tools.
     if (!hLoading && isHospital && primaryRole !== "platform_admin") {
       const blocked = HOSPITAL_BLOCKED.some((p) => pathname === p || pathname.startsWith(p + "/"));
       if (blocked) {
@@ -96,10 +85,6 @@ function AuthenticatedLayout() {
     }
   }, [loading, session, primaryRole, pathname, nav, hLoading, isHospital]);
 
-
-  // Second factor is mandatory for the platform administrator. A session that
-  // has a verified TOTP factor but has not completed the challenge (aal1 while
-  // aal2 is reachable) is sent back to the console sign-in to finish it.
   useEffect(() => {
     if (loading || !session || primaryRole !== "platform_admin") return;
     let cancelled = false;
@@ -126,10 +111,8 @@ function AuthenticatedLayout() {
         return;
       }
 
-      // Backend proof for every admin navigation: the server re-verifies the
-      // bearer token and its `sub` claim before the console renders data.
       try {
-        const verdict = await (verifyAuthSession as unknown as (a: { data: unknown }) => Promise<{ ok: boolean }>)({
+        const verdict = await (verifyAuthSession as unknown as (a: { data: unknown }) => Promise<{ ok: boolean }> )({
           data: { route: pathname },
         });
         if (cancelled) return;
