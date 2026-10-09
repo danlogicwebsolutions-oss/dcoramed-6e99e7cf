@@ -132,8 +132,12 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
       .eq("email", email)
       .limit(1);
     const existingStaff = existingStaffRows?.[0];
-    if (existingStaff && existingStaff.hospital_id !== data.hospitalId) {
-      throw new Error("This email already works at another hospital on D-Coramed.");
+    if (existingStaff) {
+      throw new Error(
+        existingStaff.hospital_id === data.hospitalId
+          ? "This email is already a staff account here. Use “Add role” on that staff member instead."
+          : "This email already belongs to a staff member at another hospital. Use a different email.",
+      );
     }
 
     let userId: string | null = null;
@@ -147,11 +151,10 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
     });
 
     if (createErr) {
-      const alreadyExists = /already|registered|exists/i.test(createErr.message);
-      if (!alreadyExists) throw new Error(createErr.message);
-      const { data: list } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 200 });
-      userId = list?.users.find((u) => (u.email ?? "").toLowerCase() === email)?.id ?? null;
-      if (!userId) throw new Error("An account with this email exists but could not be linked. Use an invitation instead.");
+      if (/already|registered|exists/i.test(createErr.message)) {
+        throw new Error("This email is already used by a D-CORAMED account. Please use a different email for this staff member.");
+      }
+      throw new Error(createErr.message);
     } else {
       userId = createdUser.user?.id ?? null;
       created = true;
