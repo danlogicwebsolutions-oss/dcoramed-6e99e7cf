@@ -8,12 +8,13 @@ import {
   LayoutDashboard, CalendarDays, Users, FlaskConical, Pill, ShieldCheck,
   Settings, LogOut, FileText, Wallet, MessageSquare, ClipboardList, Package,
   CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse, BadgeCheck, Inbox, ShieldAlert,
-  ScrollText, Activity, BellRing, Rocket,
+  ScrollText, Activity, BellRing, Rocket, ChevronDown,
   Star, ShieldQuestion, Boxes, Calculator, Syringe, Wind, Globe2, BedDouble,
 } from "lucide-react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { useHospitalAccount } from "@/hooks/use-hospital-account";
 import { Button } from "@/components/ui/button";
+import { useState } from "react";
 
 type Item = { title: string; to: string; icon: React.ComponentType<{ className?: string }> };
 type Group = { label: string; items: Item[] };
@@ -118,11 +119,15 @@ const MENUS: Record<string, Group[]> = {
   ],
   hospital_desk: [
     { label: "Front desk", items: [
-      { title: "Reception & Billing", to: "/hospital-reception", icon: ClipboardList },
-      { title: "Cashier & NHIS Vetting", to: "/hospital-billing", icon: Calculator },
-      { title: "Accounts & Finance", to: "/hospital-accounts", icon: Calculator },
-      { title: "Drug Store", to: "/hospital-inventory", icon: ClipboardList },
-      { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
+      { title: "Reception", to: "/hospital-reception", icon: ClipboardList },
+      { title: "Cashier", to: "/hospital-billing", icon: Calculator },
+      { title: "Billing", to: "/hospital-billing", icon: Calculator },
+      { title: "NHIS Vetting Desk", to: "/hospital-billing", icon: Calculator, isDropdown: true, options: [
+        { title: "Vetting Queue", to: "/hospital-billing/vetting" },
+        { title: "Approved Claims", to: "/hospital-billing/approved" },
+        { title: "Rejected Claims", to: "/hospital-billing/rejected" },
+        { title: "Pending Review", to: "/hospital-billing/pending" },
+      ]},
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
   ],
@@ -211,6 +216,78 @@ const ROLE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   hospital_doctor: Stethoscope, hospital_nurse: HeartPulse,
 };
 
+function MenuItemWithDropdown({ item, active, collapsed, pathname }: any) {
+  const [expanded, setExpanded] = useState(false);
+  
+  if (!item.isDropdown) {
+    return (
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          asChild
+          isActive={active}
+          tooltip={collapsed ? item.title : undefined}
+          className="group/menu-button relative h-9 text-[13px] font-medium text-white/90 hover:text-white hover:bg-white/10 data-[active=true]:bg-white data-[active=true]:text-sidebar-primary"
+        >
+          <Link to={item.to} className="flex items-center gap-3 px-3">
+            <span className="relative flex items-center justify-center">
+              <item.icon className="h-[18px] w-[18px]" />
+              {active && (
+                <span className="absolute -left-3 top-1/2 -translate-y-1/2 h-5 w-1 rounded-r-full bg-sidebar-primary-foreground" />
+              )}
+            </span>
+            {!collapsed && <span>{item.title}</span>}
+          </Link>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    );
+  }
+
+  return (
+    <div>
+      <SidebarMenuItem>
+        <button
+          onClick={() => setExpanded(!expanded)}
+          className="group/menu-button relative h-9 w-full text-[13px] font-medium text-white/90 hover:text-white hover:bg-white/10 flex items-center gap-3 px-3 rounded-md"
+        >
+          <span className="relative flex items-center justify-center">
+            <item.icon className="h-[18px] w-[18px]" />
+          </span>
+          {!collapsed && (
+            <>
+              <span>{item.title}</span>
+              <ChevronDown className={`h-4 w-4 ml-auto transition-transform ${expanded ? 'rotate-180' : ''}`} />
+            </>
+          )}
+        </button>
+      </SidebarMenuItem>
+      
+      {expanded && !collapsed && item.options && (
+        <div className="pl-6 mt-1 space-y-1">
+          {item.options.map((option: any) => {
+            const optionActive = pathname === option.to || pathname.startsWith(option.to + "/");
+            return (
+              <SidebarMenuItem key={option.title + option.to}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={optionActive}
+                  className="group/menu-button relative h-8 text-[12px] font-medium text-white/80 hover:text-white hover:bg-white/10 data-[active=true]:bg-white/20 data-[active=true]:text-white"
+                >
+                  <Link to={option.to} className="flex items-center gap-2 px-3">
+                    {optionActive && (
+                      <span className="absolute -left-3 top-1/2 -translate-y-1/2 h-4 w-1 rounded-r-full bg-sidebar-primary-foreground" />
+                    )}
+                    <span>{option.title}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function AppSidebar() {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
@@ -252,27 +329,16 @@ export function AppSidebar() {
             )}
             <SidebarGroupContent>
               <SidebarMenu className="gap-1 px-2">
-                {group.items.map((item) => {
+                {group.items.map((item: any) => {
                   const active = pathname === item.to || pathname.startsWith(item.to + "/");
                   return (
-                    <SidebarMenuItem key={item.title + item.to}>
-                      <SidebarMenuButton
-                        asChild
-                        isActive={active}
-                        tooltip={collapsed ? item.title : undefined}
-                        className="group/menu-button relative h-9 text-[13px] font-medium text-white/90 hover:text-white hover:bg-white/10 data-[active=true]:bg-white data-[active=true]:text-sidebar-primary-foreground data-[active=true]:font-semibold data-[active=true]:shadow-sm"
-                      >
-                        <Link to={item.to} className="flex items-center gap-3 px-3">
-                          <span className="relative flex items-center justify-center">
-                            <item.icon className="h-[18px] w-[18px]" />
-                            {active && (
-                              <span className="absolute -left-3 top-1/2 -translate-y-1/2 h-5 w-1 rounded-r-full bg-sidebar-primary-foreground" />
-                            )}
-                          </span>
-                          {!collapsed && <span>{item.title}</span>}
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
+                    <MenuItemWithDropdown 
+                      key={item.title + item.to} 
+                      item={item} 
+                      active={active}
+                      collapsed={collapsed}
+                      pathname={pathname}
+                    />
                   );
                 })}
               </SidebarMenu>
@@ -293,7 +359,7 @@ export function AppSidebar() {
                   asChild
                   isActive={pathname === "/email-preferences"}
                   tooltip={collapsed ? "Email Preferences" : undefined}
-                  className="group/menu-button relative h-9 text-[13px] font-medium text-white/90 hover:text-white hover:bg-white/10 data-[active=true]:bg-white data-[active=true]:text-sidebar-primary-foreground data-[active=true]:font-semibold"
+                  className="group/menu-button relative h-9 text-[13px] font-medium text-white/90 hover:text-white hover:bg-white/10 data-[active=true]:bg-white data-[active=true]:text-sidebar-primary"
                 >
                   <Link to="/email-preferences" className="flex items-center gap-3 px-3">
                     <BellRing className="h-[18px] w-[18px]" />
