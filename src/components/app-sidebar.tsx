@@ -16,7 +16,7 @@ import { useHospitalAccount } from "@/hooks/use-hospital-account";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 
-type Item = { title: string; to: string; icon: React.ComponentType<{ className?: string }> };
+type Item = { title: string; to: string; icon: React.ComponentType<{ className?: string }>; isDropdown?: boolean; options?: Item[] };
 type Group = { label: string; items: Item[] };
 
 // Strict role-scoped menus. Each portal shows ONLY these items.
@@ -119,8 +119,12 @@ const MENUS: Record<string, Group[]> = {
   ],
   hospital_desk: [
     { label: "Front desk", items: [
+      { title: "Reception Dashboard", to: "/hospital-reception-dashboard", icon: LayoutDashboard },
       { title: "Reception", to: "/hospital-reception", icon: ClipboardList },
-      { title: "NHIS Vetting Desk", to: "/hospital-billing", icon: Calculator, isDropdown: true, options: [
+      { title: "Cashier", to: "/hospital-billing", icon: Calculator },
+      { title: "Billing", to: "/hospital-billing", icon: Calculator },
+      { title: "NHIS Vetting Desk", to: "/hospital-billing-dashboard", icon: Calculator, isDropdown: true, options: [
+        { title: "Vetting Dashboard", to: "/hospital-billing-dashboard" },
         { title: "Vetting Queue", to: "/hospital-billing/vetting" },
         { title: "Approved Claims", to: "/hospital-billing/approved" },
         { title: "Rejected Claims", to: "/hospital-billing/rejected" },
@@ -131,8 +135,8 @@ const MENUS: Record<string, Group[]> = {
   ],
   hospital_doctor: [
     { label: "Hospital", items: [
+      { title: "Doctor Dashboard", to: "/hospital-doctor-dashboard", icon: LayoutDashboard },
       { title: "Doctor Workstation", to: "/hospital-doctor", icon: Stethoscope },
-      { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
       { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
