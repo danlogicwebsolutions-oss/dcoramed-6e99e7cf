@@ -72,42 +72,47 @@ export function PatientChartLookup({ hospitalId }: { hospitalId: string | null }
   const [searching, setSearching] = useState(false);
 
   const search = useCallback(async () => {
-    if (!hospitalId || term.trim().length < 2) return;
+    if (!hospitalId) return;
     setSearching(true);
-    const q = term.trim();
-    const { data } = await supabase
+    const q = term.trim().replace(/[%,()]/g, "");
+    let query = supabase
       .from("hospital_patients")
       .select("id, mrn, full_name, gender, date_of_birth, phone, blood_group, allergies, next_of_kin_name, next_of_kin_phone, notes")
-      .eq("hospital_id", hospitalId)
-      .or(`full_name.ilike.%${q}%,mrn.ilike.%${q}%,phone.ilike.%${q}%`)
-      .order("full_name")
-      .limit(25);
+      .eq("hospital_id", hospitalId);
+    if (q.length >= 1) query = query.or(`full_name.ilike.%${q}%,mrn.ilike.%${q}%,phone.ilike.%${q}%`);
+    const { data } = await query.order("full_name").limit(500);
     setResults((data ?? []) as ChartPatient[]);
     setSearching(false);
   }, [hospitalId, term]);
+
+  // List every patient straight away; typing narrows the list.
+  useEffect(() => {
+    const t = setTimeout(() => void search(), term ? 250 : 0);
+    return () => clearTimeout(t);
+  }, [search, term]);
 
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <FolderOpen className="h-4 w-4 text-primary" /> Patient records
+          <Badge variant="secondary" className="ml-auto">{results.length}</Badge>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="min-w-[16rem] flex-1 space-y-1">
-            <Label htmlFor="chart-search" className="text-xs">Search by name, MRN or phone</Label>
-            <Input id="chart-search" value={term} placeholder="Ada Obi or VIC-000123"
-                   onChange={(e) => setTerm(e.target.value)}
-                   onKeyDown={(e) => { if (e.key === "Enter") void search(); }} />
+        {!selected ? (
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-[16rem] flex-1 space-y-1">
+              <Label htmlFor="chart-search" className="text-xs">Filter by name, MRN or phone (optional)</Label>
+              <Input id="chart-search" value={term} placeholder="Ada Obi or VIC-000123"
+                     onChange={(e) => setTerm(e.target.value)} />
+            </div>
+            {searching ? <Loader2 className="mb-2 h-4 w-4 animate-spin text-muted-foreground" /> : <Search className="mb-2 h-4 w-4 text-muted-foreground" />}
           </div>
-          <Button size="sm" variant="outline" onClick={() => void search()} disabled={searching || term.trim().length < 2}>
-            {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} Search
-          </Button>
-        </div>
+        ) : null}
 
         {results.length > 0 && !selected ? (
-          <ul className="divide-y rounded-lg border">
+          <ul className="max-h-[28rem] divide-y overflow-auto rounded-lg border">
             {results.map((p) => (
               <li key={p.id}>
                 <button onClick={() => setSelected(p)} className="flex w-full items-center justify-between gap-2 p-3 text-left text-sm hover:bg-secondary">
@@ -115,7 +120,7 @@ export function PatientChartLookup({ hospitalId }: { hospitalId: string | null }
                     <span className="font-medium">{p.full_name}</span>
                     <span className="block text-xs text-muted-foreground">{p.mrn} · {ageSex(p)}</span>
                   </span>
-                  <Badge variant="outline">Open chart</Badge>
+                  <Badge variant="outline">Open profile</Badge>
                 </button>
               </li>
             ))}
@@ -123,8 +128,8 @@ export function PatientChartLookup({ hospitalId }: { hospitalId: string | null }
         ) : null}
 
         {selected ? <PatientChart patient={selected} onClose={() => setSelected(null)} /> : null}
-        {!selected && !searching && term.trim().length >= 2 && results.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No patient matched that search.</p>
+        {!selected && !searching && results.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{term ? "No patient matched that filter." : "No patients registered yet."}</p>
         ) : null}
       </CardContent>
     </Card>

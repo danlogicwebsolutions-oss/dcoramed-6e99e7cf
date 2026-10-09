@@ -8,7 +8,7 @@ import { PublicNav, TrustBadges } from "@/components/public-nav";
 import { MeetTheDoctors } from "@/components/meet-the-doctors";
 import { Testimonials } from "@/components/testimonials";
 import { Button } from "@/components/ui/button";
-import hero1 from "@/assets/hero-consult-1.jpg";
+import hero1 from "@/assets/hero-consult-2.jpg";
 import hero2 from "@/assets/hero-consult-2.jpg";
 import hero3 from "@/assets/hero-consult-3.jpg";
 import hero4 from "@/assets/hero-consult-4.jpg";

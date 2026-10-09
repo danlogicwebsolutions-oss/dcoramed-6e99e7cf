@@ -24,12 +24,51 @@ export function MedicalCatalogEditor({ hospitalId }: { hospitalId: string }) {
   const [items, setItems] = useState<Item[]>([]);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [custom, setCustom] = useState({ code: "", name: "", price: "" });
+  const [showAll, setShowAll] = useState(false);
+  const [all, setAll] = useState<Master[]>([]);
+  const [allFilter, setAllFilter] = useState("");
+  const [loadingAll, setLoadingAll] = useState(false);
+
+  useEffect(() => {
+    if (!showAll) return;
+    let cancel = false;
+    (async () => {
+      setLoadingAll(true);
+      const rows: Master[] = [];
+      for (let from = 0; from < 10000; from += 1000) {
+        const { data } = await supabase.from("master_medical_items").select("id, code, name, category")
+          .eq("category", cat).order("name").range(from, from + 999);
+        rows.push(...((data ?? []) as Master[]));
+        if (!data || data.length < 1000) break;
+      }
+      if (!cancel) { setAll(rows); setLoadingAll(false); }
+    })();
+    return () => { cancel = true; };
+  }, [showAll, cat]);
+
+  async function savePrice(m: Master, raw: string) {
+    if (raw.trim() === "") return;
+    const price = Number(raw);
+    if (!Number.isFinite(price) || price < 0) return toast.error("Invalid price");
+    const existing = items.find((i) => i.master_item_id === m.id);
+    if (existing) {
+      if (Number(existing.price) === price) return;
+      const { error } = await supabase.from("hospital_catalog_items").update({ price }).eq("id", existing.id);
+      if (error) return toast.error(error.message);
+    } else {
+      const { error } = await supabase.from("hospital_catalog_items")
+        .insert({ hospital_id: hospitalId, master_item_id: m.id, category: cat, price });
+      if (error) return toast.error(error.message);
+    }
+    toast.success(`${m.code} priced at ₦${price.toLocaleString()}`);
+    void load();
+  }
 
   const load = useCallback(async () => {
     const { data } = await supabase
       .from("hospital_catalog_items")
       .select("id, master_item_id, custom_code, custom_name, category, price, is_active, master_medical_items(code, name)")
-      .eq("hospital_id", hospitalId).eq("category", cat).order("created_at", { ascending: false }).limit(200);
+      .eq("hospital_id", hospitalId).eq("category", cat).order("created_at", { ascending: false }).limit(5000);
     setItems((data ?? []) as unknown as Item[]);
   }, [hospitalId, cat]);
   useEffect(() => { void load(); }, [load]);
@@ -81,7 +120,34 @@ export function MedicalCatalogEditor({ hospitalId }: { hospitalId: string }) {
               {c.charAt(0) + c.slice(1).toLowerCase()}
             </Button>
           ))}
+          <Button size="sm" variant={showAll ? "default" : "secondary"} className="ml-auto" onClick={() => setShowAll((v) => !v)}>
+            {showAll ? "Hide full list" : "Show all"}
+          </Button>
         </div>
+        {showAll && (
+          <div className="space-y-2 rounded-md border p-2">
+            <div className="flex items-center gap-2">
+              <Input placeholder="Filter this list (optional)" value={allFilter} onChange={(e) => setAllFilter(e.target.value)} />
+              <span className="whitespace-nowrap text-xs text-muted-foreground">{loadingAll ? "Loading…" : `${all.length} items`}</span>
+            </div>
+            <p className="text-xs text-muted-foreground">Type a price beside any item and press Enter or click away — it saves automatically.</p>
+            <div className="max-h-[32rem] divide-y overflow-auto">
+              {all.filter((m) => !allFilter.trim() || `${m.code} ${m.name}`.toLowerCase().includes(allFilter.trim().toLowerCase())).map((m) => {
+                const it = items.find((i) => i.master_item_id === m.id);
+                return (
+                  <div key={m.id} className="flex items-center gap-2 p-1.5 text-sm">
+                    <Badge variant="secondary" className="font-bold">{m.code}</Badge>
+                    <span className="min-w-0 flex-1 truncate">{m.name}</span>
+                    <Input key={`${m.id}-${it?.price ?? ""}`} className="w-28" type="number" min={0} placeholder="₦ price"
+                      defaultValue={it ? it.price : ""}
+                      onBlur={(e) => void savePrice(m, e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <div className="relative">
           <Input placeholder="Search the master list (3+ letters, name or code)" value={q} onChange={(e) => setQ(e.target.value)} />
           {results.length > 0 && (
