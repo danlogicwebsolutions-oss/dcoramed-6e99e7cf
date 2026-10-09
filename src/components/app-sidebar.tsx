@@ -120,8 +120,6 @@ const MENUS: Record<string, Group[]> = {
   hospital_desk: [
     { label: "Front desk", items: [
       { title: "Reception", to: "/hospital-reception", icon: ClipboardList },
-      { title: "Cashier", to: "/hospital-billing", icon: Calculator },
-      { title: "Billing", to: "/hospital-billing", icon: Calculator },
       { title: "NHIS Vetting Desk", to: "/hospital-billing", icon: Calculator, isDropdown: true, options: [
         { title: "Vetting Queue", to: "/hospital-billing/vetting" },
         { title: "Approved Claims", to: "/hospital-billing/approved" },
