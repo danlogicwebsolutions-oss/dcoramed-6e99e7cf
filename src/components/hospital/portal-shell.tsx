@@ -20,7 +20,7 @@ export type HospitalModule = "private_emr" | "hmo_emr" | "telemedicine" | "oxyge
 type Props = {
   ctx: HospitalContext;
   title: string;
-  description: string;
+  description?: string;
   allowed: JobRole[];
   module?: HospitalModule;
   children: ReactNode;

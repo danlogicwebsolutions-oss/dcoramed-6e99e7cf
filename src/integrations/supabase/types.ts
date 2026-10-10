@@ -3142,6 +3142,7 @@ export type Database = {
           booking_id: string | null
           clinical_notes: string | null
           created_at: string
+          doctor_review_note: string | null
           id: string
           lab_user_id: string | null
           patient_user_id: string | null
@@ -3161,6 +3162,7 @@ export type Database = {
           booking_id?: string | null
           clinical_notes?: string | null
           created_at?: string
+          doctor_review_note?: string | null
           id?: string
           lab_user_id?: string | null
           patient_user_id?: string | null
@@ -3180,6 +3182,7 @@ export type Database = {
           booking_id?: string | null
           clinical_notes?: string | null
           created_at?: string
+          doctor_review_note?: string | null
           id?: string
           lab_user_id?: string | null
           patient_user_id?: string | null

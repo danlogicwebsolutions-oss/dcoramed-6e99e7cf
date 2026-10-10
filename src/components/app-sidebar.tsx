@@ -16,7 +16,7 @@ import { useHospitalAccount } from "@/hooks/use-hospital-account";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 
-type Item = { title: string; to: string; icon: React.ComponentType<{ className?: string }>; isDropdown?: boolean; options?: Item[] };
+type Item = { title: string; to: string; icon?: React.ComponentType<{ className?: string }>; isDropdown?: boolean; options?: Item[] };
 type Group = { label: string; items: Item[] };
 
 // Strict role-scoped menus. Each portal shows ONLY these items.
@@ -232,7 +232,7 @@ function MenuItemWithDropdown({ item, active, collapsed, pathname }: any) {
         >
           <Link to={item.to} className="flex items-center gap-3 px-3">
             <span className="relative flex items-center justify-center">
-              <item.icon className="h-[18px] w-[18px]" />
+              {item.icon ? <item.icon className="h-[18px] w-[18px]" /> : null}
               {active && (
                 <span className="absolute -left-3 top-1/2 -translate-y-1/2 h-5 w-1 rounded-r-full bg-sidebar-primary-foreground" />
               )}
@@ -252,7 +252,7 @@ function MenuItemWithDropdown({ item, active, collapsed, pathname }: any) {
           className="group/menu-button relative h-9 w-full text-[13px] font-medium text-white/90 hover:text-white hover:bg-white/10 flex items-center gap-3 px-3 rounded-md"
         >
           <span className="relative flex items-center justify-center">
-            <item.icon className="h-[18px] w-[18px]" />
+            {item.icon ? <item.icon className="h-[18px] w-[18px]" /> : null}
           </span>
           {!collapsed && (
             <>

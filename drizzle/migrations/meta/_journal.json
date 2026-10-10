@@ -155,6 +155,13 @@
       "when": 1791334865007,
       "tag": "0021_nhis_front_desk_register_and_bill_all_rx",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1791613929339,
+      "tag": "0022_lab_orders_doctor_review_note",
+      "breakpoints": true
     }
   ]
 }
