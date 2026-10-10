@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MedicationSearch, DOSE_UNITS, FREQUENCIES, DURATIONS } from "@/components/clinical-search";
+import { MedicationSearch, DOSE_UNITS, DOSE_AMOUNTS, FREQUENCIES, DURATIONS } from "@/components/clinical-search";
+import { SelectOrCustom } from "@/components/select-or-custom";
 import { ArrowDown, ArrowUp, FileDown, History, PenLine, Pencil, ShieldAlert, Trash2, X } from "lucide-react";
 import {
   CONTROLLED_TERMS, EMPTY_RX_LINE, type RxLine, doseText, formatRxLine,
@@ -206,13 +207,14 @@ export function ErxPad({ bookingId, booking, patient, provider, currentUserId, i
               <div>
                 <div className="text-xs text-muted-foreground mb-1">Dose</div>
                 <div className="flex gap-2">
-                  <Input
+                  <SelectOrCustom
+                    ariaLabel="Dose amount"
                     inputMode="decimal"
-                    value={draft.doseValue}
-                    onChange={(e) => setDraft((d) => ({ ...d, doseValue: e.target.value }))}
                     placeholder="e.g. 500"
                     className="flex-1"
-                    aria-invalid={Boolean(errors.doseValue)}
+                    value={draft.doseValue}
+                    onChange={(v) => setDraft((d) => ({ ...d, doseValue: v.replace(/[^\d.]/g, "") }))}
+                    items={DOSE_AMOUNTS.map((a) => ({ value: a, label: `${a} ${draft.doseUnit}` }))}
                   />
                   <Select value={draft.doseUnit} onValueChange={(v) => setDraft((d) => ({ ...d, doseUnit: v }))}>
                     <SelectTrigger className="w-36"><SelectValue placeholder="Unit" /></SelectTrigger>

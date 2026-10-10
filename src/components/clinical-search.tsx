@@ -169,3 +169,13 @@ export const FREQUENCIES = [
 ];
 
 export const DURATIONS = ["3 days", "5 days", "7 days", "10 days", "14 days", "1 week", "2 weeks", "3 weeks", "1 month", "2 months", "3 months", "6 months", "Ongoing", "Single dose"];
+
+/** Common dose amounts shown in the prescription dose picker (labelled with the selected unit). */
+export const DOSE_AMOUNTS = [
+  "0.5", "1", "1.25", "2", "2.5", "5", "10", "12.5", "15", "20", "25", "30",
+  "40", "50", "75", "100", "150", "200", "250", "300", "400", "500", "600",
+  "750", "800", "850", "1000", "1500", "2000",
+];
+
+/** Common pack quantities shown in the prescription quantity picker. */
+export const QUANTITY_OPTIONS = ["1", "2", "3", "4", "5", "6", "7", "8", "10", "14", "20", "21", "24", "28", "30", "35", "42", "50", "56", "60", "84", "90", "100"];
