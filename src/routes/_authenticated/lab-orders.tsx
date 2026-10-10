@@ -373,7 +373,7 @@ function LabReviewUpdate({
           value={resultNotes}
           onChange={(e) => setResultNotes(e.target.value)}
           disabled={busy || saving}
-          rows="3"
+          rows={3}
           placeholder="Edit result notes..."
           className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary/20"
         />
@@ -382,7 +382,7 @@ function LabReviewUpdate({
           value={doctorReviewNote}
           onChange={(e) => setDoctorReviewNote(e.target.value)}
           disabled={busy || saving}
-          rows="2"
+          rows={2}
           placeholder="Add your review/comments..."
           className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary/20"
         />

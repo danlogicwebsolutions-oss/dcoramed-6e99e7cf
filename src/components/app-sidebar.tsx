@@ -16,7 +16,7 @@ import { useHospitalAccount } from "@/hooks/use-hospital-account";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 
-type Item = { title: string; to: string; icon: React.ComponentType<{ className?: string }>; isDropdown?: boolean; options?: Item[] };
+type Item = { title: string; to: string; icon?: React.ComponentType<{ className?: string }>; isDropdown?: boolean; options?: Item[] };
 type Group = { label: string; items: Item[] };
 
 // Strict role-scoped menus. Each portal shows ONLY these items.
