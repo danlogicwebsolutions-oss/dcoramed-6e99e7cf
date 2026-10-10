@@ -207,13 +207,14 @@ export function ErxPad({ bookingId, booking, patient, provider, currentUserId, i
               <div>
                 <div className="text-xs text-muted-foreground mb-1">Dose</div>
                 <div className="flex gap-2">
-                  <Input
+                  <SelectOrCustom
+                    ariaLabel="Dose amount"
                     inputMode="decimal"
-                    value={draft.doseValue}
-                    onChange={(e) => setDraft((d) => ({ ...d, doseValue: e.target.value }))}
                     placeholder="e.g. 500"
                     className="flex-1"
-                    aria-invalid={Boolean(errors.doseValue)}
+                    value={draft.doseValue}
+                    onChange={(v) => setDraft((d) => ({ ...d, doseValue: v.replace(/[^\d.]/g, "") }))}
+                    items={DOSE_AMOUNTS.map((a) => ({ value: a, label: `${a} ${draft.doseUnit}` }))}
                   />
                   <Select value={draft.doseUnit} onValueChange={(v) => setDraft((d) => ({ ...d, doseUnit: v }))}>
                     <SelectTrigger className="w-36"><SelectValue placeholder="Unit" /></SelectTrigger>

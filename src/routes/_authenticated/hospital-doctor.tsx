@@ -447,7 +447,14 @@ function ConsultCard({
             />
           </div>
           <div className="mt-2 grid gap-2 sm:grid-cols-5">
-            <Input placeholder="Dose" inputMode="decimal" value={rx.dosage} onChange={(e) => setRx({ ...rx, dosage: e.target.value })} />
+            <SelectOrCustom
+              ariaLabel="Dose amount"
+              inputMode="decimal"
+              placeholder="Dose"
+              value={rx.dosage}
+              onChange={(v) => setRx({ ...rx, dosage: v })}
+              items={DOSE_AMOUNTS.map((a) => ({ value: a, label: `${a} ${rx.unit}` }))}
+            />
             <Select value={rx.unit} onValueChange={(v) => setRx({ ...rx, unit: v })}>
               <SelectTrigger aria-label="Dose unit"><SelectValue /></SelectTrigger>
               <SelectContent>{DOSE_UNITS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
@@ -460,7 +467,14 @@ function ConsultCard({
               <SelectTrigger aria-label="Duration"><SelectValue placeholder="Duration" /></SelectTrigger>
               <SelectContent>{DURATIONS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
             </Select>
-            <Input placeholder="Quantity" inputMode="numeric" value={rx.quantity} onChange={(e) => setRx({ ...rx, quantity: e.target.value.replace(/\D/g, "") })} />
+            <SelectOrCustom
+              ariaLabel="Quantity"
+              inputMode="numeric"
+              placeholder="Quantity"
+              value={rx.quantity}
+              onChange={(v) => setRx({ ...rx, quantity: v.replace(/\D/g, "") })}
+              items={QUANTITY_OPTIONS.map((q) => ({ value: q, label: q }))}
+            />
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <select aria-label="Route" className="h-9 rounded-md border bg-background px-2 text-sm" value={rx.route} onChange={(e) => setRx({ ...rx, route: e.target.value })}>
