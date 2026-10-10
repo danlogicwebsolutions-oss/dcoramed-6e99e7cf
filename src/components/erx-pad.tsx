@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MedicationSearch, DOSE_UNITS, FREQUENCIES, DURATIONS } from "@/components/clinical-search";
+import { MedicationSearch, DOSE_UNITS, DOSE_AMOUNTS, FREQUENCIES, DURATIONS } from "@/components/clinical-search";
+import { SelectOrCustom } from "@/components/select-or-custom";
 import { ArrowDown, ArrowUp, FileDown, History, PenLine, Pencil, ShieldAlert, Trash2, X } from "lucide-react";
 import {
   CONTROLLED_TERMS, EMPTY_RX_LINE, type RxLine, doseText, formatRxLine,

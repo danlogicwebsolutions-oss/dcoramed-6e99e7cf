@@ -19,7 +19,8 @@ import { ClinicalCodingSelector, type CodedEntry } from "@/components/clinical-c
 import { toast } from "sonner";
 import { smsPatientAboutOrder } from "@/lib/hospital-order-sms.functions";
 import { CodeLookupField } from "@/components/clinical-coding-selector";
-import { DOSE_UNITS, FREQUENCIES, DURATIONS } from "@/components/clinical-search";
+import { DOSE_UNITS, DOSE_AMOUNTS, FREQUENCIES, DURATIONS, QUANTITY_OPTIONS } from "@/components/clinical-search";
+import { SelectOrCustom } from "@/components/select-or-custom";
 
 const EMPTY_RX = { medication: "", dosage: "", unit: "mg", frequency: "", duration: "", quantity: "", instructions: "", route: "oral" };
 import { Stethoscope, Printer, FileText, Users, FlaskConical, Pill, CheckCircle2 } from "lucide-react";
