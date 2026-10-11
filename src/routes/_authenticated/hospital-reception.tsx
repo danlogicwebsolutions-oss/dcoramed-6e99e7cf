@@ -380,7 +380,7 @@ function Reception() {
                 <div className="space-y-2 rounded-md border p-3">
                   <Label>Patient type</Label>
                   <div className="flex gap-4 text-sm">
-                    {[["private", "Private (self-paying)"], ["hmo", "NHIS / HMO"]].map(([v, l]) => (
+                    {(isNhisDesk ? [["hmo", "NHIS / HMO"]] : [["private", "Private (self-paying)"], ["hmo", "NHIS / HMO"]]).map(([v, l]) => (
                       <label key={v} className="flex items-center gap-2">
                         <input type="radio" name="payer" checked={form.payer === v} onChange={() => setForm({ ...form, payer: v })} /> {l}
                       </label>
