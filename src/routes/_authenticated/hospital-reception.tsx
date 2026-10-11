@@ -52,6 +52,7 @@ function Reception() {
   const ctx = useHospital();
   const { user } = useAuth();
   const hospitalId = ctx.hospital?.id ?? null;
+  const isNhisDesk = ctx.jobRole === "nhis_front_desk";
   const createLogin = useServerFn(createPatientLogin);
 
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -60,7 +61,7 @@ function Reception() {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "" });
+  const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk ? "hmo" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "" });
   const [lookup, setLookup] = useState("");
   const [visitPatient, setVisitPatient] = useState<string>("");
   const [complaint, setComplaint] = useState("");
@@ -379,7 +380,7 @@ function Reception() {
                 <div className="space-y-2 rounded-md border p-3">
                   <Label>Patient type</Label>
                   <div className="flex gap-4 text-sm">
-                    {[["private", "Private (self-paying)"], ["hmo", "NHIS / HMO"]].map(([v, l]) => (
+                    {(isNhisDesk ? [["hmo", "NHIS / HMO"]] : [["private", "Private (self-paying)"], ["hmo", "NHIS / HMO"]]).map(([v, l]) => (
                       <label key={v} className="flex items-center gap-2">
                         <input type="radio" name="payer" checked={form.payer === v} onChange={() => setForm({ ...form, payer: v })} /> {l}
                       </label>
