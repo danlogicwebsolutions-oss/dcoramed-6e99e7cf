@@ -4,12 +4,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { smsPatientAboutOrder } from "@/lib/hospital-order-sms.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { BedDouble, Wind, FlaskConical, ScanLine, Stethoscope } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { BedDouble, Wind, FlaskConical, ScanLine, Stethoscope, Baby, Syringe, Pill, Receipt, HeartPulse, ShieldCheck, Wallet } from "lucide-react";
 
 type Panel = null | "oxygen" | "lab" | "radiology";
 
 /** Doctor actions on one patient's chart: admission, oxygen, lab and scan requests. */
-export function DoctorQuickActions({ hospitalId, patientId, userId }: { hospitalId: string; patientId: string; userId: string | null }) {
+export function DoctorQuickActions({ hospitalId, patientId, userId, payerType, hmoProvider }: { hospitalId: string; patientId: string; userId: string | null; payerType?: string | null; hmoProvider?: string | null }) {
+  const insured = payerType === "hmo" || payerType === "nhis";
   const [panel, setPanel] = useState<Panel>(null);
   const [busy, setBusy] = useState(false);
   const [o, setO] = useState({ mode: "nasal_cannula", lpm: "2", hours: "", priority: "routine", notes: "" });
@@ -54,17 +56,31 @@ export function DoctorQuickActions({ hospitalId, patientId, userId }: { hospital
   }
 
   return (
-    <div className="rounded-lg border bg-secondary/30 p-3 space-y-3">
-      <p className="flex items-center gap-2 text-sm font-semibold"><Stethoscope className="h-4 w-4 text-primary" />Doctor requests</p>
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={() => document.getElementById(`admit-${patientId}`)?.scrollIntoView({ behavior: "smooth" })}>
-          <BedDouble className="h-4 w-4" />Admission
-        </Button>
-        <Button size="sm" variant={panel === "oxygen" ? "default" : "outline"} onClick={() => setPanel(panel === "oxygen" ? null : "oxygen")}><Wind className="h-4 w-4" />Oxygen</Button>
-        <Button size="sm" variant={panel === "lab" ? "default" : "outline"} onClick={() => setPanel(panel === "lab" ? null : "lab")}><FlaskConical className="h-4 w-4" />Lab test</Button>
-        <Button size="sm" variant={panel === "radiology" ? "default" : "outline"} onClick={() => setPanel(panel === "radiology" ? null : "radiology")}><ScanLine className="h-4 w-4" />Scan / X-ray</Button>
+    <div className="rounded-xl border-2 border-primary/20 bg-gradient-to-br from-primary/5 via-background to-accent/10 p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-sm font-semibold"><Stethoscope className="h-4 w-4 text-primary" />Patient services</p>
+        {insured ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-chart-3 px-3 py-1 text-xs font-bold text-primary-foreground">
+            <ShieldCheck className="h-3.5 w-3.5" />{payerType === "nhis" ? "NHIS" : "NHIS / HMO"}{hmoProvider ? ` · ${hmoProvider}` : ""}
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 rounded-full bg-chart-4 px-3 py-1 text-xs font-bold text-primary-foreground">
+            <Wallet className="h-3.5 w-3.5" />Private patient
+          </span>
+        )}
       </div>
-
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        <Tile color="bg-chart-1" icon={BedDouble} label="Admit patient" onClick={() => document.getElementById(`admit-${patientId}`)?.scrollIntoView({ behavior: "smooth" })} />
+        <Tile color="bg-chart-2" icon={Wind} label="Oxygen" active={panel === "oxygen"} onClick={() => setPanel(panel === "oxygen" ? null : "oxygen")} />
+        <Tile color="bg-chart-3" icon={FlaskConical} label="Lab test" active={panel === "lab"} onClick={() => setPanel(panel === "lab" ? null : "lab")} />
+        <Tile color="bg-chart-5" icon={ScanLine} label="Scan / X-ray" active={panel === "radiology"} onClick={() => setPanel(panel === "radiology" ? null : "radiology")} />
+        <TileLink color="bg-chart-4" icon={Baby} label="Antenatal" to="/hospital-reception" />
+        <TileLink color="bg-destructive" icon={Syringe} label="Injections / IV" to="/hospital-injections" />
+        <TileLink color="bg-chart-1" icon={Pill} label="Prescribe" to="/hospital-doctor" />
+        <TileLink color="bg-chart-3" icon={HeartPulse} label="Nursing care" to="/hospital-care" />
+        <TileLink color="bg-chart-5" icon={BedDouble} label="Wards" to="/hospital-admissions" />
+        <TileLink color="bg-chart-2" icon={Receipt} label={insured ? "NHIS billing" : "Billing"} to="/hospital-billing" />
+      </div>
       {panel === "oxygen" ? (
         <div className="grid gap-2 sm:grid-cols-5">
           <select className="h-9 rounded-md border bg-background px-2 text-sm" value={o.mode} onChange={(e) => setO({ ...o, mode: e.target.value })}>
@@ -89,4 +105,13 @@ export function DoctorQuickActions({ hospitalId, patientId, userId }: { hospital
       ) : null}
     </div>
   );
+}
+
+type IconT = typeof Wind;
+const tileCls = "flex flex-col items-center justify-center gap-1 rounded-xl p-3 text-center text-xs font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+function Tile({ color, icon: Icon, label, onClick, active }: { color: string; icon: IconT; label: string; onClick: () => void; active?: boolean }) {
+  return <button type="button" onClick={onClick} aria-pressed={active} className={`${tileCls} ${color} ${active ? "ring-2 ring-foreground" : ""}`}><Icon className="h-5 w-5" />{label}</button>;
+}
+function TileLink({ color, icon: Icon, label, to }: { color: string; icon: IconT; label: string; to: "/hospital-reception" | "/hospital-injections" | "/hospital-doctor" | "/hospital-care" | "/hospital-admissions" | "/hospital-billing" }) {
+  return <Link to={to} className={`${tileCls} ${color}`}><Icon className="h-5 w-5" />{label}</Link>;
 }

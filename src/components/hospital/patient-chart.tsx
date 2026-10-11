@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { STAGE_LABEL, useHospital, type Stage } from "@/hooks/use-hospital";
 import { Search, AlertTriangle, Loader2, FolderOpen, Lock } from "lucide-react";
 import { AdmissionPanel } from "./admission-panel";
+import { DoctorQuickActions } from "./doctor-quick-actions";
 
 export type ChartPatient = {
   id: string;
@@ -145,6 +146,13 @@ export function PatientChart({ patient, onClose }: { patient: ChartPatient; onCl
   const logAccess = useServerFn(logMedicalAccess);
   const ctx = useHospital();
   const isClinician = ctx.jobRole === "doctor" || ctx.jobRole === "nurse";
+  const [payer, setPayer] = useState<{ payer_type: string | null; hmo_provider: string | null }>({ payer_type: null, hmo_provider: null });
+  const [uid, setUid] = useState<string | null>(null);
+  useEffect(() => {
+    void supabase.auth.getUser().then(({ data }) => setUid(data.user?.id ?? null));
+    void supabase.from("hospital_patients").select("payer_type, hmo_provider").eq("id", patient.id).maybeSingle()
+      .then(({ data }) => { if (data) setPayer(data as never); });
+  }, [patient.id]);
 
   // NDPA accountability: every chart opened by a clinician is stamped with
   // who looked, at what and when.
@@ -213,7 +221,9 @@ export function PatientChart({ patient, onClose }: { patient: ChartPatient; onCl
       <>
       <AllergyBanner allergies={patient.allergies} />
 
-      {ctx.hospital ? <AdmissionPanel hospitalId={ctx.hospital.id} patientId={patient.id} /> : null}
+      {ctx.hospital ? <DoctorQuickActions hospitalId={ctx.hospital.id} patientId={patient.id} userId={uid} payerType={payer.payer_type} hmoProvider={payer.hmo_provider} /> : null}
+
+      {ctx.hospital ? <div id={"admit-" + patient.id}><AdmissionPanel hospitalId={ctx.hospital.id} patientId={patient.id} /></div> : null}
 
       {loading ? (
         <p className="text-sm text-muted-foreground">Loading visit history…</p>
