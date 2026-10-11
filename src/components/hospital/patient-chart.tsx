@@ -223,7 +223,7 @@ export function PatientChart({ patient, onClose }: { patient: ChartPatient; onCl
 
       {ctx.hospital ? <DoctorQuickActions hospitalId={ctx.hospital.id} patientId={patient.id} userId={uid} payerType={payer.payer_type} hmoProvider={payer.hmo_provider} /> : null}
 
-      {ctx.hospital ? <AdmissionPanel hospitalId={ctx.hospital.id} patientId={patient.id} /> : null}
+      {ctx.hospital ? <div id={"admit-" + patient.id}><AdmissionPanel hospitalId={ctx.hospital.id} patientId={patient.id} /></div> : null}
 
       {loading ? (
         <p className="text-sm text-muted-foreground">Loading visit history…</p>
