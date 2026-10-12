@@ -87,7 +87,7 @@ function Reception() {
   /** Fills the form from a returning patient's existing record. */
   function applyReturningPatient(p: Patient) {
     setForm({
-      payer: "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "",
+      payer: isNhisDesk ? "hmo" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "",
       full_name: p.full_name ?? "",
       phone: p.phone ?? "",
       email: p.email ?? "",
@@ -113,6 +113,10 @@ function Reception() {
   async function registerPatient(ev: React.FormEvent) {
     ev.preventDefault();
     if (!hospitalId) return;
+    if (isNhisDesk && form.payer !== "hmo") {
+      toast.error("NHIS front desk can register NHIS / HMO patients only.");
+      return;
+    }
     setBusy(true);
     const { data, error } = await supabase.from("hospital_patients").insert({
       hospital_id: hospitalId,
@@ -159,7 +163,7 @@ function Reception() {
       payload: { ...form, mrn: data?.mrn ?? null },
     });
     if (!res.synced) toast.message("Saved here — queued for the hospital server", { description: "It will sync when the local server is reachable." });
-    setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "" });
+    setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk ? "hmo" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "" });
     await load();
   }
 
