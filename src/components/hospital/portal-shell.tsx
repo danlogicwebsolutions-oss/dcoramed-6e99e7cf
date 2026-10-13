@@ -123,7 +123,6 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
         </div>
       </header>
 
-      <RoleGuide guideKey={jobRole === "nurse" ? "nurse_desk" : jobRole === "doctor" ? "doctor_desk" : jobRole} />
       {!moduleOn ? (
         <Card className="border-amber-300 bg-amber-50">
           <CardHeader><CardTitle>Module inactive</CardTitle></CardHeader>

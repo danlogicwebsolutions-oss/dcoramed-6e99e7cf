@@ -1,64 +1,3 @@
-import { Link, useRouterState } from "@tanstack/react-router";
-import {
-  Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
-  SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter, useSidebar,
-} from "@/components/ui/sidebar";
-import logo from "@/assets/dcoramed-logo.png";
-import {
-  LayoutDashboard, CalendarDays, Users, FlaskConical, Pill, ShieldCheck,
-  Settings, LogOut, FileText, Wallet, MessageSquare, ClipboardList, Package,
-  CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse, BadgeCheck, Inbox, ShieldAlert,
-  ScrollText, Activity, BellRing, Rocket, ChevronDown,
-  Star, ShieldQuestion, Boxes, Calculator, Syringe, Wind, Globe2, BedDouble,
-} from "lucide-react";
-import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
-import { useHospitalAccount } from "@/hooks/use-hospital-account";
-import { Button } from "@/components/ui/button";
-import { useState } from "react";
-
-type Item = { title: string; to: string; icon?: React.ComponentType<{ className?: string }>; isDropdown?: boolean; options?: Item[] };
-type Group = { label: string; items: Item[] };
-
-// Strict role-scoped menus. Each portal shows ONLY these items.
-const MENUS: Record<string, Group[]> = {
-  patient: [
-    { label: "Care", items: [
-      { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
-      { title: "Book a Consultation", to: "/book-consult", icon: CalendarDays },
-      { title: "My Appointments", to: "/appointments", icon: CalendarDays },
-      { title: "My Medical Records", to: "/records", icon: FileText },
-      { title: "My Hospital Care", to: "/hospital-care", icon: Building2 },
-      { title: "My Prescriptions", to: "/prescriptions", icon: Pill },
-      { title: "My Lab Orders", to: "/lab-orders", icon: FlaskConical },
-    ]},
-    { label: "Billing", items: [
-      { title: "Payments & Receipts", to: "/payments", icon: Receipt },
-      { title: "HMO Claims", to: "/hmo-claims", icon: FileText },
-      { title: "Download Records", to: "/download-records", icon: Download },
-      { title: "Record Access History", to: "/access-logs", icon: ShieldCheck },
-      { title: "My Audit Trail", to: "/audit-logs", icon: ScrollText },
-      { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
-    ]},
-  ],
-  doctor: [
-    { label: "Practice", items: [
-      { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
-      { title: "Booking Inbox", to: "/booking-inbox", icon: Inbox },
-      { title: "My Appointments", to: "/appointments", icon: CalendarDays },
-      { title: "My Patients", to: "/patients", icon: Users },
-      { title: "Write Prescriptions", to: "/prescriptions", icon: Pill },
-      { title: "Order Lab Tests", to: "/lab-orders", icon: FlaskConical },
-      { title: "Availability & Schedule", to: "/availability", icon: CalendarDays },
-    ]},
-    { label: "Business", items: [
-      { title: "Earnings & Payouts", to: "/earnings", icon: Wallet },
-      { title: "Performance & Ratings", to: "/performance", icon: Star },
-      { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
-      { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
-      { title: "Messages", to: "/messages", icon: MessageSquare },
-      { title: "My Audit Trail", to: "/audit-logs", icon: ScrollText },
-      { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
-    ]},
   ],
   nurse: [
     { label: "Care", items: [
@@ -197,6 +136,9 @@ const MENUS: Record<string, Group[]> = {
       { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
       { title: "Compliance", to: "/privacy-and-terms-and-compliance", icon: FileText },
     ]},
+  guide: [
+    { label: "Guide", to: "/dashboard", icon: LayoutDashboard },
+  ],
   ],
 };
 
@@ -404,3 +346,10 @@ export function AppSidebar() {
     </Sidebar>
   );
 }
+  guide: [
+    { label: "Guide", to: "/dashboard", icon: LayoutDashboard },
+  guide: [
+    { label: "Guide", to: "/dashboard", icon: LayoutDashboard },
+  ],
+  ],
+
