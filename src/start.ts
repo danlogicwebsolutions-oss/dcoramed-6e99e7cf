@@ -11,7 +11,7 @@ reportDependencyIntegrity();
 
 const errorMiddleware = createMiddleware().server(async ({ request, next }) => {
   const url = new URL(request.url);
-  if (url.pathname.startsWith("/lovable/") || url.pathname === "/email/unsubscribe") {
+  if (url.pathname.startsWith("/lovable/")) {
     return next();
   }
   try {
@@ -32,7 +32,7 @@ const errorMiddleware = createMiddleware().server(async ({ request, next }) => {
 // response. Non-HTML responses (API, assets, downloads) pass through untouched.
 const securityHeadersMiddleware = createMiddleware().server(async ({ request, next }) => {
   const url = new URL(request.url);
-  if (url.pathname.startsWith("/lovable/") || url.pathname === "/email/unsubscribe") {
+  if (url.pathname.startsWith("/lovable/")) {
     return next();
   }
   const result: any = await next();
