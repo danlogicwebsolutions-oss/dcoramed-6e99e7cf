@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { Mail, Send, Loader2, AlertCircle, RefreshCw } from "lucide-react";
 import { previewEmailTemplates } from "@/lib/email-preview.functions";
 import { listEmailAuditLog, type EmailAuditRow } from "@/lib/email-audit.functions";
-import { sendTransactionalEmail } from "@/lib/email/send";
+import { adminResendEmail } from "@/lib/email/send";
 
 
 export const Route = createFileRoute("/_authenticated/admin-emails")({
@@ -38,6 +38,7 @@ function AdminEmails() {
   const nav = useNavigate();
   const loadPreviews = useServerFn(previewEmailTemplates);
   const loadAudit = useServerFn(listEmailAuditLog);
+  const resendFn = useServerFn(adminResendEmail);
   const [audit, setAudit] = useState<EmailAuditRow[]>([]);
   const [auditSearch, setAuditSearch] = useState("");
   const [auditStatus, setAuditStatus] = useState("all");
@@ -102,12 +103,12 @@ function AdminEmails() {
     }
     setSending(true);
     try {
-      await sendTransactionalEmail({
+      await resendFn({ data: {
         templateName: current.templateName,
         recipientEmail: email,
         idempotencyKey: `admin-resend-${current.templateName}-${Date.now()}`,
-      });
-      toast.success(`"${current.displayName}" queued to ${email}.`);
+      } });
+      toast.success(`"${current.displayName}" sent to ${email}.`);
     } catch (e: any) {
       toast.error(e?.message ?? "Send failed");
     } finally {

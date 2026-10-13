@@ -1,31 +1,43 @@
-import { supabase } from '@/integrations/supabase/client'
+import { createServerFn } from '@tanstack/react-start'
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
 
 export type SendEmailArgs = {
   templateName: string
-  recipientEmail?: string
+  recipientEmail: string
   idempotencyKey?: string
   templateData?: Record<string, unknown>
 }
 
 /**
- * Thin client helper around the app's transactional email route.
- * Requires a signed-in Supabase session — the route validates the bearer.
+ * Admin test-resend of a branded template. Platform admins only — the role is
+ * verified through the caller's own RLS-scoped client before sending.
  * Never pass clinical detail in templateData (NDPA-safe emails only).
  */
-export async function sendTransactionalEmail(args: SendEmailArgs) {
-  const { data } = await supabase.auth.getSession()
-  const token = data.session?.access_token
-  if (!token) throw new Error('You must be signed in to send email.')
-
-  const res = await fetch('/lovable/email/transactional/send', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(args),
+export const adminResendEmail = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: SendEmailArgs) => {
+    if (!d?.templateName || typeof d.templateName !== 'string') throw new Error('templateName is required')
+    if (!d?.recipientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u.test(d.recipientEmail)) {
+      throw new Error('A valid recipient email is required')
+    }
+    return d
   })
-  const json = (await res.json().catch(() => ({}))) as { error?: string }
-  if (!res.ok) throw new Error(json.error || `Email send failed (${res.status})`)
-  return json
-}
+  .handler(async ({ data, context }) => {
+    const { data: adminRow } = await context.supabase
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', context.userId)
+      .eq('role', 'platform_admin')
+      .maybeSingle()
+    if (!adminRow) throw new Error('Forbidden')
+
+    const { sendServerEmail } = await import('@/lib/email/enqueue.server')
+    const res = await sendServerEmail({
+      templateName: data.templateName,
+      recipientEmail: data.recipientEmail,
+      idempotencyKey: data.idempotencyKey || crypto.randomUUID(),
+      category: 'operational',
+    })
+    if (!res.ok) throw new Error(res.reason === 'email_suppressed' ? 'This address has opted out or bounced.' : 'Email send failed')
+    return { success: true }
+  })
