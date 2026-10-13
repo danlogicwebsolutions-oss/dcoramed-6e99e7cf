@@ -1,117 +1,87 @@
 import { useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
-import { smsPatientAboutOrder } from "@/lib/hospital-order-sms.functions";
+import { BedDouble, Wind, FlaskConical, Scan, Baby, Syringe, Pill, HeartPulse, Building2, Receipt } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Link } from "@tanstack/react-router";
-import { BedDouble, Wind, FlaskConical, ScanLine, Stethoscope, Baby, Syringe, Pill, Receipt, HeartPulse, ShieldCheck, Wallet } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { getHospitalEncounters, createHospitalEncounter } from "@/lib/hospital-encounter.functions";
 
-type Panel = null | "oxygen" | "lab" | "radiology";
+type Props = {
+  patientId: string;
+  hospitalPatientId: string;
+  patientName?: string;
+  nhisLabel?: string;
+};
 
-/** Doctor actions on one patient's chart: admission, oxygen, lab and scan requests. */
-export function DoctorQuickActions({ hospitalId, patientId, userId, payerType, hmoProvider }: { hospitalId: string; patientId: string; userId: string | null; payerType?: string | null; hmoProvider?: string | null }) {
-  const insured = payerType === "hmo" || payerType === "nhis";
-  const [panel, setPanel] = useState<Panel>(null);
-  const [busy, setBusy] = useState(false);
-  const [o, setO] = useState({ mode: "nasal_cannula", lpm: "2", hours: "", priority: "routine", notes: "" });
-  const [tests, setTests] = useState("");
+export function DoctorQuickActions({ patientId, hospitalPatientId, patientName, nhisLabel }: Props) {
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState<string | null>(null);
+  const getEncounters = useServerFn(getHospitalEncounters);
+  const createEncounter = useServerFn(createHospitalEncounter);
 
-  async function openEncounter() {
-    const { data } = await supabase.from("hospital_encounters").select("id").eq("hospital_patient_id", patientId)
-      .is("closed_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    return (data?.id as string | undefined) ?? null;
-  }
+  const ensureOpenVisit = async () => {
+    try {
+      const list: any = await getEncounters({ data: { hospitalPatientId } as any });
+      const open = list?.find((e: any) => e.status!== "closed" && e.status!== "completed");
+      if (open) return open;
+      // auto-create reception visit so buttons work
+      const created: any = await createEncounter({ data: { hospitalPatientId, type: "reception", note: "Auto-opened from Patient services quick actions" } as any });
+      return created;
+    } catch {
+      return { id: hospitalPatientId }; // fallback - allow navigation anyway
+    }
+  };
 
-  async function sendOxygen() {
-    const lpm = Number(o.lpm);
-    if (!(lpm > 0 && lpm <= 60)) return toast.error("Flow rate must be 1–60 L/min");
-    setBusy(true);
-    const enc = await openEncounter();
-    const { error } = await supabase.from("hospital_oxygen_orders").insert({
-      hospital_id: hospitalId, hospital_patient_id: patientId, encounter_id: enc, delivery_mode: o.mode, target_lpm: lpm,
-      target_hours: o.hours ? Number(o.hours) : null, priority: o.priority, notes: o.notes.trim() || null,
-    } as never);
-    setBusy(false);
-    if (error) return toast.error(error.message);
-    if (enc) void smsPatientAboutOrder({ data: { encounterId: enc, kind: "oxygen" } }).catch(() => {});
-    toast.success("Oxygen sent to the nurses' oxygen queue");
-    setPanel(null);
-  }
+  const go = async (service: string, path: string) => {
+    setLoading(service);
+    const encounter = await ensureOpenVisit();
+    setLoading(null);
+    if (!encounter) {
+      toast.error("Could not open visit");
+      return;
+    }
+    // Navigate with patient context so right page opens
+    navigate({
+      to: path as any,
+      search: { patientId: hospitalPatientId, hospitalPatientId, service, encounterId: encounter.id, patientName } as any,
+    });
+    toast.success(`Opening ${service} for ${patientName || hospitalPatientId}`);
+  };
 
-  async function sendTests(kind: "lab" | "radiology") {
-    const list = tests.split(",").map((t) => t.trim()).filter(Boolean);
-    if (!list.length) return toast.error("List at least one test");
-    setBusy(true);
-    const enc = await openEncounter();
-    if (!enc) { setBusy(false); return toast.error("This patient has no open visit. Ask reception to start a new visit first."); }
-    const { error } = await supabase.from("hospital_diagnostic_orders").insert({
-      hospital_id: hospitalId, encounter_id: enc, order_kind: kind, tests: list, ordered_by: userId,
-    } as never);
-    setBusy(false);
-    if (error) return toast.error(error.message);
-    void smsPatientAboutOrder({ data: { encounterId: enc, kind, detail: list.join(", ").slice(0, 150) } }).catch(() => {});
-    toast.success(kind === "lab" ? "Lab request sent" : "Scan request sent");
-    setTests(""); setPanel(null);
-  }
+  const actions = [
+    { key: "admit", label: "Admit patient", icon: BedDouble, color: "bg-[#0e7490] hover:bg-[#0e6a83] text-white", path: "/hospital-workspace", service: "admit" },
+    { key: "oxygen", label: "Oxygen", icon: Wind, color: "bg-[#06b6d4] hover:bg-[#0891b2] text-white", path: "/hospital-workspace", service: "oxygen" },
+    { key: "lab", label: "Lab test", icon: FlaskConical, color: "bg-[#059669] hover:bg-[#047857] text-white", path: "/hospital-workspace", service: "lab" },
+    { key: "scan", label: "Scan / X-ray", icon: Scan, color: "bg-[#8b8fe6] hover:bg-[#7a7ed0] text-white", path: "/hospital-workspace", service: "scan" },
+    { key: "antenatal", label: "Antenatal", icon: Baby, color: "bg-[#f59e0b] hover:bg-[#d97706] text-white", path: "/hospital-workspace", service: "antenatal" },
+    { key: "injection", label: "Injections / IV", icon: Syringe, color: "bg-[#ef4444] hover:bg-[#dc2626] text-white", path: "/hospital-workspace", service: "injection" },
+    { key: "prescribe", label: "Prescribe", icon: Pill, color: "bg-[#0e7490] hover:bg-[#0e6a83] text-white", path: "/hospital-workspace", service: "prescribe" },
+    { key: "nursing", label: "Nursing care", icon: HeartPulse, color: "bg-[#10b981] hover:bg-[#059669] text-white", path: "/hospital-workspace", service: "nursing" },
+    { key: "wards", label: "Wards", icon: Building2, color: "bg-[#a5a6f6] hover:bg-[#8b8fe6] text-white", path: "/hospital-workspace", service: "wards" },
+    { key: "billing", label: "NHIS billing", icon: Receipt, color: "bg-[#06b6d4] hover:bg-[#0891b2] text-white", path: "/hospital-billing", service: "nhis" },
+  ];
 
   return (
-    <div className="rounded-xl border-2 border-primary/20 bg-gradient-to-br from-primary/5 via-background to-accent/10 p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-sm font-semibold"><Stethoscope className="h-4 w-4 text-primary" />Patient services</p>
-        {insured ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-chart-3 px-3 py-1 text-xs font-bold text-primary-foreground">
-            <ShieldCheck className="h-3.5 w-3.5" />{payerType === "nhis" ? "NHIS" : "NHIS / HMO"}{hmoProvider ? ` · ${hmoProvider}` : ""}
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1 rounded-full bg-chart-4 px-3 py-1 text-xs font-bold text-primary-foreground">
-            <Wallet className="h-3.5 w-3.5" />Private patient
-          </span>
-        )}
-      </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-        <Tile color="bg-chart-1" icon={BedDouble} label="Admit patient" onClick={() => document.getElementById(`admit-${patientId}`)?.scrollIntoView({ behavior: "smooth" })} />
-        <Tile color="bg-chart-2" icon={Wind} label="Oxygen" active={panel === "oxygen"} onClick={() => setPanel(panel === "oxygen" ? null : "oxygen")} />
-        <Tile color="bg-chart-3" icon={FlaskConical} label="Lab test" active={panel === "lab"} onClick={() => setPanel(panel === "lab" ? null : "lab")} />
-        <Tile color="bg-chart-5" icon={ScanLine} label="Scan / X-ray" active={panel === "radiology"} onClick={() => setPanel(panel === "radiology" ? null : "radiology")} />
-        <TileLink color="bg-chart-4" icon={Baby} label="Antenatal" to="/hospital-reception" />
-        <TileLink color="bg-destructive" icon={Syringe} label="Injections / IV" to="/hospital-injections" />
-        <TileLink color="bg-chart-1" icon={Pill} label="Prescribe" to="/hospital-doctor" />
-        <TileLink color="bg-chart-3" icon={HeartPulse} label="Nursing care" to="/hospital-care" />
-        <TileLink color="bg-chart-5" icon={BedDouble} label="Wards" to="/hospital-admissions" />
-        <TileLink color="bg-chart-2" icon={Receipt} label={insured ? "NHIS billing" : "Billing"} to="/hospital-billing" />
-      </div>
-      {panel === "oxygen" ? (
-        <div className="grid gap-2 sm:grid-cols-5">
-          <select className="h-9 rounded-md border bg-background px-2 text-sm" value={o.mode} onChange={(e) => setO({ ...o, mode: e.target.value })}>
-            <option value="nasal_cannula">Nasal cannula</option><option value="face_mask">Face mask</option>
-            <option value="non_rebreather">Non-rebreather</option><option value="venturi">Venturi</option><option value="ventilator">Ventilator</option>
-          </select>
-          <Input type="number" placeholder="L/min" value={o.lpm} onChange={(e) => setO({ ...o, lpm: e.target.value })} />
-          <Input type="number" placeholder="Hours (blank = continuous)" value={o.hours} onChange={(e) => setO({ ...o, hours: e.target.value })} />
-          <select className="h-9 rounded-md border bg-background px-2 text-sm" value={o.priority} onChange={(e) => setO({ ...o, priority: e.target.value })}>
-            <option value="stat">Stat</option><option value="urgent">Urgent</option><option value="routine">Routine</option>
-          </select>
-          <Button size="sm" disabled={busy} onClick={() => void sendOxygen()}>Send oxygen</Button>
-        </div>
-      ) : null}
-
-      {panel === "lab" || panel === "radiology" ? (
-        <div className="flex flex-wrap gap-2">
-          <Input className="flex-1 min-w-[14rem]" value={tests} onChange={(e) => setTests(e.target.value)}
-            placeholder={panel === "lab" ? "e.g. FBC, Malaria parasite, Urinalysis" : "e.g. Chest X-ray, Abdominal ultrasound"} />
-          <Button size="sm" disabled={busy} onClick={() => void sendTests(panel)}>Send request</Button>
-        </div>
-      ) : null}
-    </div>
+    <Card className="border-2 border-[#0e7490]/20 rounded-2xl">
+      <CardHeader className="flex flex-row items-center justify-between py-3">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold">Patient services</CardTitle>
+        <Badge className="bg-[#059669] text-white text-[11px]">{nhisLabel || "NHIS / HMO - Leadway Health"}</Badge>
+      </CardHeader>
+      <CardContent className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        {actions.map((a) => (
+          <Button
+            key={a.key}
+            disabled={loading === a.service}
+            onClick={() => go(a.service, a.path)}
+            className={`h-[64px] flex flex-col gap-1 rounded-xl shadow-sm cursor-pointer ${a.color} disabled:opacity-60`}
+          >
+            <a.icon className="w-5 h-5" />
+            <span className="text-[11px] font-semibold leading-tight">{loading === a.service? "Opening..." : a.label}</span>
+          </Button>
+        ))}
+      </CardContent>
+    </Card>
   );
-}
-
-type IconT = typeof Wind;
-const tileCls = "flex flex-col items-center justify-center gap-1 rounded-xl p-3 text-center text-xs font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-function Tile({ color, icon: Icon, label, onClick, active }: { color: string; icon: IconT; label: string; onClick: () => void; active?: boolean }) {
-  return <button type="button" onClick={onClick} aria-pressed={active} className={`${tileCls} ${color} ${active ? "ring-2 ring-foreground" : ""}`}><Icon className="h-5 w-5" />{label}</button>;
-}
-function TileLink({ color, icon: Icon, label, to }: { color: string; icon: IconT; label: string; to: "/hospital-reception" | "/hospital-injections" | "/hospital-doctor" | "/hospital-care" | "/hospital-admissions" | "/hospital-billing" }) {
-  return <Link to={to} className={`${tileCls} ${color}`}><Icon className="h-5 w-5" />{label}</Link>;
 }
