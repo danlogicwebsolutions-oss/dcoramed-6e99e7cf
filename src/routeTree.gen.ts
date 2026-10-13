@@ -79,7 +79,6 @@ import { Route as AuthenticatedProviderOnboardingRouteImport } from './routes/_a
 import { Route as AuthenticatedRecordsRouteImport } from './routes/_authenticated/records'
 import { Route as AuthenticatedSystemStatusRouteImport } from './routes/_authenticated/system-status'
 import { Route as ConsultBookingIdRouteImport } from './routes/consult.$bookingId'
-import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe'
 import { Route as GuidesOnlineConsultationPrepRouteImport } from './routes/guides.online-consultation-prep'
 import { Route as PProviderIdRouteImport } from './routes/p.$providerId'
 import { Route as AuthenticatedHospitalBillingPendingRouteImport } from './routes/_authenticated/hospital-billing.pending'
@@ -89,16 +88,14 @@ import { Route as AuthenticatedPharmacyNewRouteImport } from './routes/_authenti
 import { Route as AuthenticatedPharmacyPendingRouteImport } from './routes/_authenticated/pharmacy.pending'
 import { Route as ApiPublicCspReportRouteImport } from './routes/api/public/csp-report'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
-import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
+import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
 import { Route as ApiPublicHooksAvailabilityRemindersRouteImport } from './routes/api/public/hooks/availability-reminders'
 import { Route as ApiPublicHooksBookingMaintenanceRouteImport } from './routes/api/public/hooks/booking-maintenance'
 import { Route as ApiPublicHooksBookingRemindersRouteImport } from './routes/api/public/hooks/booking-reminders'
 import { Route as ApiPublicHooksCredentialExpiryRouteImport } from './routes/api/public/hooks/credential-expiry'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
-import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
-import { Route as LovableEmailTransactionalSendRouteImport } from './routes/lovable/email/transactional/send'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -484,11 +481,6 @@ const ConsultBookingIdRoute = ConsultBookingIdRouteImport.update({
   path: '/consult/$bookingId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EmailUnsubscribeRoute = EmailUnsubscribeRouteImport.update({
-  id: '/email/unsubscribe',
-  path: '/email/unsubscribe',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const GuidesOnlineConsultationPrepRoute =
   GuidesOnlineConsultationPrepRouteImport.update({
     id: '/guides/online-consultation-prep',
@@ -541,9 +533,9 @@ const ApiPublicPaystackWebhookRoute =
     path: '/api/public/paystack-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
-const LovableEmailSuppressionRoute = LovableEmailSuppressionRouteImport.update({
-  id: '/lovable/email/suppression',
-  path: '/lovable/email/suppression',
+const LovableEmailEventsRoute = LovableEmailEventsRouteImport.update({
+  id: '/lovable/email/events',
+  path: '/lovable/email/events',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicHooksAvailabilityRemindersRoute =
@@ -580,22 +572,10 @@ const LovableEmailAuthWebhookRoute = LovableEmailAuthWebhookRouteImport.update({
   path: '/lovable/email/auth/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LovableEmailQueueProcessRoute =
-  LovableEmailQueueProcessRouteImport.update({
-    id: '/lovable/email/queue/process',
-    path: '/lovable/email/queue/process',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const LovableEmailTransactionalPreviewRoute =
   LovableEmailTransactionalPreviewRouteImport.update({
     id: '/lovable/email/transactional/preview',
     path: '/lovable/email/transactional/preview',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const LovableEmailTransactionalSendRoute =
-  LovableEmailTransactionalSendRouteImport.update({
-    id: '/lovable/email/transactional/send',
-    path: '/lovable/email/transactional/send',
     getParentRoute: () => rootRouteImport,
   } as any)
 
@@ -669,7 +649,6 @@ export interface FileRoutesByFullPath {
   '/records': typeof AuthenticatedRecordsRoute
   '/system-status': typeof AuthenticatedSystemStatusRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
-  '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
   '/p/$providerId': typeof PProviderIdRoute
   '/hospital-billing/pending': typeof AuthenticatedHospitalBillingPendingRoute
@@ -679,16 +658,14 @@ export interface FileRoutesByFullPath {
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
-  '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
+  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/api/public/hooks/availability-reminders': typeof ApiPublicHooksAvailabilityRemindersRoute
   '/api/public/hooks/booking-maintenance': typeof ApiPublicHooksBookingMaintenanceRoute
   '/api/public/hooks/booking-reminders': typeof ApiPublicHooksBookingRemindersRoute
   '/api/public/hooks/credential-expiry': typeof ApiPublicHooksCredentialExpiryRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
-  '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
-  '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -760,7 +737,6 @@ export interface FileRoutesByTo {
   '/records': typeof AuthenticatedRecordsRoute
   '/system-status': typeof AuthenticatedSystemStatusRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
-  '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
   '/p/$providerId': typeof PProviderIdRoute
   '/hospital-billing/pending': typeof AuthenticatedHospitalBillingPendingRoute
@@ -770,16 +746,14 @@ export interface FileRoutesByTo {
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
-  '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
+  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/api/public/hooks/availability-reminders': typeof ApiPublicHooksAvailabilityRemindersRoute
   '/api/public/hooks/booking-maintenance': typeof ApiPublicHooksBookingMaintenanceRoute
   '/api/public/hooks/booking-reminders': typeof ApiPublicHooksBookingRemindersRoute
   '/api/public/hooks/credential-expiry': typeof ApiPublicHooksCredentialExpiryRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
-  '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
-  '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -853,7 +827,6 @@ export interface FileRoutesById {
   '/_authenticated/records': typeof AuthenticatedRecordsRoute
   '/_authenticated/system-status': typeof AuthenticatedSystemStatusRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
-  '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
   '/p/$providerId': typeof PProviderIdRoute
   '/_authenticated/hospital-billing/pending': typeof AuthenticatedHospitalBillingPendingRoute
@@ -863,16 +836,14 @@ export interface FileRoutesById {
   '/_authenticated/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
-  '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
+  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/api/public/hooks/availability-reminders': typeof ApiPublicHooksAvailabilityRemindersRoute
   '/api/public/hooks/booking-maintenance': typeof ApiPublicHooksBookingMaintenanceRoute
   '/api/public/hooks/booking-reminders': typeof ApiPublicHooksBookingRemindersRoute
   '/api/public/hooks/credential-expiry': typeof ApiPublicHooksCredentialExpiryRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
-  '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
-  '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -946,7 +917,6 @@ export interface FileRouteTypes {
     | '/records'
     | '/system-status'
     | '/consult/$bookingId'
-    | '/email/unsubscribe'
     | '/guides/online-consultation-prep'
     | '/p/$providerId'
     | '/hospital-billing/pending'
@@ -956,16 +926,14 @@ export interface FileRouteTypes {
     | '/pharmacy/pending'
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
-    | '/lovable/email/suppression'
+    | '/lovable/email/events'
     | '/api/public/hooks/availability-reminders'
     | '/api/public/hooks/booking-maintenance'
     | '/api/public/hooks/booking-reminders'
     | '/api/public/hooks/credential-expiry'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
-    | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
-    | '/lovable/email/transactional/send'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1037,7 +1005,6 @@ export interface FileRouteTypes {
     | '/records'
     | '/system-status'
     | '/consult/$bookingId'
-    | '/email/unsubscribe'
     | '/guides/online-consultation-prep'
     | '/p/$providerId'
     | '/hospital-billing/pending'
@@ -1047,16 +1014,14 @@ export interface FileRouteTypes {
     | '/pharmacy/pending'
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
-    | '/lovable/email/suppression'
+    | '/lovable/email/events'
     | '/api/public/hooks/availability-reminders'
     | '/api/public/hooks/booking-maintenance'
     | '/api/public/hooks/booking-reminders'
     | '/api/public/hooks/credential-expiry'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
-    | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
-    | '/lovable/email/transactional/send'
   id:
     | '__root__'
     | '/'
@@ -1129,7 +1094,6 @@ export interface FileRouteTypes {
     | '/_authenticated/records'
     | '/_authenticated/system-status'
     | '/consult/$bookingId'
-    | '/email/unsubscribe'
     | '/guides/online-consultation-prep'
     | '/p/$providerId'
     | '/_authenticated/hospital-billing/pending'
@@ -1139,16 +1103,14 @@ export interface FileRouteTypes {
     | '/_authenticated/pharmacy/pending'
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
-    | '/lovable/email/suppression'
+    | '/lovable/email/events'
     | '/api/public/hooks/availability-reminders'
     | '/api/public/hooks/booking-maintenance'
     | '/api/public/hooks/booking-reminders'
     | '/api/public/hooks/credential-expiry'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
-    | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
-    | '/lovable/email/transactional/send'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1171,21 +1133,18 @@ export interface RootRouteChildren {
   UnsubscribeRoute: typeof UnsubscribeRoute
   VicarHospitalRoute: typeof VicarHospitalRoute
   ConsultBookingIdRoute: typeof ConsultBookingIdRoute
-  EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
   GuidesOnlineConsultationPrepRoute: typeof GuidesOnlineConsultationPrepRoute
   PProviderIdRoute: typeof PProviderIdRoute
   ApiPublicCspReportRoute: typeof ApiPublicCspReportRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
-  LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
+  LovableEmailEventsRoute: typeof LovableEmailEventsRoute
   ApiPublicHooksAvailabilityRemindersRoute: typeof ApiPublicHooksAvailabilityRemindersRoute
   ApiPublicHooksBookingMaintenanceRoute: typeof ApiPublicHooksBookingMaintenanceRoute
   ApiPublicHooksBookingRemindersRoute: typeof ApiPublicHooksBookingRemindersRoute
   ApiPublicHooksCredentialExpiryRoute: typeof ApiPublicHooksCredentialExpiryRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
-  LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
-  LovableEmailTransactionalSendRoute: typeof LovableEmailTransactionalSendRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1680,13 +1639,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsultBookingIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/email/unsubscribe': {
-      id: '/email/unsubscribe'
-      path: '/email/unsubscribe'
-      fullPath: '/email/unsubscribe'
-      preLoaderRoute: typeof EmailUnsubscribeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/guides/online-consultation-prep': {
       id: '/guides/online-consultation-prep'
       path: '/guides/online-consultation-prep'
@@ -1750,11 +1702,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaystackWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/lovable/email/suppression': {
-      id: '/lovable/email/suppression'
-      path: '/lovable/email/suppression'
-      fullPath: '/lovable/email/suppression'
-      preLoaderRoute: typeof LovableEmailSuppressionRouteImport
+    '/lovable/email/events': {
+      id: '/lovable/email/events'
+      path: '/lovable/email/events'
+      fullPath: '/lovable/email/events'
+      preLoaderRoute: typeof LovableEmailEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/availability-reminders': {
@@ -1799,25 +1751,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LovableEmailAuthWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/lovable/email/queue/process': {
-      id: '/lovable/email/queue/process'
-      path: '/lovable/email/queue/process'
-      fullPath: '/lovable/email/queue/process'
-      preLoaderRoute: typeof LovableEmailQueueProcessRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/lovable/email/transactional/preview': {
       id: '/lovable/email/transactional/preview'
       path: '/lovable/email/transactional/preview'
       fullPath: '/lovable/email/transactional/preview'
       preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/lovable/email/transactional/send': {
-      id: '/lovable/email/transactional/send'
-      path: '/lovable/email/transactional/send'
-      fullPath: '/lovable/email/transactional/send'
-      preLoaderRoute: typeof LovableEmailTransactionalSendRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -1992,12 +1930,11 @@ const rootRouteChildren: RootRouteChildren = {
   UnsubscribeRoute: UnsubscribeRoute,
   VicarHospitalRoute: VicarHospitalRoute,
   ConsultBookingIdRoute: ConsultBookingIdRoute,
-  EmailUnsubscribeRoute: EmailUnsubscribeRoute,
   GuidesOnlineConsultationPrepRoute: GuidesOnlineConsultationPrepRoute,
   PProviderIdRoute: PProviderIdRoute,
   ApiPublicCspReportRoute: ApiPublicCspReportRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
-  LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
+  LovableEmailEventsRoute: LovableEmailEventsRoute,
   ApiPublicHooksAvailabilityRemindersRoute:
     ApiPublicHooksAvailabilityRemindersRoute,
   ApiPublicHooksBookingMaintenanceRoute: ApiPublicHooksBookingMaintenanceRoute,
@@ -2005,9 +1942,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksCredentialExpiryRoute: ApiPublicHooksCredentialExpiryRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
-  LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
-  LovableEmailTransactionalSendRoute: LovableEmailTransactionalSendRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
