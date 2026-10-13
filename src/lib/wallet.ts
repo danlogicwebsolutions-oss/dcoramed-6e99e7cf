@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase'
+import { supabase } from '@/integrations/supabase/client'
 
 export async function createServiceRequestWithWallet(params: any) {
   // 1. Create request

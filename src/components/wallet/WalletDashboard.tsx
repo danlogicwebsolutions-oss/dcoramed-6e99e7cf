@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase } from '@/lib/supabase'
+import { supabase } from '@/integrations/supabase/client'
 import { Wallet, TrendingUp, TrendingDown, Plus, Receipt, Search } from 'lucide-react'
 
 export default function WalletDashboard({ patientId }: { patientId: string }) {
