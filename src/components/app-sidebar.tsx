@@ -4,13 +4,11 @@ import {
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter, useSidebar,
 } from "@/components/ui/sidebar";
 import logo from "@/assets/dcoramed-logo.png";
-import {
-  LayoutDashboard, CalendarDays, Users, FlaskConical, Pill, ShieldCheck,
+import { BookOpen, LayoutDashboard, CalendarDays, Users, FlaskConical, Pill, ShieldCheck,
   Settings, LogOut, FileText, Wallet, MessageSquare, ClipboardList, Package,
   CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse, BadgeCheck, Inbox, ShieldAlert,
   ScrollText, Activity, BellRing, Rocket, ChevronDown,
-  Star, ShieldQuestion, Boxes, Calculator, Syringe, Wind, Globe2, BedDouble,
-} from "lucide-react";
+  Star, ShieldQuestion, Boxes, Calculator, Syringe, Wind, Globe2, BedDouble, } from "lucide-react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { useHospitalAccount } from "@/hooks/use-hospital-account";
 import { Button } from "@/components/ui/button";
@@ -56,6 +54,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
       { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
+      { title: "User Guide", to: "/guide", icon: BookOpen },
       { title: "My Audit Trail", to: "/audit-logs", icon: ScrollText },
       { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
     ]},
@@ -77,6 +76,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
       { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
+      { title: "User Guide", to: "/guide", icon: BookOpen },
       { title: "My Audit Trail", to: "/audit-logs", icon: ScrollText },
       { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
     ]},
@@ -92,6 +92,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
       { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
+      { title: "User Guide", to: "/guide", icon: BookOpen },
       { title: "Audit Trail", to: "/audit-logs", icon: ScrollText },
       { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
     ]},
@@ -115,6 +116,7 @@ const MENUS: Record<string, Group[]> = {
     { label: "Hospital settings", items: [
       { title: "Portal Branding", to: "/hospital-branding", icon: Building2 },
       { title: "Messages", to: "/messages", icon: MessageSquare },
+      { title: "User Guide", to: "/guide", icon: BookOpen },
     ]},
   ],
   hospital_desk: [
@@ -131,6 +133,7 @@ const MENUS: Record<string, Group[]> = {
         { title: "Pending Review", to: "/hospital-billing/pending" },
       ]},
       { title: "Messages", to: "/messages", icon: MessageSquare },
+      { title: "User Guide", to: "/guide", icon: BookOpen },
     ]},
   ],
   hospital_doctor: [
@@ -139,6 +142,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Doctor Workstation", to: "/hospital-doctor", icon: Stethoscope },
       { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
       { title: "Messages", to: "/messages", icon: MessageSquare },
+      { title: "User Guide", to: "/guide", icon: BookOpen },
     ]},
   ],
   hospital_nurse: [
@@ -148,6 +152,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
       { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
       { title: "Messages", to: "/messages", icon: MessageSquare },
+      { title: "User Guide", to: "/guide", icon: BookOpen },
     ]},
   ],
   facility: [
@@ -163,6 +168,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
       { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
+      { title: "User Guide", to: "/guide", icon: BookOpen },
       { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
       { title: "HMO Claims", to: "/hmo-claims", icon: FileText },
     ]},
@@ -172,6 +178,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
       { title: "Lab Order Queue", to: "/lab-orders", icon: FlaskConical },
       { title: "Messages", to: "/messages", icon: MessageSquare },
+      { title: "User Guide", to: "/guide", icon: BookOpen },
     ]},
     { label: "Business", items: [
       { title: "Earnings & Payouts", to: "/earnings", icon: Wallet },
