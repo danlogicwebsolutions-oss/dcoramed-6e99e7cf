@@ -8,3 +8,4 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+- Never add .env to .gitignore: the published build reads the public VITE_* backend settings from the committed .env, and ignoring it crashes the live site.
