@@ -85,8 +85,10 @@ export const confirmHospitalInvoicePayment = createServerFn({ method: "POST" }).
   await assertHospitalStaff(context.supabase as never, invoice.hospital_id, context.userId);
   if (invoice.status === "paid") return { paid: true };
   const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(data.reference)}`, { headers: { Authorization: `Bearer ${secret}` } });
-  const json = (await res.json().catch(() => ({}))) as { status?: boolean; data?: { status?: string; amount?: number; channel?: string; paid_at?: string } };
+  const json = (await res.json().catch(() => ({}))) as { status?: boolean; data?: { status?: string; amount?: number; channel?: string; paid_at?: string; currency?: string; metadata?: { hospital_invoice_id?: string } } };
   if (!json.status || json.data?.status!=="success") return { paid: false };
+  if (json.data?.metadata?.hospital_invoice_id !== invoice.id) throw new Error("This payment does not belong to this invoice.");
+  if ((json.data?.currency ?? "NGN") !== "NGN") throw new Error("Unexpected payment currency.");
   if (json.data?.amount!== invoice.total_kobo) throw new Error(`Amount mismatch: expected ${invoice.total_kobo}, got ${json.data?.amount}`);
   await supabaseAdmin.from("hospital_invoices").update({ status: "paid", amount_kobo: json.data.amount?? invoice.total_kobo, payment_method: json.data.channel?? "online", paid_at: json.data.paid_at? new Date(json.data.paid_at).toISOString() : new Date().toISOString() }).eq("id", invoice.id);
   await supabaseAdmin.from("hospital_encounters").update({ stage: "completed", status: "closed", closed_at: new Date().toISOString() }).eq("id", invoice.encounter_id);
