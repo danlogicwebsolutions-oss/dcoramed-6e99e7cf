@@ -1,6 +1,6 @@
 
 import { createServerFn } from "@tanstack/react-start";
-import { supabaseAdmin } from "@/integrations/supabase/admin";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 const last6 = (p: string) => p.replace(/\D/g,"").slice(-6);
 export const createFamilyAccount = createServerFn({ method: "POST" }).handler(async ({ data }: { data: { hospitalId: string; familyName: string; primaryPhone: string; primaryPatientName: string } }) => {
   const admin = supabaseAdmin;

@@ -1,4 +1,6 @@
+
 import { createServerFn } from "@tanstack/react-start";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 export const sendFamilySMS = createServerFn({ method: "POST" }).handler(async ({ data }: { data: { phone: string; familyName: string; familyCode: string; username: string; password: string; hospitalName?: string } }) => {
   const phone = data.phone.replace(/\D/g,"");
   const intlPhone = phone.startsWith("0")? "234"+phone.slice(1) : phone;
@@ -13,7 +15,6 @@ export const sendFamilySMS = createServerFn({ method: "POST" }).handler(async ({
     } catch (e) { console.error(e); }
   }
   try {
-    const { supabaseAdmin } = await import("@/integrations/supabase/admin");
     await supabaseAdmin.from("sms_logs").insert({ phone, message, family_code: data.familyCode, status: "queued" });
   } catch {}
   return { success: true, provider: "log", message, intlPhone };
