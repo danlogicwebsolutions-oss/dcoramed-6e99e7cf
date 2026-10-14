@@ -16,8 +16,13 @@ export const getProviderBusyWindows = createServerFn({ method: "POST" })
     }
     return input;
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const span = Date.parse(data.to) - Date.parse(data.from);
+    if (span < 0 || span > 62 * 24 * 3600 * 1000) throw new Error("Date range too large");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: prov } = await supabaseAdmin.from("providers").select("user_id, verification_status, is_active").eq("id", data.providerId).maybeSingle();
+    const isSelf = prov?.user_id === context.userId;
+    if (!prov || (!isSelf && (prov.verification_status !== "verified" || prov.is_active === false))) return [];
     const { data: rows } = await supabaseAdmin
       .from("provider_blackouts")
       .select("starts_at, ends_at")

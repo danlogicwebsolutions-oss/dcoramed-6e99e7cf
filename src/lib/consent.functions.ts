@@ -21,11 +21,15 @@ export const recordCookieConsent = createServerFn({ method: "POST" })
   .inputValidator((d) => schema.parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Store only a hash of the browser's secret token, so stored/visible keys
+    // can't be replayed to overwrite another visitor's choices.
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`cookie-consent:${data.visitorToken}`));
+    const tokenHash = "h_" + Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 60);
     const { error } = await supabaseAdmin
       .from("cookie_consents")
       .upsert(
         {
-          visitor_token: data.visitorToken,
+          visitor_token: tokenHash,
           essential: true,
           analytics: data.analytics,
           marketing: data.marketing,
@@ -39,7 +43,7 @@ export const recordCookieConsent = createServerFn({ method: "POST" })
     // Append-only consent history so admins can evidence and troubleshoot
     // exactly what a visitor chose, and when, for every change.
     await supabaseAdmin.from("cookie_consent_events").insert({
-      visitor_token: data.visitorToken,
+      visitor_token: tokenHash,
       action: data.action,
       essential: true,
       analytics: data.analytics,
