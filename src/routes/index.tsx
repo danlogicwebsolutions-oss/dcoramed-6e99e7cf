@@ -9,7 +9,21 @@ import { PublicNav } from "@/components/public-nav";
 import { MeetTheDoctors } from "@/components/meet-the-doctors";
 import { Testimonials } from "@/components/testimonials";
 import { Button } from "@/components/ui/button";
-import { DemoDialog } from "@/components/home-sections";
+import { DemoDialog, MetricsTicker, FeatureGrid } from "@/components/home-sections";
+import { TrustBadges } from "@/components/public-nav";
+import { Activity } from "lucide-react";
+import serviceVideo from "@/assets/service-video-consults.jpg";
+import serviceRx from "@/assets/service-eprescriptions.jpg";
+import serviceLab from "@/assets/service-lab-orders.jpg";
+import servicePay from "@/assets/service-secure-payments.jpg";
+import serviceHmo from "@/assets/service-hmo-claims.jpg";
+import serviceRecords from "@/assets/service-health-records.jpg";
+import portalPatients from "@/assets/portal-card-patients.jpg";
+import portalDoctors from "@/assets/portal-card-doctors.jpg";
+import portalHospitals from "@/assets/portal-card-hospitals.jpg";
+import portalPharmacies from "@/assets/portal-card-pharmacies.jpg";
+import portalLabs from "@/assets/portal-card-labs.jpg";
+import portalAdmins from "@/assets/portal-card-admins.jpg";
 import { useState } from "react";
 import heroDoctors from "@/assets/home-doctors.jpg.asset.json";
 import testimonialPhoto from "@/assets/home-testimonial.jpg.asset.json";
@@ -87,10 +101,15 @@ function Landing() {
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <PublicNav />
       <Hero />
+      <MetricsTicker />
       <HowItWorks />
+      <ServicesStrip />
+      <FeatureGrid />
       <Capabilities />
+      <TrustBadges />
       <VideoSection />
       <ProviderJoin onDemo={() => setDemo(true)} />
+      <PortalGrid />
       <MeetTheDoctors />
       <Quote />
       <Testimonials />
@@ -308,3 +327,93 @@ function CtaBand() {
     </section>
   );
 }
+
+/* -------------------------------- Services ------------------------------- */
+
+function ServicesStrip() {
+  const items = [
+    { i: Video, t: "Video consults", img: serviceVideo, alt: "Patient on a video consultation with a Nigerian doctor" },
+    { i: Pill, t: "E-prescriptions", img: serviceRx, alt: "Doctor writing a digital prescription on a tablet" },
+    { i: FlaskConical, t: "Lab orders", img: serviceLab, alt: "Laboratory scientist handling blood samples" },
+    { i: CreditCard, t: "Secure payments", img: servicePay, alt: "Patient paying securely on a smartphone" },
+    { i: FileCheck2, t: "HMO claims", img: serviceHmo, alt: "Administrator reviewing health insurance claims" },
+    { i: Activity, t: "Health records", img: serviceRecords, alt: "Nurse reviewing an electronic health record" },
+  ];
+  return (
+    <section className="bg-background border-y border-border">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-12 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-5 text-center">
+        {items.map((c) => (
+          <div key={c.t} className="flex flex-col items-center gap-3">
+            <div className="relative w-full aspect-[4/3] overflow-hidden rounded-2xl border border-primary/15">
+              <img
+                src={c.img}
+                alt={c.alt}
+                loading="lazy"
+                width={800}
+                height={600}
+                className="h-full w-full object-cover"
+              />
+              <div className="absolute bottom-1.5 right-1.5 h-8 w-8 rounded-xl bg-background/90 border border-primary/20 flex items-center justify-center">
+                <c.i className="h-4 w-4 text-primary" />
+              </div>
+            </div>
+            <div className="text-xs font-semibold text-primary">{c.t}</div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+
+/* --------------------------------- Portals -------------------------------- */
+
+function PortalGrid() {
+  return (
+    <section className="bg-background">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-20">
+        <div className="max-w-2xl mx-auto text-center mb-12">
+          <p className="text-[11px] uppercase tracking-[0.22em] text-accent font-bold">Our services</p>
+          <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold text-primary tracking-tight text-balance">
+            One platform for everyone in your care journey
+          </h2>
+          <p className="text-muted-foreground mt-3">
+            Patients, doctors, hospitals, pharmacies, laboratories and health plans all work inside the same
+            secure D-Coramed workspace.
+          </p>
+        </div>
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <PortalCard icon={HeartPulse} title="Patients" desc="Book verified doctors, join encrypted consultations and keep every record in one place." to="/auth" img={portalPatients} alt="Nigerian patient consulting a doctor on a laptop from home" />
+          <PortalCard icon={Stethoscope} title="Doctors & Nurses" desc="Run consultations, issue e-prescriptions, order labs and get paid automatically." to="/auth" img={portalDoctors} alt="Nigerian doctor and nurse reviewing a tablet together" />
+          <PortalCard icon={Building2} title="Hospitals & Health Plans" desc="Manage partner facilities, review claims and coordinate enrollee care." to="/auth" img={portalHospitals} alt="Modern Nigerian hospital reception with staff at work" />
+          <PortalCard icon={Pill} title="Pharmacies" desc="Receive dispatched prescriptions, fulfil orders and track deliveries." to="/auth" img={portalPharmacies} alt="Nigerian pharmacist checking medicine shelves" />
+          <PortalCard icon={FlaskConical} title="Laboratories" desc="Accept test orders and publish structured results straight to the patient record." to="/auth" img={portalLabs} alt="Nigerian lab scientist analyzing samples with a microscope" />
+          <PortalCard icon={ShieldCheck} title="Administrators" desc="Verify practitioner credentials, monitor payments and keep the platform trustworthy." to="/auth" img={portalAdmins} alt="Healthcare administrator reviewing dashboards on a computer" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PortalCard({ icon: Icon, title, desc, to, img, alt }: { icon: any; title: string; desc: string; to: string; img: string; alt: string }) {
+  return (
+    <Link to={to} className="group block">
+      <div className="h-full rounded-3xl bg-card border border-border shadow-soft hover:shadow-clinical transition-all hover:-translate-y-1 overflow-hidden">
+        <div className="relative aspect-[4/3] overflow-hidden">
+          <img src={img} alt={alt} loading="lazy" width={800} height={600} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300" />
+          <div className="absolute bottom-3 left-3 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy/95 text-brand-navy-foreground shadow-soft">
+            <Icon className="h-5 w-5" />
+          </div>
+        </div>
+        <div className="p-6">
+          <h3 className="text-xl font-bold text-primary">{title}</h3>
+          <p className="text-muted-foreground mt-2 text-sm leading-relaxed">{desc}</p>
+          <div className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-accent group-hover:gap-3 transition-all">
+            Continue <ArrowRight className="h-4 w-4" />
+          </div>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
