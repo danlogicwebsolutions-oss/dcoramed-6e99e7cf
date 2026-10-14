@@ -1,21 +1,26 @@
-
 import { createServerFn } from "@tanstack/react-start";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
-export const sendFamilySMS = createServerFn({ method: "POST" }).handler(async ({ data }: { data: { phone: string; familyName: string; familyCode: string; username: string; password: string; hospitalName?: string } }) => {
-  const phone = data.phone.replace(/\D/g,"");
-  const intlPhone = phone.startsWith("0")? "234"+phone.slice(1) : phone;
-  const message = `Welcome to ${data.hospitalName||"D-Coramed"}! Family: ${data.familyName} Code: ${data.familyCode} Login: ${data.username} / ${data.password} Top-up at /family-login`;
-  const termiiKey = process.env.TERMII_API_KEY;
-  const termiiSender = process.env.TERMII_SENDER_ID || "D-Coramed";
-  if (termiiKey) {
-    try {
-      const res = await fetch("https://api.ng.termii.com/api/sms/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to: intlPhone, from: termiiSender, sms: message, type: "plain", channel: "generic", api_key: termiiKey }) });
-      const json = await res.json();
-      return { success: true, provider: "termii", response: json };
-    } catch (e) { console.error(e); }
-  }
-  try {
-    await supabaseAdmin.from("sms_logs").insert({ phone, message, family_code: data.familyCode, status: "queued" });
-  } catch {}
-  return { success: true, provider: "log", message, intlPhone };
-});
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+
+/**
+ * Sends the family welcome text. Hospital staff only; the recipient and wording
+ * come from the stored family record, never from the request.
+ */
+export const sendFamilySMS = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ familyId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: fam } = await supabaseAdmin.from("hospital_families").select("id, hospital_id, family_name, family_code, primary_phone").eq("id", data.familyId).maybeSingle();
+    if (!fam) throw new Error("Family not found");
+    const { data: hospital } = await (context.supabase as any).from("hospitals").select("id, name, owner_user_id").eq("id", fam.hospital_id).maybeSingle();
+    if (!hospital) throw new Error("Forbidden");
+    if (hospital.owner_user_id !== context.userId) {
+      const { data: staff } = await (context.supabase as any).from("hospital_staff").select("id").eq("hospital_id", fam.hospital_id).eq("user_id", context.userId).eq("is_active", true).maybeSingle();
+      if (!staff) throw new Error("Forbidden");
+    }
+    const { sendSms } = await import("@/lib/sms.server");
+    const body = `Welcome to ${hospital.name ?? "D-Coramed"}! Your family account "${fam.family_name}" is ready. Family code: ${fam.family_code ?? "-"}. Enquiries: +234 913 130 8414`;
+    const sent = await sendSms({ to: fam.primary_phone, template: "family_welcome", recipientUserId: null, body: body.slice(0, 600) } as never).catch(() => false);
+    return { sent };
+  });
