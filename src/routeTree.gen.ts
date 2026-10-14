@@ -81,6 +81,7 @@ import { Route as AuthenticatedPrescriptionsRouteImport } from './routes/_authen
 import { Route as AuthenticatedProviderOnboardingRouteImport } from './routes/_authenticated/provider-onboarding'
 import { Route as AuthenticatedRecordsRouteImport } from './routes/_authenticated/records'
 import { Route as AuthenticatedSystemStatusRouteImport } from './routes/_authenticated/system-status'
+import { Route as AuthenticatedWorkflowGuideRouteImport } from './routes/_authenticated/workflow-guide'
 import { Route as ConsultBookingIdRouteImport } from './routes/consult.$bookingId'
 import { Route as GuidesOnlineConsultationPrepRouteImport } from './routes/guides.online-consultation-prep'
 import { Route as PProviderIdRouteImport } from './routes/p.$providerId'
@@ -494,6 +495,12 @@ const AuthenticatedSystemStatusRoute =
     path: '/system-status',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedWorkflowGuideRoute =
+  AuthenticatedWorkflowGuideRouteImport.update({
+    id: '/workflow-guide',
+    path: '/workflow-guide',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ConsultBookingIdRoute = ConsultBookingIdRouteImport.update({
   id: '/consult/$bookingId',
   path: '/consult/$bookingId',
@@ -669,6 +676,7 @@ export interface FileRoutesByFullPath {
   '/provider-onboarding': typeof AuthenticatedProviderOnboardingRoute
   '/records': typeof AuthenticatedRecordsRoute
   '/system-status': typeof AuthenticatedSystemStatusRoute
+  '/workflow-guide': typeof AuthenticatedWorkflowGuideRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
   '/p/$providerId': typeof PProviderIdRoute
@@ -760,6 +768,7 @@ export interface FileRoutesByTo {
   '/provider-onboarding': typeof AuthenticatedProviderOnboardingRoute
   '/records': typeof AuthenticatedRecordsRoute
   '/system-status': typeof AuthenticatedSystemStatusRoute
+  '/workflow-guide': typeof AuthenticatedWorkflowGuideRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
   '/p/$providerId': typeof PProviderIdRoute
@@ -853,6 +862,7 @@ export interface FileRoutesById {
   '/_authenticated/provider-onboarding': typeof AuthenticatedProviderOnboardingRoute
   '/_authenticated/records': typeof AuthenticatedRecordsRoute
   '/_authenticated/system-status': typeof AuthenticatedSystemStatusRoute
+  '/_authenticated/workflow-guide': typeof AuthenticatedWorkflowGuideRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
   '/p/$providerId': typeof PProviderIdRoute
@@ -946,6 +956,7 @@ export interface FileRouteTypes {
     | '/provider-onboarding'
     | '/records'
     | '/system-status'
+    | '/workflow-guide'
     | '/consult/$bookingId'
     | '/guides/online-consultation-prep'
     | '/p/$providerId'
@@ -1037,6 +1048,7 @@ export interface FileRouteTypes {
     | '/provider-onboarding'
     | '/records'
     | '/system-status'
+    | '/workflow-guide'
     | '/consult/$bookingId'
     | '/guides/online-consultation-prep'
     | '/p/$providerId'
@@ -1129,6 +1141,7 @@ export interface FileRouteTypes {
     | '/_authenticated/provider-onboarding'
     | '/_authenticated/records'
     | '/_authenticated/system-status'
+    | '/_authenticated/workflow-guide'
     | '/consult/$bookingId'
     | '/guides/online-consultation-prep'
     | '/p/$providerId'
@@ -1692,6 +1705,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSystemStatusRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/workflow-guide': {
+      id: '/_authenticated/workflow-guide'
+      path: '/workflow-guide'
+      fullPath: '/workflow-guide'
+      preLoaderRoute: typeof AuthenticatedWorkflowGuideRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/consult/$bookingId': {
       id: '/consult/$bookingId'
       path: '/consult/$bookingId'
@@ -1908,6 +1928,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedProviderOnboardingRoute: typeof AuthenticatedProviderOnboardingRoute
   AuthenticatedRecordsRoute: typeof AuthenticatedRecordsRoute
   AuthenticatedSystemStatusRoute: typeof AuthenticatedSystemStatusRoute
+  AuthenticatedWorkflowGuideRoute: typeof AuthenticatedWorkflowGuideRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1965,6 +1986,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedProviderOnboardingRoute: AuthenticatedProviderOnboardingRoute,
   AuthenticatedRecordsRoute: AuthenticatedRecordsRoute,
   AuthenticatedSystemStatusRoute: AuthenticatedSystemStatusRoute,
+  AuthenticatedWorkflowGuideRoute: AuthenticatedWorkflowGuideRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
