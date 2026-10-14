@@ -79,6 +79,12 @@ export const submitProviderApplication = createServerFn({ method: "POST" })
             "A provider record already exists for this email. Submit using the email address you signed in with.",
           );
         }
+        if (!byEmail.user_id) {
+          const { data: au } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+          if (!au?.user?.email_confirmed_at || (au.user.email ?? "").toLowerCase() !== submittedEmail) {
+            throw new Error("Please confirm your email address before claiming an existing practitioner record.");
+          }
+        }
         target = byEmail as any;
         claimingOrphan = !byEmail.user_id;
       }
