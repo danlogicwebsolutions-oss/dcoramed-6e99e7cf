@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Wallet, Users, Plus, LogOut } from "lucide-react";
+import { Wallet, Users, Plus, LogOut, QrCode } from "lucide-react";
+import { FamilyQR } from "@/components/hospital/family-qr";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -101,7 +102,8 @@ function FamilyDashboard() {
       <div className="grid md:grid-cols-3 gap-4">
         <Card className="bg-emerald-600 text-white"><CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="h-5 w-5" /> Your Balance</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold">₦{session.wallet.naira.toLocaleString()}</p><p className="text-xs opacity-80 mt-1">Available for treatment at hospital</p></CardContent></Card>
         <Card><CardHeader><CardTitle className="flex items-center gap-2"><Users className="h-5 w-5" /> Family Members</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold">{familyData?.patients?.length || 1}</p><p className="text-xs text-muted-foreground">Linked to same family account</p></CardContent></Card>
-        <Card><CardHeader><CardTitle>Family Code</CardTitle></CardHeader><CardContent><Badge variant="outline" className="text-lg font-mono">{familyData?.family?.family_code || session.family?.family_code || "—"}</Badge><p className="text-xs text-muted-foreground mt-2">Share with reception to link treatment</p></CardContent></Card>
+        <FamilyQR familyCode={familyData?.family?.family_code || session.family?.family_code || "----"} familyName={familyData?.family?.family_name || session.family?.family_name || session.patient.full_name} phone={session.patient.phone} />
+ <Card><CardHeader><CardTitle>Family Code (Text)</CardTitle></CardHeader><CardContent><Badge variant="outline" className="text-lg font-mono">{familyData?.family?.family_code || session.family?.family_code || "—"}</Badge><p className="text-xs text-muted-foreground mt-2">Share with reception to link treatment</p></CardContent></Card>
       </div>
 
       <Card>
