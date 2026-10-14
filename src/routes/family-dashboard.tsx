@@ -74,14 +74,7 @@ function FamilyDashboard() {
         currency: "NGN",
         callback: async (res: any) => {
           // Verify via edge function or server
-          const { error } = await supabase.from("wallet_transactions").insert({
-            patient_id: patientId,
-            amount_kobo: amountKobo,
-            paystack_ref: res.reference,
-            status: "success",
-            type: "topup",
-          });
-          if (!error) toast.success("Wallet topped up! Refresh to see balance");
+          toast.success(`Payment received (ref ${res.reference}). Reception will confirm it on your wallet.`);
         },
       });
       handler.openIframe();

@@ -17,6 +17,18 @@ export const broadcastToPatients = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    // Explicit admin check (owner or active hospital_admin staff).
+    const { data: hospRow } = await context.supabase.from("hospitals").select("owner_user_id").eq("id", data.hospitalId).maybeSingle();
+    if (!hospRow) throw new Error("Hospital not found.");
+    if (hospRow.owner_user_id !== context.userId) {
+      const { data: adm } = await context.supabase.from("hospital_staff").select("id").eq("hospital_id", data.hospitalId).eq("user_id", context.userId).eq("job_role", "hospital_admin").eq("is_active", true).maybeSingle();
+      if (!adm) throw new Error("Only the hospital admin can send messages to all patients.");
+    }
+    // Block links and contact details in patient blasts to prevent phishing.
+    const LINKISH = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|ng|net|org|io|co|xyz|link|ly)\b|@)/iu;
+    if (LINKISH.test(data.title) || LINKISH.test(data.message)) {
+      throw new Error("Patient broadcasts cannot contain links or email addresses.");
+    }
     const { data: ann, error } = await context.supabase
       .from("hospital_announcements")
       .insert({ hospital_id: data.hospitalId, message: `${data.title}: ${data.message}`, kind: "update", audience: "all", created_by: context.userId, ends_at: new Date(Date.now() + 7 * 864e5).toISOString() })

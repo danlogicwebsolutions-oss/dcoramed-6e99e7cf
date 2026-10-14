@@ -27,6 +27,10 @@ export const getOrCreatePatient = createServerFn({ method: "POST" })
         if (byEmail.user_id && byEmail.user_id !== context.userId) {
           throw new Error("This email is already linked to another D-Coramed patient account.");
         }
+        const { data: au } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+        if (!au?.user?.email_confirmed_at || (au.user.email ?? "").toLowerCase() !== email) {
+          throw new Error("Please confirm your email address before we link your existing patient record.");
+        }
         await supabaseAdmin.from("patients").update({ user_id: context.userId }).eq("id", byEmail.id);
         return { id: byEmail.id as string };
       }

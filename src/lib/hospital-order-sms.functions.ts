@@ -24,6 +24,12 @@ export const smsPatientAboutOrder = createServerFn({ method: "POST" })
     const { data: enc } = await context.supabase
       .from("hospital_encounters").select("hospital_id, hospital_patient_id").eq("id", data.encounterId).maybeSingle();
     if (!enc) return { sent: false };
+    // Caller must be active staff (or owner) of the encounter's hospital.
+    const { data: hosp } = await context.supabase.from("hospitals").select("owner_user_id").eq("id", enc.hospital_id).maybeSingle();
+    if (hosp?.owner_user_id !== context.userId) {
+      const { data: staff } = await context.supabase.from("hospital_staff").select("id").eq("hospital_id", enc.hospital_id).eq("user_id", context.userId).eq("is_active", true).maybeSingle();
+      if (!staff) throw new Error("Forbidden");
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { sendSms } = await import("@/lib/sms.server");
     const [{ data: p }, { data: h }] = await Promise.all([
@@ -32,7 +38,7 @@ export const smsPatientAboutOrder = createServerFn({ method: "POST" })
     ]);
     if (!p?.phone) return { sent: false };
     const first = (p.full_name ?? "").split(" ")[0] || "there";
-    const body = `${h?.name ?? "Your hospital"}: Hello ${first}, your doctor has requested ${WHAT[data.kind]}${data.detail ? ` (${data.detail})` : ""}. Please proceed to the right desk to continue. Enquiries: +234 913 130 8414`;
+    const body = `${h?.name ?? "Your hospital"}: Hello ${first}, your doctor has requested ${WHAT[data.kind]}. Please proceed to the right desk to continue. Enquiries: +234 913 130 8414`;
     const sent = await sendSms({ to: p.phone, template: "hospital_order_followup", recipientUserId: p.user_id, body: body.slice(0, 600) }).catch(() => false);
     return { sent };
   });

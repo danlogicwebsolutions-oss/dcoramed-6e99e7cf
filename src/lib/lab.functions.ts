@@ -109,14 +109,25 @@ export const updateLabOrder = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data, context }) => {
     const lib = await import("@/lib/lab.server");
-    await lib.assertLabStaff(context.userId);
     const order = await lib.loadLabOrder(data.orderId);
     if (order.status !== "completed") {
       throw new Error("Only published results can be updated.");
     }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: owner } = await supabaseAdmin.from("lab_orders").select("lab_user_id").eq("id", order.id).maybeSingle();
+    const isAdmin = await lib.hasRole(context.userId, "platform_admin");
+    const isAssignedLab = Boolean(owner?.lab_user_id) && owner?.lab_user_id === context.userId;
+    const isOrderingDoctor = order.provider_user_id === context.userId;
     const patch: Record<string, unknown> = {};
-    if (data.resultNotes !== undefined) patch.result_notes = data.resultNotes;
-    if (data.doctorReviewNote !== undefined) patch.doctor_review_note = data.doctorReviewNote;
+    if (data.resultNotes !== undefined) {
+      if (!isAdmin && !isAssignedLab) throw new Error("Only the lab that published this result can edit it.");
+      patch.result_notes = data.resultNotes;
+    }
+    if (data.doctorReviewNote !== undefined) {
+      if (!isAdmin && !isOrderingDoctor && !isAssignedLab) throw new Error("Only the ordering doctor can add a review note.");
+      patch.doctor_review_note = data.doctorReviewNote;
+    }
+    if (Object.keys(patch).length === 0) return { ok: true };
     await lib.updateLabOrder(order.id, patch);
     await lib.notifyLab([order.patient_user_id, order.provider_user_id], {
       orderId: order.id, bookingId: order.booking_id, kind: "lab_result_updated",

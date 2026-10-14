@@ -131,6 +131,14 @@ export const chaseOnboarding = createServerFn({ method: "POST" })
   .inputValidator((d) => chaseSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    // Only chase people who actually have an account/application on file.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const email = data.email.trim().toLowerCase();
+    const [{ data: prov }, { data: prof }] = await Promise.all([
+      supabaseAdmin.from("providers").select("id").ilike("email", email).limit(1),
+      supabaseAdmin.from("profiles").select("id").ilike("email", email).limit(1),
+    ]);
+    if (!(prov && prov.length) && !(prof && prof.length)) throw new Error("No applicant with that email is on file.");
     const { sendServerEmail } = await import("@/lib/email/enqueue.server");
 
     const lines = [
@@ -139,14 +147,13 @@ export const chaseOnboarding = createServerFn({ method: "POST" })
       data.missing.length > 0
         ? `Still outstanding:\n- ${data.missing.slice(0, 15).join("\n- ")}`
         : "Please open your portal and confirm your credential file is complete.",
-      data.note ?? "",
     ].filter(Boolean);
 
     const result = await sendServerEmail({
       templateName: "lifecycle-notice",
-      recipientEmail: data.email,
+      recipientEmail: email,
       category: "account_security",
-      idempotencyKey: `onboarding-chase-${data.email}-${new Date().toISOString().slice(0, 13)}`,
+      idempotencyKey: `onboarding-chase-${email}-${new Date().toISOString().slice(0, 13)}`,
       templateData: {
         heading: "Action needed: complete your D-Coramed verification",
         bodyText: lines.join("\n"),

@@ -1726,6 +1726,83 @@ export type Database = {
           },
         ]
       }
+      hospital_families: {
+        Row: {
+          created_at: string | null
+          family_code: string | null
+          family_name: string
+          hospital_id: string
+          id: string
+          primary_phone: string
+        }
+        Insert: {
+          created_at?: string | null
+          family_code?: string | null
+          family_name: string
+          hospital_id: string
+          id?: string
+          primary_phone: string
+        }
+        Update: {
+          created_at?: string | null
+          family_code?: string | null
+          family_name?: string
+          hospital_id?: string
+          id?: string
+          primary_phone?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_families_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_family_members: {
+        Row: {
+          created_at: string | null
+          family_id: string
+          id: string
+          is_primary: boolean | null
+          patient_id: string
+          relationship: string
+        }
+        Insert: {
+          created_at?: string | null
+          family_id: string
+          id?: string
+          is_primary?: boolean | null
+          patient_id: string
+          relationship?: string
+        }
+        Update: {
+          created_at?: string | null
+          family_id?: string
+          id?: string
+          is_primary?: boolean | null
+          patient_id?: string
+          relationship?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_family_members_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_families"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_family_members_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hospital_hmo_receivables: {
         Row: {
           amount_kobo: number
@@ -2301,92 +2378,147 @@ export type Database = {
           },
         ]
       }
+      hospital_patient_wallets: {
+        Row: {
+          balance_kobo: number
+          created_at: string | null
+          hospital_id: string
+          id: string
+          patient_id: string
+        }
+        Insert: {
+          balance_kobo?: number
+          created_at?: string | null
+          hospital_id: string
+          id?: string
+          patient_id: string
+        }
+        Update: {
+          balance_kobo?: number
+          created_at?: string | null
+          hospital_id?: string
+          id?: string
+          patient_id?: string
+        }
+        Relationships: []
+      }
       hospital_patients: {
         Row: {
           address: string | null
           allergies: string | null
           blood_group: string | null
+          can_login: boolean | null
           created_at: string
           created_by: string | null
           date_of_birth: string | null
           email: string | null
+          family_id: string | null
+          family_role: string | null
           full_name: string
           gender: string | null
           hmo_employer: string | null
           hmo_enrollee_id: string | null
+          hmo_label: string | null
           hmo_plan_type: string | null
           hmo_principal_name: string | null
           hmo_principal_relationship: string | null
           hmo_provider: string | null
           hospital_id: string
           id: string
+          login_phone: string | null
           mrn: string
           next_of_kin_name: string | null
           next_of_kin_phone: string | null
           notes: string | null
           payer_type: string
+          payment_method: string | null
+          payment_provider: string | null
           phone: string | null
           platform_patient_id: string | null
           updated_at: string
           user_id: string | null
+          wallet_id: string | null
         }
         Insert: {
           address?: string | null
           allergies?: string | null
           blood_group?: string | null
+          can_login?: boolean | null
           created_at?: string
           created_by?: string | null
           date_of_birth?: string | null
           email?: string | null
+          family_id?: string | null
+          family_role?: string | null
           full_name: string
           gender?: string | null
           hmo_employer?: string | null
           hmo_enrollee_id?: string | null
+          hmo_label?: string | null
           hmo_plan_type?: string | null
           hmo_principal_name?: string | null
           hmo_principal_relationship?: string | null
           hmo_provider?: string | null
           hospital_id: string
           id?: string
+          login_phone?: string | null
           mrn: string
           next_of_kin_name?: string | null
           next_of_kin_phone?: string | null
           notes?: string | null
           payer_type?: string
+          payment_method?: string | null
+          payment_provider?: string | null
           phone?: string | null
           platform_patient_id?: string | null
           updated_at?: string
           user_id?: string | null
+          wallet_id?: string | null
         }
         Update: {
           address?: string | null
           allergies?: string | null
           blood_group?: string | null
+          can_login?: boolean | null
           created_at?: string
           created_by?: string | null
           date_of_birth?: string | null
           email?: string | null
+          family_id?: string | null
+          family_role?: string | null
           full_name?: string
           gender?: string | null
           hmo_employer?: string | null
           hmo_enrollee_id?: string | null
+          hmo_label?: string | null
           hmo_plan_type?: string | null
           hmo_principal_name?: string | null
           hmo_principal_relationship?: string | null
           hmo_provider?: string | null
           hospital_id?: string
           id?: string
+          login_phone?: string | null
           mrn?: string
           next_of_kin_name?: string | null
           next_of_kin_phone?: string | null
           notes?: string | null
           payer_type?: string
+          payment_method?: string | null
+          payment_provider?: string | null
           phone?: string | null
           platform_patient_id?: string | null
           updated_at?: string
           user_id?: string | null
+          wallet_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "hospital_patients_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_families"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "hospital_patients_hospital_id_fkey"
             columns: ["hospital_id"]
@@ -2399,6 +2531,13 @@ export type Database = {
             columns: ["platform_patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_patients_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
             referencedColumns: ["id"]
           },
         ]
@@ -4265,6 +4404,36 @@ export type Database = {
         }
         Relationships: []
       }
+      service_prices: {
+        Row: {
+          category: string | null
+          created_at: string | null
+          id: string
+          is_active: boolean | null
+          price: number
+          service_key: string
+          service_label: string
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          price: number
+          service_key: string
+          service_label: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          price?: number
+          service_key?: string
+          service_label?: string
+        }
+        Relationships: []
+      }
       sms_logs: {
         Row: {
           created_at: string
@@ -4501,6 +4670,119 @@ export type Database = {
         }
         Relationships: []
       }
+      wallet_transactions: {
+        Row: {
+          amount: number
+          amount_kobo: number | null
+          created_at: string | null
+          created_by: string | null
+          description: string | null
+          hospital_id: string | null
+          id: string
+          new_balance: number
+          patient_id: string
+          payment_method: string | null
+          paystack_reference: string | null
+          previous_balance: number
+          reference_id: string | null
+          service_key: string | null
+          service_label: string | null
+          status: string | null
+          type: string
+          wallet_id: string | null
+        }
+        Insert: {
+          amount: number
+          amount_kobo?: number | null
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          hospital_id?: string | null
+          id?: string
+          new_balance: number
+          patient_id: string
+          payment_method?: string | null
+          paystack_reference?: string | null
+          previous_balance: number
+          reference_id?: string | null
+          service_key?: string | null
+          service_label?: string | null
+          status?: string | null
+          type: string
+          wallet_id?: string | null
+        }
+        Update: {
+          amount?: number
+          amount_kobo?: number | null
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          hospital_id?: string | null
+          id?: string
+          new_balance?: number
+          patient_id?: string
+          payment_method?: string | null
+          paystack_reference?: string | null
+          previous_balance?: number
+          reference_id?: string | null
+          service_key?: string | null
+          service_label?: string | null
+          status?: string | null
+          type?: string
+          wallet_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wallet_transactions_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wallets: {
+        Row: {
+          balance: number
+          created_at: string | null
+          currency: string | null
+          id: string
+          patient_id: string
+          patient_name: string | null
+          status: string | null
+          total_spent: number | null
+          total_topped_up: number | null
+          updated_at: string | null
+          user_id: string | null
+        }
+        Insert: {
+          balance?: number
+          created_at?: string | null
+          currency?: string | null
+          id?: string
+          patient_id: string
+          patient_name?: string | null
+          status?: string | null
+          total_spent?: number | null
+          total_topped_up?: number | null
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          balance?: number
+          created_at?: string | null
+          currency?: string | null
+          id?: string
+          patient_id?: string
+          patient_name?: string | null
+          status?: string | null
+          total_spent?: number | null
+          total_topped_up?: number | null
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       webhook_events: {
         Row: {
           event_id: string
@@ -4533,7 +4815,33 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      view_daily_deposits: {
+        Row: {
+          day: string | null
+          total_amount_naira: number | null
+          total_deposits: number | null
+          unique_patients: number | null
+        }
+        Relationships: []
+      }
+      view_hospital_income: {
+        Row: {
+          hospital_id: string | null
+          total_charged: number | null
+          total_deposited: number | null
+          total_transactions: number | null
+        }
+        Relationships: []
+      }
+      view_top_depositors: {
+        Row: {
+          deposit_count: number | null
+          last_deposit: string | null
+          patient_id: string | null
+          total_deposited: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       booking_queue_status: {
@@ -4547,6 +4855,36 @@ export type Database = {
           queue_seq: number
         }[]
       }
+      deduct_wallet: {
+        Args: {
+          p_amount: number
+          p_desc: string
+          p_patient_id: string
+          p_reference_id: string
+          p_service_key: string
+          p_service_label: string
+        }
+        Returns: Json
+      }
+      deposit_to_patient_wallet: {
+        Args: {
+          p_amount_kobo: number
+          p_hospital_id: string
+          p_patient_id: string
+          p_reference: string
+        }
+        Returns: number
+      }
+      get_patient_wallet_balance: {
+        Args: { p_family_code: string; p_phone: string }
+        Returns: {
+          balance_kobo: number
+          hospital_id: string
+          patient_id: string
+          patient_name: string
+        }[]
+      }
+      get_wallet_reports: { Args: { p_hospital_id?: string }; Returns: Json }
       has_hospital_role: {
         Args: { _hospital_id: string; _roles: string[]; _user_id: string }
         Returns: boolean
@@ -4694,6 +5032,25 @@ export type Database = {
         Args: { _days: number; _hospital_id: string }
         Returns: undefined
       }
+      topup_wallet:
+        | {
+            Args: {
+              p_amount: number
+              p_desc?: string
+              p_method?: string
+              p_patient_id: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_amount: number
+              p_desc: string
+              p_method: string
+              p_patient_id: string
+            }
+            Returns: undefined
+          }
     }
     Enums: {
       admission_status_type:

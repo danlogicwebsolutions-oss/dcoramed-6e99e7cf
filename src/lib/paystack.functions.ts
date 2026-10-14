@@ -60,7 +60,7 @@ export const verifyPaystackTransaction = createServerFn({ method: "POST" })
     const expectedKobo =
       amounts?.session_fee_kobo == null ? null : amounts.session_fee_kobo + (amounts.nurse_fee_kobo ?? 0);
 
-    const amountOk = expectedKobo == null || json.data.amount >= expectedKobo;
+    const amountOk = expectedKobo != null && json.data.amount === expectedKobo && ((json.data as any).currency ?? "NGN") === "NGN";
     const paid = json.data.status === "success" && amountOk;
 
     if (json.data.status === "success" && !amountOk) {

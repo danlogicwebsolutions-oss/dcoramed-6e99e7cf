@@ -7,7 +7,7 @@ export default function WalletReports() {
   useEffect(()=>{ (async()=>{
     const {data}=await supabase.rpc("get_wallet_reports");
     setReports(data);
-    const {data:d}=await supabase.from("view_daily_deposits").select("*").eq("hospital_id", hospitalId) // SECURITY FIX: filter by own hospital.order("day",{ascending:false});
+    const {data:d}=await supabase.from("view_daily_deposits").select("*").order("day",{ascending:false});
     if(d) setDaily(d);
   })() },[]);
   if(!reports) return <div className="p-8">Loading...</div>;

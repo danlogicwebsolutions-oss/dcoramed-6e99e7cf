@@ -97,7 +97,7 @@ function Consult() {
       if (b) {
         const { data: pr } = await supabase.from("providers").select("*").eq("id", b.provider_id).maybeSingle();
         setProvider(pr);
-        const { data: pt } = await supabase.from("patients").select("*").eq("hospital_id", currentHospitalId) // SECURITY FIX: only own patients.eq("id", b.patient_id).maybeSingle();
+        const { data: pt } = await supabase.from("patients").select("*").eq("id", b.patient_id).maybeSingle();
         setPatient(pt);
         // Fire the consult-starting reminder once; failures land in notification_log.
         notify({ data: { bookingId, kind: "consult_starting" } }).catch(() => {});
