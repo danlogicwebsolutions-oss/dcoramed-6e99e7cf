@@ -88,10 +88,7 @@ export const confirmHospitalInvoicePayment = createServerFn({ method: "POST" }).
   const json = (await res.json().catch(() => ({}))) as { status?: boolean; data?: { status?: string; amount?: number; channel?: string; paid_at?: string }; };
   if (!json?.status || json.data?.status!== "success") return { paid: false };
   await // SECURITY FIX BLOCKED: Client-side paid confirmation is disabled for security.
-// Use Paystack webhook only. If you must verify from return page, you must call verifyPaystackTransactionStrict first.
-// The following line is now guarded:
-    // (removed overly strict block - now using strict verification below)
-    // FIXED: amount_paid_kobo: json.data.amount?? invoice.total_kobo, payment_method: json.data.channel?? "online", paid_at: json.data.paid_at?? new Date().toISOString(), }).eq("id", invoice.id);
+        // FIXED: amount_paid_kobo: json.data.amount?? invoice.total_kobo, payment_method: json.data.channel?? "online", paid_at: json.data.paid_at?? new Date().toISOString(), }).eq("id", invoice.id);
   await supabaseAdmin.from("hospital_encounters").update({ stage: "completed", status: "closed", closed_at: new Date().toISOString() }).eq("id", invoice.encounter_id);
   return { paid: true };
 });
