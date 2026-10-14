@@ -10,12 +10,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import {
   Loader2, ShieldCheck, Stethoscope, HeartPulse, Building2, FlaskConical, Pill,
-  Users, ArrowLeft, ArrowRight,
+  Users, ArrowLeft, ArrowRight, Plus, Clock3, BadgeCheck, Eye, EyeOff, Mail, LockKeyhole, Apple,
 } from "lucide-react";
 import logo from "@/assets/dcoramed-logo.png";
 import { lovable } from "@/integrations/lovable";
 import { friendlyAuthError } from "@/lib/auth-errors";
-import { PortalBackdrop, portalPhoto } from "@/components/portal-backdrop";
+import loginPhoto from "@/assets/login-doctors.jpg.asset.json";
 import { useServerFn } from "@tanstack/react-start";
 import { submitSupportMessage } from "@/lib/support.functions";
 
@@ -60,7 +60,8 @@ const ADMIN_PORTAL = {
 function AuthPage() {
   const nav = useNavigate();
   const { session, loading, roles, primaryRole } = useAuth();
-  const [portal, setPortal] = useState<Portal | null>(null);
+  const [portal, setPortal] = useState<Portal>(PORTALS[0]);
+  const [mode, setMode] = useState("signin");
 
   // Role-based redirect matrix: wait for roles to resolve, then send each
   // account type to its own portal home (fallback: /dashboard).
@@ -84,155 +85,49 @@ function AuthPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-background text-foreground relative overflow-hidden">
-      <PortalBackdrop portal={portal?.key ?? "default"} tone="light" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(6,182,212,0.10),transparent_55%)]" />
-
-      <header className="relative z-10 mx-auto max-w-6xl px-4 pt-8 flex items-center justify-between">
-        <Link to="/" className="flex items-center gap-2">
-          <img src={logo} alt="" className="h-9 w-9" />
-          <div className="leading-tight">
-            <div className="font-bold tracking-wide">D-CORAMED</div>
-            <div className="text-[10px] uppercase tracking-[0.3em] text-primary/80">Healthcare Portal</div>
-          </div>
-        </Link>
-        <Link to="/" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
-          <ArrowLeft className="h-3 w-3" /> Back to home
-        </Link>
-      </header>
-
-      <main className="relative z-10 mx-auto max-w-6xl px-4 py-10">
-        <div className="text-center mb-10">
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight">
-            D-Cora<span className="text-primary">med</span> Healthcare Technology Portal
-          </h1>
-          <p className="italic text-muted-foreground mt-2">Your Health… We Care</p>
-          <div className="inline-flex items-center gap-2 mt-5 rounded-full border border-primary/20 bg-primary/10 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.25em] text-primary">
-            <ShieldCheck className="h-3 w-3" /> Secure Health Portal
+    <main className="login-split">
+      <section className="login-photo" aria-label="Healthcare professionals">
+        <img src={loginPhoto.url} alt="Doctor wearing scrubs and a stethoscope" fetchPriority="high" />
+        <div className="login-photo-overlay" />
+        <div className="login-photo-copy">
+          <h1>Compassionate Care.<br />Trusted Expertise.</h1>
+          <p>Connect with healthcare professionals for compassionate, coordinated patient care.</p>
+          <div className="login-badges">
+            <span><ShieldCheck /><span>Secure<br />healthcare</span></span>
+            <span><Clock3 /><span>Connected<br />care</span></span>
+            <span><BadgeCheck /><span>Verified<br />professionals</span></span>
           </div>
         </div>
-
-        {!portal ? (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {PORTALS.map((p) => (
-              <button
-                key={p.key}
-                onClick={() => setPortal(p)}
-                className="group text-left rounded-2xl border border-border bg-card shadow-sm overflow-hidden hover:border-primary/40 hover:shadow-lg hover:shadow-primary/10 transition"
-              >
-                <div className="relative h-32 w-full overflow-hidden">
-                  <img
-                    src={portalPhoto(p.key).src}
-                    alt={portalPhoto(p.key).alt}
-                    loading="lazy"
-                    width={1280}
-                    height={832}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" />
-                  <div className={`absolute bottom-3 left-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br ${p.tone} shadow-lg ring-4 ring-card`}>
-                    <p.icon className="h-5 w-5 text-white" />
-                  </div>
-                </div>
-                <div className="p-6">
-                  <div className="font-semibold text-lg text-foreground">{p.title}</div>
-                  <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{p.blurb}</p>
-                  <div className="mt-5 inline-flex items-center gap-2 font-semibold text-primary text-xs uppercase tracking-widest">
-                    Enter <ArrowRight className="h-3 w-3 group-hover:translate-x-1 transition-transform" />
-                  </div>
-                </div>
-              </button>
-            ))}
-            <Link
-              to="/admin-login"
-              className="group text-left rounded-2xl border border-border bg-card shadow-sm overflow-hidden hover:border-primary/40 hover:shadow-lg hover:shadow-primary/10 transition"
-            >
-              <div className="relative h-32 w-full overflow-hidden">
-                <img
-                  src={portalPhoto("admin").src}
-                  alt={portalPhoto("admin").alt}
-                  loading="lazy"
-                  width={1280}
-                  height={832}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-card via-card/30 to-transparent" />
-                <div className="absolute bottom-3 left-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-emerald-700 shadow-lg ring-4 ring-card">
-                  <ShieldCheck className="h-5 w-5 text-white" />
-                </div>
-              </div>
-              <div className="p-6">
-                <div className="font-semibold text-lg text-foreground">{ADMIN_PORTAL.title}</div>
-                <p className="text-sm text-muted-foreground mt-2 leading-relaxed">{ADMIN_PORTAL.blurb}</p>
-                <div className="mt-5 inline-flex items-center gap-2 font-semibold text-primary text-xs uppercase tracking-widest">
-                  Enter console <ArrowRight className="h-3 w-3 group-hover:translate-x-1 transition-transform" />
-                </div>
-              </div>
-            </Link>
+      </section>
+      <section className="login-form-side">
+        <div className="login-card">
+          <Link to="/" className="login-brand"><span className="login-cross"><Plus aria-hidden="true" /></span>MedCare Hub</Link>
+          <h2>{mode === "signin" ? "Welcome back" : portal.key === "hospital" ? "Request access" : "Create account"}</h2>
+          <p className="login-intro">{mode === "signin" ? "Please sign in to your account to continue" : "Your Health… We Care"}</p>
+          <div className="space-y-1.5 mt-5">
+            <Label htmlFor="login-role">Your role</Label>
+            <Select value={portal.key} onValueChange={(key) => {
+              if (key === "admin") { nav({ to: "/admin-login" }); return; }
+              const chosen = PORTALS.find((p) => p.key === key);
+              if (chosen) { setPortal(chosen); setMode("signin"); }
+            }}>
+              <SelectTrigger id="login-role"><SelectValue /></SelectTrigger>
+              <SelectContent>{PORTALS.map((p) => <SelectItem key={p.key} value={p.key}>{p.title.replace(" Login", "")}</SelectItem>)}<SelectItem value="admin">Platform administrator</SelectItem></SelectContent>
+            </Select>
           </div>
-        ) : (
-          <div className="max-w-lg mx-auto">
-            <button onClick={() => setPortal(null)} className="text-xs text-muted-foreground hover:text-foreground mb-4 inline-flex items-center gap-1">
-              <ArrowLeft className="h-3 w-3" /> Choose a different portal
-            </button>
-            <div className="rounded-2xl border border-border bg-card shadow-xl overflow-hidden">
-              <div className="relative h-40 w-full overflow-hidden">
-                <img
-                  src={portalPhoto(portal.key).src}
-                  alt={portalPhoto(portal.key).alt}
-                  width={1280}
-                  height={832}
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-card via-card/60 to-transparent" />
-                <div className="absolute bottom-4 left-6 flex items-center gap-3">
-                  <div className={`h-11 w-11 rounded-full bg-gradient-to-br ${portal.tone} flex items-center justify-center shadow-lg ring-4 ring-card`}>
-                    <portal.icon className="h-5 w-5 text-white" />
-                  </div>
-                  <div>
-                    <div className="font-semibold text-foreground text-lg">{portal.title}</div>
-                    <div className="text-xs text-muted-foreground">{portal.blurb}</div>
-                  </div>
-                </div>
-              </div>
-              <div className="p-8 pt-6">
-              <Tabs defaultValue="signin">
-                <TabsList className="grid grid-cols-2 w-full bg-muted">
-                  <TabsTrigger value="signin">Sign in</TabsTrigger>
-                  <TabsTrigger value="signup">{portal.key === "hospital" ? "Request access" : "Create account"}</TabsTrigger>
-                </TabsList>
-                <TabsContent value="signin"><SignInForm /></TabsContent>
-                <TabsContent value="signup">
-                  {portal.key === "hospital"
-                    ? <HospitalRequestForm />
-                    : <SignUpForm defaultRole={portal.defaultRole} portal={portal.key} />}
-                </TabsContent>
-              </Tabs>
-              <p className="text-[11px] text-muted-foreground text-center mt-5">
-                Provider & institutional accounts must be verified by a D-Coramed super admin before elevated access.
-              </p>
-              </div>
-            </div>
-            <p className="text-center text-[11px] text-muted-foreground mt-6">
-              By continuing you agree to our{" "}
-              <Link to="/terms" className="underline hover:text-foreground">Terms</Link> and{" "}
-              <Link to="/privacy" className="underline hover:text-foreground">Privacy Policy</Link>.
-            </p>
-          </div>
-        )}
-
-        <footer className="mt-16 text-center text-[11px] text-muted-foreground">
-          © {new Date().getFullYear()} D-Coramed Healthcare Technology · Operated by Dan Logic Web Solutions · CAC BNR: 9473019 · NDPC/DCP/12884<br />
-          Secure · Modern · Compliant Healthcare
-        </footer>
-      </main>
-    </div>
+          {mode === "signin" ? <SignInForm /> : portal.key === "hospital" ? <HospitalRequestForm /> : <SignUpForm key={portal.key} defaultRole={portal.defaultRole} portal={portal.key} />}
+          <Button variant="link" className="w-full mt-3 font-semibold" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>{mode === "signin" ? portal.key === "hospital" ? "Request hospital access" : "Create one" : "Already have an account? Sign in"}</Button>
+        </div>
+        <footer className="login-footer">© {new Date().getFullYear()} D-Coramed · <Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link><br /><Link to="/">Back to home</Link></footer>
+      </section>
+    </main>
   );
 }
 
 function SignInForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [needsVerify, setNeedsVerify] = useState(false);
@@ -299,42 +194,22 @@ function SignInForm() {
 
   return (
     <form onSubmit={submit} className="space-y-4 mt-5">
-      <Button type="button" onClick={google} disabled={googleBusy} className="w-full bg-card text-foreground hover:bg-muted font-semibold border border-border">
-        {googleBusy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : (
-          <svg className="h-4 w-4 mr-2" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
-        )}
-        Continue with Google
-      </Button>
-      <div className="relative py-1"><div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div><div className="relative flex justify-center text-[10px] uppercase tracking-widest"><span className="bg-card px-2 text-muted-foreground">or with email</span></div></div>
       <div className="space-y-1.5">
-        <Label htmlFor="si-email" className="font-medium text-muted-foreground">Email</Label>
-        <Input id="si-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="bg-muted/40" />
+        <Label htmlFor="si-email">Email address</Label>
+        <div className="login-input-wrap"><Mail aria-hidden="true" /><Input id="si-email" type="email" autoComplete="email" placeholder="you@example.com" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="si-pw" className="font-medium text-muted-foreground">Password</Label>
-        <Input id="si-pw" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="bg-muted/40" />
+        <Label htmlFor="si-pw">Password</Label>
+        <div className="login-input-wrap"><LockKeyhole aria-hidden="true" /><Input id="si-pw" type={showPassword ? "text" : "password"} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /><Button type="button" variant="ghost" size="icon" className="login-password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff /> : <Eye />}</Button></div>
       </div>
-      <Button type="submit" className="w-full font-semibold shadow-lg shadow-primary/20" disabled={busy}>
-        {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />} Sign in
-      </Button>
-      {needsVerify && (
-        <div className="rounded-lg border border-primary/20 bg-primary/10 p-3 text-xs text-foreground/80">
-          Your email address isn't verified yet. We sent a confirmation link when you registered.
-        </div>
-      )}
-      <Button
-        type="button"
-        variant="outline"
-        onClick={resendVerification}
-        disabled={resending || cooldown > 0}
-        className="w-full text-foreground hover:bg-muted"
-      >
-        {resending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-        {cooldown > 0 ? `Resend verification email (${cooldown}s)` : "Resend verification email"}
-      </Button>
-      <button type="button" onClick={forgot} className="text-xs font-medium text-primary hover:text-primary/80 underline w-full text-center">
-        Forgot password?
-      </button>
+      <div className="flex justify-end"><Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={forgot}>Forgot password?</Button></div>
+      <Button type="submit" className="login-submit w-full" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}Login</Button>
+      {needsVerify && <div className="space-y-2 text-xs text-muted-foreground"><p>Your email address isn't verified yet.</p><Button type="button" variant="outline" onClick={resendVerification} disabled={resending || cooldown > 0} className="w-full">{cooldown > 0 ? `Resend verification email (${cooldown}s)` : "Resend verification email"}</Button></div>}
+      <div className="login-divider"><span>or continue with</span></div>
+      <div className="grid grid-cols-2 gap-3">
+        <Button type="button" variant="outline" onClick={google} disabled={googleBusy}>{googleBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <span className="font-bold">G</span>}Google</Button>
+        <Button type="button" variant="outline" disabled title="Apple sign-in is not configured"><Apple className="h-4 w-4" />Apple</Button>
+      </div>
     </form>
   );
 }

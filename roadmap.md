@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Match login to split-screen reference and verify inline role selection and existing account flows
 - [x] Move role guides into the left sidebar and hide fixed dashboard guides
 - [x] Restrict server indicators to hospital administrators
 - [x] Organize page links and workflow sections into sidebar dropdowns with one active workspace; signed-in doctor guide and inbox tab switching verified
