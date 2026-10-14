@@ -418,7 +418,7 @@ function HospitalAdmin() {
           </Card>
 
           <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="h-5 w-5" /> Hospital wallet</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="h-5 w-5" /> Hospital Settlement Account</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               {wallet?.ready ? (
                 <p className="text-sm">
