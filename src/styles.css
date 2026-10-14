@@ -334,3 +334,62 @@ html.a11y-high-contrast :focus-visible {
     border-radius: 10px;
   }
 }
+
+/* Photo-matched clinical workspaces; all colors inherit the platform tokens. */
+.reference-app > div > header { background: var(--background); color: var(--foreground); border-color: var(--border); }
+.reference-app > div > header button { color: var(--primary); }
+.reference-app > div > header input { color: var(--foreground); background: var(--card); }
+.reference-app > div > header input::placeholder { color: var(--muted-foreground); }
+.reference-app [data-sidebar="sidebar"] { border-radius: 24px; margin: 16px 0 16px 16px; height: calc(100% - 32px); box-shadow: var(--shadow-clinical); }
+.reference-app [data-sidebar="menu-button"] { min-height: 42px; border-radius: 14px; }
+.reference-app [data-sidebar="menu-button"][data-active="true"] { background: color-mix(in oklab, var(--accent) 65%, var(--primary)); color: var(--primary-foreground); }
+.reference-workspace { color: var(--foreground); }
+.reference-workspace > * + * { margin-top: 24px; }
+.doctor-profile-surface { position: relative; overflow: hidden; border-radius: 24px; background: var(--card); padding: 28px; border: 1px solid var(--border); box-shadow: var(--shadow-clinical); }
+.doctor-profile-surface::before { content: ""; position: absolute; left: 0; top: 0; width: 160px; height: 12px; background: var(--accent); border-radius: 0 0 100% 0; }
+.doctor-profile-chip { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; background: var(--card); padding: 8px 14px 8px 8px; font-size: 13px; box-shadow: var(--shadow-soft); border: 1px solid var(--border); }
+.doctor-profile-chip > span { display: grid; place-items: center; border-radius: 50%; width: 32px; height: 32px; }
+.doctor-profile-chip svg { width: 18px; height: 18px; }
+.doctor-panel { border-radius: 24px; background: color-mix(in oklab, var(--card) 65%, var(--background)); border: 1px solid var(--border); box-shadow: var(--shadow-clinical); overflow: hidden; }
+.doctor-panel-heading { display: flex; align-items: center; gap: 12px; padding: 20px; color: var(--primary); font-size: 20px; font-weight: 700; background: var(--card); box-shadow: var(--shadow-soft); }
+.doctor-heading-icon { display: inline-grid; width: 36px; height: 36px; flex-shrink: 0; place-items: center; border-radius: 10px; background: var(--accent); color: var(--accent-foreground); }
+.doctor-heading-icon svg { width: 21px; height: 21px; }
+.doctor-timeline { border-left: 2px solid var(--accent); margin-left: 12px; }
+.doctor-timeline li { position: relative; padding: 0 0 26px 20px; }
+.doctor-timeline li::before { content: ""; position: absolute; width: 10px; height: 10px; left: -6px; top: 45px; background: var(--primary); border-radius: 50%; }
+.doctor-timeline li:first-child::before { background: var(--accent); }
+.reference-reception .reference-portal-header { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; background: var(--card); box-shadow: var(--shadow-soft); }
+.reference-reception .reference-title { grid-row: 2; grid-column: 1 / -1; }
+.reference-reception .reference-staff-identity { grid-column: 2; grid-row: 1; }
+.reference-reception .reference-portal-header > div:first-child { min-width: 0; align-items: center; }
+.reference-reception .reference-portal-header > div:first-child > div { min-width: 0; }
+.reference-reception .reference-portal-header h1 { margin-top: 8px; font-size: 26px; color: var(--foreground); }
+.reference-reception .reference-portal-header > div:last-child { grid-column: 1 / -1; justify-content: flex-end; }
+.reference-doctor .reference-portal-header { background: transparent; border: 0; padding: 0; }
+.reference-doctor .reference-portal-header h1 { color: var(--primary); }
+.reception-stat { display: flex; align-items: center; gap: 20px; padding: 18px 24px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow-soft); border: 1px solid var(--border); }
+.reception-tabs [data-slot="card"] { box-shadow: var(--shadow-clinical); }
+.reception-patient-form > .grid { display: block; }
+.reception-patient-form > .grid > div + div { margin-top: 12px; }
+.reception-patient-form > .space-y-2, .reception-patient-form > .grid > .space-y-2 { display: grid; grid-template-columns: 112px minmax(0,1fr); gap: 10px; align-items: center; }
+.reception-patient-form label { font-size: 12px; margin: 0; }
+.reception-patient-form input, .reception-patient-form textarea { margin: 0; }
+.reception-patient-form > .bg-slate-50 { background: var(--muted); }
+.reference-app > div > header .text-sidebar-primary\/90 { color: var(--primary); }
+.reference-app > div > header .border-sidebar-border\/60 { border-color: var(--border); }
+.reference-app > div > header .text-sidebar-foreground\/60 { color: var(--muted-foreground); }
+.reference-app > div > header .bg-sidebar-accent\/40 { background: var(--card); }
+@media (min-width: 1200px) {
+  .reference-reception .reference-portal-header { grid-template-columns: auto minmax(0,1fr) auto; }
+  .reference-reception .reference-title { grid-row: 1; grid-column: 2; }
+  .reference-reception .reference-staff-identity { grid-row: 1; grid-column: 3; }
+  .reference-reception .reference-portal-header h1 { margin: 0; }
+  .reference-reception .reference-portal-header > div:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 639px) {
+  .doctor-profile-surface { padding: 20px; }
+  .reference-reception .reference-portal-header { grid-template-columns: minmax(0,1fr); }
+  .reference-reception .reference-staff-identity { grid-row: 3; grid-column: 1; }
+  .reception-patient-form > .space-y-2, .reception-patient-form > .grid > .space-y-2 { grid-template-columns: 90px minmax(0,1fr); }
+  .reference-app [data-sidebar="sidebar"] { margin: 0; height: 100%; border-radius: 0; }
+}

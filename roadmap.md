@@ -1,4 +1,7 @@
 # Roadmap
+- [x] Match independent doctor and hospital doctor dashboards to the supplied doctor photo
+- [x] Match reception layout to the supplied reception photo without changing workflows
+- [ ] Verify hospital doctor/reception with active hospital staff sessions (current account is an independent doctor); independent doctor desktop/mobile checked
 - [ ] Inpatient admission module + status badges + doctor/nurse-only access
 - [ ] Automated patient logins with SMS + email credentials
 - [ ] Staff invite form with credential dispatch (email + phone)

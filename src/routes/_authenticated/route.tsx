@@ -59,6 +59,7 @@ function AuthenticatedLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [adminVerify, setAdminVerify] = useState<"idle" | "pending" | "ok" | "failed">("idle");
   const isAdmin = primaryRole === "platform_admin";
+  const referencePage = pathname === "/hospital-reception" || pathname === "/hospital-doctor" || pathname === "/hospital-doctor-dashboard" || (pathname === "/dashboard" && primaryRole === "doctor");
   const gatedAdminRoute = isAdmin && pathname !== "/auth-health";
 
   useEffect(() => {
@@ -142,7 +143,7 @@ function AuthenticatedLayout() {
 
   return (
     <SidebarProvider>
-      <div className="min-h-screen flex w-full bg-background">
+      <div className={`min-h-screen flex w-full bg-background ${referencePage ? "reference-app" : ""}`}>
         <AppSidebar />
         <div className="flex-1 min-w-0 flex flex-col overflow-x-hidden">
           <header className="sticky top-0 z-20 h-14 flex items-center border-b border-border/60 bg-[color-mix(in_oklab,var(--sidebar)_92%,transparent)] backdrop-blur px-3 gap-3 text-sidebar-foreground">
@@ -180,7 +181,7 @@ function AuthenticatedLayout() {
               </div>
             </div>
           </header>
-          <main className="flex-1 min-w-0 premium-backdrop">
+          <main className={`flex-1 min-w-0 ${referencePage ? "bg-background" : "premium-backdrop"}`}>
             {gatedAdminRoute && adminVerify !== "ok" ? (
               <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden="true" />

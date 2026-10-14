@@ -14,6 +14,8 @@ import { useHospitalLogo } from "@/hooks/use-hospital-logo";
 import { RoleGuide } from "@/components/role-guide";
 import { LocalServerStatus } from "@/components/local-server-status";
 import { useServerConnection } from "@/services/serverConnectionManager";
+import { useAuth } from "@/hooks/use-auth";
+import { ProfileAvatar } from "@/components/profile-avatar";
 
 export type HospitalModule = "private_emr" | "hmo_emr" | "telemedicine" | "oxygen_management" | "injection_portal" | "accounting_suite";
 
@@ -24,6 +26,7 @@ type Props = {
   allowed: JobRole[];
   module?: HospitalModule;
   children: ReactNode;
+  referenceLayout?: "reception" | "doctor";
 };
 
 /**
@@ -31,8 +34,9 @@ type Props = {
  * hospital, blocks staff whose job role does not cover this station, and
  * renders the department workspace.
  */
-export function HospitalPortalShell({ ctx, title, description, allowed, module, children }: Props) {
+export function HospitalPortalShell({ ctx, title, description, allowed, module, children, referenceLayout }: Props) {
   const { loading, hospital, jobRole } = ctx;
+  const { profile } = useAuth();
   const logoUrl = useHospitalLogo(hospital?.logo_path ?? null);
   const [serverKey, setServerKey] = useState("cloud");
   const [moduleOn, setModuleOn] = useState(true);
@@ -83,7 +87,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
   const permitted = jobRole === "hospital_admin" || (jobRole !== null && allowed.includes(jobRole));
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+    <div className={`mx-auto max-w-7xl px-4 py-8 sm:px-6 ${referenceLayout ? `reference-workspace reference-${referenceLayout}` : ""}`}>
       <AnnouncementTicker hospitalId={hospital.id} audience="staff" />
       {conn.mode === "HYBRID_LOCAL" && conn.reachable === false ? (
         <div role="alert" className="mb-4 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
@@ -91,8 +95,11 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
         </div>
       ) : null}
       <OrderAlerts hospitalId={hospital.id} jobRole={jobRole} />
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-3 rounded-2xl border bg-card/70 p-4 sm:p-5">
-        <div className="flex items-start gap-4">
+      <header className={`mb-6 flex flex-wrap items-start justify-between gap-3 rounded-2xl border bg-card/70 p-4 sm:p-5 ${referenceLayout ? "reference-portal-header" : ""}`}>
+        {referenceLayout ? <>
+          <div className="reference-hospital-brand flex min-w-0 items-center gap-3"><img src={logoUrl ?? dcoramedLogo} alt={hospital.name} className="h-12 w-12 shrink-0 rounded-xl object-contain" /><div className="min-w-0"><p className="break-words text-base font-bold text-primary">{hospital.name}</p><p className="mt-1 text-xs text-muted-foreground">D-CORAMED Hospital Suite</p></div></div>
+          <div className="reference-title min-w-0"><h1 className="text-2xl font-bold text-primary sm:text-3xl">{title}</h1>{description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}</div>
+        </> : <div className="flex items-start gap-4">
           <img
             src={logoUrl ?? dcoramedLogo}
             alt={hospital.name}
@@ -113,7 +120,8 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
             <h1 className="mt-2 text-2xl font-bold sm:text-3xl">{title}</h1>
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>
           </div>
-        </div>
+        </div>}
+        {referenceLayout && <div className="reference-staff-identity flex min-w-0 items-center gap-3"><ProfileAvatar path={profile?.avatar_url} name={profile?.full_name} className="h-10 w-10" /><div className="min-w-0"><p className="truncate text-sm font-semibold">{profile?.full_name ?? "Staff"}</p><p className="text-xs text-muted-foreground">{jobRole ? JOB_ROLE_LABEL[jobRole] : "Hospital staff"}</p></div></div>}
         <div className="flex flex-wrap items-center gap-2">
           <LocalServerStatus key={serverKey} hospitalId={hospital.id} />
           {jobRole ? <Badge variant="secondary">{JOB_ROLE_LABEL[jobRole]}</Badge> : null}

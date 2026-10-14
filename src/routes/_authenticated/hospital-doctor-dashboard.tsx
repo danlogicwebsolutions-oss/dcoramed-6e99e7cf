@@ -5,12 +5,17 @@ import { useHospital } from "@/hooks/use-hospital";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2, Stethoscope, FileText, Activity, Clock } from "lucide-react";
+import { DoctorOverview } from "@/components/doctor-overview";
 
 export const Route = createFileRoute("/_authenticated/hospital-doctor-dashboard")({
   head: () => ({
     meta: [
       { title: "Doctor Dashboard — D-Coramed" },
       { name: "description", content: "Your consultation and prescription performance." },
+      { property: "og:title", content: "Hospital Doctor Dashboard — D-Coramed" },
+      { property: "og:description", content: "Patient queue, clinical vitals and hospital consultation activity." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: DoctorDashboard,
@@ -31,7 +36,7 @@ function DoctorDashboard() {
   const [loading, setLoading] = useState(true);
 
   const loadStats = useCallback(async () => {
-    if (!hospitalId) return;
+    if (!hospitalId) { setLoading(false); return; }
     setLoading(true);
     try {
       const thirtyDaysAgo = new Date();
@@ -146,10 +151,12 @@ function DoctorDashboard() {
     <HospitalPortalShell
       ctx={ctx}
       title="Doctor Dashboard"
+      referenceLayout="doctor"
       description="Your consultation and prescription performance over the last 30 days."
       allowed={["doctor", "hospital_admin"]}
     >
       <div className="space-y-6">
+        <DoctorOverview hospitalId={hospitalId} />
         {/* KPI Cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {statCards.map((card) => {
