@@ -9,7 +9,7 @@ import { PublicNav } from "@/components/public-nav";
 import { MeetTheDoctors } from "@/components/meet-the-doctors";
 import { Testimonials } from "@/components/testimonials";
 import { Button } from "@/components/ui/button";
-import { DemoDialog, MetricsTicker, FeatureGrid } from "@/components/home-sections";
+import { DemoDialog, MetricsTicker } from "@/components/home-sections";
 import { TrustBadges } from "@/components/public-nav";
 import { Activity } from "lucide-react";
 import serviceVideo from "@/assets/service-video-consults.jpg";
@@ -101,16 +101,15 @@ function Landing() {
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <PublicNav />
       <Hero />
+      <VideoSection />
       <MetricsTicker />
       <HowItWorks />
       <ServicesStrip />
-      <FeatureGrid />
+      <MeetTheDoctors />
       <Capabilities />
-      <TrustBadges />
-      <VideoSection />
       <ProviderJoin onDemo={() => setDemo(true)} />
       <PortalGrid />
-      <MeetTheDoctors />
+      <TrustBadges />
       <Quote />
       <Testimonials />
       <CtaBand />
@@ -140,7 +139,7 @@ function Hero() {
               <Link to="/booking" search={{} as never}>Consult a Doctor Now <ArrowRight className="h-4 w-4" /></Link>
             </Button>
             <Button asChild size="lg" variant="outline" className="rounded-xl border-primary text-primary font-semibold px-6">
-              <a href="#how-it-works">Learn How It Works</a>
+              <a href="#in-action"><Video className="h-4 w-4" /> See D-Coramed in Action</a>
             </Button>
           </div>
           <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-foreground/80">
@@ -207,13 +206,15 @@ const HOSPITAL_FEATURES = [
 
 function Capabilities() {
   return (
-    <section className="mx-auto w-full max-w-7xl px-4 sm:px-6 py-12">
+    <section className="w-full border-y border-border bg-secondary/40">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16">
       <div className="text-center max-w-2xl mx-auto">
         <h2 className="text-3xl sm:text-4xl font-bold text-primary">Everything D-Coramed Can Do</h2>
         <p className="text-muted-foreground mt-2">Online care for patients and a full hospital management system — in one secure platform.</p>
       </div>
       <FeatureBlock title="For patients & families" items={PATIENT_FEATURES} />
       <FeatureBlock title="For hospitals & clinics" items={HOSPITAL_FEATURES} />
+      </div>
     </section>
   );
 }
@@ -224,7 +225,7 @@ function FeatureBlock({ title, items }: { title: string; items: typeof PATIENT_F
       <h3 className="text-xl font-bold text-primary mb-4">{title}</h3>
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {items.map((f) => (
-          <div key={f.t} className="rounded-2xl border border-border bg-card p-5 shadow-soft">
+          <div key={f.t} className="rounded-lg border border-border bg-card p-5">
             <f.i className="h-6 w-6 text-primary" />
             <div className="mt-3 font-semibold text-foreground">{f.t}</div>
             <p className="text-sm text-muted-foreground mt-1">{f.d}</p>
@@ -237,16 +238,22 @@ function FeatureBlock({ title, items }: { title: string; items: typeof PATIENT_F
 
 function VideoSection() {
   return (
-    <section className="mx-auto w-full max-w-7xl px-4 sm:px-6 py-12">
-      <div className="grid lg:grid-cols-2 gap-8 items-center rounded-3xl bg-primary text-primary-foreground p-6 sm:p-10">
+    <section id="in-action" className="w-full scroll-mt-24 bg-primary text-primary-foreground">
+      <div className="mx-auto max-w-7xl grid lg:grid-cols-2 gap-8 lg:gap-12 items-center px-4 sm:px-6 py-10 sm:py-12">
         <div>
+          <p className="mb-3 text-sm font-semibold text-accent">Your care journey starts here</p>
           <h2 className="text-3xl font-bold">See D-Coramed in action</h2>
           <p className="mt-3 text-primary-foreground/85">Patients, doctors, nurses and hospital teams working together on one platform — from booking to treatment and billing.</p>
-          <Button asChild size="lg" className="mt-6 rounded-xl bg-accent text-accent-foreground hover:bg-accent/90 font-semibold">
+          <div className="mt-6 flex flex-wrap gap-3">
+          <Button asChild size="lg" className="rounded-lg bg-accent text-accent-foreground hover:bg-accent/90 font-semibold">
             <Link to="/auth">Get Started <ArrowRight className="h-4 w-4" /></Link>
           </Button>
+          <Button asChild size="lg" variant="outline" className="rounded-lg border-primary-foreground/40 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
+            <Link to="/booking" search={{} as never}>Book a consultation</Link>
+          </Button>
+          </div>
         </div>
-        <div className="overflow-hidden rounded-2xl aspect-video bg-primary">
+        <div className="overflow-hidden rounded-lg aspect-video bg-primary">
           <video src={heroPromo.url} poster={hero1} autoPlay muted loop playsInline controls preload="metadata"
             aria-label="D-Coramed showreel of Nigerian doctors, nurses, patients and hospital teams" className="h-full w-full object-cover" />
         </div>
@@ -341,7 +348,12 @@ function ServicesStrip() {
   ];
   return (
     <section className="bg-background border-y border-border">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-12 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-5 text-center">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-12 sm:py-16">
+        <div className="mb-8 text-center">
+          <h2 className="text-3xl sm:text-4xl font-bold text-primary">Care beyond your consultation</h2>
+          <p className="mt-2 text-muted-foreground">Prescriptions, tests, payments and records, connected to your care.</p>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-5 text-center">
         {items.map((c) => (
           <div key={c.t} className="flex flex-col items-center gap-3">
             <div className="relative w-full aspect-[4/3] overflow-hidden rounded-2xl border border-primary/15">
@@ -360,6 +372,7 @@ function ServicesStrip() {
             <div className="text-xs font-semibold text-primary">{c.t}</div>
           </div>
         ))}
+        </div>
       </div>
     </section>
   );
@@ -371,9 +384,9 @@ function ServicesStrip() {
 function PortalGrid() {
   return (
     <section className="bg-background">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-20">
-        <div className="max-w-2xl mx-auto text-center mb-12">
-          <p className="text-[11px] uppercase tracking-[0.22em] text-accent font-bold">Our services</p>
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 pb-12 sm:pb-16 pt-4">
+        <div className="max-w-2xl mx-auto text-center mb-8">
+          <p className="text-xs uppercase tracking-wide text-primary font-bold">Find your place</p>
           <h2 className="mt-3 text-3xl sm:text-4xl font-extrabold text-primary tracking-tight text-balance">
             One platform for everyone in your care journey
           </h2>
@@ -408,7 +421,7 @@ function PortalCard({ icon: Icon, title, desc, to, img, alt }: { icon: any; titl
         <div className="p-6">
           <h3 className="text-xl font-bold text-primary">{title}</h3>
           <p className="text-muted-foreground mt-2 text-sm leading-relaxed">{desc}</p>
-          <div className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-accent group-hover:gap-3 transition-all">
+          <div className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary group-hover:gap-3 transition-all">
             Continue <ArrowRight className="h-4 w-4" />
           </div>
         </div>

@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Move homepage video below the opening section and arrange patient care, hospital tools, provider onboarding and trust content into consecutive sections.
 - [x] Match login to split-screen reference; desktop/mobile rendering, role selection, signup form, login error handling and existing hospital-admin session redirect verified. Apple sign-in unavailable; no signup or recovery email sent.
 - [x] Move role guides into the left sidebar and hide fixed dashboard guides
 - [x] Restrict server indicators to hospital administrators
