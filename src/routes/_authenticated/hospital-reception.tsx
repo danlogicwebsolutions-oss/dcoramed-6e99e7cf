@@ -17,6 +17,7 @@ import { startHospitalInvoicePayment, confirmHospitalInvoicePayment } from "@/li
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { PatientChart, ageSex, type ChartPatient } from "@/components/hospital/patient-chart";
 import { IntakeBill } from "@/components/hospital/intake-bill";
+import { PaymentMethodSelector } from "@/components/registration/PaymentMethodSelector";
 import { toast } from "sonner";
 import { Loader2, UserPlus, Receipt, CreditCard, Search } from "lucide-react";
 import { syncToLocalServer } from "@/services/hospitalSync";
@@ -51,7 +52,7 @@ const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG", { min
 function Reception() {
   const ctx = useHospital();
   const { user } = useAuth();
-  const hospitalId = ctx.hospital?.id ?? null;
+  const hospitalId = ctx.hospital?.id?? null;
   const isNhisDesk = ctx.jobRole === "nhis_front_desk";
   const createLogin = useServerFn(createPatientLogin);
 
@@ -61,7 +62,8 @@ function Reception() {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk ? "hmo" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "" });
+  const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk? "hmo" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "" });
+  const [payMethod, setPayMethod] = useState(isNhisDesk? "hmo" : "counter");
   const [lookup, setLookup] = useState("");
   const [visitPatient, setVisitPatient] = useState<string>("");
   const [complaint, setComplaint] = useState("");
@@ -75,28 +77,27 @@ function Reception() {
       supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, visit_type, created_at").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false }),
       supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo, paystack_reference, invoice_kind").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
     ]);
-    setPatients((p.data ?? []) as Patient[]);
-    setEncounters((e.data ?? []) as Encounter[]);
-    setInvoices((i.data ?? []) as Invoice[]);
+    setPatients((p.data?? []) as Patient[]);
+    setEncounters((e.data?? []) as Encounter[]);
+    setInvoices((i.data?? []) as Invoice[]);
   }, [hospitalId]);
 
   useEffect(() => { void load(); }, [load]);
 
   const patientOf = (id: string) => patients.find((p) => p.id === id);
 
-  /** Fills the form from a returning patient's existing record. */
   function applyReturningPatient(p: Patient) {
     setForm({
-      payer: isNhisDesk ? "hmo" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "",
-      full_name: p.full_name ?? "",
-      phone: p.phone ?? "",
-      email: p.email ?? "",
-      gender: p.gender ?? "",
-      dob: p.date_of_birth ?? "",
+      payer: isNhisDesk? "hmo" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "",
+      full_name: p.full_name?? "",
+      phone: p.phone?? "",
+      email: p.email?? "",
+      gender: p.gender?? "",
+      dob: p.date_of_birth?? "",
       address: "",
-      nok: p.next_of_kin_name ?? "",
-      nokPhone: p.next_of_kin_phone ?? "",
-      history: [p.allergies ? `Allergies: ${p.allergies}` : "", p.notes ?? ""].filter(Boolean).join("\n"),
+      nok: p.next_of_kin_name?? "",
+      nokPhone: p.next_of_kin_phone?? "",
+      history: [p.allergies? `Allergies: ${p.allergies}` : "", p.notes?? ""].filter(Boolean).join("\n"),
     });
     setVisitPatient(p.id);
     setLookup("");
@@ -107,13 +108,13 @@ function Reception() {
   useEffect(() => {
     if (!hospitalId) return;
     void supabase.from("hospital_hmos").select("name").eq("hospital_id", hospitalId).eq("is_active", true).order("name")
-      .then(({ data }) => setHmoNames((data ?? []).map((h) => h.name)));
+     .then(({ data }) => setHmoNames((data?? []).map((h) => h.name)));
   }, [hospitalId]);
 
   async function registerPatient(ev: React.FormEvent) {
     ev.preventDefault();
     if (!hospitalId) return;
-    if (isNhisDesk && form.payer !== "hmo") {
+    if (isNhisDesk && payMethod!== "hmo") {
       toast.error("NHIS front desk can register NHIS / HMO patients only.");
       return;
     }
@@ -130,53 +131,53 @@ function Reception() {
       next_of_kin_name: form.nok.trim() || null,
       next_of_kin_phone: form.nokPhone.trim() || null,
       notes: form.history.trim() || null,
-      payer_type: form.payer,
-      hmo_provider: form.payer === "hmo" ? form.hmo.trim() || null : null,
-      hmo_enrollee_id: form.payer === "hmo" ? form.enrollee.trim() || null : null,
-      hmo_plan_type: form.payer === "hmo" ? form.plan || null : null,
-      hmo_employer: form.payer === "hmo" ? form.employer.trim() || null : null,
-      hmo_principal_name: form.payer === "hmo" ? form.principal.trim() || null : null,
-      hmo_principal_relationship: form.payer === "hmo" ? form.relationship || null : null,
-      created_by: user?.id ?? null,
+      payer_type: payMethod === "hmo"? "hmo" : payMethod === "wallet"? "wallet" : "private",
+      hmo_provider: payMethod === "hmo"? form.hmo.trim() || null : null,
+      hmo_enrollee_id: payMethod === "hmo"? form.enrollee.trim() || null : null,
+      hmo_plan_type: payMethod === "hmo"? form.plan || null : null,
+      hmo_employer: payMethod === "hmo"? form.employer.trim() || null : null,
+      hmo_principal_name: payMethod === "hmo"? form.principal.trim() || null : null,
+      hmo_principal_relationship: payMethod === "hmo"? form.relationship || null : null,
+      created_by: user?.id?? null,
     }).select("id, mrn").maybeSingle();
     setBusy(false);
     if (error) { toast.error(error.message); return; }
-    toast.success("Patient registered with a new medical record number");
+    toast.success(`Patient registered [${payMethod.toUpperCase()}] with MRN ${data?.mrn?? ''}`);
     if (data?.id) {
       void createLogin({ data: { hospitalPatientId: data.id } })
-        .then((r) => {
+       .then((r) => {
           if (r.created) {
-            const via = [r.texted ? "SMS" : null, r.emailed ? "email" : null].filter(Boolean).join(" and ");
-            toast.success(via ? `Patient login sent by ${via}` : "Patient login created — delivery pending");
+            const via = [r.texted? "SMS" : null, r.emailed? "email" : null].filter(Boolean).join(" and ");
+            toast.success(via? `Patient login sent by ${via}` : "Patient login created — delivery pending");
           } else if (r.reason === "no_contact") {
             toast.message("No phone or email on file — patient login not created");
           } else if (r.reason === "login_already_in_use") {
             toast.message("That phone/email already has a D-CORAMED account");
           }
         })
-        .catch((e: Error) => toast.error(`Patient login not created: ${e.message}`));
+       .catch((e: Error) => toast.error(`Patient login not created: ${e.message}`));
     }
     const res = await syncToLocalServer({
       kind: "patient",
       hospitalId,
-      referenceId: data?.id ?? null,
-      payload: { ...form, mrn: data?.mrn ?? null },
+      referenceId: data?.id?? null,
+      payload: {...form, payment_method: payMethod, mrn: data?.mrn?? null },
     });
     if (!res.synced) toast.message("Saved here — queued for the hospital server", { description: "It will sync when the local server is reachable." });
-    setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk ? "hmo" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "" });
+    setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk? "hmo" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "" });
+    setPayMethod(isNhisDesk? "hmo" : "counter");
     await load();
   }
 
-  /** Opens a fresh visit on an existing patient profile. */
   async function startVisit(patientId: string, chiefComplaint: string, type: string) {
-    if (!hospitalId || !patientId) return false;
+    if (!hospitalId ||!patientId) return false;
     setBusy(true);
     const { error } = await supabase.from("hospital_encounters").insert({
       hospital_id: hospitalId,
       hospital_patient_id: patientId,
       chief_complaint: chiefComplaint.trim() || null,
       visit_type: type,
-      opened_by: user?.id ?? null,
+      opened_by: user?.id?? null,
     });
     setBusy(false);
     if (error) { toast.error(error.message); return false; }
@@ -202,7 +203,7 @@ function Reception() {
     const { error } = await supabase.from("hospital_invoices").insert({
       hospital_id: hospitalId,
       encounter_id: encounterId,
-      issued_by: user?.id ?? null,
+      issued_by: user?.id?? null,
     });
     if (error) { toast.error(error.message); return; }
     toast.success("Invoice opened");
@@ -213,15 +214,15 @@ function Reception() {
     if (!hospitalId) return;
     const unit = Math.round(Number(amountNaira) * 100);
     const qty = Math.max(1, Number(quantity) || 1);
-    if (!description.trim() || !Number.isFinite(unit) || unit <= 0) { toast.error("Enter a description and amount"); return; }
+    if (!description.trim() ||!Number.isFinite(unit) || unit <= 0) { toast.error("Enter a description and amount"); return; }
     const { error } = await supabase.from("hospital_invoice_items").insert({
       hospital_id: hospitalId, invoice_id: invoiceId, description: description.trim(), quantity: qty, unit_price_kobo: unit,
     });
     if (error) { toast.error(error.message); return; }
     const inv = invoices.find((i) => i.id === invoiceId);
     const { error: upErr } = await supabase.from("hospital_invoices")
-      .update({ total_kobo: (inv?.total_kobo ?? 0) + unit * qty })
-      .eq("id", invoiceId);
+     .update({ total_kobo: (inv?.total_kobo?? 0) + unit * qty })
+     .eq("id", invoiceId);
     if (upErr) { toast.error(upErr.message); return; }
     toast.success("Charge added");
     await load();
@@ -240,7 +241,6 @@ function Reception() {
   const startOnlinePayment = useServerFn(startHospitalInvoicePayment);
   const confirmOnlinePayment = useServerFn(confirmHospitalInvoicePayment);
 
-  /** Opens a Paystack checkout that settles straight into the hospital's account. */
   async function payOnline(invoice: Invoice, email: string) {
     try {
       const res = await startOnlinePayment({
@@ -250,7 +250,7 @@ function Reception() {
       toast.success("Payment page opened — confirm once the patient has paid.");
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not start the payment");
+      toast.error(err instanceof Error? err.message : "Could not start the payment");
     }
   }
 
@@ -258,22 +258,22 @@ function Reception() {
     if (!invoice.paystack_reference) return;
     try {
       const res = await confirmOnlinePayment({ data: { reference: invoice.paystack_reference } });
-      toast[res.paid ? "success" : "error"](
-        res.paid ? "Payment received — visit closed." : "No payment received for this invoice yet.",
+      toast[res.paid? "success" : "error"](
+        res.paid? "Payment received — visit closed." : "No payment received for this invoice yet.",
       );
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not confirm the payment");
+      toast.error(err instanceof Error? err.message : "Could not confirm the payment");
     }
   }
 
   const lq = lookup.trim().toLowerCase();
   const matches = lq.length >= 2
-    ? patients.filter((p) => `${p.full_name} ${p.mrn} ${p.phone ?? ""}`.toLowerCase().includes(lq)).slice(0, 8)
+   ? patients.filter((p) => `${p.full_name} ${p.mrn} ${p.phone?? ""}`.toLowerCase().includes(lq)).slice(0, 8)
     : [];
 
   const filtered = patients.filter((p) =>
-    !query.trim() || `${p.full_name} ${p.mrn} ${p.phone ?? ""}`.toLowerCase().includes(query.toLowerCase()),
+   !query.trim() || `${p.full_name} ${p.mrn} ${p.phone?? ""}`.toLowerCase().includes(query.toLowerCase()),
   );
   const billing = encounters.filter((e) => e.stage === "billing");
   const atReception = encounters.filter((e) => e.stage === "reception");
@@ -309,9 +309,9 @@ function Reception() {
                     value={lookup}
                     onChange={(e) => setLookup(e.target.value)}
                   />
-                  {lookup.trim().length >= 2 ? (
+                  {lookup.trim().length >= 2? (
                     <ul className="max-h-48 divide-y overflow-y-auto rounded-lg border bg-card">
-                      {matches.length === 0 ? (
+                      {matches.length === 0? (
                         <li className="p-3 text-xs text-muted-foreground">No existing record matches — continue below to register a new patient.</li>
                       ) : null}
                       {matches.map((p) => (
@@ -323,7 +323,7 @@ function Reception() {
                           >
                             <span>
                               <span className="font-medium">{p.full_name}</span>
-                              <span className="block text-xs text-muted-foreground">{p.mrn}{p.phone ? ` · ${p.phone}` : ""}</span>
+                              <span className="block text-xs text-muted-foreground">{p.mrn}{p.phone? ` · ${p.phone}` : ""}</span>
                             </span>
                             <Badge variant="secondary">Use record</Badge>
                           </button>
@@ -334,22 +334,22 @@ function Reception() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="p-name">Full name</Label>
-                  <Input id="p-name" required value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
+                  <Input id="p-name" required value={form.full_name} onChange={(e) => setForm({...form, full_name: e.target.value })} />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="p-phone">Phone</Label>
-                    <Input id="p-phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                    <Input id="p-phone" value={form.phone} onChange={(e) => setForm({...form, phone: e.target.value })} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="p-email">Email</Label>
-                    <Input id="p-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                    <Input id="p-email" type="email" value={form.email} onChange={(e) => setForm({...form, email: e.target.value })} />
                   </div>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label>Gender</Label>
-                    <Select value={form.gender} onValueChange={(v) => setForm({ ...form, gender: v })}>
+                    <Select value={form.gender} onValueChange={(v) => setForm({...form, gender: v })}>
                       <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="female">Female</SelectItem>
@@ -360,61 +360,58 @@ function Reception() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="p-dob">Date of birth</Label>
-                    <Input id="p-dob" type="date" value={form.dob} onChange={(e) => setForm({ ...form, dob: e.target.value })} />
+                    <Input id="p-dob" type="date" value={form.dob} onChange={(e) => setForm({...form, dob: e.target.value })} />
                   </div>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="p-addr">Address</Label>
-                  <Input id="p-addr" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+                  <Input id="p-addr" value={form.address} onChange={(e) => setForm({...form, address: e.target.value })} />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="p-nok">Next of kin</Label>
-                    <Input id="p-nok" value={form.nok} onChange={(e) => setForm({ ...form, nok: e.target.value })} />
+                    <Input id="p-nok" value={form.nok} onChange={(e) => setForm({...form, nok: e.target.value })} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="p-nokp">Next of kin phone</Label>
-                    <Input id="p-nokp" value={form.nokPhone} onChange={(e) => setForm({ ...form, nokPhone: e.target.value })} />
+                    <Input id="p-nokp" value={form.nokPhone} onChange={(e) => setForm({...form, nokPhone: e.target.value })} />
                   </div>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="p-history">Medical history</Label>
-                  <Textarea id="p-history" rows={3} value={form.history} onChange={(e) => setForm({ ...form, history: e.target.value })} />
+                  <Textarea id="p-history" rows={3} value={form.history} onChange={(e) => setForm({...form, history: e.target.value })} />
                 </div>
-                <div className="space-y-2 rounded-md border p-3">
-                  <Label>Patient type</Label>
-                  <div className="flex gap-4 text-sm">
-                    {(isNhisDesk ? [["hmo", "NHIS / HMO"]] : [["private", "Private (self-paying)"], ["hmo", "NHIS / HMO"]]).map(([v, l]) => (
-                      <label key={v} className="flex items-center gap-2">
-                        <input type="radio" name="payer" checked={form.payer === v} onChange={() => setForm({ ...form, payer: v })} /> {l}
-                      </label>
-                    ))}
-                  </div>
-                  {form.payer === "hmo" ? (
+                <div className="space-y-3 rounded-xl border p-4 bg-slate-50">
+                  <Label className="text-sm font-bold">How will patient pay? *</Label>
+                  <PaymentMethodSelector value={payMethod} onChange={(v) => { setPayMethod(v); setForm({...form, payer: v === 'hmo'? 'hmo' : 'private' }); }} />
+                  <p className="text-[11px] text-muted-foreground">Selected: <span className="font-semibold uppercase">{payMethod}</span> — will be saved to patient record and used for billing.</p>
+                </div>
+                {payMethod === "hmo"? (
+                  <div className="space-y-2 rounded-md border p-3">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-1"><Label htmlFor="h-prov">HMO provider</Label>
-                        <Input id="h-prov" list="hmo-list" value={form.hmo} onChange={(e) => setForm({ ...form, hmo: e.target.value })} />
-                        <datalist id="hmo-list">{(hmoNames.length ? hmoNames : ["NHIA (NHIS)", "Hygeia HMO", "AXA Mansard Health", "Leadway Health", "Reliance HMO", "Avon HMO", "Clearline HMO", "Total Health Trust", "Hallmark HMO", "Sterling Health"]).map((h) => <option key={h} value={h} />)}</datalist>
+                        <Input id="h-prov" list="hmo-list" value={form.hmo} onChange={(e) => setForm({...form, hmo: e.target.value })} />
+                        <datalist id="hmo-list">{(hmoNames.length? hmoNames : ["NHIA (NHIS)", "Hygeia HMO", "AXA Mansard Health", "Leadway Health", "Reliance HMO", "Avon HMO", "Clearline HMO", "Total Health Trust", "Hallmark HMO", "Sterling Health"]).map((h) => <option key={h} value={h} />)}</datalist>
                       </div>
                       <div className="space-y-1"><Label htmlFor="h-id">Policy / Enrollee ID</Label>
-                        <Input id="h-id" value={form.enrollee} onChange={(e) => setForm({ ...form, enrollee: e.target.value })} /></div>
+                        <Input id="h-id" value={form.enrollee} onChange={(e) => setForm({...form, enrollee: e.target.value })} /></div>
                       <div className="space-y-1"><Label htmlFor="h-plan">Plan type</Label>
-                        <select id="h-plan" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={form.plan} onChange={(e) => setForm({ ...form, plan: e.target.value })}>
+                        <select id="h-plan" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={form.plan} onChange={(e) => setForm({...form, plan: e.target.value })}>
                           <option value="">Choose…</option><option value="primary">Primary</option><option value="secondary">Secondary</option><option value="tertiary">Tertiary</option>
                         </select></div>
                       <div className="space-y-1"><Label htmlFor="h-emp">Company / Employer</Label>
-                        <Input id="h-emp" value={form.employer} onChange={(e) => setForm({ ...form, employer: e.target.value })} /></div>
+                        <Input id="h-emp" value={form.employer} onChange={(e) => setForm({...form, employer: e.target.value })} /></div>
                       <div className="space-y-1"><Label htmlFor="h-pri">Principal name</Label>
-                        <Input id="h-pri" value={form.principal} onChange={(e) => setForm({ ...form, principal: e.target.value })} /></div>
+                        <Input id="h-pri" value={form.principal} onChange={(e) => setForm({...form, principal: e.target.value })} /></div>
                       <div className="space-y-1"><Label htmlFor="h-rel">Relationship to principal</Label>
-                        <select id="h-rel" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={form.relationship} onChange={(e) => setForm({ ...form, relationship: e.target.value })}>
+                        <select id="h-rel" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={form.relationship} onChange={(e) => setForm({...form, relationship: e.target.value })}>
                           <option value="">Choose…</option>{["Self", "Spouse", "Child", "Parent", "Other dependant"].map((r) => <option key={r} value={r}>{r}</option>)}
                         </select></div>
                     </div>
-                  ) : null}
-                </div>
-                <Button type="submit" disabled={busy || !form.full_name.trim() || (form.payer === "hmo" && (!form.hmo.trim() || !form.enrollee.trim()))}>
-                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register patient
+                  </div>
+                ) : null}
+                <Button type="submit" disabled={busy ||!form.full_name.trim() || (payMethod === "hmo" && (!form.hmo.trim() ||!form.enrollee.trim()))}>
+                  {busy? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register patient [{payMethod}]
                 </Button>
               </form>
             </CardContent>
@@ -425,12 +422,12 @@ function Reception() {
             <CardContent className="space-y-3">
               <Input placeholder="Search by name, record number or phone" value={query} onChange={(e) => setQuery(e.target.value)} />
               <ul className="max-h-[26rem] divide-y overflow-y-auto rounded-lg border">
-                {filtered.length === 0 ? <li className="p-4 text-sm text-muted-foreground">No patients found.</li> : null}
+                {filtered.length === 0? <li className="p-4 text-sm text-muted-foreground">No patients found.</li> : null}
                 {filtered.map((p) => (
                   <li key={p.id} className="flex items-center justify-between gap-2 p-3 text-sm">
                     <div>
                       <p className="font-medium">{p.full_name}</p>
-                      <p className="text-xs text-muted-foreground">{p.mrn}{p.phone ? ` · ${p.phone}` : ""}</p>
+                      <p className="text-xs text-muted-foreground">{p.mrn}{p.phone? ` · ${p.phone}` : ""}</p>
                     </div>
                     <Button size="sm" variant="outline" onClick={() => { setVisitPatient(p.id); setProfileId(p.id); }}>Select</Button>
                   </li>
@@ -470,7 +467,7 @@ function Reception() {
                   <Label htmlFor="v-complaint">Chief complaint</Label>
                   <Textarea id="v-complaint" value={complaint} onChange={(e) => setComplaint(e.target.value)} rows={3} />
                 </div>
-                <Button type="submit" disabled={busy || !visitPatient}>Open visit</Button>
+                <Button type="submit" disabled={busy ||!visitPatient}>Open visit</Button>
               </form>
             </CardContent>
           </Card>
@@ -479,7 +476,7 @@ function Reception() {
             <CardHeader><CardTitle>Waiting at reception</CardTitle></CardHeader>
             <CardContent>
               <ul className="divide-y rounded-lg border">
-                {atReception.length === 0 ? <li className="p-4 text-sm text-muted-foreground">Nobody waiting.</li> : null}
+                {atReception.length === 0? <li className="p-4 text-sm text-muted-foreground">Nobody waiting.</li> : null}
                 {atReception.map((e) => {
                   const intake = invoices.find((i) => i.encounter_id === e.id && i.invoice_kind === "intake");
                   const emergency = e.visit_type === "emergency";
@@ -490,23 +487,23 @@ function Reception() {
                     <li key={e.id} className="space-y-2 p-3 text-sm">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <p className="font-medium">{patientOf(e.hospital_patient_id)?.full_name ?? "Patient"}</p>
+                          <p className="font-medium">{patientOf(e.hospital_patient_id)?.full_name?? "Patient"}</p>
                           <p className="text-xs text-muted-foreground">
-                            {patientOf(e.hospital_patient_id)?.mrn} · {e.chief_complaint ?? "No complaint noted"}
-                            {emergency ? " · Emergency — payment can follow" : ""}
+                            {patientOf(e.hospital_patient_id)?.mrn} · {e.chief_complaint?? "No complaint noted"}
+                            {emergency? " · Emergency — payment can follow" : ""}
                           </p>
                         </div>
-                        <Button size="sm" disabled={!cleared} title={cleared ? undefined : "Collect registration/consultation payment first"} onClick={() => sendToTriage(e.id)}>
+                        <Button size="sm" disabled={!cleared} title={cleared? undefined : "Collect registration/consultation payment first"} onClick={() => sendToTriage(e.id)}>
                           Send to triage
                         </Button>
                       </div>
-                      {hmo ? <Badge variant="outline">NHIS / HMO — no upfront payment</Badge> : null}
-                      {hospitalId && !emergency && !hmo ? (
+                      {hmo? <Badge variant="outline">NHIS / HMO — no upfront payment</Badge> : null}
+                      {hospitalId &&!emergency &&!hmo? (
                         <IntakeBill
                           hospitalId={hospitalId}
                           encounterId={e.id}
                           patientId={e.hospital_patient_id}
-                          userId={user?.id ?? null}
+                          userId={user?.id?? null}
                           invoice={intake}
                           isNewPatient={priorVisits <= 1}
                           onChange={() => void load()}
@@ -521,20 +518,20 @@ function Reception() {
         </TabsContent>
 
         <TabsContent value="billing" className="mt-6 space-y-4">
-          {billing.length === 0 ? (
+          {billing.length === 0? (
             <Card><CardContent className="p-6 text-sm text-muted-foreground">No visits waiting for billing.</CardContent></Card>
           ) : null}
           {billing.map((e) => {
-            const invoice = invoices.find((i) => i.encounter_id === e.id && i.invoice_kind !== "intake");
+            const invoice = invoices.find((i) => i.encounter_id === e.id && i.invoice_kind!== "intake");
             return (
               <BillingCard
                 key={e.id}
-                title={`${patientOf(e.hospital_patient_id)?.full_name ?? "Patient"} · ${patientOf(e.hospital_patient_id)?.mrn ?? ""}`}
+                title={`${patientOf(e.hospital_patient_id)?.full_name?? "Patient"} · ${patientOf(e.hospital_patient_id)?.mrn?? ""}`}
                 invoice={invoice}
                 onCreate={() => createInvoice(e.id)}
                 onAddItem={addItem}
                 onPay={markPaid}
-                defaultEmail={patientOf(e.hospital_patient_id)?.email ?? ""}
+                defaultEmail={patientOf(e.hospital_patient_id)?.email?? ""}
                 onPayOnline={payOnline}
                 onConfirmOnline={confirmOnline}
               />
@@ -544,7 +541,7 @@ function Reception() {
       </Tabs>
 
       <PatientProfileDialog
-        patient={patients.find((p) => p.id === profileId) ?? null}
+        patient={patients.find((p) => p.id === profileId)?? null}
         openVisits={encounters.filter((e) => e.hospital_patient_id === profileId)}
         busy={busy}
         onClose={() => setProfileId(null)}
@@ -554,7 +551,6 @@ function Reception() {
   );
 }
 
-/** One place for everything on a registered patient, plus a new visit button. */
 function PatientProfileDialog({
   patient, openVisits, busy, onClose, onStartVisit,
 }: {
@@ -566,22 +562,20 @@ function PatientProfileDialog({
 }) {
   const [complaint, setComplaint] = useState("");
   const [type, setType] = useState("walk_in");
-
   return (
     <Dialog open={!!patient} onOpenChange={(o) => { if (!o) { onClose(); setComplaint(""); } }}>
       <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
-        {patient ? (
+        {patient? (
           <>
             <DialogHeader>
               <DialogTitle>{patient.full_name}</DialogTitle>
               <DialogDescription>
-                {patient.mrn} · {ageSex(patient)}{patient.phone ? ` · ${patient.phone}` : ""}{patient.email ? ` · ${patient.email}` : ""}
+                {patient.mrn} · {ageSex(patient)}{patient.phone? ` · ${patient.phone}` : ""}{patient.email? ` · ${patient.email}` : ""}
               </DialogDescription>
             </DialogHeader>
-
             <div className="space-y-3 rounded-lg border p-3">
               <p className="text-sm font-medium">Start a new visit</p>
-              {openVisits.length ? (
+              {openVisits.length? (
                 <p className="text-xs text-muted-foreground">
                   Already in the hospital today at {STAGE_LABEL[openVisits[0].stage]}. Opening another visit will queue a second record.
                 </p>
@@ -608,11 +602,10 @@ function PatientProfileDialog({
                   disabled={busy}
                   onClick={async () => { if (await onStartVisit(patient.id, complaint, type)) { setComplaint(""); onClose(); } }}
                 >
-                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Start new visit
+                  {busy? <Loader2 className="h-4 w-4 animate-spin" /> : null} Start new visit
                 </Button>
               </div>
             </div>
-
             <PatientChart patient={patient} />
           </>
         ) : null}
@@ -638,22 +631,21 @@ function BillingCard({
   const [qty, setQty] = useState("1");
   const [method, setMethod] = useState("cash");
   const [payerEmail, setPayerEmail] = useState(defaultEmail);
-
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2 text-base">
           <Receipt className="h-4 w-4" /> {title}
-          {invoice ? <Badge variant={invoice.status === "paid" ? "secondary" : "outline"}>{invoice.status}</Badge> : null}
+          {invoice? <Badge variant={invoice.status === "paid"? "secondary" : "outline"}>{invoice.status}</Badge> : null}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        {!invoice ? (
+        {!invoice? (
           <Button size="sm" onClick={onCreate}>Open invoice</Button>
         ) : (
           <>
             <p className="text-sm">Total due: <span className="font-semibold">{naira(invoice.total_kobo)}</span></p>
-            {invoice.status !== "paid" ? (
+            {invoice.status!== "paid"? (
               <>
                 <div className="flex flex-wrap items-end gap-2">
                   <div className="min-w-[10rem] flex-1 space-y-1">
@@ -686,7 +678,7 @@ function BillingCard({
                     </Select>
                   </div>
                   <Button size="sm" disabled={invoice.total_kobo <= 0} onClick={() => onPay(invoice, method)}>
-                    Mark paid &amp; close visit
+                    Mark paid & close visit
                   </Button>
                 </div>
                 <div className="flex flex-wrap items-end gap-2 rounded-lg border border-dashed p-3">
@@ -697,12 +689,12 @@ function BillingCard({
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={invoice.total_kobo <= 0 || !payerEmail.trim()}
+                    disabled={invoice.total_kobo <= 0 ||!payerEmail.trim()}
                     onClick={() => onPayOnline(invoice, payerEmail.trim())}
                   >
                     <CreditCard className="h-3.5 w-3.5" /> Pay into hospital account
                   </Button>
-                  {invoice.paystack_reference ? (
+                  {invoice.paystack_reference? (
                     <Button size="sm" variant="ghost" onClick={() => onConfirmOnline(invoice)}>Confirm payment</Button>
                   ) : null}
                 </div>
