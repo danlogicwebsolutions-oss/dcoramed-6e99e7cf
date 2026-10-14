@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Compass, ChevronDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 type Guide = { title: string; steps: string[] };
 
@@ -94,10 +95,10 @@ export function RoleGuide({ guideKey }: { guideKey: string | null | undefined })
   const toggle = () => { const v = !open; setOpen(v); localStorage.setItem(storeKey, v ? "open" : "closed"); };
   return (
     <div className="mb-4 rounded-2xl border border-primary/20 bg-primary/5">
-      <button type="button" onClick={toggle} aria-expanded={open} className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left">
+      <Button variant="ghost" type="button" onClick={toggle} aria-expanded={open} className="flex h-auto w-full items-center justify-between gap-2 whitespace-normal px-4 py-3 text-left">
         <span className="flex items-center gap-2 text-sm font-semibold text-primary"><Compass className="h-4 w-4" /> {guide.title} — how to use this portal</span>
         <ChevronDown className={`h-4 w-4 text-primary transition ${open ? "rotate-180" : ""}`} />
-      </button>
+      </Button>
       {open ? (
         <ol className="space-y-1.5 px-4 pb-4 text-sm text-foreground/85">
           {guide.steps.map((s, i) => (
@@ -107,4 +108,10 @@ export function RoleGuide({ guideKey }: { guideKey: string | null | undefined })
       ) : null}
     </div>
   );
+}
+
+export function RoleGuideContent({ guideKey }: { guideKey: string | null | undefined }) {
+  const guide = guideKey ? GUIDES[guideKey] : undefined;
+  if (!guide) return <p className="text-muted-foreground">No guide is available for this role yet.</p>;
+  return <section><h1 className="mb-6 text-2xl font-bold text-primary">{guide.title}</h1><ol className="space-y-5">{guide.steps.map((step, index) => <li key={step} className="flex items-start gap-3 border-b border-border pb-5"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{index + 1}</span><p className="pt-1 text-sm leading-relaxed">{step}</p></li>)}</ol></section>;
 }

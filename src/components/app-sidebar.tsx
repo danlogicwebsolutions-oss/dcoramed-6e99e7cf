@@ -13,6 +13,7 @@ import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { useHospitalAccount } from "@/hooks/use-hospital-account";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
+import { useWorkspaceNavigation } from "@/components/workspace-navigation";
 
 type Item = { title: string; to: string; icon?: React.ComponentType<{ className?: string }>; isDropdown?: boolean; options?: Item[] };
 type Group = { label: string; items: Item[] };
@@ -54,7 +55,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
       { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
-      { title: "User Guide", to: "/guide", icon: BookOpen },
+      { title: "User Guide", to: "/workflow-guide", icon: BookOpen },
       { title: "My Audit Trail", to: "/audit-logs", icon: ScrollText },
       { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
     ]},
@@ -76,7 +77,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
       { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
-      { title: "User Guide", to: "/guide", icon: BookOpen },
+      { title: "User Guide", to: "/workflow-guide", icon: BookOpen },
       { title: "My Audit Trail", to: "/audit-logs", icon: ScrollText },
       { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
     ]},
@@ -92,7 +93,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
       { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
-      { title: "User Guide", to: "/guide", icon: BookOpen },
+      { title: "User Guide", to: "/workflow-guide", icon: BookOpen },
       { title: "Audit Trail", to: "/audit-logs", icon: ScrollText },
       { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
     ]},
@@ -116,7 +117,7 @@ const MENUS: Record<string, Group[]> = {
     { label: "Hospital settings", items: [
       { title: "Portal Branding", to: "/hospital-branding", icon: Building2 },
       { title: "Messages", to: "/messages", icon: MessageSquare },
-      { title: "User Guide", to: "/guide", icon: BookOpen },
+      { title: "User Guide", to: "/workflow-guide", icon: BookOpen },
     ]},
   ],
   hospital_desk: [
@@ -133,7 +134,7 @@ const MENUS: Record<string, Group[]> = {
         { title: "Pending Review", to: "/hospital-billing/pending" },
       ]},
       { title: "Messages", to: "/messages", icon: MessageSquare },
-      { title: "User Guide", to: "/guide", icon: BookOpen },
+      { title: "User Guide", to: "/workflow-guide", icon: BookOpen },
     ]},
   ],
   hospital_doctor: [
@@ -142,7 +143,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Doctor Workstation", to: "/hospital-doctor", icon: Stethoscope },
       { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
       { title: "Messages", to: "/messages", icon: MessageSquare },
-      { title: "User Guide", to: "/guide", icon: BookOpen },
+      { title: "User Guide", to: "/workflow-guide", icon: BookOpen },
     ]},
   ],
   hospital_nurse: [
@@ -152,7 +153,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
       { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
       { title: "Messages", to: "/messages", icon: MessageSquare },
-      { title: "User Guide", to: "/guide", icon: BookOpen },
+      { title: "User Guide", to: "/workflow-guide", icon: BookOpen },
     ]},
   ],
   facility: [
@@ -168,7 +169,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Onboarding & Verification", to: "/provider-onboarding", icon: ClipboardList },
       { title: "My Credentials", to: "/credentials", icon: BadgeCheck },
       { title: "Messages", to: "/messages", icon: MessageSquare },
-      { title: "User Guide", to: "/guide", icon: BookOpen },
+      { title: "User Guide", to: "/workflow-guide", icon: BookOpen },
       { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
       { title: "HMO Claims", to: "/hmo-claims", icon: FileText },
     ]},
@@ -178,7 +179,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
       { title: "Lab Order Queue", to: "/lab-orders", icon: FlaskConical },
       { title: "Messages", to: "/messages", icon: MessageSquare },
-      { title: "User Guide", to: "/guide", icon: BookOpen },
+      { title: "User Guide", to: "/workflow-guide", icon: BookOpen },
     ]},
     { label: "Business", items: [
       { title: "Earnings & Payouts", to: "/earnings", icon: Wallet },
@@ -225,80 +226,20 @@ const ROLE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   hospital_doctor: Stethoscope, hospital_nurse: HeartPulse,
 };
 
-function MenuItemWithDropdown({ item, active, collapsed, pathname }: any) {
-  const [expanded, setExpanded] = useState(false);
-  
-  if (!item.isDropdown) {
-    return (
-      <SidebarMenuItem>
-        <SidebarMenuButton
-          asChild
-          isActive={active}
-          tooltip={collapsed ? item.title : undefined}
-          className="group/menu-button relative h-9 text-[13px] font-medium text-white/90 hover:text-white hover:bg-white/10 data-[active=true]:bg-white data-[active=true]:text-sidebar-primary"
-        >
-          <Link to={item.to} className="flex items-center gap-3 px-3">
-            <span className="relative flex items-center justify-center">
-              {item.icon ? <item.icon className="h-[18px] w-[18px]" /> : null}
-              {active && (
-                <span className="absolute -left-3 top-1/2 -translate-y-1/2 h-5 w-1 rounded-r-full bg-sidebar-primary-foreground" />
-              )}
-            </span>
-            {!collapsed && <span>{item.title}</span>}
-          </Link>
-        </SidebarMenuButton>
-      </SidebarMenuItem>
-    );
-  }
-
-  return (
-    <div>
-      <SidebarMenuItem>
-        <button
-          onClick={() => setExpanded(!expanded)}
-          className="group/menu-button relative h-9 w-full text-[13px] font-medium text-white/90 hover:text-white hover:bg-white/10 flex items-center gap-3 px-3 rounded-md"
-        >
-          <span className="relative flex items-center justify-center">
-            {item.icon ? <item.icon className="h-[18px] w-[18px]" /> : null}
-          </span>
-          {!collapsed && (
-            <>
-              <span>{item.title}</span>
-              <ChevronDown className={`h-4 w-4 ml-auto transition-transform ${expanded ? 'rotate-180' : ''}`} />
-            </>
-          )}
-        </button>
-      </SidebarMenuItem>
-      
-      {expanded && !collapsed && item.options && (
-        <div className="pl-6 mt-1 space-y-1">
-          {item.options.map((option: any) => {
-            const optionActive = pathname === option.to || pathname.startsWith(option.to + "/");
-            return (
-              <SidebarMenuItem key={option.title + option.to}>
-                <SidebarMenuButton
-                  asChild
-                  isActive={optionActive}
-                  className="group/menu-button relative h-8 text-[12px] font-medium text-white/80 hover:text-white hover:bg-white/10 data-[active=true]:bg-white/20 data-[active=true]:text-white"
-                >
-                  <Link to={option.to} className="flex items-center gap-2 px-3">
-                    {optionActive && (
-                      <span className="absolute -left-3 top-1/2 -translate-y-1/2 h-4 w-1 rounded-r-full bg-sidebar-primary-foreground" />
-                    )}
-                    <span>{option.title}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
+function MenuItemWithDropdown({ item, active, collapsed, pathname }: { item: Item; active: boolean; collapsed: boolean; pathname: string }) {
+  const [expanded, setExpanded] = useState(active);
+  if (item.isDropdown) return <SidebarMenuItem>
+    <SidebarMenuButton onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent">
+      {item.icon && <item.icon className="h-4 w-4" />}<span>{item.title}</span><ChevronDown className={`ml-auto h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
+    </SidebarMenuButton>
+    {expanded && !collapsed && <SidebarMenu className="ml-3 border-l border-sidebar-border pl-2">{item.options?.map((option) => <MenuItemWithDropdown key={option.title} item={option} active={pathname === option.to} collapsed={false} pathname={pathname} />)}</SidebarMenu>}
+  </SidebarMenuItem>;
+  return <SidebarMenuItem><SidebarMenuButton asChild isActive={active} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"><Link to={item.to} className="flex gap-3 px-3">{item.icon && <item.icon className="h-4 w-4 shrink-0" />}<span className="whitespace-normal">{item.title}</span></Link></SidebarMenuButton></SidebarMenuItem>;
 }
 
 export function AppSidebar() {
   const { state } = useSidebar();
+  const workspaceNavigation = useWorkspaceNavigation();
   const collapsed = state === "collapsed";
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { primaryRole, profile, user, signOut } = useAuth();
@@ -307,56 +248,34 @@ export function AppSidebar() {
   let key = menuKeyFor(primaryRole);
   if (isHospital && key === "doctor") key = "hospital_doctor";
   if (isHospital && key === "nurse") key = "hospital_nurse";
-  const groups = MENUS[key];
+  const groups = MENUS[key].map((group) => ({ ...group, items: group.items.filter((item) => item.to !== "/workflow-guide") }));
   const RoleIcon = ROLE_ICON[key];
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border/40">
       <SidebarHeader className="border-b border-sidebar-border/30 pb-3">
         <Link to="/dashboard" className="flex items-center gap-3 px-2 py-2.5">
-          <div className="relative shrink-0 rounded-lg bg-white/10 p-1.5 backdrop-blur-sm">
+          <div className="relative shrink-0 rounded-lg bg-sidebar-accent/60 p-1.5 backdrop-blur-sm">
             <img src={logo} alt="" className="relative h-7 w-7" />
           </div>
           {!collapsed && (
             <div className="leading-tight min-w-0">
-              <div className="font-bold text-white text-sm tracking-wide">D-CORAMED</div>
-              <div className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-white/80">
+              <div className="font-bold text-sidebar-foreground text-sm tracking-wide">D-CORAMED</div>
+              <div className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-sidebar-foreground/80">
                 <RoleIcon className="h-3 w-3" />
                 {primaryRole ? ROLE_LABEL[primaryRole] : "Account"}
               </div>
             </div>
           )}
         </Link>
+        <SidebarMenu><SidebarMenuItem><SidebarMenuButton asChild isActive={pathname === "/workflow-guide"} tooltip="Your role guide"><Link to="/workflow-guide"><BookOpen className="h-4 w-4" /><span>Your role guide</span></Link></SidebarMenuButton></SidebarMenuItem></SidebarMenu>
       </SidebarHeader>
       <SidebarContent className="gap-1 py-2">
-        {groups.map((group) => (
-          <SidebarGroup key={group.label} className="py-1.5">
-            {!collapsed && (
-              <SidebarGroupLabel className="text-[10px] font-bold uppercase tracking-wider text-white/60 px-3 mb-1">
-                {group.label}
-              </SidebarGroupLabel>
-            )}
-            <SidebarGroupContent>
-              <SidebarMenu className="gap-1 px-2">
-                {group.items.map((item: any) => {
-                  const active = pathname === item.to || pathname.startsWith(item.to + "/");
-                  return (
-                    <MenuItemWithDropdown 
-                      key={item.title + item.to} 
-                      item={item} 
-                      active={active}
-                      collapsed={collapsed}
-                      pathname={pathname}
-                    />
-                  );
-                })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+        {groups.map((group) => <SidebarGroup key={group.label} className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2"><MenuItemWithDropdown item={{ title: group.label, to: "", icon: ROLE_ICON[key], isDropdown: true, options: group.items }} active={group.items.some((item) => pathname === item.to)} collapsed={collapsed} pathname={pathname} /></SidebarMenu></SidebarGroupContent></SidebarGroup>)}
+        <div ref={workspaceNavigation?.setTarget} className="group-data-[collapsible=icon]:hidden" />
         <SidebarGroup className="py-1.5 mt-auto">
           {!collapsed && (
-            <SidebarGroupLabel className="text-[10px] font-bold uppercase tracking-wider text-white/60 px-3 mb-1">
+            <SidebarGroupLabel className="text-[10px] font-bold uppercase tracking-wider text-sidebar-foreground/60 px-3 mb-1">
               Account
             </SidebarGroupLabel>
           )}
@@ -368,7 +287,7 @@ export function AppSidebar() {
                   asChild
                   isActive={pathname === "/email-preferences"}
                   tooltip={collapsed ? "Email Preferences" : undefined}
-                  className="group/menu-button relative h-9 text-[13px] font-medium text-white/90 hover:text-white hover:bg-white/10 data-[active=true]:bg-white data-[active=true]:text-sidebar-primary"
+                  className="group/menu-button relative h-9 text-[13px] font-medium text-sidebar-foreground/90 hover:text-sidebar-foreground hover:bg-sidebar-accent/60 data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-primary"
                 >
                   <Link to="/email-preferences" className="flex items-center gap-3 px-3">
                     <BellRing className="h-[18px] w-[18px]" />
@@ -381,7 +300,7 @@ export function AppSidebar() {
                 <SidebarMenuButton
                   onClick={signOut}
                   tooltip={collapsed ? "Sign out" : undefined}
-                  className="group/menu-button relative h-9 text-[13px] font-medium text-white/90 hover:text-white hover:bg-white/10"
+                  className="group/menu-button relative h-9 text-[13px] font-medium text-sidebar-foreground/90 hover:text-sidebar-foreground hover:bg-sidebar-accent/60"
                 >
                   <LogOut className="h-[18px] w-[18px]" />
                   {!collapsed && <span>Sign out</span>}
@@ -393,16 +312,16 @@ export function AppSidebar() {
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border/30 pt-2 pb-3">
         {!collapsed && user && (
-          <div className="px-3 pb-2 text-[11px] text-white/70 truncate">
+          <div className="px-3 pb-2 text-[11px] text-sidebar-foreground/70 truncate">
             {profile?.full_name ?? user.email}
-            {profile?.profile_number && <span className="ml-1 text-white/90">· {profile.profile_number}</span>}
+            {profile?.profile_number && <span className="ml-1 text-sidebar-foreground/90">· {profile.profile_number}</span>}
           </div>
         )}
         <Button
           variant="ghost"
           size="sm"
           onClick={signOut}
-          className="justify-start text-white/90 hover:text-white hover:bg-white/10 h-9 px-3 mx-2"
+          className="justify-start text-sidebar-foreground/90 hover:text-sidebar-foreground hover:bg-sidebar-accent/60 h-9 px-3 mx-2"
         >
           <LogOut className="h-4 w-4" />
           {!collapsed && <span className="ml-2 text-[13px]">Sign out</span>}

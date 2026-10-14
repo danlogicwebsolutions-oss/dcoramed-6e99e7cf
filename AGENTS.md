@@ -10,3 +10,5 @@
 <!-- LOVABLE:END -->
 - Never add .env to .gitignore: the published build reads the public VITE_* backend settings from the committed .env, and ignoring it crashes the live site.
 - Doctor dashboards share DoctorOverview, and reference page styling is scoped through reference-app/reference-workspace so other role pages and homepage styling remain unchanged.
+- Authenticated layouts provide WorkspaceNavigationProvider; shared TabsList controls portal into its sidebar target, preserving the existing tab state and permissions while displaying one workflow section at a time.
+- Role guides live on the protected workflow-guide page and are linked beside the sidebar identity; hospital server indicators render only for the hospital_admin job role.

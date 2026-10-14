@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { JOB_ROLE_LABEL, type JobRole, type HospitalContext } from "@/hooks/use-hospital";
 import dcoramedLogo from "@/assets/dcoramed-logo.png";
 import { useHospitalLogo } from "@/hooks/use-hospital-logo";
-import { RoleGuide } from "@/components/role-guide";
 import { LocalServerStatus } from "@/components/local-server-status";
 import { useServerConnection } from "@/services/serverConnectionManager";
 import { useAuth } from "@/hooks/use-auth";
@@ -89,7 +88,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
   return (
     <div className={`mx-auto max-w-7xl px-4 py-8 sm:px-6 ${referenceLayout ? `reference-workspace reference-${referenceLayout}` : ""}`}>
       <AnnouncementTicker hospitalId={hospital.id} audience="staff" />
-      {conn.mode === "HYBRID_LOCAL" && conn.reachable === false ? (
+      {jobRole === "hospital_admin" && conn.mode === "HYBRID_LOCAL" && conn.reachable === false ? (
         <div role="alert" className="mb-4 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
           Local Server Unreachable. Re-connect local router network. Records are being kept in the cloud and will be sent once it's back.
         </div>
@@ -123,7 +122,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
         </div>}
         {referenceLayout && <div className="reference-staff-identity flex min-w-0 items-center gap-3"><ProfileAvatar path={profile?.avatar_url} name={profile?.full_name} className="h-10 w-10" /><div className="min-w-0"><p className="truncate text-sm font-semibold">{profile?.full_name ?? "Staff"}</p><p className="text-xs text-muted-foreground">{jobRole ? JOB_ROLE_LABEL[jobRole] : "Hospital staff"}</p></div></div>}
         <div className="flex flex-wrap items-center gap-2">
-          <LocalServerStatus key={serverKey} hospitalId={hospital.id} />
+          {jobRole === "hospital_admin" && <LocalServerStatus key={serverKey} hospitalId={hospital.id} />}
           {jobRole ? <Badge variant="secondary">{JOB_ROLE_LABEL[jobRole]}</Badge> : null}
           <Button asChild variant="outline" size="sm">
             <Link to="/hospital">Hospital hub</Link>

@@ -2,6 +2,14 @@ import { createFileRoute } from "@tanstack/react-router"
 import { BookOpen, Stethoscope, BedDouble, MessageSquare, CalendarDays } from "lucide-react"
 
 export const Route = createFileRoute("/guide")({
+  head: () => ({ meta: [
+    { title: "D-Coramed User Guide — Care Workflows" },
+    { name: "description", content: "D-Coramed guides for clinical care, admissions, messages and appointments." },
+    { property: "og:title", content: "D-Coramed User Guide — Care Workflows" },
+    { property: "og:description", content: "Clinical care, admissions, messages and appointment workflows." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: UserGuidePage,
 })
 
