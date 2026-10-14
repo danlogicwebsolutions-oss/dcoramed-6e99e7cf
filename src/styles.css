@@ -71,57 +71,54 @@
 }
 
 :root {
-  --radius: 0.875rem;
-  /* Subtle cream diagonal-grid paper texture used on all light surfaces */
-  --texture-paper: url("/__l5e/assets-v1/e973939f-5e5d-4268-9cad-98938e79a6fb/cream-grid-texture.jpg");
-  /* D-CORAMED official palette */
-  --background: #F8FAFC;
-  --foreground: #0F172A;
+  --radius: 1rem;
+  --texture-paper: none;
+  /* D-CORAMED premium cream & teal palette */
+  --background: #FEF9EC;
+  --foreground: #111827;
   --card: #FFFFFF;
-  --card-foreground: #0F172A;
+  --card-foreground: #111827;
   --popover: #FFFFFF;
-  --popover-foreground: #0F172A;
-  --primary: #0E7490;
-  --primary-foreground: #F8FAFC;
-  --primary-bright: #06B6D4;
-  --secondary: #ECFEFF;
-  --secondary-foreground: #0E7490;
-  --muted: #F1F5F9;
-  --muted-foreground: #475569;
-  --accent: #06B6D4;
-  --accent-foreground: #04252C;
-  --destructive: #EF4444;
-  --destructive-foreground: #F8FAFC;
-  --border: #E2E8F0;
-  --input: #E2E8F0;
-  --ring: #06B6D4;
-  --emergency: #0E7490;
-  --emergency-foreground: #F8FAFC;
-  /* Landing brand band */
-  --brand-cream: #ECFEFF;
-  --brand-cream-foreground: #0F172A;
-  --brand-navy: #0E7490;
-  --brand-navy-deep: #0B5A70;
-  --brand-navy-foreground: #F8FAFC;
-  --brand-gold: #06B6D4;
-  --gradient-hero: linear-gradient(135deg, #0E7490, #06B6D4);
-  --gradient-wellness: linear-gradient(135deg, #0E7490, #06B6D4);
-  --shadow-clinical: 0 10px 40px -12px color-mix(in oklab, #0E7490 30%, transparent);
-  --shadow-soft: 0 4px 20px -8px color-mix(in oklab, #0E7490 18%, transparent);
-  --chart-1: #0E7490;
-  --chart-2: #06B6D4;
+  --popover-foreground: #111827;
+  --primary: #0D5C5B;
+  --primary-foreground: #FFFFFF;
+  --primary-bright: #138281;
+  --secondary: #EAE3D3;
+  --secondary-foreground: #0D5C5B;
+  --muted: #F7F1E3;
+  --muted-foreground: #6B7280;
+  --accent: #F8C76D;
+  --accent-foreground: #111827;
+  --destructive: #DC2626;
+  --destructive-foreground: #FFFFFF;
+  --border: #F2EAD9;
+  --input: #EDE7D6;
+  --ring: #0D5C5B;
+  --emergency: #0D5C5B;
+  --emergency-foreground: #FFFFFF;
+  --brand-cream: #FEF9EC;
+  --brand-cream-foreground: #111827;
+  --brand-navy: #0D5C5B;
+  --brand-navy-deep: #094544;
+  --brand-navy-foreground: #FFFFFF;
+  --brand-gold: #F8C76D;
+  --gradient-hero: linear-gradient(135deg, #0D5C5B, #138281);
+  --gradient-wellness: linear-gradient(135deg, #0D5C5B, #138281);
+  --shadow-clinical: 0 10px 30px -14px color-mix(in oklab, #0D5C5B 30%, transparent);
+  --shadow-soft: 0 6px 20px -10px color-mix(in oklab, #8B7355 25%, transparent);
+  --chart-1: #0D5C5B;
+  --chart-2: #F8C76D;
   --chart-3: #10B981;
-  --chart-4: #F59E0B;
+  --chart-4: #E8964A;
   --chart-5: #8B5CF6;
-  /* Sidebar: deep cyan with white type */
-  --sidebar: #0E7490;
+  --sidebar: #0D5C5B;
   --sidebar-foreground: #FFFFFF;
-  --sidebar-primary: #FFFFFF;
-  --sidebar-primary-foreground: #0E7490;
-  --sidebar-accent: #06B6D4;
-  --sidebar-accent-foreground: #04252C;
-  --sidebar-border: color-mix(in oklab, #FFFFFF 22%, transparent);
-  --sidebar-ring: #06B6D4;
+  --sidebar-primary: #F8C76D;
+  --sidebar-primary-foreground: #111827;
+  --sidebar-accent: color-mix(in oklab, #FFFFFF 14%, transparent);
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: color-mix(in oklab, #FFFFFF 18%, transparent);
+  --sidebar-ring: #F8C76D;
 }
 
 .dark {
@@ -153,10 +150,10 @@
   --sidebar-foreground: #FFFFFF;
   --sidebar-primary: #FFFFFF;
   --sidebar-primary-foreground: #0B5A70;
-  --sidebar-accent: #06B6D4;
+  --sidebar-accent: #138281;
   --sidebar-accent-foreground: #04252C;
   --sidebar-border: color-mix(in oklab, #FFFFFF 22%, transparent);
-  --sidebar-ring: #06B6D4;
+  --sidebar-ring: #138281;
 }
 
 @layer base {
@@ -175,7 +172,7 @@
     background-repeat: repeat;
     background-attachment: fixed;
     color: var(--color-foreground);
-    font-family: ui-sans-serif, system-ui, -apple-system, "Inter", sans-serif;
+    font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
   }
@@ -219,14 +216,10 @@
 }
 
 @utility glass-panel {
-  background:
-    linear-gradient(0deg, color-mix(in oklab, white 78%, transparent), color-mix(in oklab, white 78%, transparent)),
-    var(--texture-paper) center / 420px auto repeat;
-  border: 1px solid color-mix(in oklab, white 55%, transparent);
-  backdrop-filter: blur(18px) saturate(140%);
-  box-shadow:
-    0 30px 60px -30px color-mix(in oklab, oklch(0.33 0.09 255) 35%, transparent),
-    inset 0 1px 0 color-mix(in oklab, white 80%, transparent);
+  background: #FFFFFF;
+  border: 1px solid #F2EAD9;
+  border-radius: 20px;
+  box-shadow: 0 8px 24px -16px color-mix(in oklab, #8B7355 35%, transparent);
 }
 
 /* Opt-in texture for plain white cards/sections */
@@ -239,21 +232,6 @@
 /* Site-wide consistency: every plain light surface (cards, popovers, sheets,
    dialogs, plain white blocks) picks up the same cream paper texture without
    each component having to opt in. Dark mode keeps flat surfaces. */
-:where(.bg-card, .bg-popover, .bg-white, .bg-background, .bg-muted) {
-  background-image:
-    linear-gradient(0deg, color-mix(in oklab, white 82%, transparent), color-mix(in oklab, white 82%, transparent)),
-    var(--texture-paper);
-  background-size: auto, 420px auto;
-  background-repeat: repeat, repeat;
-}
-
-.dark :where(.bg-card, .bg-popover, .bg-white, .bg-background, .bg-muted) {
-  background-image: none;
-}
-
-
-
-
 .dark .glass-panel {
   background: color-mix(in oklab, oklch(0.19 0.04 260) 65%, transparent);
   border-color: color-mix(in oklab, white 12%, transparent);
@@ -263,28 +241,28 @@
 }
 
 @utility gradient-text {
-  background: linear-gradient(120deg, #0E7490, #06B6D4 60%, #0E7490);
+  background: linear-gradient(120deg, #0D5C5B, #138281 60%, #0D5C5B);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 @utility btn-gradient {
-  background-image: linear-gradient(120deg, #0E7490, #06B6D4);
+  background-image: linear-gradient(120deg, #0D5C5B, #138281);
   color: white;
-  box-shadow: 0 12px 30px -12px color-mix(in oklab, #0E7490 60%, transparent);
+  box-shadow: 0 12px 30px -12px color-mix(in oklab, #0D5C5B 60%, transparent);
   transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
   &:hover {
     filter: brightness(1.05);
     transform: translateY(-1px);
-    box-shadow: 0 18px 40px -16px color-mix(in oklab, #06B6D4 70%, transparent);
+    box-shadow: 0 18px 40px -16px color-mix(in oklab, #138281 70%, transparent);
   }
 }
 
 @utility role-card-gradient {
   background:
     linear-gradient(180deg, color-mix(in oklab, white 80%, transparent), color-mix(in oklab, white 55%, transparent)),
-    linear-gradient(135deg, var(--tw-role-a, #0E7490), var(--tw-role-b, #06B6D4));
+    linear-gradient(135deg, var(--tw-role-a, #0D5C5B), var(--tw-role-b, #138281));
   border: 1px solid color-mix(in oklab, white 60%, transparent);
 }
 
@@ -347,3 +325,12 @@ html.a11y-high-contrast :focus-visible {
 @keyframes electric-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .electric-marquee { animation: electric-marquee 30s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .electric-marquee { animation: none; } }
+
+/* Premium form controls & cards (design-only) */
+@layer base {
+  input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), select, textarea {
+    background-color: #FFFEFB;
+    border-color: #EDE7D6;
+    border-radius: 10px;
+  }
+}
