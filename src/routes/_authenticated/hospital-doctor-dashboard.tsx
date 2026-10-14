@@ -36,7 +36,7 @@ function DoctorDashboard() {
   const [loading, setLoading] = useState(true);
 
   const loadStats = useCallback(async () => {
-    if (!hospitalId) return;
+    if (!hospitalId) { setLoading(false); return; }
     setLoading(true);
     try {
       const thirtyDaysAgo = new Date();

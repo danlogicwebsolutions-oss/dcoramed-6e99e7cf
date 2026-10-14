@@ -30,11 +30,12 @@ function Dashboard() {
   const name = profile?.full_name ?? user?.email ?? "there";
   const independent = !hLoading && !isHospital;
 
-  if (primaryRole === "doctor" && !hLoading) return (
+  if (primaryRole === "doctor" && !hLoading && (!isHospital || !hospital.loading)) return (
     <div className="reference-workspace mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-8">
       <header><h1 className="text-3xl font-bold text-primary sm:text-4xl">Dashboard</h1><p className="mt-2 text-sm text-foreground">Welcome back, {name} — here is your overview for today.</p></header>
       <DoctorOverview hospitalId={isHospital ? hospital.hospital?.id : null} />
       {independent && user?.id && <><ComplianceStatus userId={user.id} isProvider /><ProfileCompleteness userId={user.id} role={primaryRole} /><PayoutReadiness userId={user.id} /></>}
+      {independent && <ProviderFirstRunPrompt userId={user?.id ?? null} />}
     </div>
   );
 

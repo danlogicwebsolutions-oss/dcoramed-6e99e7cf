@@ -96,7 +96,10 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
       ) : null}
       <OrderAlerts hospitalId={hospital.id} jobRole={jobRole} />
       <header className={`mb-6 flex flex-wrap items-start justify-between gap-3 rounded-2xl border bg-card/70 p-4 sm:p-5 ${referenceLayout ? "reference-portal-header" : ""}`}>
-        <div className="flex items-start gap-4">
+        {referenceLayout ? <>
+          <div className="reference-hospital-brand flex min-w-0 items-center gap-3"><img src={logoUrl ?? dcoramedLogo} alt={hospital.name} className="h-12 w-12 shrink-0 rounded-xl object-contain" /><div className="min-w-0"><p className="break-words text-base font-bold text-primary">{hospital.name}</p><p className="mt-1 text-xs text-muted-foreground">D-CORAMED Hospital Suite</p></div></div>
+          <div className="reference-title min-w-0"><h1 className="text-2xl font-bold text-primary sm:text-3xl">{title}</h1>{description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}</div>
+        </> : <div className="flex items-start gap-4">
           <img
             src={logoUrl ?? dcoramedLogo}
             alt={hospital.name}
@@ -117,7 +120,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
             <h1 className="mt-2 text-2xl font-bold sm:text-3xl">{title}</h1>
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>
           </div>
-        </div>
+        </div>}
         {referenceLayout && <div className="reference-staff-identity flex min-w-0 items-center gap-3"><ProfileAvatar path={profile?.avatar_url} name={profile?.full_name} className="h-10 w-10" /><div className="min-w-0"><p className="truncate text-sm font-semibold">{profile?.full_name ?? "Staff"}</p><p className="text-xs text-muted-foreground">{jobRole ? JOB_ROLE_LABEL[jobRole] : "Hospital staff"}</p></div></div>}
         <div className="flex flex-wrap items-center gap-2">
           <LocalServerStatus key={serverKey} hospitalId={hospital.id} />

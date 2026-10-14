@@ -375,7 +375,9 @@ function Reception() {
                   <Label htmlFor="p-addr">Address</Label>
                   <Input id="p-addr" value={form.address} onChange={(e) => setForm({...form, address: e.target.value })} />
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <details className="reception-additional-details rounded-xl border p-3">
+                  <summary className="cursor-pointer text-xs font-semibold text-primary">Next of kin & medical history</summary>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="p-nok">Next of kin</Label>
                     <Input id="p-nok" value={form.nok} onChange={(e) => setForm({...form, nok: e.target.value })} />
@@ -389,7 +391,8 @@ function Reception() {
                   <Label htmlFor="p-history">Medical history</Label>
                   <Textarea id="p-history" rows={3} value={form.history} onChange={(e) => setForm({...form, history: e.target.value })} />
                 </div>
-                <div className="space-y-3 rounded-xl border p-4 bg-slate-50">
+                </details>
+                <div className="space-y-3 rounded-xl border bg-muted p-4">
                   <Label className="text-sm font-bold">How will patient pay? *</Label>
                   <PaymentMethodSelector value={payMethod} onChange={(v) => { setPayMethod(v); setForm({...form, payer: v === 'hmo'? 'hmo' : 'private' }); }} />
                   <p className="text-[11px] text-muted-foreground">Selected: <span className="font-semibold uppercase">{payMethod}</span> — will be saved to patient record and used for billing.</p>
