@@ -1,4 +1,7 @@
 # Roadmap
+- [ ] Match independent doctor and hospital doctor dashboards to the supplied doctor photo
+- [ ] Match reception layout to the supplied reception photo without changing workflows
+- [ ] Check the redesigned pages at desktop and narrow widths
 - [ ] Inpatient admission module + status badges + doctor/nurse-only access
 - [ ] Automated patient logins with SMS + email credentials
 - [ ] Staff invite form with credential dispatch (email + phone)
