@@ -90,7 +90,7 @@ export const confirmHospitalInvoicePayment = createServerFn({ method: "POST" }).
   if (json.data?.metadata?.hospital_invoice_id !== invoice.id) throw new Error("This payment does not belong to this invoice.");
   if ((json.data?.currency ?? "NGN") !== "NGN") throw new Error("Unexpected payment currency.");
   if (json.data?.amount!== invoice.total_kobo) throw new Error(`Amount mismatch: expected ${invoice.total_kobo}, got ${json.data?.amount}`);
-  await supabaseAdmin.from("hospital_invoices").update({ status: "paid", amount_kobo: json.data.amount?? invoice.total_kobo, payment_method: json.data.channel?? "online", paid_at: json.data.paid_at? new Date(json.data.paid_at).toISOString() : new Date().toISOString() }).eq("id", invoice.id);
+  await supabaseAdmin.from("hospital_invoices").update({ status: "paid", payment_method: json.data.channel?? "online", paid_at: json.data.paid_at? new Date(json.data.paid_at).toISOString() : new Date().toISOString() }).eq("id", invoice.id);
   await supabaseAdmin.from("hospital_encounters").update({ stage: "completed", status: "closed", closed_at: new Date().toISOString() }).eq("id", invoice.encounter_id);
   return { paid: true };
 });
@@ -106,7 +106,9 @@ export const initializeWalletTopup = createServerFn({ method: "POST" }).middlewa
   const res = await fetch("https://api.paystack.co/transaction/initialize", { method: "POST", headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" }, body: JSON.stringify({ email: data.email, amount: amountKobo, reference, callback_url: safeCallbackUrl(data.callbackUrl), subaccount: hospital.paystack_subaccount_code, bearer: "subaccount", metadata: { type: "wallet_topup", patient_id: data.patientId, hospital_id: data.hospitalId, hospital_name: hospital.name }, }), });
   const json = (await res.json().catch(() => ({}))) as { status?: boolean; message?: string; data?: { authorization_url?: string } };
   if (!res.ok ||!json?.status ||!json.data?.authorization_url) throw new Error(json?.message || "Could not start wallet funding");
-  await supabaseAdmin.from("wallet_transactions").insert({ patient_id: data.patientId, amount: data.amountNaira, type: "top_up_pending", payment_method: "paystack", description: `Wallet funding initiated - ${reference}`, paystack_reference: reference, status: "pending", hospital_id: data.hospitalId });
+  const { data: w } = await supabaseAdmin.from("wallets").select("balance").eq("patient_id", data.patientId).maybeSingle();
+  const bal = Number((w as { balance?: number } | null)?.balance ?? 0);
+  await supabaseAdmin.from("wallet_transactions").insert({ patient_id: data.patientId, amount: data.amountNaira, previous_balance: bal, new_balance: bal, type: "top_up_pending", payment_method: "paystack", description: `Wallet funding initiated - ${reference}`, paystack_reference: reference, status: "pending", hospital_id: data.hospitalId });
   return { authorizationUrl: json.data.authorization_url, reference };
 });
 export const verifyWalletTopup = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((data) => z.object({ reference: z.string() }).parse(data)).handler(async ({ data, context }) => {
