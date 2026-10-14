@@ -1,7 +1,7 @@
 # Roadmap
-- [ ] Move role guides into the left sidebar and hide fixed dashboard guides
-- [ ] Restrict server indicators to hospital administrators
-- [ ] Organize page links and workflow sections into sidebar dropdowns with one active workspace
+- [x] Move role guides into the left sidebar and hide fixed dashboard guides
+- [x] Restrict server indicators to hospital administrators
+- [x] Organize page links and workflow sections into sidebar dropdowns with one active workspace; signed-in doctor guide and inbox tab switching verified
 - [x] Match independent doctor and hospital doctor dashboards to the supplied doctor photo
 - [x] Match reception layout to the supplied reception photo without changing workflows
 - [ ] Verify hospital doctor/reception with active hospital staff sessions (current account is an independent doctor); independent doctor desktop/mobile checked
