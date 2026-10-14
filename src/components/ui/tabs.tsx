@@ -1,5 +1,8 @@
 import * as React from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
+import { createPortal } from "react-dom";
+import { ChevronDown } from "lucide-react";
+import { useWorkspaceNavigation } from "@/components/workspace-navigation";
 
 import { cn } from "@/lib/utils";
 
@@ -8,16 +11,21 @@ const Tabs = TabsPrimitive.Root;
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>
->(({ className, ...props }, ref) => (
-  <TabsPrimitive.List
+>(({ className, ...props }, ref) => {
+  const navigation = useWorkspaceNavigation();
+  const list = <TabsPrimitive.List
     ref={ref}
     className={cn(
-      "inline-flex h-auto flex-wrap items-center justify-center gap-1.5 rounded-full bg-transparent p-1 text-muted-foreground",
-      className,
+      navigation ? "flex h-auto w-full flex-col items-stretch gap-1 p-2 text-sidebar-foreground [&>button]:h-auto [&>button]:w-full [&>button]:justify-start [&>button]:whitespace-normal [&>button]:rounded-md [&>button]:border-transparent [&>button]:bg-transparent [&>button]:px-3 [&>button]:py-2 [&>button]:text-left [&>button]:text-xs [&>button]:text-sidebar-foreground [&>button[data-state=active]]:bg-sidebar-accent [&>button[data-state=active]]:text-sidebar-accent-foreground" : "inline-flex h-auto flex-wrap items-center justify-center gap-1.5 rounded-full bg-transparent p-1 text-muted-foreground",
+      !navigation && className,
     )}
+    orientation={navigation ? "vertical" : undefined}
     {...props}
-  />
-));
+  />;
+  if (!navigation) return list;
+  if (!navigation.target) return null;
+  return createPortal(<details open className="border-t border-sidebar-border/40 py-2"><summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2 text-xs font-semibold text-sidebar-foreground">Current workspace<ChevronDown className="h-4 w-4" /></summary>{list}</details>, navigation.target);
+});
 TabsList.displayName = TabsPrimitive.List.displayName;
 
 const TabsTrigger = React.forwardRef<

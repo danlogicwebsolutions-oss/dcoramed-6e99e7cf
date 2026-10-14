@@ -13,7 +13,6 @@ import { PayoutReadiness } from "@/components/payout-readiness";
 import { ProfileCompleteness } from "@/components/profile-completeness";
 import { ComplianceStatus } from "@/components/compliance-status";
 import { DashboardStats } from "@/components/dashboard-stats";
-import { RoleGuide } from "@/components/role-guide";
 import { useHospitalAccount } from "@/hooks/use-hospital-account";
 import { useHospital } from "@/hooks/use-hospital";
 import { DoctorOverview } from "@/components/doctor-overview";
@@ -55,7 +54,6 @@ function Dashboard() {
         </div>
       </div>
 
-      <RoleGuide guideKey={primaryRole} />
       {independent && user?.id && (
         <ComplianceStatus
           userId={user.id}

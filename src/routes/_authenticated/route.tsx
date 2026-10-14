@@ -13,6 +13,7 @@ import { verifyAuthSession } from "@/lib/auth-verify.functions";
 import { AccountPhotoDialog } from "@/components/account-photo-dialog";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { useHospitalAccount } from "@/hooks/use-hospital-account";
+import { WorkspaceNavigationProvider } from "@/components/workspace-navigation";
 
 const HOSPITAL_BLOCKED = ["/provider-onboarding", "/credentials", "/earnings", "/email-preferences", "/audit-logs", "/availability", "/booking-inbox", "/appointments", "/performance"];
 
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/_authenticated")({
 // that belongs to a different portal even by typing the URL.
 // "/hospital-join" is shared: any signed-in account may open a staff invite link,
 // and accepting it grants the role that unlocks their workstation.
-const SHARED = ["/profile", "/email-preferences", "/disputes", "/audit-logs", "/messages", "/hospital-join"];
+const SHARED = ["/profile", "/email-preferences", "/disputes", "/audit-logs", "/messages", "/hospital-join", "/workflow-guide"];
 
 const ROLE_ALLOW: Record<AppRole, string[]> = {
   patient: [...SHARED, "/dashboard", "/booking", "/book-consult", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/payment-status", "/download-records", "/consult", "/access-logs", "/hmo-claims", "/hospital-care"],
@@ -142,7 +143,7 @@ function AuthenticatedLayout() {
   }
 
   return (
-    <SidebarProvider>
+    <WorkspaceNavigationProvider><SidebarProvider>
       <div className={`min-h-screen flex w-full bg-background ${referencePage ? "reference-app" : ""}`}>
         <AppSidebar />
         <div className="flex-1 min-w-0 flex flex-col overflow-x-hidden">
@@ -197,6 +198,6 @@ function AuthenticatedLayout() {
           </main>
         </div>
       </div>
-    </SidebarProvider>
+    </SidebarProvider></WorkspaceNavigationProvider>
   );
 }
