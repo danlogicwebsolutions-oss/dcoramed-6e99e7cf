@@ -9,3 +9,4 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 - Never add .env to .gitignore: the published build reads the public VITE_* backend settings from the committed .env, and ignoring it crashes the live site.
+- Doctor dashboards share DoctorOverview, and reference page styling is scoped through reference-app/reference-workspace so other role pages and homepage styling remain unchanged.

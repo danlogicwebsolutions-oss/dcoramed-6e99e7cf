@@ -21,6 +21,7 @@ import { smsPatientAboutOrder } from "@/lib/hospital-order-sms.functions";
 import { CodeLookupField } from "@/components/clinical-coding-selector";
 import { DOSE_UNITS, DOSE_AMOUNTS, FREQUENCIES, DURATIONS, QUANTITY_OPTIONS } from "@/components/clinical-search";
 import { SelectOrCustom } from "@/components/select-or-custom";
+import { DoctorOverview } from "@/components/doctor-overview";
 
 const EMPTY_RX = { medication: "", dosage: "", unit: "mg", frequency: "", duration: "", quantity: "", instructions: "", route: "oral" };
 import { Stethoscope, Printer, FileText, Users, FlaskConical, Pill, CheckCircle2 } from "lucide-react";
@@ -70,6 +71,7 @@ function DoctorStation() {
   const [orders, setOrders] = useState<DiagOrder[]>([]);
   const [scripts, setScripts] = useState<Rx[]>([]);
   const [seenToday, setSeenToday] = useState(0);
+  const [selectedEncounter, setSelectedEncounter] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
@@ -117,12 +119,14 @@ function DoctorStation() {
       module="private_emr"
       ctx={ctx}
       title="Doctor station"
+      referenceLayout="doctor"
       description="Review triage vitals, document the consultation, order diagnostics, prescribe, print documents and route the patient onward."
       allowed={["doctor"]}
     >
+      <DoctorOverview hospitalId={hospitalId} onSelectVisit={(id) => { setSelectedEncounter(id); requestAnimationFrame(() => document.getElementById("doctor-consultation")?.scrollIntoView({ behavior: "auto", block: "start" })); }} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((s) => (
-          <div key={s.label} className={`rounded-xl bg-gradient-to-br ${s.tone} p-4 text-white shadow-sm`}>
+          <div key={s.label} className="rounded-2xl border bg-card p-4 text-primary shadow-soft">
             <s.icon className="h-5 w-5 opacity-90" aria-hidden />
             <p className="mt-2 text-3xl font-bold">{s.value}</p>
             <p className="text-xs opacity-90">{s.label}</p>
@@ -133,12 +137,13 @@ function DoctorStation() {
       {rows.length === 0 ? (
         <Card><CardContent className="p-6 text-sm text-muted-foreground">No patients in your queue.</CardContent></Card>
       ) : null}
-      <div className="space-y-4">
-        {rows.map((e) => (
+      <div className="space-y-4" id="doctor-consultation">
+        {rows.length > 0 && <div className="flex flex-wrap items-center gap-3"><Label>Consultation</Label><Select value={selectedEncounter ?? "all"} onValueChange={(id) => setSelectedEncounter(id === "all" ? null : id)}><SelectTrigger className="w-full sm:w-72"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All waiting patients</SelectItem>{rows.map((e) => <SelectItem key={e.id} value={e.id}>{e.patient?.full_name ?? "Patient"}</SelectItem>)}</SelectContent></Select></div>}
+        {hospitalId && rows.filter((e) => !selectedEncounter || e.id === selectedEncounter).map((e) => (
           <ConsultCard
             key={e.id}
             encounter={e}
-            hospitalId={hospitalId!}
+            hospitalId={hospitalId}
             hospitalName={ctx.hospital?.name ?? "D-Coramed hospital"}
             clinician={clinician}
             userId={user?.id ?? null}

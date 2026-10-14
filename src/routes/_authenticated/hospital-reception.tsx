@@ -20,7 +20,7 @@ import { PatientChart, ageSex, type ChartPatient } from "@/components/hospital/p
 import { IntakeBill } from "@/components/hospital/intake-bill";
 import { PaymentMethodSelector } from "@/components/registration/PaymentMethodSelector";
 import { toast } from "sonner";
-import { Loader2, UserPlus, Receipt, CreditCard, Search } from "lucide-react";
+import { Loader2, UserPlus, Receipt, CreditCard, Search, Users, CalendarDays, ClipboardList } from "lucide-react";
 import { syncToLocalServer } from "@/services/hospitalSync";
 import { createPatientLogin } from "@/lib/patient-account.functions";
 
@@ -284,22 +284,28 @@ function Reception() {
       module="private_emr"
       ctx={ctx}
       title="Reception & billing"
-      description="Register patients, open visits and settle bills before the patient leaves."
+      referenceLayout="reception"
+      description="Manage patient registrations, visits, and billing in one place."
       allowed={["receptionist", "records_officer", "cashier", "nhis_front_desk", "billing_officer", "nhis_billing_officer"]}
     >
-      <Tabs defaultValue="register">
-        <TabsList>
+      <Tabs defaultValue="register" className="reception-tabs">
+        <TabsList className="mx-auto grid w-full max-w-lg grid-cols-3">
           <TabsTrigger value="register">Register</TabsTrigger>
           <TabsTrigger value="visits">Open visit ({atReception.length})</TabsTrigger>
           <TabsTrigger value="billing">Billing ({billing.length})</TabsTrigger>
         </TabsList>
+        <div className="mt-5 grid gap-4 sm:grid-cols-3">
+          {[{ label: "Patient register", value: patients.length, detail: "Loaded patient records", icon: Users }, { label: "Today's visits", value: encounters.filter((e) => new Date(e.created_at).toDateString() === new Date().toDateString()).length, detail: "Open visits registered today", icon: CalendarDays }, { label: "Pending bills", value: invoices.filter((i) => i.status !== "paid" && i.status !== "cancelled").length, detail: "Requires attention", icon: Receipt }].map((stat) => <div key={stat.label} className="reception-stat"><stat.icon className="h-8 w-8 shrink-0 text-primary" /><div className="min-w-0"><p className="text-xs">{stat.label}</p><p className="mt-1 text-2xl font-bold">{stat.value}</p><p className="mt-1 text-xs text-muted-foreground">{stat.detail}</p></div></div>)}
+        </div>
 
         <TabsContent value="register" className="mt-6 grid gap-6 lg:grid-cols-2">
-          <Card>
+          <Card className="reception-form-card">
             <CardHeader><CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" /> New patient</CardTitle></CardHeader>
             <CardContent>
-              <form className="space-y-3" onSubmit={registerPatient}>
-                <div className="space-y-2">
+              <form className="reception-patient-form space-y-3" onSubmit={registerPatient}>
+                <details className="reception-returning-patient">
+                  <summary className="cursor-pointer text-xs font-medium text-primary">Returning patient lookup</summary>
+                <div className="mt-2 space-y-2">
                   <Label htmlFor="p-lookup" className="flex items-center gap-1.5">
                     <Search className="h-3.5 w-3.5" /> Returning patient? Search name or file number
                   </Label>
@@ -333,6 +339,7 @@ function Reception() {
                     </ul>
                   ) : null}
                 </div>
+                </details>
                 <div className="space-y-2">
                   <Label htmlFor="p-name">Full name</Label>
                   <Input id="p-name" required value={form.full_name} onChange={(e) => setForm({...form, full_name: e.target.value })} />
@@ -411,7 +418,7 @@ function Reception() {
                     </div>
                   </div>
                 ) : null}
-                <Button type="submit" disabled={busy ||!form.full_name.trim() || (payMethod === "hmo" && (!form.hmo.trim() ||!form.enrollee.trim()))}>
+                <Button className="w-full rounded-xl" type="submit" disabled={busy ||!form.full_name.trim() || (payMethod === "hmo" && (!form.hmo.trim() ||!form.enrollee.trim()))}>
                   {busy? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register patient [{payMethod}]
                 </Button>
               </form>
@@ -419,21 +426,25 @@ function Reception() {
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Patient register</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="flex items-center gap-3"><span className="doctor-heading-icon"><ClipboardList className="h-5 w-5" /></span>Patient register</CardTitle></CardHeader>
             <CardContent className="space-y-3">
-              <Input placeholder="Search by name, record number or phone" value={query} onChange={(e) => setQuery(e.target.value)} />
-              <ul className="max-h-[26rem] divide-y overflow-y-auto rounded-lg border">
+              <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search patients by name or phone…" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
+              <ul className="max-h-[32rem] divide-y overflow-y-auto">
                 {filtered.length === 0? <li className="p-4 text-sm text-muted-foreground">No patients found.</li> : null}
                 {filtered.map((p) => (
-                  <li key={p.id} className="flex items-center justify-between gap-2 p-3 text-sm">
-                    <div>
+                  <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-4 text-sm">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{p.full_name.split(/\s+/).slice(0, 2).map((n) => n[0]).join("")}</span>
+                    <div className="min-w-0">
                       <p className="font-medium">{p.full_name}</p>
-                      <p className="text-xs text-muted-foreground">{p.mrn}{p.phone? ` · ${p.phone}` : ""}</p>
+                      <p className="break-words text-xs text-muted-foreground">{p.phone ?? p.mrn} · {ageSex(p)}</p>
                     </div>
-                    <Button size="sm" variant="outline" onClick={() => { setVisitPatient(p.id); setProfileId(p.id); }}>Select</Button>
+                    </div>
+                    <Button size="sm" className="rounded-lg bg-accent px-5 text-accent-foreground hover:bg-accent/80" onClick={() => { setVisitPatient(p.id); setProfileId(p.id); }}>Select</Button>
                   </li>
                 ))}
               </ul>
+              <p className="border-t pt-3 text-xs text-muted-foreground">Showing {filtered.length} of {patients.length} loaded patients</p>
             </CardContent>
           </Card>
         </TabsContent>

@@ -15,17 +15,28 @@ import { ComplianceStatus } from "@/components/compliance-status";
 import { DashboardStats } from "@/components/dashboard-stats";
 import { RoleGuide } from "@/components/role-guide";
 import { useHospitalAccount } from "@/hooks/use-hospital-account";
+import { useHospital } from "@/hooks/use-hospital";
+import { DoctorOverview } from "@/components/doctor-overview";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  head: () => ({ meta: [{ title: "Dashboard — D-Coramed" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Your Clinical Dashboard — D-Coramed" }, { name: "description", content: "Your D-Coramed workspace with patient appointments, clinical activity and care tools." }, { property: "og:title", content: "Your Clinical Dashboard — D-Coramed" }, { property: "og:description", content: "Appointments, patient care and your clinical workspace." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: Dashboard,
 });
 
 function Dashboard() {
   const { profile, user, roles, primaryRole } = useAuth();
   const { loading: hLoading, isHospital } = useHospitalAccount();
+  const hospital = useHospital();
   const name = profile?.full_name ?? user?.email ?? "there";
   const independent = !hLoading && !isHospital;
+
+  if (primaryRole === "doctor" && !hLoading) return (
+    <div className="reference-workspace mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-8">
+      <header><h1 className="text-3xl font-bold text-primary sm:text-4xl">Dashboard</h1><p className="mt-2 text-sm text-foreground">Welcome back, {name} — here is your overview for today.</p></header>
+      <DoctorOverview hospitalId={isHospital ? hospital.hospital?.id : null} />
+      {independent && user?.id && <><ComplianceStatus userId={user.id} isProvider /><ProfileCompleteness userId={user.id} role={primaryRole} /><PayoutReadiness userId={user.id} /></>}
+    </div>
+  );
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
