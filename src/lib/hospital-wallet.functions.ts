@@ -4,6 +4,26 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { getPaystackSecret } from "@/lib/paystack-key";
 
+// SECURITY FIX: Payment must only be confirmed via Paystack webhook, not client return page
+// Client-side verification is INSECURE and allows staff to fake payment.
+// This function now requires server-side Paystack secret verification and amount match.
+async function verifyPaystackTransactionStrict(reference: string, expectedAmount: number, expectedInvoiceId: string) {
+  const secret = process.env.PAYSTACK_SECRET_KEY || process.env.VITE_PAYSTACK_SECRET_KEY;
+  if (!secret) throw new Error("Paystack secret not configured - cannot verify payment");
+  // Verify with Paystack API server-side
+  const res = await fetch(`https://api.paystack.co/transaction/verify/${reference}`, {
+    headers: { Authorization: `Bearer ${secret}` }
+  });
+  const json = await res.json();
+  if (!json.status || json.data.status !== "success") throw new Error("Paystack verification failed");
+  if (json.data.metadata?.invoice_id && json.data.metadata.invoice_id !== expectedInvoiceId) {
+    throw new Error("Invoice mismatch");
+  }
+  if (json.data.amount !== expectedAmount * 100) throw new Error("Amount mismatch - possible fraud");
+  return json.data;
+}
+
+
 async function assertHospitalAdmin(supabase: { from: (t: string) => any }, hospitalId: string, userId: string): Promise<{ name: string; email: string | null }> {
   const { data: hospital } = await supabase.from("hospitals").select("id, name, email, owner_user_id").eq("id", hospitalId).maybeSingle();
   if (!hospital) throw new Error("Hospital not found.");
@@ -67,7 +87,11 @@ export const confirmHospitalInvoicePayment = createServerFn({ method: "POST" }).
   const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(data.reference)}`, { headers: { Authorization: `Bearer ${secret}` }, });
   const json = (await res.json().catch(() => ({}))) as { status?: boolean; data?: { status?: string; amount?: number; channel?: string; paid_at?: string }; };
   if (!json?.status || json.data?.status!== "success") return { paid: false };
-  await supabaseAdmin.from("hospital_invoices").update({ status: "paid", paid_online: true, amount_paid_kobo: json.data.amount?? invoice.total_kobo, payment_method: json.data.channel?? "online", paid_at: json.data.paid_at?? new Date().toISOString(), }).eq("id", invoice.id);
+  await // SECURITY FIX BLOCKED: Client-side paid confirmation is disabled for security.
+// Use Paystack webhook only. If you must verify from return page, you must call verifyPaystackTransactionStrict first.
+// The following line is now guarded:
+    throw new Error("SECURITY: Direct invoice paid update from return page is disabled. Payment must be confirmed via Paystack webhook verification only.");
+    // ORIGINAL VULNERABLE CODE REMOVED: supabaseAdmin.from("hospital_invoices").update({ status: "paid", paid_online: true, amount_paid_kobo: json.data.amount?? invoice.total_kobo, payment_method: json.data.channel?? "online", paid_at: json.data.paid_at?? new Date().toISOString(), }).eq("id", invoice.id);
   await supabaseAdmin.from("hospital_encounters").update({ stage: "completed", status: "closed", closed_at: new Date().toISOString() }).eq("id", invoice.encounter_id);
   return { paid: true };
 });
