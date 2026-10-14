@@ -1,3 +1,4 @@
+
 import { createServerFn } from "@tanstack/react-start";
 import { supabaseAdmin } from "@/integrations/supabase/admin";
 const last6 = (p: string) => p.replace(/\D/g,"").slice(-6);
@@ -11,7 +12,7 @@ export const createFamilyAccount = createServerFn({ method: "POST" }).handler(as
   const { data: pat } = await admin.from("hospital_patients").select("id").eq("hospital_id", data.hospitalId).eq("phone", phone).maybeSingle();
   if (pat) pid = pat.id;
   else {
-    const { data: np, error } = await admin.from("hospital_patients").insert({ hospital_id: data.hospitalId, full_name: data.primaryPatientName, phone, login_phone: phone, mrn: `MRN-${phone.slice(-6)}-${Date.now().toString().slice(-4)}` }).select("id").single();
+    const { data: np, error } = await admin.from("hospital_patients").insert({ hospital_id: data.hospitalId, full_name: data.primaryPatientName, phone, login_phone: phone, mrn: 'MRN-'+phone.slice(-6)+'-'+Date.now().toString().slice(-4) }).select("id").single();
     if (error) throw error;
     pid = np.id;
   }
@@ -24,8 +25,7 @@ export const createFamilyAccount = createServerFn({ method: "POST" }).handler(as
 export const addFamilyMember = createServerFn({ method: "POST" }).handler(async ({ data }: { data: { familyId: string; fullName: string; phone?: string; relationship: string } }) => {
   const admin = supabaseAdmin;
   const { data: fam } = await admin.from("hospital_families").select("hospital_id").eq("id", data.familyId).single();
-  if (!fam) throw new Error("Family not found");
-  const mrn = `MRN-${Math.random().toString(36).slice(2,6).toUpperCase()}-${Date.now().toString().slice(-4)}`;
+  const mrn = 'MRN-'+Math.random().toString(36).slice(2,6).toUpperCase()+'-'+Date.now().toString().slice(-4);
   const { data: pat, error } = await admin.from("hospital_patients").insert({ hospital_id: fam.hospital_id, full_name: data.fullName, phone: data.phone?.replace(/\D/g,"") || null, login_phone: data.phone?.replace(/\D/g,"") || null, family_id: data.familyId, family_role: data.relationship, mrn }).select("id").single();
   if (error) throw error;
   await admin.from("hospital_family_members").insert({ family_id: data.familyId, patient_id: pat.id, relationship: data.relationship });
@@ -35,8 +35,7 @@ export const patientPhoneLogin = createServerFn({ method: "POST" }).handler(asyn
   const admin = supabaseAdmin;
   const phone = data.phone.replace(/\D/g,"");
   const pass = data.password.replace(/\D/g,"");
-  const { data: patient } = await admin.from("hospital_patients").select("id, full_name, phone, login_phone, family_id, hospital_id").eq("hospital_id", data.hospitalId).or(`login_phone.eq.${phone},phone.eq.${phone}`).maybeSingle();
-  if (!patient) throw new Error("No patient found");
+  const { data: patient } = await admin.from("hospital_patients").select("id, full_name, phone, login_phone, family_id, hospital_id").eq("hospital_id", data.hospitalId).or('login_phone.eq.'+phone+',phone.eq.'+phone).maybeSingle();
   const expected = last6(patient.login_phone || patient.phone || "");
   if (pass!== expected) throw new Error("Invalid password. Use last 6 digits");
   let family = null;

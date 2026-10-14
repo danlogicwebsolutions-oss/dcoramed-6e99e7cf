@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { createFamilyAccount } from "@/lib/family.functions";
@@ -25,7 +26,7 @@ export function FamilyManager({ hospitalId }: { hospitalId: string }) {
     setLoading(true);
     try {
       const res = await createFamily({ data: { hospitalId, familyName, primaryPhone: phone, primaryPatientName: patientName } });
-      toast.success(`Family created! ${res.login.username} / ${res.login.password}`);
+      toast.success('Family created! '+res.login.username+' / '+res.login.password);
       setLastFamily({ code: res.family.family_code, name: familyName, phone: res.login.username,...res });
       try { await sendSMS({ data: { phone: res.login.username, familyName, familyCode: res.family.family_code, username: res.login.username, password: res.login.password, hospitalName: hospitalCtx.hospital?.name } }); } catch {}
       setFamilyName(""); setPhone(""); setPatientName("");
@@ -36,10 +37,10 @@ export function FamilyManager({ hospitalId }: { hospitalId: string }) {
       <Card className="border-2 border-indigo-100 md:col-span-2">
         <CardHeader><CardTitle className="flex items-center gap-2"><Users className="h-5 w-5" /> Family Account - Create</CardTitle></CardHeader>
         <CardContent className="space-y-4">
-          <div className="mb-2"><FamilyQRScanner onScan={(d)=> { if(d.name) setFamilyName(d.name); if(d.phone) setPhone(d.phone); toast.success(`Scanned ${d.code}`); }} /></div>
+          <div className="mb-2"><FamilyQRScanner onScan={(d)=> { if(d.name) setFamilyName(d.name); if(d.phone) setPhone(d.phone); toast.success('Scanned '+d.code); }} /></div>
           <form onSubmit={handleCreate} className="grid md:grid-cols-3 gap-3">
             <div className="space-y-2"><Label>Family Name</Label><Input required value={familyName} onChange={e=>setFamilyName(e.target.value)} placeholder="Ahmed Family" /></div>
-            <div className="space-y-2"><Label>Primary Phone (Username)</Label><Input required value={phone} onChange={e=>setPhone(e.target.value)} placeholder="08012345678" /><p className="text-[10px] text-muted-foreground">Pass: last6 = {phone.slice(-6)||"____"}</p></div>
+            <div className="space-y-2"><Label>Primary Phone (Username)</Label><Input required value={phone} onChange={e=>setPhone(e.target.value)} placeholder="08012345678" /><p className="text-[10px] text-muted-foreground">Pass: last6 = {phone.slice(-6)||'____'}</p></div>
             <div className="space-y-2"><Label>Patient Name</Label><Input required value={patientName} onChange={e=>setPatientName(e.target.value)} placeholder="Musa Ahmed" /></div>
             <Button type="submit" disabled={loading} className="md:col-span-3">{loading? "Creating..." : "Create Family + Login + SMS"}</Button>
           </form>

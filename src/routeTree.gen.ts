@@ -16,6 +16,8 @@ import { Route as AdminLoginRouteImport } from './routes/admin-login'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BookingRouteImport } from './routes/booking'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as FamilyDashboardRouteImport } from './routes/family-dashboard'
+import { Route as FamilyLoginRouteImport } from './routes/family-login'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as GuideRouteImport } from './routes/guide'
 import { Route as HospitalsRouteImport } from './routes/hospitals'
@@ -130,6 +132,16 @@ const BookingRoute = BookingRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FamilyDashboardRoute = FamilyDashboardRouteImport.update({
+  id: '/family-dashboard',
+  path: '/family-dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FamilyLoginRoute = FamilyLoginRouteImport.update({
+  id: '/family-login',
+  path: '/family-login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FaqRoute = FaqRouteImport.update({
@@ -593,6 +605,8 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/booking': typeof BookingRoute
   '/contact': typeof ContactRoute
+  '/family-dashboard': typeof FamilyDashboardRoute
+  '/family-login': typeof FamilyLoginRoute
   '/faq': typeof FaqRoute
   '/guide': typeof GuideRoute
   '/hospitals': typeof HospitalsRoute
@@ -682,6 +696,8 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/booking': typeof BookingRoute
   '/contact': typeof ContactRoute
+  '/family-dashboard': typeof FamilyDashboardRoute
+  '/family-login': typeof FamilyLoginRoute
   '/faq': typeof FaqRoute
   '/guide': typeof GuideRoute
   '/hospitals': typeof HospitalsRoute
@@ -773,6 +789,8 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/booking': typeof BookingRoute
   '/contact': typeof ContactRoute
+  '/family-dashboard': typeof FamilyDashboardRoute
+  '/family-login': typeof FamilyLoginRoute
   '/faq': typeof FaqRoute
   '/guide': typeof GuideRoute
   '/hospitals': typeof HospitalsRoute
@@ -864,6 +882,8 @@ export interface FileRouteTypes {
     | '/auth'
     | '/booking'
     | '/contact'
+    | '/family-dashboard'
+    | '/family-login'
     | '/faq'
     | '/guide'
     | '/hospitals'
@@ -953,6 +973,8 @@ export interface FileRouteTypes {
     | '/auth'
     | '/booking'
     | '/contact'
+    | '/family-dashboard'
+    | '/family-login'
     | '/faq'
     | '/guide'
     | '/hospitals'
@@ -1043,6 +1065,8 @@ export interface FileRouteTypes {
     | '/auth'
     | '/booking'
     | '/contact'
+    | '/family-dashboard'
+    | '/family-login'
     | '/faq'
     | '/guide'
     | '/hospitals'
@@ -1134,6 +1158,8 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   BookingRoute: typeof BookingRoute
   ContactRoute: typeof ContactRoute
+  FamilyDashboardRoute: typeof FamilyDashboardRoute
+  FamilyLoginRoute: typeof FamilyLoginRoute
   FaqRoute: typeof FaqRoute
   GuideRoute: typeof GuideRoute
   HospitalsRoute: typeof HospitalsRoute
@@ -1209,6 +1235,20 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/family-dashboard': {
+      id: '/family-dashboard'
+      path: '/family-dashboard'
+      fullPath: '/family-dashboard'
+      preLoaderRoute: typeof FamilyDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/family-login': {
+      id: '/family-login'
+      path: '/family-login'
+      fullPath: '/family-login'
+      preLoaderRoute: typeof FamilyLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/faq': {
@@ -1939,6 +1979,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   BookingRoute: BookingRoute,
   ContactRoute: ContactRoute,
+  FamilyDashboardRoute: FamilyDashboardRoute,
+  FamilyLoginRoute: FamilyLoginRoute,
   FaqRoute: FaqRoute,
   GuideRoute: GuideRoute,
   HospitalsRoute: HospitalsRoute,
