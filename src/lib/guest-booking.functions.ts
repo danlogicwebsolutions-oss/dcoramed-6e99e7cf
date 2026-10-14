@@ -58,6 +58,11 @@ export const getProviderDaySlots = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const day = Date.parse(`${data.date}T00:00:00Z`);
+    const today = Date.now() - 864e5;
+    if (Number.isNaN(day) || day < today || day > today + 90 * 864e5) return { availability: [], taken: [] };
+    const { data: prov } = await supabaseAdmin.from("providers").select("verification_status, is_active").eq("id", data.providerId).maybeSingle();
+    if (!prov || prov.verification_status !== "verified" || prov.is_active === false) return { availability: [], taken: [] };
     const [{ data: av }, { data: bk }] = await Promise.all([
       supabaseAdmin
         .from("provider_availability")
@@ -133,6 +138,11 @@ export const createGuestBooking = createServerFn({ method: "POST" })
     const { quoteBookingFee } = await import("@/lib/booking-fee.server");
     const quote = await quoteBookingFee(supabaseAdmin as any, data.providerId, data.nurseProviderId ?? null);
 
+    // Verified, active provider only.
+    const { data: prov } = await supabaseAdmin.from("providers").select("verification_status, is_active").eq("id", data.providerId).maybeSingle();
+    if (!prov || prov.verification_status !== "verified" || prov.is_active === false) throw new Error("This provider is not accepting bookings.");
+    if (Date.parse(data.scheduledAt) < Date.now()) throw new Error("Please pick a future time.");
+
     let patientId: string;
     const { data: existing } = await supabaseAdmin
       .from("patients")
@@ -140,9 +150,8 @@ export const createGuestBooking = createServerFn({ method: "POST" })
       .eq("email", email)
       .maybeSingle();
     if (existing) {
-      // Never let an unauthenticated caller overwrite an existing patient's
-      // details; the booking is linked but the record is left untouched.
-      patientId = existing.id as string;
+      // Never attach a booking to an existing patient without them signing in.
+      throw new Error("This email already has a D-Coramed patient record. Please sign in to book.");
     } else {
       const { data: created, error } = await supabaseAdmin
         .from("patients")
