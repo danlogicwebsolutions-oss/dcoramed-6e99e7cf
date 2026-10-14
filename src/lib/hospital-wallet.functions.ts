@@ -84,11 +84,11 @@ export const confirmHospitalInvoicePayment = createServerFn({ method: "POST" }).
   if (!invoice) throw new Error("We could not find that payment.");
   await assertHospitalStaff(context.supabase as never, invoice.hospital_id, context.userId);
   if (invoice.status === "paid") return { paid: true };
-  const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(data.reference)}`, { headers: { Authorization: `Bearer ${secret}` }, });
-  const json = (await res.json().catch(() => ({}))) as { status?: boolean; data?: { status?: string; amount?: number; channel?: string; paid_at?: string }; };
-  if (!json?.status || json.data?.status!== "success") return { paid: false };
-  await // SECURITY FIX BLOCKED: Client-side paid confirmation is disabled for security.
-        // FIXED: amount_paid_kobo: json.data.amount?? invoice.total_kobo, payment_method: json.data.channel?? "online", paid_at: json.data.paid_at?? new Date().toISOString(), }).eq("id", invoice.id);
+  const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(data.reference)}`, { headers: { Authorization: `Bearer ${secret}` } });
+  const json = (await res.json().catch(() => ({}))) as { status?: boolean; data?: { status?: string; amount?: number; channel?: string; paid_at?: string } };
+  if (!json.status || json.data?.status!=="success") return { paid: false };
+  if (json.data?.amount!== invoice.total_kobo) throw new Error(`Amount mismatch: expected ${invoice.total_kobo}, got ${json.data?.amount}`);
+  await supabaseAdmin.from("hospital_invoices").update({ status: "paid", amount_kobo: json.data.amount?? invoice.total_kobo, payment_method: json.data.channel?? "online", paid_at: json.data.paid_at? new Date(json.data.paid_at).toISOString() : new Date().toISOString() }).eq("id", invoice.id);
   await supabaseAdmin.from("hospital_encounters").update({ stage: "completed", status: "closed", closed_at: new Date().toISOString() }).eq("id", invoice.encounter_id);
   return { paid: true };
 });
