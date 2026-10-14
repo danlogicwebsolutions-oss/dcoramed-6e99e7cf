@@ -15,7 +15,7 @@ import {
 import logo from "@/assets/dcoramed-logo.png";
 import { lovable } from "@/integrations/lovable";
 import { friendlyAuthError } from "@/lib/auth-errors";
-import loginPhoto from "@/assets/login-doctors.jpg.asset.json";
+import loginPhoto from "@/assets/login-team.jpg.asset.json";
 import { useServerFn } from "@tanstack/react-start";
 import { submitSupportMessage } from "@/lib/support.functions";
 
@@ -87,23 +87,21 @@ function AuthPage() {
   return (
     <main className="login-split">
       <section className="login-photo" aria-label="Healthcare professionals">
-        <img src={loginPhoto.url} alt="Doctor wearing scrubs and a stethoscope" fetchPriority="high" />
+        <img src={loginPhoto.url} alt="Four healthcare professionals in scrubs and white coats at a hospital" fetchPriority="high" />
         <div className="login-photo-overlay" />
+        <Link to="/" className="login-photo-brand"><img src={logo} alt="D-Coramed logo" /><span>D-CORAMED</span></Link>
         <div className="login-photo-copy">
-          <h1>Compassionate Care.<br />Trusted Expertise.</h1>
-          <p>Connect with healthcare professionals for compassionate, coordinated patient care.</p>
-          <div className="login-badges">
-            <span><ShieldCheck /><span>Secure<br />healthcare</span></span>
-            <span><Clock3 /><span>Connected<br />care</span></span>
-            <span><BadgeCheck /><span>Verified<br />professionals</span></span>
-          </div>
+          <p>TRUSTED CARE · EXPERT MEDICAL TEAM</p>
         </div>
       </section>
       <section className="login-form-side">
+        <header className="login-topbar">
+          <Link to="/" className="login-brand"><img src={logo} alt="D-Coramed logo" /><span>D-CORAMED</span></Link>
+          <nav aria-label="Login navigation"><Link to="/contact">Contact</Link><span>·</span><Link to="/faq">Help</Link><span>·</span><Button variant="link" onClick={() => setMode("signin")}>Login</Button></nav>
+        </header>
         <div className="login-card">
-          <Link to="/" className="login-brand"><span className="login-cross"><Plus aria-hidden="true" /></span>MedCare Hub</Link>
-          <h2>{mode === "signin" ? "Welcome back" : portal.key === "hospital" ? "Request access" : "Create account"}</h2>
-          <p className="login-intro">{mode === "signin" ? "Please sign in to your account to continue" : "Your Health… We Care"}</p>
+          <h2>{mode === "signin" ? "Welcome back" : portal.key === "hospital" ? "Request access" : "Create your account"}</h2>
+          <p className="login-intro">{mode === "signin" ? "Log in to D-Coramed to manage your healthcare securely" : "Join D-Coramed to manage patients and clinic operations securely"}</p>
           <div className="space-y-1.5 mt-5">
             <Label htmlFor="login-role">Your role</Label>
             <Select value={portal.key} onValueChange={(key) => {
@@ -116,7 +114,8 @@ function AuthPage() {
             </Select>
           </div>
           {mode === "signin" ? <SignInForm /> : portal.key === "hospital" ? <HospitalRequestForm /> : <SignUpForm key={portal.key} defaultRole={portal.defaultRole} portal={portal.key} />}
-          <Button variant="link" className="w-full mt-3 font-semibold" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>{mode === "signin" ? portal.key === "hospital" ? "Request hospital access" : "Create one" : "Already have an account? Sign in"}</Button>
+          <p className="login-legal">{mode === "signup" ? "By creating an account, you agree to our " : "D-Coramed · "}<Link to="/terms">Terms of Service</Link> and <Link to="/privacy">Privacy Policy</Link></p>
+          <Button variant="link" className="w-full mt-3 font-semibold" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>{mode === "signin" ? portal.key === "hospital" ? "Request hospital access" : "Create your account" : "Already have an account? Log in"}</Button>
         </div>
         <footer className="login-footer">© {new Date().getFullYear()} D-Coramed · <Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link><br /><Link to="/">Back to home</Link></footer>
       </section>
