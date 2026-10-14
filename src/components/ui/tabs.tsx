@@ -6,7 +6,10 @@ import { useWorkspaceNavigation } from "@/components/workspace-navigation";
 
 import { cn } from "@/lib/utils";
 
-const Tabs = TabsPrimitive.Root;
+function Tabs(props: React.ComponentPropsWithoutRef<typeof TabsPrimitive.Root>) {
+  const navigation = useWorkspaceNavigation();
+  return <TabsPrimitive.Root {...props} orientation={navigation ? "vertical" : props.orientation} />;
+}
 
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
@@ -19,7 +22,6 @@ const TabsList = React.forwardRef<
       navigation ? "flex h-auto w-full flex-col items-stretch gap-1 p-2 text-sidebar-foreground [&>button]:h-auto [&>button]:w-full [&>button]:justify-start [&>button]:whitespace-normal [&>button]:rounded-md [&>button]:border-transparent [&>button]:bg-transparent [&>button]:px-3 [&>button]:py-2 [&>button]:text-left [&>button]:text-xs [&>button]:text-sidebar-foreground [&>button[data-state=active]]:bg-sidebar-accent [&>button[data-state=active]]:text-sidebar-accent-foreground" : "inline-flex h-auto flex-wrap items-center justify-center gap-1.5 rounded-full bg-transparent p-1 text-muted-foreground",
       !navigation && className,
     )}
-    orientation={navigation ? "vertical" : undefined}
     {...props}
   />;
   if (!navigation) return list;
