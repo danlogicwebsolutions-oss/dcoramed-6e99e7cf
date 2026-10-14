@@ -1,60 +1,42 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
-// --- SECURITY FIX: Allow only verified recipients ---
-const ALLOWED_DOMAINS = ["dcoramed.com", "yourdomain.com"]; // add your domains
-const MAX_EMAILS_PER_HOUR = 20;
-
-const sendSchema = z.object({
-  template: z.string().min(1),
-  recipient: z.string().email(),
-  // SECURITY: recipient must exist in DB or be in allowlist
-});
-
-async function isRecipientAllowed(email: string, supabase: any): Promise<boolean> {
-  // 1. Check if email belongs to a real user/patient in DB
-  const { data } = await supabase.from("profiles").select("email").eq("email", email).limit(1);
-  if (data && data.length > 0) return true;
-
-  // 2. Check allowlisted domains
-  const domain = email.split("@")[1]?.toLowerCase();
-  if (ALLOWED_DOMAINS.includes(domain)) return true;
-
-  return false;
-}
-
-export async function sendEmailAction(input: { template: string; recipient: string }, context: any) {
-  const { supabase, user } = context;
-
-  // A. Validate input
-  const parsed = sendSchema.safeParse(input);
-  if (!parsed.success) throw new Error("Invalid email data");
-
-  const { template, recipient } = parsed.data;
-
-  // B. SECURITY: Check admin role (existing)
-  if (!context.isPlatformAdmin) throw new Error("Unauthorized");
-
-  // C. SECURITY FIX: Rate limit
-  const oneHourAgo = new Date(Date.now() - 60*60*1000).toISOString();
-  const { count } = await supabase.from("email_logs").select("*", { count: "exact", head: true })
-   .eq("sender_id", user.id).gte("created_at", oneHourAgo);
-  if ((count || 0) >= MAX_EMAILS_PER_HOUR) throw new Error("Rate limit exceeded - max 20 emails/hour");
-
-  // D. SECURITY FIX: Validate recipient exists - THIS FIXES THE SCAN
-  const allowed = await isRecipientAllowed(recipient, supabase);
-  if (!allowed) {
-    throw new Error(`Recipient not allowed: Email must belong to an existing user or allowed domain`);
-  }
-
-  // E. Audit log everything
-  await supabase.from("email_logs").insert({
-    sender_id: user.id,
-    recipient: recipient,
-    template: template,
-    created_at: new Date().toISOString()
+/**
+ * Platform admin "send a test / resend" for a template. Recipient must be an
+ * existing D-Coramed account or provider email, so it can't be used to mail
+ * arbitrary outside addresses.
+ */
+export const adminResendEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({
+      templateName: z.string().trim().min(1).max(80),
+      recipientEmail: z.string().trim().email().max(180),
+      idempotencyKey: z.string().trim().min(1).max(200),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "platform_admin" });
+    if (isAdmin !== true) throw new Error("Unauthorized");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const email = data.recipientEmail.toLowerCase();
+    const [{ data: prof }, { data: prov }] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id").ilike("email", email).limit(1),
+      supabaseAdmin.from("providers").select("id").ilike("email", email).limit(1),
+    ]);
+    const { data: au } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+    const isSelf = (au?.user?.email ?? "").toLowerCase() === email;
+    if (!isSelf && !(prof && prof.length) && !(prov && prov.length)) {
+      throw new Error("Recipient must be an existing D-Coramed account email.");
+    }
+    const { sendServerEmail } = await import("@/lib/email/enqueue.server");
+    const r = await sendServerEmail({
+      templateName: data.templateName,
+      recipientEmail: email,
+      idempotencyKey: data.idempotencyKey,
+      category: "booking_updates",
+    });
+    if (!r.ok) throw new Error("We couldn't queue the email. Please retry.");
+    return { ok: true };
   });
-
-  // F. Only now send
-  const { sendServerEmail } = await import('@/lib/email/enqueue.server')
-  return await sendServerEmail({ template, recipient, auditBy: user.id });
-}
