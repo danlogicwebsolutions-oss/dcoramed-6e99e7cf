@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { supabase } from '@/lib/supabase'
+import { supabase } from '@/integrations/supabase/client'
 export function StaffChatSidebar() {
   const [staff, setStaff] = useState<any[]>([])
   const [selected, setSelected] = useState<any>(null)
@@ -10,10 +10,10 @@ export function StaffChatSidebar() {
   const mediaRecorder = useRef<MediaRecorder | null>(null)
   const chunks = useRef<Blob[]>([])
   useEffect(() => {
-    supabase.auth.getUser().then(({data})=> setMe(data.user))
+    supabase.auth.getUser().then(({ data }: { data: { user: any } }) => setMe(data.user))
     const loadStaff = async () => {
       const { data: {user} } = await supabase.auth.getUser()
-      const { data } = await supabase.from('staff_presence').select('*').neq('user_id', user?.id).order('is_online', {ascending:false})
+      const { data } = await supabase.from('staff_presence').select('*').neq('user_id', user?.id ?? '').order('is_online', {ascending:false})
       if (data) setStaff(data)
     }
     const updatePresence = async () => {
@@ -35,7 +35,7 @@ export function StaffChatSidebar() {
         const { data: cr } = await supabase.from('staff_conversations').insert({ participant_1: user?.id, participant_2: selected.user_id }).select('id').single()
         convId = cr?.id
       }
-      const { data } = await supabase.from('staff_messages').select('*').eq('conversation_id', convId).order('created_at')
+      const { data } = await supabase.from('staff_messages').select('*').eq('conversation_id', convId ?? '').order('created_at')
       if (data) setMessages(data)
     }
     loadMessages()

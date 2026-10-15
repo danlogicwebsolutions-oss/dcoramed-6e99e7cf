@@ -191,6 +191,7 @@ export const startProductionSmokeTest = createServerFn({ method: "POST" })
     await supabaseAdmin.from("payments").insert({
       booking_id: booking.id, patient_user_id: context.userId,
       paystack_reference: reference, amount_ngn: Math.round(booking.session_fee_kobo / 100), status: "pending",
+      amount: booking.session_fee_kobo, method: "paystack",
     });
     await supabaseAdmin.from("bookings")
       .update({ paystack_reference: reference, payment_status: "pending" }).eq("id", booking.id);

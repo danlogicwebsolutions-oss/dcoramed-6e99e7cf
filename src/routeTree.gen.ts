@@ -85,6 +85,7 @@ import { Route as AuthenticatedWorkflowGuideRouteImport } from './routes/_authen
 import { Route as ConsultBookingIdRouteImport } from './routes/consult.$bookingId'
 import { Route as GuidesOnlineConsultationPrepRouteImport } from './routes/guides.online-consultation-prep'
 import { Route as PProviderIdRouteImport } from './routes/p.$providerId'
+import { Route as StaffChatRouteImport } from './routes/staff.chat'
 import { Route as AuthenticatedHospitalBillingPendingRouteImport } from './routes/_authenticated/hospital-billing.pending'
 import { Route as AuthenticatedHospitalBillingRejectedRouteImport } from './routes/_authenticated/hospital-billing.rejected'
 import { Route as AuthenticatedPharmacyCompletedRouteImport } from './routes/_authenticated/pharmacy.completed'
@@ -517,6 +518,11 @@ const PProviderIdRoute = PProviderIdRouteImport.update({
   path: '/p/$providerId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StaffChatRoute = StaffChatRouteImport.update({
+  id: '/staff/chat',
+  path: '/staff/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedHospitalBillingPendingRoute =
   AuthenticatedHospitalBillingPendingRouteImport.update({
     id: '/pending',
@@ -680,6 +686,7 @@ export interface FileRoutesByFullPath {
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
   '/p/$providerId': typeof PProviderIdRoute
+  '/staff/chat': typeof StaffChatRoute
   '/hospital-billing/pending': typeof AuthenticatedHospitalBillingPendingRoute
   '/hospital-billing/rejected': typeof AuthenticatedHospitalBillingRejectedRoute
   '/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
@@ -772,6 +779,7 @@ export interface FileRoutesByTo {
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
   '/p/$providerId': typeof PProviderIdRoute
+  '/staff/chat': typeof StaffChatRoute
   '/hospital-billing/pending': typeof AuthenticatedHospitalBillingPendingRoute
   '/hospital-billing/rejected': typeof AuthenticatedHospitalBillingRejectedRoute
   '/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
@@ -866,6 +874,7 @@ export interface FileRoutesById {
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
   '/p/$providerId': typeof PProviderIdRoute
+  '/staff/chat': typeof StaffChatRoute
   '/_authenticated/hospital-billing/pending': typeof AuthenticatedHospitalBillingPendingRoute
   '/_authenticated/hospital-billing/rejected': typeof AuthenticatedHospitalBillingRejectedRoute
   '/_authenticated/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
@@ -960,6 +969,7 @@ export interface FileRouteTypes {
     | '/consult/$bookingId'
     | '/guides/online-consultation-prep'
     | '/p/$providerId'
+    | '/staff/chat'
     | '/hospital-billing/pending'
     | '/hospital-billing/rejected'
     | '/pharmacy/completed'
@@ -1052,6 +1062,7 @@ export interface FileRouteTypes {
     | '/consult/$bookingId'
     | '/guides/online-consultation-prep'
     | '/p/$providerId'
+    | '/staff/chat'
     | '/hospital-billing/pending'
     | '/hospital-billing/rejected'
     | '/pharmacy/completed'
@@ -1145,6 +1156,7 @@ export interface FileRouteTypes {
     | '/consult/$bookingId'
     | '/guides/online-consultation-prep'
     | '/p/$providerId'
+    | '/staff/chat'
     | '/_authenticated/hospital-billing/pending'
     | '/_authenticated/hospital-billing/rejected'
     | '/_authenticated/pharmacy/completed'
@@ -1187,6 +1199,7 @@ export interface RootRouteChildren {
   ConsultBookingIdRoute: typeof ConsultBookingIdRoute
   GuidesOnlineConsultationPrepRoute: typeof GuidesOnlineConsultationPrepRoute
   PProviderIdRoute: typeof PProviderIdRoute
+  StaffChatRoute: typeof StaffChatRoute
   ApiPublicCspReportRoute: typeof ApiPublicCspReportRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
   LovableEmailEventsRoute: typeof LovableEmailEventsRoute
@@ -1733,6 +1746,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PProviderIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/staff/chat': {
+      id: '/staff/chat'
+      path: '/staff/chat'
+      fullPath: '/staff/chat'
+      preLoaderRoute: typeof StaffChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/hospital-billing/pending': {
       id: '/_authenticated/hospital-billing/pending'
       path: '/pending'
@@ -2017,6 +2037,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConsultBookingIdRoute: ConsultBookingIdRoute,
   GuidesOnlineConsultationPrepRoute: GuidesOnlineConsultationPrepRoute,
   PProviderIdRoute: PProviderIdRoute,
+  StaffChatRoute: StaffChatRoute,
   ApiPublicCspReportRoute: ApiPublicCspReportRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
   LovableEmailEventsRoute: LovableEmailEventsRoute,
