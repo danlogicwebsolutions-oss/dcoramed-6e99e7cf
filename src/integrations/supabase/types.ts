@@ -2849,6 +2849,7 @@ export type Database = {
           created_at: string
           department_id: string | null
           email: string
+          extra_permissions: string[] | null
           full_name: string
           hospital_id: string
           id: string
@@ -2856,6 +2857,7 @@ export type Database = {
           job_role: Database["public"]["Enums"]["hospital_job_role"]
           license_number: string | null
           phone: string | null
+          role: string | null
           staff_number: string | null
           updated_at: string
           user_id: string | null
@@ -2864,6 +2866,7 @@ export type Database = {
           created_at?: string
           department_id?: string | null
           email: string
+          extra_permissions?: string[] | null
           full_name: string
           hospital_id: string
           id?: string
@@ -2871,6 +2874,7 @@ export type Database = {
           job_role: Database["public"]["Enums"]["hospital_job_role"]
           license_number?: string | null
           phone?: string | null
+          role?: string | null
           staff_number?: string | null
           updated_at?: string
           user_id?: string | null
@@ -2879,6 +2883,7 @@ export type Database = {
           created_at?: string
           department_id?: string | null
           email?: string
+          extra_permissions?: string[] | null
           full_name?: string
           hospital_id?: string
           id?: string
@@ -2886,6 +2891,7 @@ export type Database = {
           job_role?: Database["public"]["Enums"]["hospital_job_role"]
           license_number?: string | null
           phone?: string | null
+          role?: string | null
           staff_number?: string | null
           updated_at?: string
           user_id?: string | null
@@ -3772,6 +3778,83 @@ export type Database = {
             columns: ["patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      patient_it_chats: {
+        Row: {
+          created_at: string | null
+          hospital_id: string | null
+          id: string
+          patient_id: string | null
+          status: string | null
+          subject: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          hospital_id?: string | null
+          id?: string
+          patient_id?: string | null
+          status?: string | null
+          subject?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          hospital_id?: string | null
+          id?: string
+          patient_id?: string | null
+          status?: string | null
+          subject?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_it_chats_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_it_chats_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "hospital_patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      patient_it_messages: {
+        Row: {
+          chat_id: string | null
+          created_at: string | null
+          id: string
+          message: string | null
+          sender_name: string | null
+          sender_type: string | null
+        }
+        Insert: {
+          chat_id?: string | null
+          created_at?: string | null
+          id?: string
+          message?: string | null
+          sender_name?: string | null
+          sender_type?: string | null
+        }
+        Update: {
+          chat_id?: string | null
+          created_at?: string | null
+          id?: string
+          message?: string | null
+          sender_name?: string | null
+          sender_type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_it_messages_chat_id_fkey"
+            columns: ["chat_id"]
+            isOneToOne: false
+            referencedRelation: "patient_it_chats"
             referencedColumns: ["id"]
           },
         ]
@@ -5214,6 +5297,16 @@ export type Database = {
         }
         Relationships: []
       }
+      view_it_dashboard: {
+        Row: {
+          open_chats: number | null
+          server_configs: number | null
+          today_patients: number | null
+          total_patients: number | null
+          total_staff: number | null
+        }
+        Relationships: []
+      }
       view_top_depositors: {
         Row: {
           deposit_count: number | null
@@ -5477,6 +5570,7 @@ export type Database = {
         | "nhis_front_desk"
         | "billing_officer"
         | "nhis_billing_officer"
+        | "IT"
       institution_kind: "hospital" | "clinic" | "pharmacy" | "lab" | "hmo"
     }
     CompositeTypes: {
@@ -5647,6 +5741,7 @@ export const Constants = {
         "nhis_front_desk",
         "billing_officer",
         "nhis_billing_officer",
+        "IT",
       ],
       institution_kind: ["hospital", "clinic", "pharmacy", "lab", "hmo"],
     },
