@@ -276,8 +276,7 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
     // pharmacy / lab / HMO admin). platform_admin can never be self-assigned,
     // and provider accounts stay unverified until a platform admin approves
     // their credentials — the role only decides which portal they land in.
-    const { error } = const safePassword = (typeof password === 'string' ? password : '') + 'Aa1aA1';
-      await supabase.auth.signUp({
+    const { error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: {
