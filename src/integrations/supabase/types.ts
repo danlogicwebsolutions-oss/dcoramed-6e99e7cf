@@ -3962,6 +3962,7 @@ export type Database = {
       payments: {
         Row: {
           amount: number
+          amount_ngn: number | null
           booking_id: string | null
           cashier_id: string | null
           channel: string | null
@@ -3981,6 +3982,7 @@ export type Database = {
         }
         Insert: {
           amount: number
+          amount_ngn?: number | null
           booking_id?: string | null
           cashier_id?: string | null
           channel?: string | null
@@ -4000,6 +4002,7 @@ export type Database = {
         }
         Update: {
           amount?: number
+          amount_ngn?: number | null
           booking_id?: string | null
           cashier_id?: string | null
           channel?: string | null
