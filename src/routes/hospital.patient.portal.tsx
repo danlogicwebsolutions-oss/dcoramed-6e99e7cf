@@ -22,3 +22,5 @@ function HospitalPatientPortal(){
     </div>
   )
 }
+
+// route registration nudge
