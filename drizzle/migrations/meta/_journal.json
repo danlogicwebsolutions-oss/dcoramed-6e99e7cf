@@ -176,6 +176,13 @@
       "when": 1792031302492,
       "tag": "0024_reception_patient_insert_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1792038393222,
+      "tag": "0025_allow_wallet_payer_type",
+      "breakpoints": true
     }
   ]
 }

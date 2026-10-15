@@ -1,0 +1,2 @@
+ALTER TABLE public.hospital_patients DROP CONSTRAINT hospital_patients_payer_type_chk;
+ALTER TABLE public.hospital_patients ADD CONSTRAINT hospital_patients_payer_type_chk CHECK (payer_type = ANY (ARRAY['private','hmo','wallet','nhis']));
