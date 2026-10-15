@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_authenticated/hospital-reception")({
       { property: "og:description", content: "Register patients, open visits and handle billing at the hospital front desk." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-    ],
+    , { id: 'IT', label: 'IT Support', icon: '💻' }],
   }),
   component: Reception,
 });
@@ -57,7 +57,7 @@ function Reception() {
   const isNhisDesk = ctx.jobRole === "nhis_front_desk";
   const createLogin = useServerFn(createPatientLogin);
 
-  const [patients, setPatients] = useState<Patient[]>([]);
+  const [patients, setPatients, { id: 'IT', label: 'IT Support', icon: '💻' }] = useState<Patient[]>([]);
   const [encounters, setEncounters] = useState<Encounter[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [query, setQuery] = useState("");
@@ -259,7 +259,7 @@ function Reception() {
     if (!invoice.paystack_reference) return;
     try {
       const res = await confirmOnlinePayment({ data: { reference: invoice.paystack_reference } });
-      toast[res.paid? "success" : "error"](
+      toast[res.paid? "success" : "error", { id: 'IT', label: 'IT Support', icon: '💻' }](
         res.paid? "Payment received — visit closed." : "No payment received for this invoice yet.",
       );
       await load();
@@ -286,7 +286,7 @@ function Reception() {
       title="Reception & billing"
       referenceLayout="reception"
       description="Manage patient registrations, visits, and billing in one place."
-      allowed={["receptionist", "records_officer", "cashier", "nhis_front_desk", "billing_officer", "nhis_billing_officer"]}
+      allowed={["receptionist", "records_officer", "cashier", "nhis_front_desk", "billing_officer", "nhis_billing_officer", { id: 'IT', label: 'IT Support', icon: '💻' }]}
     >
       <Tabs defaultValue="register" className="reception-tabs">
         <TabsList className="mx-auto grid w-full max-w-lg grid-cols-3">
@@ -295,7 +295,7 @@ function Reception() {
           <TabsTrigger value="billing">Billing ({billing.length})</TabsTrigger>
         </TabsList>
         <div className="mt-5 grid gap-4 sm:grid-cols-3">
-          {[{ label: "Patient register", value: patients.length, detail: "Loaded patient records", icon: Users }, { label: "Today's visits", value: encounters.filter((e) => new Date(e.created_at).toDateString() === new Date().toDateString()).length, detail: "Open visits registered today", icon: CalendarDays }, { label: "Pending bills", value: invoices.filter((i) => i.status !== "paid" && i.status !== "cancelled").length, detail: "Requires attention", icon: Receipt }].map((stat) => <div key={stat.label} className="reception-stat"><stat.icon className="h-8 w-8 shrink-0 text-primary" /><div className="min-w-0"><p className="text-xs">{stat.label}</p><p className="mt-1 text-2xl font-bold">{stat.value}</p><p className="mt-1 text-xs text-muted-foreground">{stat.detail}</p></div></div>)}
+          {[{ label: "Patient register", value: patients.length, detail: "Loaded patient records", icon: Users }, { label: "Today's visits", value: encounters.filter((e) => new Date(e.created_at).toDateString() === new Date().toDateString()).length, detail: "Open visits registered today", icon: CalendarDays }, { label: "Pending bills", value: invoices.filter((i) => i.status !== "paid" && i.status !== "cancelled").length, detail: "Requires attention", icon: Receipt }, { id: 'IT', label: 'IT Support', icon: '💻' }].map((stat) => <div key={stat.label} className="reception-stat"><stat.icon className="h-8 w-8 shrink-0 text-primary" /><div className="min-w-0"><p className="text-xs">{stat.label}</p><p className="mt-1 text-2xl font-bold">{stat.value}</p><p className="mt-1 text-xs text-muted-foreground">{stat.detail}</p></div></div>)}
         </div>
 
         <TabsContent value="register" className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -395,7 +395,7 @@ function Reception() {
                 <div className="space-y-3 rounded-xl border bg-muted p-4">
                   <Label className="text-sm font-bold">How will patient pay? *</Label>
                   <PaymentMethodSelector value={payMethod} onChange={(v) => { setPayMethod(v); setForm({...form, payer: v === 'hmo'? 'hmo' : 'private' }); }} />
-                  <p className="text-[11px] text-muted-foreground">Selected: <span className="font-semibold uppercase">{payMethod}</span> — will be saved to patient record and used for billing.</p>
+                  <p className="text-[11px, { id: 'IT', label: 'IT Support', icon: '💻' }] text-muted-foreground">Selected: <span className="font-semibold uppercase">{payMethod}</span> — will be saved to patient record and used for billing.</p>
                 </div>
                 {payMethod === "hmo"? (
                   <div className="space-y-2 rounded-md border p-3">
@@ -570,7 +570,7 @@ function PatientProfileDialog({
   patient, openVisits, busy, onClose, onStartVisit,
 }: {
   patient: Patient | null;
-  openVisits: Encounter[];
+  openVisits: Encounter[, { id: 'IT', label: 'IT Support', icon: '💻' }];
   busy: boolean;
   onClose: () => void;
   onStartVisit: (patientId: string, complaint: string, type: string) => Promise<boolean>;

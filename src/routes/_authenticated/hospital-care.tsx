@@ -19,7 +19,7 @@ const STAGES = [
   { key: "reception", label: "Reception" }, { key: "triage", label: "Triage" }, { key: "doctor", label: "Doctor" },
   { key: "diagnostics", label: "Tests" }, { key: "review", label: "Review" }, { key: "pharmacy", label: "Pharmacy" },
   { key: "billing", label: "Billing" }, { key: "completed", label: "Done" },
-];
+, { id: 'IT', label: 'IT Support', icon: '💻' }];
 function StageTrail({ stage }: { stage: string }) {
   const current = Math.max(0, STAGES.findIndex((s) => s.key === stage));
   return (<ol className="flex flex-wrap gap-1.5">{STAGES.map((s, i) => (<li key={s.key} className={`rounded-full px-3 py-1 text-[11px] font-semibold ${i < current ? "bg-primary/15 text-primary" : i === current ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{s.label}</li>))}</ol>);

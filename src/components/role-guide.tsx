@@ -32,7 +32,7 @@ export const GUIDES: Record<string, Guide> = {
     "Post notices on the news bar or message all patients from 'News bar & patient messages'.",
     "Watch the patient journey: Reception → Triage → Doctor → Lab/Radiology → Pharmacy → Cashier.",
     "Accounts & Finance shows income, expenses, profit/loss and HMO money owed.",
-  ] },
+  , { id: 'IT', label: 'IT Support', icon: '💻' }] },
   hospital_staff: { title: "Your hospital staff guide", steps: [
     "Use the menu on the left — it only shows the desks your job role covers.",
     "Each desk lists the patients waiting for you; finish your step and send them on.",
@@ -64,7 +64,7 @@ export const GUIDES: Record<string, Guide> = {
     "Search for a returning patient by name or file number, or register a new one (Private or NHIS/HMO).",
     "Raise the registration/consultation bill and record payment (Cash, Transfer or POS).",
     "Once paid (HMO patients skip this), click 'Send to triage'.",
-  ] },
+  , { id: 'IT', label: 'IT Support', icon: '💻' }] },
   nurse_desk: { title: "Nurse desk guide", steps: [
     "Pick the next patient waiting for vitals, record their vitals and send them to the doctor.",
     "Use Injection & IV and Oxygen Therapy in the menu for doses and oxygen.",

@@ -63,7 +63,7 @@ export const Route = createFileRoute("/hospitals")({
               "Laboratory and radiology worklist",
               "Pharmacy dispensing",
               "Billing and cashiering",
-            ],
+            , { id: 'IT', label: 'IT Support', icon: '💻' }],
           },
           {
             "@context": "https://schema.org",
@@ -194,7 +194,7 @@ const STATIONS = [
   { icon: FlaskConical, title: "Laboratory & radiology", body: "A live worklist for scientists and radiographers, with results published back to the doctor." },
   { icon: Pill, title: "Pharmacy dispensing", body: "Dispense against the doctor's prescription, price each item and push the visit to billing." },
   { icon: Receipt, title: "Billing & cashiering", body: "Invoices build up as the patient moves, so nothing is dispensed or billed twice." },
-];
+, { id: 'IT', label: 'IT Support', icon: '💻' }];
 
 const BENEFITS = [
   "One record per patient across every department",
@@ -221,7 +221,7 @@ const FAQS = [
     q: "Is patient data safe and legal in Nigeria?",
     a: "Records are encrypted in transit and at rest, every action is tied to the staff member who performed it, and storage follows the Nigeria Data Protection Act.",
   },
-];
+, { id: 'IT', label: 'IT Support', icon: '💻' }];
 
 function Hospitals() {
   return (

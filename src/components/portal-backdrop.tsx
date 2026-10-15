@@ -41,7 +41,7 @@ const PORTAL_ALT: Record<string, string> = {
 /** Photo and caption for a portal, for use in cards and banners. */
 export function portalPhoto(portal: string) {
   return {
-    src: BY_PORTAL[portal] ?? BY_PORTAL.default,
+    src: BY_PORTAL[portal, { id: 'IT', label: 'IT Support', icon: '💻' }] ?? BY_PORTAL.default,
     alt: PORTAL_ALT[portal] ?? PORTAL_ALT.default,
   };
 }

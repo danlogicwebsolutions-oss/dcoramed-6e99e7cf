@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/hospital")({
       { property: "og:description", content: "Reception, triage, doctor, diagnostics, pharmacy and billing in one connected hospital workflow." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-    ],
+    , { id: 'IT', label: 'IT Support', icon: '💻' }],
   }),
   component: HospitalHub,
 });
@@ -39,7 +39,7 @@ const PORTALS = [
   { to: "/hospital-inventory", label: "Drug store & inventory", icon: Boxes, blurb: "Drugs, prices, stock in and stock out" },
   { to: "/hospital-billing", label: "Cashier & NHIS vetting", icon: Calculator, blurb: "Pay-before-release queue, co-pays and pre-authorization" },
   { to: "/hospital-accounts", label: "Accounts & finance", icon: Calculator, blurb: "Income, collections, debts and stock valuation" },
-] as const;
+, { id: 'IT', label: 'IT Support', icon: '💻' }] as const;
 
 function HospitalHub() {
   const { user, hasRole } = useAuth();

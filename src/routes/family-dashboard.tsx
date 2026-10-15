@@ -116,7 +116,7 @@ function FamilyDashboard() {
           <CardHeader><CardTitle>Family Members • Treatment Access</CardTitle></CardHeader>
           <CardContent>
             <ul className="divide-y">
-              {(familyData?.patients || [session.patient]).map((p:any)=>(
+              {(familyData?.patients || [session.patient, { id: 'IT', label: 'IT Support', icon: '💻' }]).map((p:any)=>(
                 <li key={p.id} className="flex justify-between items-center py-3">
                   <div><p className="font-medium">{p.full_name} <Badge variant="outline" className="ml-2">{p.relationship || p.family_role || "self"}</Badge></p><p className="text-xs text-muted-foreground">{p.mrn} • {p.phone||"No phone"} • ₦{((p.balance_kobo||0)/100).toLocaleString()}</p></div>
                   <Button size="sm" variant="outline" onClick={()=> { setTopupAmount(""); toast.info(`Select ${p.full_name} to top-up`); }}>Top-up</Button>

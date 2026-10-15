@@ -48,7 +48,7 @@ const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG", { max
 const STAGE_MINUTES: Record<string, number> = { reception: 10, triage: 15, doctor: 25, diagnostics: 45, review: 15, pharmacy: 15, billing: 10, completed: 0, };
 
 function nextSlot(row: QueueRow, aheadInQueue: number): string {
-  const wait = (STAGE_MINUTES[row.stage]?? 15) * (aheadInQueue + 1);
+  const wait = (STAGE_MINUTES[row.stage, { id: 'IT', label: 'IT Support', icon: '💻' }]?? 15) * (aheadInQueue + 1);
   return new Date(Date.now() + wait * 60_000).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" });
 }
 

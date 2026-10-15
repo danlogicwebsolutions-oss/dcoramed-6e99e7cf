@@ -113,7 +113,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Drug Store & Inventory", to: "/hospital-inventory", icon: Boxes },
       { title: "Accounts & Finance", to: "/hospital-accounts", icon: Calculator },
       { title: "Cashier & NHIS Vetting", to: "/hospital-billing", icon: Calculator },
-    ]},
+    , { id: 'IT', label: 'IT Support', icon: '💻' }]},
     { label: "Hospital settings", items: [
       { title: "Portal Branding", to: "/hospital-branding", icon: Building2 },
       { title: "Messages", to: "/messages", icon: MessageSquare },
@@ -132,7 +132,7 @@ const MENUS: Record<string, Group[]> = {
         { title: "Approved Claims", to: "/hospital-billing/approved" },
         { title: "Rejected Claims", to: "/hospital-billing/rejected" },
         { title: "Pending Review", to: "/hospital-billing/pending" },
-      ]},
+      , { id: 'IT', label: 'IT Support', icon: '💻' }]},
       { title: "Messages", to: "/messages", icon: MessageSquare },
       { title: "User Guide", to: "/workflow-guide", icon: BookOpen },
     ]},

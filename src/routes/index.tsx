@@ -202,7 +202,7 @@ const HOSPITAL_FEATURES = [
   { i: Baby, t: "Antenatal & services", d: "Antenatal registration, specialist consults and custom fees." },
   { i: Megaphone, t: "Notices & SMS", d: "Staff notice tickers, birthday wishes and patient follow-up SMS." },
   { i: Server, t: "Hybrid local server", d: "Work online or with your own hospital server and cloud backup." },
-];
+, { id: 'IT', label: 'IT Support', icon: '💻' }];
 
 function Capabilities() {
   return (
@@ -412,7 +412,7 @@ function PortalCard({ icon: Icon, title, desc, to, img, alt }: { icon: any; titl
   return (
     <Link to={to} className="group block">
       <div className="h-full rounded-3xl bg-card border border-border shadow-soft hover:shadow-clinical transition-all hover:-translate-y-1 overflow-hidden">
-        <div className="relative aspect-[4/3] overflow-hidden">
+        <div className="relative aspect-[4/3, { id: 'IT', label: 'IT Support', icon: '💻' }] overflow-hidden">
           <img src={img} alt={alt} loading="lazy" width={800} height={600} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300" />
           <div className="absolute bottom-3 left-3 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy/95 text-brand-navy-foreground shadow-soft">
             <Icon className="h-5 w-5" />
