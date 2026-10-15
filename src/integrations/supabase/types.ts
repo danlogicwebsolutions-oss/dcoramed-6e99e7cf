@@ -2506,8 +2506,11 @@ export type Database = {
           payment_provider: string | null
           phone: string | null
           platform_patient_id: string | null
+          portal_default_password: string | null
+          portal_username: string | null
           updated_at: string
           user_id: string | null
+          wallet_balance: number | null
           wallet_id: string | null
         }
         Insert: {
@@ -2542,8 +2545,11 @@ export type Database = {
           payment_provider?: string | null
           phone?: string | null
           platform_patient_id?: string | null
+          portal_default_password?: string | null
+          portal_username?: string | null
           updated_at?: string
           user_id?: string | null
+          wallet_balance?: number | null
           wallet_id?: string | null
         }
         Update: {
@@ -2578,8 +2584,11 @@ export type Database = {
           payment_provider?: string | null
           phone?: string | null
           platform_patient_id?: string | null
+          portal_default_password?: string | null
+          portal_username?: string | null
           updated_at?: string
           user_id?: string | null
+          wallet_balance?: number | null
           wallet_id?: string | null
         }
         Relationships: [
@@ -3767,6 +3776,57 @@ export type Database = {
           },
         ]
       }
+      patient_portal_accounts: {
+        Row: {
+          created_at: string | null
+          default_password: string | null
+          hospital_id: string | null
+          id: string
+          is_active: boolean | null
+          password_hash: string | null
+          patient_id: string | null
+          phone: string
+          username: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          default_password?: string | null
+          hospital_id?: string | null
+          id?: string
+          is_active?: boolean | null
+          password_hash?: string | null
+          patient_id?: string | null
+          phone: string
+          username?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          default_password?: string | null
+          hospital_id?: string | null
+          id?: string
+          is_active?: boolean | null
+          password_hash?: string | null
+          patient_id?: string | null
+          phone?: string
+          username?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_portal_accounts_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_portal_accounts_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: true
+            referencedRelation: "hospital_patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       patient_services: {
         Row: {
           amount: number
@@ -3831,12 +3891,16 @@ export type Database = {
           full_name: string
           gender: string | null
           hospital_file_number: string | null
+          hospital_id: string | null
           id: string
           medical_history: string | null
           phone: string | null
           phone_number: string | null
+          portal_default_password: string | null
+          portal_username: string | null
           primary_hospital_id: string | null
           user_id: string | null
+          wallet_balance: number | null
         }
         Insert: {
           avatar_url?: string | null
@@ -3853,12 +3917,16 @@ export type Database = {
           full_name: string
           gender?: string | null
           hospital_file_number?: string | null
+          hospital_id?: string | null
           id?: string
           medical_history?: string | null
           phone?: string | null
           phone_number?: string | null
+          portal_default_password?: string | null
+          portal_username?: string | null
           primary_hospital_id?: string | null
           user_id?: string | null
+          wallet_balance?: number | null
         }
         Update: {
           avatar_url?: string | null
@@ -3875,12 +3943,16 @@ export type Database = {
           full_name?: string
           gender?: string | null
           hospital_file_number?: string | null
+          hospital_id?: string | null
           id?: string
           medical_history?: string | null
           phone?: string | null
           phone_number?: string | null
+          portal_default_password?: string | null
+          portal_username?: string | null
           primary_hospital_id?: string | null
           user_id?: string | null
+          wallet_balance?: number | null
         }
         Relationships: []
       }
