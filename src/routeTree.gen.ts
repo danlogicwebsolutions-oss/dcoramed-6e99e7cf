@@ -19,6 +19,7 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as FamilyDashboardRouteImport } from './routes/family-dashboard'
 import { Route as FamilyLoginRouteImport } from './routes/family-login'
 import { Route as FaqRouteImport } from './routes/faq'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as GuideRouteImport } from './routes/guide'
 import { Route as HospitalsRouteImport } from './routes/hospitals'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -151,6 +152,11 @@ const FamilyLoginRoute = FamilyLoginRouteImport.update({
 const FaqRoute = FaqRouteImport.update({
   id: '/faq',
   path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GuideRoute = GuideRouteImport.update({
@@ -633,6 +639,7 @@ export interface FileRoutesByFullPath {
   '/family-dashboard': typeof FamilyDashboardRoute
   '/family-login': typeof FamilyLoginRoute
   '/faq': typeof FaqRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/guide': typeof GuideRoute
   '/hospitals': typeof HospitalsRoute
   '/privacy': typeof PrivacyRoute
@@ -728,6 +735,7 @@ export interface FileRoutesByTo {
   '/family-dashboard': typeof FamilyDashboardRoute
   '/family-login': typeof FamilyLoginRoute
   '/faq': typeof FaqRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/guide': typeof GuideRoute
   '/hospitals': typeof HospitalsRoute
   '/privacy': typeof PrivacyRoute
@@ -825,6 +833,7 @@ export interface FileRoutesById {
   '/family-dashboard': typeof FamilyDashboardRoute
   '/family-login': typeof FamilyLoginRoute
   '/faq': typeof FaqRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/guide': typeof GuideRoute
   '/hospitals': typeof HospitalsRoute
   '/privacy': typeof PrivacyRoute
@@ -922,6 +931,7 @@ export interface FileRouteTypes {
     | '/family-dashboard'
     | '/family-login'
     | '/faq'
+    | '/forgot-password'
     | '/guide'
     | '/hospitals'
     | '/privacy'
@@ -1017,6 +1027,7 @@ export interface FileRouteTypes {
     | '/family-dashboard'
     | '/family-login'
     | '/faq'
+    | '/forgot-password'
     | '/guide'
     | '/hospitals'
     | '/privacy'
@@ -1113,6 +1124,7 @@ export interface FileRouteTypes {
     | '/family-dashboard'
     | '/family-login'
     | '/faq'
+    | '/forgot-password'
     | '/guide'
     | '/hospitals'
     | '/privacy'
@@ -1210,6 +1222,7 @@ export interface RootRouteChildren {
   FamilyDashboardRoute: typeof FamilyDashboardRoute
   FamilyLoginRoute: typeof FamilyLoginRoute
   FaqRoute: typeof FaqRoute
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
   GuideRoute: typeof GuideRoute
   HospitalsRoute: typeof HospitalsRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -1307,6 +1320,13 @@ declare module '@tanstack/react-router' {
       path: '/faq'
       fullPath: '/faq'
       preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/guide': {
@@ -2076,6 +2096,7 @@ const rootRouteChildren: RootRouteChildren = {
   FamilyDashboardRoute: FamilyDashboardRoute,
   FamilyLoginRoute: FamilyLoginRoute,
   FaqRoute: FaqRoute,
+  ForgotPasswordRoute: ForgotPasswordRoute,
   GuideRoute: GuideRoute,
   HospitalsRoute: HospitalsRoute,
   PrivacyRoute: PrivacyRoute,
