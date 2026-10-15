@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase'
+import { supabase } from '@/integrations/supabase/client'
 export async function createHospitalPatientAndOpenPortal(patientData:any, hospitalId?:string){
   const cleaned=(patientData.phone||'').replace(/[^0-9]/g,''); const last4=cleaned.slice(-4)||'1234'
   const payload={...patientData, phone:cleaned, portal_username:cleaned, portal_default_password:last4, hospital_id:hospitalId||patientData.hospital_id||localStorage.getItem('hospital_id'), wallet_balance:0}
