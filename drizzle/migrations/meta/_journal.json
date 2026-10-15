@@ -169,6 +169,13 @@
       "when": 1791988490959,
       "tag": "0023_consult_channel_requires_payment",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1792031302492,
+      "tag": "0024_reception_patient_insert_roles",
+      "breakpoints": true
     }
   ]
 }
