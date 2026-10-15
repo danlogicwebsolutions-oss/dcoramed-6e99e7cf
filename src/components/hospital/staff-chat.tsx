@@ -10,7 +10,7 @@ export function StaffChatSidebar() {
   const mediaRecorder = useRef<MediaRecorder | null>(null)
   const chunks = useRef<Blob[]>([])
   useEffect(() => {
-    supabase.auth.getUser().then(({data})=> setMe(data.user))
+    supabase.auth.getUser().then(({ data }: { data: { user: any } }) => setMe(data.user))
     const loadStaff = async () => {
       const { data: {user} } = await supabase.auth.getUser()
       const { data } = await supabase.from('staff_presence').select('*').neq('user_id', user?.id).order('is_online', {ascending:false})

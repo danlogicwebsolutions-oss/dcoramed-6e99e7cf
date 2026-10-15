@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { supabase } from '@/lib/supabase'
+import { supabase } from '@/integrations/supabase/client'
 export function DoctorAiAssistant({ patient, complaint, vitals, onAccept }: any) {
   const [enabled, setEnabled] = useState(false)
   const [loading, setLoading] = useState(false)
