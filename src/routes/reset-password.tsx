@@ -30,7 +30,7 @@ function ResetPasswordPage(){
     if(newPass.length<6) return alert('Min 6 chars')
     if(newPass!==confirmPass) return alert('Passwords do not match')
     const {data:{session}} = await supabase.auth.getSession()
-    if(!session && !hasSession) return alert('Link expired - request new email')
+    if(!session && !hasSession) return alert('Link expired')
     setLoading(true)
     const {error} = await supabase.auth.updateUser({password: newPass})
     setLoading(false)
@@ -50,7 +50,7 @@ function ResetPasswordPage(){
       <div style={{minHeight:'100vh',background:'#FEF9EC',display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
         <div style={{background:'white',padding:24,borderRadius:16,maxWidth:400,width:'100%',textAlign:'center'}}>
           <h1 style={{color:'#DC2626',fontSize:20,fontWeight:900}}>Link Expired</h1>
-          <p style={{fontSize:13,marginTop:8}}>Request new one in Supabase Dashboard</p>
+          <p style={{fontSize:13,marginTop:8}}>Request new one in Supabase</p>
           <a href="/login" style={{display:'block',marginTop:16,padding:12,background:'#0D5C5B',color:'white',borderRadius:8,textDecoration:'none',fontWeight:700}}>Go to Login</a>
         </div>
       </div>
@@ -62,7 +62,7 @@ function ResetPasswordPage(){
         <div style={{background:'white',padding:24,borderRadius:16,maxWidth:400,width:'100%',textAlign:'center'}}>
           <h1 style={{color:'#16A34A',fontSize:24,fontWeight:900}}>Password Updated!</h1>
           <p style={{fontSize:13,marginTop:8}}>Old password will NOT work again.</p>
-          <a href="/login" style={{display:'block',marginTop:16,padding:12,background:'#0D5C5B',color:'white',borderRadius:8,textDecoration:'none',fontWeight:700}}>Login with New Password</a>
+          <a href="/login" style={{display:'block',marginTop:16,padding:12,background:'#0D5C5B',color:'white',borderRadius:8,textDecoration:'none',fontWeight:700}}>Login</a>
         </div>
       </div>
     )
@@ -72,7 +72,7 @@ function ResetPasswordPage(){
       <div style={{background:'white',padding:24,borderRadius:16,width:'100%',maxWidth:400}}>
         <h1 style={{fontSize:22,fontWeight:900,color:'#0D5C5B'}}>Set New Preferred Password</h1>
         <p style={{fontSize:12,color:'#666',marginBottom:16}}>After saving, old password stops working.</p>
-        <input type="password" value={newPass} onChange={e=>setNewPass(e.target.value)} placeholder="New preferred password" style={{width:'100%',padding:12,borderRadius:8,border:'1px solid #ddd',marginBottom:12}}/>
+        <input type="password" value={newPass} onChange={e=>setNewPass(e.target.value)} placeholder="New password" style={{width:'100%',padding:12,borderRadius:8,border:'1px solid #ddd',marginBottom:12}}/>
         <input type="password" value={confirmPass} onChange={e=>setConfirmPass(e.target.value)} placeholder="Confirm password" style={{width:'100%',padding:12,borderRadius:8,border:'1px solid #ddd',marginBottom:12}}/>
         <button onClick={saveNewPassword} disabled={loading} style={{width:'100%',padding:12,background:'#0D5C5B',color:'white',borderRadius:8,fontWeight:700}}>{loading?'Saving...':'Save New Password'}</button>
       </div>
