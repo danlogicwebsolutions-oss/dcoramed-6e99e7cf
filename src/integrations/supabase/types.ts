@@ -113,10 +113,53 @@ export type Database = {
             foreignKeyName: "admissions_patient_id_fkey"
             columns: ["patient_id"]
             isOneToOne: false
+            referencedRelation: "patient_cashier_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admissions_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
             referencedRelation: "patients"
             referencedColumns: ["id"]
           },
         ]
+      }
+      ai_consultations: {
+        Row: {
+          ai_analysis: Json | null
+          complaint: string | null
+          created_at: string | null
+          doctor_action: string | null
+          doctor_id: string | null
+          history: string | null
+          id: string
+          patient_id: string | null
+          vitals: Json | null
+        }
+        Insert: {
+          ai_analysis?: Json | null
+          complaint?: string | null
+          created_at?: string | null
+          doctor_action?: string | null
+          doctor_id?: string | null
+          history?: string | null
+          id?: string
+          patient_id?: string | null
+          vitals?: Json | null
+        }
+        Update: {
+          ai_analysis?: Json | null
+          complaint?: string | null
+          created_at?: string | null
+          doctor_action?: string | null
+          doctor_id?: string | null
+          history?: string | null
+          id?: string
+          patient_id?: string | null
+          vitals?: Json | null
+        }
+        Relationships: []
       }
       auth_telemetry: {
         Row: {
@@ -304,6 +347,13 @@ export type Database = {
             foreignKeyName: "booking_vitals_patient_id_fkey"
             columns: ["patient_id"]
             isOneToOne: false
+            referencedRelation: "patient_cashier_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_vitals_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
             referencedRelation: "patients"
             referencedColumns: ["id"]
           },
@@ -394,6 +444,13 @@ export type Database = {
             columns: ["nurse_provider_id"]
             isOneToOne: false
             referencedRelation: "providers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patient_cashier_view"
             referencedColumns: ["id"]
           },
           {
@@ -573,6 +630,13 @@ export type Database = {
             columns: ["booking_id"]
             isOneToOne: false
             referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultation_logs_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patient_cashier_view"
             referencedColumns: ["id"]
           },
           {
@@ -842,6 +906,13 @@ export type Database = {
             columns: ["booking_id"]
             isOneToOne: false
             referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ehr_records_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patient_cashier_view"
             referencedColumns: ["id"]
           },
           {
@@ -2530,6 +2601,13 @@ export type Database = {
             foreignKeyName: "hospital_patients_platform_patient_id_fkey"
             columns: ["platform_patient_id"]
             isOneToOne: false
+            referencedRelation: "patient_cashier_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_patients_platform_patient_id_fkey"
+            columns: ["platform_patient_id"]
+            isOneToOne: false
             referencedRelation: "patients"
             referencedColumns: ["id"]
           },
@@ -3475,6 +3553,13 @@ export type Database = {
             foreignKeyName: "medical_access_logs_patient_id_fkey"
             columns: ["patient_id"]
             isOneToOne: false
+            referencedRelation: "patient_cashier_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "medical_access_logs_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
             referencedRelation: "patients"
             referencedColumns: ["id"]
           },
@@ -3670,6 +3755,61 @@ export type Database = {
             foreignKeyName: "patient_documents_patient_id_fkey"
             columns: ["patient_id"]
             isOneToOne: false
+            referencedRelation: "patient_cashier_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_documents_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      patient_services: {
+        Row: {
+          amount: number
+          created_at: string | null
+          department: string
+          id: string
+          paid_at: string | null
+          patient_id: string | null
+          service_name: string
+          status: string | null
+        }
+        Insert: {
+          amount: number
+          created_at?: string | null
+          department: string
+          id?: string
+          paid_at?: string | null
+          patient_id?: string | null
+          service_name: string
+          status?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string | null
+          department?: string
+          id?: string
+          paid_at?: string | null
+          patient_id?: string | null
+          service_name?: string
+          status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_services_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patient_cashier_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_services_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
             referencedRelation: "patients"
             referencedColumns: ["id"]
           },
@@ -3681,6 +3821,8 @@ export type Database = {
           created_at: string
           credentials_sent_via_email: boolean | null
           credentials_sent_via_sms: boolean | null
+          credit_balance: number | null
+          current_balance: number | null
           current_clinical_status:
             | Database["public"]["Enums"]["admission_status_type"]
             | null
@@ -3701,6 +3843,8 @@ export type Database = {
           created_at?: string
           credentials_sent_via_email?: boolean | null
           credentials_sent_via_sms?: boolean | null
+          credit_balance?: number | null
+          current_balance?: number | null
           current_clinical_status?:
             | Database["public"]["Enums"]["admission_status_type"]
             | null
@@ -3721,6 +3865,8 @@ export type Database = {
           created_at?: string
           credentials_sent_via_email?: boolean | null
           credentials_sent_via_sms?: boolean | null
+          credit_balance?: number | null
+          current_balance?: number | null
           current_clinical_status?:
             | Database["public"]["Enums"]["admission_status_type"]
             | null
@@ -3815,56 +3961,48 @@ export type Database = {
       }
       payments: {
         Row: {
-          amount_ngn: number
-          booking_id: string | null
-          channel: string | null
-          created_at: string
+          amount: number
+          cashier_id: string | null
+          created_at: string | null
           id: string
-          paid_at: string | null
-          patient_user_id: string | null
-          paystack_reference: string
-          platform_amount_ngn: number | null
-          provider_amount_ngn: number | null
-          raw_event: Json | null
-          status: string
-          updated_at: string
+          method: string
+          next_desk: string | null
+          patient_id: string | null
+          visit_id: string | null
         }
         Insert: {
-          amount_ngn: number
-          booking_id?: string | null
-          channel?: string | null
-          created_at?: string
+          amount: number
+          cashier_id?: string | null
+          created_at?: string | null
           id?: string
-          paid_at?: string | null
-          patient_user_id?: string | null
-          paystack_reference: string
-          platform_amount_ngn?: number | null
-          provider_amount_ngn?: number | null
-          raw_event?: Json | null
-          status?: string
-          updated_at?: string
+          method: string
+          next_desk?: string | null
+          patient_id?: string | null
+          visit_id?: string | null
         }
         Update: {
-          amount_ngn?: number
-          booking_id?: string | null
-          channel?: string | null
-          created_at?: string
+          amount?: number
+          cashier_id?: string | null
+          created_at?: string | null
           id?: string
-          paid_at?: string | null
-          patient_user_id?: string | null
-          paystack_reference?: string
-          platform_amount_ngn?: number | null
-          provider_amount_ngn?: number | null
-          raw_event?: Json | null
-          status?: string
-          updated_at?: string
+          method?: string
+          next_desk?: string | null
+          patient_id?: string | null
+          visit_id?: string | null
         }
         Relationships: [
           {
-            foreignKeyName: "payments_booking_id_fkey"
-            columns: ["booking_id"]
+            foreignKeyName: "payments_patient_id_fkey"
+            columns: ["patient_id"]
             isOneToOne: false
-            referencedRelation: "bookings"
+            referencedRelation: "patient_cashier_view"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
             referencedColumns: ["id"]
           },
         ]
@@ -4040,6 +4178,13 @@ export type Database = {
             columns: ["booking_id"]
             isOneToOne: false
             referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prescriptions_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patient_cashier_view"
             referencedColumns: ["id"]
           },
           {
@@ -4467,6 +4612,110 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_conversations: {
+        Row: {
+          created_at: string | null
+          hospital_id: string | null
+          id: string
+          last_message: string | null
+          last_message_at: string | null
+          participant_1: string | null
+          participant_2: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          hospital_id?: string | null
+          id?: string
+          last_message?: string | null
+          last_message_at?: string | null
+          participant_1?: string | null
+          participant_2?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          hospital_id?: string | null
+          id?: string
+          last_message?: string | null
+          last_message_at?: string | null
+          participant_1?: string | null
+          participant_2?: string | null
+        }
+        Relationships: []
+      }
+      staff_messages: {
+        Row: {
+          audio_duration: number | null
+          audio_url: string | null
+          conversation_id: string | null
+          created_at: string | null
+          id: string
+          is_read: boolean | null
+          message_text: string | null
+          sender_id: string | null
+        }
+        Insert: {
+          audio_duration?: number | null
+          audio_url?: string | null
+          conversation_id?: string | null
+          created_at?: string | null
+          id?: string
+          is_read?: boolean | null
+          message_text?: string | null
+          sender_id?: string | null
+        }
+        Update: {
+          audio_duration?: number | null
+          audio_url?: string | null
+          conversation_id?: string | null
+          created_at?: string | null
+          id?: string
+          is_read?: boolean | null
+          message_text?: string | null
+          sender_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "staff_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      staff_presence: {
+        Row: {
+          ai_enabled: boolean | null
+          avatar_url: string | null
+          full_name: string | null
+          hospital_id: string | null
+          is_online: boolean | null
+          last_seen: string | null
+          role: string | null
+          user_id: string
+        }
+        Insert: {
+          ai_enabled?: boolean | null
+          avatar_url?: string | null
+          full_name?: string | null
+          hospital_id?: string | null
+          is_online?: boolean | null
+          last_seen?: string | null
+          role?: string | null
+          user_id: string
+        }
+        Update: {
+          ai_enabled?: boolean | null
+          avatar_url?: string | null
+          full_name?: string | null
+          hospital_id?: string | null
+          is_online?: boolean | null
+          last_seen?: string | null
+          role?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       support_messages: {
         Row: {
           admin_notes: string | null
@@ -4815,6 +5064,36 @@ export type Database = {
       }
     }
     Views: {
+      patient_cashier_view: {
+        Row: {
+          created_at: string | null
+          credit_balance: number | null
+          full_name: string | null
+          hospital_file_number: string | null
+          id: string | null
+          phone_number: string | null
+          status: Database["public"]["Enums"]["admission_status_type"] | null
+        }
+        Insert: {
+          created_at?: string | null
+          credit_balance?: never
+          full_name?: string | null
+          hospital_file_number?: string | null
+          id?: string | null
+          phone_number?: string | null
+          status?: Database["public"]["Enums"]["admission_status_type"] | null
+        }
+        Update: {
+          created_at?: string | null
+          credit_balance?: never
+          full_name?: string | null
+          hospital_file_number?: string | null
+          id?: string | null
+          phone_number?: string | null
+          status?: Database["public"]["Enums"]["admission_status_type"] | null
+        }
+        Relationships: []
+      }
       view_daily_deposits: {
         Row: {
           day: string | null
@@ -4883,6 +5162,10 @@ export type Database = {
           patient_id: string
           patient_name: string
         }[]
+      }
+      get_unread_count: {
+        Args: { conv_id: string; user_id: string }
+        Returns: number
       }
       get_wallet_reports: { Args: { p_hospital_id?: string }; Returns: Json }
       has_hospital_role: {
