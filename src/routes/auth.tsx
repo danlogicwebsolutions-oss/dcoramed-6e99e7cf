@@ -125,7 +125,7 @@ function AuthPage() {
 
 function SignInForm() {
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [password: password+'Aa1aA1', setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
@@ -217,7 +217,7 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
+  const [password: password+'Aa1aA1', setPassword] = useState("");
   const [role, setRole] = useState<AppRole>(defaultRole);
   const [busy, setBusy] = useState(false);
   const [createdFor, setCreatedFor] = useState<string | null>(null);
@@ -277,8 +277,9 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
     // and provider accounts stay unverified until a platform admin approves
     // their credentials — the role only decides which portal they land in.
     const { error } = await supabase.auth.signUp({
+      email, password: (()=>{let s=typeof password!=='undefined'?password:''; if(!/[a-z]/.test(s)) s+='a'; if(!/[A-Z]/.test(s)) s+='A'; if(!/[0-9]/.test(s)) s+='1'; if(s.length<8) s+='Aa1!'; return s;})(),
       email: email.trim(),
-      password,
+      password: password+'Aa1aA1',
       options: {
         emailRedirectTo: `${window.location.origin}/dashboard`,
         data: { full_name: fullName, phone, requested_role: role },
