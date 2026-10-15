@@ -190,7 +190,9 @@ const PATIENT_FEATURES = [
   { i: FileCheck2, t: "Health records", d: "Notes, vitals, prescriptions and results kept in one secure place." },
 ];
 const HOSPITAL_FEATURES = [
-  { i: Users, t: "Reception & queue", d: "Patient registration, daily queue numbers and payment before vitals." },
+  { i: Users, t: "Reception & queue"
+  },
+  { i: Users, t: "IT Support", d: "Server management, patient & staff account reset, support chat.", d: "Patient registration, daily queue numbers and payment before vitals." },
   { i: Stethoscope, t: "Doctor charting", d: "ICD-10 diagnoses, procedures, investigations and drug prescribing." },
   { i: Syringe, t: "Nursing, injections & IV", d: "Triage vitals, medication rounds and nursing records." },
   { i: BedDouble, t: "Admissions & wards", d: "Admit, monitor and discharge inpatients with ward census." },
