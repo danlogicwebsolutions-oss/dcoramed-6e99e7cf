@@ -13,13 +13,3 @@ export const STAFF_ROLES = [
   { value: 'radiologist', label: 'Radiology' },
   { value: 'store', label: 'Store' },
 ]
-
-export const ENTRY_ROLES = [
-  { id: 'reception', label: 'Reception', icon: '🏥' },
-  { id: 'doctor', label: 'Doctor', icon: '👨‍⚕️' },
-  { id: 'pharmacy', label: 'Pharmacy', icon: '💊' },
-  { id: 'lab', label: 'Diagnostics', icon: '🧪' },
-  { id: 'billing', label: 'Billing', icon: '💳' },
-  { id: 'admin', label: 'Admin', icon: '⚙️' },
-  { id: 'IT', label: 'IT Support', icon: '💻' },
-]

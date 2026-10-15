@@ -1,257 +1,52 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { useHospital, JOB_ROLES, JOB_ROLE_LABEL, STAGE_LABEL, type JobRole, type Stage } from "@/hooks/use-hospital";
-import { HospitalPortalShell } from "@/components/hospital/portal-shell";
-import { ServicePriceEditor } from "@/components/hospital/service-price-editor";
-import { MedicalCatalogEditor } from "@/components/hospital/medical-catalog-editor";
-import { HmoSettings } from "@/components/hospital/hmo-settings";
-import { BroadcastManager } from "@/components/hospital/broadcast-manager";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { ServerUrlSettings } from "@/components/hospital/server-url-settings";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useServerFn } from "@tanstack/react-start";
-import { sendHospitalInvite, resendHospitalInvite } from "@/lib/hospital-invite.functions";
-import { getHospitalWallet, saveHospitalBankAccount } from "@/lib/hospital-wallet.functions";
-import { listNigerianBanks } from "@/lib/bank.functions";
-import { toast } from "sonner";
-import { Loader2, Copy, Mail, Wallet, Users, Clock, MailQuestion, ReceiptText, Banknote, UserPlus, KeyRound, ShieldCheck, Landmark } from "lucide-react";
-import { createHospitalStaffAccount, resetHospitalStaffPassword, changeHospitalStaffRole, addHospitalStaffRole, removeHospitalStaffRole } from "@/lib/hospital-staff.functions";
+import { createFileRoute } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
+import { supabase } from '@/integrations/supabase/client'
+import { STAFF_ROLES } from '@/config/hospitalRoles'
 
-export const Route = createFileRoute("/_authenticated/hospital-admin")({
-  head: () => ({
-    meta: [
-      { title: "Hospital Administration — D-Coramed" },
-      { name: "description", content: "Create hospital departments, add staff accounts and invite receptionists, nurses, doctors, lab staff and pharmacists to your hospital workflow." },
-      { property: "og:title", content: "Hospital Administration — D-Coramed" },
-      { property: "og:description", content: "Manage departments, staff accounts and invitations for your hospital." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
-  component: HospitalAdmin,
-});
+function HospitalAdminPage(){
+  const [staff,setStaff]=useState<any[]>([])
+  const [email,setEmail]=useState('')
+  const [role,setRole]=useState('receptionist')
+  const [name,setName]=useState('')
 
-type Dept = { id: string; name: string; code: string | null; is_active: boolean };
-type Staff = { id: string; full_name: string; email: string; job_role: JobRole; is_active: boolean; department_id: string | null };
-type Invite = { id: string; email: string; job_role: JobRole; status: string; token: string; expires_at: string; last_sent_at: string | null; send_count: number | null };
-type QueueRow = { id: string; stage: Stage; created_at: string; chief_complaint: string | null; patient: string; mrn: string };
-type Wallet = { bankName: string | null; accountNumber: string | null; accountName: string | null; ready: boolean; bankCode?: string | null; subaccountCode?: string | null; };
+  useEffect(()=>{(async()=>{ const {data}=await supabase.from('hospital_staff').select('*').order('created_at',{ascending:false}); setStaff(data||[]) })()},[])
 
-const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG", { maximumFractionDigits: 0 })}`;
-const STAGE_MINUTES: Record<string, number> = { reception: 10, triage: 15, doctor: 25, diagnostics: 45, review: 15, pharmacy: 15, billing: 10, completed: 0, };
-
-function nextSlot(row: QueueRow, aheadInQueue: number): string {
-  const wait = (STAGE_MINUTES[row.stage, { id: 'IT', label: 'IT Support', icon: '💻' }]?? 15) * (aheadInQueue + 1);
-  return new Date(Date.now() + wait * 60_000).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" });
-}
-
-function HospitalAdmin() {
-  const ctx = useHospital();
-  const hospitalId = ctx.hospital?.id?? null;
-  const [depts, setDepts] = useState<Dept[]>([]);
-  const [staff, setStaff] = useState<Staff[]>([]);
-  const [invites, setInvites] = useState<Invite[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [queue, setQueue] = useState<QueueRow[]>([]);
-  const [wallet, setWallet] = useState<Wallet | null>(null);
-  const [banks, setBanks] = useState<{ code: string; name: string }[]>([]);
-  const [invoiceStats, setInvoiceStats] = useState({ pending: 0, pendingKobo: 0, paidKobo: 0 });
-  const [bankCode, setBankCode] = useState("");
-  const [nuban, setNuban] = useState("");
-  const [showForm, setShowForm] = useState(false);
-  const loadWallet = useServerFn(getHospitalWallet);
-  const saveWallet = useServerFn(saveHospitalBankAccount);
-  const loadBanks = useServerFn(listNigerianBanks);
-  const createInvite = useServerFn(sendHospitalInvite);
-  const resendInvite = useServerFn(resendHospitalInvite);
-  const [resending, setResending] = useState<string | null>(null);
-  const [cooldown, setCooldown] = useState<Record<string, number>>({});
-  const [tick, setTick] = useState(0);
-  const [deptName, setDeptName] = useState("");
-  const [deptCode, setDeptCode] = useState("");
-  const registerStaffAccount = useServerFn(createHospitalStaffAccount);
-  const resetStaffPassword = useServerFn(resetHospitalStaffPassword);
-  const changeStaffRole = useServerFn(changeHospitalStaffRole);
-  const addStaffRole = useServerFn(addHospitalStaffRole);
-  const removeStaffRole = useServerFn(removeHospitalStaffRole);
-  const [staffName, setStaffName] = useState("");
-  const [staffEmail, setStaffEmail] = useState("");
-  const [staffPhone, setStaffPhone] = useState("");
-  const [staffRole, setStaffRole] = useState<JobRole>("receptionist");
-  const [staffDept, setStaffDept] = useState<string>("none");
-  const [credential, setCredential] = useState<{ email: string; password: string; workstation: string } | null>(null);
-  const [inviteName, setInviteName] = useState("");
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState<JobRole>("receptionist");
-  const [inviteDept, setInviteDept] = useState<string>("none");
-
-  const load = useCallback(async () => {
-    if (!hospitalId) return;
-    const [d, s, i] = await Promise.all([
-      supabase.from("hospital_departments").select("id, name, code, is_active").eq("hospital_id", hospitalId).order("name"),
-      supabase.from("hospital_staff").select("id, full_name, email, job_role, is_active, department_id").eq("hospital_id", hospitalId).order("created_at"),
-      supabase.from("hospital_staff_invites").select("id, email, job_role, status, token, expires_at, last_sent_at, send_count").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
-    ]);
-    setDepts((d.data?? []) as Dept[]);
-    setStaff((s.data?? []) as Staff[]);
-    setInvites((i.data?? []) as Invite[]);
-    const { data: enc } = await supabase.from("hospital_encounters").select("id, stage, created_at, chief_complaint, hospital_patient_id").eq("hospital_id", hospitalId).neq("stage", "completed").order("created_at", { ascending: true });
-    const ids = [...new Set((enc?? []).map((e) => e.hospital_patient_id))];
-    const { data: pats } = ids.length? await supabase.from("hospital_patients").select("id, full_name, mrn").in("id", ids) : { data: [] as { id: string; full_name: string; mrn: string }[] };
-    const byId = new Map((pats?? []).map((p) => [p.id, p]));
-    setQueue((enc?? []).map((e) => ({ id: e.id, stage: e.stage as Stage, created_at: e.created_at, chief_complaint: e.chief_complaint, patient: byId.get(e.hospital_patient_id)?.full_name?? "Patient", mrn: byId.get(e.hospital_patient_id)?.mrn?? "", })));
-    const { data: inv } = await supabase.from("hospital_invoices").select("id, status, total_kobo, amount_paid_kobo").eq("hospital_id", hospitalId);
-    const rows = (inv?? []) as { status: string; total_kobo: number | null; amount_paid_kobo: number | null }[];
-    setInvoiceStats({ pending: rows.filter((r) => r.status!== "paid" && r.status!== "cancelled").length, pendingKobo: rows.filter((r) => r.status!== "paid" && r.status!== "cancelled").reduce((sum, r) => sum + Math.max((r.total_kobo?? 0) - (r.amount_paid_kobo?? 0), 0), 0), paidKobo: rows.reduce((sum, r) => sum + (r.amount_paid_kobo?? 0), 0), });
-  }, [hospitalId]);
-
-  useEffect(() => { if (!hospitalId) return; void (async () => { try { const w = await loadWallet({ data: { hospitalId } }); setWallet(w as any); } catch { } })(); }, [hospitalId, loadWallet]);
-
-  async function openBankPicker() { if (banks.length) return; try { setBanks(await loadBanks()); } catch (err) { toast.error(err instanceof Error? err.message : "Could not load the bank list"); } }
-
-  async function saveBank(e: React.FormEvent) {
-    e.preventDefault(); if (!hospitalId) return; setBusy(true);
-    try {
-      const bank = banks.find((b) => b.code === bankCode);
-      const res = await saveWallet({ data: { hospitalId, bank_code: bankCode, bank_name: bank?.name, account_number: nuban.trim() } });
-      toast.success(`Hospital wallet linked to ${res.accountName}`);
-      const w = await loadWallet({ data: { hospitalId } }); setWallet(w as any); setNuban(""); setShowForm(false);
-    } catch (err) { toast.error(err instanceof Error? err.message : "Could not save the bank account"); } finally { setBusy(false); }
+  const addStaff = async()=>{
+    if(!email) return alert('Enter email')
+    const {error}=await supabase.from('hospital_staff').insert({email, role, full_name:name})
+    if(error) alert(error.message); else { alert('Staff added: '+role); location.reload() }
   }
 
-  useEffect(() => { void load(); }, [load]);
-  useEffect(() => { if (!Object.keys(cooldown).length) return; const t = setInterval(() => setTick((n) => n + 1), 1000); return () => clearInterval(t); }, [cooldown]);
-
-  async function addDepartment(e: React.FormEvent) { e.preventDefault(); if (!hospitalId) return; setBusy(true); const { error } = await supabase.from("hospital_departments").insert({ hospital_id: hospitalId, name: deptName.trim(), code: deptCode.trim() || null, }); setBusy(false); if (error) { toast.error(error.message); return; } setDeptName(""); setDeptCode(""); toast.success("Department added"); await load(); }
-  async function registerStaff(e: React.FormEvent) {
-    e.preventDefault(); if (!hospitalId) return; setBusy(true);
-    try { const res = await registerStaffAccount({ data: { hospitalId, email: staffEmail.trim().toLowerCase(), fullName: staffName.trim(), phone: staffPhone.trim() || undefined, jobRole: staffRole, departmentId: staffDept === "none"? null : staffDept, }, }); setCredential(res.password? { email: res.email, password: res.password, workstation: res.workstation } : null,); toast.success(res.created? `Staff account created${res.emailed? " and emailed" : ""}.` : "This person already had a D-Coramed login — they are now linked to your hospital.",); setStaffName(""); setStaffEmail(""); setStaffPhone(""); await load(); } catch (err) { toast.error(err instanceof Error? err.message : "Could not create the staff account"); } finally { setBusy(false); }
+  const updateRole = async(id:string, newRole:string)=>{
+    await supabase.from('hospital_staff').update({role:newRole}).eq('id',id)
+    alert('Updated to '+newRole); location.reload()
   }
-  async function resetPassword(row: Staff) { try { const res = await resetStaffPassword({ data: { staffId: row.id } }); setCredential({ email: res.email, password: res.password, workstation: "their workstation" }); toast.success("New temporary password issued — copy it from the panel above."); } catch (err) { toast.error(err instanceof Error? err.message : "Could not reset the password"); } }
-  async function addRole(row: Staff, jobRole: JobRole) { try { await addStaffRole({ data: { staffId: row.id, jobRole } }); toast.success(`${row.full_name} can now also work as ${JOB_ROLE_LABEL[jobRole]}.`); await load(); } catch (err) { toast.error(err instanceof Error? err.message : "Could not add the role"); } }
-  async function removeRole(row: Staff) { try { await removeStaffRole({ data: { staffId: row.id } }); toast.success(`Removed ${JOB_ROLE_LABEL[row.job_role]} from ${row.full_name}.`); await load(); } catch (err) { toast.error(err instanceof Error? err.message : "Could not remove the role"); } }
-  async function updateRole(row: Staff, jobRole: JobRole) { try { await changeStaffRole({ data: { staffId: row.id, jobRole } }); toast.success(`${row.full_name} now works as ${JOB_ROLE_LABEL[jobRole]}.`); await load(); } catch (err) { toast.error(err instanceof Error? err.message : "Could not change the job role"); } }
-  async function sendInvite(e: React.FormEvent) { e.preventDefault(); if (!hospitalId) return; setBusy(true); try { const res = await createInvite({ data: { hospitalId, email: inviteEmail.trim().toLowerCase(), fullName: inviteName.trim() || undefined, jobRole: inviteRole, departmentId: inviteDept === "none"? null : inviteDept, }, }); setInviteEmail(""); setInviteName(""); toast.success(res.emailed? "Invitation emailed to the staff member." : "Invitation created, but the email could not be sent — copy the join link instead.",); await load(); } catch (err) { toast.error(err instanceof Error? err.message : "Could not create the invitation"); } finally { setBusy(false); } }
-  async function resend(id: string) { setResending(id); try { const res = await resendInvite({ data: { inviteId: id } }); setCooldown((c) => ({...c, [id]: Date.now() + 120_000 })); toast.success(res.remaining > 0? `Invitation email sent again. ${res.remaining} re-send${res.remaining === 1? "" : "s"} left.` : "Invitation email sent again. This was the last re-send — share the join link if it is still missed.",); await load(); } catch (err) { toast.error(err instanceof Error? err.message : "Could not re-send the invitation"); } finally { setResending(null); } }
-  async function toggleStaff(row: Staff) { const { error } = await supabase.from("hospital_staff").update({ is_active:!row.is_active }).eq("id", row.id); if (error) { toast.error(error.message); return; } toast.success(row.is_active? "Staff account deactivated" : "Staff account reactivated"); await load(); }
-  async function revokeInvite(id: string) { const { error } = await supabase.from("hospital_staff_invites").update({ status: "revoked" }).eq("id", id); if (error) { toast.error(error.message); return; } await load(); }
-  function copyLink(token: string) { const url = `${window.location.origin}/hospital-join?token=${token}`; void navigator.clipboard.writeText(url); toast.success("Join link copied"); }
-  const pendingInvites = invites.filter((i) => i.status === "pending");
 
   return (
-    <HospitalPortalShell ctx={ctx} title="Hospital administration" description="Create departments, register staff accounts and invite your team to their workstations." allowed={["hospital_admin"]}>
-      <Tabs defaultValue="overview"><TabsList>
-        <TabsTrigger value="overview">Overview & queue</TabsTrigger><TabsTrigger value="staff">Staff & departments</TabsTrigger><TabsTrigger value="fees">Registration & consultation fees</TabsTrigger><TabsTrigger value="hmo">HMO settings</TabsTrigger><TabsTrigger value="notices">Notices & patient messages</TabsTrigger><TabsTrigger value="catalog">Medical catalog & prices</TabsTrigger><TabsTrigger value="server">Server settings</TabsTrigger>
-      </TabsList><TabsContent value="overview">
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <StatTile tone="bg-amber-500/10 text-amber-700" icon={<MailQuestion className="h-5 w-5" />} label="Pending invitations" value={pendingInvites.length} />
-        <StatTile tone="bg-emerald-500/10 text-emerald-700" icon={<Users className="h-5 w-5" />} label="Active staff" value={staff.filter((s) => s.is_active).length} />
-        <StatTile tone="bg-blue-500/10 text-blue-700" icon={<Clock className="h-5 w-5" />} label="Patients in building" value={queue.length} />
-        <StatTile tone="bg-rose-500/10 text-rose-700" icon={<ReceiptText className="h-5 w-5" />} label="Unpaid bills" value={invoiceStats.pending} />
-        <StatTile tone="bg-teal-500/10 text-teal-700" icon={<Banknote className="h-5 w-5" />} label="Payments received" value={naira(invoiceStats.paidKobo)} />
-        <StatTile tone={wallet?.ready? "bg-emerald-500/15 text-emerald-800 border-emerald-200" : "bg-amber-500/10 text-amber-800"} icon={<Wallet className="h-5 w-5" />} label="Hospital wallet" value={wallet?.ready? "Connected ✅" : "Not set up"} />
-      </div>
-      {invoiceStats.pendingKobo > 0? (<p className="mb-6 text-sm text-muted-foreground">{naira(invoiceStats.pendingKobo)} is still outstanding across {invoiceStats.pending} bill{invoiceStats.pending === 1? "" : "s"}.</p>) : null}
-
-
-      <div className="mb-6 grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader><CardTitle>Live patient queue</CardTitle></CardHeader>
-          <CardContent>
-            <ul className="divide-y rounded-lg border">
-              {queue.length === 0? <li className="p-4 text-sm text-muted-foreground">Nobody is waiting right now.</li> : null}
-              {queue.map((row, idx) => (
-                <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-                  <div><p className="font-medium">{row.patient} <span className="text-xs text-muted-foreground">{row.mrn}</span></p><p className="text-xs text-muted-foreground">Arrived {new Date(row.created_at).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })} · {row.chief_complaint?? "No complaint noted"}</p></div>
-                  <div className="text-right"><Badge variant="outline">{STAGE_LABEL[row.stage]}</Badge><p className="mt-1 text-xs text-muted-foreground">Seen by ~{nextSlot(row, idx)}</p></div>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-
-        <div className="space-y-6">
-          <Card>
-            <CardHeader><CardTitle>Staff by role</CardTitle></CardHeader>
-            <CardContent>
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {JOB_ROLES.map((r) => (<li key={r.value} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm"><span>{r.label}</span><span className="font-semibold">{staff.filter((s) => s.job_role === r.value && s.is_active).length}</span></li>))}
-              </ul>
-            </CardContent>
-          </Card>
-
-          <Card className={wallet?.ready? "border-2 border-emerald-200 bg-gradient-to-br from-emerald-50/60 to-white shadow-[0_8px_30px_rgba(16,185,129,0.12)]" : "border-2 border-amber-200 bg-amber-50/30"}>
-            <CardHeader><CardTitle className="flex items-center gap-2"><Landmark className="h-5 w-5" /> Hospital Settlement Account {wallet?.ready? <Badge className="bg-emerald-600 ml-2 flex items-center gap-1"><ShieldCheck className="h-3 w-3" /> Connected • Active</Badge> : <Badge variant="destructive">Not Connected</Badge>}</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              {wallet?.ready? (
-                <>
-                  <div className="rounded-xl bg-white border shadow-sm p-4 space-y-3">
-                    <div className="flex justify-between items-start"><div><p className="text-[10px] text-muted-foreground uppercase tracking-widest">Account Holder</p><p className="font-bold text-lg">{wallet.accountName}</p></div><Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">Paystack Verified</Badge></div>
-                    <div className="grid grid-cols-2 gap-3 text-sm">
-                      <div><p className="text-[10px] text-muted-foreground uppercase">Bank</p><p className="font-semibold">{wallet.bankName} {wallet.bankCode? `(${wallet.bankCode})` : ""}</p></div>
-                      <div><p className="text-[10px] text-muted-foreground uppercase">Account No</p><p className="font-mono font-semibold">{wallet.accountNumber} <span className="text-xs text-muted-foreground">• ****{wallet.accountNumber?.slice(-4)}</span></p></div>
-                      <div><p className="text-[10px] text-muted-foreground uppercase">Subaccount Code</p><p className="font-mono text-xs bg-slate-100 px-2 py-1 rounded">{wallet.subaccountCode?? "—"}</p></div>
-                      <div><p className="text-[10px] text-muted-foreground uppercase">Settlement</p><p className="font-semibold text-emerald-700">Active • Direct to Bank • T+1</p></div>
-                    </div>
-                    <div className="pt-2 text-[11px] text-muted-foreground bg-slate-50 rounded-lg p-3 leading-relaxed">
-                      ✓ All patient wallet top-ups + invoice payments settle directly to this bank via Paystack subaccount. No manual entry. Platform fee 5% kept by D-Coramed, 95% goes to you instantly. Funds appear in bank next business day.
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-2 items-center">
-                    <Button variant="outline" size="sm" onClick={() => setShowForm(true)}>Change Bank</Button>
-                    <Badge variant="secondary" className="ml-auto">{naira(invoiceStats.paidKobo)} received • {invoiceStats.pending} unpaid</Badge>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="rounded-lg bg-amber-100/70 border border-amber-200 p-3 text-sm">
-                    <p className="font-semibold text-amber-900 flex items-center gap-2"><Wallet className="h-4 w-4" /> Bank Not Connected</p>
-                    <p className="text-amber-800/80 text-xs mt-1 leading-relaxed">Add hospital's preferred bank account so patients can fund wallet with real money (card, bank transfer, USSD). Without this, wallet funding and billing payments will fail.</p>
-                  </div>
-                  {!showForm && <Button size="sm" onClick={() => setShowForm(true)} className="w-full">Connect Bank Account</Button>}
-                </>
-              )}
-
-              {showForm ||!wallet?.ready? (
-                <form className="flex flex-wrap items-end gap-3 pt-2 border-t" onSubmit={saveBank}>
-                  <div className="min-w-[12rem] flex-1 space-y-2"><Label>Bank</Label><Select value={bankCode} onValueChange={setBankCode} onOpenChange={(o) => { if (o) void openBankPicker(); }}><SelectTrigger><SelectValue placeholder="Select bank" /></SelectTrigger><SelectContent>{banks.map((b) => <SelectItem key={b.code} value={b.code}>{b.name}</SelectItem>)}</SelectContent></Select></div>
-                  <div className="w-40 space-y-2"><Label htmlFor="nuban">Account number (NUBAN)</Label><Input id="nuban" inputMode="numeric" maxLength={10} value={nuban} onChange={(e) => setNuban(e.target.value.replace(/\D/g, ""))} placeholder="0123456789" /></div>
-                  <Button type="submit" disabled={busy ||!bankCode || nuban.length!== 10}>{busy? <Loader2 className="h-4 w-4 animate-spin" /> : null} Verify & Link via Paystack</Button>
-                  {wallet?.ready? <Button type="button" variant="ghost" size="sm" onClick={() => setShowForm(false)}>Cancel</Button> : null}
-                </form>
-              ) : null}
-            </CardContent>
-          </Card>
-        </div>
+    <div style={{padding:16, background:'#FEF9EC', minHeight:'100vh'}}>
+      <h1 style={{color:'#0D5C5B'}}>🏥 Hospital Admin - Staff Management</h1>
+      
+      <div style={{background:'white',padding:16,borderRadius:12,border:'1px solid #F2EAD9',marginBottom:16,maxWidth:500}}>
+        <h3>Add Staff</h3>
+        <input value={name} onChange={e=>setName(e.target.value)} placeholder="Full Name" style={{width:'100%',padding:8,marginBottom:8,borderRadius:8,border:'1px solid #ddd'}} />
+        <input value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email" style={{width:'100%',padding:8,marginBottom:8,borderRadius:8,border:'1px solid #ddd'}} />
+        <select value={role} onChange={e=>setRole(e.target.value)} style={{width:'100%',padding:8,marginBottom:12,borderRadius:8,border:'1px solid #ddd'}}>
+          {STAFF_ROLES.map(r=><option key={r.value} value={r.value}>{r.label}</option>)}
+        </select>
+        <button onClick={addStaff} style={{background:'#0D5C5B',color:'white',border:'none',padding:'10px 16px',borderRadius:8,width:'100%'}}>Add Staff</button>
       </div>
 
-      </TabsContent><TabsContent value="staff"><div className="grid gap-6 lg:grid-cols-2">
-        <Card><CardHeader><CardTitle>Departments</CardTitle></CardHeader><CardContent className="space-y-4"><form className="flex flex-wrap items-end gap-3" onSubmit={addDepartment}><div className="min-w-[12rem] flex-1 space-y-2"><Label htmlFor="d-name">Department name</Label><Input id="d-name" required value={deptName} onChange={(e) => setDeptName(e.target.value)} placeholder="e.g. General Outpatient" /></div><div className="w-28 space-y-2"><Label htmlFor="d-code">Code</Label><Input id="d-code" value={deptCode} onChange={(e) => setDeptCode(e.target.value)} placeholder="GOPD" /></div><Button type="submit" disabled={busy ||!deptName.trim()}>Add</Button></form><ul className="divide-y rounded-lg border">{depts.length === 0? <li className="p-4 text-sm text-muted-foreground">No departments yet.</li> : null}{depts.map((d) => (<li key={d.id} className="flex items-center justify-between p-3 text-sm"><span className="font-medium">{d.name}</span>{d.code? <Badge variant="outline">{d.code}</Badge> : null}</li>))}</ul></CardContent></Card>
-        <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" /> Register a staff account</CardTitle></CardHeader><CardContent className="space-y-4"><p className="text-sm text-muted-foreground">Creates the login immediately for this hospital and gives the person only the screens their job needs. Share the temporary password with them — they can change it after signing in.</p><form className="space-y-3" onSubmit={registerStaff}><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="s-name">Full name</Label><Input id="s-name" required value={staffName} onChange={(e) => setStaffName(e.target.value)} /></div><div className="space-y-2"><Label htmlFor="s-email">Work email</Label><Input id="s-email" type="email" required value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} /></div></div><div className="grid gap-3 sm:grid-cols-3"><div className="space-y-2"><Label htmlFor="s-phone">Phone</Label><Input id="s-phone" value={staffPhone} onChange={(e) => setStaffPhone(e.target.value)} placeholder="Optional" /></div><div className="space-y-2"><Label>Job role</Label><Select value={staffRole} onValueChange={(v) => setStaffRole(v as JobRole)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{JOB_ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label>Department</Label><Select value={staffDept} onValueChange={setStaffDept}><SelectTrigger><SelectValue placeholder="Optional" /></SelectTrigger><SelectContent><SelectItem value="none">No department</SelectItem>{depts.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent></Select></div></div><Button type="submit" disabled={busy ||!staffEmail.trim() ||!staffName.trim()}>{busy? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} Create staff account</Button></form>{credential? (<div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm"><p className="font-semibold">Account ready — copy these details now</p><p className="mt-1">Email: <span className="font-mono">{credential.email}</span></p><p>Temporary password: <span className="font-mono">{credential.password}</span></p><p className="mt-1 text-xs text-muted-foreground">Signs in at /auth and lands on {credential.workstation}.</p><Button size="sm" variant="outline" className="mt-2" onClick={() => { void navigator.clipboard.writeText(`${credential.email} / ${credential.password}`); toast.success("Login details copied"); }}><Copy className="h-3.5 w-3.5" /> Copy login details</Button></div>) : null}</CardContent></Card>
-        <Card><CardHeader><CardTitle>Or invite staff by email</CardTitle></CardHeader><CardContent className="space-y-4"><form className="space-y-3" onSubmit={sendInvite}><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="i-name">Full name</Label><Input id="i-name" value={inviteName} onChange={(e) => setInviteName(e.target.value)} /></div><div className="space-y-2"><Label htmlFor="i-email">Work email</Label><Input id="i-email" type="email" required value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} /></div></div><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label>Job role</Label><Select value={inviteRole} onValueChange={(v) => setInviteRole(v as JobRole)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{JOB_ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label>Department</Label><Select value={inviteDept} onValueChange={setInviteDept}><SelectTrigger><SelectValue placeholder="Optional" /></SelectTrigger><SelectContent><SelectItem value="none">No department</SelectItem>{depts.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent></Select></div></div><Button type="submit" disabled={busy ||!inviteEmail.trim()}>{busy? <Loader2 className="h-4 w-4 animate-spin" /> : null} Send invitation email</Button></form><ul className="divide-y rounded-lg border">{invites.length === 0? <li className="p-4 text-sm text-muted-foreground">No invitations yet.</li> : null}{invites.map((inv) => (<li key={inv.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"><div><p className="font-medium">{inv.email}</p><p className="text-xs text-muted-foreground">{JOB_ROLE_LABEL[inv.job_role]} · {inv.status}{inv.last_sent_at? ` · emailed ${inv.send_count?? 1} time${(inv.send_count?? 1) === 1? "" : "s"}, last ${new Date(inv.last_sent_at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}` : null}</p></div><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => copyLink(inv.token)}><Copy className="h-3.5 w-3.5" /> Link</Button>{inv.status === "pending"? (<>{(() => { void tick; const waitMs = (cooldown[inv.id]?? 0) - Date.now(); const waiting = waitMs > 0; const maxedOut = (inv.send_count?? 1) >= 5; return (<Button size="sm" variant="outline" disabled={waiting || maxedOut || resending === inv.id} title={maxedOut? "Re-send limit reached — share the join link instead" : undefined} onClick={() => resend(inv.id)}>{resending === inv.id? (<Loader2 className="h-3.5 w-3.5 animate-spin" />) : (<Mail className="h-3.5 w-3.5" />)}{maxedOut? "Limit reached" : waiting? `Wait ${Math.ceil(waitMs / 1000)}s` : "Resend"}</Button>); })()}<Button size="sm" variant="ghost" onClick={() => revokeInvite(inv.id)}>Revoke</Button></>) : null}</div></li>))}</ul></CardContent></Card>
+      <div style={{background:'white',padding:16,borderRadius:12,border:'1px solid #F2EAD9'}}>
+        <h3>All Staff ({staff.length})</h3>
+        {staff.map(s=><div key={s.id} style={{display:'flex',justifyContent:'space-between',padding:'8px 0',borderBottom:'1px solid #f5f5f5'}}>
+          <div style={{fontSize:13}}><b>{s.full_name||s.email}</b> - {s.email} <span style={{background:s.role==='IT'?'#0D5C5B':'#eee',color:s.role==='IT'?'white':'#333',padding:'2px 6px',borderRadius:4,fontSize:10}}>{s.role}</span></div>
+          <select value={s.role||''} onChange={e=>updateRole(s.id, e.target.value)} style={{fontSize:12,padding:'4px',borderRadius:6}}>
+            {STAFF_ROLES.map(r=><option key={r.value} value={r.value}>{r.label}</option>)}
+          </select>
+        </div>)}
       </div>
-
-      <Card className="mt-6"><CardHeader><CardTitle>Staff accounts</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Email</TableHead><TableHead>Job role</TableHead><TableHead>Department</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader><TableBody>{staff.length === 0? (<TableRow><TableCell colSpan={6} className="text-sm text-muted-foreground">No staff yet.</TableCell></TableRow>) : null}{staff.map((s) => (<TableRow key={s.id}><TableCell className="font-medium">{s.full_name}</TableCell><TableCell>{s.email}</TableCell><TableCell><Select value={s.job_role} onValueChange={(v) => updateRole(s, v as JobRole)}><SelectTrigger className="h-8 w-[180px]" aria-label={`Job role for ${s.full_name}`}><SelectValue /></SelectTrigger><SelectContent>{JOB_ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent></Select></TableCell><TableCell>{depts.find((d) => d.id === s.department_id)?.name?? "—"}</TableCell><TableCell><Badge variant={s.is_active? "secondary" : "destructive"}>{s.is_active? "Active" : "Inactive"}</Badge></TableCell><TableCell className="text-right"><div className="flex justify-end gap-2"><Select value="" onValueChange={(v) => addRole(s, v as JobRole)}><SelectTrigger className="h-8 w-[150px]" aria-label={`Add another role for ${s.full_name}`}><SelectValue placeholder="+ Add role" /></SelectTrigger><SelectContent>{JOB_ROLES.filter((r) =>!staff.some((o) => o.email === s.email && o.job_role === r.value)).map((r) => (<SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>))}</SelectContent></Select>{staff.filter((o) => o.email === s.email).length > 1? (<Button size="sm" variant="outline" onClick={() => removeRole(s)}>Remove role</Button>) : null}<Button size="sm" variant="outline" onClick={() => resetPassword(s)}><KeyRound className="h-3.5 w-3.5" /> Reset password</Button><Button size="sm" variant="outline" onClick={() => toggleStaff(s)}>{s.is_active? "Deactivate" : "Reactivate"}</Button></div></TableCell></TableRow>))}</TableBody></Table></CardContent></Card>
-      </TabsContent>
-      {ctx.hospital && <>
-        <TabsContent value="fees"><ServicePriceEditor hospitalId={ctx.hospital.id} /></TabsContent>
-        <TabsContent value="hmo"><HmoSettings hospitalId={ctx.hospital.id} /></TabsContent>
-        <TabsContent value="notices"><BroadcastManager hospitalId={ctx.hospital.id} /></TabsContent>
-        <TabsContent value="catalog"><MedicalCatalogEditor hospitalId={ctx.hospital.id} /></TabsContent>
-        <TabsContent value="server"><ServerUrlSettings hospitalId={ctx.hospital.id} /></TabsContent>
-      </>}
-      </Tabs>
-    </HospitalPortalShell>
-  );
+    </div>
+  )
 }
 
-function StatTile({ tone, icon, label, value }: { tone: string; icon: React.ReactNode; label: string; value: number | string }) {
-  return (<div className={`flex items-center gap-3 rounded-xl border p-4 ${tone}`}><div className="rounded-lg bg-background/70 p-2">{icon}</div><div><p className="text-xs font-medium uppercase tracking-wide opacity-80">{label}</p><p className="text-2xl font-bold leading-tight">{value}</p></div></div>);
-}
+export const Route = createFileRoute('/_authenticated/hospital-admin')({component: HospitalAdminPage})
