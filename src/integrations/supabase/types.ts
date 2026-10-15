@@ -3964,12 +3964,18 @@ export type Database = {
           amount: number
           booking_id: string | null
           cashier_id: string | null
+          channel: string | null
           created_at: string | null
           id: string
           method: string
           next_desk: string | null
+          paid_at: string | null
           patient_id: string | null
+          patient_user_id: string | null
           paystack_reference: string | null
+          platform_amount_ngn: number | null
+          provider_amount_ngn: number | null
+          raw_event: Json | null
           status: string | null
           visit_id: string | null
         }
@@ -3977,12 +3983,18 @@ export type Database = {
           amount: number
           booking_id?: string | null
           cashier_id?: string | null
+          channel?: string | null
           created_at?: string | null
           id?: string
           method: string
           next_desk?: string | null
+          paid_at?: string | null
           patient_id?: string | null
+          patient_user_id?: string | null
           paystack_reference?: string | null
+          platform_amount_ngn?: number | null
+          provider_amount_ngn?: number | null
+          raw_event?: Json | null
           status?: string | null
           visit_id?: string | null
         }
@@ -3990,12 +4002,18 @@ export type Database = {
           amount?: number
           booking_id?: string | null
           cashier_id?: string | null
+          channel?: string | null
           created_at?: string | null
           id?: string
           method?: string
           next_desk?: string | null
+          paid_at?: string | null
           patient_id?: string | null
+          patient_user_id?: string | null
           paystack_reference?: string | null
+          platform_amount_ngn?: number | null
+          provider_amount_ngn?: number | null
+          raw_event?: Json | null
           status?: string | null
           visit_id?: string | null
         }
