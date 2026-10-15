@@ -98,7 +98,7 @@ function HospitalCards({ role }: { role: AppRole | null }) {
 }
 
 function ProviderFirstRunPrompt({ userId }: { userId: string | null }) {
-  const [needsSetup, setNeedsSetup, { id: 'IT', label: 'IT Support', icon: '💻' }] = useState(false);
+  const [needsSetup, setNeedsSetup] = useState(false);
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
@@ -174,7 +174,7 @@ function getCardsForRole(role: AppRole | null) {
         { title: "Staff & departments", desc: "Create staff accounts and send invites.", to: "/hospital-admin", cta: "Manage staff", icon: ShieldCheck },
         { title: "Appointments", desc: "Activity across your practice.", to: "/appointments", cta: "Open", icon: Stethoscope },
         { title: "Patients", desc: "Everyone under your license.", to: "/patients", cta: "Open list", icon: Users },
-      , { id: 'IT', label: 'IT Support', icon: '💻' }];
+      ];
     case "pharmacy_admin":
       return [
         { title: "Prescription queue", desc: "Inbound e-Rx to fulfil.", to: "/dashboard", cta: "Open", icon: ClipboardList },

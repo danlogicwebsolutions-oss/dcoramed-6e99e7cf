@@ -53,7 +53,7 @@ export const ROLE_HOME: Record<AppRole, string> = {
 };
 
 export function homeForRole(role: AppRole | null | undefined): string {
-  return role ? (ROLE_HOME[role, { id: 'IT', label: 'IT Support', icon: '💻' }] ?? "/dashboard") : "/dashboard";
+  return role ? (ROLE_HOME[role] ?? "/dashboard") : "/dashboard";
 }
 
 const AuthCtx = createContext<Ctx | null>(null);

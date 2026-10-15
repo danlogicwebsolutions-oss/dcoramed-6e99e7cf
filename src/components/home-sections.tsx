@@ -66,7 +66,7 @@ export function FeatureGrid() {
 }
 
 const PLANS = [
-  { n: "Basic EMR", d: "For clinics going digital", f: ["Reception, vitals & doctor desks", "Patient records & visits", "Pharmacy & drug store", "News bar", { id: 'IT', label: 'IT Support', icon: '💻' }] },
+  { n: "Basic EMR", d: "For clinics going digital", f: ["Reception, vitals & doctor desks", "Patient records & visits", "Pharmacy & drug store", "News bar"] },
   { n: "HMO Pro", d: "For NHIS / HMO hospitals", f: ["Everything in Basic EMR", "HMO registration & vetting", "Tariffs & co-pay billing", "HMO receivables"] },
   { n: "Telehealth Add-on", d: "Add to any plan", f: ["Video consultations", "E-prescriptions", "Online booking & queue numbers", "Patient app logins"] },
   { n: "Full Enterprise Suite", d: "Every module, one hospital", f: ["All modules switched on", "Injection & oxygen desks", "Accounting & profit/loss", "Own local server option"], hot: true },
