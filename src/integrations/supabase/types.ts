@@ -3962,32 +3962,41 @@ export type Database = {
       payments: {
         Row: {
           amount: number
+          booking_id: string | null
           cashier_id: string | null
           created_at: string | null
           id: string
           method: string
           next_desk: string | null
           patient_id: string | null
+          paystack_reference: string | null
+          status: string | null
           visit_id: string | null
         }
         Insert: {
           amount: number
+          booking_id?: string | null
           cashier_id?: string | null
           created_at?: string | null
           id?: string
           method: string
           next_desk?: string | null
           patient_id?: string | null
+          paystack_reference?: string | null
+          status?: string | null
           visit_id?: string | null
         }
         Update: {
           amount?: number
+          booking_id?: string | null
           cashier_id?: string | null
           created_at?: string | null
           id?: string
           method?: string
           next_desk?: string | null
           patient_id?: string | null
+          paystack_reference?: string | null
+          status?: string | null
           visit_id?: string | null
         }
         Relationships: [
