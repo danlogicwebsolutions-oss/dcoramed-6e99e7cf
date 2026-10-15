@@ -93,6 +93,7 @@ import { Route as AuthenticatedPharmacyNewRouteImport } from './routes/_authenti
 import { Route as AuthenticatedPharmacyPendingRouteImport } from './routes/_authenticated/pharmacy.pending'
 import { Route as ApiPublicCspReportRouteImport } from './routes/api/public/csp-report'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
+import { Route as HospitalPatientPortalRouteImport } from './routes/hospital.patient.portal'
 import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
 import { Route as ApiPublicHooksAvailabilityRemindersRouteImport } from './routes/api/public/hooks/availability-reminders'
 import { Route as ApiPublicHooksBookingMaintenanceRouteImport } from './routes/api/public/hooks/booking-maintenance'
@@ -564,6 +565,11 @@ const ApiPublicPaystackWebhookRoute =
     path: '/api/public/paystack-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const HospitalPatientPortalRoute = HospitalPatientPortalRouteImport.update({
+  id: '/hospital/patient/portal',
+  path: '/hospital/patient/portal',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailEventsRoute = LovableEmailEventsRouteImport.update({
   id: '/lovable/email/events',
   path: '/lovable/email/events',
@@ -694,6 +700,7 @@ export interface FileRoutesByFullPath {
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
+  '/hospital/patient/portal': typeof HospitalPatientPortalRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/api/public/hooks/availability-reminders': typeof ApiPublicHooksAvailabilityRemindersRoute
   '/api/public/hooks/booking-maintenance': typeof ApiPublicHooksBookingMaintenanceRoute
@@ -787,6 +794,7 @@ export interface FileRoutesByTo {
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
+  '/hospital/patient/portal': typeof HospitalPatientPortalRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/api/public/hooks/availability-reminders': typeof ApiPublicHooksAvailabilityRemindersRoute
   '/api/public/hooks/booking-maintenance': typeof ApiPublicHooksBookingMaintenanceRoute
@@ -882,6 +890,7 @@ export interface FileRoutesById {
   '/_authenticated/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
+  '/hospital/patient/portal': typeof HospitalPatientPortalRoute
   '/lovable/email/events': typeof LovableEmailEventsRoute
   '/api/public/hooks/availability-reminders': typeof ApiPublicHooksAvailabilityRemindersRoute
   '/api/public/hooks/booking-maintenance': typeof ApiPublicHooksBookingMaintenanceRoute
@@ -977,6 +986,7 @@ export interface FileRouteTypes {
     | '/pharmacy/pending'
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
+    | '/hospital/patient/portal'
     | '/lovable/email/events'
     | '/api/public/hooks/availability-reminders'
     | '/api/public/hooks/booking-maintenance'
@@ -1070,6 +1080,7 @@ export interface FileRouteTypes {
     | '/pharmacy/pending'
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
+    | '/hospital/patient/portal'
     | '/lovable/email/events'
     | '/api/public/hooks/availability-reminders'
     | '/api/public/hooks/booking-maintenance'
@@ -1164,6 +1175,7 @@ export interface FileRouteTypes {
     | '/_authenticated/pharmacy/pending'
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
+    | '/hospital/patient/portal'
     | '/lovable/email/events'
     | '/api/public/hooks/availability-reminders'
     | '/api/public/hooks/booking-maintenance'
@@ -1202,6 +1214,7 @@ export interface RootRouteChildren {
   StaffChatRoute: typeof StaffChatRoute
   ApiPublicCspReportRoute: typeof ApiPublicCspReportRoute
   ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
+  HospitalPatientPortalRoute: typeof HospitalPatientPortalRoute
   LovableEmailEventsRoute: typeof LovableEmailEventsRoute
   ApiPublicHooksAvailabilityRemindersRoute: typeof ApiPublicHooksAvailabilityRemindersRoute
   ApiPublicHooksBookingMaintenanceRoute: typeof ApiPublicHooksBookingMaintenanceRoute
@@ -1802,6 +1815,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPaystackWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/hospital/patient/portal': {
+      id: '/hospital/patient/portal'
+      path: '/hospital/patient/portal'
+      fullPath: '/hospital/patient/portal'
+      preLoaderRoute: typeof HospitalPatientPortalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/events': {
       id: '/lovable/email/events'
       path: '/lovable/email/events'
@@ -2040,6 +2060,7 @@ const rootRouteChildren: RootRouteChildren = {
   StaffChatRoute: StaffChatRoute,
   ApiPublicCspReportRoute: ApiPublicCspReportRoute,
   ApiPublicPaystackWebhookRoute: ApiPublicPaystackWebhookRoute,
+  HospitalPatientPortalRoute: HospitalPatientPortalRoute,
   LovableEmailEventsRoute: LovableEmailEventsRoute,
   ApiPublicHooksAvailabilityRemindersRoute:
     ApiPublicHooksAvailabilityRemindersRoute,
