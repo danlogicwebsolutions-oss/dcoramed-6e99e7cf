@@ -37,6 +37,18 @@ function HospitalAdminPage(){
 
   const addStaff=async()=>{
     if(!form.email) return alert('Email required')
+    // One email one account check
+    const {data:exists} = await (supabase as any).from('hospital_staff').select('id').ilike('email', form.email.trim()).limit(1)
+    if(exists && exists.length>0){
+      return alert(`❌ ${form.email} already has an account on Dcoramed. One email = one account. Use a different email or reset password.`)
+    }
+    try {
+      const {data:patExists} = await (supabase as any).from('patients').select('id').ilike('email', form.email.trim()).limit(1)
+      if(patExists && patExists.length>0){
+        return alert(`❌ ${form.email} already exists as patient. One email = one account.`)
+      }
+    } catch {}
+
     const password=genPass()
     const inviteLink=`${window.location.origin}/auth?email=${encodeURIComponent(form.email)}&invite=true`
     
