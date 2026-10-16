@@ -34,12 +34,12 @@ const PORTALS = [
   { to: "/hospital-nurse", label: "Nurse / triage", icon: HeartPulse, blurb: "Record vitals and send patients to the doctor" },
   { to: "/hospital-doctor", label: "Doctor", icon: Stethoscope, blurb: "Consult, order tests, review results, prescribe" },
   { to: "/hospital-diagnostics", label: "Lab & radiology", icon: FlaskConical, blurb: "Accept requests, publish results to the doctor" },
-  { to: "/hospital-it", label: "IT & System", icon: ShieldCheck, blurb: "Devices, users, system health" },
-  { to: "/hospital-branding", label: "Portal branding", icon: Building2, blurb: "Your hospital name, contacts and logo on every screen" },
   { to: "/hospital-pharmacy", label: "Pharmacy", icon: Pill, blurb: "Dispense prescriptions and close the visit" },
   { to: "/hospital-inventory", label: "Drug store & inventory", icon: Boxes, blurb: "Drugs, prices, stock in and stock out" },
   { to: "/hospital-billing", label: "Cashier & NHIS vetting", icon: Calculator, blurb: "Pay-before-release queue, co-pays and pre-authorization" },
   { to: "/hospital-accounts", label: "Accounts & finance", icon: Calculator, blurb: "Income, collections, debts and stock valuation" },
+  { to: "/hospital-it", label: "IT & System", icon: ShieldCheck, blurb: "Devices, users, system health" },
+  { to: "/hospital-branding", label: "Portal branding", icon: Building2, blurb: "Your hospital name, contacts and logo on every screen" },
 ] as const;
 
 function HospitalHub() {
