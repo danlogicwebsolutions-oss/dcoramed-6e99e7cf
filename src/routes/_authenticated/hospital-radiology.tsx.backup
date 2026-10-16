@@ -1,0 +1,102 @@
+import { createFileRoute } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
+import { supabase } from '@/integrations/supabase/client'
+
+type Order = { id: string; patient_name: string; exam_type: string; body_part: string; clinical_notes: string; status: string; priority: string; created_at: string }
+
+function RadiologyPage() {
+  const [orders, setOrders] = useState<Order[]>([])
+  const [filter, setFilter] = useState('all')
+  const [selected, setSelected] = useState<Order | null>(null)
+  const [findings, setFindings] = useState('')
+  const [impression, setImpression] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [staffCode, setStaffCode] = useState('')
+
+  useEffect(() => { load() }, [])
+
+  async function load() {
+    setLoading(true)
+    const { data: { user } } = await supabase.auth.getUser()
+    if (user) {
+      const { data: me } = await supabase.from('hospital_staff').select('staff_code').eq('email', user.email).single()
+      if (me) setStaffCode(me.staff_code)
+    }
+    const { data } = await supabase.from('radiology_orders').select('*').order('created_at', { ascending: false })
+    setOrders((data as any) || [])
+    setLoading(false)
+  }
+
+  async function updateStatus(id: string, status: string) {
+    await supabase.from('radiology_orders').update({ status }).eq('id', id)
+    load()
+  }
+
+  async function submitResult() {
+    if (!selected || !findings) return alert('Enter findings')
+    const { data: { user } } = await supabase.auth.getUser()
+    const { data: me } = await supabase.from('hospital_staff').select('id, hospital_id').eq('email', user?.email).single()
+    await supabase.from('radiology_results').insert({ order_id: selected.id, hospital_id: (me as any)?.hospital_id, findings, impression, reported_by: (me as any)?.id } as any)
+    await supabase.from('radiology_orders').update({ status: 'completed' }).eq('id', selected.id)
+    setSelected(null); setFindings(''); setImpression(''); load()
+    alert('Result saved - VH/RAD')
+  }
+
+  const filtered = filter === 'all' ? orders : orders.filter(o => o.status === filter)
+
+  if (loading) return <div className="p-8">Loading Radiology {staffCode}</div>
+
+  return (
+    <div className="p-6 max-w-6xl mx-auto">
+      <h1 className="text-3xl font-bold">Radiology (Scan) Department</h1>
+      <p className="text-gray-500 mb-4">Staff: {staffCode} | VH/RAD | Separate from Lab</p>
+      
+      <div className="flex gap-2 mb-6">
+        <button onClick={() => setFilter('all')} className={filter==='all' ? 'bg-purple-600 text-white px-4 py-2 rounded-full' : 'bg-gray-100 px-4 py-2 rounded-full'}>All</button>
+        <button onClick={() => setFilter('pending')} className={filter==='pending' ? 'bg-purple-600 text-white px-4 py-2 rounded-full' : 'bg-gray-100 px-4 py-2 rounded-full'}>Pending</button>
+        <button onClick={() => setFilter('in_progress')} className={filter==='in_progress' ? 'bg-purple-600 text-white px-4 py-2 rounded-full' : 'bg-gray-100 px-4 py-2 rounded-full'}>In Progress</button>
+        <button onClick={() => setFilter('completed')} className={filter==='completed' ? 'bg-purple-600 text-white px-4 py-2 rounded-full' : 'bg-gray-100 px-4 py-2 rounded-full'}>Completed</button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 space-y-3">
+          {filtered.map(o => (
+            <div key={o.id} className="border rounded-xl p-4 bg-white">
+              <div className="flex justify-between">
+                <div>
+                  <div className="font-bold">{o.patient_name || 'Unknown'} - {o.exam_type}</div>
+                  <div className="text-sm text-gray-600">{o.body_part} | {o.priority}</div>
+                  <div className="text-sm mt-1">{o.clinical_notes}</div>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <span className="text-xs bg-yellow-100 px-2 py-1 rounded-full text-center">{o.status}</span>
+                  {o.status === 'pending' && <button onClick={() => updateStatus(o.id, 'in_progress')} className="text-xs bg-blue-600 text-white px-3 py-1 rounded">Start</button>}
+                  {o.status === 'in_progress' && <button onClick={() => setSelected(o)} className="text-xs bg-green-600 text-white px-3 py-1 rounded">Report</button>}
+                </div>
+              </div>
+            </div>
+          ))}
+          {filtered.length === 0 && <div className="text-center py-12 text-gray-400">No scans</div>}
+        </div>
+
+        <div className="border rounded-xl p-4 bg-gray-50 h-fit">
+          {selected ? (
+            <div>
+              <h3 className="font-bold mb-3">Report {selected.exam_type}</h3>
+              <textarea value={findings} onChange={e => setFindings(e.target.value)} className="w-full border p-2 rounded mb-3 h-28" placeholder="Findings..." />
+              <textarea value={impression} onChange={e => setImpression(e.target.value)} className="w-full border p-2 rounded mb-3 h-20" placeholder="Impression..." />
+              <button onClick={submitResult} className="w-full bg-purple-600 text-white py-2 rounded">Save Result</button>
+              <button onClick={() => setSelected(null)} className="w-full mt-2 bg-gray-200 py-2 rounded">Cancel</button>
+            </div>
+          ) : (
+            <div className="text-center py-8 text-gray-500">Select a scan to report - Separate from Lab - XRay, Ultrasound, CT, MRI</div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export const Route = createFileRoute('/_authenticated/hospital-radiology')({
+  component: RadiologyPage,
+})
