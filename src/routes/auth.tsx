@@ -38,7 +38,7 @@ export const Route = createFileRoute("/auth")({
 // Roles are now scoped per portal (see SignUpForm).
 
 type Portal = {
-  key: "patient" | "doctor" | "nurse" | "hospital" | "hmo" | "pharmacy" | "lab" | "admin";
+  key: "patient" | "doctor" | "nurse" | "hospital" | "hmo" | "pharmacy" | "lab" | "radiology" | "it" | "admin";
   title: string; blurb: string; icon: any; tone: string; defaultRole: AppRole;
 };
 

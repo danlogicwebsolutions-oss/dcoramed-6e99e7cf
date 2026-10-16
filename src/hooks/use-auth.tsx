@@ -49,13 +49,13 @@ export const ROLE_HOME: Record<AppRole, string> = {
   hmo_admin: "/dashboard",
   doctor: "/hospital",
   nurse: "/hospital",
-  patient: "/dashboard",
+  patient: "/patient",
 };
 
 export function homeForRole(role: AppRole | null | undefined): string {
   if (!role) return "/dashboard";
   if (role.toString().includes("radiology")) return "/hospital-radiology";
-  if (role.toString().includes("it")) return "/hospital-it-dashboard";
+  if (role.toString().includes("it") || role === "it_admin") return "/hospital-it-dashboard";
   return ROLE_HOME[role]?? "/dashboard";
 }
 
