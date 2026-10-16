@@ -1,1 +1,8 @@
-project_id = "mjsndlnvsrppatilvwjd"
+[auth]
+enabled = true
+enable_signup = true
+minimum_password_length = 6
+password_requirements = ""
+
+[auth.email]
+enable_confirmations = false
