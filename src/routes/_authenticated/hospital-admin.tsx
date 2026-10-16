@@ -38,7 +38,6 @@ function HospitalAdminPage(){
       await supabase.from('hospital_staff').delete().eq('email', email);
       // Delete auth via function
       try {
-        const { deleteHospitalStaffFn } = await import('@/lib/hospital-staff-delete.functions');
         await (deleteHospitalStaffFn as any)({data:{staffUserId:id}});
       } catch {}
       alert('Deleted');
