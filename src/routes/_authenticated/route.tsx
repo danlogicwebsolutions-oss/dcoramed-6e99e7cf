@@ -34,7 +34,7 @@ const ROLE_ALLOW: Record<AppRole, string[]> = {
   patient: [...SHARED, "/dashboard", "/booking", "/book-consult", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/payment-status", "/download-records", "/consult", "/access-logs", "/hmo-claims", "/hospital-care"],
   doctor: [...SHARED, "/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/lab-orders", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/records", "/hospital-doctor", "/hospital-doctor-dashboard", "/hospital-oxygen", "/hospital-admissions"],
   nurse: [...SHARED, "/dashboard", "/appointments", "/patients", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/hospital-nurse", "/hospital-injections", "/hospital-oxygen", "/hospital-admissions"],
-  hospital_admin: [...SHARED, "/dashboard", "/hospital", "/hospital-admin", "/hospital-branding", "/hospital-reception", "/hospital-nurse", "/hospital-injections", "/hospital-doctor", "/hospital-diagnostics", "/hospital-pharmacy", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/appointments", "/patients", "/earnings", "/provider-onboarding", "/credentials", "/hmo-claims", "/hospital-oxygen", "/hospital-admissions"],
+  hospital_admin: [...SHARED, "/dashboard", "/hospital", "/hospital-admin", "/it", "/it-admin", "/system", "/system-admin", "/admin", "/admin-hospitals", "/hospital-branding", "/hospital-reception", "/hospital-nurse", "/hospital-injections", "/hospital-doctor", "/hospital-diagnostics", "/hospital-pharmacy", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/appointments", "/patients", "/earnings", "/provider-onboarding", "/credentials", "/hmo-claims", "/hospital-oxygen", "/hospital-admissions"],
   hospital_staff: [...SHARED, "/hospital-reception", "/patients", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/hospital-billing-dashboard", "/hospital-oxygen", "/hospital-admissions", "/hospital-nurse", "/hospital-injections", "/hospital-doctor", "/hospital-diagnostics", "/hospital-pharmacy"],
   pharmacy_admin: [...SHARED, "/dashboard", "/pharmacy", "/inventory", "/prescriptions", "/earnings", "/provider-onboarding", "/credentials", "/hospital-pharmacy", "/hmo-claims", "/hospital-oxygen"],
   lab_admin: [...SHARED, "/dashboard", "/lab-orders", "/inventory", "/earnings", "/provider-onboarding", "/credentials", "/hospital-diagnostics", "/hmo-claims"],
@@ -47,6 +47,8 @@ const ROLE_LANDING: Record<AppRole, string> = {
   doctor: "/dashboard",
   nurse: "/dashboard",
   hospital_admin: "/hospital",
+ // hospital_admin is super admin - can access all
+
   hospital_staff: "/hospital-reception",
   pharmacy_admin: "/pharmacy",
   lab_admin: "/lab-orders",
@@ -74,7 +76,7 @@ function AuthenticatedLayout() {
     const allowed = ROLE_ALLOW[primaryRole] ?? ROLE_ALLOW.patient;
     const ok = allowed.some((p) => pathname === p || pathname.startsWith(p + "/"));
     if (!ok) {
-      toast.error("That page belongs to a different portal.");
+      toast.error("");
       nav({ to: ROLE_LANDING[primaryRole] ?? "/dashboard", replace: true });
       return;
     }
