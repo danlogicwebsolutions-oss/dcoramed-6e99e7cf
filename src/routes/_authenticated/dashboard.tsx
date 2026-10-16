@@ -99,6 +99,26 @@ function HospitalCards({ role }: { role: AppRole | null }) {
 
 function ProviderFirstRunPrompt({ userId }: { userId: string | null }) {
   const [needsSetup, setNeedsSetup] = useState(false);
+  
+  useEffect(() => {
+    (async () => {
+      if(!primaryRole || !user?.id) return;
+      if(window.location.pathname !== '/dashboard') return;
+      // If user belongs to a hospital (institution_id set), keep them in hospital workflow
+      const { data: prof } = await supabase.from('profiles').select('institution_id').eq('id', user.id).maybeSingle();
+      const hasHospital = !!(prof as any)?.institution_id;
+      if(hasHospital && primaryRole !== 'patient' && primaryRole !== 'platform_admin'){
+        navigate({to: '/hospital' as any, replace: true});
+        return;
+      }
+      // Patient created by hospital also stays linked but goes to dashboard with hospital context
+      const home = homeForRole(primaryRole);
+      if(home !== '/dashboard'){
+        navigate({to: home as any, replace: true});
+      }
+    })();
+  }, [primaryRole, navigate, user?.id]);
+
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;

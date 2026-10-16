@@ -43,12 +43,12 @@ type Ctx = {
 export const ROLE_HOME: Record<AppRole, string> = {
   platform_admin: "/admin",
   hospital_admin: "/hospital",
-  hospital_staff: "/hospital-reception",
-  pharmacy_admin: "/hospital-pharmacy",
-  lab_admin: "/hospital-diagnostics",
+  hospital_staff: "/hospital",
+  pharmacy_admin: "/hospital",
+  lab_admin: "/hospital",
   hmo_admin: "/dashboard",
-  doctor: "/hospital-doctor",
-  nurse: "/hospital-nurse",
+  doctor: "/hospital",
+  nurse: "/hospital",
   patient: "/dashboard",
 };
 
