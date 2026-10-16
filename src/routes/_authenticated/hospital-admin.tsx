@@ -38,7 +38,7 @@ function HospitalAdminPage(){
   const addStaff=async()=>{
     if(!form.email) return alert('Email required')
     const password=genPass()
-    const inviteLink=`${window.location.origin}/login?email=${encodeURIComponent(form.email)}&invite=true`
+    const inviteLink=`${window.location.origin}/auth?email=${encodeURIComponent(form.email)}&invite=true`
     
     // 1. Create Auth
     const {data:authData, error:authErr} = await supabase.auth.signUp({
