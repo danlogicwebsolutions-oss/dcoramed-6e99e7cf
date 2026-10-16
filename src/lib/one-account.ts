@@ -1,17 +1,10 @@
-import { supabase } from "@/integrations/supabase/client";
-
-export async function isEmailTaken(email: string): Promise<boolean> {
+export async function checkEmailExists(supabase: any, email: string) {
   const e = email.trim().toLowerCase();
-  // check auth + staff + patients
-  const { data: staff } = await (supabase as any).from('hospital_staff').select('id').ilike('email', e).limit(1);
-  if (staff && staff.length > 0) return true;
-  
-  const { data: patients } = await (supabase as any).from('patients').select('id').ilike('email', e).limit(1).maybeSingle ? {} : { data: null } as any;
-  // fallback if patients table doesn't exist, just check staff
+  const { data: s } = await supabase.from('hospital_staff').select('id').ilike('email', e).limit(1);
+  if (s && s.length > 0) return true;
   try {
-    const res = await (supabase as any).from('patients').select('id').ilike('email', e).limit(1);
-    if (res.data && res.data.length > 0) return true;
+    const { data: p } = await supabase.from('patients').select('id').ilike('email', e).limit(1);
+    if (p && p.length > 0) return true;
   } catch {}
-  
   return false;
 }
