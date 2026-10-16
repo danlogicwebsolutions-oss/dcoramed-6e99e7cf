@@ -1,5 +1,4 @@
 // @ts-nocheck
-import { DeleteStaffButton } from "@/components/DeleteStaffButton";
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/integrations/supabase/client'
@@ -109,7 +108,7 @@ function HospitalAdminPage(){
       {tab==='staff' && <div><div style={{background:'white',padding:16,borderRadius:12,marginBottom:12}}><h3>Invite Staff/Patient - Auto Sends Email + Link + Password</h3><input value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Full Name" style={{width:'100%',padding:10,marginBottom:8}}/><input value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder="Email (staff or patient)" style={{width:'100%',padding:10,marginBottom:8}}/><select value={form.role} onChange={e=>setForm({...form,role:e.target.value})} style={{width:'100%',padding:10,marginBottom:8}}>{STAFF_ROLES.map((r:any)=><option key={r.value} value={r.value}>{r.label}</option>)}<option value="patient">Patient</option></select><p style={{fontSize:11}}>Password auto 6 CAPS + Invite Link auto</p><button onClick={addStaff} style={{background:'#0D5C5B',color:'white',padding:12,width:'100%',borderRadius:8}}>📧 Send Invite Link + Password</button></div><div style={{background:'white',padding:16,borderRadius:12}}>{staff.map((s:any)=><div key={s.id} style={{padding:'10px 0',borderBottom:'1px solid #eee', display:'flex', justifyContent:'space-between', alignItems:'center'}}>
   <span><b>{s.full_name||s.email}</b> - {s.job_role} - {s.email}</span>
   <span style={{display:'flex', gap:8}}>
-    <DeleteStaffButton staffUserId={s.user_id || s.id} staffEmail={s.email} />
+    
     <button onClick={()=>deleteStaff(s.user_id || s.id, s.email)} style={{background:'#DC2626',color:'white',padding:'4px 10px',borderRadius:6,fontSize:12}}>Delete</button>
   </span>
 </div>)}</div></div>}
