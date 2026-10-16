@@ -12,8 +12,10 @@ export type AppRole =
   | "hospital_staff"
   | "pharmacy_admin"
   | "lab_admin"
+  | "radiology_admin"
+  | "it_admin"
   | "hmo_admin"
-  | "platform_admin" | "radiology" | "it" | "radiology_admin" | "it_admin";
+  | "platform_admin";
 
 export type Profile = {
   id: string;
@@ -36,16 +38,14 @@ type Ctx = {
   refresh: () => Promise<void>;
 };
 
-/**
- * Role → landing route matrix. Every successful sign-in resolves through
- * this so each account type lands in its own portal instead of a generic page.
- */
 export const ROLE_HOME: Record<AppRole, string> = {
   platform_admin: "/admin",
   hospital_admin: "/hospital",
   hospital_staff: "/hospital",
   pharmacy_admin: "/hospital",
-  lab_admin: "/hospital",
+  lab_admin: "/lab-orders",
+  radiology_admin: "/hospital-radiology",
+  it_admin: "/hospital-it-dashboard",
   hmo_admin: "/dashboard",
   doctor: "/hospital",
   nurse: "/hospital",
@@ -53,7 +53,10 @@ export const ROLE_HOME: Record<AppRole, string> = {
 };
 
 export function homeForRole(role: AppRole | null | undefined): string {
-  return role ? (ROLE_HOME[role] ?? "/dashboard") : "/dashboard";
+  if (!role) return "/dashboard";
+  if (role.toString().includes("radiology")) return "/hospital-radiology";
+  if (role.toString().includes("it")) return "/hospital-it-dashboard";
+  return ROLE_HOME[role]?? "/dashboard";
 }
 
 const AuthCtx = createContext<Ctx | null>(null);
@@ -70,18 +73,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       supabase.from("profiles").select("*").eq("id", uid).maybeSingle(),
       supabase.from("user_roles").select("role").eq("user_id", uid),
     ]);
-    setProfile((p as Profile) ?? null);
-    setRoles(((r ?? []) as { role: AppRole }[]).map((x) => x.role));
+    setProfile((p as Profile)?? null);
+    setRoles(((r?? []) as { role: AppRole }[]).map((x) => x.role));
   }
 
   useEffect(() => {
     let mounted = true;
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       if (!mounted) return;
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED" && event !== "INITIAL_SESSION") return;
+      if (event!== "SIGNED_IN" && event!== "SIGNED_OUT" && event!== "USER_UPDATED" && event!== "INITIAL_SESSION") return;
       setSession(s);
       if (s?.user) {
-        // defer supabase calls to avoid deadlock inside listener
         setTimeout(() => loadFor(s.user.id), 0);
       } else {
         setProfile(null);
@@ -90,9 +92,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
       if (event === "SIGNED_OUT") router.invalidate();
     });
-    // Session persistence check on page load: a stored token that cannot be
-    // refreshed is cleared here, before any protected query can fire it off
-    // and fail with a raw JWT/claim error.
     void (async () => {
       const check = await ensureValidSession();
       if (!mounted) return;
@@ -117,13 +116,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   const primaryRole: AppRole | null =
-    (["platform_admin", "hospital_admin", "hospital_staff", "pharmacy_admin", "lab_admin", "hmo_admin", "doctor", "nurse", "patient"] as AppRole[]).find((r) =>
+    (["platform_admin", "hospital_admin", "hospital_staff", "pharmacy_admin", "lab_admin", "radiology_admin", "it_admin", "hmo_admin", "doctor", "nurse", "patient"] as AppRole[]).find((r) =>
       roles.includes(r),
-    ) ?? null;
+    )?? null;
 
   const value: Ctx = {
     session,
-    user: session?.user ?? null,
+    user: session?.user?? null,
     profile,
     roles,
     loading,
@@ -153,7 +152,9 @@ export const ROLE_LABEL: Record<AppRole, string> = {
   hospital_admin: "Hospital Admin",
   hospital_staff: "Hospital Staff",
   pharmacy_admin: "Pharmacy Admin",
-  lab_admin: "Lab Admin",
+  lab_admin: "Lab Admin (VH/LAB)",
+  radiology_admin: "Radiology (VH/RAD)",
+  it_admin: "IT Support (VH/IT)",
   hmo_admin: "HMO Admin",
   platform_admin: "Platform Admin",
 };
