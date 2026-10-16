@@ -116,7 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   const primaryRole: AppRole | null =
-    (["platform_admin", "hospital_admin", "hospital_staff", "pharmacy_admin", "lab_admin", "radiology_admin", "it_admin", "hmo_admin", "doctor", "nurse", "patient"] as AppRole[]).find((r) =>
+    (["platform_admin", "it_admin", "radiology_admin", "lab_admin", "hospital_admin", "hospital_staff", "pharmacy_admin", "hmo_admin", "doctor", "nurse", "patient"] as AppRole[]).find((r) =>
       roles.includes(r),
     )?? null;
 
