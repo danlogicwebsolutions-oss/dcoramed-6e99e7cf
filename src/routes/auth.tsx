@@ -49,6 +49,8 @@ const PORTALS: Portal[] = [
   { key: "hospital", title: "Hospital Staff Login",     blurb: "Reception, records, billing and hospital administration — manage patient flow and submit claims.", icon: Building2,   tone: "from-blue-500 to-blue-800",    defaultRole: "hospital_admin" },
   { key: "hmo",      title: "HMO Login",                 blurb: "Adjudicate claims, manage pre-authorisations and oversee partner hospital activity for your HMO.", icon: Building2,   tone: "from-teal-500 to-teal-700",    defaultRole: "hmo_admin" },
   { key: "pharmacy", title: "Pharmacy Login",            blurb: "Fulfil e-prescriptions and manage your pharmacy order queue.", icon: Pill,        tone: "from-amber-500 to-amber-700",  defaultRole: "pharmacy_admin" },
+  { key: "radiology", title: "Radiology Login", blurb: "Receive radiology scan orders, post XRay/US/CT/MRI results and track imaging pipelines.", icon: FlaskConical, tone: "from-purple-500 to-purple-700", defaultRole: "radiology_admin" as AppRole },
+  { key: "it",         title: "IT Support Login",      blurb: "Monitor system health, manage staff access and hospital IT infrastructure.", icon: Building2, tone: "from-slate-600 to-slate-800", defaultRole: "it_admin" as AppRole },
   { key: "lab",      title: "Laboratory Login",          blurb: "Receive lab orders, post results and track patient testing pipelines.", icon: FlaskConical,tone: "from-indigo-500 to-indigo-700",defaultRole: "lab_admin" },
 ];
 

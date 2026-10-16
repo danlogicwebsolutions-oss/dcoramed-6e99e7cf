@@ -13,7 +13,7 @@ export type AppRole =
   | "pharmacy_admin"
   | "lab_admin"
   | "hmo_admin"
-  | "platform_admin";
+  | "platform_admin" | "radiology" | "it" | "radiology_admin" | "it_admin";
 
 export type Profile = {
   id: string;
