@@ -29,6 +29,24 @@ function HospitalAdminPage(){
     setStaff(s||[]); setLoading(false)
   })()},[])
 
+  
+  const deleteStaff = async (id: string, email: string) => {
+    if(!confirm(`Delete ${email}? This will permanently delete the account.`)) return;
+    try {
+      await supabase.from('user_roles').delete().eq('user_id', id);
+      await supabase.from('hospital_staff').delete().eq('id', id).or(`user_id.eq.${id},email.eq.${email}`);
+      // Also try delete by email
+      await supabase.from('hospital_staff').delete().eq('email', email);
+      // Delete auth via function
+      try {
+        const { deleteHospitalStaffFn } = await import('@/lib/hospital-staff-delete.functions');
+        await (deleteHospitalStaffFn as any)({data:{staffUserId:id}});
+      } catch {}
+      alert('Deleted');
+      setStaff(prev=>prev.filter((s:any)=>s.id!==id && s.email!==email));
+    } catch(e:any){ alert(e.message) }
+  }
+
   const copyInvite=()=>{
     if(!lastInvite) return
     const text=`Hello ${lastInvite.name},\n\nYou have been invited to join ${hospital.name} on Dcoramed.\n\nLogin Details:\nEmail: ${lastInvite.email}\nPassword: ${lastInvite.password}\nRole: ${lastInvite.role}\n\nInvitation Link: ${lastInvite.link}\n\nLogin here: ${lastInvite.link}\n\nPlease change password after first login.`
