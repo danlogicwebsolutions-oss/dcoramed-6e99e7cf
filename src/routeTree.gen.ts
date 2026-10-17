@@ -85,6 +85,7 @@ import { Route as AuthenticatedPrescriptionsRouteImport } from './routes/_authen
 import { Route as AuthenticatedProviderOnboardingRouteImport } from './routes/_authenticated/provider-onboarding'
 import { Route as AuthenticatedRecordsRouteImport } from './routes/_authenticated/records'
 import { Route as AuthenticatedSystemStatusRouteImport } from './routes/_authenticated/system-status'
+import { Route as AuthenticatedWalletReportsRouteImport } from './routes/_authenticated/wallet-reports'
 import { Route as AuthenticatedWorkflowGuideRouteImport } from './routes/_authenticated/workflow-guide'
 import { Route as ConsultBookingIdRouteImport } from './routes/consult.$bookingId'
 import { Route as GuidesOnlineConsultationPrepRouteImport } from './routes/guides.online-consultation-prep'
@@ -97,6 +98,7 @@ import { Route as AuthenticatedHospitalBillingRejectedRouteImport } from './rout
 import { Route as AuthenticatedPharmacyCompletedRouteImport } from './routes/_authenticated/pharmacy.completed'
 import { Route as AuthenticatedPharmacyNewRouteImport } from './routes/_authenticated/pharmacy.new'
 import { Route as AuthenticatedPharmacyPendingRouteImport } from './routes/_authenticated/pharmacy.pending'
+import { Route as AuthenticatedReportsWalletsRouteImport } from './routes/_authenticated/reports.wallets'
 import { Route as ApiPublicCspReportRouteImport } from './routes/api/public/csp-report'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
 import { Route as HospitalPatientPortalRouteImport } from './routes/hospital.patient.portal'
@@ -525,6 +527,12 @@ const AuthenticatedSystemStatusRoute =
     path: '/system-status',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedWalletReportsRoute =
+  AuthenticatedWalletReportsRouteImport.update({
+    id: '/wallet-reports',
+    path: '/wallet-reports',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedWorkflowGuideRoute =
   AuthenticatedWorkflowGuideRouteImport.update({
     id: '/workflow-guide',
@@ -592,6 +600,12 @@ const AuthenticatedPharmacyPendingRoute =
     id: '/pending',
     path: '/pending',
     getParentRoute: () => AuthenticatedPharmacyRoute,
+  } as any)
+const AuthenticatedReportsWalletsRoute =
+  AuthenticatedReportsWalletsRouteImport.update({
+    id: '/reports/wallets',
+    path: '/reports/wallets',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const ApiPublicCspReportRoute = ApiPublicCspReportRouteImport.update({
   id: '/api/public/csp-report',
@@ -731,6 +745,7 @@ export interface FileRoutesByFullPath {
   '/provider-onboarding': typeof AuthenticatedProviderOnboardingRoute
   '/records': typeof AuthenticatedRecordsRoute
   '/system-status': typeof AuthenticatedSystemStatusRoute
+  '/wallet-reports': typeof AuthenticatedWalletReportsRoute
   '/workflow-guide': typeof AuthenticatedWorkflowGuideRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
@@ -743,6 +758,7 @@ export interface FileRoutesByFullPath {
   '/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
   '/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
+  '/reports/wallets': typeof AuthenticatedReportsWalletsRoute
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/hospital/patient/portal': typeof HospitalPatientPortalRoute
@@ -831,6 +847,7 @@ export interface FileRoutesByTo {
   '/provider-onboarding': typeof AuthenticatedProviderOnboardingRoute
   '/records': typeof AuthenticatedRecordsRoute
   '/system-status': typeof AuthenticatedSystemStatusRoute
+  '/wallet-reports': typeof AuthenticatedWalletReportsRoute
   '/workflow-guide': typeof AuthenticatedWorkflowGuideRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
@@ -843,6 +860,7 @@ export interface FileRoutesByTo {
   '/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
   '/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
+  '/reports/wallets': typeof AuthenticatedReportsWalletsRoute
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/hospital/patient/portal': typeof HospitalPatientPortalRoute
@@ -933,6 +951,7 @@ export interface FileRoutesById {
   '/_authenticated/provider-onboarding': typeof AuthenticatedProviderOnboardingRoute
   '/_authenticated/records': typeof AuthenticatedRecordsRoute
   '/_authenticated/system-status': typeof AuthenticatedSystemStatusRoute
+  '/_authenticated/wallet-reports': typeof AuthenticatedWalletReportsRoute
   '/_authenticated/workflow-guide': typeof AuthenticatedWorkflowGuideRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
@@ -945,6 +964,7 @@ export interface FileRoutesById {
   '/_authenticated/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
   '/_authenticated/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/_authenticated/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
+  '/_authenticated/reports/wallets': typeof AuthenticatedReportsWalletsRoute
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/hospital/patient/portal': typeof HospitalPatientPortalRoute
@@ -1035,6 +1055,7 @@ export interface FileRouteTypes {
     | '/provider-onboarding'
     | '/records'
     | '/system-status'
+    | '/wallet-reports'
     | '/workflow-guide'
     | '/consult/$bookingId'
     | '/guides/online-consultation-prep'
@@ -1047,6 +1068,7 @@ export interface FileRouteTypes {
     | '/pharmacy/completed'
     | '/pharmacy/new'
     | '/pharmacy/pending'
+    | '/reports/wallets'
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
     | '/hospital/patient/portal'
@@ -1135,6 +1157,7 @@ export interface FileRouteTypes {
     | '/provider-onboarding'
     | '/records'
     | '/system-status'
+    | '/wallet-reports'
     | '/workflow-guide'
     | '/consult/$bookingId'
     | '/guides/online-consultation-prep'
@@ -1147,6 +1170,7 @@ export interface FileRouteTypes {
     | '/pharmacy/completed'
     | '/pharmacy/new'
     | '/pharmacy/pending'
+    | '/reports/wallets'
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
     | '/hospital/patient/portal'
@@ -1236,6 +1260,7 @@ export interface FileRouteTypes {
     | '/_authenticated/provider-onboarding'
     | '/_authenticated/records'
     | '/_authenticated/system-status'
+    | '/_authenticated/wallet-reports'
     | '/_authenticated/workflow-guide'
     | '/consult/$bookingId'
     | '/guides/online-consultation-prep'
@@ -1248,6 +1273,7 @@ export interface FileRouteTypes {
     | '/_authenticated/pharmacy/completed'
     | '/_authenticated/pharmacy/new'
     | '/_authenticated/pharmacy/pending'
+    | '/_authenticated/reports/wallets'
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
     | '/hospital/patient/portal'
@@ -1837,6 +1863,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSystemStatusRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/wallet-reports': {
+      id: '/_authenticated/wallet-reports'
+      path: '/wallet-reports'
+      fullPath: '/wallet-reports'
+      preLoaderRoute: typeof AuthenticatedWalletReportsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/workflow-guide': {
       id: '/_authenticated/workflow-guide'
       path: '/workflow-guide'
@@ -1920,6 +1953,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/pharmacy/pending'
       preLoaderRoute: typeof AuthenticatedPharmacyPendingRouteImport
       parentRoute: typeof AuthenticatedPharmacyRoute
+    }
+    '/_authenticated/reports/wallets': {
+      id: '/_authenticated/reports/wallets'
+      path: '/reports/wallets'
+      fullPath: '/reports/wallets'
+      preLoaderRoute: typeof AuthenticatedReportsWalletsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/public/csp-report': {
       id: '/api/public/csp-report'
@@ -2091,7 +2131,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedProviderOnboardingRoute: typeof AuthenticatedProviderOnboardingRoute
   AuthenticatedRecordsRoute: typeof AuthenticatedRecordsRoute
   AuthenticatedSystemStatusRoute: typeof AuthenticatedSystemStatusRoute
+  AuthenticatedWalletReportsRoute: typeof AuthenticatedWalletReportsRoute
   AuthenticatedWorkflowGuideRoute: typeof AuthenticatedWorkflowGuideRoute
+  AuthenticatedReportsWalletsRoute: typeof AuthenticatedReportsWalletsRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -2152,7 +2194,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedProviderOnboardingRoute: AuthenticatedProviderOnboardingRoute,
   AuthenticatedRecordsRoute: AuthenticatedRecordsRoute,
   AuthenticatedSystemStatusRoute: AuthenticatedSystemStatusRoute,
+  AuthenticatedWalletReportsRoute: AuthenticatedWalletReportsRoute,
   AuthenticatedWorkflowGuideRoute: AuthenticatedWorkflowGuideRoute,
+  AuthenticatedReportsWalletsRoute: AuthenticatedReportsWalletsRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
