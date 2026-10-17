@@ -97,9 +97,9 @@ function DoctorStation() {
     const ids = list.map((e) => e.id);
     if (ids.length === 0) { setVitals([]); setOrders([]); setScripts([]); return; }
     const [v, o, p] = await Promise.all([
-      supabase.from("hospital_vitals").select("encounter_id, recorded_at, temperature_c, pulse_bpm, systolic_bp, diastolic_bp, spo2_percent, respiratory_rate, weight_kg, notes").in("encounter_id", ids).order("recorded_at", { ascending: false }),
-      supabase.from("hospital_diagnostic_orders").select("id, encounter_id, order_kind, tests, status, result_notes, doctor_review_note, reviewed_at").eq("hospital_id", hospitalId).in("encounter_id", ids).order("created_at", { ascending: false }),
-      supabase.from("hospital_prescriptions").select("id, encounter_id, medication, dosage, frequency, duration, status").in("encounter_id", ids).order("created_at"),
+      supabase.from("hospital_vitals").select("encounter_id, recorded_at, temperature_c, pulse_bpm, systolic_bp, diastolic_bp, spo2_percent, respiratory_rate, weight_kg, notes").eq("hospital_id", hospitalId).in("encounter_id", ids).order("recorded_at", { ascending: false }),
+      supabase.from("hospital_diagnostic_orders").select("id, encounter_id, order_kind, tests, status, result_notes, doctor_review_note, reviewed_at").eq("hospital_id", hospitalId).eq("hospital_id", hospitalId).in("encounter_id", ids).order("created_at", { ascending: false }),
+      supabase.from("hospital_prescriptions").select("id, encounter_id, medication, dosage, frequency, duration, status").eq("hospital_id", hospitalId).in("encounter_id", ids).order("created_at"),
     ]);
     setVitals((v.data ?? []) as Vitals[]);
     setOrders((o.data ?? []) as DiagOrder[]);
@@ -185,7 +185,7 @@ function ConsultCard({
       const { data } = await supabase
         .from("hospital_clinical_notes")
         .select("presenting_complaint, history, examination_findings, assessment, diagnosis, plan, diagnoses, procedures, investigations, medications")
-        .eq("encounter_id", encounter.id)
+        .eq("hospital_id", hospitalId).eq("encounter_id", encounter.id)
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -273,7 +273,7 @@ function ConsultCard({
     const { error } = await supabase.from("hospital_diagnostic_orders").insert({
       hospital_id: hospitalId, encounter_id: encounter.id, order_kind: orderKind, tests: list, ordered_by: userId,
     });
-    if (!error) await supabase.from("hospital_encounters").update({ stage: "diagnostics" }).eq("id", encounter.id);
+    if (!error) await supabase.from("hospital_encounters").update({ stage: "diagnostics" }).eq("id", encounter.id).eq("hospital_id", hospitalId);
     if (!error) void smsPatientAboutOrder({ data: { encounterId: encounter.id, kind: orderKind === "radiology" ? "radiology" : "lab", detail: list.join(", ").slice(0, 150) } }).catch(() => {});
     setBusy(false);
     if (error) { toast.error(error.message); return; }
@@ -311,7 +311,7 @@ function ConsultCard({
   }
 
   async function moveTo(stage: Stage) {
-    const { error } = await supabase.from("hospital_encounters").update({ stage }).eq("id", encounter.id);
+    const { error } = await supabase.from("hospital_encounters").update({ stage }).eq("id", encounter.id).eq("hospital_id", hospitalId);
     if (error) { toast.error(error.message); return; }
     toast.success(`Sent to ${STAGE_LABEL[stage].toLowerCase()}`);
     await onDone();
