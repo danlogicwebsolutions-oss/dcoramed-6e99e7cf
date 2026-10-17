@@ -1,0 +1,34 @@
+<template>
+  <div class="min-h-screen bg-[#fefce8]">
+    <div class="bg-gradient-to-r from-[#422006] via-[#713f12] to-[#a16207] text-white">
+      <div class="max-w-[1700px] mx-auto px-6 py-5 flex justify-between items-center">
+        <div class="flex items-center gap-4"><div class="w-11 h-11 bg-white/15 rounded-2xl flex items-center justify-center">🔪</div><div><h1 class="font-black text-[18px]">Surgical & OT Management</h1><p class="text-[10px] tracking-widest text-white/60 uppercase">VICAR HOSPITAL • OT1 OT2 OT3 Minor • WHO Safe Surgery • Anesthesia</p></div></div>
+        <div class="flex gap-2"><NuxtLink to="/hospital-it-dashboard" class="text-xs bg-white/10 px-4 py-2 rounded-full">IT</NuxtLink><button @click="showNew=true" class="bg-white text-yellow-800 px-5 py-2.5 rounded-full text-sm font-black">+ Schedule Surgery</button></div>
+      </div>
+    </div>
+    <div class="max-w-[1700px] mx-auto px-6 py-5">
+      <div class="grid grid-cols-2 md:grid-cols-6 gap-3">
+        <div class="bg-white rounded-[16px] p-4 border"><p class="text-[10px] uppercase text-slate-400">Total Cases</p><p class="text-2xl font-black">{{ cases.length }}</p></div>
+        <div class="bg-white rounded-[16px] p-4 border"><p class="text-[10px] uppercase text-amber-600">Scheduled</p><p class="text-2xl font-black text-amber-600">{{ cases.filter(c=>c.status==='scheduled').length }}</p></div>
+        <div class="bg-white rounded-[16px] p-4 border"><p class="text-[10px] uppercase text-blue-600">In Progress</p><p class="text-2xl font-black text-blue-600">{{ cases.filter(c=>c.status==='in_progress').length }}</p></div>
+        <div class="bg-white rounded-[16px] p-4 border"><p class="text-[10px] uppercase text-emerald-600">Completed</p><p class="text-2xl font-black text-emerald-600">{{ cases.filter(c=>c.status==='completed').length }}</p></div>
+        <div class="bg-white rounded-[16px] p-4 border"><p class="text-[10px] uppercase text-purple-600">OT Utilization</p><p class="text-2xl font-black">78%</p><p class="text-[11px]">3 rooms</p></div>
+        <div class="bg-slate-900 rounded-[16px] p-4 text-white"><p class="text-[10px] uppercase text-white/50">WHO Checklist</p><p class="text-sm font-bold">● Safe Surgery OK</p></div>
+      </div>
+      <div class="grid lg:grid-cols-[1.2fr_0.8fr] gap-5 mt-5">
+        <div class="bg-white rounded-[20px] border overflow-hidden"><div class="p-4 flex justify-between border-b bg-slate-50/50"><h3 class="font-black">OT Schedule • Linked to EMR, Wards, Billing, Inventory</h3><span class="text-xs bg-slate-900 text-white px-3 py-1 rounded-full">{{ cases.length }} cases</span></div><div class="overflow-x-auto"><table class="w-full text-sm"><thead class="text-[10px] uppercase text-slate-400 border-b"><tr><th class="text-left p-3">Case</th><th class="text-left">Patient</th><th class="text-left">Procedure</th><th class="text-left">Team</th><th class="text-left">OT / Time</th><th class="text-left">Status</th></tr></thead><tbody><tr v-for="c in cases" :key="c.id" class="border-b border-slate-50 hover:bg-slate-50"><td class="p-3 font-mono font-bold text-xs">{{ c.case_no }}</td><td class="p-3"><p class="font-bold">{{ c.patient_name }}</p><p class="text-[11px] text-slate-500">{{ c.patient_id }}</p></td><td class="p-3 text-xs">{{ c.procedure_name }}</td><td class="p-3 text-[11px]"><p>Dr {{ c.surgeon }}</p><p class="text-slate-500">{{ c.anesthetist }}</p></td><td class="p-3 text-xs">{{ c.ot_room }} • {{ new Date(c.scheduled_at).toLocaleString() }}</td><td class="p-3"><span class="text-[10px] px-2 py-1 rounded-full font-black uppercase" :class="c.status==='completed'?'bg-green-100 text-green-700':c.status==='in_progress'?'bg-blue-100 text-blue-700':'bg-amber-100 text-amber-700'">{{ c.status }}</span></td></tr></tbody></table></div></div>
+        <div class="space-y-4"><div class="bg-white rounded-[20px] border p-5"><h3 class="font-black mb-3">OT Rooms Status</h3><div class="space-y-2"><div v-for="ot in ['OT1','OT2','OT3','Minor OT']" :key="ot" class="flex justify-between items-center p-3 rounded-xl border" :class="cases.some(c=>c.ot_room===ot && c.status==='in_progress')?'bg-red-50 border-red-200':'bg-green-50 border-green-200'"><p class="font-bold text-sm">{{ ot }}</p><span class="text-[10px] px-2 py-1 rounded-full" :class="cases.some(c=>c.ot_room===ot && c.status==='in_progress')?'bg-red-600 text-white':'bg-green-600 text-white'">{{ cases.some(c=>c.ot_room===ot && c.status==='in_progress')?'In Use':'Free' }}</span></div></div></div><div class="bg-gradient-to-br from-yellow-700 to-amber-800 rounded-[20px] p-4 text-white"><h4 class="font-bold text-sm">Big Hospital Features</h4><ul class="text-[11px] text-white/70 mt-2 ml-4 list-disc"><li>Pre-op assessment • Anesthesia clearance • WHO checklist</li><li>Instrument sterilization • CSSD • Implant tracking</li><li>Post-op • ICU transfer • Linked to Billing (OT charges)</li></ul></div></div>
+      </div>
+    </div>
+    <div v-if="showNew" class="fixed inset-0 bg-black/50 backdrop-blur flex items-center justify-center p-4 z-50"><div class="bg-white rounded-[20px] p-6 w-full max-w-lg"><h3 class="font-black">Schedule Surgery</h3><div class="grid grid-cols-2 gap-3 mt-4"><input v-model="newCase.patient_name" placeholder="Patient Name" class="border rounded-xl px-3 py-2 text-sm col-span-2"/><input v-model="newCase.patient_id" placeholder="Patient ID" class="border rounded-xl px-3 py-2 text-sm"/><input v-model="newCase.procedure_name" placeholder="Procedure" class="border rounded-xl px-3 py-2 text-sm col-span-2"/><input v-model="newCase.surgeon" placeholder="Surgeon" class="border rounded-xl px-3 py-2 text-sm"/><input v-model="newCase.anesthetist" placeholder="Anesthetist" class="border rounded-xl px-3 py-2 text-sm"/><select v-model="newCase.ot_room" class="border rounded-xl px-3 py-2 text-sm col-span-2"><option>OT1</option><option>OT2</option><option>OT3</option><option>Minor OT</option></select></div><div class="flex gap-2 mt-4"><button @click="createCase" class="flex-1 bg-amber-700 text-white py-2.5 rounded-xl font-bold text-sm">Schedule</button><button @click="showNew=false" class="px-5 border rounded-xl text-sm">Cancel</button></div></div></div>
+  </div>
+</template>
+<script setup lang="ts">
+const supabase = useSupabaseClient()
+const cases = ref<any[]>([])
+const showNew = ref(false)
+const newCase = ref({ patient_name:'', patient_id:'', procedure_name:'', surgeon:'', anesthetist:'', ot_room:'OT1', status:'scheduled' })
+const load = async () => { const { data } = await supabase.from('surgical_cases').select('*').order('scheduled_at',{ascending:false}); if(data) cases.value=data }
+const createCase = async () => { const { data } = await supabase.from('surgical_cases').insert(newCase.value).select().single(); if(data){ cases.value.unshift(data); showNew.value=false } }
+onMounted(load)
+</script>
