@@ -63,17 +63,19 @@ export interface PatientHospitalRecord {
 /** Every hospital chart that belongs to the signed-in patient. */
 async function myHospitalPatientRows(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: platform } = await supabaseAdmin
+  const { data: platform, error: platformError } = await supabaseAdmin
     .from("patients").select("id").eq("user_id", userId);
+  if (platformError) throw new Error("Could not load your patient account. Please try again.");
   const platformIds = (platform ?? []).map((p) => p.id);
 
   const or = [`user_id.eq.${userId}`];
   if (platformIds.length) or.push(`platform_patient_id.in.(${platformIds.join(",")})`);
 
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("hospital_patients")
     .select("id, mrn, full_name, blood_group, allergies, hospital_id")
     .or(or.join(","));
+  if (error) throw new Error("Could not load your hospital records. Please try again.");
   return { supabaseAdmin, rows: data ?? [] };
 }
 
@@ -85,41 +87,57 @@ export const getMyHospitalCare = createServerFn({ method: "POST" })
     if (!rows.length) return [];
 
     const hospitalIds = [...new Set(rows.map((r) => r.hospital_id))];
-    const { data: hospitals } = await supabaseAdmin
+    const { data: hospitals, error: hospitalError } = await supabaseAdmin
       .from("hospitals").select("id, name, phone, address").in("id", hospitalIds);
+    if (hospitalError) throw new Error("Could not load your hospitals. Please try again.");
 
-    const { data: encounters } = await supabaseAdmin
+    const hospitalData = await Promise.all(hospitalIds.map(async (hospitalId) => {
+    const { data: encounters, error: encounterError } = await supabaseAdmin
       .from("hospital_encounters")
       .select("id, encounter_number, stage, status, visit_type, chief_complaint, created_at, closed_at, hospital_patient_id")
-      .in("hospital_patient_id", rows.map((r) => r.id))
+      .eq("hospital_id", hospitalId)
+      .in("hospital_patient_id", rows.filter((r) => r.hospital_id === hospitalId).map((r) => r.id))
       .order("created_at", { ascending: false });
+    if (encounterError) throw new Error("Could not load your visits. Please try again.");
     const encounterIds = (encounters ?? []).map((e) => e.id);
 
-    const [{ data: vitals }, { data: invoices }] = await Promise.all([
+    const [vitalsResult, invoiceResult] = await Promise.all([
       encounterIds.length
         ? supabaseAdmin
             .from("hospital_vitals")
             .select("encounter_id, recorded_at, systolic_bp, diastolic_bp, pulse_bpm, temperature_c, spo2_percent, weight_kg")
+            .eq("hospital_id", hospitalId)
             .in("encounter_id", encounterIds)
             .order("recorded_at", { ascending: false })
-        : Promise.resolve({ data: [] as never[] }),
+        : Promise.resolve({ data: [] as never[], error: null }),
       encounterIds.length
         ? supabaseAdmin
             .from("hospital_invoices")
             .select("id, encounter_id, invoice_number, status, total_kobo, paid_at")
+            .eq("hospital_id", hospitalId)
             .in("encounter_id", encounterIds)
-        : Promise.resolve({ data: [] as never[] }),
+        : Promise.resolve({ data: [] as never[], error: null }),
     ]);
+    if (vitalsResult.error || invoiceResult.error) throw new Error("Could not load your vitals and bills. Please try again.");
+    const vitals = vitalsResult.data;
+    const invoices = invoiceResult.data;
 
     const invoiceIds = (invoices ?? []).map((i) => i.id);
-    const { data: items } = invoiceIds.length
+    const { data: items, error: itemsError } = invoiceIds.length
       ? await supabaseAdmin
           .from("hospital_invoice_items")
           .select("invoice_id, description, category, quantity, unit_price_kobo")
+          .eq("hospital_id", hospitalId)
           .in("invoice_id", invoiceIds)
-      : { data: [] as never[] };
+      : { data: [] as never[], error: null };
+    if (itemsError) throw new Error("Could not load your bill charges. Please try again.");
+    return { hospitalId, encounters: encounters ?? [], vitals: vitals ?? [], invoices: invoices ?? [], items: items ?? [] };
+    }));
 
-    return rows.map((r) => ({
+    return rows.map((r) => {
+      const scoped = hospitalData.find((h) => h.hospitalId === r.hospital_id);
+      const { encounters = [], vitals = [], invoices = [], items = [] } = scoped ?? {};
+      return {
       hospitalPatientId: r.id,
       mrn: r.mrn,
       fullName: r.full_name,
@@ -177,7 +195,7 @@ export const getMyHospitalCare = createServerFn({ method: "POST" })
               : null,
           };
         }),
-    }));
+    }; });
   });
 
 /** The patient pays their own hospital invoice; money settles to the hospital. */

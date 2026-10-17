@@ -23,3 +23,5 @@
 - Hospital staff login destinations reuse WORKSTATION_FOR_JOB and useHospital; password resets remain administrator-authorized server operations, never browser-admin calls or local-storage permission checks.
 - NHIS services use hospital-approved price lists and server-calculated coverage; suggested catalog prices require administrator approval.
 - Online hospital settlement and wallet funding use service-only locked transaction functions; desk collections use an authorized atomic collection function to prevent duplicate credits and premature visit closure.
+- Patient hospital-care reads group owned charts by hospital and scope every child query to that hospital; failed reads must show a retry state rather than an empty medical history.
+- The legacy /wallet URL redirects to the authenticated patient wallet; hospital chart wallets stay in reception, preventing platform and hospital wallet identifiers from being mixed.
