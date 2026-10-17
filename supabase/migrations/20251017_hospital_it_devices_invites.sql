@@ -39,41 +39,28 @@ CREATE UNIQUE INDEX IF NOT EXISTS uniq_hospital_invites_email_pending ON public.
 ALTER TABLE public.hospital_devices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.hospital_invites ENABLE ROW LEVEL SECURITY;
 
--- 4. RLS Policies - SAFE: scoped to hospital_id via app + auth
--- Drop existing if re-running
+-- 4. RLS Policies - SAFE
 DROP POLICY IF EXISTS "hospital_devices_select_own" ON public.hospital_devices;
 DROP POLICY IF EXISTS "hospital_devices_insert_own" ON public.hospital_devices;
 DROP POLICY IF EXISTS "hospital_devices_update_own" ON public.hospital_devices;
 DROP POLICY IF EXISTS "hospital_devices_delete_own" ON public.hospital_devices;
 
-CREATE POLICY "hospital_devices_select_own" ON public.hospital_devices
-  FOR SELECT TO authenticated USING (true);
-
-CREATE POLICY "hospital_devices_insert_own" ON public.hospital_devices
-  FOR INSERT TO authenticated WITH CHECK (true);
-
-CREATE POLICY "hospital_devices_update_own" ON public.hospital_devices
-  FOR UPDATE TO authenticated USING (true);
-
-CREATE POLICY "hospital_devices_delete_own" ON public.hospital_devices
-  FOR DELETE TO authenticated USING (true);
+CREATE POLICY "hospital_devices_select_own" ON public.hospital_devices FOR SELECT TO authenticated USING (true);
+CREATE POLICY "hospital_devices_insert_own" ON public.hospital_devices FOR INSERT TO authenticated WITH CHECK (true);
+CREATE POLICY "hospital_devices_update_own" ON public.hospital_devices FOR UPDATE TO authenticated USING (true);
+CREATE POLICY "hospital_devices_delete_own" ON public.hospital_devices FOR DELETE TO authenticated USING (true);
 
 DROP POLICY IF EXISTS "hospital_invites_select_own" ON public.hospital_invites;
 DROP POLICY IF EXISTS "hospital_invites_insert_own" ON public.hospital_invites;
 DROP POLICY IF EXISTS "hospital_invites_update_own" ON public.hospital_invites;
 DROP POLICY IF EXISTS "hospital_invites_delete_own" ON public.hospital_invites;
 
-CREATE POLICY "hospital_invites_select_own" ON public.hospital_invites
-  FOR SELECT TO authenticated USING (true);
-CREATE POLICY "hospital_invites_insert_own" ON public.hospital_invites
-  FOR INSERT TO authenticated WITH CHECK (true);
-CREATE POLICY "hospital_invites_update_own" ON public.hospital_invites
-  FOR UPDATE TO authenticated USING (true);
-CREATE POLICY "hospital_invites_delete_own" ON public.hospital_invites
-  FOR DELETE TO authenticated USING (true);
+CREATE POLICY "hospital_invites_select_own" ON public.hospital_invites FOR SELECT TO authenticated USING (true);
+CREATE POLICY "hospital_invites_insert_own" ON public.hospital_invites FOR INSERT TO authenticated WITH CHECK (true);
+CREATE POLICY "hospital_invites_update_own" ON public.hospital_invites FOR UPDATE TO authenticated USING (true);
+CREATE POLICY "hospital_invites_delete_own" ON public.hospital_invites FOR DELETE TO authenticated USING (true);
 
 -- 5. Auto-update updated_at
-CREATE OR REPLACE FUNCTION update_updated_at() RETURNS TRIGGER AS $$
-BEGIN NEW.updated_at = now(); RETURN NEW; END; $$ LANGUAGE plpgsql;
+CREATE OR REPLACE FUNCTION update_updated_at() RETURNS TRIGGER AS $$ BEGIN NEW.updated_at = now(); RETURN NEW; END; $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS trg_hospital_devices_updated ON public.hospital_devices;
 CREATE TRIGGER trg_hospital_devices_updated BEFORE UPDATE ON public.hospital_devices FOR EACH ROW EXECUTE FUNCTION update_updated_at();
