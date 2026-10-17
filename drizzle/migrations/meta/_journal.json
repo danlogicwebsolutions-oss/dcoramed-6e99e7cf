@@ -267,6 +267,13 @@
       "when": 1792258552258,
       "tag": "0037_verified_invoice_department_release",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1792258698348,
+      "tag": "0038_hospital_wallet_ledger_integrity",
+      "breakpoints": true
     }
   ]
 }
