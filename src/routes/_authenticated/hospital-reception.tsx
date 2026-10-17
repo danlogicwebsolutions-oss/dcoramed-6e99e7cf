@@ -58,6 +58,7 @@ function Reception() {
   const hospitalId = ctx.hospital?.id?? null;
   const isNhisDesk = ctx.jobRole === "nhis_front_desk";
   const createLogin = useServerFn(createPatientLogin);
+  useEffect(() => { if (isNhisDesk) { setForm((f) => ({ ...f, payer: "nhis" })); setPayMethod("hmo"); } }, [isNhisDesk]);
 
   const [patients, setPatients] = useState<Patient[]>([]);
   const [encounters, setEncounters] = useState<Encounter[]>([]);
@@ -238,12 +239,10 @@ function Reception() {
   }
 
   async function markPaid(invoice: Invoice, method: string) {
-    const { error } = await supabase.from("hospital_invoices").update({
-      status: "paid", amount_paid_kobo: invoice.total_kobo, payment_method: method, paid_at: new Date().toISOString(),
-    }).eq("id", invoice.id).eq("hospital_id", hospitalId ?? "");
+    if (!hospitalId) return;
+    const { error } = await supabase.rpc("hms_record_invoice_collection", { _hospital_id: hospitalId, _invoice_id: invoice.id, _amount_kobo: invoice.total_kobo - invoice.amount_paid_kobo, _method: method });
     if (error) { toast.error(error.message); return; }
-    await supabase.from("hospital_encounters").update({ stage: "completed", status: "closed", closed_at: new Date().toISOString() }).eq("id", invoice.encounter_id).eq("hospital_id", hospitalId ?? "");
-    toast.success("Payment recorded and visit closed");
+    toast.success("Collection recorded; visit advances only when clinical work is complete");
     await load();
   }
 
@@ -436,7 +435,7 @@ function Reception() {
                   </div>
                 ) : null}
                 <Button className="w-full rounded-xl" type="submit" disabled={busy || !form.full_name.trim() || !form.phone.trim()}>
-                  {busy? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register patient [{payMethod}]
+                  {busy? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register patient [{form.payer.toUpperCase()}]
                 </Button>
               </form>
             </CardContent>
@@ -702,7 +701,7 @@ function BillingCard({
                         <SelectItem value="cash">Cash</SelectItem>
                         <SelectItem value="pos">POS / card</SelectItem>
                         <SelectItem value="transfer">Bank transfer</SelectItem>
-                        <SelectItem value="hmo">HMO cover</SelectItem>
+                        
                       </SelectContent>
                     </Select>
                   </div>

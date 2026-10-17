@@ -79,7 +79,7 @@ function useInjections(hospitalId: string | null) {
     setRows(list);
     const ids = list.map((r) => r.id);
     if (ids.length) {
-      const { data: d } = await supabase.from("hospital_injection_doses").select("id, prescription_id, administered_at, dose, nurse_name, prescriber_name, notes").in("prescription_id", ids).order("administered_at", { ascending: false });
+      const { data: d } = await supabase.from("hospital_injection_doses").select("id, prescription_id, administered_at, dose, nurse_name, prescriber_name, notes").eq("hospital_id", hospitalId).in("prescription_id", ids).order("administered_at", { ascending: false });
       setDoses((d ?? []) as InjectionDose[]);
     } else setDoses([]);
     const docIds = [...new Set(list.map((r) => r.prescribed_by).filter(Boolean))] as string[];
