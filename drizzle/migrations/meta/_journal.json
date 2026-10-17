@@ -211,6 +211,13 @@
       "when": 1792217514452,
       "tag": "0029_lock_paystack_transactions",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1792217940663,
+      "tag": "0030_secure_wallet_fintech",
+      "breakpoints": true
     }
   ]
 }
