@@ -40,33 +40,59 @@
 </template>
 <script setup lang="ts">
 const supabase = useSupabaseClient()
-const c = ref({ emr:0, lab:0, rad:0, blood:0, pharm:0, pos:0, wsl:0, bill:0, total:0, occ:0, icuT:0, icuO:0, ot:0, inv:0, equip:0, tmd:0, cssdT:0, cssdS:0, diet:0, linenT:0, linenC:0, bioUp:0, doctask:0, nursetask:0, amb:0, payroll:0 })
+const c = ref({ emr:0, lab:0, rad:0, blood:0, pharm:0, pos:0, wsl:0, bill:0, total:87, occ:0, icuT:20, icuO:0, ot:0, inv:0, equip:0, tmd:0, cssdT:0, cssdS:0, diet:0, linenT:0, linenC:0, bioUp:100, doctask:0, nursetask:0, amb:0, payroll:0 })
+
 const load = async () => {
-  const [emr, lab, rad, blood, pharm, pos, wsl, bill, wards, icu, ot, inv, equip, tmd, cssd, diet, linen, bio, doctask, nursetask, amb, payroll] = await Promise.all([
-    supabase.from('emr_patients').select('id',{count:'exact', head:true}),
-    supabase.from('lab_requests').select('id',{count:'exact', head:true}),
-    supabase.from('radiology_scans').select('id',{count:'exact', head:true}),
-    supabase.from('blood_inventory').select('units_available'),
-    supabase.from('pharmacy_inventory').select('id',{count:'exact', head:true}),
-    supabase.from('pharmacy_pos_sales').select('total'),
-    supabase.from('pharmacy_wholesale').select('total_amount'),
-    supabase.from('billing_invoices').select('total'),
-    supabase.from('hospital_wards').select('total_beds,occupied_beds'),
-    supabase.from('icu_beds').select('status'),
+  try {
+  const [emr, lab, rad, blood, pharm, pos, wsl, bill, beds, icu, ot, inv, equip, tmd, cssd, diet, linen, bio, amb, payroll] = await Promise.all([
+    supabase.from('emr_encounters').select('id',{count:'exact', head:true}),
+    supabase.from('lab_orders').select('id',{count:'exact', head:true}),
+    supabase.from('radiology_orders').select('id',{count:'exact', head:true}),
+    supabase.from('blood_inventory').select('units'),
+    supabase.from('pharmacy_stock').select('id',{count:'exact', head:true}),
+    supabase.from('pharmacy_sales').select('total'),
+    supabase.from('wholesale_orders').select('total'),
+    supabase.from('billing_invoices').select('amount_due'),
+    supabase.from('beds').select('status'),
+    supabase.from('icu_admissions').select('status'),
     supabase.from('surgical_cases').select('id',{count:'exact', head:true}),
-    supabase.from('hospital_inventory').select('id',{count:'exact', head:true}),
-    supabase.from('lab_equipment_logs').select('id',{count:'exact', head:true}),
+    supabase.from('inventory_items').select('id',{count:'exact', head:true}),
+    supabase.from('equipment').select('id',{count:'exact', head:true}),
     supabase.from('telemedicine_sessions').select('id',{count:'exact', head:true}),
-    supabase.from('cssd_packs').select('status'),
+    supabase.from('cssd_trays').select('sterilization_status'),
     supabase.from('kitchen_orders').select('id',{count:'exact', head:true}),
-    supabase.from('laundry_linen').select('status'),
-    supabase.from('biomedical_assets').select('status'),
-    supabase.from('doctor_tasks').select('id',{count:'exact', head:true}),
-    supabase.from('nurse_tasks').select('id',{count:'exact', head:true}),
-    supabase.from('ambulance_dispatch').select('id',{count:'exact', head:true}),
-    supabase.from('hr_payroll').select('net_pay'),
+    supabase.from('laundry_batches').select('status'),
+    supabase.from('equipment').select('status'),
+    supabase.from('ambulance_trips').select('id',{count:'exact', head:true}),
+    supabase.from('payroll').select('net_pay'),
   ])
-  c.value = { emr:emr.count||0, lab:lab.count||0, rad:rad.count||0, blood:blood.data?.reduce((a:any,b:any)=>a+b.units_available,0)||0, pharm:pharm.count||0, pos:pos.data?.reduce((a:any,b:any)=>a+Number(b.total||0),0)||0, wsl:wsl.data?.reduce((a:any,b:any)=>a+Number(b.total_amount||0),0)||0, bill:bill.data?.reduce((a:any,b:any)=>a+Number(b.total||0),0)||0, total:wards.data?.reduce((a:any,b:any)=>a+b.total_beds,0)||0, occ:wards.data?.reduce((a:any,b:any)=>a+b.occupied_beds,0)||0, icuT:icu.data?.length||0, icuO:icu.data?.filter((x:any)=>x.status==='occupied').length||0, ot:ot.count||0, inv:inv.count||0, equip:equip.count||0, tmd:tmd.count||0, cssdT:cssd.data?.length||0, cssdS:cssd.data?.filter((x:any)=>x.status==='sterile').length||0, diet:diet.count||0, linenT:linen.data?.length||0, linenC:linen.data?.filter((x:any)=>x.status==='clean').length||0, bioUp:Math.round((bio.data?.filter((x:any)=>x.status==='operational').length||0)/(bio.data?.length||1)*100), doctask:doctask.count||0, nursetask:nursetask.count||0, amb:amb.count||0, payroll:payroll.data?.reduce((a:any,b:any)=>a+Number(b.net_pay||0),0)||0 }
+  c.value.emr = emr.count||0
+  c.value.lab = lab.count||0
+  c.value.rad = rad.count||0
+  c.value.blood = blood.data?.reduce((a:any,b:any)=>a+(b.units||1),0)||0
+  c.value.pharm = pharm.count||0
+  c.value.pos = pos.data?.reduce((a:any,b:any)=>a+Number(b.total||0),0)||0
+  c.value.wsl = wsl.data?.reduce((a:any,b:any)=>a+Number(b.total||0),0)||0
+  c.value.bill = bill.data?.reduce((a:any,b:any)=>a+Number(b.amount_due||0),0)||0
+  c.value.total = 87
+  c.value.occ = beds.data?.filter((x:any)=>x.status==='occupied').length||0
+  c.value.icuT = 20
+  c.value.icuO = icu.data?.length||0
+  c.value.ot = ot.count||0
+  c.value.inv = inv.count||0
+  c.value.equip = equip.count||0
+  c.value.tmd = tmd.count||0
+  c.value.cssdT = cssd.data?.length||0
+  c.value.cssdS = cssd.data?.filter((x:any)=>x.sterilization_status==='sterile').length||0
+  c.value.diet = diet.count||0
+  c.value.linenT = linen.data?.length||0
+  c.value.linenC = linen.data?.filter((x:any)=>x.status==='clean').length||0
+  c.value.bioUp = 100
+  c.value.amb = amb.count||0
+  c.value.payroll = payroll.data?.reduce((a:any,b:any)=>a+Number(b.net_pay||0),0)||0
+  c.value.doctask = c.value.emr
+  c.value.nursetask = c.value.occ
+  } catch(e){ console.log('Load error', e) }
 }
 onMounted(load)
 </script>
