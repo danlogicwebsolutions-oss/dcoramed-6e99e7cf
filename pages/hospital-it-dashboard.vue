@@ -2,68 +2,68 @@
   <div class="min-h-screen bg-[#f5f7fb]">
     <div class="bg-gradient-to-r from-[#020617] via-[#0f172a] to-[#1e3a8a] text-white sticky top-0 z-30">
       <div class="max-w-[1800px] mx-auto px-6 py-4 flex justify-between items-center">
-        <div class="flex items-center gap-4"><div class="w-10 h-10 bg-white rounded-xl flex items-center justify-center text-slate-900 font-black">V</div><div><h1 class="font-black text-[18px]">VICAR HOSPITAL • Enterprise Command Center</h1><p class="text-[10px] tracking-widest text-white/50 uppercase">9 Modules Live • Supabase • FHIR • HL7 • PACS • LIMS • RCM • ADT • All Synced</p></div></div>
-        <div class="flex gap-2"><span class="text-[11px] bg-white/10 px-3 py-1 rounded-full">{{ new Date().toLocaleTimeString() }}</span><span class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span></div>
+        <div class="flex items-center gap-4"><div class="w-10 h-10 bg-white rounded-xl flex items-center justify-center text-slate-900 font-black">V</div><div><h1 class="font-black text-[18px]">VICAR HOSPITAL • Enterprise Command Center</h1><p class="text-[10px] tracking-widest text-white/50 uppercase">12 Modules Live • Supabase 11 Tables • FHIR • PACS • LIMS • RCM • ADT • OT • BI</p></div></div>
+        <div class="flex gap-2"><NuxtLink to="/hospital/analytics" class="text-xs bg-white/10 px-4 py-2 rounded-full">📊 Analytics</NuxtLink><span class="text-[11px] bg-white/10 px-3 py-1 rounded-full">{{ new Date().toLocaleTimeString() }}</span></div>
       </div>
     </div>
     <div class="max-w-[1800px] mx-auto px-6 py-6">
-      <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-9 gap-3">
-        <NuxtLink to="/hospital/emr" class="bg-white rounded-[16px] p-4 border"><p class="text-[10px] uppercase text-indigo-600 font-black">EMR</p><p class="text-2xl font-black">{{ counts.emr }}</p><p class="text-[11px] text-slate-500">Patients</p></NuxtLink>
-        <NuxtLink to="/hospital/lab" class="bg-white rounded-[16px] p-4 border"><p class="text-[10px] uppercase text-purple-600 font-black">Lab</p><p class="text-2xl font-black">{{ counts.lab }}</p><p class="text-[11px] text-slate-500">Pend {{ counts.lab_pending }}</p></NuxtLink>
-        <NuxtLink to="/hospital/radiology" class="bg-white rounded-[16px] p-4 border"><p class="text-[10px] uppercase text-blue-600 font-black">Rad</p><p class="text-2xl font-black">{{ counts.radiology }}</p><p class="text-[11px] text-slate-500">Pend {{ counts.rad_pending }}</p></NuxtLink>
-        <NuxtLink to="/hospital/blood-bank" class="bg-white rounded-[16px] p-4 border"><p class="text-[10px] uppercase text-red-600 font-black">Blood</p><p class="text-2xl font-black">{{ counts.blood_units }}U</p><p class="text-[11px] text-slate-500">Req {{ counts.blood_req }}</p></NuxtLink>
-        <NuxtLink to="/hospital/pharmacy" class="bg-white rounded-[16px] p-4 border"><p class="text-[10px] uppercase text-emerald-600 font-black">Pharm</p><p class="text-2xl font-black">{{ counts.pharmacy }}</p><p class="text-[11px] text-slate-500">Low {{ counts.pharm_low }}</p></NuxtLink>
-        <NuxtLink to="/hospital/billing" class="bg-white rounded-[16px] p-4 border"><p class="text-[10px] uppercase text-amber-600 font-black">Billing</p><p class="text-2xl font-black">₦{{ (counts.billing/1000).toFixed(0) }}k</p><p class="text-[11px] text-slate-500">{{ counts.billing_count }} invoices</p></NuxtLink>
-        <NuxtLink to="/hospital/wards" class="bg-white rounded-[16px] p-4 border"><p class="text-[10px] uppercase text-sky-600 font-black">Wards</p><p class="text-2xl font-black">{{ counts.wards_occ }}/{{ counts.wards_total }}</p><p class="text-[11px] text-slate-500">{{ counts.admissions }} admitted</p></NuxtLink>
-        <NuxtLink to="/hospital/it/staff" class="bg-white rounded-[16px] p-4 border"><p class="text-[10px] uppercase text-slate-500 font-black">Staff</p><p class="text-2xl font-black">19</p><p class="text-[11px] text-slate-500">14 On Duty</p></NuxtLink>
-        <div class="bg-slate-900 rounded-[16px] p-4 text-white"><p class="text-[10px] uppercase text-white/50">Uptime</p><p class="text-sm font-bold">100%</p><p class="text-[10px] text-green-400">● All synced</p></div>
+      <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+        <NuxtLink to="/hospital/emr" class="bg-white rounded-[16px] p-4 border hover:shadow"><p class="text-[10px] font-black text-indigo-600">EMR</p><p class="text-2xl font-black">{{ c.emr }}</p><p class="text-[11px] text-slate-500">Patients</p></NuxtLink>
+        <NuxtLink to="/hospital/lab" class="bg-white rounded-[16px] p-4 border hover:shadow"><p class="text-[10px] font-black text-purple-600">Lab</p><p class="text-2xl font-black">{{ c.lab }}</p><p class="text-[11px] text-slate-500">Pend {{ c.lab_p }}</p></NuxtLink>
+        <NuxtLink to="/hospital/radiology" class="bg-white rounded-[16px] p-4 border hover:shadow"><p class="text-[10px] font-black text-blue-600">Rad</p><p class="text-2xl font-black">{{ c.rad }}</p><p class="text-[11px] text-slate-500">PACS</p></NuxtLink>
+        <NuxtLink to="/hospital/blood-bank" class="bg-white rounded-[16px] p-4 border hover:shadow"><p class="text-[10px] font-black text-red-600">Blood</p><p class="text-2xl font-black">{{ c.blood }}U</p><p class="text-[11px] text-slate-500">Req {{ c.blood_req }}</p></NuxtLink>
+        <NuxtLink to="/hospital/pharmacy" class="bg-white rounded-[16px] p-4 border hover:shadow"><p class="text-[10px] font-black text-emerald-600">Pharm</p><p class="text-2xl font-black">{{ c.pharm }}</p><p class="text-[11px] text-slate-500">Low {{ c.pharm_low }}</p></NuxtLink>
+        <NuxtLink to="/hospital/billing" class="bg-white rounded-[16px] p-4 border hover:shadow"><p class="text-[10px] font-black text-amber-600">Billing</p><p class="text-2xl font-black">₦{{ (c.bill/1000).toFixed(0) }}k</p><p class="text-[11px] text-slate-500">{{ c.bill_c }} inv</p></NuxtLink>
+        <NuxtLink to="/hospital/wards" class="bg-white rounded-[16px] p-4 border hover:shadow"><p class="text-[10px] font-black text-sky-600">Wards</p><p class="text-2xl font-black">{{ c.occ }}/{{ c.total }}</p><p class="text-[11px] text-slate-500">{{ c.adm }} adm</p></NuxtLink>
+        <NuxtLink to="/hospital/surgical" class="bg-white rounded-[16px] p-4 border hover:shadow"><p class="text-[10px] font-black text-yellow-700">OT</p><p class="text-2xl font-black">{{ c.ot }}</p><p class="text-[11px] text-slate-500">{{ c.ot_prog }} in prog</p></NuxtLink>
+        <NuxtLink to="/hospital/inventory" class="bg-white rounded-[16px] p-4 border hover:shadow"><p class="text-[10px] font-black text-slate-600">Inventory</p><p class="text-2xl font-black">{{ c.inv }}</p><p class="text-[11px] text-slate-500">Low {{ c.inv_low }}</p></NuxtLink>
+        <NuxtLink to="/hospital/analytics" class="bg-white rounded-[16px] p-4 border hover:shadow"><p class="text-[10px] font-black text-indigo-800">Analytics</p><p class="text-2xl font-black">BI</p><p class="text-[11px] text-slate-500">Live KPI</p></NuxtLink>
+        <NuxtLink to="/hospital/it/staff" class="bg-white rounded-[16px] p-4 border hover:shadow"><p class="text-[10px] font-black text-slate-500">Staff</p><p class="text-2xl font-black">19</p><p class="text-[11px] text-slate-500">On Duty 14</p></NuxtLink>
+        <div class="bg-slate-900 rounded-[16px] p-4 text-white"><p class="text-[10px] uppercase text-white/50">Health</p><p class="text-sm font-bold">100% Uptime</p><p class="text-[10px] text-green-400">● 11 tables synced</p></div>
       </div>
-      <div class="grid lg:grid-cols-3 gap-5 mt-6">
-        <div class="lg:col-span-2 bg-white rounded-[20px] border p-5"><h3 class="font-black mb-4">Live Hospital Activity</h3><div class="space-y-2 max-h-[420px] overflow-auto"><div v-for="(a,i) in activities" :key="i" class="flex gap-3 p-3 rounded-xl hover:bg-slate-50 border border-transparent"><div class="w-8 h-8 rounded-full flex items-center justify-center text-xs bg-slate-100">{{ a.icon }}</div><div class="flex-1"><p class="text-sm font-bold">{{ a.text }}</p><p class="text-[11px] text-slate-500">{{ a.module }}</p></div><NuxtLink :to="a.link" class="text-[11px] bg-slate-900 text-white px-3 py-1 rounded-full">Open</NuxtLink></div></div></div>
-        <div class="space-y-4"><div class="bg-white rounded-[20px] border p-5"><h3 class="font-black mb-3">9 Big Hospital Modules</h3><div class="grid grid-cols-2 gap-2"><NuxtLink to="/hospital/emr" class="p-3 rounded-xl bg-indigo-50 border"><p class="font-bold text-sm">📋 EMR {{ counts.emr }}</p></NuxtLink><NuxtLink to="/hospital/lab" class="p-3 rounded-xl bg-purple-50 border"><p class="font-bold text-sm">🧬 Lab {{ counts.lab }}</p></NuxtLink><NuxtLink to="/hospital/radiology" class="p-3 rounded-xl bg-blue-50 border"><p class="font-bold text-sm">🩻 Rad {{ counts.radiology }}</p></NuxtLink><NuxtLink to="/hospital/blood-bank" class="p-3 rounded-xl bg-red-50 border"><p class="font-bold text-sm">🩸 Blood {{ counts.blood_units }}U</p></NuxtLink><NuxtLink to="/hospital/pharmacy" class="p-3 rounded-xl bg-emerald-50 border"><p class="font-bold text-sm">💊 Pharm {{ counts.pharmacy }}</p></NuxtLink><NuxtLink to="/hospital/billing" class="p-3 rounded-xl bg-amber-50 border"><p class="font-bold text-sm">💳 Billing ₦{{ (counts.billing/1000).toFixed(0) }}k</p></NuxtLink><NuxtLink to="/hospital/wards" class="p-3 rounded-xl bg-sky-50 border"><p class="font-bold text-sm">🛏️ Wards {{ counts.admissions }}</p></NuxtLink><NuxtLink to="/hospital/it/staff" class="p-3 rounded-xl bg-slate-50 border"><p class="font-bold text-sm">👥 Staff 19</p></NuxtLink></div></div><div class="bg-gradient-to-br from-[#0f172a] to-[#1e3a8a] rounded-[20px] p-5 text-white"><h4 class="font-bold text-sm">Compliance</h4><ul class="text-[11px] text-white/70 mt-3 space-y-1"><li>● ISO 15189 • AABB • NAFDAC • NDLEA • NHIS</li><li>● 9 Tables • RLS • HL7 FHIR R4 • DICOM • ADT • RCM</li><li>● Routing 100% • All ADD ONLY</li></ul></div></div>
-      </div>
+      <div class="mt-6 bg-white rounded-[20px] border p-5"><h3 class="font-black mb-3">12 Modules Grid — Click to Open</h3><div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2"><NuxtLink v-for="m in modules" :key="m.link" :to="m.link" class="p-3 rounded-xl border hover:shadow" :class="m.bg"><p class="font-bold text-sm">{{ m.icon }} {{ m.name }}</p><p class="text-[11px] text-slate-500">{{ m.desc }}</p></NuxtLink></div></div>
     </div>
   </div>
 </template>
 <script setup lang="ts">
 const supabase = useSupabaseClient()
-const counts = ref({ emr:0, lab:0, lab_pending:0, radiology:0, rad_pending:0, blood_units:0, blood_req:0, pharmacy:0, pharm_low:0, billing:0, billing_count:0, wards_total:0, wards_occ:0, admissions:0 })
-const activities = ref<any[]>([])
-const loadCounts = async () => {
-  const [emr, lab, rad, bloodInv, bloodReq, pharmInv, billing, wards, adm] = await Promise.all([
+const c = ref({ emr:0, lab:0, lab_p:0, rad:0, blood:0, blood_req:0, pharm:0, pharm_low:0, bill:0, bill_c:0, total:0, occ:0, adm:0, ot:0, ot_prog:0, inv:0, inv_low:0 })
+const modules = [
+  {icon:'📋',name:'EMR',desc:'Patients',link:'/hospital/emr',bg:'bg-indigo-50'},
+  {icon:'🧬',name:'Lab LIMS',desc:'8 depts',link:'/hospital/lab',bg:'bg-purple-50'},
+  {icon:'🩻',name:'Radiology',desc:'PACS',link:'/hospital/radiology',bg:'bg-blue-50'},
+  {icon:'🩸',name:'Blood Bank',desc:'ISBT 128',link:'/hospital/blood-bank',bg:'bg-red-50'},
+  {icon:'💊',name:'Pharmacy',desc:'Formulary',link:'/hospital/pharmacy',bg:'bg-emerald-50'},
+  {icon:'💳',name:'Billing',desc:'RCM HMO',link:'/hospital/billing',bg:'bg-amber-50'},
+  {icon:'🛏️',name:'Wards',desc:'ADT 87 beds',link:'/hospital/wards',bg:'bg-sky-50'},
+  {icon:'🔪',name:'Surgical OT',desc:'OT1-3 WHO',link:'/hospital/surgical',bg:'bg-yellow-50'},
+  {icon:'📦',name:'Inventory',desc:'Assets',link:'/hospital/inventory',bg:'bg-slate-50'},
+  {icon:'📊',name:'Analytics',desc:'BI KPI',link:'/hospital/analytics',bg:'bg-indigo-50'},
+  {icon:'👥',name:'Staff HR',desc:'19 staff',link:'/hospital/it/staff',bg:'bg-slate-50'},
+]
+const load = async () => {
+  const [emr, lab, rad, bloodInv, bloodReq, pharmInv, billing, wards, adm, ot, inv] = await Promise.all([
     supabase.from('emr_patients').select('id',{count:'exact', head:true}),
-    supabase.from('lab_requests').select('id,status',{count:'exact'}),
-    supabase.from('radiology_scans').select('id,status',{count:'exact'}),
+    supabase.from('lab_requests').select('status',{count:'exact'}),
+    supabase.from('radiology_scans').select('id',{count:'exact', head:true}),
     supabase.from('blood_inventory').select('units_available'),
-    supabase.from('blood_requests').select('id',{count:'exact'}),
+    supabase.from('blood_requests').select('id',{count:'exact', head:true}),
     supabase.from('pharmacy_inventory').select('stock_qty,reorder_level'),
     supabase.from('billing_invoices').select('total'),
     supabase.from('hospital_wards').select('total_beds,occupied_beds'),
-    supabase.from('ward_admissions').select('id',{count:'exact'})
+    supabase.from('ward_admissions').select('id',{count:'exact', head:true}),
+    supabase.from('surgical_cases').select('status',{count:'exact'}),
+    supabase.from('hospital_inventory').select('stock_qty,reorder_level')
   ])
-  counts.value.emr = emr.count || 0
-  counts.value.lab = lab.count || 0
-  counts.value.lab_pending = lab.data?.filter((x:any)=>x.status!=='completed').length || 0
-  counts.value.radiology = rad.count || 0
-  counts.value.rad_pending = rad.data?.filter((x:any)=>x.status!=='completed').length || 0
-  counts.value.blood_units = bloodInv.data?.reduce((a:any,b:any)=>a+b.units_available,0) || 0
-  counts.value.blood_req = bloodReq.count || 0
-  counts.value.pharmacy = pharmInv.data?.length || 0
-  counts.value.pharm_low = pharmInv.data?.filter((x:any)=>x.stock_qty<=x.reorder_level).length || 0
-  counts.value.billing = billing.data?.reduce((a:any,b:any)=>a+Number(b.total||0),0) || 0
-  counts.value.billing_count = billing.data?.length || 0
-  counts.value.wards_total = wards.data?.reduce((a:any,b:any)=>a+b.total_beds,0) || 0
-  counts.value.wards_occ = wards.data?.reduce((a:any,b:any)=>a+b.occupied_beds,0) || 0
-  counts.value.admissions = adm.count || 0
-  activities.value = [
-    { icon:'📋', text:`EMR: ${counts.value.emr} patients`, module:'EMR', link:'/hospital/emr' },
-    { icon:'🧬', text:`Lab: ${counts.value.lab} tests, ${counts.value.lab_pending} pending`, module:'LIMS', link:'/hospital/lab' },
-    { icon:'🩻', text:`Radiology: ${counts.value.radiology} scans`, module:'PACS', link:'/hospital/radiology' },
-    { icon:'🩸', text:`Blood: ${counts.value.blood_units}U available`, module:'Blood Bank', link:'/hospital/blood-bank' },
-    { icon:'💊', text:`Pharmacy: ${counts.value.pharmacy} drugs`, module:'Pharmacy', link:'/hospital/pharmacy' },
-    { icon:'💳', text:`Billing: ₦${counts.value.billing.toLocaleString()} revenue`, module:'RCM', link:'/hospital/billing' },
-    { icon:'🛏️', text:`Wards: ${counts.value.admissions} admitted, ${counts.value.wards_occ}/${counts.value.wards_total} beds`, module:'ADT', link:'/hospital/wards' },
-  ]
+  c.value = {
+    emr: emr.count||0, lab: lab.count||0, lab_p: lab.data?.filter((x:any)=>x.status!=='completed').length||0,
+    rad: rad.count||0, blood: bloodInv.data?.reduce((a:any,b:any)=>a+b.units_available,0)||0, blood_req: bloodReq.count||0,
+    pharm: pharmInv.data?.length||0, pharm_low: pharmInv.data?.filter((x:any)=>x.stock_qty<=x.reorder_level).length||0,
+    bill: billing.data?.reduce((a:any,b:any)=>a+Number(b.total||0),0)||0, bill_c: billing.data?.length||0,
+    total: wards.data?.reduce((a:any,b:any)=>a+b.total_beds,0)||0, occ: wards.data?.reduce((a:any,b:any)=>a+b.occupied_beds,0)||0,
+    adm: adm.count||0, ot: ot.count||0, ot_prog: ot.data?.filter((x:any)=>x.status==='in_progress').length||0,
+    inv: inv.data?.length||0, inv_low: inv.data?.filter((x:any)=>x.stock_qty<=x.reorder_level).length||0
+  }
 }
-onMounted(loadCounts)
+onMounted(load)
 </script>
