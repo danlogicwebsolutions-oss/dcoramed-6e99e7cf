@@ -7772,6 +7772,10 @@ export type Database = {
         Returns: undefined
       }
       hms_complete_injection: { Args: { _rx_id: string }; Returns: undefined }
+      hms_confirm_hospital_wallet_topup: {
+        Args: { _amount_kobo: number; _reference: string }
+        Returns: boolean
+      }
       hms_dispense_prescription: {
         Args: { _hospital_id: string; _rx_id: string }
         Returns: Json
@@ -7806,6 +7810,15 @@ export type Database = {
       hms_seed_nhis_catalog: {
         Args: { _hospital_id: string }
         Returns: undefined
+      }
+      hms_settle_verified_invoice: {
+        Args: {
+          _amount_kobo: number
+          _invoice_id: string
+          _method: string
+          _reference: string
+        }
+        Returns: boolean
       }
       hms_vet_order: {
         Args: {

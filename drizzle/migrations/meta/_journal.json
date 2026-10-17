@@ -246,6 +246,13 @@
       "when": 1792258164913,
       "tag": "0034_nhis_authoritative_vetting_and_catalog_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1792258322859,
+      "tag": "0035_atomic_verified_wallet_and_invoice_settlement",
+      "breakpoints": true
     }
   ]
 }
