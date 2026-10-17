@@ -88,6 +88,8 @@ import { Route as AuthenticatedSystemStatusRouteImport } from './routes/_authent
 import { Route as AuthenticatedWorkflowGuideRouteImport } from './routes/_authenticated/workflow-guide'
 import { Route as ConsultBookingIdRouteImport } from './routes/consult.$bookingId'
 import { Route as GuidesOnlineConsultationPrepRouteImport } from './routes/guides.online-consultation-prep'
+import { Route as HospitalAdminWalletRouteImport } from './routes/hospital-admin.wallet'
+import { Route as Hospital_patient_portalWalletRouteImport } from './routes/hospital_patient_portal.wallet'
 import { Route as PProviderIdRouteImport } from './routes/p.$providerId'
 import { Route as StaffChatRouteImport } from './routes/staff.chat'
 import { Route as AuthenticatedHospitalBillingPendingRouteImport } from './routes/_authenticated/hospital-billing.pending'
@@ -540,6 +542,17 @@ const GuidesOnlineConsultationPrepRoute =
     path: '/guides/online-consultation-prep',
     getParentRoute: () => rootRouteImport,
   } as any)
+const HospitalAdminWalletRoute = HospitalAdminWalletRouteImport.update({
+  id: '/hospital-admin/wallet',
+  path: '/hospital-admin/wallet',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const Hospital_patient_portalWalletRoute =
+  Hospital_patient_portalWalletRouteImport.update({
+    id: '/hospital_patient_portal/wallet',
+    path: '/hospital_patient_portal/wallet',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const PProviderIdRoute = PProviderIdRouteImport.update({
   id: '/p/$providerId',
   path: '/p/$providerId',
@@ -721,6 +734,8 @@ export interface FileRoutesByFullPath {
   '/workflow-guide': typeof AuthenticatedWorkflowGuideRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
+  '/hospital-admin/wallet': typeof HospitalAdminWalletRoute
+  '/hospital_patient_portal/wallet': typeof Hospital_patient_portalWalletRoute
   '/p/$providerId': typeof PProviderIdRoute
   '/staff/chat': typeof StaffChatRoute
   '/hospital-billing/pending': typeof AuthenticatedHospitalBillingPendingRoute
@@ -819,6 +834,8 @@ export interface FileRoutesByTo {
   '/workflow-guide': typeof AuthenticatedWorkflowGuideRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
+  '/hospital-admin/wallet': typeof HospitalAdminWalletRoute
+  '/hospital_patient_portal/wallet': typeof Hospital_patient_portalWalletRoute
   '/p/$providerId': typeof PProviderIdRoute
   '/staff/chat': typeof StaffChatRoute
   '/hospital-billing/pending': typeof AuthenticatedHospitalBillingPendingRoute
@@ -919,6 +936,8 @@ export interface FileRoutesById {
   '/_authenticated/workflow-guide': typeof AuthenticatedWorkflowGuideRoute
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
+  '/hospital-admin/wallet': typeof HospitalAdminWalletRoute
+  '/hospital_patient_portal/wallet': typeof Hospital_patient_portalWalletRoute
   '/p/$providerId': typeof PProviderIdRoute
   '/staff/chat': typeof StaffChatRoute
   '/_authenticated/hospital-billing/pending': typeof AuthenticatedHospitalBillingPendingRoute
@@ -1019,6 +1038,8 @@ export interface FileRouteTypes {
     | '/workflow-guide'
     | '/consult/$bookingId'
     | '/guides/online-consultation-prep'
+    | '/hospital-admin/wallet'
+    | '/hospital_patient_portal/wallet'
     | '/p/$providerId'
     | '/staff/chat'
     | '/hospital-billing/pending'
@@ -1117,6 +1138,8 @@ export interface FileRouteTypes {
     | '/workflow-guide'
     | '/consult/$bookingId'
     | '/guides/online-consultation-prep'
+    | '/hospital-admin/wallet'
+    | '/hospital_patient_portal/wallet'
     | '/p/$providerId'
     | '/staff/chat'
     | '/hospital-billing/pending'
@@ -1216,6 +1239,8 @@ export interface FileRouteTypes {
     | '/_authenticated/workflow-guide'
     | '/consult/$bookingId'
     | '/guides/online-consultation-prep'
+    | '/hospital-admin/wallet'
+    | '/hospital_patient_portal/wallet'
     | '/p/$providerId'
     | '/staff/chat'
     | '/_authenticated/hospital-billing/pending'
@@ -1261,6 +1286,8 @@ export interface RootRouteChildren {
   VicarHospitalRoute: typeof VicarHospitalRoute
   ConsultBookingIdRoute: typeof ConsultBookingIdRoute
   GuidesOnlineConsultationPrepRoute: typeof GuidesOnlineConsultationPrepRoute
+  HospitalAdminWalletRoute: typeof HospitalAdminWalletRoute
+  Hospital_patient_portalWalletRoute: typeof Hospital_patient_portalWalletRoute
   PProviderIdRoute: typeof PProviderIdRoute
   StaffChatRoute: typeof StaffChatRoute
   ApiPublicCspReportRoute: typeof ApiPublicCspReportRoute
@@ -1831,6 +1858,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GuidesOnlineConsultationPrepRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/hospital-admin/wallet': {
+      id: '/hospital-admin/wallet'
+      path: '/hospital-admin/wallet'
+      fullPath: '/hospital-admin/wallet'
+      preLoaderRoute: typeof HospitalAdminWalletRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hospital_patient_portal/wallet': {
+      id: '/hospital_patient_portal/wallet'
+      path: '/hospital_patient_portal/wallet'
+      fullPath: '/hospital_patient_portal/wallet'
+      preLoaderRoute: typeof Hospital_patient_portalWalletRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/p/$providerId': {
       id: '/p/$providerId'
       path: '/p/$providerId'
@@ -2142,6 +2183,8 @@ const rootRouteChildren: RootRouteChildren = {
   VicarHospitalRoute: VicarHospitalRoute,
   ConsultBookingIdRoute: ConsultBookingIdRoute,
   GuidesOnlineConsultationPrepRoute: GuidesOnlineConsultationPrepRoute,
+  HospitalAdminWalletRoute: HospitalAdminWalletRoute,
+  Hospital_patient_portalWalletRoute: Hospital_patient_portalWalletRoute,
   PProviderIdRoute: PProviderIdRoute,
   StaffChatRoute: StaffChatRoute,
   ApiPublicCspReportRoute: ApiPublicCspReportRoute,
