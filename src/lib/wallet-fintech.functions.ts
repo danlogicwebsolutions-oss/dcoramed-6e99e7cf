@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getPaystackSecret } from "@/lib/paystack-key";
+import { validateWalletPayment } from "@/lib/payment-verification";
 
 /** Paystack public key is publishable; served from server env. */
 export const getPaystackPublicKey = createServerFn({ method: "GET" })
@@ -22,10 +23,10 @@ export const verifyWalletTopup = createServerFn({ method: "POST" })
       headers: { Authorization: `Bearer ${secret}` },
     });
     if (!res.ok) throw new Error(`Paystack verification failed [${res.status}]`);
-    const json = (await res.json()) as { data?: { status?: string; amount?: number; reference?: string; id?: number; metadata?: { user_id?: string } } };
+    const json = (await res.json()) as { data?: { status?: string; amount?: number; reference?: string; currency?: string; id?: number; metadata?: { user_id?: string } } };
     const tx = json.data;
     if (!tx || tx.status !== "success" || !tx.amount) throw new Error("Payment was not successful.");
-    if (tx.metadata?.user_id && tx.metadata.user_id !== context.userId) throw new Error("This payment belongs to another account.");
+    validateWalletPayment(tx, data.reference, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: out, error } = await supabaseAdmin.rpc("verify_and_credit_paystack" as never, {
       p_patient_id: context.userId,

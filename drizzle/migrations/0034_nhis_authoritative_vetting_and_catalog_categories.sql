@@ -1,0 +1,33 @@
+CREATE OR REPLACE FUNCTION public.hms_seed_nhis_catalog(_hospital_id uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN
+ INSERT INTO public.hospital_nhis_price_list(hospital_id,service_name,category,nhis_price,private_price,requires_approval)
+ SELECT _hospital_id,v.name,v.category,v.nhis,v.private,v.approval FROM (VALUES ('Consultation','consultation',750,5000,false),('FBC','lab',500,3000,false),('Malaria','lab',300,2000,false),('Chest X-Ray','radiology',1000,8000,false),('Urinalysis','lab',300,1500,true),('Blood glucose','lab',300,1500,true),('Urea and electrolytes','lab',1000,5000,true),('Liver function test','lab',1200,6000,true),('Lipid profile','lab',1000,5000,true),('Pregnancy test','lab',300,1500,true),('Hepatitis B screen','lab',500,3000,true),('HIV screen','lab',500,3000,true),('Stool microscopy','lab',300,2000,true),('Urine culture','lab',1000,5000,true),('Abdominal ultrasound','radiology',1500,10000,true),('Pelvic ultrasound','radiology',1500,10000,true),('ECG','procedure',1000,5000,true),('Wound dressing','procedure',500,3000,true),('Nebulization','procedure',500,3000,true),('Oxygen per hour','oxygen',500,3000,true)) v(name,category,nhis,private,approval) ON CONFLICT(hospital_id,service_name) DO NOTHING;
+ INSERT INTO public.hospital_catalog_items(hospital_id,master_item_id,category,price,is_active) SELECT _hospital_id,m.id,m.category,0,true FROM public.master_medical_items m WHERE upper(m.category) IN ('LAB','IMAGING') AND NOT EXISTS(SELECT 1 FROM public.hospital_catalog_items c WHERE c.hospital_id=_hospital_id AND c.master_item_id=m.id);
+ INSERT INTO public.hospital_drugs(hospital_id,name,code,unit_price_kobo,stock_on_hand,is_active) SELECT _hospital_id,m.name,m.code,0,0,true FROM public.master_medical_items m WHERE upper(m.category)='DRUG' AND NOT EXISTS(SELECT 1 FROM public.hospital_drugs d WHERE d.hospital_id=_hospital_id AND lower(d.name)=lower(m.name)); END $$;
+CREATE OR REPLACE FUNCTION public.hms_vet_order(_kind text,_order_id uuid,_preauth text,_copay_percent numeric,_total_kobo integer) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE h uuid; e uuid; payer text; qty integer:=1; labels text[]; price record; total integer:=0; share integer:=0; invoice uuid; authcode text; BEGIN
+ IF _kind NOT IN ('diagnostic','rx') THEN RAISE EXCEPTION 'Invalid order kind'; END IF;
+ IF _kind='diagnostic' THEN SELECT hospital_id,encounter_id,payer_type,tests INTO h,e,payer,labels FROM public.hospital_diagnostic_orders WHERE id=_order_id AND release_status='awaiting_vetting' FOR UPDATE;
+ ELSE SELECT hospital_id,encounter_id,payer_type,GREATEST(COALESCE(quantity,1),1),ARRAY[medication] INTO h,e,payer,qty,labels FROM public.hospital_prescriptions WHERE id=_order_id AND release_status='awaiting_vetting' FOR UPDATE; END IF;
+ IF h IS NULL THEN RAISE EXCEPTION 'Order is not awaiting vetting'; END IF;
+ IF NOT public.has_hospital_role(h,auth.uid(),ARRAY['hospital_admin','nhis_billing_officer']) THEN RAISE EXCEPTION 'Only the NHIS billing officer can vet HMO orders'; END IF;
+ PERFORM id FROM public.hospital_encounters WHERE id=e AND hospital_id=h FOR UPDATE;
+ IF payer='nhis' THEN
+ SELECT p.authorization_code INTO authcode FROM public.hospital_patients p JOIN public.hospital_encounters v ON v.hospital_patient_id=p.id AND v.hospital_id=p.hospital_id WHERE v.id=e AND v.hospital_id=h;
+ IF NULLIF(trim(authcode),'') IS NULL THEN RAISE EXCEPTION 'NHIS authorization is required'; END IF;
+ FOR price IN SELECT s.* FROM unnest(labels) label JOIN public.hospital_nhis_price_list s ON lower(s.service_name)=lower(trim(label)) AND s.hospital_id=h LOOP
+ IF price.requires_approval THEN RAISE EXCEPTION 'Hospital administrator must approve this service price'; END IF;
+ total:=total+round((CASE WHEN price.is_nhis_covered THEN price.nhis_price ELSE price.private_price END)*100)*qty;
+ share:=share+round((CASE WHEN price.is_nhis_covered THEN price.nhis_price*0.1 ELSE price.private_price END)*100)*qty;
+ END LOOP;
+ IF (SELECT count(*) FROM unnest(labels) label JOIN public.hospital_nhis_price_list s ON lower(s.service_name)=lower(trim(label)) AND s.hospital_id=h)<>cardinality(labels) THEN RAISE EXCEPTION 'Configure NHIS/private prices for every requested service before vetting'; END IF;
+ ELSE
+ IF _copay_percent IS NULL OR _total_kobo IS NULL OR _copay_percent<0 OR _copay_percent>100 OR _total_kobo<0 THEN RAISE EXCEPTION 'Invalid amounts'; END IF; total:=_total_kobo; share:=round(total*_copay_percent/100.0); authcode:=NULLIF(trim(_preauth),''); END IF;
+ PERFORM set_config('hms.routing','on',true);
+ INSERT INTO public.hospital_invoices(hospital_id,encounter_id,payer_type,issued_by,invoice_kind,total_kobo,nhis_covered_kobo) VALUES(h,e,payer,auth.uid(),'vetted_order',share,total-share) RETURNING id INTO invoice;
+ INSERT INTO public.hospital_invoice_items(hospital_id,invoice_id,description,category,quantity,unit_price_kobo) VALUES(h,invoice,array_to_string(labels,', '),_kind,1,share);
+ IF _kind='diagnostic' THEN UPDATE public.hospital_diagnostic_orders SET preauth_code=authcode,copay_percent=CASE WHEN total>0 THEN share*100.0/total ELSE 0 END,amount_due_kobo=share,price_kobo=total,invoice_id=invoice,vetted_by=auth.uid(),vetted_at=now(),release_status=CASE WHEN share>0 THEN 'awaiting_payment' ELSE 'released' END WHERE id=_order_id AND hospital_id=h;
+ ELSE UPDATE public.hospital_prescriptions SET preauth_code=authcode,copay_percent=CASE WHEN total>0 THEN share*100.0/total ELSE 0 END,unit_price_kobo=round(total::numeric/qty),amount_due_kobo=share,invoice_id=invoice,vetted_by=auth.uid(),vetted_at=now(),release_status='vetted' WHERE id=_order_id AND hospital_id=h; END IF;
+ UPDATE public.hospital_encounters SET total_amount=total_amount+total/100.0,nhis_covered_amount=nhis_covered_amount+(total-share)/100.0,patient_payable=patient_payable+share/100.0 WHERE id=e AND hospital_id=h;
+ END $$;
+CREATE OR REPLACE FUNCTION public.hms_hospital_creation_guard() RETURNS trigger LANGUAGE plpgsql SET search_path=public AS $$ BEGIN IF NOT public.has_role(auth.uid(),'platform_admin') AND auth.role() IS DISTINCT FROM 'service_role' THEN RAISE EXCEPTION 'Only platform administration can create a hospital'; END IF; RETURN NEW; END $$;
+CREATE TRIGGER hospital_creation_admin_boundary BEFORE INSERT ON public.hospitals FOR EACH ROW EXECUTE FUNCTION public.hms_hospital_creation_guard();

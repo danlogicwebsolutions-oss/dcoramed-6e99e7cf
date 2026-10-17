@@ -58,6 +58,7 @@ function PharmacyStation() {
     const { data } = await supabase
       .from("hospital_prescriptions")
       .select("id, encounter_id, medication, dosage, frequency, duration, quantity, instructions, status, unit_price_kobo, release_status, amount_due_kobo, amount_paid_kobo, payer_type, copay_percent, preauth_code")
+      .eq("hospital_id", hospitalId)
       .in("encounter_id", ids)
       .order("created_at");
     setScripts((data ?? []) as Rx[]);
@@ -135,7 +136,8 @@ function PharmacyStation() {
   }
 
   async function toBilling(encounterId: string) {
-    const { error } = await supabase.from("hospital_encounters").update({ stage: "billing" }).eq("id", encounterId);
+    if (!hospitalId) return;
+    const { error } = await supabase.from("hospital_encounters").update({ stage: "billing" }).eq("id", encounterId).eq("hospital_id", hospitalId);
     if (error) { toast.error(error.message); return; }
     toast.success("Patient sent to billing");
     await load();

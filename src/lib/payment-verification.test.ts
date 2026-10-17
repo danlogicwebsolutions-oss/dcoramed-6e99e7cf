@@ -1,0 +1,11 @@
+import { expect, it } from "vitest";
+import { validateWalletPayment, validHospitalPayment } from "./payment-verification";
+const tx = { status: "success", amount: 500000, currency: "NGN", reference: "REF-123", metadata: { user_id: "patient-a", hospital_invoice_id: "invoice-a" } };
+it("rejects wallet payments with missing owner metadata", () => expect(() => validateWalletPayment({ ...tx, metadata: {} }, "REF-123", "patient-a")).toThrow());
+it("rejects a different wallet owner", () => expect(() => validateWalletPayment(tx, "REF-123", "patient-b")).toThrow());
+it("rejects a different currency", () => expect(() => validateWalletPayment({ ...tx, currency: "USD" }, "REF-123", "patient-a")).toThrow());
+it("rejects a different payment reference", () => expect(() => validateWalletPayment(tx, "REF-456", "patient-a")).toThrow());
+it("accepts a verified owner-bound wallet payment", () => expect(() => validateWalletPayment(tx, "REF-123", "patient-a")).not.toThrow());
+it("rejects underpayment of a hospital invoice", () => expect(validHospitalPayment(tx, "REF-123", "invoice-a", 600000)).toBe(false));
+it("rejects missing hospital invoice binding", () => expect(validHospitalPayment({ ...tx, metadata: {} }, "REF-123", "invoice-a", 500000)).toBe(false));
+it("accepts the exact hospital amount and reference", () => expect(validHospitalPayment(tx, "REF-123", "invoice-a", 500000)).toBe(true));

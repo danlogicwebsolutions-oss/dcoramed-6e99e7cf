@@ -18,6 +18,8 @@ import { startHospitalInvoicePayment, confirmHospitalInvoicePayment } from "@/li
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { PatientChart, ageSex, type ChartPatient } from "@/components/hospital/patient-chart";
 import { IntakeBill } from "@/components/hospital/intake-bill";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { validateHospitalRegistration } from "@/lib/nhis-billing";
 import { PaymentMethodSelector } from "@/components/registration/PaymentMethodSelector";
 import { toast } from "sonner";
 import { Loader2, UserPlus, Receipt, CreditCard, Search, Users, CalendarDays, ClipboardList } from "lucide-react";
@@ -38,7 +40,7 @@ export const Route = createFileRoute("/_authenticated/hospital-reception")({
   component: Reception,
 });
 
-type Patient = ChartPatient & { email: string | null };
+type Patient = ChartPatient & { email: string | null; payer_type?: string };
 type Encounter = {
   id: string; hospital_patient_id: string; stage: Stage; status: string;
   chief_complaint: string | null; visit_type: string; created_at: string;
@@ -63,7 +65,7 @@ function Reception() {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk? "hmo" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "" });
+  const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk? "nhis" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "", authorization: "" });
   const [payMethod, setPayMethod] = useState(isNhisDesk? "hmo" : "counter");
   const [lookup, setLookup] = useState("");
   const [visitPatient, setVisitPatient] = useState<string>("");
@@ -89,7 +91,7 @@ function Reception() {
 
   function applyReturningPatient(p: Patient) {
     setForm({
-      payer: isNhisDesk? "hmo" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "",
+      payer: isNhisDesk? "nhis" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "", authorization: "",
       full_name: p.full_name?? "",
       phone: p.phone?? "",
       email: p.email?? "",
@@ -115,7 +117,9 @@ function Reception() {
   async function registerPatient(ev: React.FormEvent) {
     ev.preventDefault();
     if (!hospitalId) return;
-    if (isNhisDesk && payMethod!== "hmo") {
+    const validation = validateHospitalRegistration({ payer: form.payer, phone: form.phone, nhisId: form.enrollee, authorization: form.authorization, nhisDesk: isNhisDesk });
+    if (validation) { toast.error(validation); return; }
+    if (isNhisDesk && form.payer !== "nhis") {
       toast.error("NHIS front desk can register NHIS / HMO patients only.");
       return;
     }
@@ -132,13 +136,17 @@ function Reception() {
       next_of_kin_name: form.nok.trim() || null,
       next_of_kin_phone: form.nokPhone.trim() || null,
       notes: form.history.trim() || null,
-      payer_type: payMethod === "hmo"? "hmo" : payMethod === "wallet"? "wallet" : "private",
-      hmo_provider: payMethod === "hmo"? form.hmo.trim() || null : null,
-      hmo_enrollee_id: payMethod === "hmo"? form.enrollee.trim() || null : null,
-      hmo_plan_type: payMethod === "hmo"? form.plan || null : null,
-      hmo_employer: payMethod === "hmo"? form.employer.trim() || null : null,
-      hmo_principal_name: payMethod === "hmo"? form.principal.trim() || null : null,
-      hmo_principal_relationship: payMethod === "hmo"? form.relationship || null : null,
+      payer_type: form.payer,
+      payment_method: form.payer === "private" ? (payMethod === "wallet" ? "wallet" : "counter") : "hmo",
+      nhis_id: form.payer === "nhis" ? form.enrollee.trim() : null,
+      authorization_code: form.payer === "nhis" ? form.authorization.trim() : null,
+      hmo_name: form.payer !== "private" ? form.hmo.trim() || null : null,
+      hmo_provider: form.payer !== "private"? form.hmo.trim() || null : null,
+      hmo_enrollee_id: form.payer !== "private"? form.enrollee.trim() || null : null,
+      hmo_plan_type: form.payer !== "private"? form.plan || null : null,
+      hmo_employer: form.payer !== "private"? form.employer.trim() || null : null,
+      hmo_principal_name: form.payer !== "private"? form.principal.trim() || null : null,
+      hmo_principal_relationship: form.payer !== "private"? form.relationship || null : null,
       created_by: user?.id?? null,
     }).select("id, mrn").maybeSingle();
     setBusy(false);
@@ -165,7 +173,7 @@ function Reception() {
       payload: {...form, payment_method: payMethod, mrn: data?.mrn?? null },
     });
     if (!res.synced) toast.message("Saved here — queued for the hospital server", { description: "It will sync when the local server is reachable." });
-    setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk? "hmo" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "" });
+    setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk? "nhis" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "", authorization: "" });
     setPayMethod(isNhisDesk? "hmo" : "counter");
     await load();
   }
@@ -193,7 +201,7 @@ function Reception() {
   }
 
   async function sendToTriage(id: string) {
-    const { error } = await supabase.from("hospital_encounters").update({ stage: "triage" }).eq("id", id);
+    const { error } = await supabase.from("hospital_encounters").update({ stage: "triage" }).eq("id", id).eq("hospital_id", hospitalId ?? "");
     if (error) { toast.error(error.message); return; }
     toast.success("Patient sent to triage");
     await load();
@@ -223,7 +231,7 @@ function Reception() {
     const inv = invoices.find((i) => i.id === invoiceId);
     const { error: upErr } = await supabase.from("hospital_invoices")
      .update({ total_kobo: (inv?.total_kobo?? 0) + unit * qty })
-     .eq("id", invoiceId);
+     .eq("id", invoiceId).eq("hospital_id", hospitalId);
     if (upErr) { toast.error(upErr.message); return; }
     toast.success("Charge added");
     await load();
@@ -232,9 +240,9 @@ function Reception() {
   async function markPaid(invoice: Invoice, method: string) {
     const { error } = await supabase.from("hospital_invoices").update({
       status: "paid", amount_paid_kobo: invoice.total_kobo, payment_method: method, paid_at: new Date().toISOString(),
-    }).eq("id", invoice.id);
+    }).eq("id", invoice.id).eq("hospital_id", hospitalId ?? "");
     if (error) { toast.error(error.message); return; }
-    await supabase.from("hospital_encounters").update({ stage: "completed", status: "closed", closed_at: new Date().toISOString() }).eq("id", invoice.encounter_id);
+    await supabase.from("hospital_encounters").update({ stage: "completed", status: "closed", closed_at: new Date().toISOString() }).eq("id", invoice.encounter_id).eq("hospital_id", hospitalId ?? "");
     toast.success("Payment recorded and visit closed");
     await load();
   }
@@ -347,7 +355,7 @@ function Reception() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="p-phone">Phone</Label>
-                    <Input id="p-phone" value={form.phone} onChange={(e) => setForm({...form, phone: e.target.value })} />
+                    <Input id="p-phone" required type="tel" value={form.phone} onChange={(e) => setForm({...form, phone: e.target.value })} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="p-email">Email</Label>
@@ -393,19 +401,25 @@ function Reception() {
                 </div>
                 </details>
                 <div className="space-y-3 rounded-xl border bg-muted p-4">
-                  <Label className="text-sm font-bold">How will patient pay? *</Label>
-                  <PaymentMethodSelector value={payMethod} onChange={(v) => { setPayMethod(v); setForm({...form, payer: v === 'hmo'? 'hmo' : 'private' }); }} />
+                  <Label className="text-sm font-bold">Payer Type *</Label>
+                  <RadioGroup aria-label="Payer Type" value={form.payer} onValueChange={(payer) => { setForm({ ...form, payer }); setPayMethod(payer === "private" ? "counter" : "hmo"); }} className="flex flex-wrap gap-4">
+                    {(isNhisDesk ? ["nhis"] : ["private", "nhis", "hmo"]).map((payer) => <div key={payer} className="flex items-center gap-2"><RadioGroupItem id={`payer-${payer}`} value={payer} /><Label htmlFor={`payer-${payer}`}>{payer === "private" ? "Private" : payer.toUpperCase()}</Label></div>)}
+                  </RadioGroup>
+                  <Badge variant="secondary">{form.payer.toUpperCase()}</Badge>
+                  <Label className="block text-sm font-bold">How will patient pay? *</Label>
+                  {form.payer === "private" ? <PaymentMethodSelector value={payMethod} onChange={(v) => { if (v !== "hmo") setPayMethod(v); }} /> : <p className="text-sm">Insurance billing</p>}
                   <p className="text-[11px] text-muted-foreground">Selected: <span className="font-semibold uppercase">{payMethod}</span> — will be saved to patient record and used for billing.</p>
                 </div>
-                {payMethod === "hmo"? (
+                {form.payer !== "private"? (
                   <div className="space-y-2 rounded-md border p-3">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-1"><Label htmlFor="h-prov">HMO provider</Label>
                         <Input id="h-prov" list="hmo-list" value={form.hmo} onChange={(e) => setForm({...form, hmo: e.target.value })} />
                         <datalist id="hmo-list">{(hmoNames.length? hmoNames : ["NHIA (NHIS)", "Hygeia HMO", "AXA Mansard Health", "Leadway Health", "Reliance HMO", "Avon HMO", "Clearline HMO", "Total Health Trust", "Hallmark HMO", "Sterling Health"]).map((h) => <option key={h} value={h} />)}</datalist>
                       </div>
-                      <div className="space-y-1"><Label htmlFor="h-id">Policy / Enrollee ID</Label>
-                        <Input id="h-id" value={form.enrollee} onChange={(e) => setForm({...form, enrollee: e.target.value })} /></div>
+                      <div className="space-y-1"><Label htmlFor="h-id">{form.payer === "nhis" ? "NHIS ID *" : "Policy / Enrollee ID"}</Label>
+                        <Input id="h-id" required value={form.enrollee} onChange={(e) => setForm({...form, enrollee: e.target.value })} /></div>
+                      {form.payer === "nhis" ? <div className="space-y-1"><Label htmlFor="nhis-authorization">Authorization code *</Label><Input id="nhis-authorization" required value={form.authorization} onChange={(e) => setForm({ ...form, authorization: e.target.value })} /></div> : null}
                       <div className="space-y-1"><Label htmlFor="h-plan">Plan type</Label>
                         <select id="h-plan" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={form.plan} onChange={(e) => setForm({...form, plan: e.target.value })}>
                           <option value="">Choose…</option><option value="primary">Primary</option><option value="secondary">Secondary</option><option value="tertiary">Tertiary</option>
@@ -421,7 +435,7 @@ function Reception() {
                     </div>
                   </div>
                 ) : null}
-                <Button className="w-full rounded-xl" type="submit" disabled={busy ||!form.full_name.trim() || (payMethod === "hmo" && (!form.hmo.trim() ||!form.enrollee.trim()))}>
+                <Button className="w-full rounded-xl" type="submit" disabled={busy || !form.full_name.trim() || !form.phone.trim()}>
                   {busy? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register patient [{payMethod}]
                 </Button>
               </form>
@@ -439,7 +453,7 @@ function Reception() {
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{p.full_name.split(/\s+/).slice(0, 2).map((n) => n[0]).join("")}</span>
                     <div className="min-w-0">
-                      <p className="font-medium">{p.full_name}</p>
+                      <p className="font-medium">{p.full_name} <Badge variant="outline">{p.payer_type?.toUpperCase() ?? "PRIVATE"}</Badge></p>
                       <p className="break-words text-xs text-muted-foreground">{p.phone ?? p.mrn} · {ageSex(p)}</p>
                     </div>
                     </div>
@@ -495,7 +509,7 @@ function Reception() {
                 {atReception.map((e) => {
                   const intake = invoices.find((i) => i.encounter_id === e.id && i.invoice_kind === "intake");
                   const emergency = e.visit_type === "emergency";
-                  const hmo = (patientOf(e.hospital_patient_id) as { payer_type?: string } | undefined)?.payer_type === "hmo";
+                  const hmo = (patientOf(e.hospital_patient_id) as { payer_type?: string } | undefined)?.payer_type === "hmo" || patientOf(e.hospital_patient_id)?.payer_type === "nhis";
                   const cleared = emergency || hmo || intake?.status === "paid";
                   const priorVisits = encounters.filter((x) => x.hospital_patient_id === e.hospital_patient_id).length;
                   return (

@@ -232,6 +232,20 @@
       "when": 1792257412354,
       "tag": "0032_hospital_diagnostic_review_handoff",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1792258075109,
+      "tag": "0033_hospital_nhis_claims_and_tenant_boundaries",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1792258164913,
+      "tag": "0034_nhis_authoritative_vetting_and_catalog_categories",
+      "breakpoints": true
     }
   ]
 }

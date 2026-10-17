@@ -1,10 +1,11 @@
 # Roadmap
+- [ ] Continue requested hospital release: role/tenant access enforcement, explicit NHIS identification and 10% covered copay, hospital price list and claims/CSV, catalog provisioning, dashboard counters, wallet repairs, and authorized full-flow tests.
 - [x] Continue hospital readiness: completed diagnostic review advances eligible visits to pharmacy only after all results are reviewed; fixed completion triggers hiding visits; 13 handoff tests and 49 regression tests passed. Live hospital-account check remains blocked below.
 - [x] Continue hospital readiness: pharmacy dispensing and stock deduction commit atomically; existing payment/vetting gates preserved; 14 isolated database tests and 35 regression tests passed.
 - [x] Hospital readiness: repair wallet/IT build errors, restore complete admin and patient-care tools; automatic build OK and 35 tests passed.
 - [x] Hospital readiness: organize 26 modules into four groups; 13 existing React destinations and 13 explicitly pending, remove dead sidebar destinations.
-- [ ] Hospital readiness: integrate 13 legacy-only modules — blocked on approval to replace unrestricted legacy data access with hospital/role isolation.
-- [ ] Hospital readiness: implement complete NHIS claims and coverage flow — blocked on conflicting zero/10% copay rules and benefit/tariff confirmation.
+- [ ] Hospital readiness: integrate 13 legacy-only modules with approved hospital/role isolation; do not expose unrestricted legacy data.
+- [ ] Hospital readiness: implement complete NHIS claims and coverage flow using requested 10% covered copay and private price for uncovered services.
 - [ ] Hospital readiness: verify hospital staff and patient end-to-end — available requesting-user session is independent doctor; hospital account approval required.
 - [x] Move homepage video below the opening section and arrange patient care, hospital tools, provider onboarding and trust content into consecutive sections.
 - [x] Match login to split-screen reference; desktop/mobile rendering, role selection, signup form, login error handling and existing hospital-admin session redirect verified. Apple sign-in unavailable; no signup or recovery email sent.
