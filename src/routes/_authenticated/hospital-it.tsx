@@ -1,3 +1,7 @@
+import { pageMeta } from "@/lib/page-meta";
+import { useServerFn } from "@tanstack/react-start";
+import { sendHospitalInvite } from "@/lib/hospital-invite.functions";
+import { JOB_ROLES } from "@/hooks/use-hospital";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,6 +15,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/hospital-it")({
+  head: () => pageMeta("Hospital IT & System", "Hospital staff, secure invitations, devices and service monitoring."),
   component: HospitalIT,
 });
 
@@ -20,25 +25,26 @@ type Health = { name:string; status:'ok'|'fail'|'checking'; detail:string }
 
 function HospitalIT() {
   const ctx = useHospital();
+  const invite = useServerFn(sendHospitalInvite);
   const hospitalId = ctx.hospital?.id
   const hospitalName = ctx.hospital?.name ?? 'VICAR HOSPITAL'
   const [staff,setStaff]=useState<Staff[]>([])
   const [devices,setDevices]=useState<Device[]>([])
   const [health,setHealth]=useState<Health[]>([
-    {name:'Supabase DB',status:'checking',detail:'Checking...'},
+    {name:'Hospital records',status:'checking',detail:'Checking...'},
     {name:'Auth Service',status:'checking',detail:'Checking...'},
     {name:'Storage',status:'checking',detail:'Checking...'},
     {name:'Hospital Linkage',status:'checking',detail:'Checking...'},
   ])
   const [logs,setLogs]=useState<any[]>([])
-  const [inviteRole,setInviteRole]=useState('reception')
+  const [inviteRole,setInviteRole]=useState('receptionist')
   const [inviteEmail,setInviteEmail]=useState('')
   const [newDevice,setNewDevice]=useState({name:'',type:'reception_terminal',location:'',ip:''})
   const [tab,setTab]=useState<'staff'|'system'|'audit'|'devices'>('staff')
 
   async function loadStaff(){
     if(!hospitalId) return
-    const {data} = await supabase.from('hospital_staff').select('id,email,role,created_at,is_active').eq('hospital_id',hospitalId).order('created_at',{ascending:false}).limit(100)
+    const {data} = await supabase.from('hospital_staff').select('id,email,role:job_role,created_at,is_active').eq('hospital_id',hospitalId).order('created_at',{ascending:false}).limit(100)
     if(data) setStaff(data as any)
   }
   async function loadDevices(){
@@ -48,15 +54,17 @@ function HospitalIT() {
   }
   async function loadLogs(){
     if(!hospitalId) return
-    const {data} = await supabase.from('audit_logs').select('id,action,created_at,user_id,metadata').eq('hospital_id',hospitalId).order('created_at',{ascending:false}).limit(20)
-    if(data) setLogs(data)
+    const {data,error} = await supabase.from('hospital_encounter_stage_history').select('id,from_stage,to_stage,changed_at,changed_by').eq('hospital_id',hospitalId).order('changed_at',{ascending:false}).limit(20)
+    if(error) { toast.error("Could not load hospital activity"); return }
+    setLogs((data ?? []).map(row => ({id:row.id, action:`${row.from_stage ?? "Arrival"} → ${row.to_stage}`, created_at:row.changed_at,user_id:row.changed_by})))
   }
   async function runHealth(){
+    if(!hospitalId) return
     const checks:Health[]=[]
     try{
-      const {error} = await supabase.from('hospitals').select('id').eq('id',hospitalId!).limit(1).single()
-      checks.push({name:'Supabase DB',status:error?'fail':'ok',detail:error?error.message:`Connected - hospital_id ${hospitalId?.slice(0,8)} found`})
-    }catch(e:any){checks.push({name:'Supabase DB',status:'fail',detail:e.message})}
+      const {error} = await supabase.from('hospitals').select('id').eq('id',hospitalId).limit(1).single()
+      checks.push({name:'Hospital records',status:error?'fail':'ok',detail:error?error.message:`Connected - hospital_id ${hospitalId?.slice(0,8)} found`})
+    }catch(e:any){checks.push({name:'Hospital records',status:'fail',detail:e.message})}
     try{
       const {data} = await supabase.auth.getSession()
       checks.push({name:'Auth Service',status:data.session?'ok':'fail',detail:data.session?`Authenticated as ${data.session.user.email}`:'No session'})
@@ -74,13 +82,16 @@ function HospitalIT() {
 
   async function createInvite(){
     if(!inviteEmail){ toast.error('Enter email'); return }
-    const inviteLink = `${window.location.origin}/hospital-join?hospital_id=${hospitalId}&role=${inviteRole}&email=${encodeURIComponent(inviteEmail)}`
-    try{ await supabase.from('hospital_invites').insert({hospital_id:hospitalId,email:inviteEmail,role:inviteRole}) }catch{}
-    await navigator.clipboard.writeText(inviteLink)
-    toast.success(`Invite link copied`)
+    if(!hospitalId) return
+    try {
+      const result = await invite({data:{hospitalId,email:inviteEmail,jobRole:inviteRole}})
+      await navigator.clipboard.writeText(`${window.location.origin}/hospital-join?token=${result.token}`)
+      toast.success("Secure invitation created and link copied")
+    } catch { toast.error("Could not create invitation. A hospital administrator must send it.") }
   }
 
   async function addDevice(){
+    if(!hospitalId) return
     if(!newDevice.name){ toast.error('Device name required'); return }
     const payload={hospital_id:hospitalId,name:newDevice.name,type:newDevice.type,location:newDevice.location,ip_address:newDevice.ip,status:'online'}
     const {error,data}=await supabase.from('hospital_devices').insert(payload).select().single()
@@ -119,7 +130,7 @@ function HospitalIT() {
             <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Link2 className="h-5 w-5"/>Create Staff Invite</CardTitle></CardHeader>
             <CardContent className="flex flex-wrap gap-2 items-end">
               <div><Label>Email</Label><Input value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="staff@hospital.com" className="w-[220px]"/></div>
-              <div><Label>Role</Label><select value={inviteRole} onChange={e=>setInviteRole(e.target.value)} className="h-9 border rounded px-2"><option value="reception">reception</option><option value="nurse">nurse</option><option value="doctor">doctor</option><option value="lab">lab</option><option value="pharmacy">pharmacy</option><option value="billing">billing</option><option value="it_admin">IT</option><option value="hospital_admin">hospital_admin</option></select></div>
+              <div><Label>Role</Label><select value={inviteRole} onChange={e=>setInviteRole(e.target.value)} className="h-9 border rounded px-2">{JOB_ROLES.map(role => <option key={role.value} value={role.value}>{role.label}</option>)}</select></div>
               <Button onClick={createInvite}><Plus className="h-4 w-4 mr-1"/>Generate Invite Link</Button>
             </CardContent>
           </Card>
