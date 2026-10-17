@@ -22,8 +22,8 @@ function RadiologyPage() {
     setLoading(true)
     const { data: { user } } = await supabase.auth.getUser()
     if (user) {
-      const { data: me } = await supabase.from('hospital_staff').select('staff_code').eq('email', user.email).maybeSingle()
-      if (me) setStaffCode(me.staff_code)
+      const { data: me } = await supabase.from('hospital_staff').select('staff_code').eq('email', user.email ?? '').maybeSingle()
+      if (me) setStaffCode(me.staff_code ?? '')
     }
     const { data } = await supabase.from('radiology_orders').select('*').order('created_at', { ascending: false })
     setOrders((data as any) || [])
@@ -39,7 +39,7 @@ function RadiologyPage() {
   async function submitResult() {
     if (!selected || !findings) return toast.error('Enter findings')
     const { data: { user } } = await supabase.auth.getUser()
-    const { data: me } = await supabase.from('hospital_staff').select('id, hospital_id').eq('email', user?.email).maybeSingle()
+    const { data: me } = await supabase.from('hospital_staff').select('id, hospital_id').eq('email', user?.email ?? '').maybeSingle()
     await supabase.from('radiology_results').insert({ order_id: selected.id, hospital_id: (me as any)?.hospital_id, findings, impression, recommendation, reported_by: (me as any)?.id } as any)
     await supabase.from('radiology_orders').update({ status: 'completed' }).eq('id', selected.id)
     setSelected(null); setFindings(''); setImpression(''); setRecommendation(''); load()
