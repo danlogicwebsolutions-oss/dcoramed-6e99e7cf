@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS public.hospital_devices (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   hospital_id UUID NOT NULL REFERENCES public.hospitals(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
+
   type TEXT NOT NULL,
   location TEXT,
   ip_address TEXT,
