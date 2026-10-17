@@ -7802,6 +7802,15 @@ export type Database = {
         Args: { _copay_percent: number; _order_id: string; _preauth: string }
         Returns: undefined
       }
+      hms_record_invoice_collection: {
+        Args: {
+          _amount_kobo: number
+          _hospital_id: string
+          _invoice_id: string
+          _method: string
+        }
+        Returns: boolean
+      }
       hms_release_vetted_rx: { Args: { _rx_id: string }; Returns: string }
       hms_review_diagnostic_order: {
         Args: { _hospital_id: string; _order_id: string; _review_note: string }

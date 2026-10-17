@@ -253,6 +253,13 @@
       "when": 1792258322859,
       "tag": "0035_atomic_verified_wallet_and_invoice_settlement",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1792258391796,
+      "tag": "0036_hospital_collection_and_role_write_guards",
+      "breakpoints": true
     }
   ]
 }
