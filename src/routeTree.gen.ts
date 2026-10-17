@@ -76,6 +76,7 @@ import { Route as AuthenticatedHospitalReceptionRouteImport } from './routes/_au
 import { Route as AuthenticatedInventoryRouteImport } from './routes/_authenticated/inventory'
 import { Route as AuthenticatedLabOrdersRouteImport } from './routes/_authenticated/lab-orders'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
+import { Route as AuthenticatedMyWalletRouteImport } from './routes/_authenticated/my-wallet'
 import { Route as AuthenticatedPatientsRouteImport } from './routes/_authenticated/patients'
 import { Route as AuthenticatedPaymentStatusRouteImport } from './routes/_authenticated/payment-status'
 import { Route as AuthenticatedPaymentsRouteImport } from './routes/_authenticated/payments'
@@ -93,6 +94,7 @@ import { Route as HospitalAdminWalletRouteImport } from './routes/hospital-admin
 import { Route as Hospital_patient_portalWalletRouteImport } from './routes/hospital_patient_portal.wallet'
 import { Route as PProviderIdRouteImport } from './routes/p.$providerId'
 import { Route as StaffChatRouteImport } from './routes/staff.chat'
+import { Route as AuthenticatedAdminWalletsRouteImport } from './routes/_authenticated/admin.wallets'
 import { Route as AuthenticatedHospitalBillingPendingRouteImport } from './routes/_authenticated/hospital-billing.pending'
 import { Route as AuthenticatedHospitalBillingRejectedRouteImport } from './routes/_authenticated/hospital-billing.rejected'
 import { Route as AuthenticatedPharmacyCompletedRouteImport } from './routes/_authenticated/pharmacy.completed'
@@ -477,6 +479,11 @@ const AuthenticatedMessagesRoute = AuthenticatedMessagesRouteImport.update({
   path: '/messages',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMyWalletRoute = AuthenticatedMyWalletRouteImport.update({
+  id: '/my-wallet',
+  path: '/my-wallet',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedPatientsRoute = AuthenticatedPatientsRouteImport.update({
   id: '/patients',
   path: '/patients',
@@ -571,6 +578,12 @@ const StaffChatRoute = StaffChatRouteImport.update({
   path: '/staff/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdminWalletsRoute =
+  AuthenticatedAdminWalletsRouteImport.update({
+    id: '/wallets',
+    path: '/wallets',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedHospitalBillingPendingRoute =
   AuthenticatedHospitalBillingPendingRouteImport.update({
     id: '/pending',
@@ -692,7 +705,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/vicar-hospital': typeof VicarHospitalRoute
   '/access-logs': typeof AuthenticatedAccessLogsRoute
-  '/admin': typeof AuthenticatedAdminRoute
+  '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/admin-emails': typeof AuthenticatedAdminEmailsRoute
   '/admin-hospitals': typeof AuthenticatedAdminHospitalsRoute
   '/admin-onboarding': typeof AuthenticatedAdminOnboardingRoute
@@ -736,6 +749,7 @@ export interface FileRoutesByFullPath {
   '/inventory': typeof AuthenticatedInventoryRoute
   '/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/messages': typeof AuthenticatedMessagesRoute
+  '/my-wallet': typeof AuthenticatedMyWalletRoute
   '/patients': typeof AuthenticatedPatientsRoute
   '/payment-status': typeof AuthenticatedPaymentStatusRoute
   '/payments': typeof AuthenticatedPaymentsRoute
@@ -753,6 +767,7 @@ export interface FileRoutesByFullPath {
   '/hospital_patient_portal/wallet': typeof Hospital_patient_portalWalletRoute
   '/p/$providerId': typeof PProviderIdRoute
   '/staff/chat': typeof StaffChatRoute
+  '/admin/wallets': typeof AuthenticatedAdminWalletsRoute
   '/hospital-billing/pending': typeof AuthenticatedHospitalBillingPendingRoute
   '/hospital-billing/rejected': typeof AuthenticatedHospitalBillingRejectedRoute
   '/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
@@ -794,7 +809,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/vicar-hospital': typeof VicarHospitalRoute
   '/access-logs': typeof AuthenticatedAccessLogsRoute
-  '/admin': typeof AuthenticatedAdminRoute
+  '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/admin-emails': typeof AuthenticatedAdminEmailsRoute
   '/admin-hospitals': typeof AuthenticatedAdminHospitalsRoute
   '/admin-onboarding': typeof AuthenticatedAdminOnboardingRoute
@@ -838,6 +853,7 @@ export interface FileRoutesByTo {
   '/inventory': typeof AuthenticatedInventoryRoute
   '/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/messages': typeof AuthenticatedMessagesRoute
+  '/my-wallet': typeof AuthenticatedMyWalletRoute
   '/patients': typeof AuthenticatedPatientsRoute
   '/payment-status': typeof AuthenticatedPaymentStatusRoute
   '/payments': typeof AuthenticatedPaymentsRoute
@@ -855,6 +871,7 @@ export interface FileRoutesByTo {
   '/hospital_patient_portal/wallet': typeof Hospital_patient_portalWalletRoute
   '/p/$providerId': typeof PProviderIdRoute
   '/staff/chat': typeof StaffChatRoute
+  '/admin/wallets': typeof AuthenticatedAdminWalletsRoute
   '/hospital-billing/pending': typeof AuthenticatedHospitalBillingPendingRoute
   '/hospital-billing/rejected': typeof AuthenticatedHospitalBillingRejectedRoute
   '/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
@@ -898,7 +915,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/vicar-hospital': typeof VicarHospitalRoute
   '/_authenticated/access-logs': typeof AuthenticatedAccessLogsRoute
-  '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/admin-emails': typeof AuthenticatedAdminEmailsRoute
   '/_authenticated/admin-hospitals': typeof AuthenticatedAdminHospitalsRoute
   '/_authenticated/admin-onboarding': typeof AuthenticatedAdminOnboardingRoute
@@ -942,6 +959,7 @@ export interface FileRoutesById {
   '/_authenticated/inventory': typeof AuthenticatedInventoryRoute
   '/_authenticated/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
+  '/_authenticated/my-wallet': typeof AuthenticatedMyWalletRoute
   '/_authenticated/patients': typeof AuthenticatedPatientsRoute
   '/_authenticated/payment-status': typeof AuthenticatedPaymentStatusRoute
   '/_authenticated/payments': typeof AuthenticatedPaymentsRoute
@@ -959,6 +977,7 @@ export interface FileRoutesById {
   '/hospital_patient_portal/wallet': typeof Hospital_patient_portalWalletRoute
   '/p/$providerId': typeof PProviderIdRoute
   '/staff/chat': typeof StaffChatRoute
+  '/_authenticated/admin/wallets': typeof AuthenticatedAdminWalletsRoute
   '/_authenticated/hospital-billing/pending': typeof AuthenticatedHospitalBillingPendingRoute
   '/_authenticated/hospital-billing/rejected': typeof AuthenticatedHospitalBillingRejectedRoute
   '/_authenticated/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
@@ -1046,6 +1065,7 @@ export interface FileRouteTypes {
     | '/inventory'
     | '/lab-orders'
     | '/messages'
+    | '/my-wallet'
     | '/patients'
     | '/payment-status'
     | '/payments'
@@ -1063,6 +1083,7 @@ export interface FileRouteTypes {
     | '/hospital_patient_portal/wallet'
     | '/p/$providerId'
     | '/staff/chat'
+    | '/admin/wallets'
     | '/hospital-billing/pending'
     | '/hospital-billing/rejected'
     | '/pharmacy/completed'
@@ -1148,6 +1169,7 @@ export interface FileRouteTypes {
     | '/inventory'
     | '/lab-orders'
     | '/messages'
+    | '/my-wallet'
     | '/patients'
     | '/payment-status'
     | '/payments'
@@ -1165,6 +1187,7 @@ export interface FileRouteTypes {
     | '/hospital_patient_portal/wallet'
     | '/p/$providerId'
     | '/staff/chat'
+    | '/admin/wallets'
     | '/hospital-billing/pending'
     | '/hospital-billing/rejected'
     | '/pharmacy/completed'
@@ -1251,6 +1274,7 @@ export interface FileRouteTypes {
     | '/_authenticated/inventory'
     | '/_authenticated/lab-orders'
     | '/_authenticated/messages'
+    | '/_authenticated/my-wallet'
     | '/_authenticated/patients'
     | '/_authenticated/payment-status'
     | '/_authenticated/payments'
@@ -1268,6 +1292,7 @@ export interface FileRouteTypes {
     | '/hospital_patient_portal/wallet'
     | '/p/$providerId'
     | '/staff/chat'
+    | '/_authenticated/admin/wallets'
     | '/_authenticated/hospital-billing/pending'
     | '/_authenticated/hospital-billing/rejected'
     | '/_authenticated/pharmacy/completed'
@@ -1800,6 +1825,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMessagesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/my-wallet': {
+      id: '/_authenticated/my-wallet'
+      path: '/my-wallet'
+      fullPath: '/my-wallet'
+      preLoaderRoute: typeof AuthenticatedMyWalletRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/patients': {
       id: '/_authenticated/patients'
       path: '/patients'
@@ -1918,6 +1950,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/staff/chat'
       preLoaderRoute: typeof StaffChatRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/admin/wallets': {
+      id: '/_authenticated/admin/wallets'
+      path: '/wallets'
+      fullPath: '/admin/wallets'
+      preLoaderRoute: typeof AuthenticatedAdminWalletsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/hospital-billing/pending': {
       id: '/_authenticated/hospital-billing/pending'
@@ -2041,6 +2080,17 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedAdminRouteChildren {
+  AuthenticatedAdminWalletsRoute: typeof AuthenticatedAdminWalletsRoute
+}
+
+const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
+  AuthenticatedAdminWalletsRoute: AuthenticatedAdminWalletsRoute,
+}
+
+const AuthenticatedAdminRouteWithChildren =
+  AuthenticatedAdminRoute._addFileChildren(AuthenticatedAdminRouteChildren)
+
 interface AuthenticatedHospitalBillingRouteChildren {
   AuthenticatedHospitalBillingPendingRoute: typeof AuthenticatedHospitalBillingPendingRoute
   AuthenticatedHospitalBillingRejectedRoute: typeof AuthenticatedHospitalBillingRejectedRoute
@@ -2078,7 +2128,7 @@ const AuthenticatedPharmacyRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccessLogsRoute: typeof AuthenticatedAccessLogsRoute
-  AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
   AuthenticatedAdminEmailsRoute: typeof AuthenticatedAdminEmailsRoute
   AuthenticatedAdminHospitalsRoute: typeof AuthenticatedAdminHospitalsRoute
   AuthenticatedAdminOnboardingRoute: typeof AuthenticatedAdminOnboardingRoute
@@ -2122,6 +2172,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedInventoryRoute: typeof AuthenticatedInventoryRoute
   AuthenticatedLabOrdersRoute: typeof AuthenticatedLabOrdersRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
+  AuthenticatedMyWalletRoute: typeof AuthenticatedMyWalletRoute
   AuthenticatedPatientsRoute: typeof AuthenticatedPatientsRoute
   AuthenticatedPaymentStatusRoute: typeof AuthenticatedPaymentStatusRoute
   AuthenticatedPaymentsRoute: typeof AuthenticatedPaymentsRoute
@@ -2138,7 +2189,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccessLogsRoute: AuthenticatedAccessLogsRoute,
-  AuthenticatedAdminRoute: AuthenticatedAdminRoute,
+  AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
   AuthenticatedAdminEmailsRoute: AuthenticatedAdminEmailsRoute,
   AuthenticatedAdminHospitalsRoute: AuthenticatedAdminHospitalsRoute,
   AuthenticatedAdminOnboardingRoute: AuthenticatedAdminOnboardingRoute,
@@ -2185,6 +2236,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedInventoryRoute: AuthenticatedInventoryRoute,
   AuthenticatedLabOrdersRoute: AuthenticatedLabOrdersRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
+  AuthenticatedMyWalletRoute: AuthenticatedMyWalletRoute,
   AuthenticatedPatientsRoute: AuthenticatedPatientsRoute,
   AuthenticatedPaymentStatusRoute: AuthenticatedPaymentStatusRoute,
   AuthenticatedPaymentsRoute: AuthenticatedPaymentsRoute,
