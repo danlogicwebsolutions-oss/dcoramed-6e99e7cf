@@ -63,12 +63,15 @@ export const saveHospitalBankAccount = createServerFn({ method: "POST" }).middle
 export const startHospitalInvoicePayment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((data) => z.object({ invoiceId: z.string().uuid(), email: z.string().email(), callbackUrl: z.string().url(), }).parse(data)).handler(async ({ data, context }) => {
   const secret = getPaystackSecret(); if (!secret) throw new Error("Payments are not configured yet. Please contact support.");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: invoice } = await supabaseAdmin.from("hospital_invoices").select("id, hospital_id, encounter_id, status, invoice_number").eq("id", data.invoiceId).maybeSingle();
-  if (!invoice) throw new Error("Invoice not found."); if (invoice.status === "paid") throw new Error("This invoice has already been settled.");
+  const { data: invoice } = await supabaseAdmin.from("hospital_invoices").select("id, hospital_id, encounter_id, status, invoice_number, total_kobo, amount_paid_kobo").eq("id", data.invoiceId).maybeSingle();
+  if (!invoice) throw new Error("Invoice not found."); if (invoice.status === "paid" || invoice.status === "cancelled") throw new Error("This invoice is not payable.");
+  if (invoice.amount_paid_kobo > 0) throw new Error("Record the remaining part-payment at the billing desk.");
   await assertHospitalStaff(context.supabase as never, invoice.hospital_id, context.userId);
   const { data: items } = await supabaseAdmin.from("hospital_invoice_items").select("quantity, unit_price_kobo").eq("invoice_id", invoice.id).eq("hospital_id", invoice.hospital_id);
-  const total = (items?? []).reduce((sum, i) => sum + Number(i.quantity?? 1) * Number(i.unit_price_kobo?? 0), 0);
-  if (total < 10000) throw new Error("Add the charges to this invoice before taking payment.");
+  const itemTotal = (items?? []).reduce((sum, i) => sum + Number(i.quantity?? 1) * Number(i.unit_price_kobo?? 0), 0);
+  const total = Number(invoice.total_kobo);
+  if (items?.length && itemTotal !== total) throw new Error("Reconcile the invoice charges before taking payment.");
+  if (total < 100) throw new Error("Add the charges to this invoice before taking payment.");
   const { data: hospital } = await supabaseAdmin.from("hospitals").select("name, paystack_subaccount_code, payouts_ready").eq("id", invoice.hospital_id).maybeSingle();
   if (!hospital?.paystack_subaccount_code ||!hospital?.payouts_ready) throw new Error("This hospital has not added its bank account yet. Ask your administrator to set up the hospital wallet.");
   const reference = `DCH-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;

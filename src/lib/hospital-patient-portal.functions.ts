@@ -198,29 +198,33 @@ export const payMyHospitalInvoice = createServerFn({ method: "POST" })
 
     const { data: invoice } = await supabaseAdmin
       .from("hospital_invoices")
-      .select("id, hospital_id, encounter_id, status")
+      .select("id, hospital_id, encounter_id, status, total_kobo, amount_paid_kobo")
       .eq("id", data.invoiceId)
       .maybeSingle();
     if (!invoice) throw new Error("Invoice not found.");
-    if (invoice.status === "paid") throw new Error("This bill has already been paid.");
+    if (invoice.status === "paid" || invoice.status === "cancelled") throw new Error("This bill is not payable.");
+    if (invoice.amount_paid_kobo > 0) throw new Error("Please settle the remaining part-payment at the hospital desk.");
 
     const { data: encounter } = await supabaseAdmin
       .from("hospital_encounters")
       .select("hospital_patient_id")
       .eq("id", invoice.encounter_id)
+      .eq("hospital_id", invoice.hospital_id)
       .maybeSingle();
-    if (!encounter || !rows.some((r) => r.id === encounter.hospital_patient_id)) {
+    if (!encounter || !rows.some((r) => r.id === encounter.hospital_patient_id && r.hospital_id === invoice.hospital_id)) {
       throw new Error("This bill does not belong to you.");
     }
 
     const { data: items } = await supabaseAdmin
       .from("hospital_invoice_items")
       .select("quantity, unit_price_kobo")
-      .eq("invoice_id", invoice.id);
-    const total = (items ?? []).reduce(
+      .eq("invoice_id", invoice.id).eq("hospital_id", invoice.hospital_id);
+    const itemTotal = (items ?? []).reduce(
       (sum, i) => sum + Number(i.quantity ?? 1) * Number(i.unit_price_kobo ?? 0), 0,
     );
-    if (total < 10000) throw new Error("There is nothing to pay on this bill yet.");
+    const total = Number(invoice.total_kobo);
+    if (items?.length && itemTotal !== total) throw new Error("Please ask the billing desk to reconcile this invoice.");
+    if (total < 100) throw new Error("There is nothing to pay on this bill yet.");
 
     const { data: hospital } = await supabaseAdmin
       .from("hospitals")
@@ -252,10 +256,11 @@ export const payMyHospitalInvoice = createServerFn({ method: "POST" })
       throw new Error(json?.message || "We could not start that payment. Please try again.");
     }
 
-    await supabaseAdmin
+    const { error: saveError } = await supabaseAdmin
       .from("hospital_invoices")
       .update({ total_kobo: total, paystack_reference: reference, payer_email: data.email, payment_method: "online" })
-      .eq("id", invoice.id);
+      .eq("id", invoice.id).eq("hospital_id", invoice.hospital_id);
+    if (saveError) throw new Error("Could not record your payment reference. Please retry before paying.");
 
     return { authorizationUrl: json.data.authorization_url, reference, totalKobo: total };
   });
