@@ -61,16 +61,20 @@ function HospitalCarePage() {
   const load = useServerFn(getMyHospitalCare);
   const pay = useServerFn(payMyHospitalInvoice);
   const [records, setRecords] = useState<PatientHospitalRecord[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [reload, setReload] = useState(0);
   const [paying, setPaying] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
+    setLoadError(false);
+    setRecords(null);
     load()
       .then((rows) => { if (alive) setRecords(rows as PatientHospitalRecord[]); })
-      .catch(() => { if (alive) setRecords([]); });
+      .catch(() => { if (alive) setLoadError(true); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [reload]);
 
   async function onPay(invoiceId: string) {
     const email = user?.email;
@@ -97,7 +101,12 @@ function HospitalCarePage() {
         </p>
       </header>
 
-      {!records ? (
+      {loadError ? (
+        <div role="alert" className="space-y-3">
+          <p className="text-destructive">Your hospital records could not be loaded. Please try again.</p>
+          <Button variant="outline" onClick={() => setReload((value) => value + 1)}>Try again</Button>
+        </div>
+      ) : !records ? (
         <div className="h-40 animate-pulse rounded-2xl bg-muted/50" />
       ) : records.length === 0 ? (
         <Card>
