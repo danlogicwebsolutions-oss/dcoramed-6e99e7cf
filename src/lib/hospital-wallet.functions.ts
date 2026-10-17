@@ -5,26 +5,6 @@ import { z } from "zod";
 import { getPaystackSecret } from "@/lib/paystack-key";
 import { validHospitalPayment } from "@/lib/payment-verification";
 
-// SECURITY FIX: Payment must only be confirmed via Paystack webhook, not client return page
-// Client-side verification is INSECURE and allows staff to fake payment.
-// This function now requires server-side Paystack secret verification and amount match.
-async function verifyPaystackTransactionStrict(reference: string, expectedAmount: number, expectedInvoiceId: string) {
-  const secret = process.env.PAYSTACK_SECRET_KEY || process.env.VITE_PAYSTACK_SECRET_KEY;
-  if (!secret) throw new Error("Paystack secret not configured - cannot verify payment");
-  // Verify with Paystack API server-side
-  const res = await fetch(`https://api.paystack.co/transaction/verify/${reference}`, {
-    headers: { Authorization: `Bearer ${secret}` }
-  });
-  const json = await res.json();
-  if (!json.status || json.data.status !== "success") throw new Error("Paystack verification failed");
-  if (json.data.metadata?.invoice_id && json.data.metadata.invoice_id !== expectedInvoiceId) {
-    throw new Error("Invoice mismatch");
-  }
-  if (json.data.amount !== expectedAmount * 100) throw new Error("Amount mismatch - possible fraud");
-  return json.data;
-}
-
-
 async function assertHospitalAdmin(supabase: { from: (t: string) => any }, hospitalId: string, userId: string): Promise<{ name: string; email: string | null }> {
   const { data: hospital } = await supabase.from("hospitals").select("id, name, email, owner_user_id").eq("id", hospitalId).maybeSingle();
   if (!hospital) throw new Error("Hospital not found.");

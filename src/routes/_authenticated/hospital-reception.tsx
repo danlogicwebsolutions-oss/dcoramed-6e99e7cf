@@ -709,7 +709,7 @@ function BillingCard({
                     </Select>
                   </div>
                   <Button size="sm" disabled={invoice.total_kobo <= 0} onClick={() => onPay(invoice, method)}>
-                    Mark paid & close visit
+                    Record received payment
                   </Button>
                 </div>
                 <div className="flex flex-wrap items-end gap-2 rounded-lg border border-dashed p-3">

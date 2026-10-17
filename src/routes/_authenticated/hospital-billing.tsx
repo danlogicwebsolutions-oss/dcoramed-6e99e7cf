@@ -49,7 +49,7 @@ function BillingDesk() {
     : (location.search as Record<string, string | undefined> | undefined)?.tab;
 
   const defaultTab = ctx.jobRole === "nhis_billing_officer" ? "vetting" : "cashier";
-  const activeTab = (searchTab ?? defaultTab) as "cashier" | "vetting" | "approved" | "pending" | "rejected";
+  const activeTab = (searchTab ?? defaultTab) as "cashier" | "nhis" | "vetting" | "approved" | "pending" | "rejected";
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
@@ -264,11 +264,7 @@ function BillingDesk() {
           {vetting.length === 0 ? <Card><CardContent className="p-6 text-sm text-muted-foreground">No HMO orders waiting for vetting.</CardContent></Card> : (
             <ul className="space-y-3">{vetting.map((i) => row(i, (
               <div className="flex flex-wrap items-center gap-2">
-                <Input className="h-8 w-40" placeholder="Pre-auth code" value={input[i.id]?.pre ?? ""} onChange={(e) => set(i.id, "pre", e.target.value)} />
-                <Input className="h-8 w-24" inputMode="decimal" placeholder={`Co-pay ${suggest(i).pct}%`} value={input[i.id]?.pct ?? ""} onChange={(e) => set(i.id, "pct", e.target.value)} />
-                {true ? (
-                  <Input className="h-8 w-32" inputMode="decimal" placeholder={`Tariff ₦${suggest(i).tariff / 100}`} value={input[i.id]?.total ?? ""} onChange={(e) => set(i.id, "total", e.target.value)} />
-                ) : null}
+                {i.payer_type === "nhis" ? <Badge variant="secondary">Covered 10% · approved NHIS tariff</Badge> : <><Input className="h-8 w-40" placeholder="Pre-auth code" value={input[i.id]?.pre ?? ""} onChange={(e) => set(i.id, "pre", e.target.value)} /><Input className="h-8 w-24" inputMode="decimal" placeholder={`Co-pay ${suggest(i).pct}%`} value={input[i.id]?.pct ?? ""} onChange={(e) => set(i.id, "pct", e.target.value)} /><Input className="h-8 w-32" inputMode="decimal" placeholder={`Tariff ₦${suggest(i).tariff / 100}`} value={input[i.id]?.total ?? ""} onChange={(e) => set(i.id, "total", e.target.value)} /></>}
                 <Button size="sm" disabled={busy === i.id || (ctx.jobRole !== "nhis_billing_officer" && ctx.jobRole !== "hospital_admin")} onClick={() => vet(i)}>Approve & route</Button>
               </div>
             )))}</ul>

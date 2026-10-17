@@ -211,8 +211,8 @@ function HospitalCarePage() {
                           ) : (
                             <Button
                               className="rounded-full"
-                              disabled={paying === e.invoice.id || e.invoice.totalKobo < 10000}
-                              onClick={() => onPay(e.invoice!.id)}
+                              disabled={paying === e.invoice.id || e.invoice.totalKobo < 100 || e.invoice.status === "cancelled"}
+                              onClick={() => { if (e.invoice) void onPay(e.invoice.id); }}
                             >
                               <CreditCard className="h-4 w-4" aria-hidden="true" />
                               {paying === e.invoice.id ? "Opening payment…" : "Pay this bill"}
