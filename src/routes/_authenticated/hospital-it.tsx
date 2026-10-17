@@ -100,7 +100,9 @@ function HospitalIT() {
   }
 
   async function removeDevice(id:string){
-    await supabase.from('hospital_devices').delete().eq('id',id)
+    if(!hospitalId) return
+    const {error}=await supabase.from('hospital_devices').delete().eq('id',id).eq('hospital_id',hospitalId)
+    if(error){ toast.error(error.message); return }
     setDevices(devices.filter(d=>d.id!==id))
   }
 
