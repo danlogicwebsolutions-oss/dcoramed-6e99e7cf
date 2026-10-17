@@ -18,7 +18,6 @@ import { useWorkspaceNavigation } from "@/components/workspace-navigation";
 type Item = { title: string; to: string; icon?: React.ComponentType<{ className?: string }>; isDropdown?: boolean; options?: Item[] };
 type Group = { label: string; items: Item[] };
 
-// Strict role-scoped menus. Each portal shows ONLY these items.
 const MENUS: Record<string, Group[]> = {
   patient: [
     { label: "Care", items: [
@@ -101,23 +100,27 @@ const MENUS: Record<string, Group[]> = {
   hospital: [
     { label: "Hospital", items: [
       { title: "Workflow Hub", to: "/hospital", icon: Building2 },
-      { title: "Administration", to: "/hospital-admin", icon: ShieldCheck },
+      { title: "Hospital Admin", to: "/hospital-admin", icon: ShieldCheck },
       { title: "Reception & Billing", to: "/hospital-reception", icon: ClipboardList },
       { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
       { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
-      { title: "Doctor Workstation", to: "/hospital-doctor", icon: Stethoscope },
+      { title: "Doctor Workstation", to: "/hospital-doctor-dashboard", icon: Stethoscope },
       { title: "Lab & Radiology", to: "/hospital-diagnostics", icon: FlaskConical },
+      { title: "Radiology", to: "/hospital-radiology", icon: Activity },
       { title: "Pharmacy", to: "/hospital-pharmacy", icon: Pill },
       { title: "Drug Store & Inventory", to: "/hospital-inventory", icon: Boxes },
       { title: "Accounts & Finance", to: "/hospital-accounts", icon: Calculator },
       { title: "Cashier & NHIS Vetting", to: "/hospital-billing", icon: Calculator },
+      { title: "Billing Dashboard", to: "/hospital-billing-dashboard", icon: LayoutDashboard },
+      { title: "Wallets Admin", to: "/admin/wallets", icon: Wallet },
+      { title: "HMO Claims", to: "/hmo-claims", icon: FileText },
+      { title: "Workflow Guide", to: "/workflow-guide", icon: BookOpen },
     ]},
     { label: "Hospital settings", items: [
       { title: "Portal Branding", to: "/hospital-branding", icon: Building2 },
       { title: "Messages", to: "/messages", icon: MessageSquare },
-      { title: "User Guide", to: "/workflow-guide", icon: BookOpen },
     ]},
   ],
   hospital_desk: [
@@ -248,7 +251,8 @@ export function AppSidebar() {
   let key = menuKeyFor(primaryRole);
   if (isHospital && key === "doctor") key = "hospital_doctor";
   if (isHospital && key === "nurse") key = "hospital_nurse";
-  const groups = MENUS[key].map((group) => ({ ...group, items: group.items.filter((item) => item.to !== "/workflow-guide") }));
+  // FIX: DO NOT filter out workflow-guide - show ALL hidden pages
+  const groups = MENUS[key];
   const RoleIcon = ROLE_ICON[key];
 
   return (
