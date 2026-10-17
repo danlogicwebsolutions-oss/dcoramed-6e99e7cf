@@ -18,6 +18,7 @@ import { startHospitalInvoicePayment, confirmHospitalInvoicePayment } from "@/li
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { PatientChart, ageSex, type ChartPatient } from "@/components/hospital/patient-chart";
 import { IntakeBill } from "@/components/hospital/intake-bill";
+import { HospitalPatientWallet } from "@/components/hospital/patient-wallet";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { validateHospitalRegistration } from "@/lib/nhis-billing";
 import { PaymentMethodSelector } from "@/components/registration/PaymentMethodSelector";
@@ -588,6 +589,7 @@ function PatientProfileDialog({
   onClose: () => void;
   onStartVisit: (patientId: string, complaint: string, type: string) => Promise<boolean>;
 }) {
+  const ctx = useHospital();
   const [complaint, setComplaint] = useState("");
   const [type, setType] = useState("walk_in");
   return (
@@ -635,6 +637,7 @@ function PatientProfileDialog({
               </div>
             </div>
             <PatientChart patient={patient} />
+            {ctx.hospital && <HospitalPatientWallet hospitalId={ctx.hospital.id} patientId={patient.id} patientEmail={patient.email} />}
           </>
         ) : null}
       </DialogContent>

@@ -115,6 +115,18 @@ export const initializeWalletTopup = createServerFn({ method: "POST" }).middlewa
   if (pendingError) throw new Error("Could not record wallet funding; please retry before paying.");
   return { authorizationUrl: json.data.authorization_url, reference };
 });
+export const getHospitalPatientWallet = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((data) => z.object({ patientId: z.string().uuid(), hospitalId: z.string().uuid() }).parse(data)).handler(async ({ data, context }) => {
+  await assertHospitalStaff(context.supabase as never, data.hospitalId, context.userId);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: patient } = await supabaseAdmin.from("hospital_patients").select("id").eq("id", data.patientId).eq("hospital_id", data.hospitalId).maybeSingle();
+  if (!patient) throw new Error("Patient not found in this hospital");
+  const [wallet, pending] = await Promise.all([
+    supabaseAdmin.from("wallets").select("balance").eq("patient_id", patient.id).maybeSingle(),
+    supabaseAdmin.from("wallet_transactions").select("paystack_reference").eq("patient_id", patient.id).eq("hospital_id", data.hospitalId).eq("type", "top_up_pending").eq("status", "pending").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  if (wallet.error || pending.error) throw new Error("Could not load wallet");
+  return { balance: Number(wallet.data?.balance ?? 0), pendingReference: pending.data?.paystack_reference ?? null };
+});
 export const verifyWalletTopup = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((data) => z.object({ reference: z.string() }).parse(data)).handler(async ({ data, context }) => {
   const secret = getPaystackSecret(); if (!secret) throw new Error("Payments not configured.");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
