@@ -23,6 +23,7 @@ import { listNigerianBanks } from "@/lib/bank.functions";
 import { toast } from "sonner";
 import { Loader2, Copy, Mail, Wallet, Users, Clock, MailQuestion, ReceiptText, Banknote, UserPlus, KeyRound } from "lucide-react";
 import { createHospitalStaffAccount, resetHospitalStaffPassword, changeHospitalStaffRole, addHospitalStaffRole, removeHospitalStaffRole } from "@/lib/hospital-staff.functions";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/hospital-admin")({
   head: () => ({
@@ -97,6 +98,8 @@ function HospitalAdmin() {
   const [staffRole, setStaffRole] = useState<JobRole>("receptionist");
   const [staffDept, setStaffDept] = useState<string>("none");
   const [credential, setCredential] = useState<{ email: string; password: string; workstation: string } | null>(null);
+  const [resetTarget, setResetTarget] = useState<Staff | null>(null);
+  const [newPassword, setNewPassword] = useState("");
 
   const [inviteName, setInviteName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
@@ -255,13 +258,15 @@ function HospitalAdmin() {
   }
 
   async function resetPassword(row: Staff) {
+    setBusy(true);
     try {
-      const res = await resetStaffPassword({ data: { staffId: row.id } });
+      const res = await resetStaffPassword({ data: { staffId: row.id, password: newPassword } });
       setCredential({ email: res.email, password: res.password, workstation: "their workstation" });
+      setResetTarget(null); setNewPassword("");
       toast.success("New temporary password issued — copy it from the panel above.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not reset the password");
-    }
+    } finally { setBusy(false); }
   }
 
   async function addRole(row: Staff, jobRole: JobRole) {
@@ -715,7 +720,7 @@ function HospitalAdmin() {
                       {staff.filter((o) => o.email === s.email).length > 1 ? (
                         <Button size="sm" variant="outline" onClick={() => removeRole(s)}>Remove role</Button>
                       ) : null}
-                      <Button size="sm" variant="outline" onClick={() => resetPassword(s)}>
+                      <Button size="sm" variant="outline" onClick={() => { setResetTarget(s); setNewPassword(""); }}>
                         <KeyRound className="h-3.5 w-3.5" /> Reset password
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => toggleStaff(s)}>
@@ -729,6 +734,15 @@ function HospitalAdmin() {
           </Table>
         </CardContent>
       </Card></>}
+      <Dialog open={!!resetTarget} onOpenChange={(open) => { if (!busy && !open) { setResetTarget(null); setNewPassword(""); } }}>
+        <DialogContent onInteractOutside={(e) => { if (busy) e.preventDefault(); }}><DialogHeader><DialogTitle>Reset staff password</DialogTitle></DialogHeader>
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (resetTarget) void resetPassword(resetTarget); }}>
+            <Label htmlFor="staff-reset-password">New password for {resetTarget?.full_name}</Label>
+            <Input id="staff-reset-password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={busy} />
+            <Button type="submit" disabled={busy || newPassword.length < 12}><KeyRound className="h-4 w-4" />{busy ? "Saving…" : "Reset password"}</Button>
+          </form>
+        </DialogContent>
+      </Dialog>
     </HospitalPortalShell>
   );
 }

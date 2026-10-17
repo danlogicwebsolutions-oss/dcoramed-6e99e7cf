@@ -59,7 +59,7 @@ export const WORKSTATION_FOR_JOB: Record<string, string> = {
   nurse: "/hospital-nurse",
   doctor: "/hospital-doctor",
   lab_scientist: "/hospital-diagnostics",
-  radiographer: "/hospital-diagnostics",
+  radiographer: "/hospital-radiology",
   pharmacist: "/hospital-pharmacy",
 };
 
@@ -252,7 +252,7 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
 /** Issues a new temporary password for an existing staff account. */
 export const resetHospitalStaffPassword = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ staffId: z.string().uuid() }).parse(data))
+  .inputValidator((data) => z.object({ staffId: z.string().uuid(), password: z.string().min(12).max(128).optional() }).parse(data))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: staff, error } = await supabaseAdmin
@@ -265,7 +265,7 @@ export const resetHospitalStaffPassword = createServerFn({ method: "POST" })
 
     await assertHospitalAdmin(context.supabase as never, staff.hospital_id, context.userId);
 
-    const password = temporaryPassword();
+    const password = data.password ?? temporaryPassword();
     const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(staff.user_id, { password });
     if (updErr) throw new Error(updErr.message);
 

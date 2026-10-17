@@ -1,6 +1,6 @@
 import { pageMeta } from "@/lib/page-meta";
 // @ts-nocheck
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { supabase } from '@/integrations/supabase/client'
 
@@ -28,7 +28,7 @@ function ForgotPasswordPage(){
         {!sent ? <>
           <input value={email} onChange={e=>setEmail(e.target.value)} placeholder="Enter your email (staff/patient/admin)" style={{width:'100%',padding:12,borderRadius:8,border:'1px solid #ddd',marginBottom:12}}/>
           <button onClick={sendReset} disabled={loading} style={{width:'100%',padding:12,background:'#0D5C5B',color:'white',borderRadius:8,fontWeight:700}}>{loading?'Sending...':'Send Reset Link'}</button>
-          <p style={{fontSize:12,marginTop:12,textAlign:'center'}}><a href="/login" style={{color:'#0D5C5B'}}>Back to Login</a></p>
+          <p style={{fontSize:12,marginTop:12,textAlign:'center'}}><Link to="/auth" className="text-primary">Back to Login</Link></p>
         </> : <div style={{background:'#DCFCE7',padding:16,borderRadius:12,textAlign:'center'}}><p style={{fontWeight:700,color:'#16A34A'}}>✅ Email Sent!</p><p style={{fontSize:13}}>Reset link sent to <b>{email}</b><br/>Click link in email to set new preferred password.<br/><br/>Old password will be invalid after you change.</p><button onClick={()=>setSent(false)} style={{marginTop:10,padding:'8px 12px',background:'white',borderRadius:8}}>Resend</button></div>}
       </div>
     </div>

@@ -120,13 +120,14 @@ function HospitalInventory() {
   }
 
   async function savePrices(d: Drug) {
+    if (!hospitalId) return;
     const edit = editing[d.id];
     if (!edit) return;
     const price = edit.price === "" ? d.unit_price_kobo : Math.round(Number(edit.price) * 100);
     const cost = edit.cost === "" ? d.cost_price_kobo : Math.round(Number(edit.cost) * 100);
     if (!Number.isFinite(price) || !Number.isFinite(cost) || price < 0 || cost < 0) { toast.error("Enter a valid amount"); return; }
     const { error } = await supabase.from("hospital_drugs")
-      .update({ unit_price_kobo: price, cost_price_kobo: cost }).eq("id", d.id);
+      .update({ unit_price_kobo: price, cost_price_kobo: cost }).eq("id", d.id).eq("hospital_id", hospitalId);
     if (error) { toast.error(error.message); return; }
     setEditing((p) => { const n = { ...p }; delete n[d.id]; return n; });
     toast.success("Price updated");
@@ -134,7 +135,8 @@ function HospitalInventory() {
   }
 
   async function toggleActive(d: Drug) {
-    const { error } = await supabase.from("hospital_drugs").update({ is_active: !d.is_active }).eq("id", d.id);
+    if (!hospitalId) return;
+    const { error } = await supabase.from("hospital_drugs").update({ is_active: !d.is_active }).eq("id", d.id).eq("hospital_id", hospitalId);
     if (error) { toast.error(error.message); return; }
     await load();
   }

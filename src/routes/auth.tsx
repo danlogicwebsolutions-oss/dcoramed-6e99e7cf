@@ -18,6 +18,8 @@ import { friendlyAuthError } from "@/lib/auth-errors";
 import loginPhoto from "@/assets/login-team.jpg.asset.json";
 import { useServerFn } from "@tanstack/react-start";
 import { submitSupportMessage } from "@/lib/support.functions";
+import { useHospital, JOB_ROLE_LABEL } from "@/hooks/use-hospital";
+import { WORKSTATION_FOR_JOB } from "@/lib/hospital-staff.functions";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -62,20 +64,26 @@ const ADMIN_PORTAL = {
 function AuthPage() {
   const nav = useNavigate();
   const { session, loading, roles, primaryRole } = useAuth();
+  const hospital = useHospital();
   const [portal, setPortal] = useState<Portal>(PORTALS[0]);
   const [mode, setMode] = useState("signin");
 
   // Role-based redirect matrix: wait for roles to resolve, then send each
   // account type to its own portal home (fallback: /dashboard).
   useEffect(() => {
-    if (loading || !session) return;
+    if (loading || !session || hospital.loading) return;
+    if (hospital.hospital && hospital.jobRole && primaryRole !== "platform_admin") {
+      toast.success(`Welcome ${JOB_ROLE_LABEL[hospital.jobRole] ?? hospital.jobRole} at ${hospital.hospital.name}`);
+      nav({ to: WORKSTATION_FOR_JOB[hospital.jobRole] ?? "/hospital", replace: true });
+      return;
+    }
     if (roles.length === 0) {
       const t = setTimeout(() => nav({ to: "/dashboard", replace: true }), 1500);
       return () => clearTimeout(t);
     }
     nav({ to: homeForRole(primaryRole), replace: true });
     return;
-  }, [loading, session, roles, primaryRole, nav]);
+  }, [loading, session, roles, primaryRole, nav, hospital.loading, hospital.hospital, hospital.jobRole]);
 
   // Explain a bounce-back caused by an expired or invalid session.
   useEffect(() => {
@@ -203,8 +211,8 @@ function SignInForm() {
         <Label htmlFor="si-pw">Password</Label>
         <div className="login-input-wrap"><LockKeyhole aria-hidden="true" /><Input id="si-pw" type={showPassword ? "text" : "password"} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /><Button type="button" variant="ghost" size="icon" className="login-password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff /> : <Eye />}</Button></div>
       </div>
-      <div className="flex justify-end"><Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={forgot}>Forgot password?</Button></div>
       <Button type="submit" className="login-submit w-full" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}Login</Button>
+      <div className="flex justify-end"><Link to="/forgot-password" className="text-xs text-primary">Forgot password?</Link></div>
       {needsVerify && <div className="space-y-2 text-xs text-muted-foreground"><p>Your email address isn't verified yet.</p><Button type="button" variant="outline" onClick={resendVerification} disabled={resending || cooldown > 0} className="w-full">{cooldown > 0 ? `Resend verification email (${cooldown}s)` : "Resend verification email"}</Button></div>}
       <div className="login-divider"><span>or continue with</span></div>
       <div className="grid grid-cols-2 gap-3">
