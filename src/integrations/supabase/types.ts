@@ -7654,6 +7654,10 @@ export type Database = {
         Returns: undefined
       }
       hms_complete_injection: { Args: { _rx_id: string }; Returns: undefined }
+      hms_dispense_prescription: {
+        Args: { _hospital_id: string; _rx_id: string }
+        Returns: Json
+      }
       hms_oxygen_event: {
         Args: {
           _event: string

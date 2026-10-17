@@ -218,6 +218,13 @@
       "when": 1792217940663,
       "tag": "0030_secure_wallet_fintech",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1792257010832,
+      "tag": "0031_atomic_hospital_prescription_dispensing",
+      "breakpoints": true
     }
   ]
 }
