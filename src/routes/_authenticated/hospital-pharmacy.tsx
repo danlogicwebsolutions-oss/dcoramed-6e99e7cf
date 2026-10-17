@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
 import { useHospital } from "@/hooks/use-hospital";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,7 +36,6 @@ type Rx = {
 
 function PharmacyStation() {
   const ctx = useHospital();
-  const { user } = useAuth();
   const hospitalId = ctx.hospital?.id ?? null;
   const [rows, setRows] = useState<Encounter[]>([]);
   const [scripts, setScripts] = useState<Rx[]>([]);
@@ -68,51 +66,24 @@ function PharmacyStation() {
   useEffect(() => { void load(); }, [load]);
 
   async function dispense(item: Rx) {
-    if (!hospitalId) return;
+    if (!hospitalId || busy) return;
     setBusy(item.id);
-    // Match the prescription against the hospital drug store so dispensing
-    // deducts stock automatically and keeps inventory accounting accurate.
-    const { data: drug } = await supabase
-      .from("hospital_drugs")
-      .select("id, unit_price_kobo, stock_on_hand")
-      .eq("hospital_id", hospitalId)
-      .eq("is_active", true)
-      .ilike("name", item.medication.trim())
-      .maybeSingle();
-
-    const typedPrice = prices[item.id] ? Math.round(Number(prices[item.id]) * 100) : null;
-    const price =
-      typedPrice !== null && Number.isFinite(typedPrice)
-        ? typedPrice
-        : (drug?.unit_price_kobo ?? item.unit_price_kobo);
-
-    const { error } = await supabase.from("hospital_prescriptions").update({
-      status: "dispensed",
-      dispensed_by: user?.id ?? null,
-      dispensed_at: new Date().toISOString(),
-      unit_price_kobo: typeof price === "number" && Number.isFinite(price) ? price : undefined,
-    }).eq("id", item.id);
-    if (error) { setBusy(null); toast.error(error.message); return; }
-
-    const qty = item.quantity && item.quantity > 0 ? item.quantity : 1;
-    if (drug) {
-      const { error: moveErr } = await supabase.from("hospital_stock_movements").insert({
-        hospital_id: hospitalId,
-        drug_id: drug.id,
-        direction: "out",
-        quantity: qty,
-        unit_value_kobo: typeof price === "number" && Number.isFinite(price) ? price : drug.unit_price_kobo,
-        reason: "dispensed",
-        reference: `RX-${item.id.slice(0, 8)}`,
-        recorded_by: user?.id ?? null,
+    try {
+      const { data, error } = await supabase.rpc("hms_dispense_prescription", {
+        _rx_id: item.id,
+        _hospital_id: hospitalId,
       });
-      if (moveErr) toast.warning(`Dispensed, but stock was not deducted: ${moveErr.message}`);
-      else toast.success(`Medication dispensed · ${qty} deducted from the drug store`);
-    } else {
-      toast.success("Medication dispensed (not found in the drug store, so stock was unchanged)");
+      if (error) { toast.error(error.message); return; }
+      const result = data as { already_dispensed?: boolean; stock_deducted?: boolean; quantity?: number } | null;
+      if (result?.already_dispensed) toast.info("This medication was already dispensed");
+      else if (result?.stock_deducted) toast.success(`Medication dispensed · ${result.quantity} deducted from the drug store`);
+      else toast.success("Medication dispensed (not found in the drug store, so stock was unchanged)");
+      await load();
+    } catch {
+      toast.error("Could not confirm dispensing. Check the prescription before retrying.");
+    } finally {
+      setBusy(null);
     }
-    setBusy(null);
-    await load();
   }
 
   async function billRx(item: Rx) {
@@ -223,7 +194,7 @@ function PharmacyStation() {
                           <Badge className={i.release_status === "partial" ? "bg-amber-500 text-white hover:bg-amber-500" : "bg-emerald-600 text-white hover:bg-emerald-600"}>
                             {i.release_status === "partial" ? "PARTIALLY PAID" : i.release_status === "released" ? (i.payer_type === "hmo" ? "HMO APPROVED" : "CLEARED") : "PAID"}
                           </Badge>
-                          <Button size="sm" disabled={busy === i.id} onClick={() => dispense(i)}>Dispense</Button>
+                          <Button size="sm" disabled={busy !== null} onClick={() => dispense(i)}>Dispense</Button>
                         </div>
                       )}
                     </li>
