@@ -260,6 +260,13 @@
       "when": 1792258391796,
       "tag": "0036_hospital_collection_and_role_write_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1792258552258,
+      "tag": "0037_verified_invoice_department_release",
+      "breakpoints": true
     }
   ]
 }
