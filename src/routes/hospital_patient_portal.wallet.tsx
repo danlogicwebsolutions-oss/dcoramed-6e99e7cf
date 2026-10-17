@@ -45,7 +45,7 @@ function ClassicPatientWallet(){
         ref: 'DCORA-'+Date.now(),
         metadata: { patient_id: patient.id },
         callback: async (response:any)=>{
-          await supabase.rpc('credit_patient_wallet',{p_patient_id: patient.id, p_amount: amount, p_method: 'paystack', p_reference: response.reference})
+          await  (supabase.rpc as any)('credit_patient_wallet',{p_patient_id: patient.id, p_amount: amount, p_method: 'paystack', p_reference: response.reference})
           alert('Wallet funded ₦'+amount.toLocaleString())
           setLoading(false); load()
         },

@@ -40,6 +40,8 @@ const ROLE_ALLOW: Record<AppRole, string[]> = {
   lab_admin: [...SHARED, "/dashboard", "/lab-orders", "/inventory", "/earnings", "/provider-onboarding", "/credentials", "/hospital-diagnostics", "/hmo-claims"],
   hmo_admin: [...SHARED, "/dashboard", "/hmo-claims", "/earnings", "/provider-onboarding", "/credentials", "/payments"],
   platform_admin: [...SHARED, "/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-emails", "/admin-onboarding", "/access-logs", "/system-status", "/auth-health", "/privacy-and-terms-and-compliance", "/go-live", "/hmo-claims", "/hospital", "/hospital-admin", "/admin-hospitals"],
+  radiology_admin: [...SHARED, "/dashboard", "/hospital-radiology", "/patients", "/lab-orders", "/hospital", "/hospital-doctor", "/hospital-doctor-dashboard"],
+  it_admin: [...SHARED, "/dashboard", "/hospital-it", "/hospital-it-dashboard", "/system-status", "/hospital", "/hospital-admin"],
 };
 
 const ROLE_LANDING: Record<AppRole, string> = {
@@ -54,6 +56,8 @@ const ROLE_LANDING: Record<AppRole, string> = {
   lab_admin: "/lab-orders",
   hmo_admin: "/hmo-claims",
   platform_admin: "/admin",
+  radiology_admin: "/hospital-radiology",
+  it_admin: "/hospital-it-dashboard",
 };
 
 function AuthenticatedLayout() {

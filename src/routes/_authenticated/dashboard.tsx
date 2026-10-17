@@ -1,7 +1,7 @@
 import { PaymentAlertBanner } from "@/components/payment-alert-banner";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
+import { useAuth, ROLE_LABEL, type AppRole, homeForRole } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -98,6 +98,8 @@ function HospitalCards({ role }: { role: AppRole | null }) {
 }
 
 function ProviderFirstRunPrompt({ userId }: { userId: string | null }) {
+  const { primaryRole, user } = useAuth();
+  const navigate = useNavigate();
   const [needsSetup, setNeedsSetup] = useState(false);
   
   useEffect(() => {
