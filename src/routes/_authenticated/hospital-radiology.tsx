@@ -1,3 +1,4 @@
+import { pageMeta } from "@/lib/page-meta";
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/integrations/supabase/client'
@@ -132,5 +133,6 @@ function RadiologyPage() {
 }
 
 export const Route = createFileRoute('/_authenticated/hospital-radiology')({
+  head: () => pageMeta("Hospital Radiology", "Manage D-Coramed hospital scan requests and radiology reports."),
   component: RadiologyPage,
 })

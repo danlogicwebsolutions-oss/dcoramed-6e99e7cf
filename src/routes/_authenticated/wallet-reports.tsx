@@ -1,3 +1,4 @@
+import { pageMeta } from "@/lib/page-meta";
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/integrations/supabase/client'
@@ -21,4 +22,5 @@ function WalletReportsAlias(){
     </div>
   )
 }
-export const Route = createFileRoute('/_authenticated/wallet-reports')({ component: WalletReportsAlias })
+export const Route = createFileRoute('/_authenticated/wallet-reports')({
+  head: () => pageMeta("Wallet Funding Summary", "View D-Coramed wallet funding totals and daily deposits."), component: WalletReportsAlias })

@@ -1,6 +1,8 @@
+import { pageMeta } from "@/lib/page-meta";
 import { createFileRoute } from '@tanstack/react-router'
 import { useHospitalPatient } from '@/components/patient/HospitalPatientAdapter'
-export const Route = createFileRoute('/hospital/patient/portal')({component:HospitalPatientPortal})
+export const Route = createFileRoute('/hospital/patient/portal')({
+  head: () => pageMeta("Hospital Patient Record", "View your D-Coramed hospital encounters, prescriptions, vitals and invoices."),component:HospitalPatientPortal})
 function HospitalPatientPortal(){
   const pid=new URLSearchParams(window.location.search).get('id')||localStorage.getItem('current_patient_id')||''
   const {patient,hospitalData,portalLogin}=useHospitalPatient(pid)

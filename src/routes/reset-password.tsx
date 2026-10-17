@@ -1,3 +1,4 @@
+import { pageMeta } from "@/lib/page-meta";
 // @ts-nocheck
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
@@ -79,4 +80,5 @@ function ResetPasswordPage(){
     </div>
   )
 }
-export const Route = createFileRoute('/reset-password')({component: ResetPasswordPage})
+export const Route = createFileRoute('/reset-password')({
+  head: () => pageMeta("Set a New Password", "Update your D-Coramed account password using a recovery link."),component: ResetPasswordPage})
