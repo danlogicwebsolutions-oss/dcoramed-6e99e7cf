@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Loader2 } from "lucide-react";
 
 type Price = { code: string; name: string; category: string; amount_kobo: number };
-export type IntakeInvoice = { id: string; status: string; total_kobo: number };
+export type IntakeInvoice = { id: string; status: string; total_kobo: number; amount_paid_kobo?: number };
 
 const naira = (k: number) => `₦${(k / 100).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`;
 
@@ -45,7 +45,7 @@ export function IntakeBill({
       const since = new Date(Date.now() - days * 86400000).toISOString();
       const { data: invs } = await supabase.from("hospital_invoices")
         .select("id, paid_at, hospital_invoice_items(category)")
-        .in("encounter_id", ids).eq("status", "paid").gte("paid_at", since).order("paid_at", { ascending: false });
+        .eq("hospital_id", hospitalId).in("encounter_id", ids).eq("status", "paid").gte("paid_at", since).order("paid_at", { ascending: false });
       const hit = (invs ?? []).find((i: any) => (i.hospital_invoice_items ?? []).some((it: any) => it.category === "consultation" || it.category === "specialist"));
       if (hit?.paid_at) {
         setValidUntil(new Date(new Date(hit.paid_at).getTime() + days * 86400000));
@@ -81,9 +81,7 @@ export function IntakeBill({
   async function pay(method: string) {
     if (!invoice) return;
     setBusy(true);
-    const { error } = await supabase.from("hospital_invoices").update({
-      status: "paid", amount_paid_kobo: invoice.total_kobo, payment_method: method, paid_at: new Date().toISOString(),
-    }).eq("id", invoice.id);
+    const { error } = await supabase.rpc("hms_record_invoice_collection", { _hospital_id: hospitalId, _invoice_id: invoice.id, _amount_kobo: invoice.total_kobo - (invoice.amount_paid_kobo ?? 0), _method: method });
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Payment received — patient can go to vitals");

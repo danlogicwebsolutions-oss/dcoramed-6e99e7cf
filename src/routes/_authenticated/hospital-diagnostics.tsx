@@ -42,7 +42,7 @@ const STATUS_LABEL: Record<string, string> = {
   completed: "Result published",
 };
 
-function Diagnostics() {
+export function Diagnostics({ radiologyOnly = false }: { radiologyOnly?: boolean }) {
   const ctx = useHospital();
   const { user } = useAuth();
   const hospitalId = ctx.hospital?.id ?? null;
@@ -70,11 +70,13 @@ function Diagnostics() {
     const { data: encs } = await supabase
       .from("hospital_encounters")
       .select("id, hospital_patient_id")
+      .eq("hospital_id", hospitalId)
       .in("id", encounterIds);
     const patientIds = Array.from(new Set((encs ?? []).map((e) => e.hospital_patient_id)));
     const { data: pats } = await supabase
       .from("hospital_patients")
       .select("id, full_name, mrn")
+      .eq("hospital_id", hospitalId)
       .in("id", patientIds.length ? patientIds : ["00000000-0000-0000-0000-000000000000"]);
     const byPatient = new Map((pats ?? []).map((p) => [p.id, { name: p.full_name, mrn: p.mrn }]));
     const map: Record<string, PatientInfo> = {};
@@ -89,7 +91,8 @@ function Diagnostics() {
 
   async function update(id: string, patch: Record<string, unknown>, ok: string) {
     setBusy(id);
-    const { error } = await supabase.from("hospital_diagnostic_orders").update(patch as never).eq("id", id);
+    if (!hospitalId) return;
+    const { error } = await supabase.from("hospital_diagnostic_orders").update(patch as never).eq("id", id).eq("hospital_id", hospitalId);
     setBusy(null);
     if (error) { toast.error(error.message); return; }
     toast.success(ok);
@@ -106,7 +109,7 @@ function Diagnostics() {
   }
 
   // Strict department split: lab scientists see only lab work, radiographers only imaging.
-  const seesLab = ctx.jobRole !== "radiographer";
+  const seesLab = !radiologyOnly && ctx.jobRole !== "radiographer";
   const seesRad = ctx.jobRole !== "lab_scientist";
   const lab = useMemo(() => seesLab ? orders.filter((o) => o.order_kind !== "radiology" && o.status !== "completed") : [], [orders, seesLab]);
   const radiology = useMemo(() => seesRad ? orders.filter((o) => o.order_kind === "radiology" && o.status !== "completed") : [], [orders, seesRad]);
@@ -194,7 +197,7 @@ function Diagnostics() {
       ctx={ctx}
       title="Laboratory & radiology worklist"
       description="Work through requested investigations by department and publish results straight back to the doctor for review."
-      allowed={["lab_scientist", "radiographer", "nurse"]}
+      allowed={radiologyOnly ? ["radiographer"] : ["lab_scientist", "radiographer"]}
     >
       <Tabs defaultValue={seesLab ? "lab" : "radiology"}>
         <TabsList>

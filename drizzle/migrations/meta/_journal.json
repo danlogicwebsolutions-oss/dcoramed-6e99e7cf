@@ -232,6 +232,55 @@
       "when": 1792257412354,
       "tag": "0032_hospital_diagnostic_review_handoff",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1792258075109,
+      "tag": "0033_hospital_nhis_claims_and_tenant_boundaries",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1792258164913,
+      "tag": "0034_nhis_authoritative_vetting_and_catalog_categories",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1792258322859,
+      "tag": "0035_atomic_verified_wallet_and_invoice_settlement",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1792258391796,
+      "tag": "0036_hospital_collection_and_role_write_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1792258552258,
+      "tag": "0037_verified_invoice_department_release",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1792258698348,
+      "tag": "0038_hospital_wallet_ledger_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1792258715155,
+      "tag": "0039_nhis_draft_invoice_grouping",
+      "breakpoints": true
     }
   ]
 }

@@ -63,7 +63,7 @@ function OxygenDesk() {
     setOrders(os); setCyls((c.data ?? []) as Cyl[]); setRefills((r.data ?? []) as Refill[]);
     const ids = [...new Set(os.map((x) => x.hospital_patient_id))];
     if (ids.length) {
-      const { data } = await supabase.from("hospital_patients").select("id, full_name, mrn, payer_type, hmo_provider").in("id", ids);
+      const { data } = await supabase.from("hospital_patients").select("id, full_name, mrn, payer_type, hmo_provider").eq("hospital_id", hid).in("id", ids);
       setPats(Object.fromEntries((data ?? []).map((p) => [p.id, p as Pat])));
     }
   }, [hid]);
@@ -169,7 +169,7 @@ function Prescribe({ hid, onDone }: { hid: string; onDone: () => Promise<void> }
     if (!pat) { toast.error("Choose a patient"); return; }
     const lpm = Number(f.lpm);
     if (!(lpm > 0 && lpm <= 60)) { toast.error("Flow rate must be 1–60 L/min"); return; }
-    const { data: enc } = await supabase.from("hospital_encounters").select("id").eq("hospital_patient_id", pat.id).is("closed_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const { data: enc } = await supabase.from("hospital_encounters").select("id").eq("hospital_id", hid).eq("hospital_patient_id", pat.id).is("closed_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
     const { error } = await supabase.from("hospital_oxygen_orders").insert({
       hospital_id: hid, hospital_patient_id: pat.id, encounter_id: enc?.id ?? null, delivery_mode: f.mode, target_lpm: lpm,
       target_hours: f.hours ? Number(f.hours) : null, priority: f.priority, notes: f.notes.trim() || null,
@@ -221,14 +221,14 @@ function Stock({ hid, cyls, refills, orders, canEdit, canRefill, onDone }: { hid
     setC({ ...c, serial: "", pressure: "" }); await onDone();
   }
   async function setStatus(id: string, status: string) {
-    const { error } = await supabase.from("hospital_oxygen_cylinders").update({ status, updated_at: new Date().toISOString() }).eq("id", id);
+    const { error } = await supabase.from("hospital_oxygen_cylinders").update({ status, updated_at: new Date().toISOString() }).eq("id", id).eq("hospital_id", hid);
     if (error) toast.error(error.message); else await onDone();
   }
   async function addRefill() {
     const cost = Math.round(Number(r.cost || 0) * 100);
     const { error } = await supabase.from("hospital_oxygen_refills").insert({ hospital_id: hid, cylinder_id: r.cylinder || null, vendor: r.vendor.trim() || null, cost_kobo: cost, status: "received" });
     if (error) { toast.error(error.message); return; }
-    if (r.cylinder) await supabase.from("hospital_oxygen_cylinders").update({ status: "available", last_checked_at: new Date().toISOString() }).eq("id", r.cylinder);
+    if (r.cylinder) await supabase.from("hospital_oxygen_cylinders").update({ status: "available", last_checked_at: new Date().toISOString() }).eq("id", r.cylinder).eq("hospital_id", hid);
     setR({ cylinder: "", vendor: "", cost: "" }); toast.success("Refill recorded"); await onDone();
   }
   return (

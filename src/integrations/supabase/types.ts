@@ -2433,9 +2433,13 @@ export type Database = {
           hospital_id: string
           hospital_patient_id: string
           id: string
+          nhis_covered_amount: number | null
           opened_by: string | null
+          patient_payable: number | null
+          payer_type: string | null
           stage: Database["public"]["Enums"]["hospital_encounter_stage"]
           status: string
+          total_amount: number | null
           updated_at: string
           visit_type: string
         }
@@ -2449,9 +2453,13 @@ export type Database = {
           hospital_id: string
           hospital_patient_id: string
           id?: string
+          nhis_covered_amount?: number | null
           opened_by?: string | null
+          patient_payable?: number | null
+          payer_type?: string | null
           stage?: Database["public"]["Enums"]["hospital_encounter_stage"]
           status?: string
+          total_amount?: number | null
           updated_at?: string
           visit_type?: string
         }
@@ -2465,9 +2473,13 @@ export type Database = {
           hospital_id?: string
           hospital_patient_id?: string
           id?: string
+          nhis_covered_amount?: number | null
           opened_by?: string | null
+          patient_payable?: number | null
+          payer_type?: string | null
           stage?: Database["public"]["Enums"]["hospital_encounter_stage"]
           status?: string
+          total_amount?: number | null
           updated_at?: string
           visit_type?: string
         }
@@ -2990,6 +3002,7 @@ export type Database = {
       hospital_invoices: {
         Row: {
           amount_paid_kobo: number
+          claim_batch_id: string | null
           created_at: string
           encounter_id: string
           hospital_id: string
@@ -2997,9 +3010,11 @@ export type Database = {
           invoice_kind: string
           invoice_number: string | null
           issued_by: string | null
+          nhis_covered_kobo: number | null
           paid_at: string | null
           paid_online: boolean
           payer_email: string | null
+          payer_type: string | null
           payment_method: string | null
           paystack_reference: string | null
           status: string
@@ -3008,6 +3023,7 @@ export type Database = {
         }
         Insert: {
           amount_paid_kobo?: number
+          claim_batch_id?: string | null
           created_at?: string
           encounter_id: string
           hospital_id: string
@@ -3015,9 +3031,11 @@ export type Database = {
           invoice_kind?: string
           invoice_number?: string | null
           issued_by?: string | null
+          nhis_covered_kobo?: number | null
           paid_at?: string | null
           paid_online?: boolean
           payer_email?: string | null
+          payer_type?: string | null
           payment_method?: string | null
           paystack_reference?: string | null
           status?: string
@@ -3026,6 +3044,7 @@ export type Database = {
         }
         Update: {
           amount_paid_kobo?: number
+          claim_batch_id?: string | null
           created_at?: string
           encounter_id?: string
           hospital_id?: string
@@ -3033,9 +3052,11 @@ export type Database = {
           invoice_kind?: string
           invoice_number?: string | null
           issued_by?: string | null
+          nhis_covered_kobo?: number | null
           paid_at?: string | null
           paid_online?: boolean
           payer_email?: string | null
+          payer_type?: string | null
           payment_method?: string | null
           paystack_reference?: string | null
           status?: string
@@ -3066,6 +3087,85 @@ export type Database = {
           },
           {
             foreignKeyName: "hospital_invoices_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_nhis_claim_batches: {
+        Row: {
+          batch_number: string
+          created_at: string
+          created_by: string
+          hospital_id: string
+          id: string
+          status: string
+          total_kobo: number
+        }
+        Insert: {
+          batch_number: string
+          created_at?: string
+          created_by: string
+          hospital_id: string
+          id?: string
+          status?: string
+          total_kobo?: number
+        }
+        Update: {
+          batch_number?: string
+          created_at?: string
+          created_by?: string
+          hospital_id?: string
+          id?: string
+          status?: string
+          total_kobo?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_nhis_claim_batches_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_nhis_price_list: {
+        Row: {
+          category: string
+          hospital_id: string
+          id: string
+          is_nhis_covered: boolean
+          nhis_price: number
+          private_price: number
+          requires_approval: boolean
+          service_name: string
+        }
+        Insert: {
+          category: string
+          hospital_id: string
+          id?: string
+          is_nhis_covered?: boolean
+          nhis_price: number
+          private_price: number
+          requires_approval?: boolean
+          service_name: string
+        }
+        Update: {
+          category?: string
+          hospital_id?: string
+          id?: string
+          is_nhis_covered?: boolean
+          nhis_price?: number
+          private_price?: number
+          requires_approval?: boolean
+          service_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_nhis_price_list_hospital_id_fkey"
             columns: ["hospital_id"]
             isOneToOne: false
             referencedRelation: "hospitals"
@@ -3386,6 +3486,7 @@ export type Database = {
         Row: {
           address: string | null
           allergies: string | null
+          authorization_code: string | null
           blood_group: string | null
           can_login: boolean | null
           created_at: string
@@ -3399,6 +3500,7 @@ export type Database = {
           hmo_employer: string | null
           hmo_enrollee_id: string | null
           hmo_label: string | null
+          hmo_name: string | null
           hmo_plan_type: string | null
           hmo_principal_name: string | null
           hmo_principal_relationship: string | null
@@ -3409,6 +3511,7 @@ export type Database = {
           mrn: string
           next_of_kin_name: string | null
           next_of_kin_phone: string | null
+          nhis_id: string | null
           notes: string | null
           payer_type: string
           payment_method: string | null
@@ -3425,6 +3528,7 @@ export type Database = {
         Insert: {
           address?: string | null
           allergies?: string | null
+          authorization_code?: string | null
           blood_group?: string | null
           can_login?: boolean | null
           created_at?: string
@@ -3438,6 +3542,7 @@ export type Database = {
           hmo_employer?: string | null
           hmo_enrollee_id?: string | null
           hmo_label?: string | null
+          hmo_name?: string | null
           hmo_plan_type?: string | null
           hmo_principal_name?: string | null
           hmo_principal_relationship?: string | null
@@ -3448,6 +3553,7 @@ export type Database = {
           mrn: string
           next_of_kin_name?: string | null
           next_of_kin_phone?: string | null
+          nhis_id?: string | null
           notes?: string | null
           payer_type?: string
           payment_method?: string | null
@@ -3464,6 +3570,7 @@ export type Database = {
         Update: {
           address?: string | null
           allergies?: string | null
+          authorization_code?: string | null
           blood_group?: string | null
           can_login?: boolean | null
           created_at?: string
@@ -3477,6 +3584,7 @@ export type Database = {
           hmo_employer?: string | null
           hmo_enrollee_id?: string | null
           hmo_label?: string | null
+          hmo_name?: string | null
           hmo_plan_type?: string | null
           hmo_principal_name?: string | null
           hmo_principal_relationship?: string | null
@@ -3487,6 +3595,7 @@ export type Database = {
           mrn?: string
           next_of_kin_name?: string | null
           next_of_kin_phone?: string | null
+          nhis_id?: string | null
           notes?: string | null
           payer_type?: string
           payment_method?: string | null
@@ -7640,6 +7749,15 @@ export type Database = {
         }
         Returns: boolean
       }
+      hms_add_nhis_invoice_service: {
+        Args: {
+          _encounter_id: string
+          _hospital_id: string
+          _price_id: string
+          _quantity?: number
+        }
+        Returns: string
+      }
       hms_bill_prescription: {
         Args: { _rx_id: string; _unit_price_kobo: number }
         Returns: undefined
@@ -7654,9 +7772,17 @@ export type Database = {
         Returns: undefined
       }
       hms_complete_injection: { Args: { _rx_id: string }; Returns: undefined }
+      hms_confirm_hospital_wallet_topup: {
+        Args: { _amount_kobo: number; _reference: string }
+        Returns: boolean
+      }
       hms_dispense_prescription: {
         Args: { _hospital_id: string; _rx_id: string }
         Returns: Json
+      }
+      hms_generate_nhis_claim_batch: {
+        Args: { _hospital_id: string; _invoice_ids: string[] }
+        Returns: string
       }
       hms_oxygen_event: {
         Args: {
@@ -7676,10 +7802,32 @@ export type Database = {
         Args: { _copay_percent: number; _order_id: string; _preauth: string }
         Returns: undefined
       }
+      hms_record_invoice_collection: {
+        Args: {
+          _amount_kobo: number
+          _hospital_id: string
+          _invoice_id: string
+          _method: string
+        }
+        Returns: boolean
+      }
       hms_release_vetted_rx: { Args: { _rx_id: string }; Returns: string }
       hms_review_diagnostic_order: {
         Args: { _hospital_id: string; _order_id: string; _review_note: string }
         Returns: Json
+      }
+      hms_seed_nhis_catalog: {
+        Args: { _hospital_id: string }
+        Returns: undefined
+      }
+      hms_settle_verified_invoice: {
+        Args: {
+          _amount_kobo: number
+          _invoice_id: string
+          _method: string
+          _reference: string
+        }
+        Returns: boolean
       }
       hms_vet_order: {
         Args: {

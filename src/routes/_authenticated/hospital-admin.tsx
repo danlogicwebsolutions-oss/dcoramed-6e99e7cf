@@ -122,7 +122,7 @@ function HospitalAdmin() {
       .order("created_at", { ascending: true });
     const ids = [...new Set((enc ?? []).map((e) => e.hospital_patient_id))];
     const { data: pats } = ids.length
-      ? await supabase.from("hospital_patients").select("id, full_name, mrn").in("id", ids)
+      ? await supabase.from("hospital_patients").select("id, full_name, mrn").eq("hospital_id", hospitalId).in("id", ids)
       : { data: [] as { id: string; full_name: string; mrn: string }[] };
     const byId = new Map((pats ?? []).map((p) => [p.id, p]));
     setQueue(
@@ -342,14 +342,16 @@ function HospitalAdmin() {
 
 
   async function toggleStaff(row: Staff) {
-    const { error } = await supabase.from("hospital_staff").update({ is_active: !row.is_active }).eq("id", row.id);
+    if (!hospitalId) return;
+    const { error } = await supabase.from("hospital_staff").update({ is_active: !row.is_active }).eq("id", row.id).eq("hospital_id", hospitalId);
     if (error) { toast.error(error.message); return; }
     toast.success(row.is_active ? "Staff account deactivated" : "Staff account reactivated");
     await load();
   }
 
   async function revokeInvite(id: string) {
-    const { error } = await supabase.from("hospital_staff_invites").update({ status: "revoked" }).eq("id", id);
+    if (!hospitalId) return;
+    const { error } = await supabase.from("hospital_staff_invites").update({ status: "revoked" }).eq("id", id).eq("hospital_id", hospitalId);
     if (error) { toast.error(error.message); return; }
     await load();
   }

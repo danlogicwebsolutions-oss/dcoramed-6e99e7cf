@@ -19,3 +19,6 @@
 - Diagnostic review uses hms_review_diagnostic_order and a database pharmacy-stage guard; all requested results must be complete and reviewed before handoff, while completion triggers keep visits open in the doctor review queue.
 - Both read-only wallet administration surfaces reuse AdminWalletOverview and the server-authorized getAdminWalletOverview, because wallet totals must not depend on missing or browser-privileged RPCs.
 - Hospital administration settings use sidebar-ported tabs and render only the selected section, because bank, staff, catalog and broadcast tools must not clutter the overview.
+- Hospital station access uses active hospital job roles and tenant-scoped policies; login role selections never grant access.
+- NHIS services use hospital-approved price lists and server-calculated coverage; suggested catalog prices require administrator approval.
+- Online hospital settlement and wallet funding use service-only locked transaction functions; desk collections use an authorized atomic collection function to prevent duplicate credits and premature visit closure.

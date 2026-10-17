@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
+import { NhisClaims } from "@/components/hospital/nhis-claims";
 
 export const Route = createFileRoute("/_authenticated/hospital-billing")({
   head: () => ({
@@ -48,7 +49,7 @@ function BillingDesk() {
     : (location.search as Record<string, string | undefined> | undefined)?.tab;
 
   const defaultTab = ctx.jobRole === "nhis_billing_officer" ? "vetting" : "cashier";
-  const activeTab = (searchTab ?? defaultTab) as "cashier" | "vetting" | "approved" | "pending" | "rejected";
+  const activeTab = (searchTab ?? defaultTab) as "cashier" | "nhis" | "vetting" | "approved" | "pending" | "rejected";
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
@@ -74,14 +75,14 @@ function BillingDesk() {
     setItems(list);
     const encIds = Array.from(new Set(list.map((i) => i.encounter_id).filter((x) => !x.startsWith("pt-"))));
     if (!encIds.length) return;
-    const { data: encs } = await supabase.from("hospital_encounters").select("id, patient:hospital_patients(full_name, mrn, hmo_provider, hmo_enrollee_id)").in("id", encIds);
+    const { data: encs } = await supabase.from("hospital_encounters").select("id, patient:hospital_patients(full_name, mrn, hmo_provider, hmo_enrollee_id)").eq("hospital_id", hospitalId).in("id", encIds);
     const map: Record<string, string> = {};
     const hm: Record<string, string> = {};
     for (const e of (encs ?? []) as unknown as { id: string; patient: { hmo_provider: string | null } | null }[]) if (e.patient?.hmo_provider) hm[e.id] = e.patient.hmo_provider;
     setHmoOf(hm);
     const [{ data: hl }, { data: tl }] = await Promise.all([
-      supabase.from("hospital_hmos").select("id, name, default_copay_percent").eq("hospital_id", hospitalId!),
-      supabase.from("hospital_hmo_tariffs").select("hmo_id, item_name, amount_kobo").eq("hospital_id", hospitalId!),
+      supabase.from("hospital_hmos").select("id, name, default_copay_percent").eq("hospital_id", hospitalId),
+      supabase.from("hospital_hmo_tariffs").select("hmo_id, item_name, amount_kobo").eq("hospital_id", hospitalId),
     ]);
     setHmoCfg(hl ?? []); setTariffs(tl ?? []);
     for (const e of (encs ?? []) as unknown as { id: string; patient: { full_name: string; mrn: string; hmo_provider: string | null; hmo_enrollee_id: string | null } | null }[]) {
@@ -193,7 +194,7 @@ function BillingDesk() {
           <p className="font-medium">{i.label}</p>
           <p className="text-xs text-muted-foreground">{names[i.encounter_id] ?? "…"}</p>
         </div>
-        <Badge variant="outline">{i.payer_type === "hmo" ? "NHIS / HMO" : "Private"}</Badge>
+        <Badge variant="outline">{i.payer_type.toUpperCase()}</Badge>
       </div>
       {body}
     </li>
@@ -211,9 +212,10 @@ function BillingDesk() {
         onValueChange={(next) => navigate({ to: "/hospital-billing", search: { tab: next } })}
       >
         <TabsList>
-          <TabsTrigger value="cashier">Cashier queue ({cashier.length})</TabsTrigger>
-          <TabsTrigger value="vetting">NHIS vetting ({vetting.length})</TabsTrigger>
-          <TabsTrigger value="approved">HMO approved — send on ({approved.length})</TabsTrigger>
+          <TabsTrigger value="cashier">Private / co-pay ({cashier.length})</TabsTrigger>
+          <TabsTrigger value="nhis">NHIS Pending</TabsTrigger>
+          <TabsTrigger value="vetting">HMO / NHIS vetting ({vetting.length})</TabsTrigger>
+          <TabsTrigger value="approved">Approved — send on ({approved.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="cashier" className="mt-4">
           {cashier.length === 0 ? <Card><CardContent className="p-6 text-sm text-muted-foreground">Nothing waiting for payment.</CardContent></Card> : (
@@ -257,15 +259,12 @@ function BillingDesk() {
             })}</ul>
           )}
         </TabsContent>
+        <TabsContent value="nhis" className="mt-4">{hospitalId && <NhisClaims hospitalId={hospitalId} jobRole={ctx.jobRole} />}</TabsContent>
         <TabsContent value="vetting" className="mt-4">
           {vetting.length === 0 ? <Card><CardContent className="p-6 text-sm text-muted-foreground">No HMO orders waiting for vetting.</CardContent></Card> : (
             <ul className="space-y-3">{vetting.map((i) => row(i, (
               <div className="flex flex-wrap items-center gap-2">
-                <Input className="h-8 w-40" placeholder="Pre-auth code" value={input[i.id]?.pre ?? ""} onChange={(e) => set(i.id, "pre", e.target.value)} />
-                <Input className="h-8 w-24" inputMode="decimal" placeholder={`Co-pay ${suggest(i).pct}%`} value={input[i.id]?.pct ?? ""} onChange={(e) => set(i.id, "pct", e.target.value)} />
-                {true ? (
-                  <Input className="h-8 w-32" inputMode="decimal" placeholder={`Tariff ₦${suggest(i).tariff / 100}`} value={input[i.id]?.total ?? ""} onChange={(e) => set(i.id, "total", e.target.value)} />
-                ) : null}
+                {i.payer_type === "nhis" ? <Badge variant="secondary">Covered 10% · approved NHIS tariff</Badge> : <><Input className="h-8 w-40" placeholder="Pre-auth code" value={input[i.id]?.pre ?? ""} onChange={(e) => set(i.id, "pre", e.target.value)} /><Input className="h-8 w-24" inputMode="decimal" placeholder={`Co-pay ${suggest(i).pct}%`} value={input[i.id]?.pct ?? ""} onChange={(e) => set(i.id, "pct", e.target.value)} /><Input className="h-8 w-32" inputMode="decimal" placeholder={`Tariff ₦${suggest(i).tariff / 100}`} value={input[i.id]?.total ?? ""} onChange={(e) => set(i.id, "total", e.target.value)} /></>}
                 <Button size="sm" disabled={busy === i.id || (ctx.jobRole !== "nhis_billing_officer" && ctx.jobRole !== "hospital_admin")} onClick={() => vet(i)}>Approve & route</Button>
               </div>
             )))}</ul>

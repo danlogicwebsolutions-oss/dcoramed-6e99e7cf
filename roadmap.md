@@ -1,10 +1,14 @@
 # Roadmap
+- [x] Implement hospital station role checks and restrictive tenant boundaries; explicit NHIS identification/authorization, approved 20-price catalog, covered 10% copay, claims/CSV and dashboard counters.
+- [x] Repair duplicate patient/hospital wallet funding and exact invoice verification; atomic desk collection, paid order release, reception funding controls and legacy patient portal redirect.
+- [ ] Verify NHIS/private triage-to-discharge and real Paystack funding with approved hospital staff/patient accounts; current signed-in account has no hospital membership.
+- [ ] Complete wallet spending/reconciliation and private diagnostics price validation with live hospital configuration before production sign-off.
 - [x] Continue hospital readiness: completed diagnostic review advances eligible visits to pharmacy only after all results are reviewed; fixed completion triggers hiding visits; 13 handoff tests and 49 regression tests passed. Live hospital-account check remains blocked below.
 - [x] Continue hospital readiness: pharmacy dispensing and stock deduction commit atomically; existing payment/vetting gates preserved; 14 isolated database tests and 35 regression tests passed.
 - [x] Hospital readiness: repair wallet/IT build errors, restore complete admin and patient-care tools; automatic build OK and 35 tests passed.
 - [x] Hospital readiness: organize 26 modules into four groups; 13 existing React destinations and 13 explicitly pending, remove dead sidebar destinations.
-- [ ] Hospital readiness: integrate 13 legacy-only modules — blocked on approval to replace unrestricted legacy data access with hospital/role isolation.
-- [ ] Hospital readiness: implement complete NHIS claims and coverage flow — blocked on conflicting zero/10% copay rules and benefit/tariff confirmation.
+- [ ] Hospital readiness: integrate 13 legacy-only modules with approved hospital/role isolation; do not expose unrestricted legacy data.
+- [x] Hospital readiness: implement NHIS claims and coverage calculation using requested 10% covered copay and private price for uncovered services; suggested tariffs still require hospital approval and real NHIS claims submission is not integrated.
 - [ ] Hospital readiness: verify hospital staff and patient end-to-end — available requesting-user session is independent doctor; hospital account approval required.
 - [x] Move homepage video below the opening section and arrange patient care, hospital tools, provider onboarding and trust content into consecutive sections.
 - [x] Match login to split-screen reference; desktop/mobile rendering, role selection, signup form, login error handling and existing hospital-admin session redirect verified. Apple sign-in unavailable; no signup or recovery email sent.

@@ -1,0 +1,1 @@
+DO $$ DECLARE definition text; BEGIN SELECT pg_get_functiondef('public.hms_add_nhis_invoice_service(uuid,uuid,uuid,integer)'::regprocedure) INTO definition; definition:=replace(definition,'status=''unpaid''','status IN (''draft'',''unpaid'')'); EXECUTE definition; END $$;

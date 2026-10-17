@@ -14,6 +14,8 @@ import { AccountPhotoDialog } from "@/components/account-photo-dialog";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { useHospitalAccount } from "@/hooks/use-hospital-account";
 import { WorkspaceNavigationProvider } from "@/components/workspace-navigation";
+import { useHospital } from "@/hooks/use-hospital";
+import { canAccessHospitalStation, HOSPITAL_STATIONS } from "@/lib/hospital-access";
 
 const HOSPITAL_BLOCKED = ["/provider-onboarding", "/credentials", "/earnings", "/email-preferences", "/audit-logs", "/availability", "/booking-inbox", "/appointments", "/performance"];
 
@@ -74,9 +76,13 @@ function AuthenticatedLayout() {
   }, [loading, session, nav]);
 
   const { loading: hLoading, isHospital } = useHospitalAccount();
+  const hospitalContext = useHospital();
+  const hospitalStation = pathname === "/hospital" || Object.keys(HOSPITAL_STATIONS).some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const stationAllowed = canAccessHospitalStation(pathname, hospitalContext.hospital?.id ?? null, hospitalContext.jobRole);
 
   useEffect(() => {
     if (loading || !session || !primaryRole) return;
+    if (hospitalStation && !hospitalContext.loading && hospitalContext.hospital) return;
     const allowed = ROLE_ALLOW[primaryRole] ?? ROLE_ALLOW.patient;
     const ok = allowed.some((p) => pathname === p || pathname.startsWith(p + "/"));
     if (!ok) {
@@ -91,7 +97,7 @@ function AuthenticatedLayout() {
         nav({ to: "/dashboard", replace: true });
       }
     }
-  }, [loading, session, primaryRole, pathname, nav, hLoading, isHospital]);
+  }, [loading, session, primaryRole, pathname, nav, hLoading, isHospital, hospitalStation, hospitalContext.loading, hospitalContext.hospital]);
 
   useEffect(() => {
     if (loading || !session || primaryRole !== "platform_admin") return;
@@ -199,7 +205,9 @@ function AuthenticatedLayout() {
                 </p>
               </div>
             ) : (
-              <Outlet />
+              hospitalStation && hospitalContext.loading ? <div className="p-8"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div> : hospitalStation && !stationAllowed && pathname !== "/hospital" ? (
+                <div role="alert" className="p-8"><h1 className="text-xl font-semibold">Hospital access required</h1><p className="mt-2 text-muted-foreground">Your active hospital role does not permit this station.</p></div>
+              ) : <Outlet />
             )}
           </main>
         </div>

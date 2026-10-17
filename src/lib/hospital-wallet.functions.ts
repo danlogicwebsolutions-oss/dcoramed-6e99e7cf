@@ -3,26 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { getPaystackSecret } from "@/lib/paystack-key";
-
-// SECURITY FIX: Payment must only be confirmed via Paystack webhook, not client return page
-// Client-side verification is INSECURE and allows staff to fake payment.
-// This function now requires server-side Paystack secret verification and amount match.
-async function verifyPaystackTransactionStrict(reference: string, expectedAmount: number, expectedInvoiceId: string) {
-  const secret = process.env.PAYSTACK_SECRET_KEY || process.env.VITE_PAYSTACK_SECRET_KEY;
-  if (!secret) throw new Error("Paystack secret not configured - cannot verify payment");
-  // Verify with Paystack API server-side
-  const res = await fetch(`https://api.paystack.co/transaction/verify/${reference}`, {
-    headers: { Authorization: `Bearer ${secret}` }
-  });
-  const json = await res.json();
-  if (!json.status || json.data.status !== "success") throw new Error("Paystack verification failed");
-  if (json.data.metadata?.invoice_id && json.data.metadata.invoice_id !== expectedInvoiceId) {
-    throw new Error("Invoice mismatch");
-  }
-  if (json.data.amount !== expectedAmount * 100) throw new Error("Amount mismatch - possible fraud");
-  return json.data;
-}
-
+import { validHospitalPayment } from "@/lib/payment-verification";
 
 async function assertHospitalAdmin(supabase: { from: (t: string) => any }, hospitalId: string, userId: string): Promise<{ name: string; email: string | null }> {
   const { data: hospital } = await supabase.from("hospitals").select("id, name, email, owner_user_id").eq("id", hospitalId).maybeSingle();
@@ -36,7 +17,7 @@ async function assertHospitalStaff(supabase: { from: (t: string) => any }, hospi
   const { data: hospital } = await supabase.from("hospitals").select("id, owner_user_id").eq("id", hospitalId).maybeSingle();
   if (!hospital) throw new Error("Hospital not found.");
   if (hospital.owner_user_id === userId) return;
-  const { data: staff } = await supabase.from("hospital_staff").select("id").eq("hospital_id", hospitalId).eq("user_id", userId).eq("is_active", true).maybeSingle();
+  const { data: staff } = await supabase.from("hospital_staff").select("id").eq("hospital_id", hospitalId).eq("user_id", userId).eq("is_active", true).in("job_role", ["hospital_admin", "receptionist", "cashier", "billing_officer", "nhis_billing_officer"]).maybeSingle();
   if (!staff) throw new Error("You are not on this hospital's staff list.");
 }
 export const getHospitalWallet = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((data) => z.object({ hospitalId: z.string().uuid() }).parse(data)).handler(async ({ data, context }) => {
@@ -62,19 +43,23 @@ export const saveHospitalBankAccount = createServerFn({ method: "POST" }).middle
 export const startHospitalInvoicePayment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((data) => z.object({ invoiceId: z.string().uuid(), email: z.string().email(), callbackUrl: z.string().url(), }).parse(data)).handler(async ({ data, context }) => {
   const secret = getPaystackSecret(); if (!secret) throw new Error("Payments are not configured yet. Please contact support.");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: invoice } = await supabaseAdmin.from("hospital_invoices").select("id, hospital_id, encounter_id, status, invoice_number").eq("id", data.invoiceId).maybeSingle();
-  if (!invoice) throw new Error("Invoice not found."); if (invoice.status === "paid") throw new Error("This invoice has already been settled.");
+  const { data: invoice } = await supabaseAdmin.from("hospital_invoices").select("id, hospital_id, encounter_id, status, invoice_number, total_kobo, amount_paid_kobo").eq("id", data.invoiceId).maybeSingle();
+  if (!invoice) throw new Error("Invoice not found."); if (invoice.status === "paid" || invoice.status === "cancelled") throw new Error("This invoice is not payable.");
+  if (invoice.amount_paid_kobo > 0) throw new Error("Record the remaining part-payment at the billing desk.");
   await assertHospitalStaff(context.supabase as never, invoice.hospital_id, context.userId);
-  const { data: items } = await supabaseAdmin.from("hospital_invoice_items").select("quantity, unit_price_kobo").eq("invoice_id", invoice.id);
-  const total = (items?? []).reduce((sum, i) => sum + Number(i.quantity?? 1) * Number(i.unit_price_kobo?? 0), 0);
-  if (total < 10000) throw new Error("Add the charges to this invoice before taking payment.");
+  const { data: items } = await supabaseAdmin.from("hospital_invoice_items").select("quantity, unit_price_kobo").eq("invoice_id", invoice.id).eq("hospital_id", invoice.hospital_id);
+  const itemTotal = (items?? []).reduce((sum, i) => sum + Number(i.quantity?? 1) * Number(i.unit_price_kobo?? 0), 0);
+  const total = Number(invoice.total_kobo);
+  if (items?.length && itemTotal !== total) throw new Error("Reconcile the invoice charges before taking payment.");
+  if (total < 100) throw new Error("Add the charges to this invoice before taking payment.");
   const { data: hospital } = await supabaseAdmin.from("hospitals").select("name, paystack_subaccount_code, payouts_ready").eq("id", invoice.hospital_id).maybeSingle();
   if (!hospital?.paystack_subaccount_code ||!hospital?.payouts_ready) throw new Error("This hospital has not added its bank account yet. Ask your administrator to set up the hospital wallet.");
   const reference = `DCH-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
   const res = await fetch("https://api.paystack.co/transaction/initialize", { method: "POST", headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" }, body: JSON.stringify({ email: data.email, amount: total, reference, callback_url: safeCallbackUrl(data.callbackUrl), subaccount: hospital.paystack_subaccount_code, bearer: "subaccount", metadata: { hospital_invoice_id: invoice.id, hospital_name: hospital.name }, }), });
   const json = (await res.json().catch(() => ({}))) as { status?: boolean; message?: string; data?: { authorization_url?: string }; };
   if (!res.ok ||!json?.status ||!json.data?.authorization_url) throw new Error(json?.message || `Could not start the payment (${res.status})`);
-  await supabaseAdmin.from("hospital_invoices").update({ total_kobo: total, paystack_reference: reference, payer_email: data.email, payment_method: "online" }).eq("id", invoice.id);
+  const { error: saveError } = await supabaseAdmin.from("hospital_invoices").update({ total_kobo: total, paystack_reference: reference, payer_email: data.email, payment_method: "online" }).eq("id", invoice.id).eq("hospital_id", invoice.hospital_id);
+  if (saveError) throw new Error("Could not record payment reference. Please contact support before paying.");
   return { authorizationUrl: json.data.authorization_url, reference, totalKobo: total };
 });
 export const confirmHospitalInvoicePayment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((data) => z.object({ reference: z.string().min(6).max(80) }).parse(data)).handler(async ({ data, context }) => {
@@ -85,13 +70,11 @@ export const confirmHospitalInvoicePayment = createServerFn({ method: "POST" }).
   await assertHospitalStaff(context.supabase as never, invoice.hospital_id, context.userId);
   if (invoice.status === "paid") return { paid: true };
   const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(data.reference)}`, { headers: { Authorization: `Bearer ${secret}` } });
-  const json = (await res.json().catch(() => ({}))) as { status?: boolean; data?: { status?: string; amount?: number; channel?: string; paid_at?: string; currency?: string; metadata?: { hospital_invoice_id?: string } } };
+  const json = (await res.json().catch(() => ({}))) as { status?: boolean; data?: { reference?: string; status?: string; amount?: number; channel?: string; paid_at?: string; currency?: string; metadata?: { hospital_invoice_id?: string } } };
   if (!json.status || json.data?.status!=="success") return { paid: false };
-  if (json.data?.metadata?.hospital_invoice_id !== invoice.id) throw new Error("This payment does not belong to this invoice.");
-  if ((json.data?.currency ?? "NGN") !== "NGN") throw new Error("Unexpected payment currency.");
-  if (json.data?.amount!== invoice.total_kobo) throw new Error(`Amount mismatch: expected ${invoice.total_kobo}, got ${json.data?.amount}`);
-  await supabaseAdmin.from("hospital_invoices").update({ status: "paid", payment_method: json.data.channel?? "online", paid_at: json.data.paid_at? new Date(json.data.paid_at).toISOString() : new Date().toISOString() }).eq("id", invoice.id);
-  await supabaseAdmin.from("hospital_encounters").update({ stage: "completed", status: "closed", closed_at: new Date().toISOString() }).eq("id", invoice.encounter_id);
+  if (!validHospitalPayment(json.data, data.reference, invoice.id, invoice.total_kobo)) throw new Error("This payment does not match the invoice.");
+  const { error } = await supabaseAdmin.rpc("hms_settle_verified_invoice", { _invoice_id: invoice.id, _reference: data.reference, _amount_kobo: invoice.total_kobo, _method: json.data.channel ?? "online" });
+  if (error) throw new Error("Payment verified but could not be recorded; contact support with your reference.");
   return { paid: true };
 });
 export const initializeWalletTopup = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((data) => z.object({ patientId: z.string().uuid(), hospitalId: z.string().uuid(), amountNaira: z.number().min(100).max(1000000), email: z.string().email(), callbackUrl: z.string().url(), }).parse(data)).handler(async ({ data, context }) => {
@@ -108,15 +91,29 @@ export const initializeWalletTopup = createServerFn({ method: "POST" }).middlewa
   if (!res.ok ||!json?.status ||!json.data?.authorization_url) throw new Error(json?.message || "Could not start wallet funding");
   const { data: w } = await supabaseAdmin.from("wallets").select("balance").eq("patient_id", data.patientId).maybeSingle();
   const bal = Number((w as { balance?: number } | null)?.balance ?? 0);
-  await supabaseAdmin.from("wallet_transactions").insert({ patient_id: data.patientId, amount: data.amountNaira, previous_balance: bal, new_balance: bal, type: "top_up_pending", payment_method: "paystack", description: `Wallet funding initiated - ${reference}`, paystack_reference: reference, status: "pending", hospital_id: data.hospitalId });
+  const { error: pendingError } = await supabaseAdmin.from("wallet_transactions").insert({ patient_id: data.patientId, amount: data.amountNaira, previous_balance: bal, new_balance: bal, type: "top_up_pending", payment_method: "paystack", description: `Wallet funding initiated - ${reference}`, paystack_reference: reference, status: "pending", hospital_id: data.hospitalId });
+  if (pendingError) throw new Error("Could not record wallet funding; please retry before paying.");
   return { authorizationUrl: json.data.authorization_url, reference };
+});
+export const getHospitalPatientWallet = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((data) => z.object({ patientId: z.string().uuid(), hospitalId: z.string().uuid() }).parse(data)).handler(async ({ data, context }) => {
+  await assertHospitalStaff(context.supabase as never, data.hospitalId, context.userId);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: patient } = await supabaseAdmin.from("hospital_patients").select("id").eq("id", data.patientId).eq("hospital_id", data.hospitalId).maybeSingle();
+  if (!patient) throw new Error("Patient not found in this hospital");
+  const [wallet, pending] = await Promise.all([
+    supabaseAdmin.from("wallets").select("balance").eq("patient_id", patient.id).maybeSingle(),
+    supabaseAdmin.from("wallet_transactions").select("paystack_reference").eq("patient_id", patient.id).eq("hospital_id", data.hospitalId).eq("type", "top_up_pending").eq("status", "pending").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  if (wallet.error || pending.error) throw new Error("Could not load wallet");
+  return { balance: Number(wallet.data?.balance ?? 0), pendingReference: pending.data?.paystack_reference ?? null };
 });
 export const verifyWalletTopup = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((data) => z.object({ reference: z.string() }).parse(data)).handler(async ({ data, context }) => {
   const secret = getPaystackSecret(); if (!secret) throw new Error("Payments not configured.");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(data.reference)}`, { headers: { Authorization: `Bearer ${secret}` } });
-  const json = (await res.json().catch(() => ({}))) as { status?: boolean; data?: { status?: string; amount?: number; metadata?: any } };
+  const json = (await res.json().catch(() => ({}))) as { status?: boolean; data?: { reference?: string; currency?: string; status?: string; amount?: number; metadata?: any } };
   if (!json?.status || json.data?.status!== "success") return { paid: false, message: "Payment not successful yet" };
+  if (json.data.currency !== "NGN" || json.data.reference !== data.reference) throw new Error("Wallet payment verification mismatch");
   // Trust only the server-recorded pending transaction, never Paystack metadata.
   const { data: existing } = await supabaseAdmin.from("wallet_transactions").select("id, status, patient_id, hospital_id, amount").eq("paystack_reference", data.reference).maybeSingle();
   if (!existing || !existing.patient_id || !existing.hospital_id) throw new Error("We could not find that wallet funding.");
@@ -127,8 +124,7 @@ export const verifyWalletTopup = createServerFn({ method: "POST" }).middleware([
   const amountNaira = (json.data.amount ?? 0) / 100;
   if (Math.round(Number(existing.amount) * 100) !== json.data.amount) throw new Error("Amount mismatch");
   const patientId = existing.patient_id;
-  const { error } = await supabaseAdmin.rpc("topup_wallet", { p_patient_id: patientId, p_amount: amountNaira, p_method: "paystack", p_desc: `Paystack wallet funding ${data.reference}` });
+  const { error } = await supabaseAdmin.rpc("hms_confirm_hospital_wallet_topup", { _reference: data.reference, _amount_kobo: Math.round(amountNaira * 100) });
   if (error) throw new Error(error.message);
-  await supabaseAdmin.from("wallet_transactions").update({ status: "completed", type: "top_up" }).eq("paystack_reference", data.reference);
   return { paid: true, amount: amountNaira };
 });

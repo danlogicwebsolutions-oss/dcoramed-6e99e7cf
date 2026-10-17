@@ -109,7 +109,7 @@ function TriageCard({ row, hospitalId, userId, onDone }: { row: Row; hospitalId:
     const { error } = await supabase.from("hospital_vitals").insert(payload as never);
     if (error) { setBusy(false); toast.error(error.message); return; }
     if (advance) {
-      const { error: e2 } = await supabase.from("hospital_encounters").update({ stage: "doctor" }).eq("id", row.id);
+      const { error: e2 } = await supabase.from("hospital_encounters").update({ stage: "doctor" }).eq("id", row.id).eq("hospital_id", hospitalId);
       if (e2) { setBusy(false); toast.error(e2.message); return; }
     }
     setBusy(false);
