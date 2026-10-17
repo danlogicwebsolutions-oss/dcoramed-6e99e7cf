@@ -13,3 +13,7 @@
 - Authenticated layouts provide WorkspaceNavigationProvider; shared TabsList controls portal into its sidebar target, preserving the existing tab state and permissions while displaying one workflow section at a time.
 - Role guides live on the protected workflow-guide page and are linked beside the sidebar identity; hospital server indicators render only for the hospital_admin job role.
 - The public auth route owns inline portal selection and preserves account-derived redirects; selected login roles never grant privileges.
+
+- Hospital module coverage is recorded in src/config/hospital-modules.ts; only registered React workspaces count as connected, because legacy Vue pages do not run in this app.
+- Both read-only wallet administration surfaces reuse AdminWalletOverview and the server-authorized getAdminWalletOverview, because wallet totals must not depend on missing or browser-privileged RPCs.
+- Hospital administration settings use sidebar-ported tabs and render only the selected section, because bank, staff, catalog and broadcast tools must not clutter the overview.

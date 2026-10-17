@@ -53,6 +53,8 @@ export const getAdminWalletOverview = createServerFn({ method: "GET" })
       supabaseAdmin.from("hospital_transaction_ledger" as never).select("*").order("created_at", { ascending: false }).limit(500),
     ]);
     if (stats.error) throw new Error(stats.error.message);
+    if (wallets.error) throw new Error(wallets.error.message);
+    if (ledger.error) throw new Error(ledger.error.message);
     return {
       stats: (stats.data ?? {}) as Record<string, number>,
       wallets: (wallets.data ?? []) as any[],

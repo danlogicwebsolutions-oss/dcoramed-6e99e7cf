@@ -29,6 +29,7 @@ export const Route = createFileRoute("/_authenticated/hospital")({
 });
 
 const PORTALS = [
+  { to: "/hospital-modules", label: "Hospital modules", icon: Boxes, blurb: "Patient care, diagnostics, supplies and hospital operations" },
   { to: "/hospital-admin", label: "Hospital admin", icon: ShieldCheck, blurb: "Departments, staff accounts and invites" },
   { to: "/hospital-reception", label: "Reception & billing", icon: ClipboardList, blurb: "Register patients, open visits, raise invoices" },
   { to: "/hospital-nurse", label: "Nurse / triage", icon: HeartPulse, blurb: "Record vitals and send patients to the doctor" },
@@ -171,7 +172,7 @@ function HospitalHub() {
       </section>
 
       <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {PORTALS.map((p) => (
+        {PORTALS.filter(p => p.to !== "/hospital-modules" || ctx.jobRole === "hospital_admin").map((p) => (
           <Card key={p.to}>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">

@@ -30,6 +30,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "My Lab Orders", to: "/lab-orders", icon: FlaskConical },
     ]},
     { label: "Billing", items: [
+      { title: "My Wallet", to: "/my-wallet", icon: Wallet },
       { title: "Payments & Receipts", to: "/payments", icon: Receipt },
       { title: "HMO Claims", to: "/hmo-claims", icon: FileText },
       { title: "Download Records", to: "/download-records", icon: Download },
@@ -100,6 +101,8 @@ const MENUS: Record<string, Group[]> = {
   hospital: [
     { label: "Hospital", items: [
       { title: "Workflow Hub", to: "/hospital", icon: Building2 },
+      { title: "Hospital Modules", to: "/hospital-modules", icon: Boxes },
+      { title: "IT Dashboard", to: "/hospital-it-dashboard", icon: Settings },
       { title: "Hospital Admin", to: "/hospital-admin", icon: ShieldCheck },
       { title: "Reception & Billing", to: "/hospital-reception", icon: ClipboardList },
       { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
@@ -114,7 +117,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Accounts & Finance", to: "/hospital-accounts", icon: Calculator },
       { title: "Cashier & NHIS Vetting", to: "/hospital-billing", icon: Calculator },
       { title: "Billing Dashboard", to: "/hospital-billing-dashboard", icon: LayoutDashboard },
-      { title: "Wallets Admin", to: "/admin/wallets", icon: Wallet },
+
       { title: "HMO Claims", to: "/hmo-claims", icon: FileText },
       { title: "Workflow Guide", to: "/workflow-guide", icon: BookOpen },
     ]},
@@ -125,14 +128,13 @@ const MENUS: Record<string, Group[]> = {
   ],
   hospital_desk: [
     { label: "Front desk", items: [
-      { title: "Reception Dashboard", to: "/hospital-reception-dashboard", icon: LayoutDashboard },
+      { title: "Reception Dashboard", to: "/hospital-reception", icon: LayoutDashboard },
       { title: "Reception", to: "/hospital-reception", icon: ClipboardList },
       { title: "Cashier", to: "/hospital-billing", icon: Calculator },
       { title: "Billing", to: "/hospital-billing", icon: Calculator },
       { title: "NHIS Vetting Desk", to: "/hospital-billing-dashboard", icon: Calculator, isDropdown: true, options: [
         { title: "Vetting Dashboard", to: "/hospital-billing-dashboard" },
-        { title: "Vetting Queue", to: "/hospital-billing/vetting" },
-        { title: "Approved Claims", to: "/hospital-billing/approved" },
+        { title: "Vetting Queue", to: "/hospital-billing" },
         { title: "Rejected Claims", to: "/hospital-billing/rejected" },
         { title: "Pending Review", to: "/hospital-billing/pending" },
       ]},
@@ -194,6 +196,7 @@ const MENUS: Record<string, Group[]> = {
     { label: "Administration", items: [
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
       { title: "Master Control Panel", to: "/admin-hospitals", icon: Globe2 },
+      { title: "Patient Wallets", to: "/admin/wallets", icon: Wallet },
       { title: "Verification Queue", to: "/admin-verification", icon: BadgeCheck },
       { title: "Vetting Queue", to: "/admin", icon: ShieldCheck },
       { title: "Payment Integrity", to: "/admin-payments", icon: ShieldAlert },
@@ -251,14 +254,13 @@ export function AppSidebar() {
   let key = menuKeyFor(primaryRole);
   if (isHospital && key === "doctor") key = "hospital_doctor";
   if (isHospital && key === "nurse") key = "hospital_nurse";
-  // FIX: DO NOT filter out workflow-guide - show ALL hidden pages
-  const groups = MENUS[key];
+  const groups = MENUS[key].map(group => ({...group,items:group.items.filter(item => item.to !== "/workflow-guide")}));
   const RoleIcon = ROLE_ICON[key];
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border/40">
       <SidebarHeader className="border-b border-sidebar-border/30 pb-3">
-        <Link to="/dashboard" className="flex items-center gap-3 px-2 py-2.5">
+        <Link to={isHospital ? "/hospital" : "/dashboard"} className="flex items-center gap-3 px-2 py-2.5">
           <div className="relative shrink-0 rounded-lg bg-sidebar-accent/60 p-1.5 backdrop-blur-sm">
             <img src={logo} alt="" className="relative h-7 w-7" />
           </div>
