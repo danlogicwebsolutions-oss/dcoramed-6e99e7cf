@@ -20,7 +20,7 @@ Legacy-only modules pending React integration: hospital telemedicine, ICU/HDU/NI
 - Dedicated NHIS claim-batch and price-list workflows are not implemented. Existing HMO receivables and order vetting are not a substitute for the requested batch/CSV lifecycle.
 - Reception stores the NHIS/HMO selection as `hmo` and does not collect a separate NHIS identifier/authorization in that path.
 - Doctor result review records metadata but does not automatically advance to pharmacy after all results are reviewed.
-- Pharmacy marks a prescription dispensed before a separate stock write; a failed stock write can leave an inconsistent dispense. Requires an atomic database transaction with existing release/payment guards preserved.
+- Pharmacy now uses an atomic caller-authorized transaction for prescription dispensing and linked stock deduction. Fourteen isolated database tests passed, including insufficient stock, rollback on prescription failure, repeat dispensing, hospital/role checks and existing paid/partial/released gates. Together with module/session/checkout/webhook regression tests, 49 tests passed. Live hospital-pharmacist verification remains blocked on an authorized account; non-stock dispensing retains the previous explicit stock-unchanged behavior.
 - Real card payment, wallet credit, SMS and email delivery were not exercised; no money was charged or production patient data created.
 
 ## Session verification
