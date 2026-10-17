@@ -17,8 +17,8 @@ function ITDashboard() {
     ;(async () => {
       const [{count: staff},{count: lab},{count: radiology},{count: admissions},{count: devices}] = await Promise.all([
         supabase.from('hospital_staff').select('*', { count: 'exact', head: true }).eq('hospital_id',hospitalId),
-        supabase.from('hospital_diagnostic_orders').select('*', { count: 'exact', head: true }).eq('hospital_id',hospitalId).eq('kind','lab'),
-        supabase.from('hospital_diagnostic_orders').select('*', { count: 'exact', head: true }).eq('hospital_id',hospitalId).eq('kind','radiology'),
+        supabase.from('hospital_diagnostic_orders').select('*', { count: 'exact', head: true }).eq('hospital_id',hospitalId).eq('order_kind','lab'),
+        supabase.from('hospital_diagnostic_orders').select('*', { count: 'exact', head: true }).eq('hospital_id',hospitalId).eq('order_kind','radiology'),
         supabase.from('hospital_admissions').select('*', { count: 'exact', head: true }).eq('hospital_id',hospitalId),
         supabase.from('hospital_devices').select('*', { count: 'exact', head: true }).eq('hospital_id',hospitalId),
       ])

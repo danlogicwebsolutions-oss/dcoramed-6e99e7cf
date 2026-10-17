@@ -54,9 +54,9 @@ function HospitalIT() {
   }
   async function loadLogs(){
     if(!hospitalId) return
-    const {data,error} = await supabase.from('hospital_encounter_stage_history').select('id,from_stage,to_stage,changed_at,changed_by').eq('hospital_id',hospitalId).order('changed_at',{ascending:false}).limit(20)
+    const {data,error} = await supabase.from('hospital_encounter_stage_history').select('id,from_stage,to_stage,created_at,actor_user_id').eq('hospital_id',hospitalId).order('created_at',{ascending:false}).limit(20)
     if(error) { toast.error("Could not load hospital activity"); return }
-    setLogs((data ?? []).map(row => ({id:row.id, action:`${row.from_stage ?? "Arrival"} → ${row.to_stage}`, created_at:row.changed_at,user_id:row.changed_by})))
+    setLogs((data ?? []).map(row => ({id:row.id, action:`${row.from_stage ?? "Arrival"} → ${row.to_stage}`, created_at:row.created_at,user_id:row.actor_user_id})))
   }
   async function runHealth(){
     if(!hospitalId) return
