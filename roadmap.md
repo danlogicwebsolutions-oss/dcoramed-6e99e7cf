@@ -1,4 +1,7 @@
 # Roadmap
+- [ ] Hospital readiness: fix current wallet/IT build failures and verify running pages.
+- [ ] Hospital readiness: organize 26 modules into existing hospital workspaces with role-based navigation.
+- [ ] Hospital readiness: reconcile NHIS/private brief with existing billing, pharmacy, diagnostics and claim workflows; validate supported flows and record blockers.
 - [x] Move homepage video below the opening section and arrange patient care, hospital tools, provider onboarding and trust content into consecutive sections.
 - [x] Match login to split-screen reference; desktop/mobile rendering, role selection, signup form, login error handling and existing hospital-admin session redirect verified. Apple sign-in unavailable; no signup or recovery email sent.
 - [x] Move role guides into the left sidebar and hide fixed dashboard guides
