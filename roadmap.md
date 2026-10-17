@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Continue hospital readiness: pharmacy dispensing and stock deduction commit atomically; existing payment/vetting gates preserved; 14 isolated database tests and 35 regression tests passed.
 - [x] Hospital readiness: repair wallet/IT build errors, restore complete admin and patient-care tools; automatic build OK and 35 tests passed.
 - [x] Hospital readiness: organize 26 modules into four groups; 13 existing React destinations and 13 explicitly pending, remove dead sidebar destinations.
 - [ ] Hospital readiness: integrate 13 legacy-only modules — blocked on approval to replace unrestricted legacy data access with hospital/role isolation.

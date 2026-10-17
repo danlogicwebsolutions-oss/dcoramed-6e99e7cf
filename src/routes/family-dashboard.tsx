@@ -1,3 +1,4 @@
+import { pageMeta } from "@/lib/page-meta";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -14,6 +15,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/family-dashboard")({
+  head: () => pageMeta("Family Health Wallet", "Manage your D-Coramed family care account and hospital wallet."),
   component: FamilyDashboard,
 });
 

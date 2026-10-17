@@ -1,8 +1,10 @@
+import { pageMeta } from "@/lib/page-meta";
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/integrations/supabase/client'
 
 export const Route = createFileRoute('/hospital_patient_portal/wallet')({
+  head: () => pageMeta("Hospital Patient Wallet", "View your D-Coramed hospital patient wallet and transactions."),
   component: ClassicPatientWallet,
 })
 
