@@ -4,6 +4,7 @@
  * Kept separate from the route handler so idempotency can be unit-tested
  * against a fake Supabase client without spinning up HTTP or the database.
  */
+import { validHospitalPayment } from "./payment-verification";
 
 export type PaystackEvent = {
   event: string;
@@ -15,6 +16,8 @@ export type PaystackEvent = {
     channel?: string;
     paid_at?: string;
     amount?: number;
+    currency?: string;
+    metadata?: { hospital_invoice_id?: string };
     /** Refund events reference the original charge here. */
     transaction_reference?: string;
     /** Transfer (payout) events carry their own reference + recipient. */
@@ -57,6 +60,7 @@ export const MAX_EVENT_AGE_MS = 24 * 60 * 60 * 1000;
 /** Minimal structural type of the pieces of the Supabase client we use. */
 export type WebhookDb = {
   from: (table: string) => any;
+  rpc?: (name: string, args: Record<string, unknown>) => PromiseLike<{ error: unknown }>;
 };
 
 export async function processPaystackEvent(
@@ -148,17 +152,11 @@ export async function processPaystackEvent(
         .eq("paystack_reference", reference)
         .maybeSingle();
       if (inv && inv.status !== "paid") {
-        const amountKobo = event.data.amount ?? inv.total_kobo;
-        await db.from("hospital_invoices").update({
-          status: "paid",
-          paid_online: true,
-          amount_paid_kobo: amountKobo,
-          payment_method: event.data.channel ?? "online",
-          paid_at: event.data.paid_at ?? new Date(now).toISOString(),
-        }).eq("id", inv.id);
-        await db.from("hospital_encounters").update({
-          stage: "completed", status: "closed", closed_at: new Date(now).toISOString(),
-        }).eq("id", inv.encounter_id);
+        if (!validHospitalPayment(event.data, reference, inv.id, inv.total_kobo)) return { kind: "stale", reason: "hospital_payment_mismatch" };
+        const amountKobo = inv.total_kobo;
+        if (!db.rpc) return { kind: "db_error", error: "Invoice settlement unavailable" };
+        const settled = await db.rpc("hms_settle_verified_invoice", { _invoice_id: inv.id, _reference: reference, _amount_kobo: amountKobo, _method: event.data.channel ?? "online" });
+        if (settled.error) return { kind: "db_error", error: settled.error };
 
         // Receipt to the payer — best effort, never blocks the payment record.
         if (inv.payer_email) {
@@ -169,7 +167,7 @@ export async function processPaystackEvent(
             ]);
             const { data: items } = await db
               .from("hospital_invoice_items")
-              .select("description, quantity, amount_kobo")
+              .select("description, quantity, unit_price_kobo")
               .eq("invoice_id", inv.id);
             const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG")}`;
             await sendServerEmail({
@@ -187,7 +185,7 @@ export async function processPaystackEvent(
                 items: (items ?? []).map((it: any) => ({
                   description: it.description,
                   quantity: it.quantity,
-                  amount: naira(it.amount_kobo ?? 0),
+                  amount: naira((it.unit_price_kobo ?? 0) * (it.quantity ?? 1)),
                 })),
               },
             });
