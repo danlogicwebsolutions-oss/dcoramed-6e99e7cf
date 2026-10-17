@@ -204,6 +204,13 @@
       "when": 1792038469366,
       "tag": "0028_payments_add_amount_ngn",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1792217514452,
+      "tag": "0029_lock_paystack_transactions",
+      "breakpoints": true
     }
   ]
 }
