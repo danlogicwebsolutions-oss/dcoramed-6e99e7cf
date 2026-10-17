@@ -225,6 +225,13 @@
       "when": 1792257010832,
       "tag": "0031_atomic_hospital_prescription_dispensing",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1792257412354,
+      "tag": "0032_hospital_diagnostic_review_handoff",
+      "breakpoints": true
     }
   ]
 }
