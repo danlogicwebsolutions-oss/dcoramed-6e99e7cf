@@ -71,7 +71,15 @@ function makeFakeDb(bookings: Array<{
     return api;
   }
 
-  return { from, tables, updates };
+  const settlements: Array<Record<string, unknown>> = [];
+  async function rpc(name: string, args: Record<string, unknown>) {
+    if (name !== "hms_settle_verified_invoice") return { error: "Unexpected settlement" };
+    settlements.push(args);
+    const invoice = (tables.hospital_invoices ?? []).find((i) => i.id === args._invoice_id);
+    if (invoice) invoice.status = "paid";
+    return { error: null };
+  }
+  return { from, rpc, tables, updates, settlements };
 }
 
 const successEvent: PaystackEvent = {
@@ -249,5 +257,26 @@ describe("replay protection", () => {
     const out = await processPaystackEvent(db, late);
     expect(out.kind).toBe("stale");
     expect(db.tables.bookings[0].payment_status).toBe("successful");
+  });
+});
+describe("verified hospital webhook collection", () => {
+  const event: PaystackEvent = { event: "charge.success", id: "hospital-event", data: { reference: "DCH-INVOICE-1", status: "success", currency: "NGN", amount: 7500, metadata: { hospital_invoice_id: "inv-1" } } };
+  function hospitalDb() {
+    const db = makeFakeDb();
+    db.tables.hospital_invoices = [{ id: "inv-1", encounter_id: "visit-1", hospital_id: "hospital-1", paystack_reference: "DCH-INVOICE-1", total_kobo: 7500, status: "pending" }];
+    return db;
+  }
+  it("settles a covered consultation patient share of 75 naira once", async () => {
+    const db = hospitalDb();
+    expect((await processPaystackEvent(db, event)).kind).toBe("processed");
+    expect(db.settlements).toEqual([{ _invoice_id: "inv-1", _reference: "DCH-INVOICE-1", _amount_kobo: 7500, _method: "online" }]);
+    expect((await processPaystackEvent(db, event)).kind).toBe("duplicate");
+    expect(db.settlements).toHaveLength(1);
+  });
+  it.each([{ amount: undefined }, { amount: 75000 }, { currency: "USD" }, { metadata: { hospital_invoice_id: "other" } }])("refuses mismatched payment %j", async (patch) => {
+    const db = hospitalDb();
+    expect((await processPaystackEvent(db, { ...event, data: { ...event.data, ...patch } })).kind).toBe("stale");
+    expect(db.settlements).toHaveLength(0);
+    expect(db.tables.hospital_invoices[0].status).toBe("pending");
   });
 });
