@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Patch-only request: verify tenant filters, staff login destinations, recovery links and administrator password dialog without redesign or reseeding.
 - [x] Implement hospital station role checks and restrictive tenant boundaries; explicit NHIS identification/authorization, approved 20-price catalog, covered 10% copay, claims/CSV and dashboard counters.
 - [x] Repair duplicate patient/hospital wallet funding and exact invoice verification; atomic desk collection, paid order release, reception funding controls and legacy patient portal redirect.
 - [ ] Verify NHIS/private triage-to-discharge and real Paystack funding with approved hospital staff/patient accounts; current signed-in account has no hospital membership.
