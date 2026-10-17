@@ -129,6 +129,13 @@ function HospitalAdminPage(){
 
               <Link to="/system-status" style={{background:'#FEF2',border:'1px solid #FCA5A5',padding:12,borderRadius:8,textDecoration:'none',color:'#111'}}><b>🖥️ System Status</b><br/><span style={{fontSize:11}}>system-status</span></Link>
 
+              
+              <Link to="/hospital-radiology" style={{background:'#F0F9FF',border:'2px solid #0EA5E9',padding:12,borderRadius:8,textDecoration:'none',color:'#111'}}><b>☢️ Radiology</b><br/><span style={{fontSize:11}}>hospital-radiology.tsx</span></Link>
+
+              <Link to="/hospital-it" style={{background:'#F5F3FF',border:'2px solid #8B5CF6',padding:12,borderRadius:8,textDecoration:'none',color:'#111'}}><b>💻 IT Dashboard</b><br/><span style={{fontSize:11}}>hospital-it + it-dashboard</span></Link>
+
+              <Link to="/system-status" style={{background:'#FEF2',border:'1px solid #FCA5A5',padding:12,borderRadius:8,textDecoration:'none',color:'#111'}}><b>🖥️ System Status</b><br/><span style={{fontSize:11}}>system-status</span></Link>
+
               <Link to="/admin/wallets" style={{background:'#EFF6FF',border:'1px solid #93C5FD',padding:12,borderRadius:8,textDecoration:'none',color:'#111'}}><b>👛 Wallets Admin</b><br/><span style={{fontSize:11}}>admin.wallets.tsx - ₦{Number(stats.total_balance||0).toLocaleString()}</span></Link>
 
             </div>
