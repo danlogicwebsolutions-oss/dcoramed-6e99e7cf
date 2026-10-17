@@ -54,6 +54,7 @@ type Vitals = {
 type DiagOrder = {
   id: string; encounter_id: string; order_kind: string; tests: string[]; status: string;
   result_notes: string | null; doctor_review_note: string | null;
+  reviewed_at: string | null;
 };
 type Rx = { id: string; encounter_id: string; medication: string; dosage: string | null; frequency: string | null; duration: string | null; status: string };
 
@@ -79,7 +80,7 @@ function DoctorStation() {
       .from("hospital_encounters")
       .select(`id, stage, chief_complaint, created_at, encounter_number, visit_type, patient:hospital_patients(${PATIENT_COLUMNS})`)
       .eq("hospital_id", hospitalId)
-      .eq("status", "open")
+      .in("status", ["open", "pending_review"])
       .in("stage", ["doctor", "review", "diagnostics"])
       .order("created_at");
     const list = (enc ?? []) as unknown as Encounter[];
@@ -97,7 +98,7 @@ function DoctorStation() {
     if (ids.length === 0) { setVitals([]); setOrders([]); setScripts([]); return; }
     const [v, o, p] = await Promise.all([
       supabase.from("hospital_vitals").select("encounter_id, recorded_at, temperature_c, pulse_bpm, systolic_bp, diastolic_bp, spo2_percent, respiratory_rate, weight_kg, notes").in("encounter_id", ids).order("recorded_at", { ascending: false }),
-      supabase.from("hospital_diagnostic_orders").select("id, encounter_id, order_kind, tests, status, result_notes, doctor_review_note").in("encounter_id", ids).order("created_at", { ascending: false }),
+      supabase.from("hospital_diagnostic_orders").select("id, encounter_id, order_kind, tests, status, result_notes, doctor_review_note, reviewed_at").eq("hospital_id", hospitalId).in("encounter_id", ids).order("created_at", { ascending: false }),
       supabase.from("hospital_prescriptions").select("id, encounter_id, medication, dosage, frequency, duration, status").in("encounter_id", ids).order("created_at"),
     ]);
     setVitals((v.data ?? []) as Vitals[]);
@@ -176,6 +177,7 @@ function ConsultCard({
   const [cert, setCert] = useState({ open: false, kind: "sick_leave" as "sick_leave" | "fitness", from: "", to: "", remarks: "" });
   const latest = vitals[0];
   const patient = encounter.patient;
+  const resultsPending = orders.some((o) => o.status !== "completed" || !o.reviewed_at);
 
   /** Reload the last saved note so the doctor continues an in-progress chart. */
   useEffect(() => {
@@ -298,10 +300,13 @@ function ConsultCard({
     if (error) { setBusy(false); toast.error(error.message); return; }
     const hasInjection = draft.some((r) => ["iv","im","sc","infusion"].includes(r.route));
     void smsPatientAboutOrder({ data: { encounterId: encounter.id, kind: "prescription", detail: draft.map((r) => r.medication).join(", ").slice(0, 150) } }).catch(() => {});
-    await supabase.from("hospital_encounters").update({ stage: "pharmacy" }).eq("id", encounter.id);
+    const nextStage = resultsPending ? (orders.some((o) => o.status !== "completed") ? "diagnostics" : "review") : "pharmacy";
+    const { error: routingError } = await supabase.from("hospital_encounters").update({ stage: nextStage }).eq("id", encounter.id).eq("hospital_id", hospitalId);
     setBusy(false);
     setDraft([]);
-    toast.success(hasInjection ? "Prescriptions sent — injections also queued for nurses" : "All prescriptions sent. HMO patients go to NHIS vetting first; private patients to pharmacy.");
+    if (routingError) toast.warning("Prescriptions saved, but the visit could not move. Check the remaining tests before sending to pharmacy.");
+    else if (resultsPending) toast.success("Prescriptions saved — awaiting completed test results and doctor review");
+    else toast.success(hasInjection ? "Prescriptions sent — injections also queued for nurses" : "All prescriptions sent. HMO patients go to NHIS vetting first; private patients to pharmacy.");
     await onDone();
   }
 
@@ -313,12 +318,21 @@ function ConsultCard({
   }
 
   async function reviewOrder(id: string, reviewNote: string) {
-    const { error } = await supabase.from("hospital_diagnostic_orders").update({
-      doctor_review_note: reviewNote, reviewed_by: userId, reviewed_at: new Date().toISOString(),
-    }).eq("id", id);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Result reviewed");
-    await onDone();
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.rpc("hms_review_diagnostic_order", {
+        _order_id: id, _hospital_id: hospitalId, _review_note: reviewNote,
+      });
+      if (error) { toast.error(error.message); return; }
+      const result = data as { stage?: string; all_reviewed?: boolean } | null;
+      toast.success(result?.stage === "pharmacy" ? "All results reviewed — patient sent to pharmacy" : "Result reviewed");
+      await onDone();
+    } catch {
+      toast.error("Could not confirm the review. Check the result before retrying.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -435,7 +449,7 @@ function ConsultCard({
           </div>
           <ul className="mt-3 space-y-2">
             {orders.map((o) => (
-              <ResultRow key={o.id} order={o} onReview={reviewOrder} />
+              <ResultRow key={o.id} order={o} onReview={reviewOrder} busy={busy} />
             ))}
           </ul>
         </div>
@@ -514,7 +528,7 @@ function ConsultCard({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" disabled={busy || scripts.length === 0} onClick={() => moveTo("pharmacy")}>Send to pharmacy</Button>
+          <Button size="sm" disabled={busy || scripts.length === 0 || resultsPending} onClick={() => moveTo("pharmacy")}>Send to pharmacy</Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => moveTo("billing")}>Send to billing</Button>
         </div>
       </CardContent>
@@ -522,7 +536,7 @@ function ConsultCard({
   );
 }
 
-function ResultRow({ order, onReview }: { order: DiagOrder; onReview: (id: string, note: string) => void }) {
+function ResultRow({ order, onReview, busy }: { order: DiagOrder; onReview: (id: string, note: string) => void; busy: boolean }) {
   const [text, setText] = useState(order.doctor_review_note ?? "");
   return (
     <li className="rounded border p-3 text-sm">
@@ -534,7 +548,8 @@ function ResultRow({ order, onReview }: { order: DiagOrder; onReview: (id: strin
       {order.status === "completed" ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <Input className="min-w-[12rem] flex-1" placeholder="Review note" value={text} onChange={(e) => setText(e.target.value)} />
-          <Button size="sm" variant="outline" onClick={() => onReview(order.id, text)}>Save review</Button>
+          {order.reviewed_at ? <Badge variant="secondary">Reviewed</Badge> : null}
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => onReview(order.id, text)}>Save review</Button>
         </div>
       ) : null}
     </li>
