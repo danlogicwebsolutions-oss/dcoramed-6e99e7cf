@@ -16,5 +16,6 @@
 
 - Hospital module coverage is recorded in src/config/hospital-modules.ts; only registered React workspaces count as connected, because legacy Vue pages do not run in this app.
 - Pharmacy dispensing uses hms_dispense_prescription under caller RLS to commit prescription status and stock movement together; this prevents partially recorded dispensing and duplicate deductions without bypassing payment guards.
+- Diagnostic review uses hms_review_diagnostic_order and a database pharmacy-stage guard; all requested results must be complete and reviewed before handoff, while completion triggers keep visits open in the doctor review queue.
 - Both read-only wallet administration surfaces reuse AdminWalletOverview and the server-authorized getAdminWalletOverview, because wallet totals must not depend on missing or browser-privileged RPCs.
 - Hospital administration settings use sidebar-ported tabs and render only the selected section, because bank, staff, catalog and broadcast tools must not clutter the overview.

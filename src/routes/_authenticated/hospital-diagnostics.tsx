@@ -103,8 +103,6 @@ function Diagnostics() {
       status: "completed", result_notes: text, handled_by: user?.id ?? null,
       result_uploaded_at: new Date().toISOString(),
     }, "Result published to the doctor");
-    await supabase.from("hospital_encounters").update({ stage: "review" }).eq("id", order.encounter_id);
-    await load();
   }
 
   // Strict department split: lab scientists see only lab work, radiographers only imaging.
