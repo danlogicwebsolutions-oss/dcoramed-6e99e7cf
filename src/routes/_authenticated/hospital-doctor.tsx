@@ -5,7 +5,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useHospital, STAGE_LABEL, type Stage } from "@/hooks/use-hospital";
 import { useClinicianIdentity } from "@/hooks/use-clinician-identity";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
-import { AllergyBanner, PatientChartLookup, ageSex, type ChartPatient } from "@/components/hospital/patient-chart";
+import { AllergyBanner, PatientChart, ageSex, type ChartPatient } from "@/components/hospital/patient-chart";
 import { downloadHospitalConsultPdf, downloadMedicalCertificatePdf, type PrescriberIdentity } from "@/lib/pdf";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ import { DOSE_UNITS, DOSE_AMOUNTS, FREQUENCIES, DURATIONS, QUANTITY_OPTIONS } fr
 import { SelectOrCustom } from "@/components/select-or-custom";
 import { DoctorOverview } from "@/components/doctor-overview";
 
-const EMPTY_RX = { medication: "", dosage: "", unit: "mg", frequency: "", duration: "", quantity: "", instructions: "", route: "oral" };
+const EMPTY_RX = { medication: "", dosage: "", unit: "mg", frequency: "", duration: "", quantity: "", instructions: "", route: "oral", unitPriceKobo: null as number | null };
 import { Stethoscope, Printer, FileText, Users, FlaskConical, Pill, CheckCircle2 } from "lucide-react";
 
 
@@ -107,6 +107,13 @@ function DoctorStation() {
   }, [hospitalId]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!hospitalId) return;
+    const channel = supabase.channel(`doctor-display-${hospitalId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_encounters", filter: `hospital_id=eq.${hospitalId}` }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_diagnostic_orders", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [hospitalId, load]);
 
   const stats = useMemo(() => ([
     { label: "Waiting to be seen", value: rows.filter((r) => r.stage === "doctor").length, icon: Users, tone: "from-blue-500 to-blue-600" },
@@ -156,7 +163,6 @@ function DoctorStation() {
         ))}
       </div>
 
-      <PatientChartLookup hospitalId={hospitalId} />
     </HospitalPortalShell>
   );
 }
@@ -172,12 +178,21 @@ function ConsultCard({
   const [tests, setTests] = useState("");
   const [rx, setRx] = useState({ ...EMPTY_RX });
   const [draft, setDraft] = useState<Array<typeof EMPTY_RX>>([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [drugList, setDrugList] = useState<{ id: string; name: string; unit_price_kobo: number }[]>([]);
   const [busy, setBusy] = useState(false);
   const [coded, setCoded] = useState<CodedEntry[]>([]);
   const [cert, setCert] = useState({ open: false, kind: "sick_leave" as "sick_leave" | "fitness", from: "", to: "", remarks: "" });
   const latest = vitals[0];
   const patient = encounter.patient;
   const resultsPending = orders.some((o) => o.status !== "completed" || !o.reviewed_at);
+  useEffect(() => {
+    void supabase.from("hospital_drugs").select("id, name, unit_price_kobo").eq("hospital_id", hospitalId)
+      .eq("is_active", true).order("name").then(({ data, error }) => {
+        if (error) toast.error("Could not load hospital drugs");
+        setDrugList(data ?? []);
+      });
+  }, [hospitalId]);
 
   /** Reload the last saved note so the doctor continues an in-progress chart. */
   useEffect(() => {
@@ -273,18 +288,23 @@ function ConsultCard({
     const { error } = await supabase.from("hospital_diagnostic_orders").insert({
       hospital_id: hospitalId, encounter_id: encounter.id, order_kind: orderKind, tests: list, ordered_by: userId,
     });
-    if (!error) await supabase.from("hospital_encounters").update({ stage: "diagnostics" }).eq("id", encounter.id).eq("hospital_id", hospitalId);
+    let routingFailed = false;
+    if (!error) {
+      const { error: routingError } = await supabase.from("hospital_encounters").update({ stage: "diagnostics" }).eq("id", encounter.id).eq("hospital_id", hospitalId);
+      routingFailed = Boolean(routingError);
+    }
     if (!error) void smsPatientAboutOrder({ data: { encounterId: encounter.id, kind: orderKind === "radiology" ? "radiology" : "lab", detail: list.join(", ").slice(0, 150) } }).catch(() => {});
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     setTests("");
-    toast.success("Tests ordered — patient sent to diagnostics");
+    if (routingFailed) toast.warning("Tests saved, but the visit could not move. Do not submit the same tests again.");
+    else toast.success("Tests ordered — patient sent to diagnostics");
     await onDone();
   }
 
   function addRx() {
     if (!rx.medication.trim()) { toast.error("Search and pick a drug first"); return; }
-    if (!rx.dosage.trim() || !rx.frequency || !rx.duration || !rx.quantity) { toast.error("Choose dosage, frequency, duration and quantity"); return; }
+    if (!rx.dosage.trim() || !rx.frequency || !rx.duration || !rx.quantity || Number(rx.quantity) <= 0) { toast.error("Choose dosage, frequency, duration and a positive quantity"); return; }
     setDraft((d) => [...d, { ...rx, dosage: `${rx.dosage.trim()} ${rx.unit}` }]);
     setRx({ ...EMPTY_RX });
   }
@@ -385,6 +405,7 @@ function ConsultCard({
 
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" disabled={busy} onClick={saveNote}>Submit chart note</Button>
+          {patient ? <Button size="sm" variant="outline" onClick={() => setShowHistory((value) => !value)}><FileText className="mr-1 h-4 w-4" />{showHistory ? "Hide clinical history" : "Clinical history"}</Button> : null}
           <Button size="sm" variant="outline" onClick={printConsult}>
             <Printer className="mr-1 h-4 w-4" /> Print consultation summary
           </Button>
@@ -392,6 +413,8 @@ function ConsultCard({
             <FileText className="mr-1 h-4 w-4" /> Medical certificate
           </Button>
         </div>
+
+        {patient && showHistory ? <PatientChart patient={patient} onClose={() => setShowHistory(false)} /> : null}
 
         {cert.open ? (
           <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
@@ -441,11 +464,12 @@ function ConsultCard({
               <Input value={tests} onChange={(e) => setTests(e.target.value)} placeholder="FBC, Malaria RDT" />
             </div>
             <TestPicker
+              hospitalId={hospitalId}
               kind={orderKind === "radiology" ? "radiology" : "lab"}
               selected={tests.split(",").map((t) => t.trim()).filter(Boolean)}
               onChange={(list) => setTests(list.join(", "))}
             />
-            <Button size="sm" variant="outline" disabled={busy} onClick={orderTests}>Order</Button>
+            <Button size="sm" variant="outline" disabled={busy || !tests.trim()} onClick={orderTests}><FlaskConical className="mr-1 h-4 w-4" />Send {orderKind === "radiology" ? "radiology" : "lab"} requests</Button>
           </div>
           <ul className="mt-3 space-y-2">
             {orders.map((o) => (
@@ -458,11 +482,15 @@ function ConsultCard({
           <p className="text-sm font-semibold">Prescriptions</p>
           <p className="text-xs text-muted-foreground">Add every drug to the list, then send them all together.</p>
           <div className="mt-2">
+            {drugList.length > 0 ? <Select value={drugList.find((drug) => drug.name === rx.medication)?.id ?? ""} onValueChange={(id) => {
+              const drug = drugList.find((item) => item.id === id);
+              if (drug) setRx({ ...rx, medication: drug.name, unitPriceKobo: drug.unit_price_kobo });
+            }}><SelectTrigger aria-label="Hospital drug list"><SelectValue placeholder="Select hospital drug" /></SelectTrigger><SelectContent>{drugList.map((drug) => <SelectItem key={drug.id} value={drug.id}>{drug.name}</SelectItem>)}</SelectContent></Select> : null}
             <CodeLookupField
               label="Drug (type 3 letters)"
               kind="medication"
               value={rx.medication ? { code: "", name: rx.medication } : null}
-              onPick={(p) => setRx({ ...rx, medication: p ? p.name : "" })}
+              onPick={(p) => setRx({ ...rx, medication: p ? p.name : "", unitPriceKobo: drugList.find((drug) => drug.name.toLowerCase() === p?.name.toLowerCase())?.unit_price_kobo ?? null })}
             />
           </div>
           <div className="mt-2 grid gap-2 sm:grid-cols-5">
@@ -502,18 +530,16 @@ function ConsultCard({
             </select>
             <Input className="min-w-[14rem] flex-1" placeholder="Instructions" value={rx.instructions} onChange={(e) => setRx({ ...rx, instructions: e.target.value })} />
             <Button size="sm" variant="outline" disabled={busy} onClick={addRx}>Add to list</Button>
+            <span className="text-sm text-muted-foreground">{rx.unitPriceKobo === null ? "Price confirmed by pharmacy" : `Estimated amount ₦${(rx.unitPriceKobo * Number(rx.quantity || 0) / 100).toLocaleString()}`}</span>
           </div>
           {draft.length > 0 ? (
             <div className="mt-3 rounded-md border border-dashed p-2">
               <p className="text-xs font-semibold">Not sent yet ({draft.length})</p>
-              <ul className="mt-1 space-y-1 text-sm">
+              <div className="mt-2 overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b">{["Drug", "Dose", "Frequency", "Duration", "Qty", "Amount", ""].map((label, idx) => <th key={idx} className="px-2 py-2 font-medium">{label}</th>)}</tr></thead><tbody>
                 {draft.map((r, i) => (
-                  <li key={i} className="flex items-center justify-between gap-2 rounded border px-3 py-1.5">
-                    <span>{r.medication} — {r.dosage} · {r.frequency} · {r.duration} · Qty {r.quantity} · {r.route.toUpperCase()}</span>
-                    <Button size="sm" variant="ghost" onClick={() => setDraft((d) => d.filter((_, idx) => idx !== i))}>Remove</Button>
-                  </li>
+                  <tr key={i} className="border-b"><td className="px-2 py-2">{r.medication}</td><td className="px-2 py-2">{r.dosage}</td><td className="px-2 py-2">{r.frequency}</td><td className="px-2 py-2">{r.duration}</td><td className="px-2 py-2">{r.quantity}</td><td className="px-2 py-2">{r.unitPriceKobo === null ? "Pharmacy confirms" : `₦${(Number(r.quantity) * r.unitPriceKobo / 100).toLocaleString()}`}</td><td className="px-2 py-2"><Button size="sm" variant="ghost" onClick={() => setDraft((d) => d.filter((_, idx) => idx !== i))}>Remove</Button></td></tr>
                 ))}
-              </ul>
+              </tbody></table></div>
               <Button className="mt-2" size="sm" disabled={busy} onClick={sendPrescriptions}>Send all prescriptions</Button>
             </div>
           ) : null}
@@ -528,7 +554,7 @@ function ConsultCard({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" disabled={busy || scripts.length === 0 || resultsPending} onClick={() => moveTo("pharmacy")}>Send to pharmacy</Button>
+          <Button size="sm" disabled={busy || scripts.length === 0 || resultsPending || draft.length > 0 || Boolean(tests.trim())} onClick={() => moveTo("pharmacy")}><CheckCircle2 className="mr-1 h-4 w-4" />Complete consultation · pharmacy</Button>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => moveTo("billing")}>Send to billing</Button>
         </div>
       </CardContent>

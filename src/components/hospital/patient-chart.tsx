@@ -146,13 +146,16 @@ export function PatientChart({ patient, onClose }: { patient: ChartPatient; onCl
   const logAccess = useServerFn(logMedicalAccess);
   const ctx = useHospital();
   const isClinician = ctx.jobRole === "doctor" || ctx.jobRole === "nurse";
+  const hospitalId = ctx.hospital?.id ?? null;
+  const [readError, setReadError] = useState(false);
   const [payer, setPayer] = useState<{ payer_type: string | null; hmo_provider: string | null }>({ payer_type: null, hmo_provider: null });
   const [uid, setUid] = useState<string | null>(null);
   useEffect(() => {
     void supabase.auth.getUser().then(({ data }) => setUid(data.user?.id ?? null));
-    void supabase.from("hospital_patients").select("payer_type, hmo_provider").eq("id", patient.id).maybeSingle()
+    if (!hospitalId) return;
+    void supabase.from("hospital_patients").select("payer_type, hmo_provider").eq("hospital_id", hospitalId).eq("id", patient.id).maybeSingle()
       .then(({ data }) => { if (data) setPayer(data as never); });
-  }, [patient.id]);
+  }, [patient.id, hospitalId]);
 
   // NDPA accountability: every chart opened by a clinician is stamped with
   // who looked, at what and when.
@@ -169,29 +172,35 @@ export function PatientChart({ patient, onClose }: { patient: ChartPatient; onCl
   }, [patient.id, logAccess, isClinician]);
 
   useEffect(() => {
-    if (!isClinician) return;
+    if (!isClinician || !hospitalId) return;
     (async () => {
       setLoading(true);
-      const { data } = await supabase
+      setReadError(false);
+      const { data, error } = await supabase
         .from("hospital_encounters")
         .select("id, created_at, stage, status, visit_type, chief_complaint, encounter_number")
         .eq("hospital_patient_id", patient.id)
+        .eq("hospital_id", hospitalId)
         .order("created_at", { ascending: false })
         .limit(50);
       setVisits((data ?? []) as PastVisit[]);
+      setReadError(Boolean(error));
       setLoading(false);
     })();
-  }, [patient.id, isClinician]);
+  }, [patient.id, isClinician, hospitalId]);
 
   async function loadVisit(id: string) {
+    if (!hospitalId || !visits.some((visit) => visit.id === id)) return;
     setOpen(open === id ? null : id);
     if (detail[id] || open === id) return;
     const [n, o, m, v] = await Promise.all([
-      supabase.from("hospital_clinical_notes").select("presenting_complaint, history, examination_findings, assessment, diagnosis, plan, created_at").eq("encounter_id", id).order("created_at"),
-      supabase.from("hospital_diagnostic_orders").select("order_kind, tests, status, result_notes, doctor_review_note").eq("encounter_id", id).order("created_at"),
-      supabase.from("hospital_prescriptions").select("medication, dosage, frequency, duration, status").eq("encounter_id", id).order("created_at"),
-      supabase.from("hospital_vitals").select("recorded_at, temperature_c, pulse_bpm, systolic_bp, diastolic_bp, spo2_percent, respiratory_rate, weight_kg").eq("encounter_id", id).order("recorded_at", { ascending: false }),
+      supabase.from("hospital_clinical_notes").select("presenting_complaint, history, examination_findings, assessment, diagnosis, plan, created_at").eq("hospital_id", hospitalId).eq("encounter_id", id).order("created_at"),
+      supabase.from("hospital_diagnostic_orders").select("order_kind, tests, status, result_notes, doctor_review_note").eq("hospital_id", hospitalId).eq("encounter_id", id).order("created_at"),
+      supabase.from("hospital_prescriptions").select("medication, dosage, frequency, duration, status").eq("hospital_id", hospitalId).eq("encounter_id", id).order("created_at"),
+      supabase.from("hospital_vitals").select("recorded_at, temperature_c, pulse_bpm, systolic_bp, diastolic_bp, spo2_percent, respiratory_rate, weight_kg").eq("hospital_id", hospitalId).eq("encounter_id", id).order("recorded_at", { ascending: false }),
     ]);
+    if ([n, o, m, v].some((result) => result.error)) { setOpen(null); setReadError(true); return; }
+    setReadError(false);
     setDetail((d) => ({ ...d, [id]: { notes: n.data ?? [], orders: o.data ?? [], meds: m.data ?? [], vitals: v.data ?? [] } }));
   }
 
@@ -225,7 +234,7 @@ export function PatientChart({ patient, onClose }: { patient: ChartPatient; onCl
 
       {ctx.hospital ? <div id={"admit-" + patient.id}><AdmissionPanel hospitalId={ctx.hospital.id} patientId={patient.id} /></div> : null}
 
-      {loading ? (
+      {readError ? <p role="alert" className="text-sm text-destructive">Could not load clinical history. Close and reopen the chart to retry.</p> : loading ? (
         <p className="text-sm text-muted-foreground">Loading visit history…</p>
       ) : visits.length === 0 ? (
         <p className="text-sm text-muted-foreground">No recorded visits yet.</p>
