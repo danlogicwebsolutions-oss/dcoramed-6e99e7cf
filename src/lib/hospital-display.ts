@@ -1,4 +1,4 @@
-export type HmoDirectoryEntry = { name: string; is_active: boolean };
+export type HmoDirectoryEntry = { name: string; is_active: boolean | null };
 
 /** The provider directory is global; hospital configuration never replaces it. */
 export function mergeHmoDirectory(global: HmoDirectoryEntry[], local: HmoDirectoryEntry[]) {

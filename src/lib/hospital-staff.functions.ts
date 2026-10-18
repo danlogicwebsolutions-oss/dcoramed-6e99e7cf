@@ -111,15 +111,19 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
         hospitalId: z.string().uuid(),
         email: z.string().email(),
         fullName: z.string().trim().min(2).max(120),
-        phone: z.string().trim().max(30).optional(),
+        phone: z.string().trim().min(1, "Phone number is required").max(30),
         jobRole: z.enum(JOB_ROLE_VALUES),
-        departmentId: z.string().uuid().nullable().optional(),
+        departmentId: z.string().uuid(),
       })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const hospital = await assertHospitalAdmin(context.supabase as never, data.hospitalId, context.userId);
+    const { data: department, error: departmentError } = await context.supabase
+      .from("hospital_departments").select("id").eq("id", data.departmentId)
+      .eq("hospital_id", data.hospitalId).maybeSingle();
+    if (departmentError || !department) throw new Error("Select a department belonging to this hospital.");
 
     const email = data.email.trim().toLowerCase();
     const appRole = APP_ROLE_FOR_JOB[data.jobRole] ?? "hospital_staff";
@@ -176,7 +180,8 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
     const staffRow = {
       hospital_id: data.hospitalId,
       user_id: userId,
-      department_id: data.departmentId ?? null,
+      department_id: data.departmentId,
+      phone: data.phone,
       job_role: data.jobRole as never,
       full_name: data.fullName.trim(),
       email,

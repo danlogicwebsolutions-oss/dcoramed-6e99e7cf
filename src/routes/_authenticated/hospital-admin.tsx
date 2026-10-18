@@ -226,6 +226,7 @@ function HospitalAdmin() {
   async function registerStaff(e: React.FormEvent) {
     e.preventDefault();
     if (!hospitalId) return;
+    if (!staffPhone.trim() || staffDept === "none") { toast.error("Enter a phone number and select a department"); return; }
     setBusy(true);
     try {
       const res = await registerStaffAccount({
@@ -233,9 +234,9 @@ function HospitalAdmin() {
           hospitalId,
           email: staffEmail.trim().toLowerCase(),
           fullName: staffName.trim(),
-          phone: staffPhone.trim() || undefined,
+          phone: staffPhone.trim(),
           jobRole: staffRole,
-          departmentId: staffDept === "none" ? null : staffDept,
+          departmentId: staffDept,
         },
       });
       setCredential(
@@ -529,8 +530,8 @@ function HospitalAdmin() {
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-2">
-                  <Label htmlFor="s-phone">Phone</Label>
-                  <Input id="s-phone" value={staffPhone} onChange={(e) => setStaffPhone(e.target.value)} placeholder="Optional" />
+                  <Label htmlFor="s-phone">Phone number *</Label>
+                  <Input id="s-phone" type="tel" required value={staffPhone} onChange={(e) => setStaffPhone(e.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label>Job role</Label>
@@ -542,17 +543,18 @@ function HospitalAdmin() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Department</Label>
+                  <Label>Department *</Label>
                   <Select value={staffDept} onValueChange={setStaffDept}>
-                    <SelectTrigger><SelectValue placeholder="Optional" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder="Select department" /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">No department</SelectItem>
+                      <SelectItem value="none" disabled>Select department</SelectItem>
                       {depts.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
+                  {depts.length === 0 ? <p className="text-xs text-muted-foreground">Add a department in Departments first (e.g. OPD, Lab, Radiology, Pharmacy, NHIS Desk, Billing, Nursing, Records, Emergency or Administration).</p> : null}
                 </div>
               </div>
-              <Button type="submit" disabled={busy || !staffEmail.trim() || !staffName.trim()}>
+              <Button type="submit" disabled={busy || !staffEmail.trim() || !staffName.trim() || !staffPhone.trim() || staffDept === "none"}>
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} Create staff account
               </Button>
             </form>
