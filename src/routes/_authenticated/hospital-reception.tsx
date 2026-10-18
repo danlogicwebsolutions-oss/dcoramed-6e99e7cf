@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import { Loader2, UserPlus, Receipt, CreditCard, Search, Users, CalendarDays, ClipboardList } from "lucide-react";
 import { syncToLocalServer } from "@/services/hospitalSync";
 import { createPatientLogin } from "@/lib/patient-account.functions";
+import { mergeHmoDirectory } from "@/lib/hospital-display";
 
 export const Route = createFileRoute("/_authenticated/hospital-reception")({
   head: () => ({
@@ -112,8 +113,16 @@ function Reception() {
   const [hmoNames, setHmoNames] = useState<string[]>([]);
   useEffect(() => {
     if (!hospitalId) return;
-    void supabase.from("hospital_hmos").select("name").eq("hospital_id", hospitalId).eq("is_active", true).order("name")
-     .then(({ data }) => setHmoNames((data?? []).map((h) => h.name)));
+    let cancelled = false;
+    void Promise.all([
+      supabase.from("hmos").select("name, is_active").eq("is_active", true).order("name"),
+      supabase.from("hospital_hmos").select("name, is_active").eq("hospital_id", hospitalId).eq("is_active", true).order("name"),
+    ]).then(([global, local]) => {
+      if (cancelled) return;
+      if (global.error || local.error) toast.error("Could not load HMO providers. Please retry.");
+      setHmoNames(mergeHmoDirectory(global.data ?? [], local.data ?? []));
+    });
+    return () => { cancelled = true; };
   }, [hospitalId]);
 
   async function registerPatient(ev: React.FormEvent) {
@@ -414,8 +423,11 @@ function Reception() {
                   <div className="space-y-2 rounded-md border p-3">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-1"><Label htmlFor="h-prov">HMO provider</Label>
-                        <Input id="h-prov" list="hmo-list" value={form.hmo} onChange={(e) => setForm({...form, hmo: e.target.value })} />
-                        <datalist id="hmo-list">{(hmoNames.length? hmoNames : ["NHIA (NHIS)", "Hygeia HMO", "AXA Mansard Health", "Leadway Health", "Reliance HMO", "Avon HMO", "Clearline HMO", "Total Health Trust", "Hallmark HMO", "Sterling Health"]).map((h) => <option key={h} value={h} />)}</datalist>
+                        <Select value={form.hmo} onValueChange={(hmo) => setForm({ ...form, hmo })}>
+                          <SelectTrigger id="h-prov"><SelectValue placeholder="Select HMO provider" /></SelectTrigger>
+                          <SelectContent>{hmoNames.map((h) => <SelectItem key={h} value={h}>{h}</SelectItem>)}</SelectContent>
+                        </Select>
+                        {hmoNames.length === 0 ? <p className="text-xs text-muted-foreground">No providers loaded.</p> : null}
                       </div>
                       <div className="space-y-1"><Label htmlFor="h-id">{form.payer === "nhis" ? "NHIS ID *" : "Policy / Enrollee ID"}</Label>
                         <Input id="h-id" required value={form.enrollee} onChange={(e) => setForm({...form, enrollee: e.target.value })} /></div>
