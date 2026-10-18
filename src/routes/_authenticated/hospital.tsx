@@ -49,6 +49,7 @@ function HospitalHub() {
   const ctx = useHospital();
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [revenue, setRevenue] = useState({ nhis: 0, private: 0 });
+  const [nhisQueues, setNhisQueues] = useState({ triage: 0, billing: 0 });
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
@@ -61,12 +62,14 @@ function HospitalHub() {
     if (!hospitalId) return;
     const { data } = await supabase
       .from("hospital_encounters")
-      .select("stage")
+      .select("stage, payer_type")
       .eq("hospital_id", hospitalId)
       .eq("status", "open");
     const next: Record<string, number> = {};
     for (const row of data ?? []) next[row.stage] = (next[row.stage] ?? 0) + 1;
     setCounts(next);
+    setNhisQueues({ triage: (data ?? []).filter((row) => row.payer_type === "nhis" && row.stage === "triage").length,
+      billing: (data ?? []).filter((row) => row.payer_type === "nhis" && row.stage === "billing").length });
     if (ctx.jobRole === "hospital_admin") {
       const { data: invoices } = await supabase.from("hospital_invoices").select("payer_type, amount_paid_kobo").eq("hospital_id", hospitalId).eq("status", "paid");
       setRevenue({ nhis: (invoices ?? []).filter((i) => i.payer_type === "nhis").reduce((s, i) => s + i.amount_paid_kobo, 0), private: (invoices ?? []).filter((i) => i.payer_type === "private").reduce((s, i) => s + i.amount_paid_kobo, 0) });
@@ -74,6 +77,13 @@ function HospitalHub() {
   }, [hospitalId, ctx.jobRole]);
 
   useEffect(() => { void loadCounts(); }, [loadCounts]);
+  useEffect(() => {
+    if (!hospitalId) return;
+    const channel = supabase.channel(`hospital-display-${hospitalId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_encounters", filter: `hospital_id=eq.${hospitalId}` }, () => void loadCounts())
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_invoices", filter: `hospital_id=eq.${hospitalId}` }, () => void loadCounts()).subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [hospitalId, loadCounts]);
 
   async function createHospital(e: React.FormEvent) {
     e.preventDefault();
@@ -178,6 +188,10 @@ function HospitalHub() {
       </section>
 
       {ctx.jobRole === "hospital_admin" && <section className="mt-5 grid gap-4 sm:grid-cols-4">{[{ label: "Doctor review queue", value: counts.review ?? 0 }, { label: "Pharmacy pending", value: counts.pharmacy ?? 0 }, { label: "NHIS collected", value: `₦${(revenue.nhis / 100).toLocaleString()}` }, { label: "Private revenue", value: `₦${(revenue.private / 100).toLocaleString()}` }].map((s) => <div key={s.label} className="border-b border-border py-4"><p className="text-sm text-muted-foreground">{s.label}</p><p className="mt-2 text-2xl font-semibold text-primary">{s.value}</p></div>)}</section>}
+      {ctx.jobRole === "hospital_admin" ? <section className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="border-b border-border py-4"><p className="text-sm text-muted-foreground">NHIS front desk / triage queue</p><p className="mt-2 text-2xl font-semibold text-primary">{nhisQueues.triage}</p><Button asChild variant="outline" size="sm" className="mt-2"><Link to="/hospital-reception"><ClipboardList className="h-4 w-4" />NHIS desk</Link></Button></div>
+        <div className="border-b border-border py-4"><p className="text-sm text-muted-foreground">NHIS billing visits pending</p><p className="mt-2 text-2xl font-semibold text-primary">{nhisQueues.billing}</p><Button asChild variant="outline" size="sm" className="mt-2"><Link to="/hospital-billing" search={{ tab: "nhis" }}><Calculator className="h-4 w-4" />NHIS billing</Link></Button></div>
+      </section> : null}
 
       <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {PORTALS.filter(p => canAccessHospitalStation(p.to, hospitalId, ctx.jobRole)).map((p) => (

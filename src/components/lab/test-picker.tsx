@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,22 +18,43 @@ export function TestPicker({
   selected,
   onChange,
   triggerLabel = "Choose tests",
+  hospitalId,
 }: {
   kind?: "lab" | "radiology";
   selected: string[];
   onChange: (tests: string[]) => void;
   triggerLabel?: string;
+  hospitalId?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<string[]>(selected);
+  const [hospitalTests, setHospitalTests] = useState<{ id: string; name: string; price: number }[]>([]);
+  const [loadError, setLoadError] = useState(false);
+  useEffect(() => {
+    if (!hospitalId) return;
+    let cancelled = false;
+    void supabase.from("hospital_catalog_items")
+      .select("id, custom_name, price, master_medical_items(name)").eq("hospital_id", hospitalId)
+      .eq("category", kind === "radiology" ? "IMAGING" : "LAB").eq("is_active", true).order("created_at")
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        setLoadError(Boolean(error));
+        setHospitalTests((data ?? []).flatMap((item) => {
+          const name = item.custom_name ?? item.master_medical_items?.name;
+          return name ? [{ id: item.id, name, price: item.price }] : [];
+        }));
+      });
+    return () => { cancelled = true; };
+  }, [hospitalId, kind]);
 
   const categories = useMemo(() => {
     const q = query.trim().toLowerCase();
+    if (hospitalId) return [{ id: "hospital", name: kind === "radiology" ? "Hospital imaging" : "Hospital laboratory", tests: hospitalTests.filter((test) => !q || test.name.toLowerCase().includes(q)) }].filter((c) => c.tests.length > 0);
     return LAB_CATEGORIES.filter((c) => !kind || c.kind === kind)
       .map((c) => ({ ...c, tests: c.tests.filter((t) => !q || t.name.toLowerCase().includes(q)) }))
       .filter((c) => c.tests.length > 0);
-  }, [kind, query]);
+  }, [kind, query, hospitalId, hospitalTests]);
 
   function toggle(name: string) {
     setDraft((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]));
@@ -73,7 +95,7 @@ export function TestPicker({
                 </div>
               </div>
             ))}
-            {categories.length === 0 ? <p className="text-sm text-muted-foreground">No test matches that search.</p> : null}
+            {categories.length === 0 ? <p className="text-sm text-muted-foreground">{loadError ? "Could not load hospital tests. Reopen this page to retry." : "No test matches that search."}</p> : null}
           </div>
         </ScrollArea>
         <DialogFooter className="gap-2 sm:justify-between">

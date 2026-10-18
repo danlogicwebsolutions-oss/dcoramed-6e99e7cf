@@ -14,8 +14,10 @@ import { useHospitalAccount } from "@/hooks/use-hospital-account";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useWorkspaceNavigation } from "@/components/workspace-navigation";
+import { useHospital } from "@/hooks/use-hospital";
+import { canAccessHospitalStation } from "@/lib/hospital-access";
 
-type Item = { title: string; to: string; icon?: React.ComponentType<{ className?: string }>; isDropdown?: boolean; options?: Item[] };
+type Item = { title: string; to: string; search?: { tab: string }; icon?: React.ComponentType<{ className?: string }>; isDropdown?: boolean; options?: Item[] };
 type Group = { label: string; items: Item[] };
 
 const MENUS: Record<string, Group[]> = {
@@ -105,6 +107,8 @@ const MENUS: Record<string, Group[]> = {
       { title: "IT Dashboard", to: "/hospital-it-dashboard", icon: Settings },
       { title: "Hospital Admin", to: "/hospital-admin", icon: ShieldCheck },
       { title: "Reception & Billing", to: "/hospital-reception", icon: ClipboardList },
+      { title: "NHIS Desk", to: "/hospital-reception", icon: ClipboardList },
+      { title: "NHIS Billing", to: "/hospital-billing", search: { tab: "nhis" }, icon: Calculator },
       { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
@@ -240,7 +244,8 @@ function MenuItemWithDropdown({ item, active, collapsed, pathname }: { item: Ite
     </SidebarMenuButton>
     {expanded && !collapsed && <SidebarMenu className="ml-3 border-l border-sidebar-border pl-2">{item.options?.map((option) => <MenuItemWithDropdown key={option.title} item={option} active={pathname === option.to} collapsed={false} pathname={pathname} />)}</SidebarMenu>}
   </SidebarMenuItem>;
-  return <SidebarMenuItem><SidebarMenuButton asChild isActive={active} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"><Link to={item.to} className="flex gap-3 px-3">{item.icon && <item.icon className="h-4 w-4 shrink-0" />}<span className="whitespace-normal">{item.title}</span></Link></SidebarMenuButton></SidebarMenuItem>;
+  const content = <>{item.icon && <item.icon className="h-4 w-4 shrink-0" />}<span className="whitespace-normal">{item.title}</span></>;
+  return <SidebarMenuItem><SidebarMenuButton asChild isActive={active} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground">{item.search ? <Link to="/hospital-billing" search={{ tab: item.search.tab }} className="flex gap-3 px-3">{content}</Link> : <Link to={item.to} className="flex gap-3 px-3">{content}</Link>}</SidebarMenuButton></SidebarMenuItem>;
 }
 
 export function AppSidebar() {
@@ -250,11 +255,14 @@ export function AppSidebar() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { primaryRole, profile, user, signOut } = useAuth();
   const { isHospital } = useHospitalAccount();
+  const hospital = useHospital();
 
   let key = menuKeyFor(primaryRole);
   if (isHospital && key === "doctor") key = "hospital_doctor";
   if (isHospital && key === "nurse") key = "hospital_nurse";
-  const groups = MENUS[key].map(group => ({...group,items:group.items.filter(item => item.to !== "/workflow-guide")}));
+  const allowedItem = (item: Item) => item.to !== "/workflow-guide" &&
+    (!isHospital || !item.to.startsWith("/hospital") || canAccessHospitalStation(item.to, hospital.hospital?.id ?? null, hospital.jobRole));
+  const groups = MENUS[key].map(group => ({ ...group, items: group.items.filter(allowedItem).map(item => ({ ...item, options: item.options?.filter(allowedItem) })) })).filter(group => group.items.length > 0);
   const RoleIcon = ROLE_ICON[key];
 
   return (
