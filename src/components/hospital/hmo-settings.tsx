@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Trash2 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { mergeHmoDirectory, validateHmoCopay } from "@/lib/hospital-display";
 
 type Hmo = { id: string; name: string; default_copay_percent: number; is_active: boolean };
 type Tariff = { id: string; hmo_id: string; item_name: string; category: string; amount_kobo: number };
@@ -14,20 +16,24 @@ type Tariff = { id: string; hmo_id: string; item_name: string; category: string;
 export function HmoSettings({ hospitalId }: { hospitalId: string }) {
   const [days, setDays] = useState("30");
   const [hmos, setHmos] = useState<Hmo[]>([]);
+  const [directory, setDirectory] = useState<string[]>([]);
   const [tariffs, setTariffs] = useState<Tariff[]>([]);
   const [openHmo, setOpenHmo] = useState<string | null>(null);
-  const [newHmo, setNewHmo] = useState({ name: "", copay: "10" });
   const [newTariff, setNewTariff] = useState({ item: "", category: "lab", amount: "" });
 
   const load = useCallback(async () => {
-    const [{ data: h }, { data: list }, { data: t }] = await Promise.all([
+    const [hospitalResult, listResult, tariffResult, directoryResult] = await Promise.all([
       supabase.from("hospitals").select("consult_validity_days").eq("id", hospitalId).maybeSingle(),
       supabase.from("hospital_hmos").select("id, name, default_copay_percent, is_active").eq("hospital_id", hospitalId).order("name"),
       supabase.from("hospital_hmo_tariffs").select("id, hmo_id, item_name, category, amount_kobo").eq("hospital_id", hospitalId).order("item_name"),
+      supabase.from("hmos").select("name, is_active").eq("is_active", true).order("name"),
     ]);
+    if ([hospitalResult, listResult, tariffResult, directoryResult].some((r) => r.error)) return toast.error("Could not load HMO settings. Please retry.");
+    const h = hospitalResult.data, list = listResult.data, t = tariffResult.data;
     if (h) setDays(String(h.consult_validity_days));
     setHmos((list ?? []) as Hmo[]);
     setTariffs((t ?? []) as Tariff[]);
+    setDirectory(mergeHmoDirectory(directoryResult.data ?? [], list ?? []));
   }, [hospitalId]);
   useEffect(() => { void load(); }, [load]);
 
@@ -36,21 +42,15 @@ export function HmoSettings({ hospitalId }: { hospitalId: string }) {
     if (error) return toast.error(error.message);
     toast.success(`Consultations now stay valid for ${days} days`);
   }
-  async function addHmo() {
-    if (!newHmo.name.trim()) return;
-    const { error } = await supabase.from("hospital_hmos").insert({ hospital_id: hospitalId, name: newHmo.name.trim(), default_copay_percent: Number(newHmo.copay) || 0 });
+  async function saveCopay(name: string, value: string) {
+    const copay = Number(value);
+    if (!validateHmoCopay(copay)) return toast.error("Choose 0%, 10% or 20%");
+    const existing = hmos.find((h) => h.name.toLowerCase() === name.toLowerCase());
+    const { error } = existing
+      ? await supabase.from("hospital_hmos").update({ default_copay_percent: copay }).eq("hospital_id", hospitalId).eq("id", existing.id)
+      : await supabase.from("hospital_hmos").insert({ hospital_id: hospitalId, name, default_copay_percent: copay, is_active: true });
     if (error) return toast.error(error.message);
-    setNewHmo({ name: "", copay: "10" }); void load();
-  }
-  async function updateHmo(h: Hmo, patch: Partial<Hmo>) {
-    const { error } = await supabase.from("hospital_hmos").update(patch).eq("id", h.id);
-    if (error) return toast.error(error.message);
-    void load();
-  }
-  async function removeHmo(id: string) {
-    if (!confirm("Remove this HMO and its tariff list?")) return;
-    const { error } = await supabase.from("hospital_hmos").delete().eq("id", id);
-    if (error) return toast.error(error.message);
+    toast.success("Hospital HMO co-pay saved");
     void load();
   }
   async function addTariff(hmoId: string) {
@@ -64,7 +64,7 @@ export function HmoSettings({ hospitalId }: { hospitalId: string }) {
     setNewTariff({ item: "", category: newTariff.category, amount: "" }); void load();
   }
   async function removeTariff(id: string) {
-    const { error } = await supabase.from("hospital_hmo_tariffs").delete().eq("id", id);
+    const { error } = await supabase.from("hospital_hmo_tariffs").delete().eq("hospital_id", hospitalId).eq("id", id);
     if (error) return toast.error(error.message);
     void load();
   }
@@ -83,29 +83,24 @@ export function HmoSettings({ hospitalId }: { hospitalId: string }) {
 
         <div className="space-y-2">
           <p className="text-sm font-medium">HMO / NHIS providers</p>
-          <div className="flex flex-wrap items-end gap-2">
-            <Input className="w-56" placeholder="HMO name, e.g. Hygeia HMO" value={newHmo.name} onChange={(e) => setNewHmo({ ...newHmo, name: e.target.value })} />
-            <Input className="w-28" inputMode="decimal" placeholder="Co-pay %" value={newHmo.copay} onChange={(e) => setNewHmo({ ...newHmo, copay: e.target.value })} />
-            <Button size="sm" variant="secondary" onClick={() => void addHmo()}>Add HMO</Button>
-          </div>
-          {hmos.length === 0 ? <p className="text-xs text-muted-foreground">No HMOs yet. Reception will see a suggested list until you add yours.</p> : null}
+          {directory.length === 0 ? <p className="text-xs text-muted-foreground">No providers loaded.</p> : null}
           <ul className="space-y-2">
-            {hmos.map((h) => {
-              const rows = tariffs.filter((t) => t.hmo_id === h.id);
+            {directory.map((name) => {
+              const configured = hmos.find((h) => h.name.toLowerCase() === name.toLowerCase());
+              const h = configured ?? { id: name, name, default_copay_percent: 10, is_active: true };
+              const rows = tariffs.filter((t) => t.hmo_id === configured?.id);
               return (
                 <li key={h.id} className="rounded-md border p-3 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{h.name}</span>
                     <Label className="ml-auto text-xs">Default co-pay %</Label>
-                    <Input className="h-8 w-20" defaultValue={h.default_copay_percent}
-                      onBlur={(e) => Number(e.target.value) !== h.default_copay_percent && void updateHmo(h, { default_copay_percent: Number(e.target.value) || 0 })} />
-                    <label className="flex items-center gap-1 text-xs">
-                      <input type="checkbox" checked={h.is_active} onChange={(e) => void updateHmo(h, { is_active: e.target.checked })} /> Active
-                    </label>
-                    <Button size="sm" variant="outline" onClick={() => setOpenHmo(openHmo === h.id ? null : h.id)}>Tariffs ({rows.length})</Button>
-                    <Button size="icon" variant="ghost" aria-label={`Remove ${h.name}`} onClick={() => void removeHmo(h.id)}><Trash2 className="h-4 w-4" /></Button>
+                    <Select value={configured ? String(h.default_copay_percent) : ""} onValueChange={(value) => void saveCopay(name, value)}>
+                      <SelectTrigger className="h-8 w-36" aria-label={`${name} co-pay`}><SelectValue placeholder="Select co-pay" /></SelectTrigger>
+                      <SelectContent>{[0, 10, 20].map((value) => <SelectItem key={value} value={String(value)}>{value}%</SelectItem>)}</SelectContent>
+                    </Select>
+                    <Button size="sm" variant="outline" disabled={!configured} onClick={() => setOpenHmo(openHmo === h.id ? null : h.id)}>Tariffs ({rows.length})</Button>
                   </div>
-                  {openHmo === h.id ? (
+                  {configured && openHmo === h.id ? (
                     <div className="mt-3 space-y-2">
                       <div className="flex flex-wrap gap-2">
                         <Input className="h-8 w-56" placeholder="Item, e.g. Full blood count" value={newTariff.item} onChange={(e) => setNewTariff({ ...newTariff, item: e.target.value })} />

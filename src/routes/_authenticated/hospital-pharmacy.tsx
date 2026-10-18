@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Pill } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { isPaidPrescription } from "@/lib/hospital-display";
 
 export const Route = createFileRoute("/_authenticated/hospital-pharmacy")({
   head: () => ({
@@ -26,6 +28,7 @@ export const Route = createFileRoute("/_authenticated/hospital-pharmacy")({
 
 type Encounter = {
   id: string;
+  stage: string;
   patient: { mrn: string; full_name: string } | null;
 };
 type Rx = {
@@ -41,30 +44,38 @@ function PharmacyStation() {
   const [scripts, setScripts] = useState<Rx[]>([]);
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [tab, setTab] = useState("pending");
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
-    const { data: enc } = await supabase
-      .from("hospital_encounters")
-      .select("id, patient:hospital_patients(mrn, full_name)")
-      .eq("hospital_id", hospitalId)
-      .eq("status", "open")
-      .eq("stage", "pharmacy")
-      .order("created_at");
-    const list = (enc ?? []) as unknown as Encounter[];
-    setRows(list);
-    const ids = list.map((e) => e.id);
-    if (ids.length === 0) { setScripts([]); return; }
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("hospital_prescriptions")
       .select("id, encounter_id, medication, dosage, frequency, duration, quantity, instructions, status, unit_price_kobo, release_status, amount_due_kobo, amount_paid_kobo, payer_type, copay_percent, preauth_code")
       .eq("hospital_id", hospitalId)
-      .in("encounter_id", ids)
-      .order("created_at");
-    setScripts((data ?? []) as Rx[]);
+      .order("created_at", { ascending: false });
+    if (error) return toast.error("Could not load prescriptions. Please retry.");
+    const prescriptions = (data ?? []) as Rx[];
+    const ids = [...new Set(prescriptions.map((p) => p.encounter_id))];
+    if (!ids.length) { setRows([]); setScripts([]); return; }
+    const { data: enc, error: encounterError } = await supabase.from("hospital_encounters")
+      .select("id, stage, patient:hospital_patients(mrn, full_name)").eq("hospital_id", hospitalId)
+      .in("id", ids).order("created_at", { ascending: false });
+    if (encounterError) return toast.error("Could not load prescription visits. Please retry.");
+    setRows((enc ?? []) as unknown as Encounter[]);
+    setScripts(prescriptions);
   }, [hospitalId]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!hospitalId) return;
+    const channel = supabase.channel(`pharmacy-display-${hospitalId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_prescriptions", filter: `hospital_id=eq.${hospitalId}` }, () => void load())
+      .subscribe();
+    const timer = setInterval(() => void load(), 30000);
+    return () => { clearInterval(timer); void supabase.removeChannel(channel); };
+  }, [hospitalId, load]);
+  const visibleScripts = scripts.filter((rx) => tab === "paid" ? isPaidPrescription(rx) : !isPaidPrescription(rx));
+  const visibleRows = rows.filter((row) => visibleScripts.some((rx) => rx.encounter_id === row.id));
 
   async function dispense(item: Rx) {
     if (!hospitalId || busy) return;
@@ -150,13 +161,19 @@ function PharmacyStation() {
       description="Dispense what the doctor prescribed for each visit, then hand the patient over to billing."
       allowed={["pharmacist"]}
     >
-      {rows.length === 0 ? (
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList>
+          <TabsTrigger value="pending">Pending dispensing ({scripts.filter((rx) => !isPaidPrescription(rx)).length})</TabsTrigger>
+          <TabsTrigger value="paid">Paid / Dispensed ({scripts.filter(isPaidPrescription).length})</TabsTrigger>
+        </TabsList>
+        <TabsContent value={tab}>
+      {visibleRows.length === 0 ? (
         <Card><CardContent className="p-6 text-sm text-muted-foreground">No prescriptions waiting.</CardContent></Card>
       ) : null}
       <div className="space-y-4">
-        {rows.map((e) => {
-          const items = scripts.filter((s) => s.encounter_id === e.id);
-          const allDone = items.length > 0 && items.every((i) => i.status === "dispensed");
+        {visibleRows.map((e) => {
+          const items = visibleScripts.filter((s) => s.encounter_id === e.id);
+          const allDone = scripts.filter((s) => s.encounter_id === e.id).every((i) => i.status === "dispensed");
           return (
             <Card key={e.id}>
               <CardHeader>
@@ -166,6 +183,7 @@ function PharmacyStation() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2 text-sm"><Badge variant="outline">Visit {e.id.slice(0, 8)}</Badge><Badge variant="secondary">{items[0]?.payer_type.toUpperCase()}</Badge><span>{items.length} medicines · ₦{(items.reduce((total, rx) => total + (rx.unit_price_kobo ?? 0) * (rx.quantity ?? 1), 0) / 100).toLocaleString()}</span></div>
                 <ul className="space-y-2">
                   {items.length === 0 ? <li className="text-sm text-muted-foreground">No medication on this visit.</li> : null}
                   {items.map((i) => (
@@ -175,6 +193,7 @@ function PharmacyStation() {
                         <p className="text-xs text-muted-foreground">
                           {[i.frequency, i.duration, i.quantity ? `Qty ${i.quantity}` : null, i.instructions].filter(Boolean).join(" · ")}
                         </p>
+                        <p className="text-xs text-muted-foreground">Unit ₦{((i.unit_price_kobo ?? 0) / 100).toLocaleString()} · Amount ₦{(((i.unit_price_kobo ?? 0) * (i.quantity ?? 1)) / 100).toLocaleString()}</p>
                       </div>
                       {i.status === "dispensed" ? (
                         <Badge variant="secondary">Dispensed</Badge>
@@ -196,7 +215,7 @@ function PharmacyStation() {
                           <Badge className={i.release_status === "partial" ? "bg-amber-500 text-white hover:bg-amber-500" : "bg-emerald-600 text-white hover:bg-emerald-600"}>
                             {i.release_status === "partial" ? "PARTIALLY PAID" : i.release_status === "released" ? (i.payer_type === "hmo" ? "HMO APPROVED" : "CLEARED") : "PAID"}
                           </Badge>
-                          <Button size="sm" disabled={busy !== null} onClick={() => dispense(i)}>Dispense</Button>
+                          <Button size="sm" disabled={busy !== null || !["paid", "released", "partial"].includes(i.release_status) || e.stage !== "pharmacy"} onClick={() => dispense(i)}>Dispense</Button>
                         </div>
                       )}
                     </li>
@@ -216,7 +235,7 @@ function PharmacyStation() {
                     </div>
                   );
                 })()}
-                <Button size="sm" variant={allDone ? "default" : "outline"} onClick={() => toBilling(e.id)}>
+                <Button size="sm" disabled={busy !== null || !allDone || e.stage !== "pharmacy"} variant={allDone ? "default" : "outline"} onClick={() => toBilling(e.id)}>
                   Send to billing
                 </Button>
               </CardContent>
@@ -224,6 +243,8 @@ function PharmacyStation() {
           );
         })}
       </div>
+        </TabsContent>
+      </Tabs>
       {(() => {
         const owing = scripts.filter((s) => s.release_status === "partial" && s.status !== "dispensed" || (s.release_status === "partial" && s.amount_paid_kobo < s.amount_due_kobo));
         if (!owing.length) return null;
