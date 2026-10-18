@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Patch uploaded display brief: seeded HMO selection/settings, clinical queues and prescription tables, staff phone/departments, deployment controls and NHIS navigation; reuse existing tables and preserve payment gates.
 - [x] Continue wallet/payment maintenance: scope patient-care child reads per hospital, show retry on failed medical/billing reads, redirect legacy wallet to authenticated wallet; 123 regression tests passed and latest automatic build OK. Available doctor account correctly redirected away from patient pages; patient/hospital runtime flows remain unverified.
 - [x] Patch-only request: add missing inventory/device tenant filters, context-based staff login destinations, linked recovery and administrator-authorized chosen-password dialog; focused tests and public recovery navigation verified.
 - [ ] Patch-only live staff login/reset verification requires an approved hospital administrator/staff session; no passwords or account roles changed during checks.
