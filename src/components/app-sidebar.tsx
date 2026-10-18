@@ -244,7 +244,8 @@ function MenuItemWithDropdown({ item, active, collapsed, pathname }: { item: Ite
     </SidebarMenuButton>
     {expanded && !collapsed && <SidebarMenu className="ml-3 border-l border-sidebar-border pl-2">{item.options?.map((option) => <MenuItemWithDropdown key={option.title} item={option} active={pathname === option.to} collapsed={false} pathname={pathname} />)}</SidebarMenu>}
   </SidebarMenuItem>;
-  return <SidebarMenuItem><SidebarMenuButton asChild isActive={active} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"><Link to={item.to} search={item.search} className="flex gap-3 px-3">{item.icon && <item.icon className="h-4 w-4 shrink-0" />}<span className="whitespace-normal">{item.title}</span></Link></SidebarMenuButton></SidebarMenuItem>;
+  const content = <>{item.icon && <item.icon className="h-4 w-4 shrink-0" />}<span className="whitespace-normal">{item.title}</span></>;
+  return <SidebarMenuItem><SidebarMenuButton asChild isActive={active} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground">{item.search ? <Link to="/hospital-billing" search={{ tab: item.search.tab }} className="flex gap-3 px-3">{content}</Link> : <Link to={item.to} className="flex gap-3 px-3">{content}</Link>}</SidebarMenuButton></SidebarMenuItem>;
 }
 
 export function AppSidebar() {
