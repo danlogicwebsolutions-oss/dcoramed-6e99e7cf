@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Patch pharmacy batch availability vetting → NHIS/HMO approval → guarded dispensing, and daily insurance visit bills/exports/batching; preserve existing workflows and tenant/payment safeguards.
 - [x] Patch uploaded display brief: global seeded HMO selection and hospital-only copay options; required staff phone/departments; queued-patient clinical history; hospital drug/test lists, prescription detail table, paid/dispensed pharmacy history and live NHIS navigation/counts. Reused existing deployment controls and payment gates; 72 focused regression tests passed.
 - [ ] Verify uploaded display changes with an approved hospital administrator/clinical session; requesting-user account is an independent doctor and correctly redirects away from hospital screens.
 - [ ] HMO cap and local database path/offline-first controls require a supported existing storage/processing contract; absent from current tables/server API and excluded by this brief's no-new-schema/no-rebuild requirement. No decorative settings were added that would falsely imply financial caps or local storage work.
