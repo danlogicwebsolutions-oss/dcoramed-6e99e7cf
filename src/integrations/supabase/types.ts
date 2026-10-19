@@ -3651,6 +3651,7 @@ export type Database = {
         Row: {
           amount_due_kobo: number
           amount_paid_kobo: number
+          batch_number: string | null
           copay_percent: number
           created_at: string
           dispensed_at: string | null
@@ -3666,15 +3667,21 @@ export type Database = {
           instructions: string | null
           invoice_id: string | null
           medication: string
+          nhis_approval_status: string | null
           payer_type: string
           pharmacy_note: string | null
+          pharmacy_vetted_at: string | null
+          pharmacy_vetted_by: string | null
           preauth_code: string | null
           prescribed_by: string | null
           quantity: number | null
+          rejection_reason: string | null
           release_status: string
           route: string
           start_date: string | null
           status: string
+          stock_status: string | null
+          substitute_medication: string | null
           unit_price_kobo: number
           updated_at: string
           vetted_at: string | null
@@ -3683,6 +3690,7 @@ export type Database = {
         Insert: {
           amount_due_kobo?: number
           amount_paid_kobo?: number
+          batch_number?: string | null
           copay_percent?: number
           created_at?: string
           dispensed_at?: string | null
@@ -3698,15 +3706,21 @@ export type Database = {
           instructions?: string | null
           invoice_id?: string | null
           medication: string
+          nhis_approval_status?: string | null
           payer_type?: string
           pharmacy_note?: string | null
+          pharmacy_vetted_at?: string | null
+          pharmacy_vetted_by?: string | null
           preauth_code?: string | null
           prescribed_by?: string | null
           quantity?: number | null
+          rejection_reason?: string | null
           release_status?: string
           route?: string
           start_date?: string | null
           status?: string
+          stock_status?: string | null
+          substitute_medication?: string | null
           unit_price_kobo?: number
           updated_at?: string
           vetted_at?: string | null
@@ -3715,6 +3729,7 @@ export type Database = {
         Update: {
           amount_due_kobo?: number
           amount_paid_kobo?: number
+          batch_number?: string | null
           copay_percent?: number
           created_at?: string
           dispensed_at?: string | null
@@ -3730,15 +3745,21 @@ export type Database = {
           instructions?: string | null
           invoice_id?: string | null
           medication?: string
+          nhis_approval_status?: string | null
           payer_type?: string
           pharmacy_note?: string | null
+          pharmacy_vetted_at?: string | null
+          pharmacy_vetted_by?: string | null
           preauth_code?: string | null
           prescribed_by?: string | null
           quantity?: number | null
+          rejection_reason?: string | null
           release_status?: string
           route?: string
           start_date?: string | null
           status?: string
+          stock_status?: string | null
+          substitute_medication?: string | null
           unit_price_kobo?: number
           updated_at?: string
           vetted_at?: string | null
@@ -7811,6 +7832,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      hms_reject_insurance_rx: {
+        Args: { _hospital_id: string; _reason: string; _rx_id: string }
+        Returns: undefined
+      }
       hms_release_vetted_rx: { Args: { _rx_id: string }; Returns: string }
       hms_review_diagnostic_order: {
         Args: { _hospital_id: string; _order_id: string; _review_note: string }
@@ -7836,6 +7861,16 @@ export type Database = {
           _order_id: string
           _preauth: string
           _total_kobo: number
+        }
+        Returns: undefined
+      }
+      hms_vet_pharmacy_batch: {
+        Args: {
+          _batch_number: string
+          _encounter_id: string
+          _hospital_id: string
+          _items: Json
+          _notes: string
         }
         Returns: undefined
       }

@@ -281,6 +281,13 @@
       "when": 1792258715155,
       "tag": "0039_nhis_draft_invoice_grouping",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1792376313291,
+      "tag": "0040_pharmacy_batch_vetting_and_insurance_handoff",
+      "breakpoints": true
     }
   ]
 }

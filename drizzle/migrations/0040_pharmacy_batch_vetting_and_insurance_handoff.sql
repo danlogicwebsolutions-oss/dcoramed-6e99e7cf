@@ -1,0 +1,70 @@
+ALTER TABLE public.hospital_prescriptions ADD COLUMN IF NOT EXISTS batch_number text, ADD COLUMN IF NOT EXISTS stock_status text, ADD COLUMN IF NOT EXISTS nhis_approval_status text, ADD COLUMN IF NOT EXISTS pharmacy_vetted_by uuid, ADD COLUMN IF NOT EXISTS pharmacy_vetted_at timestamptz, ADD COLUMN IF NOT EXISTS substitute_medication text, ADD COLUMN IF NOT EXISTS rejection_reason text;
+CREATE OR REPLACE FUNCTION public.hms_pharmacy_workflow_guard() RETURNS trigger LANGUAGE plpgsql SET search_path=public AS $$ BEGIN
+ IF TG_OP='INSERT' THEN NEW.status:='pending_vetting'; NEW.release_status:='awaiting_bill'; NEW.pharmacy_vetted_by:=NULL; NEW.pharmacy_vetted_at:=NULL; NEW.stock_status:=NULL; NEW.nhis_approval_status:=NULL; NEW.batch_number:=COALESCE(NULLIF(NEW.batch_number,''),'RX-'||NEW.encounter_id::text);
+ ELSE
+ IF current_setting('hms.pharmacy',true) IS DISTINCT FROM 'on' AND (NEW.pharmacy_vetted_at IS DISTINCT FROM OLD.pharmacy_vetted_at OR NEW.pharmacy_vetted_by IS DISTINCT FROM OLD.pharmacy_vetted_by OR NEW.stock_status IS DISTINCT FROM OLD.stock_status OR NEW.substitute_medication IS DISTINCT FROM OLD.substitute_medication OR NEW.rejection_reason IS DISTINCT FROM OLD.rejection_reason) THEN RAISE EXCEPTION 'Use the pharmacy vetting desk'; END IF;
+ IF NEW.status='dispensed' AND OLD.status<>'dispensed' AND (OLD.status IN ('pending_vetting','pending_nhis_approval','rejected_nhis','requires_doctor_review') OR OLD.stock_status IN ('out_of_stock','substitute')) THEN RAISE EXCEPTION 'Complete pharmacy and insurance vetting before dispensing'; END IF;
+ IF current_setting('hms.routing',true) IS DISTINCT FROM 'on' AND current_setting('hms.pharmacy',true) IS DISTINCT FROM 'on' AND NEW.status IS DISTINCT FROM OLD.status AND NEW.status<>'dispensed' THEN RAISE EXCEPTION 'Use the authorized workflow to change prescription status'; END IF;
+ IF OLD.status='pending_vetting' AND NEW.release_status='awaiting_vetting' AND NEW.pharmacy_vetted_at IS NULL THEN RAISE EXCEPTION 'Pharmacy availability vetting is required'; END IF;
+ END IF; RETURN NEW; END $$;
+CREATE TRIGGER z_hms_pharmacy_workflow BEFORE INSERT OR UPDATE ON public.hospital_prescriptions FOR EACH ROW EXECUTE FUNCTION public.hms_pharmacy_workflow_guard();
+CREATE OR REPLACE FUNCTION public.hms_vet_pharmacy_batch(_hospital_id uuid,_encounter_id uuid,_batch_number text,_items jsonb,_notes text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE r record; item jsonb; drug record; q integer; price integer; total integer:=0; inv uuid; n integer:=0; availability text; BEGIN
+ IF NOT public.has_hospital_role(_hospital_id,auth.uid(),ARRAY['hospital_admin','pharmacist']) THEN RAISE EXCEPTION 'Only the hospital pharmacy team can vet prescriptions'; END IF;
+ PERFORM id FROM public.hospital_encounters WHERE id=_encounter_id AND hospital_id=_hospital_id FOR UPDATE; IF NOT FOUND THEN RAISE EXCEPTION 'Visit not found in this hospital'; END IF;
+ IF jsonb_typeof(_items)<>'array' OR jsonb_array_length(_items)=0 THEN RAISE EXCEPTION 'Select all medicines in the batch'; END IF;
+ PERFORM id FROM public.hospital_prescriptions WHERE hospital_id=_hospital_id AND encounter_id=_encounter_id AND COALESCE(batch_number,'RX-'||encounter_id::text)=_batch_number FOR UPDATE;
+ SELECT count(*) INTO n FROM public.hospital_prescriptions WHERE hospital_id=_hospital_id AND encounter_id=_encounter_id AND COALESCE(batch_number,'RX-'||encounter_id::text)=_batch_number AND status IN ('pending_vetting','pending','pharmacy_pending') AND release_status IN ('awaiting_bill','awaiting_vetting');
+ IF n=0 OR n<>jsonb_array_length(_items) OR (SELECT count(DISTINCT value->>'id') FROM jsonb_array_elements(_items))<>n THEN RAISE EXCEPTION 'Batch changed; reload before vetting'; END IF;
+ PERFORM set_config('hms.routing','on',true); PERFORM set_config('hms.pharmacy','on',true);
+ FOR item IN SELECT value FROM jsonb_array_elements(_items) LOOP
+ SELECT * INTO r FROM public.hospital_prescriptions WHERE id=(item->>'id')::uuid AND hospital_id=_hospital_id AND encounter_id=_encounter_id AND COALESCE(batch_number,'RX-'||encounter_id::text)=_batch_number AND status IN ('pending_vetting','pending','pharmacy_pending') AND release_status IN ('awaiting_bill','awaiting_vetting') FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Prescription not found in this batch'; END IF;
+ q:=(item->>'quantity')::integer; price:=(item->>'unit_price_kobo')::integer; availability:=item->>'stock_status';
+ IF q IS NULL OR q<1 OR q>COALESCE(r.quantity,1) OR price IS NULL OR price<0 THEN RAISE EXCEPTION 'Quantity must be positive and cannot exceed the prescription; enter a valid price'; END IF;
+ IF availability IS NULL OR availability NOT IN ('available','low_stock','out_of_stock','substitute') THEN RAISE EXCEPTION 'Choose a stock status'; END IF;
+ IF availability='substitute' AND NULLIF(trim(item->>'substitute'),'') IS NULL THEN RAISE EXCEPTION 'Enter the suggested substitute for doctor review'; END IF;
+ IF availability IN ('available','low_stock') THEN
+ SELECT * INTO drug FROM public.hospital_drugs WHERE hospital_id=_hospital_id AND is_active AND lower(trim(name))=lower(trim(r.medication));
+ IF NOT FOUND THEN RAISE EXCEPTION 'Add this medicine to the hospital drug store before marking it available'; END IF;
+ IF (SELECT count(*) FROM public.hospital_drugs WHERE hospital_id=_hospital_id AND is_active AND lower(trim(name))=lower(trim(r.medication)))<>1 THEN RAISE EXCEPTION 'Resolve duplicate drug-store entries first'; END IF;
+ IF drug.stock_on_hand<q THEN RAISE EXCEPTION 'Requested quantity exceeds available stock for %',r.medication; END IF; END IF;
+ UPDATE public.hospital_prescriptions SET quantity=q,unit_price_kobo=price,stock_status=availability,substitute_medication=NULLIF(trim(item->>'substitute'),''),pharmacy_note=_notes,pharmacy_vetted_by=auth.uid(),pharmacy_vetted_at=now(),status=CASE WHEN availability IN ('out_of_stock','substitute') THEN 'requires_doctor_review' WHEN payer_type IN ('nhis','hmo') THEN 'pending_nhis_approval' ELSE 'pending_dispensing' END,release_status=CASE WHEN availability IN ('out_of_stock','substitute') THEN 'awaiting_bill' WHEN payer_type IN ('nhis','hmo') THEN 'awaiting_vetting' ELSE 'awaiting_bill' END,nhis_approval_status=CASE WHEN payer_type IN ('nhis','hmo') THEN 'pending' ELSE NULL END WHERE id=r.id;
+ IF availability IN ('available','low_stock') AND r.payer_type NOT IN ('nhis','hmo') THEN
+ PERFORM public.hms_bill_prescription(r.id,price);
+ IF inv IS NULL THEN INSERT INTO public.hospital_invoices(hospital_id,encounter_id,payer_type,issued_by,invoice_kind,total_kobo) VALUES(_hospital_id,_encounter_id,r.payer_type,auth.uid(),'pharmacy_batch',0) RETURNING id INTO inv; END IF;
+ INSERT INTO public.hospital_invoice_items(hospital_id,invoice_id,description,category,quantity,unit_price_kobo) VALUES(_hospital_id,inv,r.medication||' '||COALESCE(r.dosage,''),'rx',q,price); UPDATE public.hospital_prescriptions SET invoice_id=inv WHERE id=r.id; total:=total+q*price; END IF;
+ IF availability IN ('out_of_stock','substitute') THEN INSERT INTO public.notifications(user_id,kind,title,body) SELECT r.prescribed_by,'pharmacy_review','Prescription needs doctor review',r.medication||': '||availability||COALESCE(' — proposed substitute: '||NULLIF(item->>'substitute',''),'') WHERE r.prescribed_by IS NOT NULL; END IF;
+ END LOOP;
+ IF inv IS NOT NULL THEN UPDATE public.hospital_invoices SET total_kobo=total WHERE id=inv AND hospital_id=_hospital_id; END IF;
+ INSERT INTO public.notifications(user_id,kind,title,body) SELECT DISTINCT user_id,'pharmacy_vetting','Pharmacy batch ready for insurance approval',_batch_number FROM public.hospital_staff WHERE hospital_id=_hospital_id AND is_active AND job_role='nhis_billing_officer' AND user_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.hospital_prescriptions WHERE encounter_id=_encounter_id AND hospital_id=_hospital_id AND status='pending_nhis_approval'); END $$;
+REVOKE ALL ON FUNCTION public.hms_vet_pharmacy_batch(uuid,uuid,text,jsonb,text) FROM PUBLIC,anon; GRANT EXECUTE ON FUNCTION public.hms_vet_pharmacy_batch(uuid,uuid,text,jsonb,text) TO authenticated;
+CREATE OR REPLACE FUNCTION public.hms_reject_insurance_rx(_hospital_id uuid,_rx_id uuid,_reason text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE r record; BEGIN
+ IF NOT public.has_hospital_role(_hospital_id,auth.uid(),ARRAY['hospital_admin','nhis_billing_officer']) THEN RAISE EXCEPTION 'Only insurance billing can reject prescriptions'; END IF;
+ IF NULLIF(trim(_reason),'') IS NULL THEN RAISE EXCEPTION 'Enter a rejection reason'; END IF;
+ SELECT * INTO r FROM public.hospital_prescriptions WHERE id=_rx_id AND hospital_id=_hospital_id AND status='pending_nhis_approval' AND payer_type IN ('nhis','hmo') FOR UPDATE; IF NOT FOUND THEN RAISE EXCEPTION 'Prescription is not waiting for insurance approval'; END IF;
+ PERFORM set_config('hms.routing','on',true); PERFORM set_config('hms.pharmacy','on',true);
+ UPDATE public.hospital_prescriptions SET status='rejected_nhis',nhis_approval_status='rejected',rejection_reason=trim(_reason),pharmacy_note=concat_ws(E'\n',pharmacy_note,'Insurance rejected: '||trim(_reason)) WHERE id=r.id;
+ INSERT INTO public.notifications(user_id,kind,title,body) SELECT user_id,'insurance_rejection','Prescription rejected',r.medication||': '||trim(_reason) FROM (SELECT r.prescribed_by user_id UNION SELECT pharmacy_vetted_by FROM public.hospital_prescriptions WHERE id=r.id) u WHERE user_id IS NOT NULL; END $$;
+REVOKE ALL ON FUNCTION public.hms_reject_insurance_rx(uuid,uuid,text) FROM PUBLIC,anon; GRANT EXECUTE ON FUNCTION public.hms_reject_insurance_rx(uuid,uuid,text) TO authenticated;
+CREATE OR REPLACE FUNCTION public.hms_vet_order(_kind text,_order_id uuid,_preauth text,_copay_percent numeric,_total_kobo integer) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE h uuid; e uuid; payer text; qty integer:=1; labels text[]; price record; total integer:=0; share integer:=0; invoice uuid; authcode text; BEGIN
+ IF _kind NOT IN ('diagnostic','rx') THEN RAISE EXCEPTION 'Invalid order kind'; END IF;
+ IF _kind='diagnostic' THEN SELECT hospital_id,encounter_id,payer_type,tests INTO h,e,payer,labels FROM public.hospital_diagnostic_orders WHERE id=_order_id AND release_status='awaiting_vetting' FOR UPDATE;
+ ELSE SELECT hospital_id,encounter_id,payer_type,GREATEST(COALESCE(quantity,1),1),ARRAY[medication] INTO h,e,payer,qty,labels FROM public.hospital_prescriptions WHERE id=_order_id AND release_status='awaiting_vetting' AND status NOT IN ('pending_vetting','requires_doctor_review','rejected_nhis') FOR UPDATE; END IF;
+ IF h IS NULL THEN RAISE EXCEPTION 'Order is not awaiting vetting; complete pharmacy availability checks first'; END IF;
+ IF NOT public.has_hospital_role(h,auth.uid(),ARRAY['hospital_admin','nhis_billing_officer']) THEN RAISE EXCEPTION 'Only the NHIS billing officer can vet HMO orders'; END IF;
+ PERFORM id FROM public.hospital_encounters WHERE id=e AND hospital_id=h FOR UPDATE;
+ IF payer='nhis' THEN SELECT p.authorization_code INTO authcode FROM public.hospital_patients p JOIN public.hospital_encounters v ON v.hospital_patient_id=p.id AND v.hospital_id=p.hospital_id WHERE v.id=e AND v.hospital_id=h;
+ IF NULLIF(trim(authcode),'') IS NULL THEN RAISE EXCEPTION 'NHIS authorization is required'; END IF;
+ FOR price IN SELECT s.* FROM unnest(labels) label JOIN public.hospital_nhis_price_list s ON lower(s.service_name)=lower(trim(label)) AND s.hospital_id=h LOOP
+ IF price.requires_approval THEN RAISE EXCEPTION 'Hospital administrator must approve this service price'; END IF;
+ total:=total+round((CASE WHEN price.is_nhis_covered THEN price.nhis_price ELSE price.private_price END)*100)*qty; share:=share+round((CASE WHEN price.is_nhis_covered THEN price.nhis_price*0.1 ELSE price.private_price END)*100)*qty; END LOOP;
+ IF (SELECT count(*) FROM unnest(labels) label JOIN public.hospital_nhis_price_list s ON lower(s.service_name)=lower(trim(label)) AND s.hospital_id=h)<>cardinality(labels) THEN RAISE EXCEPTION 'Configure NHIS/private prices for every requested service before vetting'; END IF;
+ ELSE IF _copay_percent IS NULL OR _total_kobo IS NULL OR _copay_percent<0 OR _copay_percent>100 OR _total_kobo<0 THEN RAISE EXCEPTION 'Invalid amounts'; END IF; total:=_total_kobo; share:=round(total*_copay_percent/100.0); authcode:=NULLIF(trim(_preauth),''); END IF;
+ PERFORM set_config('hms.routing','on',true);
+ INSERT INTO public.hospital_invoices(hospital_id,encounter_id,payer_type,issued_by,invoice_kind,total_kobo,nhis_covered_kobo) VALUES(h,e,payer,auth.uid(),'vetted_order',share,total-share) RETURNING id INTO invoice;
+ INSERT INTO public.hospital_invoice_items(hospital_id,invoice_id,description,category,quantity,unit_price_kobo) VALUES(h,invoice,array_to_string(labels,', '),_kind,1,share);
+ IF _kind='diagnostic' THEN UPDATE public.hospital_diagnostic_orders SET preauth_code=authcode,copay_percent=CASE WHEN total>0 THEN share*100.0/total ELSE 0 END,amount_due_kobo=share,price_kobo=total,invoice_id=invoice,vetted_by=auth.uid(),vetted_at=now(),release_status=CASE WHEN share>0 THEN 'awaiting_payment' ELSE 'released' END WHERE id=_order_id AND hospital_id=h;
+ ELSE UPDATE public.hospital_prescriptions SET preauth_code=authcode,copay_percent=CASE WHEN total>0 THEN share*100.0/total ELSE 0 END,unit_price_kobo=round(total::numeric/qty),amount_due_kobo=share,invoice_id=invoice,vetted_by=auth.uid(),vetted_at=now(),status='pending_dispensing',nhis_approval_status='approved',release_status=CASE WHEN share>0 THEN 'awaiting_payment' ELSE 'released' END WHERE id=_order_id AND hospital_id=h; END IF;
+ UPDATE public.hospital_encounters SET total_amount=total_amount+total/100.0,nhis_covered_amount=nhis_covered_amount+(total-share)/100.0,patient_payable=patient_payable+share/100.0 WHERE id=e AND hospital_id=h; END $$;
