@@ -57,14 +57,14 @@ function PharmacyStation() {
       .select("id, encounter_id, medication, dosage, frequency, duration, quantity, instructions, status, unit_price_kobo, release_status, amount_due_kobo, amount_paid_kobo, payer_type, copay_percent, preauth_code, batch_number, pharmacy_vetted_at, pharmacy_note")
       .eq("hospital_id", hospitalId)
       .order("created_at", { ascending: false });
-    if (error) return toast.error("Could not load prescriptions. Please retry.");
+    if (error) { toast.error("Could not load prescriptions. Please retry."); return; }
     const prescriptions = (data ?? []) as Rx[];
     const ids = [...new Set(prescriptions.map((p) => p.encounter_id))];
     if (!ids.length) { setRows([]); setScripts([]); return; }
     const { data: enc, error: encounterError } = await supabase.from("hospital_encounters")
       .select("id, stage, patient:hospital_patients(mrn, full_name, nhis_id, hmo_name, hmo_provider)").eq("hospital_id", hospitalId)
       .in("id", ids).order("created_at", { ascending: false });
-    if (encounterError) return toast.error("Could not load prescription visits. Please retry.");
+    if (encounterError) { toast.error("Could not load prescription visits. Please retry."); return; }
     setRows((enc ?? []) as unknown as Encounter[]);
     setScripts(prescriptions);
   }, [hospitalId]);
