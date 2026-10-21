@@ -27,3 +27,5 @@
 - The legacy /wallet URL redirects to the authenticated patient wallet; hospital chart wallets stay in reception, preventing platform and hospital wallet identifiers from being mixed.
 - Hospital display helpers use the global HMO directory and existing prescription payment states; hospital copay settings stay in hospital_hmos so the existing vetting calculation reads the saved value.
 - Clinical history is opened from a queued patient and scopes every child read to the current hospital; pharmacy paid history reads prescriptions independently of visit stage so paid and closed visits remain visible without enabling dispensing outside the guarded pharmacy stage.
+- Pharmacy availability batches use authorized transactional RPCs and the existing hospital drug store; insurance decisions retain server-calculated tariffs and collection gates so status changes cannot substitute for payment.
+- Daily insurance billing groups tenant-scoped encounters by patient and UTC visit date, aggregates persisted invoices, and uses single-HMO claim batches; exports never imply external claim submission.
