@@ -149,7 +149,8 @@ function DoctorStation() {
       ) : null}
       <div className="space-y-4" id="doctor-consultation">
         {rows.length > 0 && <div className="flex flex-wrap items-center gap-3"><Label>Consultation</Label><Select value={selectedEncounter ?? "all"} onValueChange={(id) => setSelectedEncounter(id === "all" ? null : id)}><SelectTrigger className="w-full sm:w-72"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All waiting patients</SelectItem>{rows.map((e) => <SelectItem key={e.id} value={e.id}>{e.patient?.full_name ?? "Patient"}</SelectItem>)}</SelectContent></Select></div>}
-        {hospitalId && rows.filter((e) => !selectedEncounter || e.id === selectedEncounter).map((e) => (
+        {hospitalId && rows.map((e) => (
+          <div key={e.id} hidden={Boolean(selectedEncounter && e.id !== selectedEncounter)}>
           <ConsultCard
             key={e.id}
             encounter={e}
@@ -162,6 +163,7 @@ function DoctorStation() {
             scripts={scripts.filter((s) => s.encounter_id === e.id)}
             onDone={load}
           />
+          </div>
         ))}
       </div>
       </div>
@@ -178,7 +180,9 @@ function ConsultCard({
 }) {
   const [note, setNote] = useState({ presenting_complaint: "", history: "", examination_findings: "", assessment: "", diagnosis: "", plan: "" });
   const [orderKind, setOrderKind] = useState("lab");
-  const [tests, setTests] = useState("");
+  const [testDrafts, setTestDrafts] = useState<Record<string, string>>({ lab: "", radiology: "" });
+  const tests = testDrafts[orderKind] ?? "";
+  const setTests = (value: string) => setTestDrafts((current) => ({ ...current, [orderKind]: value }));
   const [rx, setRx] = useState({ ...EMPTY_RX });
   const [draft, setDraft] = useState<Array<typeof EMPTY_RX>>([]);
   const [showHistory, setShowHistory] = useState(false);
@@ -405,6 +409,12 @@ function ConsultCard({
                 <VoiceButton label={k.replace(/_/g, " ")} onText={(t) => setNote((n) => ({ ...n, [k]: n[k] ? `${n[k]} ${t}` : t }))} />
               </div>
               <Textarea id={`${encounter.id}-${k}`} rows={2} value={note[k]} onChange={(e) => setNote({ ...note, [k]: e.target.value })} />
+              {k === "diagnosis" ? <CodeLookupField label="Diagnosis (3 letters)" kind="diagnosis" value={null} disabled={busy}
+                onPick={(picked) => {
+                  if (!picked) return;
+                  setNote((current) => ({ ...current, diagnosis: current.diagnosis ? `${current.diagnosis}; ${picked.name} (${picked.code})` : `${picked.name} (${picked.code})` }));
+                  setCoded((current) => current.some((entry) => entry.kind === "diagnosis" && entry.code === picked.code) ? current : [...current, { ...picked, kind: "diagnosis", system: "ICD-10", at: new Date().toISOString() }]);
+                }} /> : null}
             </div>
           ))}
         </div>
@@ -473,11 +483,9 @@ function ConsultCard({
                 </SelectContent>
               </Select>
             </div>
-            <div className="min-w-[14rem] flex-1 space-y-1">
-              <Label className="text-xs">Tests</Label>
-              <Input value={tests} onChange={(e) => setTests(e.target.value)} placeholder="FBC, Malaria RDT" />
-            </div>
             <TestPicker
+              inline
+              key={orderKind}
               hospitalId={hospitalId}
               kind={orderKind === "radiology" ? "radiology" : "lab"}
               selected={tests.split(",").map((t) => t.trim()).filter(Boolean)}

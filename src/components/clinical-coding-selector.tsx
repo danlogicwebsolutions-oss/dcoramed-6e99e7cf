@@ -25,7 +25,7 @@ const TABS: Array<{ key: CodedEntryKind; label: string; lookup: ClinicalCodeKind
   { key: "medication", label: "Medication", lookup: "medication" },
 ];
 
-/** Debounced WHO ICD-11 / drug-list lookup shared by the chart and the drug store. */
+/** Debounced ICD-10 / drug-list lookup shared by the chart and the drug store. */
 function useCodeSearch(term: string, kind: ClinicalCodeKind) {
   const run = useServerFn(searchClinicalCodes);
   const [items, setItems] = useState<CodedResult[]>([]);
@@ -35,8 +35,9 @@ function useCodeSearch(term: string, kind: ClinicalCodeKind) {
 
   useEffect(() => {
     const q = term.trim();
-    if (q.length < 3) { setItems([]); setSource(""); setLoading(false); return; }
     const current = ++reqId.current;
+    if (q.length < 3) { setItems([]); setSource(""); setLoading(false); return; }
+    setItems([]);
     setLoading(true);
     const timer = setTimeout(() => {
       run({ data: { q, kind } })
@@ -66,17 +67,18 @@ function ResultList({
         <ul className="divide-y">
           {items.map((r, i) => (
             <li key={`${r.code}-${i}`}>
-              <button
+              <Button
                 type="button"
                 onClick={() => onPick(r)}
-                className="flex w-full items-start gap-2 px-3 py-2 text-left text-sm hover:bg-secondary"
+                variant="ghost"
+                className="flex h-auto w-full items-start gap-2 whitespace-normal px-3 py-2 text-left text-sm"
               >
                 <Badge className="shrink-0 font-mono text-[11px] font-bold">{r.code}</Badge>
                 <span className="min-w-0 flex-1">
                   <span className="block">{r.name}</span>
                   <span className="block text-xs text-muted-foreground">{r.system}</span>
                 </span>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -92,7 +94,7 @@ export function ClinicalCodingSelector({
 }: { value: CodedEntry[]; onChange: (next: CodedEntry[]) => void; disabled?: boolean }) {
   const [tab, setTab] = useState<CodedEntryKind>("diagnosis");
   const [term, setTerm] = useState("");
-  const active = TABS.find((t) => t.key === tab)!;
+  const active = TABS.find((t) => t.key === tab) ?? TABS[0];
   const { items, loading, source } = useCodeSearch(term, active.lookup);
 
   function pick(r: CodedResult) {

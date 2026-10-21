@@ -48,16 +48,36 @@ TabsTrigger.displayName = TabsPrimitive.Trigger.displayName;
 const TabsContent = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.Content>
->(({ className, ...props }, ref) => (
-  <TabsPrimitive.Content
-    ref={ref}
+>(({ className, children, ...props }, ref) => {
+  const [visited, setVisited] = React.useState(false);
+  const contentRef = React.useRef<HTMLDivElement | null>(null);
+  React.useEffect(() => {
+    const element = contentRef.current;
+    if (!element) return;
+    const checkActive = () => {
+      if (element.dataset.state === "active") setVisited(true);
+    };
+    checkActive();
+    const observer = new MutationObserver(checkActive);
+    observer.observe(element, { attributes: true, attributeFilter: ["data-state"] });
+    return () => observer.disconnect();
+  }, []);
+  return <TabsPrimitive.Content
+    {...props}
+    forceMount
+    ref={(element) => {
+      contentRef.current = element;
+      if (typeof ref === "function") ref(element);
+      else if (ref) ref.current = element;
+    }}
     className={cn(
-      "mt-2 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+      "mt-2 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[state=inactive]:hidden",
       className,
     )}
-    {...props}
-  />
-));
+  >
+    {visited ? children : null}
+  </TabsPrimitive.Content>;
+});
 TabsContent.displayName = TabsPrimitive.Content.displayName;
 
 export { Tabs, TabsList, TabsTrigger, TabsContent };

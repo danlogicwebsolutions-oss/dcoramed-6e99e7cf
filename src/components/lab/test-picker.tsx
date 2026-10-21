@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { LAB_CATEGORIES } from "@/lib/lab-catalog";
 import { ListChecks } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { matchingClinicalServices } from "@/lib/clinical-service-search";
 
 /**
  * Categorised picker for laboratory and imaging requests.
@@ -19,12 +21,14 @@ export function TestPicker({
   onChange,
   triggerLabel = "Choose tests",
   hospitalId,
+  inline = false,
 }: {
   kind?: "lab" | "radiology";
   selected: string[];
   onChange: (tests: string[]) => void;
   triggerLabel?: string;
   hospitalId?: string;
+  inline?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -34,6 +38,8 @@ export function TestPicker({
   useEffect(() => {
     if (!hospitalId) return;
     let cancelled = false;
+    setHospitalTests([]);
+    setLoadError(false);
     void supabase.from("hospital_catalog_items")
       .select("id, custom_name, price, master_medical_items(name)").eq("hospital_id", hospitalId)
       .eq("category", kind === "radiology" ? "IMAGING" : "LAB").eq("is_active", true).order("created_at")
@@ -58,6 +64,32 @@ export function TestPicker({
 
   function toggle(name: string) {
     setDraft((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]));
+  }
+
+  if (inline) {
+    const services: { id: string; name: string }[] = hospitalId ? hospitalTests : LAB_CATEGORIES
+      .filter((category) => !kind || category.kind === kind).flatMap((category) => category.tests);
+    const matches = matchingClinicalServices(services, query);
+    const addService = (name: string) => {
+      if (!selected.includes(name)) onChange([...selected, name]);
+      setQuery("");
+    };
+    return <div className="min-w-0 flex-1 space-y-2">
+      <Input aria-label={kind === "radiology" ? "Search radiology services" : "Search laboratory services"}
+        placeholder={kind === "radiology" ? "Search imaging (3 letters)" : "Search laboratory tests (3 letters)"}
+        value={query} onChange={(event) => setQuery(event.target.value)} />
+      {query.trim().length >= 3 ? <div className="max-h-52 overflow-y-auto rounded-md border" role="listbox" aria-label="Matching services">
+        {matches.map((service) => <Button key={service.id} type="button" variant="ghost" role="option"
+          aria-selected={selected.includes(service.name)} className="h-auto w-full justify-start whitespace-normal text-left"
+          onClick={() => addService(service.name)}>{service.name}</Button>)}
+        {!matches.length ? <p className="p-3 text-sm text-muted-foreground">{loadError ? "Could not load hospital services." : "No matching service."}</p> : null}
+      </div> : null}
+      <Select value="" onValueChange={addService}>
+        <SelectTrigger aria-label={kind === "radiology" ? "Radiology services" : "Laboratory services"}><SelectValue placeholder="Select service" /></SelectTrigger>
+        <SelectContent>{services.map((service) => <SelectItem key={service.id} value={service.name}>{service.name}</SelectItem>)}</SelectContent>
+      </Select>
+      {selected.length ? <div className="flex flex-wrap gap-1">{selected.map((name) => <Button key={name} type="button" size="sm" variant="secondary" className="h-auto max-w-full whitespace-normal text-left" aria-label={`Remove ${name}`} onClick={() => onChange(selected.filter((item) => item !== name))}>{name} ×</Button>)}</div> : null}
+    </div>;
   }
 
   return (
