@@ -17,7 +17,7 @@ export const doctorAiReview = createServerFn({ method: "POST" })
       .select("job_role")
       .eq("hospital_id", data.hospitalId)
       .eq("user_id", context.userId)
-      .eq("active", true)
+      .eq("is_active", true)
       .maybeSingle();
     if (!staff || !["doctor", "hospital_admin"].includes(String(staff.job_role))) {
       return { ok: false as const, error: "Only hospital doctors can use the AI assistant." };
