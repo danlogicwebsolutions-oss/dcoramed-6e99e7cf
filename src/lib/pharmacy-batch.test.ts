@@ -60,4 +60,13 @@ describe("transactional pharmacy batches", () => {
     expect((await db.query("SELECT status,rejection_reason FROM hospital_prescriptions WHERE id=$1",[a])).rows[0]).toEqual({ status: "rejected_nhis", rejection_reason: "Not authorized" });
     expect((await db.query("SELECT count(*)::integer n FROM notifications WHERE kind='insurance_rejection'")).rows[0]).toEqual({ n: 1 });
   });
+  it("creates a named HMO batch for approved HMO coverage", async () => {
+    await db.exec(`UPDATE hospital_prescriptions SET payer_type='hmo';`); await vet(); await db.exec("SET test.job='nhis_billing_officer'");
+    await db.query("SELECT hms_vet_order('rx',$1::uuid,'AUTH-1',10,100000)",[a]);
+    const invoices = await db.query<{ id: string }>("SELECT id FROM hospital_invoices");
+    await db.query("SELECT hms_generate_nhis_claim_batch($1::uuid,$2::uuid[])",[h,invoices.rows.map((i) => i.id)]);
+    const result = await db.query<{ batch_number: string; total_kobo: number; status: string }>("SELECT batch_number,total_kobo::integer,status FROM hospital_nhis_claim_batches");
+    expect(result.rows[0]?.batch_number.startsWith("HMO-A-")).toBe(true);
+    expect(result.rows[0]?.total_kobo).toBe(90000); expect(result.rows[0]?.status).toBe("pending");
+  });
 });
