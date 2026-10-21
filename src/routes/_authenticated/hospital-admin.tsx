@@ -7,7 +7,7 @@ import { HospitalPortalShell } from "@/components/hospital/portal-shell";
 import { ServicePriceEditor } from "@/components/hospital/service-price-editor";
 import { MedicalCatalogEditor } from "@/components/hospital/medical-catalog-editor";
 import { NhisPriceEditor } from "@/components/hospital/nhis-price-editor";
-import { HospitalBrandingSettings } from "@/routes/_authenticated/hospital-branding";
+import { HospitalBrandingSettings } from "@/components/hospital/hospital-branding-settings";
 import { pendingStaffInvites } from "@/lib/hospital-admin-settings";
 import { HmoSettings } from "@/components/hospital/hmo-settings";
 import { BroadcastManager } from "@/components/hospital/broadcast-manager";
@@ -199,7 +199,9 @@ function HospitalAdmin() {
     if (!hospitalId) return;
     const channel = supabase.channel(`hospital-admin-${hospitalId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "hospital_encounters", filter: `hospital_id=eq.${hospitalId}` }, () => void load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_invoices", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).subscribe();
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_invoices", filter: `hospital_id=eq.${hospitalId}` }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_staff_invites", filter: `hospital_id=eq.${hospitalId}` }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_staff", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [load, hospitalId]);
 
@@ -372,20 +374,20 @@ function HospitalAdmin() {
     toast.success("Join link copied");
   }
 
-  const pendingInvites = invites.filter((i) => i.status === "pending");
+  const pendingInvites = pendingStaffInvites(invites);
 
   return (
     <HospitalPortalShell
       ctx={ctx}
       title="Hospital administration"
-      description="Create departments, register staff accounts and invite your team to their workstations."
+      description="Staff, hospital settings and price lists"
       allowed={["hospital_admin"]}
     >
       <Tabs value={section} onValueChange={setSection} className="mb-6"><TabsList>
-        <TabsTrigger value="overview">Overview & queue</TabsTrigger><TabsTrigger value="wallet">Hospital bank account</TabsTrigger><TabsTrigger value="team">Departments & staff</TabsTrigger><TabsTrigger value="prices">Service prices</TabsTrigger><TabsTrigger value="hmo">HMO settings</TabsTrigger><TabsTrigger value="broadcasts">Broadcasts</TabsTrigger><TabsTrigger value="server">Server settings</TabsTrigger><TabsTrigger value="catalog">Medical catalog</TabsTrigger>
+        <TabsTrigger value="overview">Overview & queue</TabsTrigger><TabsTrigger value="requests">Pending staff requests ({pendingInvites.length})</TabsTrigger><TabsTrigger value="settings">Hospital settings</TabsTrigger><TabsTrigger value="tariffs">NHIS & private prices</TabsTrigger><TabsTrigger value="wallet">Hospital bank account</TabsTrigger><TabsTrigger value="team">Departments & staff</TabsTrigger><TabsTrigger value="prices">Registration & consultation fees</TabsTrigger><TabsTrigger value="hmo">HMO settings</TabsTrigger><TabsTrigger value="broadcasts">Broadcasts</TabsTrigger><TabsTrigger value="server">Server settings</TabsTrigger><TabsTrigger value="catalog">Medical catalog</TabsTrigger>
       </TabsList></Tabs>
       {section === "overview" && <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <StatTile tone="bg-accent/20 text-foreground" icon={<MailQuestion className="h-5 w-5" />} label="Pending invitations" value={pendingInvites.length} />
+        <StatTile tone="bg-accent/20 text-foreground" icon={<MailQuestion className="h-5 w-5" />} label="Pending staff requests" value={pendingInvites.length} />
         <StatTile tone="bg-accent/20 text-foreground" icon={<Users className="h-5 w-5" />} label="Active staff" value={staff.filter((s) => s.is_active).length} />
         <StatTile tone="bg-accent/20 text-foreground" icon={<Clock className="h-5 w-5" />} label="Patients in the building" value={queue.length} />
         <StatTile tone="bg-accent/20 text-foreground" icon={<ReceiptText className="h-5 w-5" />} label="Unpaid bills" value={invoiceStats.pending} />
@@ -400,13 +402,23 @@ function HospitalAdmin() {
       ) : null}
 
       {hospitalId && <>
-        {section === "prices" && <ServicePriceEditor hospitalId={hospitalId} />}
+        {section === "prices" && <ServicePriceEditor key={hospitalId} hospitalId={hospitalId} />}
+        {section === "tariffs" && <NhisPriceEditor key={hospitalId} hospitalId={hospitalId} />}
+        {section === "settings" && <HospitalBrandingSettings ctx={ctx} />}
         {section === "hmo" && <HmoSettings hospitalId={hospitalId} />}
         {section === "broadcasts" && <BroadcastManager hospitalId={hospitalId} />}
         {section === "server" && <ServerUrlSettings hospitalId={hospitalId} />}
         {section === "catalog" && <MedicalCatalogEditor hospitalId={hospitalId} />}
       </>}
 
+
+      {section === "requests" && <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Pending staff requests</h2><Button variant="outline" onClick={() => setSection("team")}><UserPlus className="h-4 w-4" />Invite staff</Button></div>
+        <Table><TableHeader><TableRow><TableHead>Staff email</TableHead><TableHead>Requested role</TableHead><TableHead>Expires</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>
+          {pendingInvites.map((inv) => <TableRow key={inv.id}><TableCell>{inv.email}</TableCell><TableCell>{JOB_ROLE_LABEL[inv.job_role]}</TableCell><TableCell>{new Date(inv.expires_at).toLocaleDateString("en-NG")}</TableCell><TableCell><Badge variant="outline">Awaiting staff acceptance</Badge></TableCell><TableCell><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => copyLink(inv.token)}><Copy className="h-4 w-4" />Copy link</Button><Button size="sm" variant="outline" disabled={resending === inv.id || (inv.send_count ?? 1) >= 5 || (cooldown[inv.id] ?? 0) > Date.now()} onClick={() => void resend(inv.id)}><Mail className="h-4 w-4" />Resend</Button><Button size="sm" variant="ghost" onClick={() => void revokeInvite(inv.id)}>Revoke</Button></div></TableCell></TableRow>)}
+          {!pendingInvites.length && <TableRow><TableCell colSpan={5} className="py-8 text-muted-foreground">No pending staff invitations.</TableCell></TableRow>}
+        </TableBody></Table>
+      </section>}
 
       {(section === "overview" || section === "wallet") && <div className="mb-6 grid gap-6 lg:grid-cols-2">
         {section === "overview" && <>
