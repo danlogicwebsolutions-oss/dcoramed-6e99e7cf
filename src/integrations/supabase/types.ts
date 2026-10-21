@@ -7947,6 +7947,10 @@ export type Database = {
         Args: { _hospital_id: string; _invoice_ids: string[] }
         Returns: string
       }
+      hms_insurance_only_staff: {
+        Args: { _hospital_id: string }
+        Returns: boolean
+      }
       hms_oxygen_event: {
         Args: {
           _event: string
