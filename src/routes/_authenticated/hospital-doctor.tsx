@@ -22,6 +22,7 @@ import { CodeLookupField } from "@/components/clinical-coding-selector";
 import { DOSE_UNITS, DOSE_AMOUNTS, FREQUENCIES, DURATIONS, QUANTITY_OPTIONS } from "@/components/clinical-search";
 import { SelectOrCustom } from "@/components/select-or-custom";
 import { DoctorOverview } from "@/components/doctor-overview";
+import { DoctorAiAssist, VoiceButton } from "@/components/hospital/doctor-ai-assist";
 
 const EMPTY_RX = { medication: "", dosage: "", unit: "mg", frequency: "", duration: "", quantity: "", instructions: "", route: "oral", unitPriceKobo: null as number | null };
 import { Stethoscope, Printer, FileText, Users, FlaskConical, Pill, CheckCircle2 } from "lucide-react";
@@ -162,6 +163,7 @@ function DoctorStation() {
             onDone={load}
           />
         ))}
+      </div>
       </div>
 
     </HospitalPortalShell>
@@ -376,11 +378,12 @@ function ConsultCard({
           <p className="font-semibold">Vitals</p>
           {latest ? (
             <>
-              <p className="mt-1 text-muted-foreground">
-                Temp {latest.temperature_c ?? "—"}°C · Pulse {latest.pulse_bpm ?? "—"} bpm · BP {latest.systolic_bp ?? "—"}/{latest.diastolic_bp ?? "—"} ·
-                SpO₂ {latest.spo2_percent ?? "—"}% · RR {latest.respiratory_rate ?? "—"} · Weight {latest.weight_kg ?? "—"} kg
-                {latest.notes ? ` · ${latest.notes}` : ""}
-              </p>
+              <div className="doc-vitals mt-2">
+                {[["Temp", `${latest.temperature_c ?? "—"}°C`], ["Pulse", `${latest.pulse_bpm ?? "—"} bpm`], ["BP", `${latest.systolic_bp ?? "—"}/${latest.diastolic_bp ?? "—"}`], ["SpO₂", `${latest.spo2_percent ?? "—"}%`], ["Resp. rate", `${latest.respiratory_rate ?? "—"}`], ["Weight", `${latest.weight_kg ?? "—"} kg`]].map(([l, v]) => (
+                  <div key={l} className="doc-vital"><p className="text-[11px] uppercase tracking-wide text-muted-foreground">{l}</p><p className="text-base font-bold">{v}</p></div>
+                ))}
+              </div>
+              {latest.notes ? <p className="mt-2 text-muted-foreground">{latest.notes}</p> : null}
               {vitals.length > 1 ? (
                 <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
                   {vitals.slice(1).map((v, i) => (
