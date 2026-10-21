@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { NhisClaims } from "@/components/hospital/nhis-claims";
+import { NHISDailyVisitList } from "@/components/billing/NHISDailyVisitList";
+import { InsuranceDrugApproval } from "@/components/hospital/insurance-drug-approval";
 
 export const Route = createFileRoute("/_authenticated/hospital-billing")({
   head: () => ({
@@ -49,7 +51,7 @@ function BillingDesk() {
     : (location.search as Record<string, string | undefined> | undefined)?.tab;
 
   const defaultTab = ctx.jobRole === "nhis_billing_officer" ? "vetting" : "cashier";
-  const activeTab = (searchTab ?? defaultTab) as "cashier" | "nhis" | "vetting" | "approved" | "pending" | "rejected";
+  const activeTab = (searchTab ?? defaultTab) as "cashier" | "nhis" | "nhis-drugs" | "daily-visits" | "vetting" | "approved" | "pending" | "rejected";
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
@@ -182,7 +184,7 @@ function BillingDesk() {
     void load();
   }
 
-  const vetting = items.filter((i) => i.release_status === "awaiting_vetting");
+  const vetting = items.filter((i) => i.kind !== "rx" && i.release_status === "awaiting_vetting");
   const approved = items.filter((i) => i.release_status === "vetted");
   const cashier = items.filter((i) => i.release_status === "awaiting_payment" || i.release_status === "partial");
   const groups = Object.entries(cashier.reduce<Record<string, Item[]>>((m, i) => { (m[i.encounter_id] ??= []).push(i); return m; }, {}));
@@ -214,6 +216,8 @@ function BillingDesk() {
         <TabsList>
           <TabsTrigger value="cashier">Private / co-pay ({cashier.length})</TabsTrigger>
           <TabsTrigger value="nhis">NHIS Pending</TabsTrigger>
+          <TabsTrigger value="nhis-drugs">NHIS / HMO drugs</TabsTrigger>
+          <TabsTrigger value="daily-visits">NHIS/HMO Daily Visits</TabsTrigger>
           <TabsTrigger value="vetting">HMO / NHIS vetting ({vetting.length})</TabsTrigger>
           <TabsTrigger value="approved">Approved — send on ({approved.length})</TabsTrigger>
         </TabsList>
@@ -260,6 +264,8 @@ function BillingDesk() {
           )}
         </TabsContent>
         <TabsContent value="nhis" className="mt-4">{hospitalId && <NhisClaims hospitalId={hospitalId} jobRole={ctx.jobRole} />}</TabsContent>
+        <TabsContent value="nhis-drugs" className="mt-4">{hospitalId && <InsuranceDrugApproval hospitalId={hospitalId} jobRole={ctx.jobRole} onChanged={load} />}</TabsContent>
+        <TabsContent value="daily-visits" className="mt-4">{hospitalId && <NHISDailyVisitList hospitalId={hospitalId} jobRole={ctx.jobRole} />}</TabsContent>
         <TabsContent value="vetting" className="mt-4">
           {vetting.length === 0 ? <Card><CardContent className="p-6 text-sm text-muted-foreground">No HMO orders waiting for vetting.</CardContent></Card> : (
             <ul className="space-y-3">{vetting.map((i) => row(i, (
