@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { doctorAiReview } from "@/lib/doctor-ai.functions";
+import { useServerFn } from "@tanstack/react-start";
+import { useHospitalAiCredits } from "./hospital-ai-credits";
 
 const AI_PREF = "dcoramed-doctor-ai";
 
@@ -40,18 +42,26 @@ export function VoiceButton({ onText, label }: { onText: (t: string) => void; la
 }
 
 export function DoctorAiAssist({ hospitalId, buildContext }: { hospitalId: string; buildContext: () => string }) {
+  const review = useServerFn(doctorAiReview);
+  const { balance, error: balanceError, refresh } = useHospitalAiCredits(hospitalId);
+  const request = useRef<{ id: string; notes: string } | null>(null);
+  const busyRef = useRef(false);
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useState<string | null>(null);
   useEffect(() => { setEnabled(localStorage.getItem(AI_PREF) === "1"); }, []);
   const toggle = (v: boolean) => { setEnabled(v); localStorage.setItem(AI_PREF, v ? "1" : "0"); if (!v) setOut(null); };
   const run = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true); setOut(null);
     try {
-      const r = await doctorAiReview({ data: { hospitalId, context: buildContext().slice(0, 8000) } });
-      if (r.ok) setOut(r.text); else toast.error(r.error);
+      const notes = buildContext().slice(0, 8000);
+      if (!request.current || request.current.notes !== notes) request.current = { id: crypto.randomUUID(), notes };
+      const r = await review({ data: { hospitalId, context: notes, requestId: request.current.id } });
+      if (r.ok) { setOut(r.text); request.current = null; } else { toast.error(r.error); if (!r.error.includes("processing")) request.current = null; }
     } catch (e) { toast.error(e instanceof Error ? e.message : "AI assistant failed"); }
-    finally { setBusy(false); }
+    finally { busyRef.current = false; setBusy(false); void refresh(); }
   };
   return (
     <div className="doc-ai rounded-2xl p-4">
@@ -69,10 +79,13 @@ export function DoctorAiAssist({ hospitalId, buildContext }: { hospitalId: strin
       </div>
       {enabled ? (
         <div className="mt-3 space-y-3">
-          <Button size="sm" onClick={run} disabled={busy} className="doc-ai-btn">
+          <p className="text-xs">{balanceError ?? `${balance?.balance ?? "—"} hospital credits available · 0.5 credits per successful review`}</p>
+          {balance?.blockedReason && <p role="alert" className="text-xs text-destructive">{balance.blockedReason}</p>}
+          <Button size="sm" onClick={run} disabled={busy || !balance || balance.balance < 0.5 || Boolean(balance.blockedReason)} className="doc-ai-btn">
             {busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Sparkles className="mr-1 h-4 w-4" />}
             {busy ? "Reviewing…" : "Review this consultation"}
           </Button>
+          {balance && balance.balance < 0.5 && <p className="text-xs">Ask your hospital administrator to top up AI credits.</p>}
           {out ? <pre className="doc-ai-out whitespace-pre-wrap rounded-xl p-3 text-xs leading-relaxed">{out}</pre> : null}
         </div>
       ) : null}

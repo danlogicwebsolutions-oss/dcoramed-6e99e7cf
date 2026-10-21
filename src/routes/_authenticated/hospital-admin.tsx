@@ -9,6 +9,7 @@ import { MedicalCatalogEditor } from "@/components/hospital/medical-catalog-edit
 import { NhisPriceEditor } from "@/components/hospital/nhis-price-editor";
 import { HospitalBrandingSettings } from "@/components/hospital/hospital-branding-settings";
 import { pendingStaffInvites } from "@/lib/hospital-admin-settings";
+import { HospitalAiCredits } from "@/components/hospital/hospital-ai-credits";
 import { HmoSettings } from "@/components/hospital/hmo-settings";
 import { BroadcastManager } from "@/components/hospital/broadcast-manager";
 import { ServerUrlSettings } from "@/components/hospital/server-url-settings";
@@ -383,7 +384,7 @@ function HospitalAdmin() {
       description="Staff, hospital settings and price lists"
       allowed={["hospital_admin"]}
     >
-      <Tabs value={section} onValueChange={setSection} className="mb-6"><TabsList>
+      <Tabs value={section} onValueChange={setSection} className="mb-6"><TabsList><TabsTrigger value="ai">AI credits</TabsTrigger>
         <TabsTrigger value="overview">Overview & queue</TabsTrigger><TabsTrigger value="requests">Pending staff requests ({pendingInvites.length})</TabsTrigger><TabsTrigger value="settings">Hospital settings</TabsTrigger><TabsTrigger value="tariffs">NHIS & private prices</TabsTrigger><TabsTrigger value="wallet">Hospital bank account</TabsTrigger><TabsTrigger value="team">Departments & staff</TabsTrigger><TabsTrigger value="prices">Registration & consultation fees</TabsTrigger><TabsTrigger value="hmo">HMO settings</TabsTrigger><TabsTrigger value="broadcasts">Broadcasts</TabsTrigger><TabsTrigger value="server">Server settings</TabsTrigger><TabsTrigger value="catalog">Medical catalog</TabsTrigger>
       </TabsList></Tabs>
       {section === "overview" && <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
@@ -402,6 +403,7 @@ function HospitalAdmin() {
       ) : null}
 
       {hospitalId && <>
+        {(section === "overview" || section === "ai") && <HospitalAiCredits hospitalId={hospitalId} compact={section === "overview" && !new URLSearchParams(typeof window === "undefined" ? "" : window.location.search).has("ai_reference")} />}
         {section === "prices" && <ServicePriceEditor key={hospitalId} hospitalId={hospitalId} />}
         {section === "tariffs" && <NhisPriceEditor key={hospitalId} hospitalId={hospitalId} />}
         {section === "settings" && <HospitalBrandingSettings ctx={ctx} />}
