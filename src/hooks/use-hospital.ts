@@ -100,6 +100,7 @@ const HOSPITAL_COLUMNS = "id, name, address, phone, email, mrn_prefix, owner_use
  */
 export function useHospital(): HospitalContext {
   const { user, loading: authLoading } = useAuth();
+  const userId = user?.id ?? null;
   const [loading, setLoading] = useState(true);
   const [hospital, setHospital] = useState<HospitalRow | null>(null);
   const [jobRole, setJobRole] = useState<JobRole | null>(null);
@@ -107,7 +108,7 @@ export function useHospital(): HospitalContext {
   const [isOwner, setIsOwner] = useState(false);
 
   const refresh = useCallback(async () => {
-    if (!user) {
+    if (!userId) {
       setHospital(null);
       setJobRole(null);
       setStaffId(null);
@@ -120,7 +121,7 @@ export function useHospital(): HospitalContext {
     const { data: owned } = await supabase
       .from("hospitals")
       .select(HOSPITAL_COLUMNS)
-      .eq("owner_user_id", user.id)
+      .eq("owner_user_id", userId)
       .maybeSingle();
 
     if (owned) {
@@ -131,7 +132,7 @@ export function useHospital(): HospitalContext {
         .from("hospital_staff")
         .select("id")
         .eq("hospital_id", owned.id)
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .maybeSingle();
       setStaffId(ownerStaff?.id ?? null);
       setLoading(false);
@@ -141,7 +142,7 @@ export function useHospital(): HospitalContext {
     const { data: staff } = await supabase
       .from("hospital_staff")
       .select("id, hospital_id, job_role")
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .eq("is_active", true)
       .order("created_at", { ascending: true })
       .limit(1)
@@ -167,7 +168,7 @@ export function useHospital(): HospitalContext {
     setStaffId(staff.id);
     setIsOwner(false);
     setLoading(false);
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
     if (authLoading) return;
