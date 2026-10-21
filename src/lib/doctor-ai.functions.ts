@@ -4,6 +4,7 @@ import { z } from "zod";
 
 const Input = z.object({
   hospitalId: z.string().uuid(),
+  requestId: z.string().uuid(),
   context: z.string().min(1).max(8000),
 });
 
@@ -22,12 +23,24 @@ export const doctorAiReview = createServerFn({ method: "POST" })
     if (!staff || !["doctor", "hospital_admin"].includes(String(staff.job_role))) {
       return { ok: false as const, error: "Only hospital doctors can use the AI assistant." };
     }
-    const key = process.env.LOVABLE_API_KEY;
+    const key = process.env['LOVABLE_API_KEY'];
     if (!key) return { ok: false as const, error: "AI assistant is not configured." };
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const reserved = await supabaseAdmin.rpc("hms_reserve_ai_review", { _id: data.requestId, _hospital_id: data.hospitalId, _user_id: context.userId });
+    if (reserved.error) return { ok: false as const, error: "Could not reserve hospital AI credits." };
+    const reservation = reserved.data as { status: string; text?: string; error?: string };
+    if (reservation.status === "succeeded" && reservation.text) return { ok: true as const, text: reservation.text };
+    if (reservation.status !== "started") return { ok: false as const, error: reservation.error ?? "This review is already processing. Please check again shortly." };
+    const finish = async (success: boolean, text: string | null, error: string | null, blockStatus: number | null = null) => {
+      const result = await supabaseAdmin.rpc("hms_finish_ai_review", { _id: data.requestId, _hospital_id: data.hospitalId, _user_id: context.userId, _success: success, _text: text ?? undefined, _error: error ?? undefined, _block_status: blockStatus ?? undefined });
+      if (result.error) throw new Error("Could not finalize AI review credits. Keep this review open and retry safely.");
+    };
+    try {
 
     const res = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Lovable-API-Key": key, Authorization: `Bearer ${key}`, "X-Lovable-AIG-SDK": "fetch" },
+      headers: { "Content-Type": "application/json", "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "fetch" },
       body: JSON.stringify({
         model: "openai/gpt-6-astra",
         stream: true,
@@ -39,15 +52,15 @@ export const doctorAiReview = createServerFn({ method: "POST" })
       }),
     });
     if (!res.ok || !res.body) {
-      let msg = `AI request failed (${res.status}).`;
-      try { const j = await res.json(); msg = j?.error?.message ?? j?.message ?? msg; } catch { /* ignore */ }
-      if (res.status === 402) msg = "AI credits are exhausted. Add credits in workspace settings.";
+      let msg = "AI review is unavailable. No hospital credits were charged.";
+      if ([402, 403, 404].includes(res.status)) msg = "AI service is unavailable. Contact D-Coramed before trying again; no hospital credits were charged.";
       if (res.status === 429) msg = "AI is busy right now. Please try again in a minute.";
+      await finish(false, null, msg, res.status);
       return { ok: false as const, error: msg };
     }
     const reader = res.body.getReader();
     const dec = new TextDecoder();
-    let buf = "", text = "";
+    let buf = "", text = "", completed = false, failed = false;
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -61,10 +74,20 @@ export const doctorAiReview = createServerFn({ method: "POST" })
         try {
           const ev = JSON.parse(payload);
           if (ev.type === "response.output_text.delta") text += ev.delta ?? "";
-          if (ev.type === "error" || ev.type === "response.failed") return { ok: false as const, error: ev?.error?.message ?? "AI request failed." };
+          if (ev.type === "response.completed") completed = true;
+          if (["error", "response.failed", "response.incomplete", "response.refusal.delta"].includes(ev.type)) failed = true;
         } catch { /* partial */ }
       }
     }
-    if (!text.trim()) return { ok: false as const, error: "The AI returned no suggestions." };
+    if (!completed || failed || !text.trim()) {
+      const error = "The AI did not complete this review. No hospital credits were charged.";
+      await finish(false, null, error);
+      return { ok: false as const, error };
+    }
+    await finish(true, text, null);
     return { ok: true as const, text };
+    } catch {
+      await finish(false, null, "AI review interrupted. No hospital credits were charged.");
+      return { ok: false as const, error: "AI review interrupted. No hospital credits were charged." };
+    }
   });

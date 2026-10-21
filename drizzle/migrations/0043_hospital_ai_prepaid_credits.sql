@@ -1,0 +1,52 @@
+CREATE FUNCTION public.hms_can_use_ai(_hospital_id uuid, _user_id uuid, _admin_only boolean DEFAULT false) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT EXISTS(SELECT 1 FROM public.hospitals WHERE id=_hospital_id AND owner_user_id=_user_id) OR EXISTS(SELECT 1 FROM public.hospital_staff WHERE hospital_id=_hospital_id AND user_id=_user_id AND is_active=true AND (job_role::text='hospital_admin' OR (NOT _admin_only AND job_role::text='doctor'))) $$;
+REVOKE ALL ON FUNCTION public.hms_can_use_ai(uuid,uuid,boolean) FROM PUBLIC,anon; GRANT EXECUTE ON FUNCTION public.hms_can_use_ai(uuid,uuid,boolean) TO authenticated,service_role;
+CREATE TABLE public.hospital_ai_accounts (hospital_id uuid PRIMARY KEY REFERENCES public.hospitals(id), balance_units bigint NOT NULL DEFAULT 0 CHECK(balance_units>=0), total_funded_units bigint NOT NULL DEFAULT 0 CHECK(total_funded_units>=0), total_used_units bigint NOT NULL DEFAULT 0 CHECK(total_used_units>=0), blocked_reason text, blocked_status integer, updated_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT ON public.hospital_ai_accounts TO authenticated; GRANT ALL ON public.hospital_ai_accounts TO service_role;
+ALTER TABLE public.hospital_ai_accounts ENABLE ROW LEVEL SECURITY;
+CREATE POLICY ai_account_read ON public.hospital_ai_accounts FOR SELECT TO authenticated USING(public.hms_can_use_ai(hospital_id,auth.uid(),false));
+CREATE TABLE public.hospital_ai_topups (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), hospital_id uuid NOT NULL REFERENCES public.hospitals(id), user_id uuid NOT NULL, reference text NOT NULL UNIQUE, units integer NOT NULL CHECK(units>0 AND units<=20000), amount_kobo integer NOT NULL CHECK(amount_kobo=units*25000), status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','paid')), created_at timestamptz NOT NULL DEFAULT now(), paid_at timestamptz);
+GRANT SELECT ON public.hospital_ai_topups TO authenticated; GRANT ALL ON public.hospital_ai_topups TO service_role;
+ALTER TABLE public.hospital_ai_topups ENABLE ROW LEVEL SECURITY;
+CREATE POLICY ai_topup_admin_read ON public.hospital_ai_topups FOR SELECT TO authenticated USING(public.hms_can_use_ai(hospital_id,auth.uid(),true));
+CREATE INDEX hospital_ai_topups_history ON public.hospital_ai_topups(hospital_id,created_at DESC);
+CREATE TABLE public.hospital_ai_reviews (id uuid PRIMARY KEY, hospital_id uuid NOT NULL REFERENCES public.hospitals(id), user_id uuid NOT NULL, status text NOT NULL DEFAULT 'reserved' CHECK(status IN ('reserved','succeeded','failed')), cost_units integer NOT NULL DEFAULT 1 CHECK(cost_units=1), result_text text, error_message text, created_at timestamptz NOT NULL DEFAULT now(), completed_at timestamptz);
+GRANT SELECT ON public.hospital_ai_reviews TO authenticated; GRANT ALL ON public.hospital_ai_reviews TO service_role;
+ALTER TABLE public.hospital_ai_reviews ENABLE ROW LEVEL SECURITY;
+CREATE POLICY ai_review_own_read ON public.hospital_ai_reviews FOR SELECT TO authenticated USING(user_id=auth.uid() AND public.hms_can_use_ai(hospital_id,auth.uid(),false));
+CREATE INDEX hospital_ai_reviews_history ON public.hospital_ai_reviews(hospital_id,created_at DESC);
+CREATE FUNCTION public.hms_credit_ai_topup(_reference text,_amount_kobo integer,_hospital_id uuid,_user_id uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE p public.hospital_ai_topups; b bigint; BEGIN
+SELECT * INTO p FROM public.hospital_ai_topups WHERE reference=_reference FOR UPDATE;
+IF NOT FOUND OR p.amount_kobo<>_amount_kobo OR p.hospital_id<>_hospital_id OR p.user_id<>_user_id THEN RAISE EXCEPTION 'AI top-up payment does not match its purchase'; END IF;
+IF p.status='paid' THEN RETURN jsonb_build_object('credited',false); END IF;
+INSERT INTO public.hospital_ai_accounts(hospital_id) VALUES(p.hospital_id) ON CONFLICT DO NOTHING;
+UPDATE public.hospital_ai_accounts SET balance_units=balance_units+p.units,total_funded_units=total_funded_units+p.units,updated_at=now() WHERE hospital_id=p.hospital_id RETURNING balance_units INTO b;
+UPDATE public.hospital_ai_topups SET status='paid',paid_at=now() WHERE id=p.id;
+RETURN jsonb_build_object('credited',true,'balance_units',b); END $$;
+REVOKE ALL ON FUNCTION public.hms_credit_ai_topup(text,integer,uuid,uuid) FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.hms_credit_ai_topup(text,integer,uuid,uuid) TO service_role;
+CREATE FUNCTION public.hms_reserve_ai_review(_id uuid,_hospital_id uuid,_user_id uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE a public.hospital_ai_accounts; r public.hospital_ai_reviews; BEGIN
+IF NOT public.hms_can_use_ai(_hospital_id,_user_id,false) THEN RAISE EXCEPTION 'Hospital doctor access required'; END IF;
+INSERT INTO public.hospital_ai_accounts(hospital_id) VALUES(_hospital_id) ON CONFLICT DO NOTHING;
+SELECT * INTO a FROM public.hospital_ai_accounts WHERE hospital_id=_hospital_id FOR UPDATE;
+SELECT * INTO r FROM public.hospital_ai_reviews WHERE id=_id;
+IF FOUND THEN
+IF r.hospital_id<>_hospital_id OR r.user_id<>_user_id THEN RAISE EXCEPTION 'Review request does not belong to this caller'; END IF;
+RETURN jsonb_build_object('status',r.status,'text',r.result_text,'error',r.error_message,'balance_units',a.balance_units);
+END IF;
+IF a.blocked_reason IS NOT NULL THEN RETURN jsonb_build_object('status','blocked','error',a.blocked_reason,'http_status',a.blocked_status); END IF;
+IF a.balance_units<1 THEN RETURN jsonb_build_object('status','insufficient','error','Hospital AI credits are exhausted. Ask your hospital administrator to top up.'); END IF;
+INSERT INTO public.hospital_ai_reviews(id,hospital_id,user_id) VALUES(_id,_hospital_id,_user_id);
+UPDATE public.hospital_ai_accounts SET balance_units=balance_units-1,updated_at=now() WHERE hospital_id=_hospital_id;
+RETURN jsonb_build_object('status','started','balance_units',a.balance_units-1); END $$;
+REVOKE ALL ON FUNCTION public.hms_reserve_ai_review(uuid,uuid,uuid) FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.hms_reserve_ai_review(uuid,uuid,uuid) TO service_role;
+CREATE FUNCTION public.hms_finish_ai_review(_id uuid,_hospital_id uuid,_user_id uuid,_success boolean,_text text DEFAULT NULL,_error text DEFAULT NULL,_block_status integer DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE r public.hospital_ai_reviews; b bigint; BEGIN
+PERFORM 1 FROM public.hospital_ai_accounts WHERE hospital_id=_hospital_id FOR UPDATE;
+SELECT * INTO r FROM public.hospital_ai_reviews WHERE id=_id FOR UPDATE;
+IF NOT FOUND OR r.hospital_id<>_hospital_id OR r.user_id<>_user_id THEN RAISE EXCEPTION 'Unknown AI review'; END IF;
+IF r.status<>'reserved' THEN RETURN jsonb_build_object('status',r.status,'text',r.result_text); END IF;
+IF _success AND coalesce(length(trim(_text)),0)=0 THEN RAISE EXCEPTION 'Cannot charge an empty AI review'; END IF;
+UPDATE public.hospital_ai_reviews SET status=CASE WHEN _success THEN 'succeeded' ELSE 'failed' END,result_text=CASE WHEN _success THEN _text ELSE NULL END,error_message=CASE WHEN _success THEN NULL ELSE _error END,completed_at=now() WHERE id=_id;
+UPDATE public.hospital_ai_accounts SET balance_units=balance_units+CASE WHEN _success THEN 0 ELSE 1 END,total_used_units=total_used_units+CASE WHEN _success THEN 1 ELSE 0 END,blocked_reason=CASE WHEN _block_status IN (402,403,404) THEN _error ELSE blocked_reason END,blocked_status=CASE WHEN _block_status IN (402,403,404) THEN _block_status ELSE blocked_status END,updated_at=now() WHERE hospital_id=_hospital_id RETURNING balance_units INTO b;
+RETURN jsonb_build_object('status',CASE WHEN _success THEN 'succeeded' ELSE 'failed' END,'balance_units',b); END $$;
+REVOKE ALL ON FUNCTION public.hms_finish_ai_review(uuid,uuid,uuid,boolean,text,text,integer) FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.hms_finish_ai_review(uuid,uuid,uuid,boolean,text,text,integer) TO service_role;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.hospital_ai_accounts;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.hospital_ai_topups;

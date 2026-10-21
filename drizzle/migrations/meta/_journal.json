@@ -302,6 +302,13 @@
       "when": 1792591608746,
       "tag": "0042_insurance_workstation_payer_boundary",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1792595737976,
+      "tag": "0043_hospital_ai_prepaid_credits",
+      "breakpoints": true
     }
   ]
 }

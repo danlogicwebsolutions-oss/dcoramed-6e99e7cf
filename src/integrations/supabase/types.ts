@@ -1921,6 +1921,132 @@ export type Database = {
           },
         ]
       }
+      hospital_ai_accounts: {
+        Row: {
+          balance_units: number
+          blocked_reason: string | null
+          blocked_status: number | null
+          hospital_id: string
+          total_funded_units: number
+          total_used_units: number
+          updated_at: string
+        }
+        Insert: {
+          balance_units?: number
+          blocked_reason?: string | null
+          blocked_status?: number | null
+          hospital_id: string
+          total_funded_units?: number
+          total_used_units?: number
+          updated_at?: string
+        }
+        Update: {
+          balance_units?: number
+          blocked_reason?: string | null
+          blocked_status?: number | null
+          hospital_id?: string
+          total_funded_units?: number
+          total_used_units?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_ai_accounts_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: true
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_ai_reviews: {
+        Row: {
+          completed_at: string | null
+          cost_units: number
+          created_at: string
+          error_message: string | null
+          hospital_id: string
+          id: string
+          result_text: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string | null
+          cost_units?: number
+          created_at?: string
+          error_message?: string | null
+          hospital_id: string
+          id: string
+          result_text?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          cost_units?: number
+          created_at?: string
+          error_message?: string | null
+          hospital_id?: string
+          id?: string
+          result_text?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_ai_reviews_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_ai_topups: {
+        Row: {
+          amount_kobo: number
+          created_at: string
+          hospital_id: string
+          id: string
+          paid_at: string | null
+          reference: string
+          status: string
+          units: number
+          user_id: string
+        }
+        Insert: {
+          amount_kobo: number
+          created_at?: string
+          hospital_id: string
+          id?: string
+          paid_at?: string | null
+          reference: string
+          status?: string
+          units: number
+          user_id: string
+        }
+        Update: {
+          amount_kobo?: number
+          created_at?: string
+          hospital_id?: string
+          id?: string
+          paid_at?: string | null
+          reference?: string
+          status?: string
+          units?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_ai_topups_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hospital_announcements: {
         Row: {
           audience: string
@@ -7925,6 +8051,10 @@ export type Database = {
         Args: { _rx_id: string; _unit_price_kobo: number }
         Returns: undefined
       }
+      hms_can_use_ai: {
+        Args: { _admin_only?: boolean; _hospital_id: string; _user_id: string }
+        Returns: boolean
+      }
       hms_collect_payment: {
         Args: {
           _amount_kobo: number
@@ -7939,8 +8069,29 @@ export type Database = {
         Args: { _amount_kobo: number; _reference: string }
         Returns: boolean
       }
+      hms_credit_ai_topup: {
+        Args: {
+          _amount_kobo: number
+          _hospital_id: string
+          _reference: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       hms_dispense_prescription: {
         Args: { _hospital_id: string; _rx_id: string }
+        Returns: Json
+      }
+      hms_finish_ai_review: {
+        Args: {
+          _block_status?: number
+          _error?: string
+          _hospital_id: string
+          _id: string
+          _success: boolean
+          _text?: string
+          _user_id: string
+        }
         Returns: Json
       }
       hms_generate_nhis_claim_batch: {
@@ -7983,6 +8134,10 @@ export type Database = {
         Returns: undefined
       }
       hms_release_vetted_rx: { Args: { _rx_id: string }; Returns: string }
+      hms_reserve_ai_review: {
+        Args: { _hospital_id: string; _id: string; _user_id: string }
+        Returns: Json
+      }
       hms_review_diagnostic_order: {
         Args: { _hospital_id: string; _order_id: string; _review_note: string }
         Returns: Json

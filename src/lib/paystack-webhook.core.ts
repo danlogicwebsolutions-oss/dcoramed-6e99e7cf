@@ -17,7 +17,7 @@ export type PaystackEvent = {
     paid_at?: string;
     amount?: number;
     currency?: string;
-    metadata?: { hospital_invoice_id?: string };
+    metadata?: { hospital_invoice_id?: string; scope?: string; hospital_id?: string; user_id?: string };
     /** Refund events reference the original charge here. */
     transaction_reference?: string;
     /** Transfer (payout) events carry their own reference + recipient. */
@@ -69,6 +69,17 @@ export async function processPaystackEvent(
   now: number = Date.now(),
 ): Promise<ProcessOutcome> {
   const eventId = webhookEventId(event);
+
+  // AI purchases use their own atomic settlement as the retry gate. Process
+  // before generic delivery dedupe so a failed settlement can be retried.
+  if (event.data?.reference?.startsWith("DCAI-")) {
+    if (event.event !== "charge.success") return { kind: "ignored", eventType: event.event };
+    try {
+      const { settleAiPayment } = await import("./hospital-ai-payment.server");
+      await settleAiPayment(db, event.data);
+      return { kind: "processed", eventType: event.event, newStatus: "successful", bookingId: null };
+    } catch (error) { return { kind: "db_error", error }; }
+  }
 
   // Idempotency gate. `webhook_events` has a UNIQUE (provider, event_id)
   // constraint, so a retry loses this insert race and exits before any
