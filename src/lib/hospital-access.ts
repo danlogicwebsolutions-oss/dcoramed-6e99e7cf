@@ -9,7 +9,7 @@ export const HOSPITAL_STATIONS: Record<string, string[]> = {
   "/hospital-doctor": ["doctor"], "/hospital-doctor-dashboard": ["doctor"],
   "/hospital-diagnostics": ["lab_scientist", "radiographer"], "/hospital-radiology": ["radiographer"],
   "/hospital-pharmacy": ["pharmacist"], "/hospital-inventory": ["pharmacist"],
-  "/hospital-billing": ["cashier", "billing_officer", "nhis_billing_officer"],
+  "/hospital-billing": ["cashier", "billing_officer", "nhis_billing_officer", "nhis_front_desk"],
   "/hospital-billing-dashboard": ["cashier", "billing_officer", "nhis_billing_officer"],
   "/hospital-accounts": ["accountant"], "/hospital-admissions": ["doctor", "nurse"],
   "/hospital-oxygen": ["doctor", "nurse", "pharmacist", "cashier", "billing_officer", "nhis_billing_officer"],

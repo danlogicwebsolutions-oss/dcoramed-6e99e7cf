@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { NhisClaims } from "@/components/hospital/nhis-claims";
 import { NHISDailyVisitList } from "@/components/billing/NHISDailyVisitList";
 import { InsuranceDrugApproval } from "@/components/hospital/insurance-drug-approval";
+import { canSeeHospitalPayer, isInsuranceDesk } from "@/lib/hospital-payer-access";
 
 export const Route = createFileRoute("/_authenticated/hospital-billing")({
   head: () => ({
@@ -36,6 +37,7 @@ const naira = (k: number) => `₦${(k / 100).toLocaleString("en-NG", { minimumFr
 function BillingDesk() {
   const ctx = useHospital();
   const hospitalId = ctx.hospital?.id ?? null;
+  const insuranceOnly = isInsuranceDesk(ctx.jobRole);
   const navigate = useNavigate();
   const location = useLocation();
   const [items, setItems] = useState<Item[]>([]);
@@ -50,11 +52,12 @@ function BillingDesk() {
     ? new URLSearchParams(location.search).get("tab")
     : (location.search as Record<string, string | undefined> | undefined)?.tab;
 
-  const defaultTab = ctx.jobRole === "nhis_billing_officer" ? "vetting" : "cashier";
-  const activeTab = (searchTab ?? defaultTab) as "cashier" | "nhis" | "nhis-drugs" | "daily-visits" | "vetting" | "approved" | "pending" | "rejected";
+  const defaultTab = insuranceOnly ? (ctx.jobRole === "nhis_front_desk" ? "approved" : "vetting") : "cashier";
+  const activeTab = (insuranceOnly && searchTab === "cashier" ? defaultTab : searchTab ?? defaultTab) as "cashier" | "nhis" | "nhis-drugs" | "daily-visits" | "vetting" | "approved" | "pending" | "rejected";
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
+    setItems([]); setNames({});
     const [{ data: dx }, { data: rx }, { data: ox }] = await Promise.all([
       supabase.from("hospital_diagnostic_orders").select("id, encounter_id, order_kind, tests, release_status, amount_due_kobo, amount_paid_kobo, price_kobo, payer_type")
         .eq("hospital_id", hospitalId).in("release_status", ["awaiting_vetting", "awaiting_payment"]).order("created_at"),
@@ -74,10 +77,11 @@ function BillingDesk() {
         label: `Oxygen: ${o.hours ?? 0} h`, release_status: "awaiting_payment",
         amount_due_kobo: o.amount_due_kobo ?? 0, amount_paid_kobo: o.amount_paid_kobo ?? 0, price_kobo: o.total_kobo ?? 0, payer_type: Number(o.copay_percent) > 0 ? "hmo" : "private" })),
     ];
-    setItems(list);
     const encIds = Array.from(new Set(list.map((i) => i.encounter_id).filter((x) => !x.startsWith("pt-"))));
-    if (!encIds.length) return;
-    const { data: encs } = await supabase.from("hospital_encounters").select("id, patient:hospital_patients(full_name, mrn, hmo_provider, hmo_enrollee_id)").eq("hospital_id", hospitalId).in("id", encIds);
+    if (!encIds.length) { setItems(insuranceOnly ? [] : list); return; }
+    const { data: encs } = await supabase.from("hospital_encounters").select("id, payer_type, patient:hospital_patients(full_name, mrn, hmo_provider, hmo_enrollee_id)").eq("hospital_id", hospitalId).in("id", encIds);
+    const scoped = list.map((item) => item.kind === "oxygen" ? { ...item, payer_type: (encs ?? []).find((e) => e.id === item.encounter_id)?.payer_type ?? item.payer_type } : item);
+    setItems(scoped.filter((item) => canSeeHospitalPayer(ctx.jobRole, item.payer_type) && (!insuranceOnly || (encs ?? []).some((e) => e.id === item.encounter_id && canSeeHospitalPayer(ctx.jobRole, e.payer_type)))));
     const map: Record<string, string> = {};
     const hm: Record<string, string> = {};
     for (const e of (encs ?? []) as unknown as { id: string; patient: { hmo_provider: string | null } | null }[]) if (e.patient?.hmo_provider) hm[e.id] = e.patient.hmo_provider;
@@ -92,7 +96,7 @@ function BillingDesk() {
       map[e.id] = p ? `${p.full_name} · ${p.mrn}${p.hmo_provider ? ` · ${p.hmo_provider} ${p.hmo_enrollee_id ?? ""}` : ""}` : "Patient";
     }
     setNames(map);
-  }, [hospitalId]);
+  }, [hospitalId, insuranceOnly, ctx.jobRole]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
@@ -205,7 +209,7 @@ function BillingDesk() {
   return (
     <HospitalPortalShell
       ctx={ctx}
-      title="Cashier & NHIS vetting desk"
+      title={insuranceOnly ? "NHIS / HMO requests" : "Cashier & NHIS vetting desk"}
       description="Lab, scan and pharmacy requests wait here until they're paid for or vetted, then go only to their own department."
       allowed={["cashier", "billing_officer", "nhis_billing_officer", "receptionist", "nhis_front_desk"]}
     >
@@ -214,14 +218,14 @@ function BillingDesk() {
         onValueChange={(next) => navigate({ to: "/hospital-billing", search: { tab: next } })}
       >
         <TabsList>
-          <TabsTrigger value="cashier">Private / co-pay ({cashier.length})</TabsTrigger>
+          {!insuranceOnly && <TabsTrigger value="cashier">Private / co-pay ({cashier.length})</TabsTrigger>}
           <TabsTrigger value="nhis">NHIS Pending</TabsTrigger>
           <TabsTrigger value="nhis-drugs">NHIS / HMO drugs</TabsTrigger>
           <TabsTrigger value="daily-visits">NHIS/HMO Daily Visits</TabsTrigger>
           <TabsTrigger value="vetting">HMO / NHIS vetting ({vetting.length})</TabsTrigger>
           <TabsTrigger value="approved">Approved — send on ({approved.length})</TabsTrigger>
         </TabsList>
-        <TabsContent value="cashier" className="mt-4">
+        {!insuranceOnly && <TabsContent value="cashier" className="mt-4">
           {cashier.length === 0 ? <Card><CardContent className="p-6 text-sm text-muted-foreground">Nothing waiting for payment.</CardContent></Card> : (
             <ul className="space-y-4">{groups.map(([enc, list]) => {
               const total = list.reduce((s, i) => s + i.amount_due_kobo - i.amount_paid_kobo, 0);
@@ -262,7 +266,7 @@ function BillingDesk() {
               );
             })}</ul>
           )}
-        </TabsContent>
+        </TabsContent>}
         <TabsContent value="nhis" className="mt-4">{hospitalId && <NhisClaims hospitalId={hospitalId} jobRole={ctx.jobRole} />}</TabsContent>
         <TabsContent value="nhis-drugs" className="mt-4">{hospitalId && <InsuranceDrugApproval hospitalId={hospitalId} jobRole={ctx.jobRole} onChanged={load} />}</TabsContent>
         <TabsContent value="daily-visits" className="mt-4">{hospitalId && <NHISDailyVisitList hospitalId={hospitalId} jobRole={ctx.jobRole} />}</TabsContent>
