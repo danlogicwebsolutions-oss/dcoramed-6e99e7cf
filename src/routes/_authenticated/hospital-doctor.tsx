@@ -180,7 +180,9 @@ function ConsultCard({
 }) {
   const [note, setNote] = useState({ presenting_complaint: "", history: "", examination_findings: "", assessment: "", diagnosis: "", plan: "" });
   const [orderKind, setOrderKind] = useState("lab");
-  const [tests, setTests] = useState("");
+  const [testDrafts, setTestDrafts] = useState<Record<string, string>>({ lab: "", radiology: "" });
+  const tests = testDrafts[orderKind] ?? "";
+  const setTests = (value: string) => setTestDrafts((current) => ({ ...current, [orderKind]: value }));
   const [rx, setRx] = useState({ ...EMPTY_RX });
   const [draft, setDraft] = useState<Array<typeof EMPTY_RX>>([]);
   const [showHistory, setShowHistory] = useState(false);
@@ -473,7 +475,7 @@ function ConsultCard({
           <div className="mt-2 flex flex-wrap items-end gap-2">
             <div className="w-40 space-y-1">
               <Label className="text-xs">Order type</Label>
-              <Select value={orderKind} onValueChange={(kind) => { setOrderKind(kind); setTests(""); }}>
+              <Select value={orderKind} onValueChange={setOrderKind}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="lab">Laboratory</SelectItem>

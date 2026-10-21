@@ -67,7 +67,7 @@ export function TestPicker({
   }
 
   if (inline) {
-    const services = hospitalId ? hospitalTests : LAB_CATEGORIES
+    const services: { id: string; name: string }[] = hospitalId ? hospitalTests : LAB_CATEGORIES
       .filter((category) => !kind || category.kind === kind).flatMap((category) => category.tests);
     const matches = matchingClinicalServices(services, query);
     const addService = (name: string) => {
