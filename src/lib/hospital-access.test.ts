@@ -6,4 +6,6 @@ describe("hospital station isolation", () => {
   it("requires an active hospital even for an administrator", () => expect(canAccessHospitalStation("/hospital-admin", null, "admin")).toBe(false));
   it("denies front desk pharmacy access", () => expect(canAccessHospitalStation("/hospital-pharmacy", "hospital-a", "front_desk")).toBe(false));
   it("allows a billing officer their own station", () => expect(canAccessHospitalStation("/hospital-billing", "hospital-a", "billing_officer")).toBe(true));
+  it("allows NHIS front desk to forward approved insurance requests", () => expect(canAccessHospitalStation("/hospital-billing", "hospital-a", "nhis_front_desk")).toBe(true));
+  it("keeps NHIS front desk out of private pharmacy workflows", () => expect(canAccessHospitalStation("/hospital-pharmacy", "hospital-a", "nhis_front_desk")).toBe(false));
 });

@@ -7,7 +7,7 @@ export function calculateNhisBilling(nhisPrice: number, privatePrice: number, co
 export function validateHospitalRegistration(input: { payer: string; phone: string; nhisId: string; authorization: string; nhisDesk: boolean }) {
   if (!input.phone.trim()) return "Phone number is required";
   if (!["nhis", "hmo", "private"].includes(input.payer)) return "Choose a payer type";
-  if (input.nhisDesk && input.payer !== "nhis") return "NHIS front desk registers NHIS patients only";
+  if (input.nhisDesk && !["nhis", "hmo"].includes(input.payer)) return "NHIS front desk registers NHIS/HMO patients only";
   if (input.payer === "nhis" && !input.nhisId.trim()) return "NHIS ID is required";
   if (input.payer === "nhis" && !input.authorization.trim()) return "Authorization code is required";
   return null;

@@ -27,6 +27,7 @@ import { Loader2, UserPlus, Receipt, CreditCard, Search, Users, CalendarDays, Cl
 import { syncToLocalServer } from "@/services/hospitalSync";
 import { createPatientLogin } from "@/lib/patient-account.functions";
 import { mergeHmoDirectory } from "@/lib/hospital-display";
+import { canSeeHospitalPayer, isInsuranceDesk } from "@/lib/hospital-payer-access";
 
 export const Route = createFileRoute("/_authenticated/hospital-reception")({
   head: () => ({
@@ -59,6 +60,7 @@ function Reception() {
   const { user } = useAuth();
   const hospitalId = ctx.hospital?.id?? null;
   const isNhisDesk = ctx.jobRole === "nhis_front_desk";
+  const insuranceOnly = isInsuranceDesk(ctx.jobRole);
   const createLogin = useServerFn(createPatientLogin);
   useEffect(() => { if (isNhisDesk) { setForm((f) => ({ ...f, payer: "nhis" })); setPayMethod("hmo"); } }, [isNhisDesk]);
 
@@ -78,15 +80,22 @@ function Reception() {
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
-    const [p, e, i] = await Promise.all([
-      supabase.from("hospital_patients").select("id, mrn, full_name, email, phone, gender, date_of_birth, blood_group, allergies, next_of_kin_name, next_of_kin_phone, notes, payer_type, hmo_provider").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200),
-      supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, visit_type, created_at").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false }),
-      supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo, paystack_reference, invoice_kind").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
-    ]);
-    setPatients((p.data?? []) as Patient[]);
-    setEncounters((e.data?? []) as Encounter[]);
+    setPatients([]); setEncounters([]); setInvoices([]);
+    setVisitPatient(""); setProfileId(null);
+    let patientQuery = supabase.from("hospital_patients").select("id, mrn, full_name, email, phone, gender, date_of_birth, blood_group, allergies, next_of_kin_name, next_of_kin_phone, notes, payer_type, hmo_provider").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200);
+    let encounterQuery = supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, visit_type, created_at, payer_type").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false });
+    let invoiceQuery = supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo, paystack_reference, invoice_kind").eq("hospital_id", hospitalId).order("created_at", { ascending: false });
+    if (insuranceOnly) {
+      patientQuery = patientQuery.in("payer_type", ["nhis", "hmo"]);
+      encounterQuery = encounterQuery.in("payer_type", ["nhis", "hmo"]);
+      invoiceQuery = invoiceQuery.in("payer_type", ["nhis", "hmo"]);
+    }
+    const [p, e, i] = await Promise.all([patientQuery, encounterQuery, invoiceQuery]);
+    if (p.error || e.error || i.error) { toast.error("Could not load reception records. Please retry."); return; }
+    setPatients((p.data ?? []).filter((p) => canSeeHospitalPayer(ctx.jobRole, p.payer_type)) as Patient[]);
+    setEncounters((e.data ?? []).filter((e) => canSeeHospitalPayer(ctx.jobRole, e.payer_type)) as Encounter[]);
     setInvoices((i.data?? []) as Invoice[]);
-  }, [hospitalId]);
+  }, [hospitalId, insuranceOnly, ctx.jobRole]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -94,7 +103,7 @@ function Reception() {
 
   function applyReturningPatient(p: Patient) {
     setForm({
-      payer: isNhisDesk? "nhis" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "", authorization: "",
+      payer: p.payer_type || (isNhisDesk ? "nhis" : "private"), hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "", authorization: "",
       full_name: p.full_name?? "",
       phone: p.phone?? "",
       email: p.email?? "",
@@ -130,7 +139,7 @@ function Reception() {
     if (!hospitalId) return;
     const validation = validateHospitalRegistration({ payer: form.payer, phone: form.phone, nhisId: form.enrollee, authorization: form.authorization, nhisDesk: isNhisDesk });
     if (validation) { toast.error(validation); return; }
-    if (isNhisDesk && form.payer !== "nhis") {
+    if (!canSeeHospitalPayer(ctx.jobRole, form.payer)) {
       toast.error("NHIS front desk can register NHIS / HMO patients only.");
       return;
     }
@@ -191,6 +200,9 @@ function Reception() {
 
   async function startVisit(patientId: string, chiefComplaint: string, type: string) {
     if (!hospitalId ||!patientId) return false;
+    if (insuranceOnly && !canSeeHospitalPayer(ctx.jobRole, patientOf(patientId)?.payer_type)) {
+      toast.error("NHIS desk can open NHIS/HMO visits only."); return false;
+    }
     setBusy(true);
     const { error } = await supabase.from("hospital_encounters").insert({
       hospital_id: hospitalId,
@@ -300,7 +312,7 @@ function Reception() {
     <HospitalPortalShell
       module="private_emr"
       ctx={ctx}
-      title="Reception & billing"
+      title={insuranceOnly ? "NHIS / HMO front desk" : "Reception & billing"}
       referenceLayout="reception"
       description="Manage patient registrations, visits, and billing in one place."
       allowed={["receptionist", "records_officer", "cashier", "nhis_front_desk", "billing_officer", "nhis_billing_officer"]}
@@ -412,7 +424,7 @@ function Reception() {
                 <div className="space-y-3 rounded-xl border bg-muted p-4">
                   <Label className="text-sm font-bold">Payer Type *</Label>
                   <RadioGroup aria-label="Payer Type" value={form.payer} onValueChange={(payer) => { setForm({ ...form, payer }); setPayMethod(payer === "private" ? "counter" : "hmo"); }} className="flex flex-wrap gap-4">
-                    {(isNhisDesk ? ["nhis"] : ["private", "nhis", "hmo"]).map((payer) => <div key={payer} className="flex items-center gap-2"><RadioGroupItem id={`payer-${payer}`} value={payer} /><Label htmlFor={`payer-${payer}`}>{payer === "private" ? "Private" : payer.toUpperCase()}</Label></div>)}
+                    {(insuranceOnly ? ["nhis", "hmo"] : ["private", "nhis", "hmo"]).map((payer) => <div key={payer} className="flex items-center gap-2"><RadioGroupItem id={`payer-${payer}`} value={payer} /><Label htmlFor={`payer-${payer}`}>{payer === "private" ? "Private" : payer.toUpperCase()}</Label></div>)}
                   </RadioGroup>
                   <Badge variant="secondary">{form.payer.toUpperCase()}</Badge>
                   <Label className="block text-sm font-bold">How will patient pay? *</Label>

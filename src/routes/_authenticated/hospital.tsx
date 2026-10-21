@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { canAccessHospitalStation } from "@/lib/hospital-access";
+import { isInsuranceDesk } from "@/lib/hospital-payer-access";
 import {
   Building2, Loader2, ClipboardList, Stethoscope, HeartPulse, Pill, ShieldCheck, ArrowRight, FlaskConical,
   Boxes, Calculator,
@@ -60,11 +61,13 @@ function HospitalHub() {
 
   const loadCounts = useCallback(async () => {
     if (!hospitalId) return;
-    const { data } = await supabase
+    let encounterQuery = supabase
       .from("hospital_encounters")
       .select("stage, payer_type")
       .eq("hospital_id", hospitalId)
       .eq("status", "open");
+    if (isInsuranceDesk(ctx.jobRole)) encounterQuery = encounterQuery.in("payer_type", ["nhis", "hmo"]);
+    const { data } = await encounterQuery;
     const next: Record<string, number> = {};
     for (const row of data ?? []) next[row.stage] = (next[row.stage] ?? 0) + 1;
     setCounts(next);
@@ -198,7 +201,7 @@ function HospitalHub() {
           <Card key={p.to}>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
-                <p.icon className="h-5 w-5 text-primary" /> {p.label}
+                <p.icon className="h-5 w-5 text-primary" /> {isInsuranceDesk(ctx.jobRole) && p.to === "/hospital-reception" ? "NHIS / HMO front desk" : p.label}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">

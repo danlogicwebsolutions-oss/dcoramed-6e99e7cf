@@ -21,6 +21,7 @@
 - Both read-only wallet administration surfaces reuse AdminWalletOverview and the server-authorized getAdminWalletOverview, because wallet totals must not depend on missing or browser-privileged RPCs.
 - Hospital administration settings use sidebar-ported tabs and render only the selected section, because bank, staff, catalog and broadcast tools must not clutter the overview.
 - Hospital station access uses active hospital job roles and tenant-scoped policies; login role selections never grant access.
+- Insurance workstations share payer-access helpers and restrictive database policies across patients, encounters, orders and invoices; filtering only the displayed list does not prevent private-care access.
 - Hospital staff login destinations reuse WORKSTATION_FOR_JOB and useHospital; password resets remain administrator-authorized server operations, never browser-admin calls or local-storage permission checks.
 - NHIS services use hospital-approved price lists and server-calculated coverage; suggested catalog prices require administrator approval.
 - Online hospital settlement and wallet funding use service-only locked transaction functions; desk collections use an authorized atomic collection function to prevent duplicate credits and premature visit closure.
