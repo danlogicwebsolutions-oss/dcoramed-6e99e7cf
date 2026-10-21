@@ -146,6 +146,13 @@ const MENUS: Record<string, Group[]> = {
       { title: "User Guide", to: "/workflow-guide", icon: BookOpen },
     ]},
   ],
+  hospital_nhis: [
+    { label: "NHIS / HMO", items: [
+      { title: "NHIS / HMO Front Desk", to: "/hospital-reception", icon: ClipboardList },
+      { title: "NHIS Billing", to: "/hospital-billing", search: { tab: "nhis" }, icon: Calculator },
+      { title: "Messages", to: "/messages", icon: MessageSquare },
+    ]},
+  ],
   hospital_doctor: [
     { label: "Hospital", items: [
       { title: "Doctor Dashboard", to: "/hospital-doctor-dashboard", icon: LayoutDashboard },
@@ -233,7 +240,7 @@ function menuKeyFor(role: AppRole | null): keyof typeof MENUS {
 const ROLE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   patient: HeartPulse, doctor: Stethoscope, facility: Building2, lab: FlaskConical, admin: ShieldCheck,
   hospital: Building2, hospital_desk: ClipboardList, nurse: HeartPulse, hmo: ShieldCheck,
-  hospital_doctor: Stethoscope, hospital_nurse: HeartPulse,
+  hospital_doctor: Stethoscope, hospital_nurse: HeartPulse, hospital_nhis: ClipboardList,
 };
 
 function MenuItemWithDropdown({ item, active, collapsed, pathname }: { item: Item; active: boolean; collapsed: boolean; pathname: string }) {
@@ -260,6 +267,7 @@ export function AppSidebar() {
   let key = menuKeyFor(primaryRole);
   if (isHospital && key === "doctor") key = "hospital_doctor";
   if (isHospital && key === "nurse") key = "hospital_nurse";
+  if (isHospital && (hospital.jobRole === "nhis_front_desk" || hospital.jobRole === "nhis_billing_officer")) key = "hospital_nhis";
   const allowedItem = (item: Item) => item.to !== "/workflow-guide" &&
     (!isHospital || !item.to.startsWith("/hospital") || canAccessHospitalStation(item.to, hospital.hospital?.id ?? null, hospital.jobRole));
   const groups = MENUS[key].map(group => ({ ...group, items: group.items.filter(allowedItem).map(item => ({ ...item, options: item.options?.filter(allowedItem) })) })).filter(group => group.items.length > 0);

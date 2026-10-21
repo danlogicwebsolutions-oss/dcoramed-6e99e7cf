@@ -10,5 +10,6 @@ describe("requested NHIS billing", () => {
   it("requires NHIS ID", () => expect(validateHospitalRegistration({ ...registration, nhisId: "" })).toBe("NHIS ID is required"));
   it("requires NHIS authorization", () => expect(validateHospitalRegistration({ ...registration, authorization: "" })).toBe("Authorization code is required"));
   it("requires a phone number", () => expect(validateHospitalRegistration({ ...registration, phone: "" })).toBe("Phone number is required"));
-  it("blocks NHIS desk private registrations", () => expect(validateHospitalRegistration({ ...registration, payer: "private" })).toBe("NHIS front desk registers NHIS patients only"));
+  it("blocks NHIS desk private registrations", () => expect(validateHospitalRegistration({ ...registration, payer: "private" })).toBe("NHIS front desk registers NHIS/HMO patients only"));
+  it("allows HMO registrations at NHIS front desk", () => expect(validateHospitalRegistration({ ...registration, payer: "hmo" })).toBeNull());
 });
