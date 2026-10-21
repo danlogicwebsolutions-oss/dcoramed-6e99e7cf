@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Connect separate hospital AI balances, ₦500/credit Paystack top-ups paid to D-Coramed and atomic 0.5-credit successful review charges with automatic admin updates; verify payment and duplicate-charge safeguards.
 - [x] Add three-letter diagnosis/laboratory/radiology selection, hospital-service dropdowns and separate lab/imaging drafts; stabilize hospital context on session renewal and retain visited workspace panels without storing clinical drafts on disk. 25 focused tests passed; automatic build OK. Signed-in dashboard tab return and isolated shared-control search/dropdown/draft continuity verified without browser errors.
 - [ ] Verify diagnosis selection and unsaved consultation continuity in a real hospital doctor session; requesting-user account is an independent doctor without hospital membership.
 - [x] Extend existing hospital admin dashboard with pending unexpired staff invitations, shared hospital settings and tenant-specific NHIS/private price lists; 30 focused tests pass and automatic build OK. Independent doctor denied admin access.
