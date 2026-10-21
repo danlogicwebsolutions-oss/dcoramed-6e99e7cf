@@ -20,6 +20,7 @@
 - Diagnostic review uses hms_review_diagnostic_order and a database pharmacy-stage guard; all requested results must be complete and reviewed before handoff, while completion triggers keep visits open in the doctor review queue.
 - Both read-only wallet administration surfaces reuse AdminWalletOverview and the server-authorized getAdminWalletOverview, because wallet totals must not depend on missing or browser-privileged RPCs.
 - Hospital administration settings use sidebar-ported tabs and render only the selected section, because bank, staff, catalog and broadcast tools must not clutter the overview.
+- Hospital admin reuses HospitalBrandingSettings and a tenant-scoped NhisPriceEditor; pending staff requests are existing unexpired invitations awaiting acceptance, not inactive accounts or automatic role grants.
 - Hospital station access uses active hospital job roles and tenant-scoped policies; login role selections never grant access.
 - Insurance workstations share payer-access helpers and restrictive database policies across patients, encounters, orders and invoices; filtering only the displayed list does not prevent private-care access.
 - Hospital staff login destinations reuse WORKSTATION_FOR_JOB and useHospital; password resets remain administrator-authorized server operations, never browser-admin calls or local-storage permission checks.
