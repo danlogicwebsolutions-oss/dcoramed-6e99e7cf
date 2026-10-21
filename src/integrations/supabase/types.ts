@@ -123,6 +123,13 @@ export type Database = {
             referencedRelation: "patients"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "admissions_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "v_nhis_hmo_list"
+            referencedColumns: ["id"]
+          },
         ]
       }
       ai_consultations: {
@@ -622,6 +629,13 @@ export type Database = {
             referencedRelation: "patients"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "booking_vitals_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "v_nhis_hmo_list"
+            referencedColumns: ["id"]
+          },
         ]
       }
       bookings: {
@@ -723,6 +737,13 @@ export type Database = {
             columns: ["patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bookings_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "v_nhis_hmo_list"
             referencedColumns: ["id"]
           },
           {
@@ -836,6 +857,13 @@ export type Database = {
             columns: ["patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "claims_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "v_nhis_hmo_list"
             referencedColumns: ["id"]
           },
         ]
@@ -1015,6 +1043,13 @@ export type Database = {
             columns: ["patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultation_logs_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "v_nhis_hmo_list"
             referencedColumns: ["id"]
           },
           {
@@ -1412,6 +1447,13 @@ export type Database = {
             columns: ["patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ehr_records_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "v_nhis_hmo_list"
             referencedColumns: ["id"]
           },
           {
@@ -3639,6 +3681,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "hospital_patients_platform_patient_id_fkey"
+            columns: ["platform_patient_id"]
+            isOneToOne: false
+            referencedRelation: "v_nhis_hmo_list"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "hospital_patients_wallet_id_fkey"
             columns: ["wallet_id"]
             isOneToOne: false
@@ -5036,6 +5085,13 @@ export type Database = {
             referencedRelation: "patients"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "medical_access_logs_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "v_nhis_hmo_list"
+            referencedColumns: ["id"]
+          },
         ]
       }
       medications: {
@@ -5285,6 +5341,13 @@ export type Database = {
             referencedRelation: "patients"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "patient_documents_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "v_nhis_hmo_list"
+            referencedColumns: ["id"]
+          },
         ]
       }
       patient_it_chats: {
@@ -5436,13 +5499,6 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "patient_portal_accounts_patient_id_fkey"
-            columns: ["patient_id"]
-            isOneToOne: true
-            referencedRelation: "hospital_patients"
-            referencedColumns: ["id"]
-          },
         ]
       }
       patient_services: {
@@ -5491,6 +5547,13 @@ export type Database = {
             referencedRelation: "patients"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "patient_services_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "v_nhis_hmo_list"
+            referencedColumns: ["id"]
+          },
         ]
       }
       patient_wallets: {
@@ -5534,6 +5597,13 @@ export type Database = {
             columns: ["patient_id"]
             isOneToOne: true
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_wallets_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: true
+            referencedRelation: "v_nhis_hmo_list"
             referencedColumns: ["id"]
           },
         ]
@@ -5785,6 +5855,13 @@ export type Database = {
             columns: ["patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "v_nhis_hmo_list"
             referencedColumns: ["id"]
           },
         ]
@@ -6098,6 +6175,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "prescriptions_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "v_nhis_hmo_list"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "prescriptions_provider_id_fkey"
             columns: ["provider_id"]
             isOneToOne: false
@@ -6204,6 +6288,13 @@ export type Database = {
             columns: ["patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "private_bills_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "v_nhis_hmo_list"
             referencedColumns: ["id"]
           },
         ]
@@ -7471,6 +7562,13 @@ export type Database = {
             referencedRelation: "patients"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "patient_wallets_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: true
+            referencedRelation: "v_nhis_hmo_list"
+            referencedColumns: ["id"]
+          },
         ]
       }
       lab_queue: {
@@ -7651,6 +7749,50 @@ export type Database = {
             columns: ["ordered_by"]
             isOneToOne: false
             referencedRelation: "hospital_staff"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      v_nhis_hmo_list: {
+        Row: {
+          created_at: string | null
+          email: string | null
+          full_name: string | null
+          hmo_id: string | null
+          hospital_file_number: string | null
+          id: string | null
+          nhis_number: string | null
+          payment_type: string | null
+          phone_number: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          email?: string | null
+          full_name?: string | null
+          hmo_id?: string | null
+          hospital_file_number?: string | null
+          id?: string | null
+          nhis_number?: string | null
+          payment_type?: string | null
+          phone_number?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          email?: string | null
+          full_name?: string | null
+          hmo_id?: string | null
+          hospital_file_number?: string | null
+          id?: string | null
+          nhis_number?: string | null
+          payment_type?: string | null
+          phone_number?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patients_hmo_id_fkey"
+            columns: ["hmo_id"]
+            isOneToOne: false
+            referencedRelation: "hmos"
             referencedColumns: ["id"]
           },
         ]
