@@ -364,7 +364,7 @@ function ConsultCard({
         <CardTitle className="flex flex-wrap items-center gap-2 text-base">
           <Stethoscope className="h-4 w-4 text-primary" />
           {encounter.patient?.full_name ?? "Patient"} · {encounter.patient?.mrn ?? ""}
-          <Badge variant="outline">{STAGE_LABEL[encounter.stage]}</Badge>
+          <Badge variant="outline">{encounter.stage === "doctor" ? "Patient" : STAGE_LABEL[encounter.stage]}</Badge>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
