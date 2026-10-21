@@ -47,16 +47,14 @@ export const ROLE_HOME: Record<AppRole, string> = {
   radiology_admin: "/hospital-radiology",
   it_admin: "/hospital-it-dashboard",
   hmo_admin: "/dashboard",
-  doctor: "/hospital",
-  nurse: "/hospital",
-  patient: "/patient",
+  doctor: "/dashboard",
+  nurse: "/dashboard",
+  patient: "/dashboard",
 };
 
 export function homeForRole(role: AppRole | null | undefined): string {
   if (!role) return "/dashboard";
-  if (role.toString().includes("radiology")) return "/hospital-radiology";
-  if (role.toString().includes("it") || role === "it_admin") return "/hospital-it-dashboard";
-  return ROLE_HOME[role]?? "/dashboard";
+  return ROLE_HOME[role] ?? "/dashboard";
 }
 
 const AuthCtx = createContext<Ctx | null>(null);
