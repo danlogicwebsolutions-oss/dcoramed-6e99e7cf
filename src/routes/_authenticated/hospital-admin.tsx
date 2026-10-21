@@ -6,6 +6,9 @@ import { useHospital, JOB_ROLES, JOB_ROLE_LABEL, STAGE_LABEL, type JobRole, type
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
 import { ServicePriceEditor } from "@/components/hospital/service-price-editor";
 import { MedicalCatalogEditor } from "@/components/hospital/medical-catalog-editor";
+import { NhisPriceEditor } from "@/components/hospital/nhis-price-editor";
+import { HospitalBrandingSettings } from "@/routes/_authenticated/hospital-branding";
+import { pendingStaffInvites } from "@/lib/hospital-admin-settings";
 import { HmoSettings } from "@/components/hospital/hmo-settings";
 import { BroadcastManager } from "@/components/hospital/broadcast-manager";
 import { ServerUrlSettings } from "@/components/hospital/server-url-settings";
@@ -29,9 +32,9 @@ export const Route = createFileRoute("/_authenticated/hospital-admin")({
   head: () => ({
     meta: [
       { title: "Hospital Administration — D-Coramed" },
-      { name: "description", content: "Create hospital departments, add staff accounts and invite receptionists, nurses, doctors, lab staff and pharmacists to your hospital workflow." },
+      { name: "description", content: "Manage pending staff invitations, hospital settings and hospital-specific NHIS and private price lists on D-Coramed." },
       { property: "og:title", content: "Hospital Administration — D-Coramed" },
-      { property: "og:description", content: "Manage departments, staff accounts and invitations for your hospital." },
+      { property: "og:description", content: "Hospital staff requests, settings, NHIS and private prices, bank setup and the live patient queue." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -113,6 +116,7 @@ function HospitalAdmin() {
       supabase.from("hospital_staff").select("id, full_name, email, job_role, is_active, department_id").eq("hospital_id", hospitalId).order("created_at"),
       supabase.from("hospital_staff_invites").select("id, email, job_role, status, token, expires_at, last_sent_at, send_count").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
     ]);
+    if (d.error || s.error || i.error) { toast.error("Could not load hospital staff and departments. Try again."); return; }
     setDepts((d.data ?? []) as Dept[]);
     setStaff((s.data ?? []) as Staff[]);
     setInvites((i.data ?? []) as Invite[]);

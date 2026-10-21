@@ -18,11 +18,12 @@ export function ServicePriceEditor({ hospitalId }: { hospitalId: string }) {
   const [newPrice, setNewPrice] = useState("");
 
   const load = useCallback(async () => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("hospital_service_prices")
       .select("id, code, name, category, amount_kobo, is_active")
       .eq("hospital_id", hospitalId)
       .order("sort_order");
+    if (error) { toast.error("Could not load hospital service prices"); return; }
     setRows((data ?? []) as Price[]);
     setDraft({});
   }, [hospitalId]);
@@ -33,7 +34,7 @@ export function ServicePriceEditor({ hospitalId }: { hospitalId: string }) {
     const naira = Number(draft[p.id]);
     if (!Number.isFinite(naira) || naira < 0) return toast.error("Enter a valid amount");
     setSaving(p.id);
-    const { error } = await supabase.from("hospital_service_prices").update({ amount_kobo: Math.round(naira * 100) }).eq("id", p.id);
+    const { error } = await supabase.from("hospital_service_prices").update({ amount_kobo: Math.round(naira * 100) }).eq("id", p.id).eq("hospital_id", hospitalId);
     setSaving(null);
     if (error) return toast.error(error.message);
     toast.success(`${p.name} price updated`);
@@ -59,7 +60,7 @@ export function ServicePriceEditor({ hospitalId }: { hospitalId: string }) {
 
   async function remove(p: Price) {
     if (!confirm(`Remove ${p.name}?`)) return;
-    const { error } = await supabase.from("hospital_service_prices").delete().eq("id", p.id);
+    const { error } = await supabase.from("hospital_service_prices").delete().eq("id", p.id).eq("hospital_id", hospitalId);
     if (error) return toast.error(error.message);
     void load();
   }

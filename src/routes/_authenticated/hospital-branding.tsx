@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useHospital } from "@/hooks/use-hospital";
+import { useHospital, type HospitalContext } from "@/hooks/use-hospital";
 import { useHospitalLogo, clearHospitalLogoCache } from "@/hooks/use-hospital-logo";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,6 +29,10 @@ export const Route = createFileRoute("/_authenticated/hospital-branding")({
 
 function HospitalBranding() {
   const ctx = useHospital();
+  return <HospitalPortalShell ctx={ctx} title="Portal branding" description="Hospital identity and contact details" allowed={["hospital_admin"]}><HospitalBrandingSettings ctx={ctx} /></HospitalPortalShell>;
+}
+
+export function HospitalBrandingSettings({ ctx }: { ctx: HospitalContext }) {
   const hospital = ctx.hospital;
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -118,12 +122,6 @@ function HospitalBranding() {
   }
 
   return (
-    <HospitalPortalShell
-      ctx={ctx}
-      title="Portal branding"
-      description="Set your hospital identity once — it appears on every staff workstation, invoice and invite."
-      allowed={["hospital_admin"]}
-    >
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <Card>
           <CardHeader>
@@ -201,6 +199,5 @@ function HospitalBranding() {
           </CardContent>
         </Card>
       </div>
-    </HospitalPortalShell>
   );
 }
