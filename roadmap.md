@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Add three-letter diagnosis/laboratory/radiology selection and preserve unfinished work on browser/workspace tab return without storing clinical drafts on disk.
 - [x] Extend existing hospital admin dashboard with pending unexpired staff invitations, shared hospital settings and tenant-specific NHIS/private price lists; 30 focused tests pass and automatic build OK. Independent doctor denied admin access.
 - [ ] Verify hospital-admin invitation actions and settings/price saves end-to-end with an approved hospital administrator account; requesting user's account is an independent doctor and cannot access these controls.
 - [x] Restrict NHIS front desk registration, patient lists, requests and billing to NHIS/HMO; preserve private reception access. Restrictive policies cover patient/visit/order/invoice reads and writes; 36 tests passed, automatic build OK, signed-in NHIS front desk verified NHIS/HMO choices, insurance daily visits and blocked private cashier tab.
