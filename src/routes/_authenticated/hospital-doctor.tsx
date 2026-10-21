@@ -22,6 +22,7 @@ import { CodeLookupField } from "@/components/clinical-coding-selector";
 import { DOSE_UNITS, DOSE_AMOUNTS, FREQUENCIES, DURATIONS, QUANTITY_OPTIONS } from "@/components/clinical-search";
 import { SelectOrCustom } from "@/components/select-or-custom";
 import { DoctorOverview } from "@/components/doctor-overview";
+import { DoctorAiAssist, VoiceButton } from "@/components/hospital/doctor-ai-assist";
 
 const EMPTY_RX = { medication: "", dosage: "", unit: "mg", frequency: "", duration: "", quantity: "", instructions: "", route: "oral", unitPriceKobo: null as number | null };
 import { Stethoscope, Printer, FileText, Users, FlaskConical, Pill, CheckCircle2 } from "lucide-react";
@@ -131,10 +132,11 @@ function DoctorStation() {
       description="Review triage vitals, document the consultation, order diagnostics, prescribe, print documents and route the patient onward."
       allowed={["doctor"]}
     >
+      <div className="doc-premium space-y-4">
       <DoctorOverview hospitalId={hospitalId} onSelectVisit={(id) => { setSelectedEncounter(id); requestAnimationFrame(() => document.getElementById("doctor-consultation")?.scrollIntoView({ behavior: "auto", block: "start" })); }} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((s) => (
-          <div key={s.label} className="rounded-2xl border bg-card p-4 text-primary shadow-soft">
+          <div key={s.label} className="doc-stat rounded-2xl border p-4">
             <s.icon className="h-5 w-5 opacity-90" aria-hidden />
             <p className="mt-2 text-3xl font-bold">{s.value}</p>
             <p className="text-xs opacity-90">{s.label}</p>
@@ -161,6 +163,7 @@ function DoctorStation() {
             onDone={load}
           />
         ))}
+      </div>
       </div>
 
     </HospitalPortalShell>
@@ -356,8 +359,8 @@ function ConsultCard({
   }
 
   return (
-    <Card>
-      <CardHeader>
+    <Card className="doc-consult">
+      <CardHeader className="doc-consult-head">
         <CardTitle className="flex flex-wrap items-center gap-2 text-base">
           <Stethoscope className="h-4 w-4 text-primary" />
           {encounter.patient?.full_name ?? "Patient"} · {encounter.patient?.mrn ?? ""}
@@ -375,11 +378,12 @@ function ConsultCard({
           <p className="font-semibold">Vitals</p>
           {latest ? (
             <>
-              <p className="mt-1 text-muted-foreground">
-                Temp {latest.temperature_c ?? "—"}°C · Pulse {latest.pulse_bpm ?? "—"} bpm · BP {latest.systolic_bp ?? "—"}/{latest.diastolic_bp ?? "—"} ·
-                SpO₂ {latest.spo2_percent ?? "—"}% · RR {latest.respiratory_rate ?? "—"} · Weight {latest.weight_kg ?? "—"} kg
-                {latest.notes ? ` · ${latest.notes}` : ""}
-              </p>
+              <div className="doc-vitals mt-2">
+                {[["Temp", `${latest.temperature_c ?? "—"}°C`], ["Pulse", `${latest.pulse_bpm ?? "—"} bpm`], ["BP", `${latest.systolic_bp ?? "—"}/${latest.diastolic_bp ?? "—"}`], ["SpO₂", `${latest.spo2_percent ?? "—"}%`], ["Resp. rate", `${latest.respiratory_rate ?? "—"}`], ["Weight", `${latest.weight_kg ?? "—"} kg`]].map(([l, v]) => (
+                  <div key={l} className="doc-vital"><p className="text-[11px] uppercase tracking-wide text-muted-foreground">{l}</p><p className="text-base font-bold">{v}</p></div>
+                ))}
+              </div>
+              {latest.notes ? <p className="mt-2 text-muted-foreground">{latest.notes}</p> : null}
               {vitals.length > 1 ? (
                 <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
                   {vitals.slice(1).map((v, i) => (
@@ -395,12 +399,22 @@ function ConsultCard({
 
         <div className="grid gap-3 sm:grid-cols-2">
           {(["presenting_complaint", "history", "examination_findings", "assessment", "diagnosis", "plan"] as const).map((k) => (
-            <div key={k} className="space-y-1">
-              <Label className="text-xs capitalize" htmlFor={`${encounter.id}-${k}`}>{k.replace(/_/g, " ")}</Label>
+            <div key={k} className="doc-field space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs capitalize" htmlFor={`${encounter.id}-${k}`}>{k.replace(/_/g, " ")}</Label>
+                <VoiceButton label={k.replace(/_/g, " ")} onText={(t) => setNote((n) => ({ ...n, [k]: n[k] ? `${n[k]} ${t}` : t }))} />
+              </div>
               <Textarea id={`${encounter.id}-${k}`} rows={2} value={note[k]} onChange={(e) => setNote({ ...note, [k]: e.target.value })} />
             </div>
           ))}
         </div>
+        <DoctorAiAssist hospitalId={hospitalId} buildContext={() => [
+          `Patient: ${patient ? ageSex(patient) : "unknown"}; allergies: ${patient?.allergies ?? "none recorded"}`,
+          `Chief complaint: ${encounter.chief_complaint ?? "-"}`,
+          latest ? `Vitals: Temp ${latest.temperature_c ?? "-"}C, Pulse ${latest.pulse_bpm ?? "-"}, BP ${latest.systolic_bp ?? "-"}/${latest.diastolic_bp ?? "-"}, SpO2 ${latest.spo2_percent ?? "-"}%, RR ${latest.respiratory_rate ?? "-"}, Wt ${latest.weight_kg ?? "-"}kg` : "Vitals: none",
+          ...Object.entries(note).map(([key, v]) => `${key.replace(/_/g, " ")}: ${v || "-"}`),
+          orders.length ? `Results: ${orders.map((o) => `${o.tests.join(", ")} -> ${o.result_notes ?? o.status}`).join("; ")}` : "",
+        ].join("\n")} />
         <ClinicalCodingSelector value={coded} onChange={setCoded} disabled={busy} />
 
         <div className="flex flex-wrap gap-2">
