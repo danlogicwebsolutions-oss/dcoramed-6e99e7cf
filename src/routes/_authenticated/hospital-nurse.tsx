@@ -11,6 +11,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { HeartPulse } from "lucide-react";
+import { Clock3, Users, ClipboardCheck } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
 
 export const Route = createFileRoute("/_authenticated/hospital-nurse")({
   head: () => ({
@@ -52,20 +55,31 @@ function NurseStation() {
   const { user } = useAuth();
   const hospitalId = ctx.hospital?.id ?? null;
   const [rows, setRows] = useState<Row[]>([]);
+  const [tab, setTab] = useState("dashboard");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("hospital_encounters")
       .select("id, chief_complaint, created_at, patient:hospital_patients(mrn, full_name, gender, date_of_birth)")
       .eq("hospital_id", hospitalId)
       .eq("status", "open")
       .eq("stage", "triage")
       .order("created_at");
+    setLoading(false);
+    if (error) { setLoadError("Could not load the triage queue."); return; }
+    setLoadError(null);
     setRows((data ?? []) as unknown as Row[]);
   }, [hospitalId]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!hospitalId) return;
+    const channel = supabase.channel(`nurse-dashboard-${hospitalId}`).on("postgres_changes", { event: "*", schema: "public", table: "hospital_encounters", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [hospitalId, load]);
 
   return (
     <HospitalPortalShell
@@ -75,6 +89,15 @@ function NurseStation() {
       description="Take vitals for every waiting patient, then send them into the doctor's queue."
       allowed={["nurse"]}
     >
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList><TabsTrigger value="dashboard">Dashboard</TabsTrigger><TabsTrigger value="triage">Triage & vitals ({rows.length})</TabsTrigger></TabsList>
+        <TabsContent value="dashboard" className="mt-5"><DepartmentDashboard title="Nursing dashboard" loading={loading} error={loadError} onRetry={() => void load()} metrics={[
+          { label: "Awaiting triage", count: rows.length, detail: "Open patients in the nurse queue", icon: HeartPulse, onOpen: () => setTab("triage") },
+          { label: "Today's waiting visits", count: rows.filter((r) => new Date(r.created_at).toDateString() === new Date().toDateString()).length, detail: "Opened today and awaiting triage", icon: Clock3, onOpen: () => setTab("triage") },
+          { label: "Patients waiting", count: rows.length, detail: "Current triage worklist", icon: Users, onOpen: () => setTab("triage") },
+          { label: "Complaints to assess", count: rows.filter((r) => Boolean(r.chief_complaint)).length, detail: "Waiting visits with a recorded complaint", icon: ClipboardCheck, onOpen: () => setTab("triage") },
+        ]} tasks={rows.slice(0, 6).map((r) => ({ id: r.id, title: `${r.patient?.full_name ?? "Patient"} · ${r.patient?.mrn ?? ""}`, detail: r.chief_complaint ?? "Vitals and triage pending", onOpen: () => { setTab("triage"); requestAnimationFrame(() => document.getElementById(`triage-${r.id}`)?.scrollIntoView({ block: "start" })); } }))} /></TabsContent>
+        <TabsContent value="triage" className="mt-5">
       {rows.length === 0 ? (
         <Card><CardContent className="p-6 text-sm text-muted-foreground">No patients waiting for triage.</CardContent></Card>
       ) : null}
@@ -83,6 +106,8 @@ function NurseStation() {
           hospitalId ? <TriageCard key={r.id} row={r} hospitalId={hospitalId} userId={user?.id ?? null} onDone={load} /> : null
         ))}
       </div>
+        </TabsContent>
+      </Tabs>
     </HospitalPortalShell>
   );
 }
@@ -116,7 +141,7 @@ function TriageCard({ row, hospitalId, userId, onDone }: { row: Row; hospitalId:
   }
 
   return (
-    <Card>
+    <Card id={`triage-${row.id}`}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <HeartPulse className="h-4 w-4 text-primary" />

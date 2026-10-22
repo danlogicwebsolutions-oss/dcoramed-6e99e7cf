@@ -213,6 +213,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "ambulance_dispatch_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       auth_telemetry: {
@@ -329,6 +336,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "billing_invoices_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       biomedical_assets: {
@@ -376,6 +390,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "biomedical_assets_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       blood_inventory: {
@@ -416,6 +437,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "blood_inventory_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -469,6 +497,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "blood_requests_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -844,6 +879,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "claims_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
           {
             foreignKeyName: "claims_patient_id_fkey"
@@ -1228,6 +1270,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "cssd_packs_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       dcoramed_modules: {
@@ -1387,6 +1436,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "doctor_tasks_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -1913,6 +1969,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "hospital_admissions_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
+          {
             foreignKeyName: "hospital_admissions_hospital_patient_id_fkey"
             columns: ["hospital_patient_id"]
             isOneToOne: false
@@ -1956,6 +2019,13 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_ai_accounts_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: true
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -2001,6 +2071,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "hospital_ai_reviews_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       hospital_ai_topups: {
@@ -2044,6 +2121,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_ai_topups_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -2089,6 +2173,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "hospital_announcements_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       hospital_catalog_items: {
@@ -2132,6 +2223,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_catalog_items_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
           {
             foreignKeyName: "hospital_catalog_items_master_item_id_fkey"
@@ -2229,6 +2327,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "hospital_clinical_notes_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       hospital_departments: {
@@ -2269,6 +2374,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_departments_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -2313,6 +2425,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_devices_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -2437,6 +2556,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "hospital_diagnostic_orders_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
+          {
             foreignKeyName: "hospital_diagnostic_orders_invoice_id_fkey"
             columns: ["invoice_id"]
             isOneToOne: false
@@ -2517,6 +2643,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "hospital_drugs_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       hospital_encounter_stage_history: {
@@ -2587,6 +2720,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_encounter_stage_history_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -2674,6 +2814,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "hospital_encounters_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
+          {
             foreignKeyName: "hospital_encounters_hospital_patient_id_fkey"
             columns: ["hospital_patient_id"]
             isOneToOne: false
@@ -2727,6 +2874,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "hospital_expenses_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       hospital_families: {
@@ -2761,6 +2915,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_families_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -2854,6 +3015,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "hospital_hmo_receivables_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       hospital_hmo_settings: {
@@ -2937,6 +3105,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "hospital_hmo_tariffs_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       hospital_hmos: {
@@ -2971,6 +3146,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_hmos_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -3018,6 +3200,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_injection_doses_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
           {
             foreignKeyName: "hospital_injection_doses_prescription_id_fkey"
@@ -3076,6 +3265,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "hospital_inventory_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       hospital_invites: {
@@ -3117,6 +3313,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "hospital_invites_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       hospital_invoice_items: {
@@ -3157,6 +3360,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_invoice_items_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
           {
             foreignKeyName: "hospital_invoice_items_invoice_id_fkey"
@@ -3260,6 +3470,55 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "hospital_invoices_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
+        ]
+      }
+      hospital_modules: {
+        Row: {
+          blocked_reason: string | null
+          hospital_id: string | null
+          id: string
+          is_blocked_by_super_admin: boolean | null
+          is_enabled: boolean | null
+          module_key: string
+        }
+        Insert: {
+          blocked_reason?: string | null
+          hospital_id?: string | null
+          id?: string
+          is_blocked_by_super_admin?: boolean | null
+          is_enabled?: boolean | null
+          module_key: string
+        }
+        Update: {
+          blocked_reason?: string | null
+          hospital_id?: string | null
+          id?: string
+          is_blocked_by_super_admin?: boolean | null
+          is_enabled?: boolean | null
+          module_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_modules_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_modules_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       hospital_nhis_claim_batches: {
@@ -3297,6 +3556,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_nhis_claim_batches_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -3338,6 +3604,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_nhis_price_list_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -3389,6 +3662,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "hospital_oxygen_cylinders_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       hospital_oxygen_logs: {
@@ -3432,6 +3712,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_oxygen_logs_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
           {
             foreignKeyName: "hospital_oxygen_logs_order_id_fkey"
@@ -3557,6 +3844,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "hospital_oxygen_orders_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
+          {
             foreignKeyName: "hospital_oxygen_orders_hospital_patient_id_fkey"
             columns: ["hospital_patient_id"]
             isOneToOne: false
@@ -3623,6 +3917,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_oxygen_refills_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -3793,6 +4094,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "hospital_patients_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
+          {
             foreignKeyName: "hospital_patients_platform_patient_id_fkey"
             columns: ["platform_patient_id"]
             isOneToOne: false
@@ -3819,6 +4127,51 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "wallets"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_payments_log: {
+        Row: {
+          amount_kobo: number
+          created_at: string | null
+          hospital_id: string | null
+          id: string
+          reference: string | null
+          status: string | null
+          type: string
+        }
+        Insert: {
+          amount_kobo: number
+          created_at?: string | null
+          hospital_id?: string | null
+          id?: string
+          reference?: string | null
+          status?: string | null
+          type: string
+        }
+        Update: {
+          amount_kobo?: number
+          created_at?: string | null
+          hospital_id?: string | null
+          id?: string
+          reference?: string | null
+          status?: string | null
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_payments_log_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_payments_log_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -3970,6 +4323,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "hospital_prescriptions_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
+          {
             foreignKeyName: "hospital_prescriptions_invoice_id_fkey"
             columns: ["invoice_id"]
             isOneToOne: false
@@ -4013,6 +4373,13 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_server_configs_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: true
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -4069,6 +4436,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_service_prices_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -4142,6 +4516,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "hospital_staff_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       hospital_staff_invites: {
@@ -4213,6 +4594,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_staff_invites_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -4297,6 +4685,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_stock_movements_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
           {
             foreignKeyName: "hospital_stock_movements_prescription_id_fkey"
@@ -4400,6 +4795,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "hospital_vitals_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       hospital_wards: {
@@ -4438,6 +4840,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "hospital_wards_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       hospitals: {
@@ -4445,6 +4854,7 @@ export type Database = {
           account_name: string | null
           account_number: string | null
           address: string | null
+          ai_enabled: boolean | null
           bank_account_name: string | null
           bank_account_number: string | null
           bank_code: string | null
@@ -4464,6 +4874,7 @@ export type Database = {
           hospital_code: string | null
           id: string
           is_active: boolean
+          is_suspended: boolean | null
           local_server_url: string | null
           logo_path: string | null
           mrn_prefix: string
@@ -4478,6 +4889,8 @@ export type Database = {
           phone: string | null
           slug: string | null
           sort_code: string | null
+          subscription_status: string | null
+          suspension_reason: string | null
           tagline: string | null
           updated_at: string
           website: string | null
@@ -4486,6 +4899,7 @@ export type Database = {
           account_name?: string | null
           account_number?: string | null
           address?: string | null
+          ai_enabled?: boolean | null
           bank_account_name?: string | null
           bank_account_number?: string | null
           bank_code?: string | null
@@ -4505,6 +4919,7 @@ export type Database = {
           hospital_code?: string | null
           id?: string
           is_active?: boolean
+          is_suspended?: boolean | null
           local_server_url?: string | null
           logo_path?: string | null
           mrn_prefix?: string
@@ -4519,6 +4934,8 @@ export type Database = {
           phone?: string | null
           slug?: string | null
           sort_code?: string | null
+          subscription_status?: string | null
+          suspension_reason?: string | null
           tagline?: string | null
           updated_at?: string
           website?: string | null
@@ -4527,6 +4944,7 @@ export type Database = {
           account_name?: string | null
           account_number?: string | null
           address?: string | null
+          ai_enabled?: boolean | null
           bank_account_name?: string | null
           bank_account_number?: string | null
           bank_code?: string | null
@@ -4546,6 +4964,7 @@ export type Database = {
           hospital_code?: string | null
           id?: string
           is_active?: boolean
+          is_suspended?: boolean | null
           local_server_url?: string | null
           logo_path?: string | null
           mrn_prefix?: string
@@ -4560,6 +4979,8 @@ export type Database = {
           phone?: string | null
           slug?: string | null
           sort_code?: string | null
+          subscription_status?: string | null
+          suspension_reason?: string | null
           tagline?: string | null
           updated_at?: string
           website?: string | null
@@ -4614,6 +5035,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "hr_payroll_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       icu_beds: {
@@ -4660,6 +5088,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "icu_beds_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -4819,6 +5254,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "kitchen_orders_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       lab_equipment_logs: {
@@ -4868,6 +5310,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lab_equipment_logs_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -5029,6 +5478,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "lab_requests_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       laundry_linen: {
@@ -5069,6 +5525,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "laundry_linen_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -5119,6 +5582,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "local_sync_queue_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -5392,6 +5862,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "nurse_tasks_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       patient_documents: {
@@ -5510,6 +5987,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "patient_it_chats_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
+          {
             foreignKeyName: "patient_it_chats_patient_id_fkey"
             columns: ["patient_id"]
             isOneToOne: false
@@ -5624,6 +6108,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_portal_accounts_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -6132,6 +6623,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "pharmacy_pos_sales_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       pharmacy_wholesale: {
@@ -6172,6 +6670,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pharmacy_wholesale_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -6401,6 +6906,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "private_bills_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
           {
             foreignKeyName: "private_bills_patient_id_fkey"
@@ -6820,6 +7332,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "radiology_orders_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
+          {
             foreignKeyName: "radiology_orders_ordered_by_fkey"
             columns: ["ordered_by"]
             isOneToOne: false
@@ -6863,6 +7382,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "radiology_results_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
           {
             foreignKeyName: "radiology_results_order_id_fkey"
@@ -6943,6 +7469,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "radiology_scans_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -7113,6 +7646,27 @@ export type Database = {
         }
         Relationships: []
       }
+      super_admin_settings: {
+        Row: {
+          description: string | null
+          key: string
+          updated_at: string | null
+          value: Json
+        }
+        Insert: {
+          description?: string | null
+          key: string
+          updated_at?: string | null
+          value: Json
+        }
+        Update: {
+          description?: string | null
+          key?: string
+          updated_at?: string | null
+          value?: Json
+        }
+        Relationships: []
+      }
       support_messages: {
         Row: {
           admin_notes: string | null
@@ -7254,6 +7808,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "surgical_cases_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       system_announcements: {
@@ -7351,6 +7912,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "telemedicine_sessions_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
         ]
       }
@@ -7583,6 +8151,13 @@ export type Database = {
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "ward_admissions_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
         ]
       }
       webhook_events: {
@@ -7639,6 +8214,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_diagnostic_orders_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
           {
             foreignKeyName: "hospital_encounters_hospital_patient_id_fkey"
@@ -7760,6 +8342,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "hospital_diagnostic_orders_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
+          {
             foreignKeyName: "hospital_diagnostic_orders_invoice_id_fkey"
             columns: ["invoice_id"]
             isOneToOne: false
@@ -7807,6 +8396,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_encounters_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
           },
           {
             foreignKeyName: "hospital_encounters_hospital_patient_id_fkey"
@@ -7871,6 +8467,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "radiology_orders_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "v_hospital_ai_low_balance"
+            referencedColumns: ["hospital_id"]
+          },
+          {
             foreignKeyName: "radiology_orders_ordered_by_fkey"
             columns: ["ordered_by"]
             isOneToOne: false
@@ -7878,6 +8481,16 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      v_hospital_ai_low_balance: {
+        Row: {
+          blocked_reason: string | null
+          credits_remaining: number | null
+          hospital_id: string | null
+          hospital_name: string | null
+          needs_topup: boolean | null
+        }
+        Relationships: []
       }
       v_nhis_hmo_list: {
         Row: {
@@ -8155,6 +8768,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      hms_use_ai_credit: {
+        Args: { _hospital_id: string; _units?: number }
+        Returns: boolean
+      }
       hms_vet_order: {
         Args: {
           _copay_percent: number
@@ -8279,6 +8896,7 @@ export type Database = {
         Args: { _days: number; _hospital_id: string }
         Returns: undefined
       }
+      super_admin_set_ai_price: { Args: { _price: number }; Returns: undefined }
       topup_wallet:
         | {
             Args: {

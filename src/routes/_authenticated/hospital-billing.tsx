@@ -13,6 +13,8 @@ import { NhisClaims } from "@/components/hospital/nhis-claims";
 import { NHISDailyVisitList } from "@/components/billing/NHISDailyVisitList";
 import { InsuranceDrugApproval } from "@/components/hospital/insurance-drug-approval";
 import { canSeeHospitalPayer, isInsuranceDesk } from "@/lib/hospital-payer-access";
+import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
+import { ClipboardCheck, Pill, CheckCircle2, Receipt } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/hospital-billing")({
   head: () => ({
@@ -41,6 +43,8 @@ function BillingDesk() {
   const navigate = useNavigate();
   const location = useLocation();
   const [items, setItems] = useState<Item[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
   const [input, setInput] = useState<Record<string, { amt?: string; pre?: string; pct?: string; total?: string; method?: string }>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -52,13 +56,12 @@ function BillingDesk() {
     ? new URLSearchParams(location.search).get("tab")
     : (location.search as Record<string, string | undefined> | undefined)?.tab;
 
-  const defaultTab = insuranceOnly ? (ctx.jobRole === "nhis_front_desk" ? "approved" : "vetting") : "cashier";
+  const defaultTab = "dashboard";
   const activeTab = (insuranceOnly && searchTab === "cashier" ? defaultTab : searchTab ?? defaultTab) as "cashier" | "nhis" | "nhis-drugs" | "daily-visits" | "vetting" | "approved" | "pending" | "rejected";
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
-    setItems([]); setNames({});
-    const [{ data: dx }, { data: rx }, { data: ox }] = await Promise.all([
+    const [{ data: dx, error: dxError }, { data: rx, error: rxError }, { data: ox, error: oxError }] = await Promise.all([
       supabase.from("hospital_diagnostic_orders").select("id, encounter_id, order_kind, tests, release_status, amount_due_kobo, amount_paid_kobo, price_kobo, payer_type")
         .eq("hospital_id", hospitalId).in("release_status", ["awaiting_vetting", "awaiting_payment"]).order("created_at"),
       supabase.from("hospital_prescriptions").select("id, encounter_id, medication, quantity, unit_price_kobo, release_status, amount_due_kobo, amount_paid_kobo, payer_type")
@@ -66,6 +69,9 @@ function BillingDesk() {
       supabase.from("hospital_oxygen_orders").select("id, encounter_id, hospital_patient_id, hours, amount_due_kobo, amount_paid_kobo, total_kobo, copay_percent")
         .eq("hospital_id", hospitalId).eq("billing_status", "awaiting_payment").order("created_at"),
     ]);
+    setLoading(false);
+    if (dxError || rxError || oxError) { setLoadError("Could not load billing requests."); return; }
+    setLoadError(null);
     const list: Item[] = [
       ...(dx ?? []).map((d) => ({ kind: "diagnostic" as const, id: d.id, encounter_id: d.encounter_id,
         label: `${d.order_kind === "radiology" ? "Radiology" : "Lab"}: ${d.tests.join(", ")}`, release_status: d.release_status,
@@ -218,6 +224,7 @@ function BillingDesk() {
         onValueChange={(next) => navigate({ to: "/hospital-billing", search: { tab: next } })}
       >
         <TabsList>
+          <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
           {!insuranceOnly && <TabsTrigger value="cashier">Private / co-pay ({cashier.length})</TabsTrigger>}
           <TabsTrigger value="nhis">NHIS Pending</TabsTrigger>
           <TabsTrigger value="nhis-drugs">NHIS / HMO drugs</TabsTrigger>
@@ -225,6 +232,12 @@ function BillingDesk() {
           <TabsTrigger value="vetting">HMO / NHIS vetting ({vetting.length})</TabsTrigger>
           <TabsTrigger value="approved">Approved — send on ({approved.length})</TabsTrigger>
         </TabsList>
+        <TabsContent value="dashboard" className="mt-5"><DepartmentDashboard title={insuranceOnly ? "NHIS / HMO billing dashboard" : "Billing dashboard"} loading={loading} error={loadError} onRetry={() => void load()} metrics={[
+          { label: "Investigations to vet", count: vetting.length, detail: "Lab and imaging approvals pending", icon: ClipboardCheck, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: "vetting" } }) },
+          { label: "Drugs to approve", count: items.filter((i) => i.kind === "rx" && i.release_status === "awaiting_vetting").length, detail: "NHIS / HMO prescriptions", icon: Pill, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: "nhis-drugs" } }) },
+          { label: "Approved to send on", count: approved.length, detail: "Awaiting front desk handoff", icon: CheckCircle2, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: "approved" } }) },
+          { label: insuranceOnly ? "Insurance payment pending" : "Payment pending", count: cashier.length, detail: insuranceOnly ? "NHIS / HMO requests awaiting collection" : "Requests awaiting collection", icon: Receipt, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: insuranceOnly ? "daily-visits" : "cashier" } }) },
+        ]} tasks={items.slice(0, 6).map((i) => ({ id: `${i.kind}-${i.id}`, title: `${names[i.encounter_id] ?? "Patient"} · ${i.label}`, detail: `${i.payer_type.toUpperCase()} · ${i.release_status.replaceAll("_", " ")}`, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: i.release_status === "vetted" ? "approved" : i.release_status === "awaiting_vetting" ? i.kind === "rx" ? "nhis-drugs" : "vetting" : insuranceOnly ? "daily-visits" : "cashier" } }) }))} /></TabsContent>
         {!insuranceOnly && <TabsContent value="cashier" className="mt-4">
           {cashier.length === 0 ? <Card><CardContent className="p-6 text-sm text-muted-foreground">Nothing waiting for payment.</CardContent></Card> : (
             <ul className="space-y-4">{groups.map(([enc, list]) => {

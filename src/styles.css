@@ -493,3 +493,25 @@ html.a11y-high-contrast :focus-visible {
 .doc-premium table thead { background: linear-gradient(90deg,#0D5C5B,#14857f); }
 .doc-premium table thead th { color:#fff; }
 .doc-premium table tbody tr:nth-child(even) { background:#fbf6e8; }
+
+/* Shared department dashboards; scoped so existing clinical forms stay unchanged. */
+:root {
+  --work-teal: oklch(0.43 0.075 184);
+  --work-teal-end: oklch(0.52 0.09 179);
+  --work-rose: oklch(0.45 0.14 12);
+  --work-rose-end: oklch(0.55 0.15 18);
+  --work-gold: oklch(0.83 0.13 82);
+  --work-gold-end: oklch(0.89 0.10 87);
+  --work-green: oklch(0.43 0.10 155);
+  --work-green-end: oklch(0.53 0.12 156);
+  --work-light: oklch(0.99 0.005 90);
+  --work-ink: oklch(0.23 0.03 75);
+  --work-shadow: 0 10px 24px -16px color-mix(in oklab, var(--work-teal) 50%, transparent);
+}
+.department-metric { color: var(--work-light); box-shadow: var(--work-shadow); border: 1px solid transparent; transition: filter .18s ease; }
+.department-metric:hover { color: var(--work-light); filter: brightness(1.07); }
+.department-tone-0 { background: linear-gradient(125deg, var(--work-teal), var(--work-teal-end)); }
+.department-tone-1 { background: linear-gradient(125deg, var(--work-rose), var(--work-rose-end)); }
+.department-tone-2, .department-tone-2:hover { background: linear-gradient(125deg, var(--work-gold), var(--work-gold-end)); color: var(--work-ink); }
+.department-tone-3 { background: linear-gradient(125deg, var(--work-green), var(--work-green-end)); }
+@media (prefers-reduced-motion: reduce) { .department-metric { transition: none; } }
