@@ -28,6 +28,7 @@ import { syncToLocalServer } from "@/services/hospitalSync";
 import { createPatientLogin } from "@/lib/patient-account.functions";
 import { mergeHmoDirectory } from "@/lib/hospital-display";
 import { canSeeHospitalPayer, isInsuranceDesk } from "@/lib/hospital-payer-access";
+import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
 
 export const Route = createFileRoute("/_authenticated/hospital-reception")({
   head: () => ({
@@ -69,6 +70,9 @@ function Reception() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState("dashboard");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk? "nhis" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "", authorization: "" });
   const [payMethod, setPayMethod] = useState(isNhisDesk? "hmo" : "counter");
@@ -80,8 +84,6 @@ function Reception() {
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
-    setPatients([]); setEncounters([]); setInvoices([]);
-    setVisitPatient(""); setProfileId(null);
     let patientQuery = supabase.from("hospital_patients").select("id, mrn, full_name, email, phone, gender, date_of_birth, blood_group, allergies, next_of_kin_name, next_of_kin_phone, notes, payer_type, hmo_provider").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200);
     let encounterQuery = supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, visit_type, created_at, payer_type").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false });
     let invoiceQuery = supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo, paystack_reference, invoice_kind").eq("hospital_id", hospitalId).order("created_at", { ascending: false });
@@ -91,13 +93,23 @@ function Reception() {
       invoiceQuery = invoiceQuery.in("payer_type", ["nhis", "hmo"]);
     }
     const [p, e, i] = await Promise.all([patientQuery, encounterQuery, invoiceQuery]);
-    if (p.error || e.error || i.error) { toast.error("Could not load reception records. Please retry."); return; }
+    setLoading(false);
+    if (p.error || e.error || i.error) { setLoadError("Could not load reception records."); toast.error("Could not load reception records. Please retry."); return; }
+    setLoadError(null);
     setPatients((p.data ?? []).filter((p) => canSeeHospitalPayer(ctx.jobRole, p.payer_type)) as Patient[]);
     setEncounters((e.data ?? []).filter((e) => canSeeHospitalPayer(ctx.jobRole, e.payer_type)) as Encounter[]);
     setInvoices((i.data?? []) as Invoice[]);
   }, [hospitalId, insuranceOnly, ctx.jobRole]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!hospitalId) return;
+    const channel = supabase.channel(`reception-dashboard-${hospitalId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_patients", filter: `hospital_id=eq.${hospitalId}` }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_encounters", filter: `hospital_id=eq.${hospitalId}` }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_invoices", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [hospitalId, load]);
 
   const patientOf = (id: string) => patients.find((p) => p.id === id);
 
@@ -317,15 +329,19 @@ function Reception() {
       description="Manage patient registrations, visits, and billing in one place."
       allowed={["receptionist", "records_officer", "cashier", "nhis_front_desk", "billing_officer", "nhis_billing_officer"]}
     >
-      <Tabs defaultValue="register" className="reception-tabs">
-        <TabsList className="mx-auto grid w-full max-w-lg grid-cols-3">
+      <Tabs value={tab} onValueChange={setTab} className="reception-tabs">
+        <TabsList className="mx-auto grid w-full max-w-lg grid-cols-4">
+          <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
           <TabsTrigger value="register">Register</TabsTrigger>
           <TabsTrigger value="visits">Open visit ({atReception.length})</TabsTrigger>
           <TabsTrigger value="billing">Billing ({billing.length})</TabsTrigger>
         </TabsList>
-        <div className="mt-5 grid gap-4 sm:grid-cols-3">
-          {[{ label: "Patient register", value: patients.length, detail: "Loaded patient records", icon: Users }, { label: "Today's visits", value: encounters.filter((e) => new Date(e.created_at).toDateString() === new Date().toDateString()).length, detail: "Open visits registered today", icon: CalendarDays }, { label: "Pending bills", value: invoices.filter((i) => i.status !== "paid" && i.status !== "cancelled").length, detail: "Requires attention", icon: Receipt }].map((stat) => <div key={stat.label} className="reception-stat"><stat.icon className="h-8 w-8 shrink-0 text-primary" /><div className="min-w-0"><p className="text-xs">{stat.label}</p><p className="mt-1 text-2xl font-bold">{stat.value}</p><p className="mt-1 text-xs text-muted-foreground">{stat.detail}</p></div></div>)}
-        </div>
+        <TabsContent value="dashboard" className="mt-5"><DepartmentDashboard title={insuranceOnly ? "NHIS / HMO front desk dashboard" : "Front desk dashboard"} loading={loading} error={loadError} onRetry={() => void load()} metrics={[
+          { label: "Patient register", count: patients.length, detail: "Loaded patient records", icon: Users, onOpen: () => setTab("register") },
+          { label: "Waiting at reception", count: atReception.length, detail: "Visits awaiting intake and triage", icon: ClipboardList, onOpen: () => setTab("visits") },
+          { label: "Today's open visits", count: encounters.filter((e) => new Date(e.created_at).toDateString() === new Date().toDateString()).length, detail: "Currently open visits registered today", icon: CalendarDays, onOpen: () => setTab("visits") },
+          { label: "Pending bills", count: invoices.filter((i) => i.status !== "paid" && i.status !== "cancelled").length, detail: "Invoices awaiting settlement", icon: Receipt, onOpen: () => setTab("billing") },
+        ]} tasks={[...atReception, ...billing].slice(0, 6).map((e) => ({ id: e.id, title: `${patientOf(e.hospital_patient_id)?.full_name ?? "Patient"} · ${patientOf(e.hospital_patient_id)?.mrn ?? ""}`, detail: e.stage === "reception" ? "Reception intake pending" : "Billing pending", onOpen: () => { setVisitPatient(e.hospital_patient_id); setTab(e.stage === "billing" ? "billing" : "visits"); } }))} /></TabsContent>
 
         <TabsContent value="register" className="mt-6 grid gap-6 lg:grid-cols-2">
           <Card className="reception-form-card">

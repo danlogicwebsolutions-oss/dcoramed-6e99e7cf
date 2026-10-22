@@ -34,3 +34,4 @@
 - Daily insurance billing groups tenant-scoped encounters by patient and UTC visit date, aggregates persisted invoices, and uses single-HMO claim batches; exports never imply external claim submission.
 - Hospital context refresh depends on the authenticated user ID, not renewed session objects; focus refetch is disabled and visited workspace panels stay mounted but hidden to preserve unsaved work without writing clinical drafts to browser storage.
 - Doctor diagnostic ordering uses the shared hospital-scoped TestPicker in inline search/select mode; diagnosis selections also populate chart codes so display and saved clinical notes remain aligned.
+- Hospital department dashboards share DepartmentDashboard and use each station's existing tenant- and payer-scoped worklists; metric and task clicks select existing workflow tabs without changing permissions or remounting unfinished forms.

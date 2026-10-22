@@ -12,6 +12,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ResultEntry } from "@/components/lab/result-entry";
 import { toast } from "sonner";
 import { FlaskConical, ScanLine, CheckCircle2 } from "lucide-react";
+import { Clock3, ClipboardCheck } from "lucide-react";
+import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
 
 export const Route = createFileRoute("/_authenticated/hospital-diagnostics")({
   head: () => ({
@@ -47,6 +49,9 @@ export function Diagnostics({ radiologyOnly = false }: { radiologyOnly?: boolean
   const { user } = useAuth();
   const hospitalId = ctx.hospital?.id ?? null;
   const [orders, setOrders] = useState<Order[]>([]);
+  const [tab, setTab] = useState("dashboard");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [patients, setPatients] = useState<Record<string, PatientInfo>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -55,13 +60,16 @@ export function Diagnostics({ radiologyOnly = false }: { radiologyOnly?: boolean
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("hospital_diagnostic_orders")
       .select("id, encounter_id, order_kind, tests, status, clinical_notes, result_notes, doctor_review_note, created_at")
       .eq("hospital_id", hospitalId)
       .eq("release_status", "released")
       .order("created_at", { ascending: false })
       .limit(200);
+    setLoading(false);
+    if (error) { setLoadError("Could not load diagnostic requests."); return; }
+    setLoadError(null);
     const rows = (data ?? []) as Order[];
     setOrders(rows);
 
@@ -88,6 +96,11 @@ export function Diagnostics({ radiologyOnly = false }: { radiologyOnly?: boolean
   }, [hospitalId]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!hospitalId) return;
+    const channel = supabase.channel(`diagnostics-dashboard-${hospitalId}`).on("postgres_changes", { event: "*", schema: "public", table: "hospital_diagnostic_orders", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [hospitalId, load]);
 
   async function update(id: string, patch: Record<string, unknown>, ok: string) {
     setBusy(id);
@@ -199,12 +212,19 @@ export function Diagnostics({ radiologyOnly = false }: { radiologyOnly?: boolean
       description="Work through requested investigations by department and publish results straight back to the doctor for review."
       allowed={radiologyOnly ? ["radiographer"] : ["lab_scientist", "radiographer"]}
     >
-      <Tabs defaultValue={seesLab ? "lab" : "radiology"}>
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
+          <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
           {seesLab ? <TabsTrigger value="lab">Laboratory ({lab.length})</TabsTrigger> : null}
           {seesRad ? <TabsTrigger value="radiology">Radiology ({radiology.length})</TabsTrigger> : null}
           <TabsTrigger value="published">Published ({published.length})</TabsTrigger>
         </TabsList>
+        <TabsContent value="dashboard" className="mt-5"><DepartmentDashboard title={seesLab ? "Laboratory dashboard" : "Radiology dashboard"} loading={loading} error={loadError} onRetry={() => void load()} metrics={[
+          { label: "New requests", count: [...lab, ...radiology].filter((o) => o.status === "ordered").length, detail: "Released requests to accept", icon: seesLab ? FlaskConical : ScanLine, onOpen: () => setTab(seesLab ? "lab" : "radiology") },
+          { label: "In progress", count: [...lab, ...radiology].filter((o) => o.status !== "ordered").length, detail: "Accepted investigations awaiting results", icon: Clock3, onOpen: () => setTab(seesLab ? "lab" : "radiology") },
+          { label: "Published results", count: published.length, detail: "Results available for doctor review", icon: CheckCircle2, onOpen: () => setTab("published") },
+          { label: "Outstanding investigations", count: lab.length + radiology.length, detail: "Your department's pending work", icon: ClipboardCheck, onOpen: () => setTab(seesLab ? "lab" : "radiology") },
+        ]} tasks={[...lab, ...radiology].slice(0, 6).map((o) => ({ id: o.id, title: `${patients[o.encounter_id]?.name ?? "Patient"} · ${o.tests.join(", ")}`, detail: STATUS_LABEL[o.status] ?? o.status, onOpen: () => setTab(o.order_kind === "radiology" ? "radiology" : "lab") }))} /></TabsContent>
         <TabsContent value="lab" className="mt-4">
           {renderList(lab, "No outstanding laboratory requests.")}
         </TabsContent>

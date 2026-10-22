@@ -13,6 +13,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isPaidPrescription } from "@/lib/hospital-display";
 import { needsPharmacyVetting, canDispensePrescription } from "@/lib/pharmacy-workflow";
 import { PharmacyVettingDialog } from "@/components/hospital/pharmacy-vetting-dialog";
+import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
+import { ClipboardCheck, Clock3, CheckCircle2, Users } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/hospital-pharmacy")({
   head: () => ({
@@ -47,7 +49,9 @@ function PharmacyStation() {
   const [scripts, setScripts] = useState<Rx[]>([]);
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  const [tab, setTab] = useState("new");
+  const [tab, setTab] = useState("dashboard");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [vetBatch, setVetBatch] = useState<{ encounter: Encounter; batch: string; items: Rx[] } | null>(null);
 
   const load = useCallback(async () => {
@@ -57,16 +61,17 @@ function PharmacyStation() {
       .select("id, encounter_id, medication, dosage, frequency, duration, quantity, instructions, status, unit_price_kobo, release_status, amount_due_kobo, amount_paid_kobo, payer_type, copay_percent, preauth_code, batch_number, pharmacy_vetted_at, pharmacy_note")
       .eq("hospital_id", hospitalId)
       .order("created_at", { ascending: false });
-    if (error) { toast.error("Could not load prescriptions. Please retry."); return; }
+    if (error) { setLoading(false); setLoadError("Could not load prescriptions."); toast.error("Could not load prescriptions. Please retry."); return; }
     const prescriptions = (data ?? []) as Rx[];
     const ids = [...new Set(prescriptions.map((p) => p.encounter_id))];
-    if (!ids.length) { setRows([]); setScripts([]); return; }
+    if (!ids.length) { setRows([]); setScripts([]); setLoading(false); setLoadError(null); return; }
     const { data: enc, error: encounterError } = await supabase.from("hospital_encounters")
       .select("id, stage, patient:hospital_patients(mrn, full_name, nhis_id, hmo_name, hmo_provider)").eq("hospital_id", hospitalId)
       .in("id", ids).order("created_at", { ascending: false });
-    if (encounterError) { toast.error("Could not load prescription visits. Please retry."); return; }
+    if (encounterError) { setLoading(false); setLoadError("Could not load prescription visits."); toast.error("Could not load prescription visits. Please retry."); return; }
     setRows((enc ?? []) as unknown as Encounter[]);
     setScripts(prescriptions);
+    setLoading(false); setLoadError(null);
   }, [hospitalId]);
 
   useEffect(() => { void load(); }, [load]);
@@ -167,11 +172,20 @@ function PharmacyStation() {
     >
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
+          <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
           <TabsTrigger value="new">New prescriptions — need vetting ({scripts.filter(needsPharmacyVetting).length})</TabsTrigger>
           <TabsTrigger value="pending">Pending dispensing ({scripts.filter((rx) => !needsPharmacyVetting(rx) && !isPaidPrescription(rx)).length})</TabsTrigger>
           <TabsTrigger value="paid">Paid / Dispensed ({scripts.filter(isPaidPrescription).length})</TabsTrigger>
         </TabsList>
-        <TabsContent value={tab}>
+        <TabsContent value="dashboard" className="mt-5">
+          <DepartmentDashboard title="Pharmacy dashboard" loading={loading} error={loadError} onRetry={() => void load()} metrics={[
+            { label: "Needs availability check", count: scripts.filter(needsPharmacyVetting).length, detail: "Prescriptions to vet", icon: ClipboardCheck, onOpen: () => setTab("new") },
+            { label: "Pending dispensing", count: scripts.filter((rx) => !needsPharmacyVetting(rx) && !isPaidPrescription(rx)).length, detail: "Vetting, billing or release pending", icon: Clock3, onOpen: () => setTab("pending") },
+            { label: "Paid / dispensed", count: scripts.filter(isPaidPrescription).length, detail: "Paid prescriptions and dispensing history", icon: CheckCircle2, onOpen: () => setTab("paid") },
+            { label: "Patients needing vetting", count: new Set(scripts.filter(needsPharmacyVetting).map((rx) => rx.encounter_id)).size, detail: "Visits with new prescriptions", icon: Users, onOpen: () => setTab("new") },
+          ]} tasks={scripts.filter((rx) => rx.status !== "dispensed").slice(0, 6).map((rx) => ({ id: rx.id, title: `${rows.find((e) => e.id === rx.encounter_id)?.patient?.full_name ?? "Patient"} · ${rx.medication}`, detail: needsPharmacyVetting(rx) ? "Availability check pending" : rx.release_status.replaceAll("_", " "), onOpen: () => setTab(needsPharmacyVetting(rx) ? "new" : isPaidPrescription(rx) ? "paid" : "pending") }))} />
+        </TabsContent>
+        <TabsContent value={tab === "dashboard" ? "worklist" : tab}>
       {visibleRows.length === 0 ? (
         <Card><CardContent className="p-6 text-sm text-muted-foreground">No prescriptions waiting.</CardContent></Card>
       ) : null}
