@@ -143,6 +143,14 @@ export const verifyHospitalAiTopup = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { settleAiPayment } = await import("./hospital-ai-payment.server");
-    await settleAiPayment(supabaseAdmin, result.data);
+    await settleAiPayment({
+      from: (table) => supabaseAdmin.from(table as "hospital_ai_topups"),
+      rpc: (_name, args) => supabaseAdmin.rpc("hms_credit_ai_topup", {
+        _reference: String(args._reference),
+        _amount_kobo: Number(args._amount_kobo),
+        _hospital_id: String(args._hospital_id),
+        _user_id: String(args._user_id),
+      }),
+    }, result.data);
     return { ok: true };
   });
