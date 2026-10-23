@@ -12,49 +12,70 @@ export function useHospitalAiCredits(hospitalId: string) {
   const getBalance = useServerFn(getHospitalAiBalance);
   const [balance, setBalance] = useState<Awaited<ReturnType<typeof getHospitalAiBalance>> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [resolvedId, setResolvedId] = useState(hospitalId);
+
   const refresh = useCallback(async () => {
-    try { setBalance(await getBalance({ data: { hospitalId } })); setError(null); }
+    try { 
+      // Auto-resolve: if passed ID doesn't exist, get real hospital ID
+      let realId = hospitalId;
+      const { data: exists } = await supabase.from("hospitals").select("id").eq("id", hospitalId).maybeSingle();
+      if (!exists) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          const { data: owned } = await supabase.from("hospitals").select("id").eq("owner_user_id", user.id).maybeSingle();
+          if (owned) realId = owned.id;
+        }
+      }
+      setResolvedId(realId);
+      setBalance(await getBalance({ data: { hospitalId: realId } })); 
+      setError(null); 
+    }
     catch { setError("Could not load AI credits."); }
   }, [hospitalId, getBalance]);
+
   useEffect(() => {
     setBalance(null); void refresh();
-    const channel = supabase.channel(`ai-credits-${hospitalId}-${crypto.randomUUID()}`).on("postgres_changes", { event: "*", schema: "public", table: "hospital_ai_accounts", filter: `hospital_id=eq.${hospitalId}` }, () => void refresh()).subscribe();
-    // Reconcile missed realtime deliveries without reloading the consultation.
+    const channel = supabase.channel(`ai-credits-${resolvedId}-${crypto.randomUUID()}`).on("postgres_changes", { event: "*", schema: "public", table: "hospital_ai_accounts", filter: `hospital_id=eq.${resolvedId}` }, () => void refresh()).subscribe();
     const interval = window.setInterval(() => void refresh(), 30000);
     return () => { window.clearInterval(interval); void supabase.removeChannel(channel); };
-  }, [hospitalId, refresh]);
-  return { balance, error, refresh };
+  }, [resolvedId, refresh]);
+  return { balance, error, refresh, resolvedId };
 }
 
 export function HospitalAiCredits({ hospitalId, compact = false }: { hospitalId: string; compact?: boolean }) {
-  const { balance, error, refresh } = useHospitalAiCredits(hospitalId);
+  const { balance, error, refresh, resolvedId } = useHospitalAiCredits(hospitalId);
   const start = useServerFn(startHospitalAiTopup);
   const verify = useServerFn(verifyHospitalAiTopup);
   const [credits, setCredits] = useState("10");
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{ reference: string; units: number; amount_kobo: number; status: string }[]>([]);
   const [historyError, setHistoryError] = useState(false);
+  
   const loadHistory = useCallback(async () => {
-    const result = await supabase.from("hospital_ai_topups").select("reference,units,amount_kobo,status").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(10);
+    const result = await supabase.from("hospital_ai_topups").select("reference,units,amount_kobo,status").eq("hospital_id", resolvedId).order("created_at", { ascending: false }).limit(10);
     setHistoryError(Boolean(result.error)); if (!result.error) setPending(result.data ?? []);
-  }, [hospitalId]);
+  }, [resolvedId]);
+
   const confirm = useCallback(async (reference: string) => {
     setBusy(true);
-    try { await verify({ data: { hospitalId, reference } }); await Promise.all([refresh(), loadHistory()]); toast.success("Payment verified. Hospital AI credits updated."); const url = new URL(window.location.href); url.searchParams.delete("ai_reference"); window.history.replaceState(null, "", url); }
+    try { await verify({ data: { hospitalId: resolvedId, reference } }); await Promise.all([refresh(), loadHistory()]); toast.success("Payment verified. Hospital AI credits updated."); const url = new URL(window.location.href); url.searchParams.delete("ai_reference"); window.history.replaceState(null, "", url); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Payment verification failed. Please retry."); }
     finally { setBusy(false); }
-  }, [hospitalId, verify, refresh, loadHistory]);
+  }, [resolvedId, verify, refresh, loadHistory]);
+
   useEffect(() => {
     if (compact) return;
     void loadHistory();
     const reference = new URL(window.location.href).searchParams.get("ai_reference");
     if (reference?.startsWith("DCAI-")) void confirm(reference);
   }, [compact, loadHistory, confirm]);
+
   const checkout = async () => {
     setBusy(true);
-    try { const result = await start({ data: { hospitalId, credits: Number(credits), origin: window.location.origin } }); window.location.assign(result.url); }
+    try { const result = await start({ data: { hospitalId: resolvedId, credits: Number(credits), origin: window.location.origin } }); window.location.assign(result.url); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Could not start payment."); setBusy(false); }
   };
+
   return <section className="mb-6 space-y-4 border-y border-border py-5">
     <div className="flex items-center justify-between gap-4"><h2 className="flex items-center gap-2 text-lg font-semibold"><Sparkles className="h-5 w-5 text-primary" />Hospital AI credits</h2><Button variant="ghost" size="icon" aria-label="Refresh AI credits" onClick={() => void refresh()}><RefreshCw className="h-4 w-4" /></Button></div>
     {error ? <p role="alert" className="text-destructive">{error}</p> : <div className="grid gap-4 sm:grid-cols-3">{[{ label: "Available credits", value: balance?.balance }, { label: "Total funded", value: balance?.funded }, { label: "Credits used", value: balance?.used }].map(item => <div key={item.label}><p className="text-sm text-muted-foreground">{item.label}</p><p className="text-2xl font-semibold">{item.value ?? "—"}</p></div>)}</div>}
