@@ -18,8 +18,6 @@ async function getServerEntry(): Promise<ServerEntry> {
   return serverEntryPromise;
 }
 
-// h3 swallows in-handler throws into a normal 500 Response with body
-// {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
 async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
   if (response.status < 500) return response;
   const contentType = response.headers.get("content-type") ?? "";
@@ -48,8 +46,22 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      let response = await handler.fetch(request, env, ctx);
+      response = await normalizeCatastrophicSsrResponse(response);
+
+      // FIX CSP + Allow images
+      const newHeaders = new Headers(response.headers);
+      newHeaders.set(
+        "Content-Security-Policy",
+        "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://static.cloudflareinsights.com https://checkout.paystack.com https://cdn.qonteno.co https://js.paystack.co; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https: https://*.supabase.co; connect-src 'self' https: wss: https://*.supabase.co https://checkout.paystack.com; frame-src https://checkout.paystack.com https://js.paystack.co"
+      );
+      // Remove old restrictive headers that cause 404s for assets
+      newHeaders.delete("X-Frame-Options");
+
+      return new Response(response.body, {
+        status: response.status,
+        headers: newHeaders,
+      });
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {
