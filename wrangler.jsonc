@@ -2,7 +2,7 @@
   "name": "dcoramed-6e99e7cf",
   "compatibility_date": "2025-09-01",
   "assets": {
-    "directory": "dist",
+    "directory": ".output/public",
     "not_found_handling": "single-page-application"
   }
 }
