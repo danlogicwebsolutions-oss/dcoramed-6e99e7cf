@@ -8,6 +8,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 
+export async function resolveHospitalAiId(hospitalId: string): Promise<string> {
+  const { data: hospital, error: lookupError } = await supabase
+    .from("hospitals").select("id").eq("id", hospitalId).maybeSingle();
+  if (lookupError) throw lookupError;
+  if (hospital) return hospital.id;
+
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!user) throw new Error("Sign in to load hospital AI credits.");
+
+  const { data: owned, error: ownerError } = await supabase
+    .from("hospitals").select("id").eq("owner_user_id", user.id).maybeSingle();
+  if (ownerError) throw ownerError;
+  if (!owned) throw new Error("No hospital linked to your account.");
+  return owned.id;
+}
+
 export function useHospitalAiCredits(hospitalId: string) {
   const getBalance = useServerFn(getHospitalAiBalance);
   const [balance, setBalance] = useState<Awaited<ReturnType<typeof getHospitalAiBalance>> | null>(null);
@@ -15,22 +32,13 @@ export function useHospitalAiCredits(hospitalId: string) {
   const [resolvedId, setResolvedId] = useState(hospitalId);
 
   const refresh = useCallback(async () => {
-    try { 
-      // Auto-resolve: if passed ID doesn't exist, get real hospital ID
-      let realId = hospitalId;
-      const { data: exists } = await supabase.from("hospitals").select("id").eq("id", hospitalId).maybeSingle();
-      if (!exists) {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const { data: owned } = await supabase.from("hospitals").select("id").eq("owner_user_id", user.id).maybeSingle();
-          if (owned) realId = owned.id;
-        }
-      }
+    try {
+      const realId = await resolveHospitalAiId(hospitalId);
       setResolvedId(realId);
       setBalance(await getBalance({ data: { hospitalId: realId } })); 
       setError(null); 
     }
-    catch { setError("Could not load AI credits."); }
+    catch { setBalance(null); setError("Could not load AI credits."); }
   }, [hospitalId, getBalance]);
 
   useEffect(() => {
