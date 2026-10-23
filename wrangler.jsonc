@@ -1,6 +1,8 @@
 {
   "name": "dcoramed-6e99e7cf",
+  "main": ".output/server/index.mjs",
   "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": ".output/public",
     "not_found_handling": "single-page-application"
