@@ -36,3 +36,4 @@
 - Doctor diagnostic ordering uses the shared hospital-scoped TestPicker in inline search/select mode; diagnosis selections also populate chart codes so display and saved clinical notes remain aligned.
 - Hospital department dashboards share DepartmentDashboard and use each station's existing tenant- and payer-scoped worklists; metric and task clicks select existing workflow tabs without changing permissions or remounting unfinished forms.
 - Keep homepage doctor images as committed public JPEGs and verify them before builds; deployment must not depend on runtime asset proxies or network downloads.
+- Homepage-specific client identity is passed into PublicNav; shared public navigation retains its default branding so tenant presentation does not rename unrelated workflows.

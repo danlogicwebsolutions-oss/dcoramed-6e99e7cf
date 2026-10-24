@@ -14,7 +14,7 @@ export const PUBLIC_NAV = [
   { label: "Compliance", to: "/privacy-and-terms-and-compliance" as const },
 ];
 
-export function PublicNav() {
+export function PublicNav({ clientLabel, brandName = "D-CORAMED" }: { clientLabel?: string; brandName?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <header className="sticky top-0 z-40 bg-brand-cream/90 backdrop-blur-xl text-brand-cream-foreground border-b border-brand-cream-foreground/10">
@@ -22,7 +22,7 @@ export function PublicNav() {
         <Link to="/" className="flex min-w-0 items-center gap-3">
           <img src={logo} alt="D-Coramed" className="h-10 w-10 shrink-0 object-contain sm:h-11 sm:w-11" />
           <div className="min-w-0 leading-tight">
-            <div className="truncate font-extrabold tracking-tight text-base sm:text-lg">D-CORAMED</div>
+            <div className="truncate font-extrabold tracking-tight text-base sm:text-lg">{brandName}</div>
             <div className="text-[9px] uppercase tracking-[0.18em] opacity-70">Your Health… We Care</div>
           </div>
         </Link>
@@ -50,16 +50,18 @@ export function PublicNav() {
           </Button>
         </div>
 
-        <button
-          type="button"
+        <Button
+          type="button" variant="ghost" size="icon"
           onClick={() => setOpen((v) => !v)}
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
           className="lg:hidden h-10 w-10 shrink-0 grid place-items-center rounded-full hover:bg-brand-cream-foreground/[0.07]"
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        </Button>
       </div>
+
+      {clientLabel && <div className="border-t border-border bg-secondary/40 px-4 py-2 text-center text-xs font-medium text-primary">Client: {clientLabel}</div>}
 
       {open && (
         <div className="lg:hidden border-t border-brand-cream-foreground/10 px-4 pb-4 pt-2 space-y-1">
