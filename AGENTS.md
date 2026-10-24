@@ -35,3 +35,4 @@
 - Hospital context refresh depends on the authenticated user ID, not renewed session objects; focus refetch is disabled and visited workspace panels stay mounted but hidden to preserve unsaved work without writing clinical drafts to browser storage.
 - Doctor diagnostic ordering uses the shared hospital-scoped TestPicker in inline search/select mode; diagnosis selections also populate chart codes so display and saved clinical notes remain aligned.
 - Hospital department dashboards share DepartmentDashboard and use each station's existing tenant- and payer-scoped worklists; metric and task clicks select existing workflow tabs without changing permissions or remounting unfinished forms.
+- Keep homepage doctor images as committed public JPEGs and verify them before builds; deployment must not depend on runtime asset proxies or network downloads.

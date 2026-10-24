@@ -25,7 +25,6 @@ import portalPharmacies from "@/assets/portal-card-pharmacies.jpg";
 import portalLabs from "@/assets/portal-card-labs.jpg";
 import portalAdmins from "@/assets/portal-card-admins.jpg";
 import { useState } from "react";
-import heroDoctors from "@/assets/home-doctors.jpg.asset.json";
 import testimonialPhoto from "@/assets/home-testimonial.jpg.asset.json";
 import heroPromo from "@/assets/hero-promo.mp4.asset.json";
 import hero1 from "@/assets/hero-consult-2.jpg";
@@ -43,11 +42,6 @@ export const Route = createFileRoute("/")({
       { property: "og:locale", content: "en_NG" },
       { property: "article:publisher", content: "https://www.facebook.com/profile.php?id=100092007801454" },
       { property: "fb:pages", content: "100092007801454" },
-      { property: "og:image", content: "https://www.dcoramed.com/og-image.jpg" },
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
-      { property: "og:image:alt", content: "D-Coramed — online doctors in Nigeria" },
-      { name: "twitter:image", content: "https://www.dcoramed.com/og-image.jpg" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "D-Coramed — Online Doctors in Nigeria" },
       { name: "twitter:description", content: "Book video consultations with MDCN-verified Nigerian doctors. E-prescriptions, lab orders and secure payments in one portal." },
@@ -149,7 +143,13 @@ function Hero() {
           </div>
         </div>
         <div className="overflow-hidden rounded-3xl border border-border shadow-soft">
-          <img src={heroDoctors.url} alt="Three smiling D-Coramed Nigerian doctors in white coats" width={1200} height={600} className="h-full w-full object-cover aspect-[2/1]" />
+          <img src="/images/doctors-3.jpg" alt="Three smiling D-Coramed Nigerian doctors in white coats" width={1200} height={600} className="h-full w-full object-cover aspect-[2/1]"
+            onError={(event) => {
+              const image = event.currentTarget;
+              if (image.getAttribute("src") === "/images/doctors-3.jpg") {
+                image.src = "/images/doctors-fallback.jpg";
+              }
+            }} />
         </div>
       </div>
     </section>
