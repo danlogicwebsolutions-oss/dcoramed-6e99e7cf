@@ -1,4 +1,7 @@
 # Roadmap
+- [ ] Uploaded production brief: clarify platform/client ownership, recheck tracked public doctors photos and fallback, add deployment guidance without replacing the working framework, and resolve the listed dependency vulnerability.
+- [ ] External-backend cutover requested by the brief is blocked: this Cloud-connected project cannot be disconnected or generated integration files hand-replaced.
+- [ ] HMO eligibility/import additions must preserve tenant access and real approval evidence; never simulate ACTIVE eligibility. External HMO verification requires a supported provider contract.
 - [x] Restore the existing three-doctor photo at /images/doctors-3.jpg with a local fallback and prebuild JPEG verification; browser confirmed primary and fallback rendering, automatic build OK. Repository delivery uses Lovable Git sync; remote push status is not available to the agent.
 - [ ] Add colorful department dashboards with clickable scoped counts and pending work for pharmacy, nurse, laboratory/radiology, NHIS billing and reception; verify navigation and preserve existing workflows.
 - [ ] Connect separate hospital AI balances, ₦500/credit Paystack top-ups paid to D-Coramed and atomic 0.5-credit successful review charges with automatic admin updates; verify payment and duplicate-charge safeguards.
