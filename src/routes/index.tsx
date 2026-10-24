@@ -32,10 +32,10 @@ import hero1 from "@/assets/hero-consult-2.jpg";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "D-Coramed — Online Doctors in Nigeria" },
-      { name: "description", content: "Book video consultations with MDCN-verified Nigerian doctors. E-prescriptions, lab orders and secure payments in one portal." },
-      { property: "og:title", content: "D-Coramed — Online Doctors in Nigeria" },
-      { property: "og:description", content: "Book video consultations with MDCN-verified Nigerian doctors. E-prescriptions, lab orders and secure payments in one portal." },
+      { title: "DoraMed — Hospital EHR & Online Care in Nigeria" },
+      { name: "description", content: "DoraMed connects hospital records, NHIS/HMO billing and online doctor consultations. Vicar Hospital, Abuja is a client of the DoraMed platform." },
+      { property: "og:title", content: "DoraMed — Hospital EHR & Online Care in Nigeria" },
+      { property: "og:description", content: "Hospital records, NHIS/HMO billing and verified online care in one platform. Client: Vicar Hospital, Abuja." },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://www.dcoramed.com/" },
       { property: "og:site_name", content: "D-Coramed" },
@@ -43,8 +43,8 @@ export const Route = createFileRoute("/")({
       { property: "article:publisher", content: "https://www.facebook.com/profile.php?id=100092007801454" },
       { property: "fb:pages", content: "100092007801454" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "D-Coramed — Online Doctors in Nigeria" },
-      { name: "twitter:description", content: "Book video consultations with MDCN-verified Nigerian doctors. E-prescriptions, lab orders and secure payments in one portal." },
+      { name: "twitter:title", content: "DoraMed — Hospital EHR & Online Care in Nigeria" },
+      { name: "twitter:description", content: "Hospital records, NHIS/HMO billing and online care. Client: Vicar Hospital, Abuja." },
     ],
     links: [
       { rel: "canonical", href: "https://www.dcoramed.com/" },
@@ -63,7 +63,7 @@ export const Route = createFileRoute("/")({
           email: "danlogicwebsolutions@dcoramed.com",
           sameAs: ["https://www.facebook.com/profile.php?id=100092007801454"],
           areaServed: { "@type": "Country", name: "Nigeria" },
-          parentOrganization: { "@type": "Organization", name: "Dan Logic Web Solutions" },
+          parentOrganization: { "@type": "Organization", name: "DoraMed team" },
           medicalSpecialty: "PrimaryCare",
           availableService: [
             { "@type": "MedicalTherapy", name: "Online doctor consultation" },
@@ -93,7 +93,7 @@ function Landing() {
   const [demo, setDemo] = useState(false);
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
-      <PublicNav />
+      <PublicNav brandName="DoraMed" clientLabel="Vicar Hospital, Abuja" />
       <Hero />
       <VideoSection />
       <MetricsTicker />
@@ -107,6 +107,7 @@ function Landing() {
       <Quote />
       <Testimonials />
       <CtaBand />
+      <p className="px-4 py-4 text-center text-sm text-muted-foreground">DoraMed SaaS is owned by the DoraMed team. Vicar Hospital, Abuja is a client hospital.</p>
       <SiteFooter />
       <DemoDialog open={demo} onOpenChange={setDemo} />
     </div>
@@ -119,15 +120,16 @@ function Hero() {
       <div className="grid lg:grid-cols-2 gap-10 items-center">
         <div>
           <span className="inline-block rounded-full bg-primary/10 px-4 py-1.5 text-xs sm:text-sm font-semibold uppercase tracking-wide text-primary">
-            Nigeria's premium online doctors
+            Hospital records & online care
           </span>
           <h1 className="mt-5 font-serif text-4xl sm:text-5xl xl:text-6xl font-bold leading-[1.05] text-primary text-balance">
-            Premium Healthcare for Nigerians, Anywhere
+            DoraMed — Hospital EHR for Nigeria
           </h1>
           <p className="mt-5 text-base sm:text-lg text-muted-foreground max-w-[52ch]">
-            Connect with verified Nigerian doctors and nurses 24/7 — secure, trusted and personalised care from
-            the comfort of your home, plus a complete management system for hospitals.
+            Hospital teams, patient records, NHIS/HMO billing and online care in one platform.
+            Connect with verified Nigerian doctors and nurses, at home or through your hospital.
           </p>
+          <p className="mt-3 text-sm font-medium text-primary">Powering Vicar Hospital and 50+ hospitals.</p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Button asChild size="lg" className="rounded-xl bg-accent text-accent-foreground hover:bg-accent/90 font-semibold px-6">
               <Link to="/booking" search={{} as never}>Consult a Doctor Now <ArrowRight className="h-4 w-4" /></Link>

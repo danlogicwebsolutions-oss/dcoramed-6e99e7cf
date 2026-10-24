@@ -1,4 +1,8 @@
 # Roadmap
+- [x] Uploaded production brief: homepage identifies DoraMed team ownership and Vicar as a client; both tracked JPEGs and local fallback verified in browser, mobile has no overflow, login works without runtime errors, deployment guidance added, DOMPurify 3.4.17 installed and listed security finding cleared; automatic build OK.
+- [ ] GitHub push and external deployment verification require connected-repository/deployment access not available to this agent; no force-push or framework replacement performed.
+- [ ] External-backend cutover requested by the brief is blocked: this Cloud-connected project cannot be disconnected or generated integration files hand-replaced.
+- [ ] Uploaded HMO eligibility/import and encounter-gating additions await a supported insurer verification contract and confirmation of the target backend; existing reception, billing and 36-HMO selection remain unchanged, no simulated ACTIVE eligibility implemented.
 - [x] Restore the existing three-doctor photo at /images/doctors-3.jpg with a local fallback and prebuild JPEG verification; browser confirmed primary and fallback rendering, automatic build OK. Repository delivery uses Lovable Git sync; remote push status is not available to the agent.
 - [ ] Add colorful department dashboards with clickable scoped counts and pending work for pharmacy, nurse, laboratory/radiology, NHIS billing and reception; verify navigation and preserve existing workflows.
 - [ ] Connect separate hospital AI balances, ₦500/credit Paystack top-ups paid to D-Coramed and atomic 0.5-credit successful review charges with automatic admin updates; verify payment and duplicate-charge safeguards.

@@ -1,5 +1,17 @@
 # D-Coramed
 
+## Current platform and deployment notes
+
+DoraMed (dcoramed) is the SaaS product owned by the DoraMed team. Vicar Hospital, Abuja is a client/tenant, not the platform owner. The historical product brief below is retained for reference, not current deployment instructions.
+
+- Both doctors photos are source-controlled JPEGs: `public/images/doctors-3.jpg` and `public/images/doctors-fallback.jpg`. The homepage uses `/images/doctors-3.jpg` and a local fallback. `npm run prebuild` validates both JPEGs; no install/build-time download is required.
+- This is a full-stack TanStack Start application, not a static React SPA. Keep the existing Vite/Worker configuration. A catch-all redirect to `/index.html` would bypass server routes and does not belong in this deployment.
+- Deploy the generated server/Worker and its client assets together. Do not assume a standalone `dist/index.html` or `dist/images` output; the framework controls output locations.
+- GitHub delivery uses the connected Lovable Git integration. Tracked files are available for sync, but repository push completion must be checked in the connected repository.
+- This project remains connected to Lovable Cloud. An external backend cutover has **not** been completed or verified; do not describe it as connected or point only the browser at a second backend while server authorization, payments and storage still target Cloud.
+- Private service credentials must stay server-only. Preserve committed public backend settings; do not add `.env` to `.gitignore`.
+- HMO eligibility must use real insurer evidence or an authorized manual decision. A simulated response must never mark a patient ACTIVE or imply confirmed insurance coverage.
+
 MASTER SYSTEM PROMPT: BUILD TELEMEDICINE MARKETPLACE (LEGAL & COMPLIANT EDITION)
 
 Act as an expert Full-Stack Software Engineer, Principal Database Administrator, and Healthcare Tech Compliance Expert. Build a production-ready, medical-grade, and legally compliant Telemedicine Marketplace named Polycare, owned and operated by the technology firm Dan Logic Web Solutions as an independent SaaS portal.
