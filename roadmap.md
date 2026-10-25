@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Generate and verify exact-size PWA PNG icons, repair lowercase icon folder, remove misplaced JPGs, align manifests and head links, clean unsafe worker registration, and verify browser delivery; GitHub sync status remains user-visible only.
 - [x] Uploaded production brief: homepage identifies DoraMed team ownership and Vicar as a client; both tracked JPEGs and local fallback verified in browser, mobile has no overflow, login works without runtime errors, deployment guidance added, DOMPurify 3.4.17 installed and listed security finding cleared; automatic build OK.
 - [ ] GitHub push and external deployment verification require connected-repository/deployment access not available to this agent; no force-push or framework replacement performed.
 - [ ] External-backend cutover requested by the brief is blocked: this Cloud-connected project cannot be disconnected or generated integration files hand-replaced.
