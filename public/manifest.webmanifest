@@ -1,5 +1,5 @@
 {
-  "name": "D-Coramed Telemedicine",
+  "name": "D-Coramed",
   "short_name": "D-Coramed",
   "description": "NDPA-compliant Nigerian telemedicine marketplace. MDCN-verified doctors, secure consultations, and Paystack split payments.",
   "start_url": "/",
@@ -14,7 +14,7 @@
       "src": "/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
       "src": "/icons/icon-512.png",

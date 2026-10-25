@@ -86,9 +86,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "D-Coramed Telemedicine — Nigeria's NDPA-Compliant Care Marketplace" },
       { name: "description", content: "Book NDPA-compliant online consultations with MDCN-verified Nigerian doctors and licensed hospitals. Secure Paystack payments. Operated by Dan Logic Web Solutions." },
       { name: "author", content: "Dan Logic Web Solutions" },
-      { name: "theme-color", content: "#0a4a7a" },
+      { name: "theme-color", content: "#0F172A" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-title", content: "DCORAMED" },
+      { name: "apple-mobile-web-app-title", content: "D-Coramed" },
       { name: "google-site-verification", content: "zF9hqNRNjwiBg7K8DxXSTCWWmPuEOofjbYUfyZk9HYM" },
       { property: "og:title", content: "D-Coramed Telemedicine — Nigeria's NDPA-Compliant Care Marketplace" },
       { property: "og:description", content: "Book NDPA-compliant online consultations with MDCN-verified Nigerian doctors and licensed hospitals. Secure Paystack payments. Operated by Dan Logic Web Solutions." },
@@ -96,8 +96,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "D-Coramed Telemedicine — Nigeria's NDPA-Compliant Care Marketplace" },
       { name: "twitter:description", content: "Book NDPA-compliant online consultations with MDCN-verified Nigerian doctors and licensed hospitals. Secure Paystack payments. Operated by Dan Logic Web Solutions." },
-      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/ngNauq16Z1NXzsZykyV99vcbOkS2/social-images/social-1784885819890-Gemini_Generated_Image_ls8m27ls8m27ls8m.webp" },
-      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/ngNauq16Z1NXzsZykyV99vcbOkS2/social-images/social-1784885819890-Gemini_Generated_Image_ls8m27ls8m.webp" },
     ],
     links: [
       {
@@ -105,9 +103,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
-      { rel: "icon", href: "/icon-192.png", type: "image/png", sizes: "192x192" },
-      { rel: "apple-touch-icon", href: "/icon-512.png" },
+      { rel: "manifest", href: "/manifest.json" },
+      { rel: "icon", href: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },
+      { rel: "apple-touch-icon", href: "/icons/icon-512.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" },
     ],
@@ -147,10 +145,16 @@ function RootComponent() {
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [pathname]);
 
-  // Register PWA service worker for DCORAMED installable app
+  // Manifest-only installability needs no worker; retire the old app-shell worker.
   useEffect(() => {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      void navigator.serviceWorker.getRegistrations().then(async (registrations) => {
+        await Promise.allSettled(registrations.filter((registration) =>
+          [registration.active, registration.waiting, registration.installing].some((worker) =>
+            worker && new URL(worker.scriptURL).origin === window.location.origin && new URL(worker.scriptURL).pathname === '/sw.js'
+          )
+        ).map((registration) => registration.unregister()));
+      }).catch(() => {});
     }
   }, []);
 
