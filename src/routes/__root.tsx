@@ -86,6 +86,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "D-Coramed Telemedicine — Nigeria's NDPA-Compliant Care Marketplace" },
       { name: "description", content: "Book NDPA-compliant online consultations with MDCN-verified Nigerian doctors and licensed hospitals. Secure Paystack payments. Operated by Dan Logic Web Solutions." },
       { name: "author", content: "Dan Logic Web Solutions" },
+      { name: "theme-color", content: "#0a4a7a" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "DCORAMED" },
       { name: "google-site-verification", content: "zF9hqNRNjwiBg7K8DxXSTCWWmPuEOofjbYUfyZk9HYM" },
       { property: "og:title", content: "D-Coramed Telemedicine — Nigeria's NDPA-Compliant Care Marketplace" },
       { property: "og:description", content: "Book NDPA-compliant online consultations with MDCN-verified Nigerian doctors and licensed hospitals. Secure Paystack payments. Operated by Dan Logic Web Solutions." },
@@ -102,6 +105,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "manifest", href: "/manifest.json" },
+      { rel: "icon", href: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { rel: "apple-touch-icon", href: "/icon-512.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" },
     ],
@@ -132,9 +138,6 @@ function RootComponent() {
   const mainRef = useRef<HTMLDivElement>(null);
   const firstRender = useRef(true);
 
-  // On every client-side navigation, move focus to the top of the new page
-  // content and announce it, so keyboard and screen-reader users are not left
-  // stranded at the end of the previous page's DOM.
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false;
@@ -143,6 +146,13 @@ function RootComponent() {
     mainRef.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [pathname]);
+
+  // Register PWA service worker for DCORAMED installable app
+  useEffect(() => {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -160,7 +170,6 @@ function RootComponent() {
             tabIndex={-1}
             className="outline-none"
           >
-            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
             <Outlet />
           </div>
           <div aria-live="polite" aria-atomic="true" className="sr-only">
