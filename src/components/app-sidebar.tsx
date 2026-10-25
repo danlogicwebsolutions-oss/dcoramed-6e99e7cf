@@ -282,7 +282,7 @@ export function AppSidebar() {
           </div>
           {!collapsed && (
             <div className="leading-tight min-w-0">
-              <div className="font-bold text-sidebar-foreground text-sm tracking-wide">D-CORAMED</div>
+              <div className="font-bold text-sidebar-foreground text-sm tracking-wide truncate">{hospital.hospital?.name?.toUpperCase() || "VICAR SPECIALIST HOSPITAL"}</div>
               <div className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-sidebar-foreground/80">
                 <RoleIcon className="h-3 w-3" />
                 {primaryRole ? ROLE_LABEL[primaryRole] : "Account"}
