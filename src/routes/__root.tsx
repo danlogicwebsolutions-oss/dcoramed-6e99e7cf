@@ -97,7 +97,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:title", content: "D-Coramed Telemedicine — Nigeria's NDPA-Compliant Care Marketplace" },
       { name: "twitter:description", content: "Book NDPA-compliant online consultations with MDCN-verified Nigerian doctors and licensed hospitals. Secure Paystack payments. Operated by Dan Logic Web Solutions." },
       { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/ngNauq16Z1NXzsZykyV99vcbOkS2/social-images/social-1784885819890-Gemini_Generated_Image_ls8m27ls8m27ls8m.webp" },
-      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/ngNauq16Z1NXzsZykyV99vcbOkS2/social-images/social-1784885819890-Gemini_Generated_Image_ls8m27ls8m27ls8m.webp" },
+      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/ngNauq16Z1NXzsZykyV99vcbOkS2/social-images/social-1784885819890-Gemini_Generated_Image_ls8m27ls8m.webp" },
     ],
     links: [
       {
@@ -105,7 +105,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
-      { rel: "manifest", href: "/manifest.json" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "icon", href: "/icon-192.png", type: "image/png", sizes: "192x192" },
       { rel: "apple-touch-icon", href: "/icon-512.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
