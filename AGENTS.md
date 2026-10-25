@@ -37,3 +37,4 @@
 - Hospital department dashboards share DepartmentDashboard and use each station's existing tenant- and payer-scoped worklists; metric and task clicks select existing workflow tabs without changing permissions or remounting unfinished forms.
 - Keep homepage doctor images as committed public JPEGs and verify them before builds; deployment must not depend on runtime asset proxies or network downloads.
 - Homepage-specific client identity is passed into PublicNav; shared public navigation retains its default branding so tenant presentation does not rename unrelated workflows.
+- PWA installability is manifest-only with code-rendered icons from scripts/pwa-icon.svg; public/sw.js retires the previous app-shell worker without touching messaging workers, preventing stale preview caches.
