@@ -73,14 +73,12 @@ export const STAGE_LABEL: Record<Stage, string> = {
 export type HospitalRow = {
   id: string;
   name: string;
-  address: string | null;
-  phone: string | null;
+  slug: string | null;
   email: string | null;
-  mrn_prefix: string;
-  owner_user_id: string;
-  logo_path: string | null;
-  tagline: string | null;
-  website: string | null;
+  phone: string | null;
+  city: string | null;
+  address: string | null;
+  is_verified: boolean | null;
 };
 
 export type HospitalContext = {
@@ -92,11 +90,12 @@ export type HospitalContext = {
   refresh: () => Promise<void>;
 };
 
-const HOSPITAL_COLUMNS = "id, name, address, phone, email, mrn_prefix, owner_user_id, logo_path, tagline, website";
+// Columns that ACTUALLY exist in your hospitals table
+const HOSPITAL_COLUMNS = "id, name, slug, email, phone, city, address, is_verified";
 
 /**
  * Resolves the hospital the signed-in user works in, plus their job role.
- * Owners of a hospital are always treated as hospital administrators.
+ * Source of truth is hospital_staff table (not owner_user_id)
  */
 export function useHospital(): HospitalContext {
   const { user, loading: authLoading } = useAuth();
@@ -118,37 +117,22 @@ export function useHospital(): HospitalContext {
     }
     setLoading(true);
 
-    const { data: owned } = await supabase
-      .from("hospitals")
-      .select(HOSPITAL_COLUMNS)
-      .eq("owner_user_id", userId)
-      .maybeSingle();
-
-    if (owned) {
-      setHospital(owned as HospitalRow);
-      setJobRole("hospital_admin");
-      setIsOwner(true);
-      const { data: ownerStaff } = await supabase
-        .from("hospital_staff")
-        .select("id")
-        .eq("hospital_id", owned.id)
-        .eq("user_id", userId)
-        .maybeSingle();
-      setStaffId(ownerStaff?.id ?? null);
-      setLoading(false);
-      return;
-    }
-
-    const { data: staff } = await supabase
+    // hospital_staff is the link - this matches your DB: vicarclinic@gmail.com -> VICAR
+    const { data: staff, error: staffErr } = await supabase
       .from("hospital_staff")
-      .select("id, hospital_id, job_role")
+      .select("id, hospital_id, job_role, role")
       .eq("user_id", userId)
       .eq("is_active", true)
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
 
+    if (staffErr) {
+      console.error("[useHospital] staff error:", staffErr);
+    }
+
     if (!staff) {
+      console.warn("[useHospital] No active staff row for", userId);
       setHospital(null);
       setJobRole(null);
       setStaffId(null);
@@ -157,16 +141,32 @@ export function useHospital(): HospitalContext {
       return;
     }
 
-    const { data: h } = await supabase
+    const { data: h, error: hErr } = await supabase
       .from("hospitals")
       .select(HOSPITAL_COLUMNS)
-      .eq("id", staff.hospital_id)
+      .eq("id", (staff as any).hospital_id)
       .maybeSingle();
 
-    setHospital((h as HospitalRow) ?? null);
-    setJobRole(staff.job_role as JobRole);
-    setStaffId(staff.id);
-    setIsOwner(false);
+    if (hErr) {
+      console.error("[useHospital] hospital error:", hErr);
+    }
+
+    if (!h) {
+      console.warn("[useHospital] Hospital not found for id", (staff as any).hospital_id);
+      setHospital(null);
+      setJobRole(null);
+      setStaffId(null);
+      setIsOwner(false);
+      setLoading(false);
+      return;
+    }
+
+    setHospital(h as HospitalRow);
+    // job_role OR role column - support both
+    const roleValue = (staff as any).job_role || (staff as any).role || "hospital_admin";
+    setJobRole(roleValue as JobRole);
+    setStaffId((staff as any).id);
+    setIsOwner(roleValue === "hospital_admin");
     setLoading(false);
   }, [userId]);
 
