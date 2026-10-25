@@ -17,10 +17,10 @@ export const HOSPITAL_STATIONS: Record<string, string[]> = {
   "/hospital-admin": [], "/hospital-branding": [], "/hospital-modules": [],
 };
 export function canAccessHospitalStation(path: string, hospitalId: string | null, role: string | null): boolean {
-  if (!hospitalId || !role) return false;
-  const canonical = HOSPITAL_ROLE_ALIASES[role] ?? role;
+  const canonical = HOSPITAL_ROLE_ALIASES[role ?? ""] ?? role;
   if (canonical === "hospital_admin") return true;
   if (path === "/hospital") return true;
+  if (!hospitalId || !role) return false;
   const station = Object.keys(HOSPITAL_STATIONS).find((p) => path === p || path.startsWith(`${p}/`));
   return station ? HOSPITAL_STATIONS[station].includes(canonical) : false;
 }
