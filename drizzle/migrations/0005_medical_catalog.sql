@@ -1,64 +1,113 @@
-CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;
+import { useEffect, useState } from "react"
+import { supabase } from "@/lib/supabase"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 
-CREATE TABLE IF NOT EXISTS public.master_medical_items (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  code VARCHAR(50) UNIQUE NOT NULL,
-  name TEXT NOT NULL,
-  category VARCHAR(50) NOT NULL CHECK (category IN ('DIAGNOSIS','PROCEDURE','IMAGING','LAB','DRUG')),
-  description TEXT,
-  dose_form TEXT,
-  strength TEXT,
-  concentration TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+type MasterItem = {
+  id: string
+  code: string
+  name: string
+  category: 'DIAGNOSIS'|'PROCEDURE'|'IMAGING'|'LAB'|'DRUG'
+  dose_form: string | null
+  strength: string | null
+}
 
--- Backfill for existing DB
-ALTER TABLE public.master_medical_items ADD COLUMN IF NOT EXISTS dose_form TEXT;
-ALTER TABLE public.master_medical_items ADD COLUMN IF NOT EXISTS strength TEXT;
-ALTER TABLE public.master_medical_items ADD COLUMN IF NOT EXISTS concentration TEXT;
-ALTER TABLE public.master_medical_items DROP CONSTRAINT IF EXISTS master_medical_items_category_check;
-ALTER TABLE public.master_medical_items ADD CONSTRAINT master_medical_items_category_check CHECK (category IN ('DIAGNOSIS','PROCEDURE','IMAGING','LAB','DRUG'));
+type HospitalItem = {
+  master_item_id: string
+  price: number
+  is_active: boolean
+}
 
-CREATE INDEX IF NOT EXISTS idx_master_items_trgm ON public.master_medical_items USING gin (name extensions.gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS idx_master_items_code_trgm ON public.master_medical_items USING gin (code extensions.gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS idx_master_items_strength ON public.master_medical_items (strength);
-GRANT SELECT ON public.master_medical_items TO authenticated;
-GRANT ALL ON public.master_medical_items TO service_role;
-ALTER TABLE public.master_medical_items ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "Care staff read master catalog" ON public.master_medical_items;
-CREATE POLICY "Care staff read master catalog" ON public.master_medical_items FOR SELECT TO authenticated USING (public.is_care_staff(auth.uid()));
-DROP POLICY IF EXISTS "Platform admin manage master catalog" ON public.master_medical_items;
-CREATE POLICY "Platform admin manage master catalog" ON public.master_medical_items FOR ALL TO authenticated USING (public.has_role(auth.uid(),'platform_admin')) WITH CHECK (public.has_role(auth.uid(),'platform_admin'));
-GRANT INSERT, UPDATE, DELETE ON public.master_medical_items TO authenticated;
+export default function MedicalCatalog({ hospitalId }: { hospitalId: string }) {
+  const [items, setItems] = useState<MasterItem[]>([])
+  const [hospitalItems, setHospitalItems] = useState<Record<string, HospitalItem>>({})
+  const [search, setSearch] = useState("")
+  const [tab, setTab] = useState<'DIAGNOSIS'|'PROCEDURE'|'IMAGING'|'LAB'|'DRUG'>('DRUG')
 
-INSERT INTO public.master_medical_items (code, name, category)
-SELECT DISTINCT ON (code) code, title, 'DIAGNOSIS' FROM public.diagnoses WHERE code IS NOT NULL AND title IS NOT NULL
-ON CONFLICT (code) DO NOTHING;
+  useEffect(() => {
+    const load = async () => {
+      const { data: master } = await supabase
+        .from('master_medical_items')
+        .select('id,code,name,category,dose_form,strength')
+        .eq('category', tab)
+        .order('name')
+        .limit(2000)
+      
+      const { data: hosp } = await supabase
+        .from('hospital_catalog_items')
+        .select('master_item_id,price,is_active')
+        .eq('hospital_id', hospitalId)
 
-CREATE TABLE IF NOT EXISTS public.hospital_catalog_items (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  hospital_id UUID NOT NULL REFERENCES public.hospitals(id) ON DELETE CASCADE,
-  master_item_id UUID REFERENCES public.master_medical_items(id) ON DELETE CASCADE,
-  custom_code VARCHAR(50),
-  custom_name TEXT,
-  category VARCHAR(50) NOT NULL CHECK (category IN ('DIAGNOSIS','PROCEDURE','IMAGING','LAB','DRUG')),
-  price NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (price >= 0),
-  is_active BOOLEAN NOT NULL DEFAULT true,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT unique_hospital_master_item UNIQUE (hospital_id, master_item_id),
-  CONSTRAINT custom_or_master CHECK (master_item_id IS NOT NULL OR custom_name IS NOT NULL)
-);
-ALTER TABLE public.hospital_catalog_items DROP CONSTRAINT IF EXISTS hospital_catalog_items_category_check;
-ALTER TABLE public.hospital_catalog_items ADD CONSTRAINT hospital_catalog_items_category_check CHECK (category IN ('DIAGNOSIS','PROCEDURE','IMAGING','LAB','DRUG'));
-CREATE INDEX IF NOT EXISTS idx_hospital_catalog_lookup ON public.hospital_catalog_items (hospital_id, is_active);
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.hospital_catalog_items TO authenticated;
-GRANT ALL ON public.hospital_catalog_items TO service_role;
-ALTER TABLE public.hospital_catalog_items ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "Hospital staff read catalog" ON public.hospital_catalog_items;
-CREATE POLICY "Hospital staff read catalog" ON public.hospital_catalog_items FOR SELECT TO authenticated USING (public.is_hospital_staff(hospital_id, auth.uid()));
-DROP POLICY IF EXISTS "Hospital admin insert catalog" ON public.hospital_catalog_items;
-CREATE POLICY "Hospital admin insert catalog" ON public.hospital_catalog_items FOR INSERT TO authenticated WITH CHECK (public.is_hospital_admin(hospital_id, auth.uid()));
-DROP POLICY IF EXISTS "Hospital admin update catalog" ON public.hospital_catalog_items;
-CREATE POLICY "Hospital admin update catalog" ON public.hospital_catalog_items FOR UPDATE TO authenticated USING (public.is_hospital_admin(hospital_id, auth.uid())) WITH CHECK (public.is_hospital_admin(hospital_id, auth.uid()));
-DROP POLICY IF EXISTS "Hospital admin delete catalog" ON public.hospital_catalog_items;
-CREATE POLICY "Hospital admin delete catalog" ON public.hospital_catalog_items FOR DELETE TO authenticated USING (public.is_hospital_admin(hospital_id, auth.uid()));
+      if (master) setItems(master as any)
+      if (hosp) {
+        const map: any = {}
+        hosp.forEach((h: any) => map[h.master_item_id] = h)
+        setHospitalItems(map)
+      }
+    }
+    load()
+  }, [hospitalId, tab])
+
+  const filtered = items.filter(i => {
+    const q = search.toLowerCase()
+    return !q || 
+      i.name.toLowerCase().includes(q) ||
+      i.code.toLowerCase().includes(q) ||
+      (i.dose_form && i.dose_form.toLowerCase().includes(q)) ||
+      (i.strength && i.strength.toLowerCase().includes(q))
+  })
+
+  const upsertPrice = async (masterId: string, price: number) => {
+    await supabase.from('hospital_catalog_items').upsert({
+      hospital_id: hospitalId,
+      master_item_id: masterId,
+      category: tab,
+      price,
+      is_active: true
+    }, { onConflict: 'hospital_id,master_item_id' })
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-2">
+        {['DIAGNOSIS','PROCEDURE','IMAGING','LAB','DRUG'].map((c:any) => (
+          <Button key={c} variant={tab===c ? 'default' : 'outline'} size="sm" onClick={()=>setTab(c)}>{c}</Button>
+        ))}
+      </div>
+
+      <Input placeholder="Filter this list... Search name, code, 500mg, 2mls, Tablet..." value={search} onChange={e=>setSearch(e.target.value)} className="max-w-md" />
+
+      <div className="border rounded-lg divide-y max-h-[70vh] overflow-auto">
+        {filtered.map(item => {
+          const hi = hospitalItems[item.id]
+          return (
+            <div key={item.id} className="flex items-center justify-between p-3 hover:bg-muted/50">
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-sm">{item.name}</span>
+                  {item.dose_form && <Badge variant="outline" className="text-[10px] h-5">{item.dose_form}</Badge>}
+                  {item.strength && <Badge className="text-[10px] h-5 bg-emerald-100 text-emerald-800 hover:bg-emerald-100">{item.strength}</Badge>}
+                </div>
+                <span className="text-[11px] text-muted-foreground">{item.code} • {item.category}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs">₦</span>
+                <Input
+                  type="number"
+                  className="w-24 h-8 text-sm"
+                  placeholder="Price"
+                  defaultValue={hi?.price || ''}
+                  onBlur={e => upsertPrice(item.id, parseFloat(e.target.value) || 0)}
+                />
+              </div>
+            </div>
+          )
+        })}
+        {filtered.length===0 && <div className="p-8 text-center text-sm text-muted-foreground">No items found</div>}
+      </div>
+
+      <div className="text-xs text-muted-foreground">{filtered.length} items • {tab}</div>
+    </div>
+  )
+}
