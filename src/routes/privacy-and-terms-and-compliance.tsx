@@ -1,8 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteHeader, SiteFooter } from "@/components/site-header";
-import cacLogo from "@/assets/cac-logo.png.asset.json";
-import ndpcLogo from "@/assets/ndpc-logo.png.asset.json";
 import { ShieldCheck, ExternalLink } from "lucide-react";
+
+// FIXED: Use public/images instead of dead Lovable asset.json
+const cacLogo = "/images/cac-logo.png";
+const ndpcLogo = "/images/ndpc-logo.png";
 
 export const Route = createFileRoute("/privacy-and-terms-and-compliance")({
   head: () => ({
@@ -41,7 +43,7 @@ function Compliance() {
         {/* Accreditation Badges */}
         <section className="mt-10 grid md:grid-cols-2 gap-4">
           <BadgeCard
-            logo={cacLogo.url}
+            logo={cacLogo}
             title="Corporate Affairs Commission"
             number="BNR: 9473019"
             description="Dan Logic Web Solutions is a registered Nigerian business entity with the Corporate Affairs Commission."
@@ -50,7 +52,7 @@ function Compliance() {
             imageBg="bg-white"
           />
           <BadgeCard
-            logo={ndpcLogo.url}
+            logo={ndpcLogo}
             title="Nigeria Data Protection Commission"
             number="NDPC/DCP/12884"
             description="Registered Data Controller of Major Importance under the Nigeria Data Protection Act (NDPA) 2023."
