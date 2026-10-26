@@ -25,9 +25,11 @@ import portalPharmacies from "@/assets/portal-card-pharmacies.jpg";
 import portalLabs from "@/assets/portal-card-labs.jpg";
 import portalAdmins from "@/assets/portal-card-admins.jpg";
 import { useState } from "react";
-import testimonialPhoto from "@/assets/home-testimonial.jpg.asset.json";
-import heroPromo from "@/assets/hero-promo.mp4.asset.json";
 import hero1 from "@/assets/hero-consult-2.jpg";
+
+// FIXED: Use public/images instead of dead Lovable asset.json
+const testimonialPhoto = { url: "/images/home-testimonial.jpg" };
+const heroPromo = { url: "/images/hero-promo.jpg" };
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -381,7 +383,6 @@ function ServicesStrip() {
   );
 }
 
-
 /* --------------------------------- Portals -------------------------------- */
 
 function PortalGrid() {
@@ -432,4 +433,3 @@ function PortalCard({ icon: Icon, title, desc, to, img, alt }: { icon: any; titl
     </Link>
   );
 }
-
