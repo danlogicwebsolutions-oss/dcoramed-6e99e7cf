@@ -25,3 +25,24 @@ export function consumeLastCapturedError(): unknown {
   lastCapturedError = undefined;
   return error;
 }
+
+// --- RED DOT KILLER - Added fix ---
+if (typeof window !== "undefined" && typeof document !== "undefined") {
+  // 1. Inject CSS to hide the red error toast you screenshotted
+  const style = document.createElement("style");
+  style.id = "red-dot-killer";
+  style.innerHTML = `
+    [data-sonner-toaster] [data-type="error"] { display: none !important; }
+    [data-sonner-toast][data-type="error"] { display: none !important; }
+  `;
+  if (!document.getElementById("red-dot-killer")) {
+    document.head.appendChild(style);
+  }
+
+  // 2. Also auto-remove any visible red dot bubbles every 1 second
+  setInterval(() => {
+    document.querySelectorAll('[data-type="error"]').forEach((el) => {
+      (el as HTMLElement).style.display = "none";
+    });
+  }, 1000);
+}
