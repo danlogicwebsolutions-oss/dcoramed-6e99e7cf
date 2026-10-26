@@ -2,7 +2,7 @@
   <div class="min-h-screen bg-[#f5f7fb]">
     <div class="bg-gradient-to-r from-[#0f172a] via-[#1e293b] to-[#334155] text-white">
       <div class="max-w-[1700px] mx-auto px-6 py-5 flex justify-between items-center">
-        <div class="flex items-center gap-4"><div class="w-11 h-11 bg-white/10 rounded-2xl flex items-center justify-center">👥</div><div><h1 class="font-black text-[18px]">Staff Management & HR</h1><p class="text-[10px] tracking-widest text-white/50 uppercase">VICAR HOSPITAL • 19 Departments • Shift Roster • Payroll • License Tracking</p></div></div>
+        <div class="flex items-center gap-4"><div class="w-11 h-11 bg-white/10 rounded-2xl flex items-center justify-center">👥</div><div><h1 class="font-black text-[18px]">Staff Management & HR</h1><p class="text-[10px] tracking-widest text-white/50 uppercase">VICAR HOSPITAL • {{ departments.length }} Departments • Shift Roster • Payroll • License Tracking</p></div></div>
         <div class="flex gap-2"><NuxtLink to="/hospital-it-dashboard" class="text-xs bg-white/10 px-4 py-2 rounded-full">IT Dashboard</NuxtLink><button @click="showInvite=true" class="bg-white text-slate-900 px-5 py-2.5 rounded-full text-sm font-black">+ Invite Staff</button></div>
       </div>
       <div class="max-w-[1700px] mx-auto px-6 pb-3 flex gap-2 overflow-x-auto">
@@ -32,9 +32,14 @@
 
         <div class="space-y-4">
           <div class="bg-white rounded-[20px] border shadow-sm p-5">
-            <h3 class="font-black mb-3">Invite & Onboard</h3>
+            <h3 class="font-black mb-3">Invite & Onboard • {{ departments.length }} Depts</h3>
             <input v-model="invite.email" placeholder="email@hospital.com" class="w-full border rounded-xl px-3 py-2 text-sm mb-2" />
-            <div class="grid grid-cols-2 gap-2 mb-3"><select v-model="invite.role" class="border rounded-xl px-3 py-2 text-sm"><option>doctor</option><option>nurse</option><option>lab</option><option>radiology</option><option>pharmacy</option><option>blood_bank</option><option>it_admin</option><option>reception</option></select><select v-model="invite.department" class="border rounded-xl px-3 py-2 text-sm"><option>Emergency</option><option>Medicine</option><option>Surgery</option><option>Lab</option><option>Radiology</option><option>Blood Bank</option><option>Pharmacy</option></select></div>
+            <div class="grid grid-cols-2 gap-2 mb-3">
+              <select v-model="invite.role" class="border rounded-xl px-3 py-2 text-sm"><option>doctor</option><option>nurse</option><option>lab</option><option>radiology</option><option>pharmacy</option><option>blood_bank</option><option>it_admin</option><option>reception</option></select>
+              <select v-model="invite.department" class="border rounded-xl px-3 py-2 text-sm">
+                <option v-for="d in departments" :key="d.id" :value="d.name">{{ d.name }}</option>
+              </select>
+            </div>
             <button @click="sendInvite" class="w-full bg-slate-900 text-white py-2.5 rounded-xl text-sm font-bold">Send Invite • Expires 7 days</button>
             <p v-if="inviteMsg" class="text-xs mt-2 text-green-600">{{ inviteMsg }}</p>
             <div class="mt-4 pt-4 border-t"><p class="text-[11px] font-black uppercase text-slate-400">Compliance Tracking</p><ul class="text-[11px] text-slate-600 mt-2 space-y-1"><li>• MDCN / NMCN license auto-verify</li><li>• CME points • BLS/ACLS expiry</li><li>• Shift: 8-2-8 • Overtime log • Leave</li><li>• Payroll integration • Attendance biometric</li></ul></div>
@@ -42,7 +47,7 @@
 
           <div class="bg-gradient-to-br from-indigo-600 to-violet-700 rounded-[20px] p-4 text-white">
             <h4 class="font-bold text-sm">Big Hospital Features Added</h4>
-            <ul class="text-[11px] text-white/70 mt-2 ml-4 list-disc space-y-1"><li>19 staff live status • Roster board</li><li>Role-based access: Doctor, Nurse, Lab, Rad, Blood Bank, IT Admin</li><li>License tracking • Auto-alert 30 days before expiry</li><li>Audit trail • Every action logged</li></ul>
+            <ul class="text-[11px] text-white/70 mt-2 ml-4 list-disc space-y-1"><li>{{ departments.length }} departments from DB • Live dropdown</li><li>Role-based access: Doctor, Nurse, Lab, Rad, Blood Bank, IT Admin</li><li>License tracking • Auto-alert 30 days before expiry</li><li>Audit trail • Every action logged</li></ul>
           </div>
         </div>
       </div>
@@ -58,8 +63,15 @@ const filters = ['All','Doctors','Nurses','Lab','Radiology','Blood Bank','Admin'
 const activeFilter = ref('All')
 const search = ref('')
 const showInvite = ref(false)
-const invite = ref({ email:'', role:'doctor', department:'Medicine' })
+const departments = ref([] as any[])
+const invite = ref({ email:'', role:'doctor', department:'' })
 const inviteMsg = ref('')
+
+onMounted(async () => {
+  const { data } = await supabase.from('departments').select('id, name, code').order('name')
+  departments.value = data || []
+  if (data?.length) invite.value.department = data[0].name
+})
 
 const staff = ref([
   { id:1, name:'Dr. Emeka Okafor', role:'Consultant', department:'Medicine', license_no:'MDCN-12345', status:'On Duty' },
@@ -81,8 +93,15 @@ const roleColor = (r:string)=> r.includes('Doctor')||r.includes('Consultant')||r
 
 const sendInvite = async () => {
   if(!invite.value.email) return
-  const { error } = await supabase.from('hospital_invites').insert({ email: invite.value.email, role: invite.value.role, hospital_id:'bdc79f62' })
-  inviteMsg.value = error ? error.message : 'Invite sent! Valid 7 days'
+  const dept = departments.value.find((d:any)=> d.name===invite.value.department)
+  const { error } = await supabase.from('hospital_invites').insert({ 
+    email: invite.value.email, 
+    role: invite.value.role, 
+    department: invite.value.department,
+    department_id: dept?.id,
+    hospital_id:'bdc79f62' 
+  })
+  inviteMsg.value = error ? error.message : `Invite sent to ${invite.value.email} for ${invite.value.department} • Valid 7 days`
   if(!error) invite.value.email=''
 }
 </script>
