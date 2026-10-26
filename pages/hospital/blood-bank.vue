@@ -1,6 +1,5 @@
 <template>
   <div class="min-h-screen bg-[#fef7f7]">
-    <!-- HEADER -->
     <div class="bg-gradient-to-r from-[#7f1d1d] via-[#991b1b] to-[#dc2626] text-white">
       <div class="max-w-[1700px] mx-auto px-6 py-5 flex justify-between items-center">
         <div class="flex items-center gap-4"><div class="w-11 h-11 bg-white/15 rounded-2xl flex items-center justify-center">🩸</div><div><h1 class="font-black text-[18px]">Blood Bank & Transfusion Service</h1><p class="text-[10px] tracking-widest text-white/60 uppercase">VICAR HOSPITAL • AABB • ISBT 128 • Crossmatch • Component Separation</p></div></div>
@@ -8,7 +7,6 @@
       </div>
     </div>
 
-    <!-- BANK + ALERTS BAR -->
     <div v-if="alerts.length" class="bg-white border-b">
       <div class="max-w-[1700px] mx-auto px-6 py-2 flex gap-2 overflow-x-auto">
         <div v-for="a in alerts" :key="a.id" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap" :class="a.alert_type==='critical_low'?'bg-red-600 text-white':'bg-amber-400 text-black'">
@@ -28,7 +26,6 @@
       </div>
 
       <div class="grid lg:grid-cols-[0.9fr_1.1fr] gap-5 mt-5">
-        <!-- INVENTORY -->
         <div class="bg-white rounded-[20px] border shadow-sm p-5">
           <div class="flex justify-between items-center mb-4"><h3 class="font-black">Inventory by Blood Group (ISBT 128)</h3><button @click="showAddInv=true" class="text-xs bg-slate-900 text-white px-3 py-1.5 rounded-full">+ Add Units</button></div>
           <div class="grid grid-cols-4 gap-2">
@@ -39,7 +36,6 @@
           <div class="mt-4 bg-red-50 rounded-xl p-3 text-[11px]"><p class="font-bold text-red-800">Transfusion Protocol: AABB Standards</p><p class="text-red-600/70 mt-1">• ABO/Rh verify • Antibody screen • Crossmatch • Vital signs 15min • Reaction protocol</p></div>
         </div>
 
-        <!-- REQUESTS + CROSSMATCH -->
         <div class="bg-white rounded-[20px] border shadow-sm overflow-hidden">
           <div class="p-4 flex justify-between items-center border-b bg-slate-50/50"><h3 class="font-black">Crossmatch Worklist</h3><span class="text-xs bg-slate-900 text-white px-3 py-1 rounded-full">{{ requests.length }} requests</span></div>
           <div v-if="requests.length===0" class="py-16 text-center text-slate-400">No blood requests</div>
@@ -65,7 +61,11 @@
 </template>
 
 <script setup lang="ts">
+definePageMeta({ layout: 'hospital' })
+
 const supabase = useSupabaseClient()
+const HOSPITAL_ID = '815395c6-8337-4ac7-836f-19cca2ced248'
+
 const inventory = ref<any[]>([])
 const requests = ref<any[]>([])
 const alerts = ref<any[]>([])
@@ -73,17 +73,22 @@ const selected = ref<any>(null)
 const showNewReq = ref(false)
 const showAddInv = ref(false)
 const crossResult = ref('')
-const newReq = ref({ patient_name:'', patient_id:'', blood_group:'O+', component:'Packed RBC', units_requested:2, priority:'routine' })
-const newInv = ref({ blood_group:'O+', component:'Packed RBC', units_available:1 })
+const newReq = ref({ hospital_id: HOSPITAL_ID, patient_name:'', patient_id:'', blood_group:'O+', component:'Packed RBC', units_requested:2, priority:'routine', status:'requested' })
+const newInv = ref({ hospital_id: HOSPITAL_ID, blood_group:'O+', component:'Packed RBC', units_available:1 })
 
 const load = async () => {
-  const { data: inv } = await supabase.from('blood_inventory').select('*').order('blood_group')
-  const { data: req } = await supabase.from('blood_requests').select('*').order('created_at',{ascending:false})
-  if(inv) inventory.value=inv
-  if(req) requests.value=req
-  await supabase.rpc('check_blood_alerts')
-  const { data: al } = await supabase.from('blood_alerts').select('*').order('created_at',{ascending:false})
-  if(al) alerts.value=al
+  const { data: inv, error: invErr } = await supabase.from('blood_inventory').select('*').eq('hospital_id', HOSPITAL_ID).order('blood_group')
+  console.log('Inventory:', inv?.length, invErr)
+  if(inv) inventory.value = inv
+  
+  const { data: req } = await supabase.from('blood_requests').select('*').eq('hospital_id', HOSPITAL_ID).order('created_at',{ascending:false})
+  if(req) requests.value = req
+
+  try {
+    await supabase.rpc('check_blood_alerts')
+    const { data: al } = await supabase.from('blood_alerts').select('*').order('created_at',{ascending:false}).limit(10)
+    if(al) alerts.value = al
+  } catch(e) {}
 }
 
 const whatsappAlert = (alert:any) => {
@@ -93,11 +98,13 @@ const whatsappAlert = (alert:any) => {
 
 const createRequest = async () => {
   const { data, error } = await supabase.from('blood_requests').insert(newReq.value).select().single()
-  if(!error){ requests.value.unshift(data); showNewReq.value=false }
+  if(error) { alert(error.message); return }
+  if(data){ requests.value.unshift(data); showNewReq.value=false }
 }
 
 const addInventory = async () => {
-  const { data } = await supabase.from('blood_inventory').insert(newInv.value).select().single()
+  const { data, error } = await supabase.from('blood_inventory').insert(newInv.value).select().single()
+  if(error) { alert(error.message); return }
   if(data){ inventory.value.push(data); showAddInv.value=false; load() }
 }
 
@@ -111,7 +118,6 @@ const saveCrossmatch = async () => {
 const issueBlood = async () => {
   if(!selected.value) return
   await supabase.from('blood_requests').update({ status:'issued' }).eq('id', selected.value.id)
-  // Deduct inventory
   const inv = inventory.value.find(i=>i.blood_group===selected.value.blood_group && i.component===selected.value.component)
   if(inv){ await supabase.from('blood_inventory').update({ units_available: inv.units_available - selected.value.units_requested }).eq('id', inv.id) }
   selected.value.status='issued'; alert('Blood issued! Transfusion documentation required.'); load()
