@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useWorkspaceNavigation } from "@/components/workspace-navigation";
 import { useHospital } from "@/hooks/use-hospital";
-// import { canAccessHospitalStation } from "@/lib/hospital-access"; // DISABLED TO SHOW ALL OPEN MODULES
 
 type Item = { title: string; to: string; search?: { tab: string }; icon?: React.ComponentType<{ className?: string }>; isDropdown?: boolean; options?: Item[] };
 type Group = { label: string; items: Item[] };
@@ -104,10 +103,9 @@ const MENUS: Record<string, Group[]> = {
     { label: "Hospital", items: [
       { title: "Workflow Hub", to: "/hospital", icon: Building2 },
       { title: "Hospital Modules", to: "/hospital-modules", icon: Boxes },
-      { title: "IT Dashboard", to: "/hospital-it-dashboard", icon: Settings },
+      { title: "IT Dashboard", to: "/hospital-it-dashboard", icon: Server },
       { title: "Hospital Admin", to: "/hospital-admin", icon: ShieldCheck },
       { title: "Reception & Billing", to: "/hospital-reception", icon: ClipboardList },
-      { title: "NHIS Desk", to: "/hospital-reception", icon: ClipboardList },
       { title: "NHIS Billing", to: "/hospital-billing", search: { tab: "nhis" }, icon: Calculator },
       { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
@@ -115,32 +113,17 @@ const MENUS: Record<string, Group[]> = {
       { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
       { title: "Doctor Workstation", to: "/hospital-doctor-dashboard", icon: Stethoscope },
       { title: "Lab & Radiology", to: "/hospital-diagnostics", icon: FlaskConical },
-      { title: "Radiology PACS", to: "/hospital/radiology", icon: Activity },
-      { title: "Blood Bank ISBT", to: "/hospital/blood-bank", icon: Droplets },
+      { title: "Radiology PACS", to: "/hospital-radiology", icon: Activity },
+      { title: "Blood Bank ISBT", to: "/hospital-blood-bank", icon: Droplets },
+      { title: "Laboratory", to: "/hospital-lab", icon: Microscope },
       { title: "Pharmacy", to: "/hospital-pharmacy", icon: Pill },
-      { title: "Laboratory", to: "/hospital/lab", icon: Microscope },
-      { title: "Pharmacy POS", to: "/pos", icon: Pill },
-      { title: "Wholesale Emzor", to: "/wholesale", icon: Package },
-      { title: "Billing HMO/NHIS", to: "/billing", icon: Receipt },
-      { title: "Wards 87 Beds", to: "/hospital/wards", icon: Bed },
-      { title: "ICU Command", to: "/icu", icon: HeartPulse },
-      { title: "Surgical OT WHO", to: "/hospital/surgical", icon: Scissors },
-      { title: "Inventory", to: "/inventory", icon: Boxes },
-      { title: "Equipment", to: "/equipment", icon: Wrench },
-      { title: "Telemedicine", to: "/telemedicine", icon: Video },
-      { title: "CSSD Sterile", to: "/cssd", icon: Snowflake },
-      { title: "Kitchen Diet", to: "/kitchen", icon: ChefHat },
-      { title: "Laundry Linen", to: "/laundry", icon: Shirt },
-      { title: "Biomedical Calib", to: "/biomedical", icon: Wrench },
-      { title: "Doctor Portal", to: "/doctor", icon: Stethoscope },
-      { title: "Nurse Station", to: "/nurse", icon: HeartPulse },
-      { title: "Patient App", to: "/patient", icon: Users },
-      { title: "Ambulance GPS", to: "/ambulance", icon: Ambulance },
-      { title: "Payroll PAYE", to: "/payroll", icon: Wallet },
-      { title: "Analytics BI", to: "/analytics", icon: BarChart3 },
-      { title: "IT Staff", to: "/hospital/it/staff", icon: Users },
-      { title: "IT System", to: "/hospital/it/system", icon: Server },
-      { title: "IT Devices", to: "/hospital/it/devices", icon: HardDrive },
+      { title: "Pharmacy POS", to: "/hospital-pharmacy", icon: Pill },
+      { title: "Wards 87 Beds", to: "/hospital-wards", icon: BedDouble },
+      { title: "ICU Command", to: "/hospital-icu", icon: HeartPulse },
+      { title: "Equipment", to: "/hospital-equipment", icon: Wrench },
+      { title: "Surgical OT", to: "/hospital-doctor-dashboard", icon: Scissors },
+      { title: "Inventory", to: "/hospital-inventory", icon: Boxes },
+      { title: "Billing Bulk HMO", to: "/hospital-billing-bulk", icon: Receipt },
       { title: "Drug Store & Inventory", to: "/hospital-inventory", icon: Boxes },
       { title: "Accounts & Finance", to: "/hospital-accounts", icon: Calculator },
       { title: "Cashier & NHIS Vetting", to: "/hospital-billing", icon: Calculator },
@@ -165,17 +148,19 @@ const MENUS: Record<string, Group[]> = {
         { title: "Rejected Claims", to: "/hospital-billing/rejected" },
         { title: "Pending Review", to: "/hospital-billing/pending" },
       ]},
-      { title: "Blood Bank", to: "/hospital/blood-bank", icon: Droplets },
-      { title: "Lab", to: "/hospital/lab", icon: FlaskConical },
-      { title: "Radiology", to: "/hospital/radiology", icon: Activity },
+      { title: "Blood Bank", to: "/hospital-blood-bank", icon: Droplets },
+      { title: "Lab", to: "/hospital-lab", icon: FlaskConical },
+      { title: "Radiology", to: "/hospital-radiology", icon: Activity },
+      { title: "Wards", to: "/hospital-wards", icon: BedDouble },
+      { title: "ICU", to: "/hospital-icu", icon: HeartPulse },
       { title: "Messages", to: "/messages", icon: MessageSquare },
-      { title: "User Guide", to: "/workflow-guide", icon: BookOpen },
     ]},
   ],
   hospital_nhis: [
     { label: "NHIS / HMO", items: [
       { title: "NHIS / HMO Front Desk", to: "/hospital-reception", icon: ClipboardList },
       { title: "NHIS Billing", to: "/hospital-billing", search: { tab: "nhis" }, icon: Calculator },
+      { title: "Billing Bulk", to: "/hospital-billing-bulk", icon: Receipt },
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
   ],
@@ -184,11 +169,13 @@ const MENUS: Record<string, Group[]> = {
       { title: "Doctor Dashboard", to: "/hospital-doctor-dashboard", icon: LayoutDashboard },
       { title: "Doctor Workstation", to: "/hospital-doctor", icon: Stethoscope },
       { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
-      { title: "Blood Bank", to: "/hospital/blood-bank", icon: Droplets },
-      { title: "Lab", to: "/hospital/lab", icon: FlaskConical },
-      { title: "Radiology", to: "/hospital/radiology", icon: Activity },
+      { title: "Wards", to: "/hospital-wards", icon: BedDouble },
+      { title: "ICU", to: "/hospital-icu", icon: HeartPulse },
+      { title: "Blood Bank", to: "/hospital-blood-bank", icon: Droplets },
+      { title: "Lab", to: "/hospital-lab", icon: FlaskConical },
+      { title: "Radiology", to: "/hospital-radiology", icon: Activity },
+      { title: "Equipment", to: "/hospital-equipment", icon: Wrench },
       { title: "Messages", to: "/messages", icon: MessageSquare },
-      { title: "User Guide", to: "/workflow-guide", icon: BookOpen },
     ]},
   ],
   hospital_nurse: [
@@ -197,9 +184,11 @@ const MENUS: Record<string, Group[]> = {
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
       { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
-      { title: "Blood Bank", to: "/hospital/blood-bank", icon: Droplets },
+      { title: "Wards", to: "/hospital-wards", icon: BedDouble },
+      { title: "ICU", to: "/hospital-icu", icon: HeartPulse },
+      { title: "Blood Bank", to: "/hospital-blood-bank", icon: Droplets },
+      { title: "Lab", to: "/hospital-lab", icon: FlaskConical },
       { title: "Messages", to: "/messages", icon: MessageSquare },
-      { title: "User Guide", to: "/workflow-guide", icon: BookOpen },
     ]},
   ],
   facility: [
@@ -250,7 +239,6 @@ const MENUS: Record<string, Group[]> = {
       { title: "Auth Health", to: "/auth-health", icon: ShieldQuestion },
       { title: "Institutions", to: "/admin", icon: Building2 },
       { title: "Disputes & Complaints", to: "/disputes", icon: ShieldQuestion },
-      { title: "Compliance", to: "/privacy-and-terms-and-compliance", icon: FileText },
     ]},
   ],
 };
@@ -299,10 +287,9 @@ export function AppSidebar() {
   if (isHospital && key === "nurse") key = "hospital_nurse";
   if (isHospital && (hospital.jobRole === "nhis_front_desk" || hospital.jobRole === "nhis_billing_officer")) key = "hospital_nhis";
   
-  // FIX: Show ALL open modules - bypass restrictive access check
   const allowedItem = (item: Item) => {
     if (item.to === "/workflow-guide") return false;
-    return true; // Show everything that is open in DB
+    return true;
   };
   
   const groups = MENUS[key].map(group => ({ ...group, items: group.items.filter(allowedItem).map(item => ({ ...item, options: item.options?.filter(allowedItem) })) })).filter(group => group.items.length > 0);
