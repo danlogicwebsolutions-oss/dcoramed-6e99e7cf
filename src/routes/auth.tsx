@@ -15,7 +15,6 @@ import {
 import logo from "@/assets/dcoramed-logo.png";
 import { lovable } from "@/integrations/lovable";
 import { friendlyAuthError } from "@/lib/auth-errors";
-import loginPhoto from "@/assets/login-team.jpg.asset.json";
 import { useServerFn } from "@tanstack/react-start";
 import { submitSupportMessage } from "@/lib/support.functions";
 import { useHospital, JOB_ROLE_LABEL } from "@/hooks/use-hospital";
@@ -36,8 +35,6 @@ export const Route = createFileRoute("/auth")({
   }),
   component: AuthPage,
 });
-
-// Roles are now scoped per portal (see SignUpForm).
 
 type Portal = {
   key: "patient" | "doctor" | "nurse" | "hospital" | "hmo" | "pharmacy" | "lab" | "radiology" | "it" | "admin";
@@ -68,8 +65,6 @@ function AuthPage() {
   const [portal, setPortal] = useState<Portal>(PORTALS[0]);
   const [mode, setMode] = useState("signin");
 
-  // Role-based redirect matrix: wait for roles to resolve, then send each
-  // account type to its own portal home (fallback: /dashboard).
   useEffect(() => {
     if (loading || !session || hospital.loading) return;
     if (hospital.hospital && hospital.jobRole && primaryRole !== "platform_admin") {
@@ -85,7 +80,6 @@ function AuthPage() {
     return;
   }, [loading, session, roles, primaryRole, nav, hospital.loading, hospital.hospital, hospital.jobRole]);
 
-  // Explain a bounce-back caused by an expired or invalid session.
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (new URLSearchParams(window.location.search).get("reason") === "session-expired") {
@@ -97,11 +91,18 @@ function AuthPage() {
   return (
     <main className="login-split">
       <section className="login-photo" aria-label="Healthcare professionals">
-        <img src={loginPhoto.url} alt="Four healthcare professionals in scrubs and white coats at a hospital" fetchPriority="high" />
+        <img 
+          src="/login-team.jpg" 
+          alt="Four healthcare professionals in scrubs and white coats at a hospital" 
+          fetchPriority="high"
+          className="absolute inset-0 w-full h-full object-cover"
+          onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+        />
         <div className="login-photo-overlay" />
         <Link to="/" className="login-photo-brand"><img src={logo} alt="D-Coramed logo" /><span>D-CORAMED</span></Link>
         <div className="login-photo-copy">
           <p>TRUSTED CARE · EXPERT MEDICAL TEAM</p>
+          <span>Your health is our priority, always.</span>
         </div>
       </section>
       <section className="login-form-side">
@@ -181,7 +182,6 @@ function SignInForm() {
     });
     setResending(false);
     if (error) {
-      // Already-confirmed accounts return an error here; that is good news.
       if (/already confirmed|already registered/i.test(error.message)) {
         setNeedsVerify(false);
         return toast.success("This email is already verified — go ahead and sign in.");
@@ -281,11 +281,6 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
     e.preventDefault();
     if (password.length < 8) return toast.error("Password must be at least 8 characters.");
     setBusy(true);
-    // The selected portal role is applied server-side by the signup trigger,
-    // but only for non-privileged roles (patient, doctor, nurse, hospital /
-    // pharmacy / lab / HMO admin). platform_admin can never be self-assigned,
-    // and provider accounts stay unverified until a platform admin approves
-    // their credentials — the role only decides which portal they land in.
     const { error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
@@ -299,7 +294,6 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
     setCreatedFor(email.trim());
     setCooldown(60);
     toast.success(`${ROLE_LABEL[role]} account created — verify your email, then sign in to your portal.`);
-
   }
 
   return (
@@ -364,7 +358,6 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
       <p className="text-[10px] text-muted-foreground leading-relaxed">
         Provider, HMO, pharmacy and lab accounts remain unverified until credentials are approved by a D-Coramed super admin.
       </p>
-
     </form>
   );
 }
