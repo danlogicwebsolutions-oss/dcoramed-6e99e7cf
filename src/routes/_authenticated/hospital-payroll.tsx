@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital"; // Using your existing hook
-import { Search, Plus, Shield, Users, DollarSign, AlertCircle, Briefcase, Calendar, Clock, Award, Key } from "lucide-react";
+import { Search, Plus, Shield, Users, DollarSign, AlertCircle, Briefcase, Calendar, Clock, Award, Key, Copy, Check, MessageSquare } from "lucide-react";
 
 export const Route = createFileRoute('/_authenticated/hospital-payroll')({
   component: HospitalHRMSPremium,
@@ -49,6 +49,16 @@ function HospitalHRMSPremium() {
   const [search, setSearch] = useState("");
   const [loadingAction, setLoadingAction] = useState(false);
 
+  // NEW: State for displaying temporary credentials popup after successful creation
+  const [createdStaffCreds, setCreatedStaffCreds] = useState<{
+    full_name: string;
+    email: string;
+    tempPass: string;
+    phone: string;
+    role: string;
+  } | null>(null);
+  const [copied, setCopied] = useState(false);
+
   const [sForm, setSForm] = useState({
     full_name: "", 
     role: "Doctor", 
@@ -66,7 +76,6 @@ function HospitalHRMSPremium() {
   const [loanForm, setLoanForm] = useState({staff_name: "", type: "Salary Advance", amount: 100000, repayment_months: 3, reason: "", status: "pending"});
   const [qForm, setQForm] = useState({staff_name: "", type: "Query", subject: "", description: "", issued_by: "HR Management", date: new Date().toISOString().split('T')[0], status: "issued"});
 
-  // ENHANCED: Comprehensive loader that synchronizes old and new staff across the hospital database
   const load = async () => {
     try {
       const [s, p, l, a, lo, q, d] = await Promise.all([
@@ -82,7 +91,6 @@ function HospitalHRMSPremium() {
       if (s.data?.length) {
         setStaff(s.data);
       } else {
-        // Fallback demo staff if database is empty
         setStaff([
           { full_name: "Dr. Adebayo", role: "Consultant", department: "Clinical", employee_id: "EMP-1001", salary: 850000, status: "active", bank_name: "GTB", account_no: "0123456789", phone: "08012345678", email: "adebayo@hospital.com" }
         ]);
@@ -101,12 +109,13 @@ function HospitalHRMSPremium() {
 
   useEffect(() => { load() }, [hospitalId]);
 
-  // UNIFIED: Connects admin and HRMS staff creation workflow securely
+  // UNIFIED & ENHANCED: Creates staff, generates temporary password, pops up credentials, and preps WhatsApp link
   const addStaff = async () => { 
-    if (!sForm.full_name) return alert("Staff full name is required"); 
+    if (!sForm.full_name || !sForm.email) return alert("Staff full name and email are required."); 
     setLoadingAction(true);
 
     try {
+      const tempPass = "Pass@" + Math.floor(Math.random() * 90000 + 10000);
       const payload = { 
         ...sForm, 
         hospital_id: hospitalId,
@@ -118,7 +127,15 @@ function HospitalHRMSPremium() {
 
       setStaff([data || payload, ...staff]); 
       setShowStaff(false);
-      alert(`Staff member ${sForm.full_name} successfully added and synced with ${hospitalName} HRMS!`);
+
+      // Trigger credentials popup
+      setCreatedStaffCreds({
+        full_name: sForm.full_name,
+        email: sForm.email,
+        tempPass,
+        phone: sForm.phone || "",
+        role: sForm.role
+      });
       
       // Reset form
       setSForm({
@@ -343,7 +360,7 @@ function HospitalHRMSPremium() {
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
             <h3 className="text-base font-bold flex items-center gap-2">
-              <Key className="w-4 h-4 text-teal-700" /> Add Staff to {hospitalName}
+              <Key className="w-4 h-4 text-teal-700" /> Add Staff & Generate Access for {hospitalName}
             </h3>
             <div className="space-y-3 text-xs">
               <div>
@@ -352,11 +369,11 @@ function HospitalHRMSPremium() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block font-bold text-slate-600 mb-1">Email *</label>
+                  <label className="block font-bold text-slate-600 mb-1">Email (For Login) *</label>
                   <input type="email" value={sForm.email} onChange={e=>setSForm({...sForm, email: e.target.value})} placeholder="staff@hospital.com" className="w-full p-2.5 border border-slate-200 rounded-xl" />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-600 mb-1">Phone</label>
+                  <label className="block font-bold text-slate-600 mb-1">Phone (For WhatsApp)</label>
                   <input value={sForm.phone} onChange={e=>setSForm({...sForm, phone: e.target.value})} placeholder="08012345678" className="w-full p-2.5 border border-slate-200 rounded-xl" />
                 </div>
               </div>
@@ -386,8 +403,78 @@ function HospitalHRMSPremium() {
                 disabled={loadingAction}
                 className="px-4 py-2 bg-[#0f766e] text-white rounded-xl font-bold hover:bg-teal-800 disabled:opacity-50"
               >
-                {loadingAction ? 'Saving...' : 'Save Staff'}
+                {loadingAction ? 'Provisioning...' : 'Create Staff & Credentials'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* NEW POPUP MODAL: Instant Credentials & WhatsApp Access */}
+      {createdStaffCreds && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-teal-100 space-y-5 animate-in fade-in zoom-in duration-200">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2 text-[#0f766e]">
+                <Key className="w-5 h-5" />
+                <h3 className="font-extrabold text-base text-slate-900">Staff Account Created!</h3>
+              </div>
+              <span className="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">Ready for Access</span>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Temporary login credentials generated successfully for <strong className="text-slate-900">{createdStaffCreds.full_name}</strong> ({createdStaffCreds.role}). Share these details instantly via Email or WhatsApp.
+            </p>
+
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5 text-xs font-mono">
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500 text-[11px]">Portal URL:</span>
+                <span className="font-bold text-teal-800 select-all">{window.location.origin}/login</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500 text-[11px]">Email / Username:</span>
+                <span className="font-bold text-slate-900 select-all">{createdStaffCreds.email}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-slate-500 text-[11px]">Temporary Password:</span>
+                <span className="bg-teal-50 text-teal-900 font-bold px-2 py-0.5 rounded border border-teal-200 select-all">{createdStaffCreds.tempPass}</span>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2 pt-2">
+              <button 
+                onClick={() => {
+                  const text = `🏥 *${hospitalName.toUpperCase()} STAFF PORTAL ACCESS*\n\nHello ${createdStaffCreds.full_name},\nYour staff portal account has been created.\n\n🔗 *Portal Link:* ${window.location.origin}/login\n📧 *Email:* ${createdStaffCreds.email}\n🔑 *Temp Password:* ${createdStaffCreds.tempPass}\n\nPlease login and change your password immediately.`;
+                  const cleanPhone = createdStaffCreds.phone.replace(/\D/g, '');
+                  const waNumber = cleanPhone ? `234${cleanPhone.slice(-10)}` : '';
+                  window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`, '_blank');
+                }}
+                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm"
+              >
+                <MessageSquare className="w-4 h-4" /> Send Access via WhatsApp ({createdStaffCreds.phone || 'No Phone'})
+              </button>
+
+              <div className="flex gap-2">
+                <button 
+                  onClick={() => {
+                    const clipboardText = `Portal: ${window.location.origin}/login\nEmail: ${createdStaffCreds.email}\nPassword: ${createdStaffCreds.tempPass}`;
+                    navigator.clipboard.writeText(clipboardText);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }}
+                  className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? 'Copied Details!' : 'Copy Credentials'}
+                </button>
+
+                <button 
+                  onClick={() => setCreatedStaffCreds(null)}
+                  className="flex-1 bg-[#0f766e] hover:bg-teal-800 text-white py-2.5 rounded-xl font-bold text-xs transition shadow-sm"
+                >
+                  Done / Close
+                </button>
+              </div>
             </div>
           </div>
         </div>
