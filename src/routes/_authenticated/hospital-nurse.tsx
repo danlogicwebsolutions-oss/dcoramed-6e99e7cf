@@ -172,7 +172,6 @@ function TriageCard({ row, hospitalId, hospitalName, userId, onDone }: { row: Ro
       const { error: e2 } = await supabase.from("hospital_encounters").update({ stage: "doctor" }).eq("id", row.id).eq("hospital_id", hospitalId);
       if (e2) { setBusy(false); toast.error(e2.message); return; }
 
-      // WhatsApp Clinician Dispatch Notification
       const patient = row.patient;
       if (patient?.phone) {
         const cleanPhone = patient.phone.replace(/\D/g, "");
