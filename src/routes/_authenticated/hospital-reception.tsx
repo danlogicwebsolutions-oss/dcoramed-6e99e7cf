@@ -23,7 +23,25 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { validateHospitalRegistration } from "@/lib/nhis-billing";
 import { PaymentMethodSelector } from "@/components/registration/PaymentMethodSelector";
 import { toast } from "sonner";
-import { Loader2, UserPlus, Receipt, CreditCard, Search, Users, CalendarDays, ClipboardList, MessageSquare, ShieldCheck, Stethoscope } from "lucide-react";
+import { 
+  Loader2, 
+  UserPlus, 
+  Receipt, 
+  CreditCard, 
+  Search, 
+  Users, 
+  CalendarDays, 
+  ClipboardList, 
+  MessageSquare, 
+  ShieldCheck, 
+  Stethoscope, 
+  Building2, 
+  RefreshCw, 
+  SendHorizontal,
+  Wallet,
+  Users2,
+  FileText
+} from "lucide-react";
 import { syncToLocalServer } from "@/services/hospitalSync";
 import { createPatientLogin } from "@/lib/patient-account.functions";
 import { mergeHmoDirectory } from "@/lib/hospital-display";
@@ -81,16 +99,21 @@ function Reception() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  // Modal / Interactive States
+  const [selectedPatientForChart, setSelectedPatientForChart] = useState<Patient | null>(null);
+  const [selectedPatientForWallet, setSelectedPatientForWallet] = useState<Patient | null>(null);
+  const [selectedPatientForFamily, setSelectedPatientForFamily] = useState<Patient | null>(null);
+
   const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk? "nhis" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "", authorization: "" });
   const [payMethod, setPayMethod] = useState(isNhisDesk? "hmo" : "counter");
   const [lookup, setLookup] = useState("");
   const [visitPatient, setVisitPatient] = useState<string>("");
   const [complaint, setComplaint] = useState("");
   const [visitType, setVisitType] = useState("walk_in");
-  const [profileId, setProfileId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
+    setLoading(true);
     let patientQuery = supabase.from("hospital_patients").select("id, mrn, full_name, email, phone, gender, date_of_birth, blood_group, allergies, next_of_kin_name, next_of_kin_phone, notes, payer_type, hmo_provider").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200);
     let encounterQuery = supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, visit_type, created_at, payer_type").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false });
     let invoiceQuery = supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo, paystack_reference, invoice_kind").eq("hospital_id", hospitalId).order("created_at", { ascending: false });
@@ -254,80 +277,6 @@ function Reception() {
     if (await startVisit(visitPatient, complaint, visitType)) setComplaint("");
   }
 
-  async function sendToTriage(id: string) {
-    const { error } = await supabase.from("hospital_encounters").update({ stage: "triage" }).eq("id", id).eq("hospital_id", hospitalId ?? "");
-    if (error) { toast.error(error.message); return; }
-    toast.success("Patient sent to triage");
-    await load();
-  }
-
-  async function createInvoice(encounterId: string) {
-    if (!hospitalId) return;
-    const { error } = await supabase.from("hospital_invoices").insert({
-      hospital_id: hospitalId,
-      encounter_id: encounterId,
-      issued_by: user?.id ?? null,
-    });
-    if (error) { toast.error(error.message); return; }
-    toast.success("Invoice opened");
-    await load();
-  }
-
-  async function addItem(invoiceId: string, description: string, amountNaira: string, quantity: string) {
-    if (!hospitalId) return;
-    const unit = Math.round(Number(amountNaira) * 100);
-    const qty = Math.max(1, Number(quantity) || 1);
-    if (!description.trim() || !Number.isFinite(unit) || unit <= 0) { toast.error("Enter a description and amount"); return; }
-    const { error } = await supabase.from("hospital_invoice_items").insert({
-      hospital_id: hospitalId, invoice_id: invoiceId, description: description.trim(), quantity: qty, unit_price_kobo: unit,
-    });
-    if (error) { toast.error(error.message); return; }
-    const inv = invoices.find((i) => i.id === invoiceId);
-    const { error: upErr } = await supabase.from("hospital_invoices")
-     .update({ total_kobo: (inv?.total_kobo ?? 0) + unit * qty })
-     .eq("id", invoiceId).eq("hospital_id", hospitalId);
-    if (upErr) { toast.error(upErr.message); return; }
-    toast.success("Charge added");
-    await load();
-  }
-
-  async function markPaid(invoice: Invoice, method: string) {
-    if (!hospitalId) return;
-    const { error } = await supabase.rpc("hms_record_invoice_collection", { _hospital_id: hospitalId, _invoice_id: invoice.id, _amount_kobo: invoice.total_kobo - invoice.amount_paid_kobo, _method: method });
-    if (error) { toast.error(error.message); return; }
-    toast.success("Collection recorded; visit advances only when clinical work is complete");
-    await load();
-  }
-
-  const startOnlinePayment = useServerFn(startHospitalInvoicePayment);
-  const confirmOnlinePayment = useServerFn(confirmHospitalInvoicePayment);
-
-  async function payOnline(invoice: Invoice, email: string) {
-    try {
-      const res = await startOnlinePayment({
-        data: { invoiceId: invoice.id, email, callbackUrl: `${window.location.origin}/hospital-reception` },
-      });
-      window.open(res.authorizationUrl, "_blank", "noopener");
-      toast.success("Payment page opened — confirm once the patient has paid.");
-      await load();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not start the payment");
-    }
-  }
-
-  async function confirmOnline(invoice: Invoice) {
-    if (!invoice.paystack_reference) return;
-    try {
-      const res = await confirmOnlinePayment({ data: { reference: invoice.paystack_reference } });
-      toast[res.paid ? "success" : "error"](
-        res.paid ? "Payment received — visit closed." : "No payment received for this invoice yet.",
-      );
-      await load();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not confirm the payment");
-    }
-  }
-
   const lq = lookup.trim().toLowerCase();
   const matches = lq.length >= 2
    ? patients.filter((p) => `${p.full_name} ${p.mrn} ${p.phone ?? ""}`.toLowerCase().includes(lq)).slice(0, 8)
@@ -343,298 +292,426 @@ function Reception() {
     <HospitalPortalShell
       module="private_emr"
       ctx={ctx}
-      title={insuranceOnly ? "NHIS / HMO front desk" : "Reception & billing"}
+      title={insuranceOnly ? "NHIS / HMO Front Desk" : "Reception & Front Desk"}
       referenceLayout="reception"
-      description="Manage patient registrations, visits, and billing in one place."
+      description="Manage patient registrations, visits, and front-desk workflows in one place."
       allowed={["receptionist", "records_officer", "cashier", "nhis_front_desk", "billing_officer", "nhis_billing_officer"]}
     >
-      <Tabs value={tab} onValueChange={setTab} className="reception-tabs">
-        <TabsList className="mx-auto grid w-full max-w-lg grid-cols-4">
-          <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
-          <TabsTrigger value="register">Register</TabsTrigger>
-          <TabsTrigger value="visits">Open visit ({atReception.length})</TabsTrigger>
-          <TabsTrigger value="billing">Billing ({billing.length})</TabsTrigger>
-        </TabsList>
-        <TabsContent value="dashboard" className="mt-5"><DepartmentDashboard title={insuranceOnly ? "NHIS / HMO front desk dashboard" : "Front desk dashboard"} loading={loading} error={loadError} onRetry={() => void load()} metrics={[
-          { label: "Patient register", count: patients.length, detail: "Loaded patient records", icon: Users, onOpen: () => setTab("register") },
-          { label: "Waiting at reception", count: atReception.length, detail: "Visits awaiting intake and triage", icon: ClipboardList, onOpen: () => setTab("visits") },
-          { label: "Today's open visits", count: encounters.filter((e) => new Date(e.created_at).toDateString() === new Date().toDateString()).length, detail: "Currently open visits registered today", icon: CalendarDays, onOpen: () => setTab("visits") },
-          { label: "Pending bills", count: invoices.filter((i) => i.status !== "paid" && i.status !== "cancelled").length, detail: "Invoices awaiting settlement", icon: Receipt, onOpen: () => setTab("billing") },
-        ]} tasks={[...atReception, ...billing].slice(0, 6).map((e) => ({ id: e.id, title: `${patientOf(e.hospital_patient_id)?.full_name ?? "Patient"} · ${patientOf(e.hospital_patient_id)?.mrn ?? ""}`, detail: e.stage === "reception" ? "Reception intake pending" : "Billing pending", onOpen: () => { setVisitPatient(e.hospital_patient_id); setTab(e.stage === "billing" ? "billing" : "visits"); } }))} /></TabsContent>
+      <div className="space-y-6">
+        {/* Banner Card */}
+        <div className="bg-[#0f766e] text-white rounded-3xl p-6 shadow-sm border border-teal-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-teal-200 text-xs font-bold uppercase tracking-wider mb-1">
+              <Building2 className="w-4 h-4" /> {hospitalName} • Front Desk Operations
+            </div>
+            <h1 className="text-2xl font-black tracking-tight">
+              {insuranceOnly ? "NHIS & HMO Front Desk Intake" : "Patient Reception & Registration Matrix"}
+            </h1>
+            <p className="text-teal-100 text-xs mt-1">
+              Register walk-in patients, issue MRNs, open clinical visits, and manage front-desk queues.
+            </p>
+          </div>
 
-        <TabsContent value="register" className="mt-6 grid gap-6 lg:grid-cols-2">
-          <Card className="reception-form-card">
-            <CardHeader><CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" /> New patient</CardTitle></CardHeader>
-            <CardContent>
-              <form className="reception-patient-form space-y-3" onSubmit={registerPatient}>
-                <details className="reception-returning-patient">
-                  <summary className="cursor-pointer text-xs font-medium text-primary">Returning patient lookup</summary>
-                <div className="mt-2 space-y-2">
-                  <Label htmlFor="p-lookup" className="flex items-center gap-1.5">
-                    <Search className="h-3.5 w-3.5" /> Returning patient? Search name or file number
-                  </Label>
-                  <Input
-                    id="p-lookup"
-                    autoComplete="off"
-                    placeholder="e.g. Amaka or VIC-000123"
-                    value={lookup}
-                    onChange={(e) => setLookup(e.target.value)}
-                  />
-                  {lookup.trim().length >= 2 ? (
-                    <ul className="max-h-48 divide-y overflow-y-auto rounded-lg border bg-card">
-                      {matches.length === 0 ? (
-                        <li className="p-3 text-xs text-muted-foreground">No existing record matches — continue below to register a new patient.</li>
+          <Button onClick={load} variant="outline" className="bg-teal-800 hover:bg-teal-900 text-white border-teal-600 text-xs font-bold gap-2">
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh Portal
+          </Button>
+        </div>
+
+        <Tabs value={tab} onValueChange={setTab} className="space-y-6">
+          <TabsList className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap gap-1 h-auto">
+            <TabsTrigger value="dashboard" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Dashboard</TabsTrigger>
+            <TabsTrigger value="register" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Register Patient</TabsTrigger>
+            <TabsTrigger value="visits" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Open Visit ({atReception.length})</TabsTrigger>
+            <TabsTrigger value="billing" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Billing ({billing.length})</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="dashboard" className="mt-5">
+            <DepartmentDashboard 
+              title={insuranceOnly ? "NHIS / HMO Front Desk Dashboard" : "Front Desk Dashboard"} 
+              loading={loading} 
+              error={loadError} 
+              onRetry={() => void load()} 
+              metrics={[
+                { label: "Patient Register", count: patients.length, detail: "Loaded patient records", icon: Users, onOpen: () => setTab("register") },
+                { label: "Waiting at Reception", count: atReception.length, detail: "Visits awaiting intake and triage", icon: ClipboardList, onOpen: () => setTab("visits") },
+                { label: "Today's Open Visits", count: encounters.filter((e) => new Date(e.created_at).toDateString() === new Date().toDateString()).length, detail: "Currently open visits registered today", icon: CalendarDays, onOpen: () => setTab("visits") },
+                { label: "Pending Bills", count: invoices.filter((i) => i.status !== "paid" && i.status !== "cancelled").length, detail: "Invoices awaiting settlement", icon: Receipt, onOpen: () => setTab("billing") },
+              ]} 
+              tasks={[...atReception, ...billing].slice(0, 6).map((e) => ({ 
+                id: e.id, 
+                title: `${patientOf(e.hospital_patient_id)?.full_name ?? "Patient"} · ${patientOf(e.hospital_patient_id)?.mrn ?? ""}`, 
+                detail: e.stage === "reception" ? "Reception intake pending" : "Billing pending", 
+                onOpen: () => { setVisitPatient(e.hospital_patient_id); setTab(e.stage === "billing" ? "billing" : "visits"); } 
+              }))} 
+            />
+          </TabsContent>
+
+          <TabsContent value="register" className="mt-6 grid gap-6 lg:grid-cols-2">
+            <Card className="rounded-2xl border-slate-200 shadow-sm">
+              <CardHeader className="border-b border-slate-100 pb-3">
+                <CardTitle className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <UserPlus className="h-4 w-4 text-[#0f766e]" /> New Patient Registration
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-6">
+                <form className="space-y-4 text-xs" onSubmit={registerPatient}>
+                  <details className="rounded-xl border border-teal-200 bg-teal-50/50 p-3">
+                    <summary className="cursor-pointer text-xs font-bold text-[#0f766e]">Returning patient lookup</summary>
+                    <div className="mt-3 space-y-2">
+                      <Label htmlFor="p-lookup" className="flex items-center gap-1.5 font-bold">
+                        <Search className="h-3.5 w-3.5 text-teal-700" /> Search name or file number
+                      </Label>
+                      <Input
+                        id="p-lookup"
+                        autoComplete="off"
+                        placeholder="e.g. Amaka or VIC-000123"
+                        value={lookup}
+                        onChange={(e) => setLookup(e.target.value)}
+                        className="bg-white"
+                      />
+                      {lookup.trim().length >= 2 ? (
+                        <ul className="max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-xl border bg-white shadow-sm">
+                          {matches.length === 0 ? (
+                            <li className="p-3 text-xs text-slate-400">No existing record matches — continue below to register a new patient.</li>
+                          ) : null}
+                          {matches.map((p) => (
+                            <li key={p.id}>
+                              <button
+                                type="button"
+                                className="flex w-full items-center justify-between gap-2 p-3 text-left text-xs hover:bg-slate-50 transition"
+                                onClick={() => applyReturningPatient(p)}
+                              >
+                                <span>
+                                  <span className="font-bold text-slate-900">{p.full_name}</span>
+                                  <span className="block text-[11px] text-slate-500 font-mono">{p.mrn}{p.phone ? ` · ${p.phone}` : ""}</span>
+                                </span>
+                                <Badge variant="secondary" className="bg-teal-50 text-teal-800 font-bold">Use record</Badge>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
                       ) : null}
-                      {matches.map((p) => (
-                        <li key={p.id}>
-                          <button
-                            type="button"
-                            className="flex w-full items-center justify-between gap-2 p-3 text-left text-sm hover:bg-muted"
-                            onClick={() => applyReturningPatient(p)}
-                          >
-                            <span>
-                              <span className="font-medium">{p.full_name}</span>
-                              <span className="block text-xs text-muted-foreground">{p.mrn}{p.phone ? ` · ${p.phone}` : ""}</span>
-                            </span>
-                            <Badge variant="secondary">Use record</Badge>
-                          </button>
-                        </li>
+                    </div>
+                  </details>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="p-name" className="font-bold">Full Name *</Label>
+                    <Input id="p-name" required value={form.full_name} onChange={(e) => setForm({...form, full_name: e.target.value })} className="bg-slate-50" />
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="p-phone" className="font-bold">Phone Number *</Label>
+                      <Input id="p-phone" required type="tel" value={form.phone} onChange={(e) => setForm({...form, phone: e.target.value })} className="bg-slate-50 font-mono" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="p-email" className="font-bold">Email Address</Label>
+                      <Input id="p-email" type="email" value={form.email} onChange={(e) => setForm({...form, email: e.target.value })} className="bg-slate-50" />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label className="font-bold">Gender</Label>
+                      <Select value={form.gender} onValueChange={(v) => setForm({...form, gender: v })}>
+                        <SelectTrigger className="bg-slate-50"><SelectValue placeholder="Select gender" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="female">Female</SelectItem>
+                          <SelectItem value="male">Male</SelectItem>
+                          <SelectItem value="other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="p-dob" className="font-bold">Date of Birth</Label>
+                      <Input id="p-dob" type="date" value={form.dob} onChange={(e) => setForm({...form, dob: e.target.value })} className="bg-slate-50 font-mono" />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="p-addr" className="font-bold">Residential Address</Label>
+                    <Input id="p-addr" value={form.address} onChange={(e) => setForm({...form, address: e.target.value })} className="bg-slate-50" />
+                  </div>
+
+                  <details className="rounded-xl border border-slate-200 p-3">
+                    <summary className="cursor-pointer text-xs font-bold text-slate-700">Next of kin & medical history</summary>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="p-nok" className="font-bold">Next of Kin Name</Label>
+                        <Input id="p-nok" value={form.nok} onChange={(e) => setForm({...form, nok: e.target.value })} className="bg-slate-50" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="p-nokp" className="font-bold">Next of Kin Phone</Label>
+                        <Input id="p-nokp" value={form.nokPhone} onChange={(e) => setForm({...form, nokPhone: e.target.value })} className="bg-slate-50 font-mono" />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5 mt-3">
+                      <Label htmlFor="p-history" className="font-bold">Medical History & Allergies</Label>
+                      <Textarea id="p-history" rows={2} value={form.history} onChange={(e) => setForm({...form, history: e.target.value })} className="bg-slate-50" />
+                    </div>
+                  </details>
+
+                  <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
+                    <Label className="text-xs font-bold text-slate-900">Payer Type *</Label>
+                    <RadioGroup aria-label="Payer Type" value={form.payer} onValueChange={(payer) => { setForm({ ...form, payer }); setPayMethod(payer === "private" ? "counter" : "hmo"); }} className="flex flex-wrap gap-4">
+                      {(insuranceOnly ? ["nhis", "hmo"] : ["private", "nhis", "hmo"]).map((payer) => (
+                        <div key={payer} className="flex items-center gap-2">
+                          <RadioGroupItem id={`payer-${payer}`} value={payer} />
+                          <Label htmlFor={`payer-${payer}`} className="font-bold capitalize">{payer}</Label>
+                        </div>
                       ))}
-                    </ul>
+                    </RadioGroup>
+                    <Badge variant="secondary" className="bg-teal-50 text-teal-800 font-bold">{form.payer.toUpperCase()}</Badge>
+                    <Label className="block text-xs font-bold text-slate-900 mt-2">Payment Method *</Label>
+                    {form.payer === "private" ? <PaymentMethodSelector value={payMethod} onChange={(v) => { if (v !== "hmo") setPayMethod(v); }} /> : <p className="text-xs text-slate-600 font-medium">Covered via Insurance / HMO plan</p>}
+                  </div>
+
+                  {form.payer !== "private" ? (
+                    <div className="space-y-3 rounded-2xl border border-slate-200 p-4 bg-white">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="h-prov" className="font-bold">HMO Provider</Label>
+                          <Select value={form.hmo} onValueChange={(hmo) => setForm({ ...form, hmo })}>
+                            <SelectTrigger id="h-prov" className="bg-slate-50"><SelectValue placeholder="Select HMO provider" /></SelectTrigger>
+                            <SelectContent>{hmoNames.map((h) => <SelectItem key={h} value={h}>{h}</SelectItem>)}</SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="h-id" className="font-bold">{form.payer === "nhis" ? "NHIS ID *" : "Policy / Enrollee ID *"}</Label>
+                          <Input id="h-id" required value={form.enrollee} onChange={(e) => setForm({...form, enrollee: e.target.value })} className="bg-slate-50 font-mono" />
+                        </div>
+                        {form.payer === "nhis" ? (
+                          <div className="space-y-1.5 sm:col-span-2">
+                            <Label htmlFor="nhis-authorization" className="font-bold">Authorization Code *</Label>
+                            <Input id="nhis-authorization" required value={form.authorization} onChange={(e) => setForm({ ...form, authorization: e.target.value })} className="bg-slate-50 font-mono" />
+                          </div>
+                        ) : null}
+                        <div className="space-y-1.5">
+                          <Label htmlFor="h-plan" className="font-bold">Plan Type</Label>
+                          <select id="h-plan" className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold" value={form.plan} onChange={(e) => setForm({...form, plan: e.target.value })}>
+                            <option value="">Choose plan…</option><option value="primary">Primary</option><option value="secondary">Secondary</option><option value="tertiary">Tertiary</option>
+                          </select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="h-emp" className="font-bold">Company / Employer</Label>
+                          <Input id="h-emp" value={form.employer} onChange={(e) => setForm({...form, employer: e.target.value })} className="bg-slate-50" />
+                        </div>
+                      </div>
+                    </div>
                   ) : null}
+
+                  <Button className="w-full rounded-xl bg-[#0f766e] hover:bg-teal-800 text-white font-bold h-10 shadow-md" type="submit" disabled={busy || !form.full_name.trim() || !form.phone.trim()}>
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : null} Register Patient [{form.payer.toUpperCase()}]
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-2xl border-slate-200 shadow-sm">
+              <CardHeader className="border-b border-slate-100 pb-3">
+                <CardTitle className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <ClipboardList className="h-4 w-4 text-[#0f766e]" /> Patient Register Directory ({patients.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 space-y-3">
+                <div className="relative">
+                  <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                  <Input className="pl-9 text-xs" placeholder="Search patients by name or phone…" value={query} onChange={(e) => setQuery(e.target.value)} />
                 </div>
-                </details>
-                <div className="space-y-2">
-                  <Label htmlFor="p-name">Full name</Label>
-                  <Input id="p-name" required value={form.full_name} onChange={(e) => setForm({...form, full_name: e.target.value })} />
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="p-phone">Phone</Label>
-                    <Input id="p-phone" required type="tel" value={form.phone} onChange={(e) => setForm({...form, phone: e.target.value })} />
+                <ul className="max-h-[38rem] divide-y divide-slate-100 overflow-y-auto pr-1">
+                  {filtered.length === 0 ? <li className="p-6 text-center text-xs text-slate-400">No patients found.</li> : null}
+                  {filtered.map((p) => (
+                    <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3.5 text-xs">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal-50 text-xs font-extrabold text-[#0f766e]">
+                          {p.full_name.split(/\s+/).slice(0, 2).map((n) => n[0]).join("")}
+                        </span>
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="font-extrabold text-slate-900 flex items-center gap-2">
+                            {p.full_name} 
+                            <Badge variant="outline" className="text-[10px] bg-teal-50 text-teal-800 border-teal-200 font-bold">
+                              {p.payer_type?.toUpperCase() ?? "PRIVATE"}
+                            </Badge>
+                          </p>
+                          <p className="text-[11px] text-slate-500 font-mono">{p.phone ?? p.mrn} · {ageSex(p)}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Button size="sm" variant="outline" className="rounded-xl text-[11px] font-bold border-slate-200 h-8 px-2.5" onClick={() => setSelectedPatientForChart(p)}>
+                          <FileText className="w-3 h-3 text-[#0f766e]" /> Chart
+                        </Button>
+                        <Button size="sm" variant="outline" className="rounded-xl text-[11px] font-bold border-slate-200 h-8 px-2.5" onClick={() => setSelectedPatientForWallet(p)}>
+                          <Wallet className="w-3 h-3 text-teal-700" /> Wallet
+                        </Button>
+                        <Button size="sm" variant="outline" className="rounded-xl text-[11px] font-bold border-slate-200 h-8 px-2.5" onClick={() => setSelectedPatientForFamily(p)}>
+                          <Users2 className="w-3 h-3 text-emerald-700" /> Family
+                        </Button>
+                        <Button size="sm" className="rounded-xl text-[11px] font-bold bg-[#0f766e] hover:bg-teal-800 text-white h-8 px-3 shadow-sm" onClick={() => { setVisitPatient(p.id); setTab("visits"); }}>
+                          Visit
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="visits" className="mt-6 grid gap-6 lg:grid-cols-2">
+            <Card className="rounded-2xl border-slate-200 shadow-sm">
+              <CardHeader className="border-b border-slate-100 pb-3">
+                <CardTitle className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <Stethoscope className="h-4 w-4 text-[#0f766e]" /> Open Visit at Reception
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-6">
+                <form className="space-y-4 text-xs" onSubmit={openVisit}>
+                  <div className="space-y-1.5">
+                    <Label className="font-bold">Select Patient *</Label>
+                    <select 
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold focus:outline-none focus:border-[#0f766e]" 
+                      value={visitPatient} 
+                      onChange={(e) => setVisitPatient(e.target.value)}
+                    >
+                      <option value="">Choose registered patient…</option>
+                      {patients.map((p) => <option key={p.id} value={p.id}>{p.full_name} ({p.mrn})</option>)}
+                    </select>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="p-email">Email</Label>
-                    <Input id="p-email" type="email" value={form.email} onChange={(e) => setForm({...form, email: e.target.value })} />
-                  </div>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label>Gender</Label>
-                    <Select value={form.gender} onValueChange={(v) => setForm({...form, gender: v })}>
-                      <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+
+                  <div className="space-y-1.5">
+                    <Label className="font-bold">Visit Type</Label>
+                    <Select value={visitType} onValueChange={setVisitType}>
+                      <SelectTrigger className="bg-slate-50"><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="female">Female</SelectItem>
-                        <SelectItem value="male">Male</SelectItem>
-                        <SelectItem value="other">Other</SelectItem>
+                        <SelectItem value="walk_in">Walk-in Consultation</SelectItem>
+                        <SelectItem value="emergency">Emergency Case</SelectItem>
+                        <SelectItem value="follow_up">Follow-up Visit</SelectItem>
+                        <SelectItem value="antenatal">Antenatal Care</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="p-dob">Date of birth</Label>
-                    <Input id="p-dob" type="date" value={form.dob} onChange={(e) => setForm({...form, dob: e.target.value })} />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="p-addr">Address</Label>
-                  <Input id="p-addr" value={form.address} onChange={(e) => setForm({...form, address: e.target.value })} />
-                </div>
-                <details className="reception-additional-details rounded-xl border p-3">
-                  <summary className="cursor-pointer text-xs font-semibold text-primary">Next of kin & medical history</summary>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="p-nok">Next of kin</Label>
-                    <Input id="p-nok" value={form.nok} onChange={(e) => setForm({...form, nok: e.target.value })} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="p-nokp">Next of kin phone</Label>
-                    <Input id="p-nokp" value={form.nokPhone} onChange={(e) => setForm({...form, nokPhone: e.target.value })} />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="p-history">Medical history</Label>
-                  <Textarea id="p-history" rows={3} value={form.history} onChange={(e) => setForm({...form, history: e.target.value })} />
-                </div>
-                </details>
-                <div className="space-y-3 rounded-xl border bg-muted p-4">
-                  <Label className="text-sm font-bold">Payer Type *</Label>
-                  <RadioGroup aria-label="Payer Type" value={form.payer} onValueChange={(payer) => { setForm({ ...form, payer }); setPayMethod(payer === "private" ? "counter" : "hmo"); }} className="flex flex-wrap gap-4">
-                    {(insuranceOnly ? ["nhis", "hmo"] : ["private", "nhis", "hmo"]).map((payer) => <div key={payer} className="flex items-center gap-2"><RadioGroupItem id={`payer-${payer}`} value={payer} /><Label htmlFor={`payer-${payer}`}>{payer === "private" ? "Private" : payer.toUpperCase()}</Label></div>)}
-                  </RadioGroup>
-                  <Badge variant="secondary">{form.payer.toUpperCase()}</Badge>
-                  <Label className="block text-sm font-bold">How will patient pay? *</Label>
-                  {form.payer === "private" ? <PaymentMethodSelector value={payMethod} onChange={(v) => { if (v !== "hmo") setPayMethod(v); }} /> : <p className="text-sm">Insurance billing</p>}
-                  <p className="text-[11px] text-muted-foreground">Selected: <span className="font-semibold uppercase">{payMethod}</span> — will be saved to patient record and used for billing.</p>
-                </div>
-                {form.payer !== "private" ? (
-                  <div className="space-y-2 rounded-md border p-3">
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1"><Label htmlFor="h-prov">HMO provider</Label>
-                        <Select value={form.hmo} onValueChange={(hmo) => setForm({ ...form, hmo })}>
-                          <SelectTrigger id="h-prov"><SelectValue placeholder="Select HMO provider" /></SelectTrigger>
-                          <SelectContent>{hmoNames.map((h) => <SelectItem key={h} value={h}>{h}</SelectItem>)}</SelectContent>
-                        </Select>
-                        {hmoNames.length === 0 ? <p className="text-xs text-muted-foreground">No providers loaded.</p> : null}
-                      </div>
-                      <div className="space-y-1"><Label htmlFor="h-id">{form.payer === "nhis" ? "NHIS ID *" : "Policy / Enrollee ID"}</Label>
-                        <Input id="h-id" required value={form.enrollee} onChange={(e) => setForm({...form, enrollee: e.target.value })} /></div>
-                      {form.payer === "nhis" ? <div className="space-y-1"><Label htmlFor="nhis-authorization">Authorization code *</Label><Input id="nhis-authorization" required value={form.authorization} onChange={(e) => setForm({ ...form, authorization: e.target.value })} /></div> : null}
-                      <div className="space-y-1"><Label htmlFor="h-plan">Plan type</Label>
-                        <select id="h-plan" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={form.plan} onChange={(e) => setForm({...form, plan: e.target.value })}>
-                          <option value="">Choose…</option><option value="primary">Primary</option><option value="secondary">Secondary</option><option value="tertiary">Tertiary</option>
-                        </select></div>
-                      <div className="space-y-1"><Label htmlFor="h-emp">Company / Employer</Label>
-                        <Input id="h-emp" value={form.employer} onChange={(e) => setForm({...form, employer: e.target.value })} /></div>
-                      <div className="space-y-1"><Label htmlFor="h-pri">Principal name</Label>
-                        <Input id="h-pri" value={form.principal} onChange={(e) => setForm({...form, principal: e.target.value })} /></div>
-                      <div className="space-y-1"><Label htmlFor="h-rel">Relationship to principal</Label>
-                        <select id="h-rel" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={form.relationship} onChange={(e) => setForm({...form, relationship: e.target.value })}>
-                          <option value="">Choose…</option>{["Self", "Spouse", "Child", "Parent", "Other dependant"].map((r) => <option key={r} value={r}>{r}</option>)}
-                        </select></div>
-                    </div>
-                  </div>
-                ) : null}
-                <Button className="w-full rounded-xl bg-[#0f766e] hover:bg-teal-800 text-white font-bold" type="submit" disabled={busy || !form.full_name.trim() || !form.phone.trim()}>
-                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register patient [{form.payer.toUpperCase()}]
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
 
-          <Card>
-            <CardHeader><CardTitle className="flex items-center gap-3"><span className="doctor-heading-icon"><ClipboardList className="h-5 w-5" /></span>Patient register</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search patients by name or phone…" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
-              <ul className="max-h-[32rem] divide-y overflow-y-auto">
-                {filtered.length === 0 ? <li className="p-4 text-sm text-muted-foreground">No patients found.</li> : null}
-                {filtered.map((p) => (
-                  <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-4 text-sm">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-teal-50 text-sm font-semibold text-[#0f766e]">{p.full_name.split(/\s+/).slice(0, 2).map((n) => n[0]).join("")}</span>
-                    <div className="min-w-0">
-                      <p className="font-medium">{p.full_name} <Badge variant="outline">{p.payer_type?.toUpperCase() ?? "PRIVATE"}</Badge></p>
-                      <p className="break-words text-xs text-muted-foreground">{p.phone ?? p.mrn} · {ageSex(p)}</p>
-                    </div>
-                    </div>
-                    <Button size="sm" className="rounded-lg bg-[#0f766e] text-white px-5 hover:bg-teal-800" onClick={() => { setVisitPatient(p.id); setProfileId(p.id); setTab("visits"); }}>Select</Button>
-                  </li>
-                ))}
-              </ul>
-              <p className="border-t pt-3 text-xs text-muted-foreground">Showing {filtered.length} of {patients.length} loaded patients</p>
-            </CardContent>
-          </Card>
-        </TabsContent>
+                  <div className="space-y-1.5">
+                    <Label className="font-bold">Chief Complaint / Notes</Label>
+                    <Textarea 
+                      rows={3} 
+                      placeholder="e.g. Severe headache, persistent fever for 3 days..." 
+                      value={complaint} 
+                      onChange={(e) => setComplaint(e.target.value)} 
+                      className="bg-slate-50"
+                    />
+                  </div>
 
-        <TabsContent value="visits" className="mt-6 grid gap-6 lg:grid-cols-2">
-          <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><Stethoscope className="w-5 h-5 text-[#0f766e]" /> Open a visit</CardTitle></CardHeader>
-            <CardContent>
-              <form className="space-y-3" onSubmit={openVisit}>
-                <div className="space-y-2">
-                  <Label htmlFor="visit-patient">Select patient</Label>
-                  <Select value={visitPatient} onValueChange={setVisitPatient}>
-                    <SelectTrigger id="visit-patient"><SelectValue placeholder="Choose registered patient" /></SelectTrigger>
-                    <SelectContent>
-                      {patients.map((p) => <SelectItem key={p.id} value={p.id}>{p.full_name} ({p.mrn})</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="visit-type">Visit type</Label>
-                  <Select value={visitType} onValueChange={setVisitType}>
-                    <SelectTrigger id="visit-type"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="walk_in">Walk-in</SelectItem>
-                      <SelectItem value="emergency">Emergency</SelectItem>
-                      <SelectItem value="scheduled">Scheduled Appointment</SelectItem>
-                      <SelectItem value="follow_up">Follow-up</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="chief-complaint">Chief complaint / Reason for visit</Label>
-                  <Textarea id="chief-complaint" rows={3} placeholder="Describe symptoms or purpose..." value={complaint} onChange={(e) => setComplaint(e.target.value)} />
-                </div>
-                <Button className="w-full rounded-xl bg-[#0f766e] hover:bg-teal-800 text-white font-bold" type="submit" disabled={busy || !visitPatient}>
-                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Open Visit & Notify WhatsApp
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
+                  <Button className="w-full rounded-xl bg-[#0f766e] hover:bg-teal-800 text-white font-bold h-10 shadow-md" type="submit" disabled={busy || !visitPatient}>
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <SendHorizontal className="h-4 w-4 mr-1.5" />} 
+                    Open Visit & Send WhatsApp Alert
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
 
-          <Card>
-            <CardHeader><CardTitle>Active Waiting Queue ({atReception.length})</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              <ul className="divide-y max-h-[350px] overflow-y-auto">
-                {atReception.length === 0 ? <p className="text-xs text-muted-foreground p-4">No patients currently waiting at reception.</p> : null}
-                {atReception.map((e) => {
-                  const pat = patientOf(e.hospital_patient_id);
-                  return (
-                    <li key={e.id} className="py-3 flex items-center justify-between gap-3">
-                      <div>
-                        <p className="font-bold text-sm">{pat?.full_name ?? "Patient"} <span className="font-mono text-xs text-teal-700">({pat?.mrn})</span></p>
-                        <p className="text-xs text-muted-foreground">{e.chief_complaint || "General Consultation"} · {new Date(e.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
-                      </div>
-                      <div className="flex gap-2">
-                        <Button size="sm" variant="outline" className="text-xs font-bold" onClick={() => sendToTriage(e.id)}>Send to Triage</Button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="billing" className="mt-6 space-y-6">
-          <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><Receipt className="w-5 h-5 text-[#0f766e]" /> Front Desk Billing & Invoices</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              <div className="divide-y border rounded-xl p-4 bg-slate-50">
-                {billing.length === 0 ? (
-                  <p className="text-xs text-muted-foreground py-6 text-center">No active billing requests pending at this time.</p>
-                ) : (
-                  billing.map((e) => {
+            <Card className="rounded-2xl border-slate-200 shadow-sm">
+              <CardHeader className="border-b border-slate-100 pb-3">
+                <CardTitle className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <ClipboardList className="h-4 w-4 text-[#0f766e]" /> Active Reception Visits ({atReception.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 space-y-3">
+                <ul className="max-h-[38rem] divide-y divide-slate-100 overflow-y-auto pr-1">
+                  {atReception.length === 0 ? <li className="p-6 text-center text-xs text-slate-400">No active reception visits waiting.</li> : null}
+                  {atReception.map((e) => {
                     const pat = patientOf(e.hospital_patient_id);
-                    const inv = invoices.find((i) => i.encounter_id === e.id);
                     return (
-                      <div key={e.id} className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div>
-                          <p className="font-extrabold text-sm text-slate-900">{pat?.full_name} <span className="text-xs font-mono text-teal-700">({pat?.mrn})</span></p>
-                          <p className="text-xs text-slate-500">Visit Type: <span className="uppercase font-semibold">{e.visit_type}</span></p>
+                      <li key={e.id} className="py-3.5 space-y-1 text-xs">
+                        <div className="flex justify-between items-center font-extrabold text-slate-900">
+                          <span>{pat?.full_name ?? "Patient"}</span>
+                          <span className="font-mono text-teal-800 text-[11px]">{pat?.mrn ?? ""}</span>
                         </div>
-                        <div className="flex items-center gap-3">
-                          {inv ? (
-                            <div className="text-right">
-                              <p className="text-sm font-black text-slate-900">{naira(inv.total_kobo)}</p>
-                              <Badge className={inv.status === 'paid' ? 'bg-emerald-600' : 'bg-amber-500'}>{inv.status.toUpperCase()}</Badge>
-                            </div>
-                          ) : (
-                            <Button size="sm" className="bg-[#0f766e] text-white hover:bg-teal-800 font-bold" onClick={() => createInvoice(e.id)}>Create Invoice</Button>
-                          )}
-                        </div>
-                      </div>
+                        <p className="text-slate-500 text-[11px] truncate">Complaint: {e.chief_complaint || 'Routine Intake'}</p>
+                      </li>
                     );
-                  })
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+                  })}
+                </ul>
+              </CardContent>
+            </Card>
+          </TabsContent>
 
-      {/* Patient Chart Modal Drawer */}
-      {profileId && (
-        <Dialog open={!!profileId} onOpenChange={() => setProfileId(null)}>
-          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <TabsContent value="billing" className="mt-6">
+            <Card className="rounded-2xl border-slate-200 shadow-sm">
+              <CardHeader className="border-b border-slate-100 pb-3">
+                <CardTitle className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <Receipt className="h-4 w-4 text-[#0f766e]" /> Pending Billing Encounters ({billing.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-6">
+                {billing.length === 0 ? (
+                  <p className="text-center text-xs text-slate-400 py-8">No encounters currently waiting in billing stage.</p>
+                ) : (
+                  <ul className="space-y-3">
+                    {billing.map((e) => {
+                      const pat = patientOf(e.hospital_patient_id);
+                      return (
+                        <li key={e.id} className="flex items-center justify-between p-4 rounded-xl border border-slate-200 bg-white shadow-sm text-xs">
+                          <div>
+                            <p className="font-extrabold text-slate-900">{pat?.full_name ?? "Patient"} <span className="font-mono text-teal-800 font-normal">({pat?.mrn})</span></p>
+                            <p className="text-[11px] text-slate-500 mt-0.5">Visit Type: <span className="uppercase font-bold">{e.visit_type}</span></p>
+                          </div>
+                          <Badge className="bg-amber-50 text-amber-800 border-amber-200 font-bold">Awaiting Billing</Badge>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+
+        {/* Patient Chart Modal */}
+        <Dialog open={Boolean(selectedPatientForChart)} onOpenChange={(open) => !open && setSelectedPatientForChart(null)}>
+          <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto rounded-3xl">
             <DialogHeader>
-              <DialogTitle>Patient Chart & Profile</DialogTitle>
-              <DialogDescription>Full clinical and medical file overview.</DialogDescription>
+              <DialogTitle className="text-base font-extrabold text-slate-900">Patient Medical Chart</DialogTitle>
+              <DialogDescription className="text-xs text-slate-500">
+                Viewing profile records for {selectedPatientForChart?.full_name} ({selectedPatientForChart?.mrn})
+              </DialogDescription>
             </DialogHeader>
-            <PatientChart patientId={profileId} hospitalId={hospitalId ?? ""} />
+            {selectedPatientForChart && hospitalId ? (
+              <PatientChart patientId={selectedPatientForChart.id} hospitalId={hospitalId} />
+            ) : null}
           </DialogContent>
         </Dialog>
-      )}
+
+        {/* Patient Wallet Modal */}
+        <Dialog open={Boolean(selectedPatientForWallet)} onOpenChange={(open) => !open && setSelectedPatientForWallet(null)}>
+          <DialogContent className="max-w-lg rounded-3xl">
+            <DialogHeader>
+              <DialogTitle className="text-base font-extrabold text-slate-900">Patient Wallet & Balances</DialogTitle>
+              <DialogDescription className="text-xs text-slate-500">
+                Manage prepaid funds and deposits for {selectedPatientForWallet?.full_name}
+              </DialogDescription>
+            </DialogHeader>
+            {selectedPatientForWallet && hospitalId ? (
+              <HospitalPatientWallet patientId={selectedPatientForWallet.id} hospitalId={hospitalId} />
+            ) : null}
+          </DialogContent>
+        </Dialog>
+
+        {/* Family Member Manager Modal */}
+        <Dialog open={Boolean(selectedPatientForFamily)} onOpenChange={(open) => !open && setSelectedPatientForFamily(null)}>
+          <DialogContent className="max-w-xl rounded-3xl">
+            <DialogHeader>
+              <DialogTitle className="text-base font-extrabold text-slate-900">Family Members & Dependants</DialogTitle>
+              <DialogDescription className="text-xs text-slate-500">
+                Linked household profiles for {selectedPatientForFamily?.full_name}
+              </DialogDescription>
+            </DialogHeader>
+            {selectedPatientForFamily && hospitalId ? (
+              <FamilyManager patientId={selectedPatientForFamily.id} hospitalId={hospitalId} />
+            ) : null}
+          </DialogContent>
+        </Dialog>
+      </div>
     </HospitalPortalShell>
   );
 }
