@@ -41,7 +41,7 @@ function UltimateHmoCatalog() {
   const [newItemCategory, setNewItemCategory] = useState('DRUG')
   const [newItemPrice, setNewItemPrice] = useState('')
 
-  // Load hospital ID & Master Items without rely on useAuth (HRMS Pattern)
+  // Load hospital ID & Master Items without relying on useAuth (HRMS Pattern)
   const fetchData = async () => {
     setLoading(true)
     
