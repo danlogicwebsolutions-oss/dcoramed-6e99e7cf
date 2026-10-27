@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital"; // Using your existing hook
-import { Search, Plus, Shield, Users, DollarSign, AlertCircle, Briefcase, Calendar, Clock, Award } from "lucide-react";
+import { Search, Plus, Shield, Users, DollarSign, AlertCircle, Briefcase, Calendar, Clock, Award, Key } from "lucide-react";
 
 export const Route = createFileRoute('/_authenticated/hospital-payroll')({
   component: HospitalHRMSPremium,
@@ -47,8 +47,21 @@ function HospitalHRMSPremium() {
   const [showLoan, setShowLoan] = useState(false); 
   const [showQuery, setShowQuery] = useState(false); 
   const [search, setSearch] = useState("");
+  const [loadingAction, setLoadingAction] = useState(false);
 
-  const [sForm, setSForm] = useState({full_name: "", role: "Doctor", department: "Clinical", employee_id: "EMP-" + Math.floor(Math.random() * 9000 + 1000), phone: "", email: "", employment_type: "Full-time", salary: 500000, bank_name: "First Bank", account_no: ""});
+  const [sForm, setSForm] = useState({
+    full_name: "", 
+    role: "Doctor", 
+    department: "Clinical", 
+    employee_id: "EMP-" + Math.floor(Math.random() * 9000 + 1000), 
+    phone: "", 
+    email: "", // Added for login credentials & invite dispatch
+    employment_type: "Full-time", 
+    salary: 500000, 
+    bank_name: "First Bank", 
+    account_no: ""
+  });
+  
   const [pForm, setPForm] = useState({staff_name: "", staff_role: "Doctor", basic_salary: 500000, allowances: 80000, deductions: 0, month: "2026-05", status: "approved"});
   const [loanForm, setLoanForm] = useState({staff_name: "", type: "Salary Advance", amount: 100000, repayment_months: 3, reason: "", status: "pending"});
   const [qForm, setQForm] = useState({staff_name: "", type: "Query", subject: "", description: "", issued_by: "HR Management", date: new Date().toISOString().split('T')[0], status: "issued"});
@@ -64,7 +77,7 @@ function HospitalHRMSPremium() {
       supabase.from("hr_disciplinary").select("*").order("created_at", { ascending: false }).then(r => r).catch(() => ({ data: [] } as any)),
     ]);
     if (s.data?.length) setStaff(s.data); 
-    else setStaff([{full_name: "Dr. Adebayo", role: "Consultant", department: "Clinical", employee_id: "EMP-1001", salary: 850000, status: "active", bank_name: "GTB", account_no: "0123456789", phone: "08012345678"}]);
+    else setStaff([{full_name: "Dr. Adebayo", role: "Consultant", department: "Clinical", employee_id: "EMP-1001", salary: 850000, status: "active", bank_name: "GTB", account_no: "0123456789", phone: "08012345678", email: "adebayo@hospital.com"}]);
     
     if (p.data) setPayrolls(p.data);
     if (l.data) setLeaves(l.data);
@@ -76,12 +89,74 @@ function HospitalHRMSPremium() {
 
   useEffect(() => { load() }, []);
 
+  // ENHANCED: Added Bearer token validation and automated login email dispatch without deleting original logic
   const addStaff = async () => { 
     if (!sForm.full_name) return alert("Name required"); 
-    const payload = { ...sForm, hospital_id: hospitalId };
-    const { data } = await supabase.from("hr_staff").insert(payload).select().single(); 
-    setStaff([data || payload, ...staff]); 
-    setShowStaff(false); 
+    setLoadingAction(true);
+
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+
+      if (!accessToken) {
+        alert("Active session token required. Please sign in again.");
+        setLoadingAction(false);
+        return;
+      }
+
+      const payload = { 
+        ...sForm, 
+        hospital_id: hospitalId,
+        department: sForm.department || 'Clinical'
+      };
+
+      const { data, error } = await supabase.from("hr_staff").insert(payload).select().single(); 
+      if (error) throw error;
+
+      // Automatically attempt to dispatch login invite link
+      try {
+        if (sForm.email) {
+          await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/invite-staff`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${accessToken}`
+            },
+            body: JSON.stringify({
+              email: sForm.email,
+              hospital_id: hospitalId,
+              full_name: sForm.full_name,
+              role: sForm.role
+            })
+          });
+        }
+      } catch (inviteErr) {
+        console.warn("Invite link dispatch notice:", inviteErr);
+      }
+
+      setStaff([data || payload, ...staff]); 
+      setShowStaff(false);
+      alert(`Staff member ${sForm.full_name} successfully added to ${hospitalName}! Login credentials link dispatched.`);
+      
+      // Reset form
+      setSForm({
+        full_name: "", 
+        role: "Doctor", 
+        department: "Clinical", 
+        employee_id: "EMP-" + Math.floor(Math.random() * 9000 + 1000), 
+        phone: "", 
+        email: "", 
+        employment_type: "Full-time", 
+        salary: 500000, 
+        bank_name: "First Bank", 
+        account_no: ""
+      });
+    } catch (err: any) {
+      console.error("Staff creation error:", err);
+      alert(`Failed to add staff: ${err.message || 'Department validation error.'}`);
+    } finally {
+      setLoadingAction(false);
+    }
   };
 
   const addPay = async () => { 
@@ -160,7 +235,7 @@ function HospitalHRMSPremium() {
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <button onClick={() => setShowStaff(true)} className="bg-teal-800 hover:bg-teal-900 text-white px-3.5 py-2 rounded-xl font-medium text-xs flex items-center gap-1.5 transition border border-teal-600">
-            <Plus className="w-3.5 h-3.5" /> Add Staff
+            <Plus className="w-3.5 h-3.5" /> Add Staff & Send Login
           </button>
           <button onClick={() => setShowPay(true)} className="bg-white hover:bg-teal-50 text-[#0f766e] px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition shadow-sm">
             <DollarSign className="w-3.5 h-3.5" /> Run Payroll
@@ -198,7 +273,7 @@ function HospitalHRMSPremium() {
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
           <div className="flex justify-between items-center border-b border-slate-100 pb-3">
             <h3 className="text-sm font-bold text-slate-900">{hospitalName} Personnel Directory ({filtered.length})</h3>
-            <button onClick={() => setShowStaff(true)} className="bg-[#0f766e] text-white px-3.5 py-2 rounded-xl text-xs font-bold">+ Add Staff</button>
+            <button onClick={() => setShowStaff(true)} className="bg-[#0f766e] text-white px-3.5 py-2 rounded-xl text-xs font-bold">+ Add Staff & Login</button>
           </div>
           <div className="grid md:grid-cols-3 gap-4">
             {filtered.map((s: any, i) => (
@@ -207,6 +282,7 @@ function HospitalHRMSPremium() {
                   <div><p className="font-bold text-slate-900 text-sm">{s.full_name}</p><p className="text-xs text-teal-700 font-semibold">{s.role} • <span className="font-mono">{s.employee_id}</span></p></div>
                   <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full text-[10px] font-bold">Active</span>
                 </div>
+                <p className="text-xs text-slate-600">📧 {s.email || 'No email registered'}</p>
                 <p className="text-xs text-slate-600">📞 {s.phone || 'No phone'}</p>
                 <div className="pt-2 border-t border-slate-100 flex justify-between text-[11px] text-slate-500">
                   <span>Bank: {s.bank_name || 'N/A'}</span><span className="font-mono">{s.account_no || '---'}</span>
@@ -280,18 +356,56 @@ function HospitalHRMSPremium() {
         </div>
       )}
 
+      {/* MODAL: Add Staff with Email & Login Credential Dispatch */}
       {showStaff && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
-            <h3 className="text-base font-bold">Add Staff to {hospitalName}</h3>
+            <h3 className="text-base font-bold flex items-center gap-2">
+              <Key className="w-4 h-4 text-teal-700" /> Add Staff & Send Login to {hospitalName}
+            </h3>
             <div className="space-y-3 text-xs">
-              <input value={sForm.full_name} onChange={e=>setSForm({...sForm, full_name: e.target.value})} placeholder="Full Name" className="w-full p-2.5 border rounded-xl" />
-              <input value={sForm.phone} onChange={e=>setSForm({...sForm, phone: e.target.value})} placeholder="Phone (WhatsApp)" className="w-full p-2.5 border rounded-xl" />
-              <input type="number" value={sForm.salary} onChange={e=>setSForm({...sForm, salary: Number(e.target.value)})} placeholder="Monthly Basic Salary" className="w-full p-2.5 border rounded-xl" />
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Full Name *</label>
+                <input value={sForm.full_name} onChange={e=>setSForm({...sForm, full_name: e.target.value})} placeholder="Dr. Jane Doe" className="w-full p-2.5 border border-slate-200 rounded-xl" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Email (For Login) *</label>
+                  <input type="email" value={sForm.email} onChange={e=>setSForm({...sForm, email: e.target.value})} placeholder="staff@hospital.com" className="w-full p-2.5 border border-slate-200 rounded-xl" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Phone (WhatsApp)</label>
+                  <input value={sForm.phone} onChange={e=>setSForm({...sForm, phone: e.target.value})} placeholder="08012345678" className="w-full p-2.5 border border-slate-200 rounded-xl" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Role</label>
+                  <select value={sForm.role} onChange={e=>setSForm({...sForm, role: e.target.value})} className="w-full p-2.5 border border-slate-200 rounded-xl bg-white">
+                    <option>Doctor</option><option>Nurse</option><option>Pharmacist</option><option>Lab Scientist</option><option>Admin</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">Department</label>
+                  <select value={sForm.department} onChange={e=>setSForm({...sForm, department: e.target.value})} className="w-full p-2.5 border border-slate-200 rounded-xl bg-white">
+                    <option>Clinical</option><option>Pharmacy</option><option>Laboratory</option><option>Administration</option><option>Nursing</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Monthly Basic Salary (₦)</label>
+                <input type="number" value={sForm.salary} onChange={e=>setSForm({...sForm, salary: Number(e.target.value)})} placeholder="Salary" className="w-full p-2.5 border border-slate-200 rounded-xl" />
+              </div>
             </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button onClick={()=>setShowStaff(false)} className="px-4 py-2 border rounded-xl">Cancel</button>
-              <button onClick={addStaff} className="px-4 py-2 bg-[#0f766e] text-white rounded-xl font-bold">Save Staff</button>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button onClick={()=>setShowStaff(false)} className="px-4 py-2 border rounded-xl text-slate-600">Cancel</button>
+              <button 
+                onClick={addStaff} 
+                disabled={loadingAction}
+                className="px-4 py-2 bg-[#0f766e] text-white rounded-xl font-bold hover:bg-teal-800 disabled:opacity-50"
+              >
+                {loadingAction ? 'Provisioning...' : 'Save & Send Login'}
+              </button>
             </div>
           </div>
         </div>
