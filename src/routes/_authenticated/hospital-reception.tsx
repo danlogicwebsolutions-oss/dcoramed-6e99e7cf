@@ -23,7 +23,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { validateHospitalRegistration } from "@/lib/nhis-billing";
 import { PaymentMethodSelector } from "@/components/registration/PaymentMethodSelector";
 import { toast } from "sonner";
-import { Loader2, UserPlus, Receipt, CreditCard, Search, Users, CalendarDays, ClipboardList } from "lucide-react";
+import { Loader2, UserPlus, Receipt, CreditCard, Search, Users, CalendarDays, ClipboardList, MessageSquare, ShieldCheck, Stethoscope } from "lucide-react";
 import { syncToLocalServer } from "@/services/hospitalSync";
 import { createPatientLogin } from "@/lib/patient-account.functions";
 import { mergeHmoDirectory } from "@/lib/hospital-display";
@@ -44,10 +44,10 @@ export const Route = createFileRoute("/_authenticated/hospital-reception")({
   component: Reception,
 });
 
-type Patient = ChartPatient & { email: string | null; payer_type?: string };
+type Patient = ChartPatient & { email: string | null; payer_type?: string; phone?: string };
 type Encounter = {
   id: string; hospital_patient_id: string; stage: Stage; status: string;
-  chief_complaint: string | null; visit_type: string; created_at: string;
+  chief_complaint: string | null; visit_type: string; created_at: string; payer_type?: string;
 };
 type Invoice = {
   id: string; encounter_id: string; status: string; total_kobo: number; amount_paid_kobo: number;
@@ -59,11 +59,18 @@ const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG", { min
 function Reception() {
   const ctx = useHospital();
   const { user } = useAuth();
-  const hospitalId = ctx.hospital?.id?? null;
+  const hospitalId = ctx.hospital?.id ?? null;
+  const hospitalName = ctx.hospital?.name ?? "D-CoRaMed Hospital";
   const isNhisDesk = ctx.jobRole === "nhis_front_desk";
   const insuranceOnly = isInsuranceDesk(ctx.jobRole);
   const createLogin = useServerFn(createPatientLogin);
-  useEffect(() => { if (isNhisDesk) { setForm((f) => ({ ...f, payer: "nhis" })); setPayMethod("hmo"); } }, [isNhisDesk]);
+  
+  useEffect(() => { 
+    if (isNhisDesk) { 
+      setForm((f) => ({ ...f, payer: "nhis" })); 
+      setPayMethod("hmo"); 
+    } 
+  }, [isNhisDesk]);
 
   const [patients, setPatients] = useState<Patient[]>([]);
   const [encounters, setEncounters] = useState<Encounter[]>([]);
@@ -87,6 +94,7 @@ function Reception() {
     let patientQuery = supabase.from("hospital_patients").select("id, mrn, full_name, email, phone, gender, date_of_birth, blood_group, allergies, next_of_kin_name, next_of_kin_phone, notes, payer_type, hmo_provider").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200);
     let encounterQuery = supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, visit_type, created_at, payer_type").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false });
     let invoiceQuery = supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo, paystack_reference, invoice_kind").eq("hospital_id", hospitalId).order("created_at", { ascending: false });
+    
     if (insuranceOnly) {
       patientQuery = patientQuery.in("payer_type", ["nhis", "hmo"]);
       encounterQuery = encounterQuery.in("payer_type", ["nhis", "hmo"]);
@@ -98,7 +106,7 @@ function Reception() {
     setLoadError(null);
     setPatients((p.data ?? []).filter((p) => canSeeHospitalPayer(ctx.jobRole, p.payer_type)) as Patient[]);
     setEncounters((e.data ?? []).filter((e) => canSeeHospitalPayer(ctx.jobRole, e.payer_type)) as Encounter[]);
-    setInvoices((i.data?? []) as Invoice[]);
+    setInvoices((i.data ?? []) as Invoice[]);
   }, [hospitalId, insuranceOnly, ctx.jobRole]);
 
   useEffect(() => { void load(); }, [load]);
@@ -116,15 +124,15 @@ function Reception() {
   function applyReturningPatient(p: Patient) {
     setForm({
       payer: p.payer_type || (isNhisDesk ? "nhis" : "private"), hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "", authorization: "",
-      full_name: p.full_name?? "",
-      phone: p.phone?? "",
-      email: p.email?? "",
-      gender: p.gender?? "",
-      dob: p.date_of_birth?? "",
+      full_name: p.full_name ?? "",
+      phone: p.phone ?? "",
+      email: p.email ?? "",
+      gender: p.gender ?? "",
+      dob: p.date_of_birth ?? "",
       address: "",
-      nok: p.next_of_kin_name?? "",
-      nokPhone: p.next_of_kin_phone?? "",
-      history: [p.allergies? `Allergies: ${p.allergies}` : "", p.notes?? ""].filter(Boolean).join("\n"),
+      nok: p.next_of_kin_name ?? "",
+      nokPhone: p.next_of_kin_phone ?? "",
+      history: [p.allergies ? `Allergies: ${p.allergies}` : "", p.notes ?? ""].filter(Boolean).join("\n"),
     });
     setVisitPatient(p.id);
     setLookup("");
@@ -173,23 +181,24 @@ function Reception() {
       nhis_id: form.payer === "nhis" ? form.enrollee.trim() : null,
       authorization_code: form.payer === "nhis" ? form.authorization.trim() : null,
       hmo_name: form.payer !== "private" ? form.hmo.trim() || null : null,
-      hmo_provider: form.payer !== "private"? form.hmo.trim() || null : null,
-      hmo_enrollee_id: form.payer !== "private"? form.enrollee.trim() || null : null,
-      hmo_plan_type: form.payer !== "private"? form.plan || null : null,
-      hmo_employer: form.payer !== "private"? form.employer.trim() || null : null,
-      hmo_principal_name: form.payer !== "private"? form.principal.trim() || null : null,
-      hmo_principal_relationship: form.payer !== "private"? form.relationship || null : null,
-      created_by: user?.id?? null,
+      hmo_provider: form.payer !== "private" ? form.hmo.trim() || null : null,
+      hmo_enrollee_id: form.payer !== "private" ? form.enrollee.trim() || null : null,
+      hmo_plan_type: form.payer !== "private" ? form.plan || null : null,
+      hmo_employer: form.payer !== "private" ? form.employer.trim() || null : null,
+      hmo_principal_name: form.payer !== "private" ? form.principal.trim() || null : null,
+      hmo_principal_relationship: form.payer !== "private" ? form.relationship || null : null,
+      created_by: user?.id ?? null,
     }).select("id, mrn").maybeSingle();
     setBusy(false);
     if (error) { toast.error(error.message); return; }
-    toast.success(`Patient registered [${payMethod.toUpperCase()}] with MRN ${data?.mrn?? ''}`);
+    toast.success(`Patient registered [${payMethod.toUpperCase()}] with MRN ${data?.mrn ?? ''}`);
+    
     if (data?.id) {
       void createLogin({ data: { hospitalPatientId: data.id } })
        .then((r) => {
           if (r.created) {
-            const via = [r.texted? "SMS" : null, r.emailed? "email" : null].filter(Boolean).join(" and ");
-            toast.success(via? `Patient login sent by ${via}` : "Patient login created — delivery pending");
+            const via = [r.texted ? "SMS" : null, r.emailed ? "email" : null].filter(Boolean).join(" and ");
+            toast.success(via ? `Patient login sent by ${via}` : "Patient login created — delivery pending");
           } else if (r.reason === "no_contact") {
             toast.message("No phone or email on file — patient login not created");
           } else if (r.reason === "login_already_in_use") {
@@ -201,17 +210,18 @@ function Reception() {
     const res = await syncToLocalServer({
       kind: "patient",
       hospitalId,
-      referenceId: data?.id?? null,
-      payload: {...form, payment_method: payMethod, mrn: data?.mrn?? null },
+      referenceId: data?.id ?? null,
+      payload: { ...form, payment_method: payMethod, mrn: data?.mrn ?? null },
     });
     if (!res.synced) toast.message("Saved here — queued for the hospital server", { description: "It will sync when the local server is reachable." });
-    setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk? "nhis" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "", authorization: "" });
-    setPayMethod(isNhisDesk? "hmo" : "counter");
+    
+    setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk ? "nhis" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", relationship: "", authorization: "" });
+    setPayMethod(isNhisDesk ? "hmo" : "counter");
     await load();
   }
 
   async function startVisit(patientId: string, chiefComplaint: string, type: string) {
-    if (!hospitalId ||!patientId) return false;
+    if (!hospitalId || !patientId) return false;
     if (insuranceOnly && !canSeeHospitalPayer(ctx.jobRole, patientOf(patientId)?.payer_type)) {
       toast.error("NHIS desk can open NHIS/HMO visits only."); return false;
     }
@@ -221,11 +231,20 @@ function Reception() {
       hospital_patient_id: patientId,
       chief_complaint: chiefComplaint.trim() || null,
       visit_type: type,
-      opened_by: user?.id?? null,
+      opened_by: user?.id ?? null,
     });
     setBusy(false);
     if (error) { toast.error(error.message); return false; }
     toast.success("Visit opened at reception");
+    
+    // Trigger WhatsApp Dispatch
+    const patientObj = patientOf(patientId);
+    if (patientObj?.phone) {
+      const cleanPhone = patientObj.phone.replace(/\D/g, "");
+      const waText = `🏥 *${hospitalName.toUpperCase()} RECEPTION*\n\nHello ${patientObj.full_name},\nYour hospital visit has been opened successfully.\n\n📍 *Visit Type:* ${type}\n🩺 *Chief Complaint:* ${chiefComplaint || 'Routine Check'}\n\nPlease proceed to Triage or the designated clinic station.`;
+      window.open(`https://wa.me/234${cleanPhone.slice(-10)}?text=${encodeURIComponent(waText)}`, "_blank");
+    }
+
     await load();
     return true;
   }
@@ -247,7 +266,7 @@ function Reception() {
     const { error } = await supabase.from("hospital_invoices").insert({
       hospital_id: hospitalId,
       encounter_id: encounterId,
-      issued_by: user?.id?? null,
+      issued_by: user?.id ?? null,
     });
     if (error) { toast.error(error.message); return; }
     toast.success("Invoice opened");
@@ -258,14 +277,14 @@ function Reception() {
     if (!hospitalId) return;
     const unit = Math.round(Number(amountNaira) * 100);
     const qty = Math.max(1, Number(quantity) || 1);
-    if (!description.trim() ||!Number.isFinite(unit) || unit <= 0) { toast.error("Enter a description and amount"); return; }
+    if (!description.trim() || !Number.isFinite(unit) || unit <= 0) { toast.error("Enter a description and amount"); return; }
     const { error } = await supabase.from("hospital_invoice_items").insert({
       hospital_id: hospitalId, invoice_id: invoiceId, description: description.trim(), quantity: qty, unit_price_kobo: unit,
     });
     if (error) { toast.error(error.message); return; }
     const inv = invoices.find((i) => i.id === invoiceId);
     const { error: upErr } = await supabase.from("hospital_invoices")
-     .update({ total_kobo: (inv?.total_kobo?? 0) + unit * qty })
+     .update({ total_kobo: (inv?.total_kobo ?? 0) + unit * qty })
      .eq("id", invoiceId).eq("hospital_id", hospitalId);
     if (upErr) { toast.error(upErr.message); return; }
     toast.success("Charge added");
@@ -292,7 +311,7 @@ function Reception() {
       toast.success("Payment page opened — confirm once the patient has paid.");
       await load();
     } catch (err) {
-      toast.error(err instanceof Error? err.message : "Could not start the payment");
+      toast.error(err instanceof Error ? err.message : "Could not start the payment");
     }
   }
 
@@ -300,22 +319,22 @@ function Reception() {
     if (!invoice.paystack_reference) return;
     try {
       const res = await confirmOnlinePayment({ data: { reference: invoice.paystack_reference } });
-      toast[res.paid? "success" : "error"](
-        res.paid? "Payment received — visit closed." : "No payment received for this invoice yet.",
+      toast[res.paid ? "success" : "error"](
+        res.paid ? "Payment received — visit closed." : "No payment received for this invoice yet.",
       );
       await load();
     } catch (err) {
-      toast.error(err instanceof Error? err.message : "Could not confirm the payment");
+      toast.error(err instanceof Error ? err.message : "Could not confirm the payment");
     }
   }
 
   const lq = lookup.trim().toLowerCase();
   const matches = lq.length >= 2
-   ? patients.filter((p) => `${p.full_name} ${p.mrn} ${p.phone?? ""}`.toLowerCase().includes(lq)).slice(0, 8)
+   ? patients.filter((p) => `${p.full_name} ${p.mrn} ${p.phone ?? ""}`.toLowerCase().includes(lq)).slice(0, 8)
     : [];
 
   const filtered = patients.filter((p) =>
-   !query.trim() || `${p.full_name} ${p.mrn} ${p.phone?? ""}`.toLowerCase().includes(query.toLowerCase()),
+   !query.trim() || `${p.full_name} ${p.mrn} ${p.phone ?? ""}`.toLowerCase().includes(query.toLowerCase()),
   );
   const billing = encounters.filter((e) => e.stage === "billing");
   const atReception = encounters.filter((e) => e.stage === "reception");
@@ -361,9 +380,9 @@ function Reception() {
                     value={lookup}
                     onChange={(e) => setLookup(e.target.value)}
                   />
-                  {lookup.trim().length >= 2? (
+                  {lookup.trim().length >= 2 ? (
                     <ul className="max-h-48 divide-y overflow-y-auto rounded-lg border bg-card">
-                      {matches.length === 0? (
+                      {matches.length === 0 ? (
                         <li className="p-3 text-xs text-muted-foreground">No existing record matches — continue below to register a new patient.</li>
                       ) : null}
                       {matches.map((p) => (
@@ -375,7 +394,7 @@ function Reception() {
                           >
                             <span>
                               <span className="font-medium">{p.full_name}</span>
-                              <span className="block text-xs text-muted-foreground">{p.mrn}{p.phone? ` · ${p.phone}` : ""}</span>
+                              <span className="block text-xs text-muted-foreground">{p.mrn}{p.phone ? ` · ${p.phone}` : ""}</span>
                             </span>
                             <Badge variant="secondary">Use record</Badge>
                           </button>
@@ -447,7 +466,7 @@ function Reception() {
                   {form.payer === "private" ? <PaymentMethodSelector value={payMethod} onChange={(v) => { if (v !== "hmo") setPayMethod(v); }} /> : <p className="text-sm">Insurance billing</p>}
                   <p className="text-[11px] text-muted-foreground">Selected: <span className="font-semibold uppercase">{payMethod}</span> — will be saved to patient record and used for billing.</p>
                 </div>
-                {form.payer !== "private"? (
+                {form.payer !== "private" ? (
                   <div className="space-y-2 rounded-md border p-3">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-1"><Label htmlFor="h-prov">HMO provider</Label>
@@ -475,8 +494,8 @@ function Reception() {
                     </div>
                   </div>
                 ) : null}
-                <Button className="w-full rounded-xl" type="submit" disabled={busy || !form.full_name.trim() || !form.phone.trim()}>
-                  {busy? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register patient [{form.payer.toUpperCase()}]
+                <Button className="w-full rounded-xl bg-[#0f766e] hover:bg-teal-800 text-white font-bold" type="submit" disabled={busy || !form.full_name.trim() || !form.phone.trim()}>
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register patient [{form.payer.toUpperCase()}]
                 </Button>
               </form>
             </CardContent>
@@ -487,17 +506,17 @@ function Reception() {
             <CardContent className="space-y-3">
               <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search patients by name or phone…" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
               <ul className="max-h-[32rem] divide-y overflow-y-auto">
-                {filtered.length === 0? <li className="p-4 text-sm text-muted-foreground">No patients found.</li> : null}
+                {filtered.length === 0 ? <li className="p-4 text-sm text-muted-foreground">No patients found.</li> : null}
                 {filtered.map((p) => (
                   <li key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-4 text-sm">
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{p.full_name.split(/\s+/).slice(0, 2).map((n) => n[0]).join("")}</span>
+                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-teal-50 text-sm font-semibold text-[#0f766e]">{p.full_name.split(/\s+/).slice(0, 2).map((n) => n[0]).join("")}</span>
                     <div className="min-w-0">
                       <p className="font-medium">{p.full_name} <Badge variant="outline">{p.payer_type?.toUpperCase() ?? "PRIVATE"}</Badge></p>
                       <p className="break-words text-xs text-muted-foreground">{p.phone ?? p.mrn} · {ageSex(p)}</p>
                     </div>
                     </div>
-                    <Button size="sm" className="rounded-lg bg-accent px-5 text-accent-foreground hover:bg-accent/80" onClick={() => { setVisitPatient(p.id); setProfileId(p.id); }}>Select</Button>
+                    <Button size="sm" className="rounded-lg bg-[#0f766e] text-white px-5 hover:bg-teal-800" onClick={() => { setVisitPatient(p.id); setProfileId(p.id); setTab("visits"); }}>Select</Button>
                   </li>
                 ))}
               </ul>
@@ -508,76 +527,57 @@ function Reception() {
 
         <TabsContent value="visits" className="mt-6 grid gap-6 lg:grid-cols-2">
           <Card>
-            <CardHeader><CardTitle>Open a visit</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="flex items-center gap-2"><Stethoscope className="w-5 h-5 text-[#0f766e]" /> Open a visit</CardTitle></CardHeader>
             <CardContent>
               <form className="space-y-3" onSubmit={openVisit}>
                 <div className="space-y-2">
-                  <Label>Patient</Label>
+                  <Label htmlFor="visit-patient">Select patient</Label>
                   <Select value={visitPatient} onValueChange={setVisitPatient}>
-                    <SelectTrigger><SelectValue placeholder="Choose a registered patient" /></SelectTrigger>
+                    <SelectTrigger id="visit-patient"><SelectValue placeholder="Choose registered patient" /></SelectTrigger>
                     <SelectContent>
-                      {patients.map((p) => <SelectItem key={p.id} value={p.id}>{p.mrn} — {p.full_name}</SelectItem>)}
+                      {patients.map((p) => <SelectItem key={p.id} value={p.id}>{p.full_name} ({p.mrn})</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Visit type</Label>
+                  <Label htmlFor="visit-type">Visit type</Label>
                   <Select value={visitType} onValueChange={setVisitType}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger id="visit-type"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="walk_in">Walk-in</SelectItem>
-                      <SelectItem value="appointment">Appointment</SelectItem>
                       <SelectItem value="emergency">Emergency</SelectItem>
+                      <SelectItem value="scheduled">Scheduled Appointment</SelectItem>
                       <SelectItem value="follow_up">Follow-up</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="v-complaint">Chief complaint</Label>
-                  <Textarea id="v-complaint" value={complaint} onChange={(e) => setComplaint(e.target.value)} rows={3} />
+                  <Label htmlFor="chief-complaint">Chief complaint / Reason for visit</Label>
+                  <Textarea id="chief-complaint" rows={3} placeholder="Describe symptoms or purpose..." value={complaint} onChange={(e) => setComplaint(e.target.value)} />
                 </div>
-                <Button type="submit" disabled={busy ||!visitPatient}>Open visit</Button>
+                <Button className="w-full rounded-xl bg-[#0f766e] hover:bg-teal-800 text-white font-bold" type="submit" disabled={busy || !visitPatient}>
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Open Visit & Notify WhatsApp
+                </Button>
               </form>
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader><CardTitle>Waiting at reception</CardTitle></CardHeader>
-            <CardContent>
-              <ul className="divide-y rounded-lg border">
-                {atReception.length === 0? <li className="p-4 text-sm text-muted-foreground">Nobody waiting.</li> : null}
+            <CardHeader><CardTitle>Active Waiting Queue ({atReception.length})</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <ul className="divide-y max-h-[350px] overflow-y-auto">
+                {atReception.length === 0 ? <p className="text-xs text-muted-foreground p-4">No patients currently waiting at reception.</p> : null}
                 {atReception.map((e) => {
-                  const intake = invoices.find((i) => i.encounter_id === e.id && i.invoice_kind === "intake");
-                  const emergency = e.visit_type === "emergency";
-                  const hmo = (patientOf(e.hospital_patient_id) as { payer_type?: string } | undefined)?.payer_type === "hmo" || patientOf(e.hospital_patient_id)?.payer_type === "nhis";
-                  const cleared = emergency || hmo || intake?.status === "paid";
-                  const priorVisits = encounters.filter((x) => x.hospital_patient_id === e.hospital_patient_id).length;
+                  const pat = patientOf(e.hospital_patient_id);
                   return (
-                    <li key={e.id} className="space-y-2 p-3 text-sm">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <p className="font-medium">{patientOf(e.hospital_patient_id)?.full_name?? "Patient"}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {patientOf(e.hospital_patient_id)?.mrn} · {e.chief_complaint?? "No complaint noted"}
-                            {emergency? " · Emergency — payment can follow" : ""}
-                          </p>
-                        </div>
-                        <Button size="sm" disabled={!cleared} title={cleared? undefined : "Collect registration/consultation payment first"} onClick={() => sendToTriage(e.id)}>
-                          Send to triage
-                        </Button>
+                    <li key={e.id} className="py-3 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="font-bold text-sm">{pat?.full_name ?? "Patient"} <span className="font-mono text-xs text-teal-700">({pat?.mrn})</span></p>
+                        <p className="text-xs text-muted-foreground">{e.chief_complaint || "General Consultation"} · {new Date(e.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
                       </div>
-                      {hmo? <Badge variant="outline">NHIS / HMO — no upfront payment</Badge> : null}
-                      {hospitalId &&!emergency &&!hmo? (
-                        <IntakeBill
-                          hospitalId={hospitalId}
-                          encounterId={e.id}
-                          patientId={e.hospital_patient_id}
-                          userId={user?.id?? null}
-                          invoice={intake}
-                          isNewPatient={priorVisits <= 1}
-                          onChange={() => void load()}
-                        />
-                      ) : null}
+                      <div className="flex gap-2">
+                        <Button size="sm" variant="outline" className="text-xs font-bold" onClick={() => sendToTriage(e.id)}>Send to Triage</Button>
+                      </div>
                     </li>
                   );
                 })}
@@ -586,194 +586,55 @@ function Reception() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="billing" className="mt-6 space-y-4">
-          {billing.length === 0? (
-            <Card><CardContent className="p-6 text-sm text-muted-foreground">No visits waiting for billing.</CardContent></Card>
-          ) : null}
-          {billing.map((e) => {
-            const invoice = invoices.find((i) => i.encounter_id === e.id && i.invoice_kind!== "intake");
-            return (
-              <BillingCard
-                key={e.id}
-                title={`${patientOf(e.hospital_patient_id)?.full_name?? "Patient"} · ${patientOf(e.hospital_patient_id)?.mrn?? ""}`}
-                invoice={invoice}
-                onCreate={() => createInvoice(e.id)}
-                onAddItem={addItem}
-                onPay={markPaid}
-                defaultEmail={patientOf(e.hospital_patient_id)?.email?? ""}
-                onPayOnline={payOnline}
-                onConfirmOnline={confirmOnline}
-              />
-            );
-          })}
+        <TabsContent value="billing" className="mt-6 space-y-6">
+          <Card>
+            <CardHeader><CardTitle className="flex items-center gap-2"><Receipt className="w-5 h-5 text-[#0f766e]" /> Front Desk Billing & Invoices</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              <div className="divide-y border rounded-xl p-4 bg-slate-50">
+                {billing.length === 0 ? (
+                  <p className="text-xs text-muted-foreground py-6 text-center">No active billing requests pending at this time.</p>
+                ) : (
+                  billing.map((e) => {
+                    const pat = patientOf(e.hospital_patient_id);
+                    const inv = invoices.find((i) => i.encounter_id === e.id);
+                    return (
+                      <div key={e.id} className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                          <p className="font-extrabold text-sm text-slate-900">{pat?.full_name} <span className="text-xs font-mono text-teal-700">({pat?.mrn})</span></p>
+                          <p className="text-xs text-slate-500">Visit Type: <span className="uppercase font-semibold">{e.visit_type}</span></p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          {inv ? (
+                            <div className="text-right">
+                              <p className="text-sm font-black text-slate-900">{naira(inv.total_kobo)}</p>
+                              <Badge className={inv.status === 'paid' ? 'bg-emerald-600' : 'bg-amber-500'}>{inv.status.toUpperCase()}</Badge>
+                            </div>
+                          ) : (
+                            <Button size="sm" className="bg-[#0f766e] text-white hover:bg-teal-800 font-bold" onClick={() => createInvoice(e.id)}>Create Invoice</Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
 
-      <PatientProfileDialog
-        patient={patients.find((p) => p.id === profileId)?? null}
-        openVisits={encounters.filter((e) => e.hospital_patient_id === profileId)}
-        busy={busy}
-        onClose={() => setProfileId(null)}
-        onStartVisit={startVisit}
-      />
-    </HospitalPortalShell>
-  );
-}
-
-function PatientProfileDialog({
-  patient, openVisits, busy, onClose, onStartVisit,
-}: {
-  patient: Patient | null;
-  openVisits: Encounter[];
-  busy: boolean;
-  onClose: () => void;
-  onStartVisit: (patientId: string, complaint: string, type: string) => Promise<boolean>;
-}) {
-  const ctx = useHospital();
-  const [complaint, setComplaint] = useState("");
-  const [type, setType] = useState("walk_in");
-  return (
-    <Dialog open={!!patient} onOpenChange={(o) => { if (!o) { onClose(); setComplaint(""); } }}>
-      <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
-        {patient? (
-          <>
+      {/* Patient Chart Modal Drawer */}
+      {profileId && (
+        <Dialog open={!!profileId} onOpenChange={() => setProfileId(null)}>
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>{patient.full_name}</DialogTitle>
-              <DialogDescription>
-                {patient.mrn} · {ageSex(patient)}{patient.phone? ` · ${patient.phone}` : ""}{patient.email? ` · ${patient.email}` : ""}
-              </DialogDescription>
+              <DialogTitle>Patient Chart & Profile</DialogTitle>
+              <DialogDescription>Full clinical and medical file overview.</DialogDescription>
             </DialogHeader>
-            <div className="space-y-3 rounded-lg border p-3">
-              <p className="text-sm font-medium">Start a new visit</p>
-              {openVisits.length? (
-                <p className="text-xs text-muted-foreground">
-                  Already in the hospital today at {STAGE_LABEL[openVisits[0].stage]}. Opening another visit will queue a second record.
-                </p>
-              ) : null}
-              <div className="flex flex-wrap items-end gap-2">
-                <div className="w-40 space-y-1">
-                  <Label className="text-xs">Visit type</Label>
-                  <Select value={type} onValueChange={setType}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="walk_in">Walk-in</SelectItem>
-                      <SelectItem value="appointment">Appointment</SelectItem>
-                      <SelectItem value="emergency">Emergency</SelectItem>
-                      <SelectItem value="follow_up">Follow-up</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="min-w-[12rem] flex-1 space-y-1">
-                  <Label className="text-xs">Chief complaint</Label>
-                  <Input value={complaint} onChange={(e) => setComplaint(e.target.value)} placeholder="Fever for three days" />
-                </div>
-                <Button
-                  size="sm"
-                  disabled={busy}
-                  onClick={async () => { if (await onStartVisit(patient.id, complaint, type)) { setComplaint(""); onClose(); } }}
-                >
-                  {busy? <Loader2 className="h-4 w-4 animate-spin" /> : null} Start new visit
-                </Button>
-              </div>
-            </div>
-            <PatientChart patient={patient} />
-            {ctx.hospital && <HospitalPatientWallet hospitalId={ctx.hospital.id} patientId={patient.id} patientEmail={patient.email} />}
-          </>
-        ) : null}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function BillingCard({
-  title, invoice, onCreate, onAddItem, onPay, defaultEmail, onPayOnline, onConfirmOnline,
-}: {
-  title: string;
-  invoice: Invoice | undefined;
-  onCreate: () => void;
-  onAddItem: (invoiceId: string, description: string, amount: string, qty: string) => void;
-  onPay: (invoice: Invoice, method: string) => void;
-  defaultEmail: string;
-  onPayOnline: (invoice: Invoice, email: string) => void;
-  onConfirmOnline: (invoice: Invoice) => void;
-}) {
-  const [desc, setDesc] = useState("");
-  const [amount, setAmount] = useState("");
-  const [qty, setQty] = useState("1");
-  const [method, setMethod] = useState("cash");
-  const [payerEmail, setPayerEmail] = useState(defaultEmail);
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-          <Receipt className="h-4 w-4" /> {title}
-          {invoice? <Badge variant={invoice.status === "paid"? "secondary" : "outline"}>{invoice.status}</Badge> : null}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {!invoice? (
-          <Button size="sm" onClick={onCreate}>Open invoice</Button>
-        ) : (
-          <>
-            <p className="text-sm">Total due: <span className="font-semibold">{naira(invoice.total_kobo)}</span></p>
-            {invoice.status!== "paid"? (
-              <>
-                <div className="flex flex-wrap items-end gap-2">
-                  <div className="min-w-[10rem] flex-1 space-y-1">
-                    <Label className="text-xs">Charge description</Label>
-                    <Input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Consultation fee" />
-                  </div>
-                  <div className="w-24 space-y-1">
-                    <Label className="text-xs">Amount ₦</Label>
-                    <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" />
-                  </div>
-                  <div className="w-16 space-y-1">
-                    <Label className="text-xs">Qty</Label>
-                    <Input value={qty} onChange={(e) => setQty(e.target.value)} inputMode="numeric" />
-                  </div>
-                  <Button size="sm" variant="outline" onClick={() => { onAddItem(invoice.id, desc, amount, qty); setDesc(""); setAmount(""); setQty("1"); }}>
-                    Add charge
-                  </Button>
-                </div>
-                <div className="flex flex-wrap items-end gap-2">
-                  <div className="w-40 space-y-1">
-                    <Label className="text-xs">Payment method</Label>
-                    <Select value={method} onValueChange={setMethod}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="cash">Cash</SelectItem>
-                        <SelectItem value="pos">POS / card</SelectItem>
-                        <SelectItem value="transfer">Bank transfer</SelectItem>
-                        
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button size="sm" disabled={invoice.total_kobo <= 0} onClick={() => onPay(invoice, method)}>
-                    Record received payment
-                  </Button>
-                </div>
-                <div className="flex flex-wrap items-end gap-2 rounded-lg border border-dashed p-3">
-                  <div className="min-w-[12rem] flex-1 space-y-1">
-                    <Label className="text-xs">Card / transfer — patient email for the receipt</Label>
-                    <Input value={payerEmail} onChange={(e) => setPayerEmail(e.target.value)} type="email" placeholder="patient@email.com" />
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={invoice.total_kobo <= 0 ||!payerEmail.trim()}
-                    onClick={() => onPayOnline(invoice, payerEmail.trim())}
-                  >
-                    <CreditCard className="h-3.5 w-3.5" /> Pay into hospital account
-                  </Button>
-                  {invoice.paystack_reference? (
-                    <Button size="sm" variant="ghost" onClick={() => onConfirmOnline(invoice)}>Confirm payment</Button>
-                  ) : null}
-                </div>
-              </>
-            ) : null}
-          </>
-        )}
-      </CardContent>
-    </Card>
+            <PatientChart patientId={profileId} hospitalId={hospitalId ?? ""} />
+          </DialogContent>
+        </Dialog>
+      )}
+    </HospitalPortalShell>
   );
 }
