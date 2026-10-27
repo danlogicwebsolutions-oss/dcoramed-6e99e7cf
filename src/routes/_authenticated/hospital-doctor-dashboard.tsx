@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Stethoscope, FileText, Activity, Clock, Building2, RefreshCw } from "lucide-react";
+import { Loader2, Stethoscope, FileText, Activity, Clock, Building2, RefreshCw, ShieldAlert } from "lucide-react";
 import { DoctorOverview } from "@/components/doctor-overview";
 import { Button } from "@/components/ui/button";
 
@@ -12,11 +12,9 @@ export const Route = createFileRoute("/_authenticated/hospital-doctor-dashboard"
   head: () => ({
     meta: [
       { title: "Doctor Dashboard — D-Coramed" },
-      { name: "description", content: "Your consultation and prescription performance." },
+      { name: "description", content: "Executive administrative performance view for physician consultations." },
       { property: "og:title", content: "Hospital Doctor Dashboard — D-Coramed" },
-      { property: "og:description", content: "Patient queue, clinical vitals and hospital consultation activity." },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: DoctorDashboard,
@@ -26,25 +24,28 @@ type DoctorStats = {
   totalConsultations: number;
   prescriptionsIssued: number;
   labOrdersPlaced: number;
-  averageConsultationTime: number; // in minutes
+  averageConsultationTime: number;
   activePatients: number;
 };
 
 function DoctorDashboard() {
   const ctx = useHospital();
   const hospitalId = ctx.hospital?.id ?? null;
-  const hospitalName = ctx.hospital?.name ?? "D-CoRaMed Hospital";
+  const hospitalName = ctx.hospital?.name ?? "VICAR SPECIALIST HOSPITAL";
+  
+  // Restricted strictly to Hospital Admin and Hospital IT
+  const isAuthorized = ctx.jobRole === "hospital_admin" || ctx.jobRole === "hospital_it" || ctx.isOwner;
+
   const [stats, setStats] = useState<DoctorStats | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadStats = useCallback(async () => {
-    if (!hospitalId) { setLoading(false); return; }
+    if (!hospitalId || !isAuthorized) { setLoading(false); return; }
     setLoading(true);
     try {
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-      // Get consultations (encounters in doctor stage)
       const { data: encounters } = await supabase
         .from("hospital_encounters")
         .select("id, stage, created_at, updated_at")
@@ -52,14 +53,12 @@ function DoctorDashboard() {
         .eq("stage", "doctor")
         .gte("created_at", thirtyDaysAgo.toISOString());
 
-      // Get prescriptions issued
       const { data: prescriptions } = await supabase
         .from("hospital_prescriptions")
         .select("id, created_at")
         .eq("hospital_id", hospitalId)
         .gte("created_at", thirtyDaysAgo.toISOString());
 
-      // Get lab orders placed by doctor
       const { data: labOrders } = await supabase
         .from("hospital_diagnostic_orders")
         .select("id, created_at")
@@ -88,19 +87,42 @@ function DoctorDashboard() {
         activePatients: new Set(allEncounters.map((e) => e.id)).size,
       });
     } catch (error) {
-      console.error("Error loading doctor stats:", error);
+      console.error("Error loading doctor analytics stats:", error);
     } finally {
       setLoading(false);
     }
-  }, [hospitalId]);
+  }, [hospitalId, isAuthorized]);
 
   useEffect(() => {
     void loadStats();
   }, [loadStats]);
 
+  // Restrict access display if user lacks admin/IT credentials
+  if (!isAuthorized) {
+    return (
+      <HospitalPortalShell
+        ctx={ctx}
+        title="Restricted Access"
+        referenceLayout="doctor"
+        description="Administrative clearance required."
+        allowed={["hospital_admin", "hospital_it"]}
+      >
+        <Card className="rounded-3xl border-red-200 bg-red-50/50 shadow-sm max-w-lg mx-auto mt-12">
+          <CardContent className="p-8 text-center space-y-3">
+            <ShieldAlert className="w-12 h-12 text-red-600 mx-auto" />
+            <h2 className="text-lg font-black text-slate-900">Restricted Module</h2>
+            <p className="text-xs text-slate-600">
+              This administrative doctor analytics module is restricted exclusively to **Hospital Administrators** and **Hospital IT** personnel.
+            </p>
+          </CardContent>
+        </Card>
+      </HospitalPortalShell>
+    );
+  }
+
   if (loading) {
     return (
-      <HospitalPortalShell ctx={ctx} title="Doctor Dashboard" allowed={["doctor", "hospital_admin"]}>
+      <HospitalPortalShell ctx={ctx} title="Doctor Analytics Dashboard" allowed={["hospital_admin", "hospital_it"]}>
         <div className="flex min-h-[50vh] items-center justify-center">
           <Loader2 className="h-6 w-6 animate-spin text-[#0f766e]" />
         </div>
@@ -142,21 +164,21 @@ function DoctorDashboard() {
   return (
     <HospitalPortalShell
       ctx={ctx}
-      title="Doctor Dashboard"
+      title="Doctor Analytics Dashboard"
       referenceLayout="doctor"
-      description="Your consultation and prescription performance over the last 30 days."
-      allowed={["doctor", "hospital_admin"]}
+      description="Executive performance metrics for physician consultations and prescriptions over the last 30 days."
+      allowed={["hospital_admin", "hospital_it"]}
     >
       <div className="space-y-6">
         {/* Banner Card */}
         <div className="bg-[#0f766e] text-white rounded-3xl p-6 shadow-sm border border-teal-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-teal-200 text-xs font-bold uppercase tracking-wider mb-1">
-              <Building2 className="w-4 h-4" /> {hospitalName} • Physician Metrics
+              <Building2 className="w-4 h-4" /> {hospitalName} • Admin & IT Suite
             </div>
             <h1 className="text-2xl font-black tracking-tight">Clinical Performance & Analytics Dashboard</h1>
             <p className="text-teal-100 text-xs mt-1">
-              Track your 30-day consultation metrics, prescription turnaround, and active diagnostic orders.
+              Track 30-day consultation metrics, prescription turnaround rates, and diagnostic output across hospital departments.
             </p>
           </div>
 
