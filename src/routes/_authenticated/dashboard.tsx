@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  Stethoscope, CalendarDays, ShieldCheck, Pill, FlaskConical, FileText, Users, Building2, ClipboardList, Sparkles, Wrench, Activity, Monitor, HeartPulse, Baby, Scissors, Droplets, Archive, Utensils, Dumbbell, Package, UserCog, Paintbrush, Scan
+  Stethoscope, CalendarDays, ShieldCheck, Pill, FlaskConical, FileText, Users, Building2, ClipboardList, Sparkles, Wrench, Activity, Monitor, HeartPulse, Baby, Scissors, Droplets, Archive, Utensils, Dumbbell, Package, UserCog, Paintbrush, Scan, Truck, BarChart3, Microscope, Shirt, Factory, Video, Store, BedDouble, Cross
 } from "lucide-react";
 import { PayoutReadiness } from "@/components/payout-readiness";
 import { ProfileCompleteness } from "@/components/profile-completeness";
@@ -44,7 +44,7 @@ function Dashboard() {
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-primary">Welcome, {name}</h1>
-          <p className="text-sm text-muted-foreground">Your role-tailored workspace.</p>
+          <p className="text-sm text-muted-foreground">Your role-tailored workspace - 39 Modules Linked to Admin.</p>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {roles.length === 0 && <Badge variant="outline">No role assigned</Badge>}
@@ -61,39 +61,50 @@ function Dashboard() {
 
 function HospitalCards({ role }: { role: AppRole | null }) {
   const isAdmin = role === "hospital_admin" || role === "platform_admin";
-
-  // 26 MODULES - ALL MANAGED BY HOSPITAL ADMIN
   const allModules = [
-    { title: "Hospital Hub", desc: "Overview & reception", to: "/hospital", icon: Building2, cat: "Core" },
-    { title: "Staff & Departments", desc: "Create staff, assign roles", to: "/hospital-admin", icon: ShieldCheck, cat: "Core" },
-    { title: "System Status", desc: "Health, services, storage", to: "/system-status", icon: Monitor, cat: "Core" },
-    { title: "IT & Biomedical", desc: "Devices, maintenance, users", to: "/hospital-it", icon: Wrench, cat: "Core" },
-    { title: "Audit Logs", desc: "Activity history", to: "/audit-logs", icon: FileText, cat: "Core" },
-    { title: "Portal Branding", desc: "Logo, colors, name", to: "/hospital-branding", icon: Paintbrush, cat: "Core" },
+    { title: "Hospital Hub", desc: "Overview & reception", to: "/hospital", icon: Building2, cat: "Core (8)" },
+    { title: "Staff & Departments", desc: "Create staff, roles", to: "/hospital-admin", icon: ShieldCheck, cat: "Core (8)" },
+    { title: "System Status", desc: "Health, services", to: "/system-status", icon: Monitor, cat: "Core (8)" },
+    { title: "IT & Biomedical", desc: "Devices, maintenance", to: "/hospital-it", icon: Wrench, cat: "Core (8)" },
+    { title: "Biomedical", desc: "Biomedical dept", to: "/hospital-biomedical", icon: Wrench, cat: "Core (8)" },
+    { title: "Audit Logs", desc: "Activity history", to: "/audit-logs", icon: FileText, cat: "Core (8)" },
+    { title: "Access Logs", desc: "Who accessed what", to: "/access-logs", icon: FileText, cat: "Core (8)" },
+    { title: "Portal Branding", desc: "Logo, colors", to: "/hospital-branding", icon: Paintbrush, cat: "Core (8)" },
 
-    { title: "Doctor Workstation", desc: "Consults, prescriptions", to: "/hospital-doctor", icon: Stethoscope, cat: "Clinical" },
-    { title: "Nurse / Triage", desc: "Vitals, triage desk", to: "/hospital-nurse", icon: ClipboardList, cat: "Clinical" },
-    { title: "ICU", desc: "Critical care beds", to: "/hospital-icu", icon: Activity, cat: "Clinical" },
-    { title: "Wards / Inpatient", desc: "Admissions, beds", to: "/hospital-wards", icon: Users, cat: "Clinical" },
-    { title: "Care Plans", desc: "Nursing care", to: "/hospital-care", icon: HeartPulse, cat: "Clinical" },
-    { title: "Emergency / ER", desc: "Emergency cases", to: "/hospital-er", icon: Activity, cat: "Clinical" },
-    { title: "Theatre / OT", desc: "Operations, schedule", to: "/hospital-theatre", icon: Scissors, cat: "Clinical" },
-    { title: "Maternity / L&D", desc: "Labour & delivery", to: "/hospital-maternity", icon: Baby, cat: "Clinical" },
+    { title: "Doctor Station", desc: "Consults, prescriptions", to: "/hospital-doctor", icon: Stethoscope, cat: "Clinical (11)" },
+    { title: "Nurse / Triage", desc: "Vitals, triage", to: "/hospital-nurse", icon: ClipboardList, cat: "Clinical (11)" },
+    { title: "ICU", desc: "Critical care", to: "/hospital-icu", icon: Activity, cat: "Clinical (11)" },
+    { title: "Wards", desc: "Admissions, beds", to: "/hospital-wards", icon: Users, cat: "Clinical (11)" },
+    { title: "Care Plans", desc: "Nursing care", to: "/hospital-care", icon: HeartPulse, cat: "Clinical (11)" },
+    { title: "Admissions", desc: "Admissions", to: "/hospital-admissions", icon: BedDouble, cat: "Clinical (11)" },
+    { title: "Surgical OT", desc: "Operations", to: "/hospital-surgical-ot", icon: Scissors, cat: "Clinical (11)" },
+    { title: "Theatre / OT", desc: "Theatre", to: "/hospital-theatre", icon: Scissors, cat: "Clinical (11)" },
+    { title: "Maternity", desc: "Labour & delivery", to: "/hospital-maternity", icon: Baby, cat: "Clinical (11)" },
+    { title: "Injections", desc: "Injection room", to: "/hospital-injections", icon: Pill, cat: "Clinical (11)" },
+    { title: "Oxygen", desc: "Oxygen, gas", to: "/hospital-oxygen", icon: Activity, cat: "Clinical (11)" },
 
-    { title: "Lab", desc: "Tests, samples, results", to: "/hospital-lab", icon: FlaskConical, cat: "Diagnostics" },
-    { title: "Radiology / Imaging", desc: "X-ray, scan, ultrasound", to: "/hospital-radiology", icon: Scan, cat: "Diagnostics" },
-    { title: "Blood Bank", desc: "Blood inventory", to: "/hospital-blood-bank", icon: Droplets, cat: "Diagnostics" },
-    { title: "CSSD", desc: "Sterilization", to: "/hospital-cssd", icon: Sparkles, cat: "Diagnostics" },
+    { title: "Lab", desc: "Tests, samples", to: "/hospital-lab", icon: FlaskConical, cat: "Diagnostics (7)" },
+    { title: "Diagnostics", desc: "All diagnostics", to: "/hospital-diagnostics", icon: Microscope, cat: "Diagnostics (7)" },
+    { title: "Radiology", desc: "X-ray, scan", to: "/hospital-radiology", icon: Scan, cat: "Diagnostics (7)" },
+    { title: "Blood Bank", desc: "Blood inventory", to: "/hospital-blood-bank", icon: Droplets, cat: "Diagnostics (7)" },
+    { title: "CSSD", desc: "Sterilization", to: "/hospital-cssd", icon: Sparkles, cat: "Diagnostics (7)" },
+    { title: "Equipment", desc: "Medical equipment", to: "/hospital-equipment", icon: Factory, cat: "Diagnostics (7)" },
+    { title: "Ambulance", desc: "Ambulance", to: "/hospital-ambulance", icon: Truck, cat: "Diagnostics (7)" },
 
-    { title: "Pharmacy / POS", desc: "Dispensing & sales", to: "/hospital-pos", icon: Pill, cat: "Support" },
-    { title: "Medical Records", desc: "Files, archives, MR", to: "/hospital-records", icon: Archive, cat: "Support" },
-    { title: "Dietary", desc: "Meals, nutrition", to: "/hospital-dietary", icon: Utensils, cat: "Support" },
-    { title: "Physiotherapy", desc: "Rehab, physio", to: "/hospital-physio", icon: Dumbbell, cat: "Support" },
+    { title: "Pharmacy POS", desc: "Dispensing & sales", to: "/hospital-pos", icon: Pill, cat: "Support (6)" },
+    { title: "Kitchen / Dietary", desc: "Meals, nutrition", to: "/hospital-kitchen", icon: Utensils, cat: "Support (6)" },
+    { title: "Laundry", desc: "Linen, laundry", to: "/hospital-laundry", icon: Shirt, cat: "Support (6)" },
+    { title: "Telemedicine", desc: "Virtual care", to: "/hospital-telemedicine", icon: Video, cat: "Support (6)" },
+    { title: "Wholesale", desc: "Wholesale store", to: "/hospital-wholesale", icon: Store, cat: "Support (6)" },
+    { title: "Reception", desc: "Front desk", to: "/hospital-reception", icon: ClipboardList, cat: "Support (6)" },
 
-    { title: "Billing & Finance", desc: "Invoices, payments", to: "/hospital-billing", icon: FileText, cat: "Finance" },
-    { title: "Inventory / Stores", desc: "Stock, supplies", to: "/hospital-inventory", icon: Package, cat: "Finance" },
-    { title: "HR & Payroll", desc: "Staff, payroll", to: "/hospital-hr", icon: UserCog, cat: "Finance" },
-    { title: "Access Logs", desc: "Who accessed what", to: "/access-logs", icon: FileText, cat: "Finance" },
+    { title: "Billing", desc: "Invoices, payments", to: "/hospital-billing", icon: FileText, cat: "Finance & HR (7)" },
+    { title: "Inventory", desc: "Stock, stores", to: "/hospital-inventory", icon: Package, cat: "Finance & HR (7)" },
+    { title: "Payroll / HR", desc: "Staff, payroll", to: "/hospital-payroll", icon: UserCog, cat: "Finance & HR (7)" },
+    { title: "Analytics", desc: "Reports, analytics", to: "/hospital-analytics", icon: BarChart3, cat: "Finance & HR (7)" },
+    { title: "Hospital Modules", desc: "All modules list", to: "/hospital-modules", icon: Building2, cat: "Finance & HR (7)" },
+    { title: "Accounts", desc: "Hospital accounts", to: "/hospital-accounts", icon: FileText, cat: "Finance & HR (7)" },
+    { title: "Doctor Dashboard", desc: "Doctor analytics", to: "/hospital-doctor-dashboard", icon: Stethoscope, cat: "Finance & HR (7)" },
   ];
 
   if (!isAdmin) {
@@ -106,7 +117,7 @@ function HospitalCards({ role }: { role: AppRole | null }) {
           <div className="h-10 w-10 rounded-md bg-primary/10 text-primary flex items-center justify-center"><c.icon className="h-5 w-5" /></div>
           <div><CardTitle className="text-base">{c.title}</CardTitle><CardDescription className="text-xs">{c.desc}</CardDescription></div>
         </CardHeader>
-        <CardContent><Button asChild size="sm"><Link to={c.to}>Open</Link></Button></CardContent>
+        <CardContent><Button asChild size="sm"><Link to={c.to as any}>Open</Link></Button></CardContent>
       </Card>
     );
   }
@@ -115,16 +126,16 @@ function HospitalCards({ role }: { role: AppRole | null }) {
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-bold text-primary uppercase tracking-wider">Hospital Admin - All 26 Modules Dashboard</h2>
-        <Badge className="bg-amber-500">ADMIN HAS FULL ACCESS</Badge>
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <h2 className="text-sm font-bold text-primary uppercase tracking-wider">Hospital Admin - All 39 Modules Dashboard</h2>
+        <Badge className="bg-amber-500 text-white">ADMIN HAS FULL ACCESS</Badge>
       </div>
       {Object.entries(grouped).map(([cat, mods]) => (
         <div key={cat} className="space-y-2">
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase border-l-2 border-primary pl-2">{cat} ({mods.length})</h3>
+          <h3 className="text-xs font-bold text-muted-foreground uppercase border-l-4 border-primary pl-2">{cat}</h3>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {mods.map((c) => (
-              <Card key={c.to} className="hover:border-primary/50 transition shadow-sm hover:shadow">
+              <Card key={c.to} className="hover:border-primary/50 transition shadow-sm hover:shadow-md">
                 <CardHeader className="flex flex-row items-center gap-3 py-3">
                   <div className="h-9 w-9 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0"><c.icon className="h-4 w-4" /></div>
                   <div className="flex-1 min-w-0"><CardTitle className="text-[13px] truncate">{c.title}</CardTitle><CardDescription className="text-[11px] truncate">{c.desc}</CardDescription></div>
@@ -180,7 +191,7 @@ function RoleCards({ role }: { role: AppRole | null }) {
       {cards.map((c) => (
         <Card key={c.title}>
           <CardHeader className="flex flex-row items-center gap-3"><div className="h-10 w-10 rounded-md bg-primary/10 text-primary flex items-center justify-center"><c.icon className="h-5 w-5" /></div><div><CardTitle className="text-base">{c.title}</CardTitle><CardDescription className="text-xs">{c.desc}</CardDescription></div></CardHeader>
-          <CardContent><Button asChild size="sm" variant="outline"><Link to={c.to}>{c.cta}</Link></Button></CardContent>
+          <CardContent><Button asChild size="sm" variant="outline"><Link to={c.to as any}>{c.cta}</Link></Button></CardContent>
         </Card>
       ))}
     </div>
