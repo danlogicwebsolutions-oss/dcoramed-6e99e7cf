@@ -171,4 +171,4 @@ function HospitalHub() {
       <p className="mt-8 text-xs text-muted-foreground"><Badge variant="outline" className="mr-2">Workflow</Badge>Reception → triage → doctor → lab & radiology → doctor review → pharmacy → billing → completed. | 39 Modules Active for VICAR.</p>
     </div>
   );
-}
+}  
