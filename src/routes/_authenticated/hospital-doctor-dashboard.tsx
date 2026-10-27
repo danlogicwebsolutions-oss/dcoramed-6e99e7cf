@@ -4,8 +4,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Stethoscope, FileText, Activity, Clock } from "lucide-react";
+import { Loader2, Stethoscope, FileText, Activity, Clock, Building2, RefreshCw } from "lucide-react";
 import { DoctorOverview } from "@/components/doctor-overview";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/hospital-doctor-dashboard")({
   head: () => ({
@@ -32,6 +33,7 @@ type DoctorStats = {
 function DoctorDashboard() {
   const ctx = useHospital();
   const hospitalId = ctx.hospital?.id ?? null;
+  const hospitalName = ctx.hospital?.name ?? "D-CoRaMed Hospital";
   const [stats, setStats] = useState<DoctorStats | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -98,20 +100,10 @@ function DoctorDashboard() {
 
   if (loading) {
     return (
-      <HospitalPortalShell ctx={ctx} title="Doctor Dashboard" allowed={["doctor"]}>
+      <HospitalPortalShell ctx={ctx} title="Doctor Dashboard" allowed={["doctor", "hospital_admin"]}>
         <div className="flex min-h-[50vh] items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <Loader2 className="h-6 w-6 animate-spin text-[#0f766e]" />
         </div>
-      </HospitalPortalShell>
-    );
-  }
-
-  if (!stats) {
-    return (
-      <HospitalPortalShell ctx={ctx} title="Doctor Dashboard" allowed={["doctor"]}>
-        <Card>
-          <CardContent className="p-6 text-sm text-muted-foreground">No data available.</CardContent>
-        </Card>
       </HospitalPortalShell>
     );
   }
@@ -119,31 +111,31 @@ function DoctorDashboard() {
   const statCards = [
     {
       label: "Consultations",
-      value: stats.totalConsultations,
+      value: stats?.totalConsultations ?? 0,
       icon: Stethoscope,
-      color: "text-blue-600",
-      bgColor: "bg-blue-50",
+      color: "text-teal-700",
+      bgColor: "bg-teal-50 border-teal-200",
     },
     {
       label: "Prescriptions Issued",
-      value: stats.prescriptionsIssued,
+      value: stats?.prescriptionsIssued ?? 0,
       icon: FileText,
-      color: "text-emerald-600",
-      bgColor: "bg-emerald-50",
+      color: "text-emerald-700",
+      bgColor: "bg-emerald-50 border-emerald-200",
     },
     {
       label: "Lab Orders",
-      value: stats.labOrdersPlaced,
+      value: stats?.labOrdersPlaced ?? 0,
       icon: Activity,
-      color: "text-amber-600",
-      bgColor: "bg-amber-50",
+      color: "text-amber-700",
+      bgColor: "bg-amber-50 border-amber-200",
     },
     {
       label: "Avg Consultation Time",
-      value: `${stats.averageConsultationTime}m`,
+      value: `${stats?.averageConsultationTime ?? 0}m`,
       icon: Clock,
-      color: "text-purple-600",
-      bgColor: "bg-purple-50",
+      color: "text-purple-700",
+      bgColor: "bg-purple-50 border-purple-200",
     },
   ];
 
@@ -156,52 +148,70 @@ function DoctorDashboard() {
       allowed={["doctor", "hospital_admin"]}
     >
       <div className="space-y-6">
+        {/* Banner Card */}
+        <div className="bg-[#0f766e] text-white rounded-3xl p-6 shadow-sm border border-teal-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-teal-200 text-xs font-bold uppercase tracking-wider mb-1">
+              <Building2 className="w-4 h-4" /> {hospitalName} • Physician Metrics
+            </div>
+            <h1 className="text-2xl font-black tracking-tight">Clinical Performance & Analytics Dashboard</h1>
+            <p className="text-teal-100 text-xs mt-1">
+              Track your 30-day consultation metrics, prescription turnaround, and active diagnostic orders.
+            </p>
+          </div>
+
+          <Button onClick={loadStats} variant="outline" className="bg-teal-800 hover:bg-teal-900 text-white border-teal-600 text-xs font-bold gap-2">
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh Metrics
+          </Button>
+        </div>
+
         <DoctorOverview hospitalId={hospitalId} />
+
         {/* KPI Cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {statCards.map((card) => {
             const Icon = card.icon;
             return (
-              <Card key={card.label}>
+              <Card key={card.label} className="rounded-2xl border-slate-200 shadow-sm bg-white">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">{card.label}</CardTitle>
-                  <Icon className={`h-5 w-5 ${card.color}`} />
+                  <CardTitle className="text-xs font-bold text-slate-500 uppercase tracking-wide">{card.label}</CardTitle>
+                  <div className={`grid h-10 w-10 place-items-center rounded-xl border ${card.bgColor}`}>
+                    <Icon className={`h-5 w-5 ${card.color}`} />
+                  </div>
                 </CardHeader>
                 <CardContent>
-                  <div className={`rounded-lg ${card.bgColor} p-3`}>
-                    <p className={`text-2xl font-bold ${card.color}`}>{card.value}</p>
-                  </div>
+                  <p className="text-3xl font-black text-slate-900 mt-1">{card.value}</p>
                 </CardContent>
               </Card>
             );
           })}
         </div>
 
-        {/* Summary */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Summary (Last 30 Days)</CardTitle>
+        {/* Summary Card */}
+        <Card className="rounded-2xl border-slate-200 shadow-sm bg-white">
+          <CardHeader className="border-b border-slate-100 pb-3">
+            <CardTitle className="text-sm font-extrabold text-slate-900">30-Day Activity Summary</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">Total Consultations</span>
-              <span className="font-semibold">{stats.totalConsultations}</span>
+          <CardContent className="p-6 space-y-4 text-xs">
+            <div className="flex justify-between items-center py-2 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Total Consultations</span>
+              <span className="font-extrabold text-slate-900 text-sm">{stats?.totalConsultations ?? 0}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">Unique Patients</span>
-              <span className="font-semibold">{stats.activePatients}</span>
+            <div className="flex justify-between items-center py-2 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Unique Patients Seen</span>
+              <span className="font-extrabold text-slate-900 text-sm">{stats?.activePatients ?? 0}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">Prescriptions Issued</span>
-              <span className="font-semibold">{stats.prescriptionsIssued}</span>
+            <div className="flex justify-between items-center py-2 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Total Prescriptions Issued</span>
+              <span className="font-extrabold text-slate-900 text-sm">{stats?.prescriptionsIssued ?? 0}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">Lab Orders Placed</span>
-              <span className="font-semibold">{stats.labOrdersPlaced}</span>
+            <div className="flex justify-between items-center py-2 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Lab & Imaging Orders Placed</span>
+              <span className="font-extrabold text-slate-900 text-sm">{stats?.labOrdersPlaced ?? 0}</span>
             </div>
-            <div className="flex justify-between border-t pt-3">
-              <span className="text-sm text-muted-foreground">Avg Time Per Consultation</span>
-              <span className="font-semibold">{stats.averageConsultationTime} minutes</span>
+            <div className="flex justify-between items-center pt-2">
+              <span className="text-slate-500 font-medium">Average Time Per Consultation</span>
+              <span className="font-extrabold text-teal-800 text-sm">{stats?.averageConsultationTime ?? 0} minutes</span>
             </div>
           </CardContent>
         </Card>
