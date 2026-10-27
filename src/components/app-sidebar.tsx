@@ -77,7 +77,6 @@ const MENUS: Record<string, Group[]> = {
       { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
-      // --- 26 MODULES FIXED - NO MORE 404 ---
       { title: "Blood Bank ISBT", to: "/hospital-blood-bank", icon: Droplets },
       { title: "Laboratory", to: "/hospital-lab", icon: FlaskConical },
       { title: "Radiology PACS", to: "/hospital-radiology", icon: Activity },
@@ -106,6 +105,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Drug Store", to: "/hospital-inventory", icon: Boxes },
       { title: "Accounts & Finance", to: "/hospital-accounts", icon: Calculator },
       { title: "Billing Dashboard", to: "/hospital-billing-dashboard", icon: LayoutDashboard },
+      { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
     ]},
     { label: "Hospital settings", items: [
       { title: "Portal Branding", to: "/hospital-branding", icon: Building2 },
@@ -116,6 +116,7 @@ const MENUS: Record<string, Group[]> = {
     { label: "Front desk", items: [
       { title: "Reception Dashboard", to: "/hospital-reception", icon: LayoutDashboard },
       { title: "Cashier", to: "/hospital-billing", icon: Calculator },
+      { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
       { title: "NHIS Vetting", to: "/hospital-billing-dashboard", icon: Calculator, isDropdown: true, options: [
         { title: "Vetting Dashboard", to: "/hospital-billing-dashboard" },
         { title: "Vetting Queue", to: "/hospital-billing" },
@@ -136,6 +137,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "NHIS Billing", to: "/hospital-billing", search: { tab: "nhis" }, icon: Calculator },
       { title: "Billing Bulk", to: "/hospital-billing-bulk", icon: Receipt },
       { title: "Billing HMO", to: "/hospital-billing-hmo", icon: Receipt },
+      { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
     ]},
   ],
   hospital_doctor: [
@@ -183,6 +185,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
       { title: "Master Control Panel", to: "/admin-hospitals", icon: Globe2 },
       { title: "Verification Queue", to: "/admin-verification", icon: BadgeCheck },
+      { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
     ]},
   ],
 };
