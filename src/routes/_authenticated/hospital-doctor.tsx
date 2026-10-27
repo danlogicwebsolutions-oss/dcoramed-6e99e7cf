@@ -23,17 +23,16 @@ import { DOSE_UNITS, DOSE_AMOUNTS, FREQUENCIES, DURATIONS, QUANTITY_OPTIONS } fr
 import { SelectOrCustom } from "@/components/select-or-custom";
 import { DoctorOverview } from "@/components/doctor-overview";
 import { DoctorAiAssist, VoiceButton } from "@/components/hospital/doctor-ai-assist";
+import { Stethoscope, Printer, FileText, Users, FlaskConical, Pill, CheckCircle2, RefreshCw, SendHorizontal, Building2 } from "lucide-react";
 
 const EMPTY_RX = { medication: "", dosage: "", unit: "mg", frequency: "", duration: "", quantity: "", instructions: "", route: "oral", unitPriceKobo: null as number | null };
-import { Stethoscope, Printer, FileText, Users, FlaskConical, Pill, CheckCircle2 } from "lucide-react";
-
 
 export const Route = createFileRoute("/_authenticated/hospital-doctor")({
   head: () => ({
     meta: [
-      { title: "Hospital Doctor Station — D-Coramed" },
+      { title: "Doctor Station — D-Coramed" },
       { name: "description", content: "Consult hospital patients, review triage vitals, order lab and radiology tests, review results and prescribe medication." },
-      { property: "og:title", content: "Hospital Doctor Station — D-Coramed" },
+      { property: "og:title", content: "Doctor Station — D-Coramed" },
       { property: "og:description", content: "Consult patients, order diagnostics, review results and prescribe." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -67,6 +66,7 @@ function DoctorStation() {
   const { user } = useAuth();
   const clinician = useClinicianIdentity();
   const hospitalId = ctx.hospital?.id ?? null;
+  const hospitalName = ctx.hospital?.name ?? "D-CoRaMed Hospital";
 
   const [rows, setRows] = useState<Encounter[]>([]);
   const [vitals, setVitals] = useState<Vitals[]>([]);
@@ -74,9 +74,11 @@ function DoctorStation() {
   const [scripts, setScripts] = useState<Rx[]>([]);
   const [seenToday, setSeenToday] = useState(0);
   const [selectedEncounter, setSelectedEncounter] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
+    setLoading(true);
     const { data: enc } = await supabase
       .from("hospital_encounters")
       .select(`id, stage, chief_complaint, created_at, encounter_number, visit_type, patient:hospital_patients(${PATIENT_COLUMNS})`)
@@ -94,12 +96,13 @@ function DoctorStation() {
       .eq("hospital_id", hospitalId)
       .gte("created_at", startOfDay.toISOString());
     setSeenToday(count ?? 0);
+    setLoading(false);
 
     const ids = list.map((e) => e.id);
     if (ids.length === 0) { setVitals([]); setOrders([]); setScripts([]); return; }
     const [v, o, p] = await Promise.all([
       supabase.from("hospital_vitals").select("encounter_id, recorded_at, temperature_c, pulse_bpm, systolic_bp, diastolic_bp, spo2_percent, respiratory_rate, weight_kg, notes").eq("hospital_id", hospitalId).in("encounter_id", ids).order("recorded_at", { ascending: false }),
-      supabase.from("hospital_diagnostic_orders").select("id, encounter_id, order_kind, tests, status, result_notes, doctor_review_note, reviewed_at").eq("hospital_id", hospitalId).eq("hospital_id", hospitalId).in("encounter_id", ids).order("created_at", { ascending: false }),
+      supabase.from("hospital_diagnostic_orders").select("id, encounter_id, order_kind, tests, status, result_notes, doctor_review_note, reviewed_at").eq("hospital_id", hospitalId).in("encounter_id", ids).order("created_at", { ascending: false }),
       supabase.from("hospital_prescriptions").select("id, encounter_id, medication, dosage, frequency, duration, status").eq("hospital_id", hospitalId).in("encounter_id", ids).order("created_at"),
     ]);
     setVitals((v.data ?? []) as Vitals[]);
@@ -117,57 +120,94 @@ function DoctorStation() {
   }, [hospitalId, load]);
 
   const stats = useMemo(() => ([
-    { label: "Waiting to be seen", value: rows.filter((r) => r.stage === "doctor").length, icon: Users, tone: "from-blue-500 to-blue-600" },
-    { label: "Awaiting my review", value: rows.filter((r) => r.stage === "review").length, icon: CheckCircle2, tone: "from-purple-500 to-purple-600" },
-    { label: "In lab / imaging", value: rows.filter((r) => r.stage === "diagnostics").length, icon: FlaskConical, tone: "from-amber-500 to-amber-600" },
-    { label: "Consultations today", value: seenToday, icon: Pill, tone: "from-emerald-500 to-emerald-600" },
+    { label: "Waiting to be seen", value: rows.filter((r) => r.stage === "doctor").length, icon: Users, bg: "bg-blue-50 text-blue-700 border-blue-200" },
+    { label: "Awaiting my review", value: rows.filter((r) => r.stage === "review").length, icon: CheckCircle2, bg: "bg-purple-50 text-purple-700 border-purple-200" },
+    { label: "In lab / imaging", value: rows.filter((r) => r.stage === "diagnostics").length, icon: FlaskConical, bg: "bg-amber-50 text-amber-700 border-amber-200" },
+    { label: "Consultations today", value: seenToday, icon: Pill, bg: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   ]), [rows, seenToday]);
 
   return (
     <HospitalPortalShell
       module="private_emr"
       ctx={ctx}
-      title="Doctor station"
+      title="Doctor Consultation Workstation"
       referenceLayout="doctor"
-      description="Review triage vitals, document the consultation, order diagnostics, prescribe, print documents and route the patient onward."
+      description="Review triage vitals, document clinical notes, order diagnostics, prescribe treatments, and route patients."
       allowed={["doctor"]}
     >
-      <div className="doc-premium space-y-4">
-      <DoctorOverview hospitalId={hospitalId} onSelectVisit={(id) => { setSelectedEncounter(id); requestAnimationFrame(() => document.getElementById("doctor-consultation")?.scrollIntoView({ behavior: "auto", block: "start" })); }} />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.map((s) => (
-          <div key={s.label} className="doc-stat rounded-2xl border p-4">
-            <s.icon className="h-5 w-5 opacity-90" aria-hidden />
-            <p className="mt-2 text-3xl font-bold">{s.value}</p>
-            <p className="text-xs opacity-90">{s.label}</p>
+      <div className="space-y-6">
+        {/* Banner Card */}
+        <div className="bg-[#0f766e] text-white rounded-3xl p-6 shadow-sm border border-teal-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-teal-200 text-xs font-bold uppercase tracking-wider mb-1">
+              <Building2 className="w-4 h-4" /> {hospitalName} • Physician Station
+            </div>
+            <h1 className="text-2xl font-black tracking-tight">Clinical Consultation & Treatment Matrix</h1>
+            <p className="text-teal-100 text-xs mt-1">
+              Examine patients, review vital signs, issue structured electronic prescriptions, and manage medical workflows.
+            </p>
           </div>
-        ))}
-      </div>
 
-      {rows.length === 0 ? (
-        <Card><CardContent className="p-6 text-sm text-muted-foreground">No patients in your queue.</CardContent></Card>
-      ) : null}
-      <div className="space-y-4" id="doctor-consultation">
-        {rows.length > 0 && <div className="flex flex-wrap items-center gap-3"><Label>Consultation</Label><Select value={selectedEncounter ?? "all"} onValueChange={(id) => setSelectedEncounter(id === "all" ? null : id)}><SelectTrigger className="w-full sm:w-72"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All waiting patients</SelectItem>{rows.map((e) => <SelectItem key={e.id} value={e.id}>{e.patient?.full_name ?? "Patient"}</SelectItem>)}</SelectContent></Select></div>}
-        {hospitalId && rows.map((e) => (
-          <div key={e.id} hidden={Boolean(selectedEncounter && e.id !== selectedEncounter)}>
-          <ConsultCard
-            key={e.id}
-            encounter={e}
-            hospitalId={hospitalId}
-            hospitalName={ctx.hospital?.name ?? "D-Coramed hospital"}
-            clinician={clinician}
-            userId={user?.id ?? null}
-            vitals={vitals.filter((v) => v.encounter_id === e.id)}
-            orders={orders.filter((o) => o.encounter_id === e.id)}
-            scripts={scripts.filter((s) => s.encounter_id === e.id)}
-            onDone={load}
-          />
-          </div>
-        ))}
-      </div>
-      </div>
+          <Button onClick={load} variant="outline" className="bg-teal-800 hover:bg-teal-900 text-white border-teal-600 text-xs font-bold gap-2">
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh Queue ({rows.length})
+          </Button>
+        </div>
 
+        <DoctorOverview hospitalId={hospitalId} onSelectVisit={(id) => { setSelectedEncounter(id); requestAnimationFrame(() => document.getElementById("doctor-consultation")?.scrollIntoView({ behavior: "smooth", block: "start" })); }} />
+        
+        {/* Statistics Grid */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {stats.map((s) => (
+            <div key={s.label} className={`rounded-2xl border p-4 shadow-sm flex items-center justify-between bg-white`}>
+              <div>
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">{s.label}</p>
+                <p className="mt-1 text-3xl font-black text-slate-900">{s.value}</p>
+              </div>
+              <div className={`grid h-12 w-12 place-items-center rounded-2xl border ${s.bg}`}>
+                <s.icon className="h-6 w-6" aria-hidden />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {rows.length === 0 ? (
+          <Card className="rounded-2xl border-slate-200 shadow-sm">
+            <CardContent className="p-12 text-center text-sm text-slate-400">No patients currently in your active consultation queue.</CardContent>
+          </Card>
+        ) : null}
+
+        <div className="space-y-6" id="doctor-consultation">
+          {rows.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <Label className="text-xs font-bold text-slate-700">Filter Active Consultation:</Label>
+              <Select value={selectedEncounter ?? "all"} onValueChange={(id) => setSelectedEncounter(id === "all" ? null : id)}>
+                <SelectTrigger className="w-full sm:w-80 bg-slate-50 font-bold text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All waiting patients ({rows.length})</SelectItem>
+                  {rows.map((e) => <SelectItem key={e.id} value={e.id}>{e.patient?.full_name ?? "Patient"} ({e.patient?.mrn})</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {hospitalId && rows.map((e) => (
+            <div key={e.id} hidden={Boolean(selectedEncounter && e.id !== selectedEncounter)}>
+              <ConsultCard
+                key={e.id}
+                encounter={e}
+                hospitalId={hospitalId}
+                hospitalName={hospitalName}
+                clinician={clinician}
+                userId={user?.id ?? null}
+                vitals={vitals.filter((v) => v.encounter_id === e.id)}
+                orders={orders.filter((o) => o.encounter_id === e.id)}
+                scripts={scripts.filter((s) => s.encounter_id === e.id)}
+                onDone={load}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
     </HospitalPortalShell>
   );
 }
@@ -193,6 +233,7 @@ function ConsultCard({
   const latest = vitals[0];
   const patient = encounter.patient;
   const resultsPending = orders.some((o) => o.status !== "completed" || !o.reviewed_at);
+
   useEffect(() => {
     void supabase.from("hospital_drugs").select("id, name, unit_price_kobo").eq("hospital_id", hospitalId)
       .eq("is_active", true).order("name").then(({ data, error }) => {
@@ -201,7 +242,6 @@ function ConsultCard({
       });
   }, [hospitalId]);
 
-  /** Reload the last saved note so the doctor continues an in-progress chart. */
   useEffect(() => {
     (async () => {
       const { data } = await supabase
@@ -229,7 +269,7 @@ function ConsultCard({
         ]);
       }
     })();
-  }, [encounter.id]);
+  }, [encounter.id, hospitalId]);
 
   function printConsult() {
     if (!patient) return;
@@ -270,7 +310,6 @@ function ConsultCard({
     });
   }
 
-
   async function saveNote() {
     setBusy(true);
     const { error } = await supabase.from("hospital_clinical_notes").insert({
@@ -284,7 +323,7 @@ function ConsultCard({
     } as never);
     setBusy(false);
     if (error) { toast.error(error.message); return; }
-    toast.success("Consultation note saved");
+    toast.success("Consultation note saved successfully");
     await onDone();
   }
 
@@ -305,7 +344,14 @@ function ConsultCard({
     if (error) { toast.error(error.message); return; }
     setTests("");
     if (routingFailed) toast.warning("Tests saved, but the visit could not move. Do not submit the same tests again.");
-    else toast.success("Tests ordered — patient sent to diagnostics");
+    else {
+      toast.success("Tests ordered — patient routed to diagnostics");
+      const cleanPhone = patient?.phone?.replace(/\D/g, "");
+      if (cleanPhone) {
+        const waText = `🏥 *${hospitalName.toUpperCase()} DIAGNOSTICS*\n\nHello ${patient?.full_name},\nYour doctor has ordered ${orderKind.toUpperCase()} tests: *${list.join(", ")}*.\nPlease proceed to the Laboratory/Radiology unit.`;
+        window.open(`https://wa.me/234${cleanPhone.slice(-10)}?text=${encodeURIComponent(waText)}`, "_blank");
+      }
+    }
     await onDone();
   }
 
@@ -331,16 +377,9 @@ function ConsultCard({
     const { error: routingError } = await supabase.from("hospital_encounters").update({ stage: nextStage }).eq("id", encounter.id).eq("hospital_id", hospitalId);
     setBusy(false);
     setDraft([]);
-    if (routingError) toast.warning("Prescriptions saved, but the visit could not move. Check the remaining tests before sending to pharmacy.");
+    if (routingError) toast.warning("Prescriptions saved, but the visit could not move. Check remaining tests before sending to pharmacy.");
     else if (resultsPending) toast.success("Prescriptions saved — awaiting completed test results and doctor review");
-    else toast.success(hasInjection ? "Prescriptions sent — injections also queued for nurses" : "All prescriptions sent. HMO patients go to NHIS vetting first; private patients to pharmacy.");
-    await onDone();
-  }
-
-  async function moveTo(stage: Stage) {
-    const { error } = await supabase.from("hospital_encounters").update({ stage }).eq("id", encounter.id).eq("hospital_id", hospitalId);
-    if (error) { toast.error(error.message); return; }
-    toast.success(`Sent to ${STAGE_LABEL[stage].toLowerCase()}`);
+    else toast.success(hasInjection ? "Prescriptions sent — injections also queued for nurses" : "Prescriptions sent to pharmacy successfully.");
     await onDone();
   }
 
@@ -363,61 +402,89 @@ function ConsultCard({
   }
 
   return (
-    <Card className="doc-consult">
-      <CardHeader className="doc-consult-head">
-        <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-          <Stethoscope className="h-4 w-4 text-primary" />
-          {encounter.patient?.full_name ?? "Patient"} · {encounter.patient?.mrn ?? ""}
-          <Badge variant="outline">{encounter.stage === "doctor" ? "Patient" : STAGE_LABEL[encounter.stage]}</Badge>
+    <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden bg-white">
+      <CardHeader className="bg-slate-50 border-b border-slate-100 pb-4">
+        <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-sm font-extrabold text-slate-900">
+          <div className="flex items-center gap-2">
+            <Stethoscope className="h-5 w-5 text-[#0f766e]" />
+            <span className="text-base">{encounter.patient?.full_name ?? "Patient"}</span>
+            <span className="font-mono text-slate-500 text-xs">({encounter.patient?.mrn ?? ""})</span>
+          </div>
+          <Badge variant="outline" className="bg-teal-50 text-teal-800 border-teal-200 font-bold uppercase">
+            {encounter.stage === "doctor" ? "Consultation" : STAGE_LABEL[encounter.stage]}
+          </Badge>
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-5">
-        <p className="text-sm text-muted-foreground">
-          {patient ? `${ageSex(patient)}${patient.blood_group ? ` · Blood group ${patient.blood_group}` : ""}${patient.phone ? ` · ${patient.phone}` : ""}` : ""}
-        </p>
-        <AllergyBanner allergies={patient?.allergies ?? null} />
-        <p className="text-sm text-muted-foreground">{encounter.chief_complaint ?? "No complaint recorded."}</p>
-
-        <div className="rounded-lg border p-3 text-sm">
-          <p className="font-semibold">Vitals</p>
-          {latest ? (
-            <>
-              <div className="doc-vitals mt-2">
-                {[["Temp", `${latest.temperature_c ?? "—"}°C`], ["Pulse", `${latest.pulse_bpm ?? "—"} bpm`], ["BP", `${latest.systolic_bp ?? "—"}/${latest.diastolic_bp ?? "—"}`], ["SpO₂", `${latest.spo2_percent ?? "—"}%`], ["Resp. rate", `${latest.respiratory_rate ?? "—"}`], ["Weight", `${latest.weight_kg ?? "—"} kg`]].map(([l, v]) => (
-                  <div key={l} className="doc-vital"><p className="text-[11px] uppercase tracking-wide text-muted-foreground">{l}</p><p className="text-base font-bold">{v}</p></div>
-                ))}
-              </div>
-              {latest.notes ? <p className="mt-2 text-muted-foreground">{latest.notes}</p> : null}
-              {vitals.length > 1 ? (
-                <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
-                  {vitals.slice(1).map((v, i) => (
-                    <li key={i}>
-                      {new Date(v.recorded_at).toLocaleString()} — {v.temperature_c ?? "—"}°C · {v.pulse_bpm ?? "—"} bpm · {v.systolic_bp ?? "—"}/{v.diastolic_bp ?? "—"} · SpO₂ {v.spo2_percent ?? "—"}%
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </>
-          ) : <p className="mt-1 text-muted-foreground">No vitals recorded yet.</p>}
+      <CardContent className="p-6 space-y-6 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100">
+          <span>{patient ? `${ageSex(patient)}${patient.blood_group ? ` · Blood group ${patient.blood_group}` : ""}${patient.phone ? ` · ${patient.phone}` : ""}` : ""}</span>
+          <span className="font-semibold text-slate-900">Chief Complaint: {encounter.chief_complaint ?? "None recorded."}</span>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <AllergyBanner allergies={patient?.allergies ?? null} />
+
+        {/* Vitals Section */}
+        <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50/50 space-y-3">
+          <p className="font-extrabold text-slate-900 flex items-center gap-2">
+            <ActivityIcon className="w-4 h-4 text-[#0f766e]" /> Vital Signs Summary
+          </p>
+          {latest ? (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                {[
+                  ["Temp", `${latest.temperature_c ?? "—"}°C`], 
+                  ["Pulse", `${latest.pulse_bpm ?? "—"} bpm`], 
+                  ["BP", `${latest.systolic_bp ?? "—"}/${latest.diastolic_bp ?? "—"}`], 
+                  ["SpO₂", `${latest.spo2_percent ?? "—"}%`], 
+                  ["Resp. Rate", `${latest.respiratory_rate ?? "—"} rpm`], 
+                  ["Weight", `${latest.weight_kg ?? "—"} kg`]
+                ].map(([l, v]) => (
+                  <div key={l} className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
+                    <p className="text-[10px] uppercase font-bold text-slate-400">{l}</p>
+                    <p className="text-sm font-black text-slate-900 mt-0.5">{v}</p>
+                  </div>
+                ))}
+              </div>
+              {latest.notes ? <p className="text-slate-600 italic">Vitals Note: {latest.notes}</p> : null}
+            </>
+          ) : <p className="text-slate-400 italic">No vitals recorded for this visit yet.</p>}
+        </div>
+
+        {/* Clinical Note Fields */}
+        <div className="grid gap-4 sm:grid-cols-2">
           {(["presenting_complaint", "history", "examination_findings", "assessment", "diagnosis", "plan"] as const).map((k) => (
-            <div key={k} className="doc-field space-y-1">
+            <div key={k} className="space-y-1.5 bg-slate-50/50 p-4 rounded-2xl border border-slate-200">
               <div className="flex items-center justify-between gap-2">
-                <Label className="text-xs capitalize" htmlFor={`${encounter.id}-${k}`}>{k.replace(/_/g, " ")}</Label>
+                <Label className="font-extrabold capitalize text-slate-800" htmlFor={`${encounter.id}-${k}`}>{k.replace(/_/g, " ")}</Label>
                 <VoiceButton label={k.replace(/_/g, " ")} onText={(t) => setNote((n) => ({ ...n, [k]: n[k] ? `${n[k]} ${t}` : t }))} />
               </div>
-              <Textarea id={`${encounter.id}-${k}`} rows={2} value={note[k]} onChange={(e) => setNote({ ...note, [k]: e.target.value })} />
-              {k === "diagnosis" ? <CodeLookupField label="Diagnosis (3 letters)" kind="diagnosis" value={null} disabled={busy}
-                onPick={(picked) => {
-                  if (!picked) return;
-                  setNote((current) => ({ ...current, diagnosis: current.diagnosis ? `${current.diagnosis}; ${picked.name} (${picked.code})` : `${picked.name} (${picked.code})` }));
-                  setCoded((current) => current.some((entry) => entry.kind === "diagnosis" && entry.code === picked.code) ? current : [...current, { ...picked, kind: "diagnosis", system: "ICD-10", at: new Date().toISOString() }]);
-                }} /> : null}
+              <Textarea 
+                id={`${encounter.id}-${k}`} 
+                rows={3} 
+                value={note[k]} 
+                onChange={(e) => setNote({ ...note, [k]: e.target.value })} 
+                className="bg-white text-xs" 
+                placeholder={`Enter ${k.replace(/_/g, " ")}...`}
+              />
+              {k === "diagnosis" ? (
+                <div className="mt-2">
+                  <CodeLookupField 
+                    label="Search ICD-10 Code" 
+                    kind="diagnosis" 
+                    value={null} 
+                    disabled={busy}
+                    onPick={(picked) => {
+                      if (!picked) return;
+                      setNote((current) => ({ ...current, diagnosis: current.diagnosis ? `${current.diagnosis}; ${picked.name} (${picked.code})` : `${picked.name} (${picked.code})` }));
+                      setCoded((current) => current.some((entry) => entry.kind === "diagnosis" && entry.code === picked.code) ? current : [...current, { ...picked, kind: "diagnosis", system: "ICD-10", at: new Date().toISOString() }]);
+                    }} 
+                  />
+                </div>
+              ) : null}
             </div>
           ))}
         </div>
+
         <DoctorAiAssist hospitalId={hospitalId} buildContext={() => [
           `Patient: ${patient ? ageSex(patient) : "unknown"}; allergies: ${patient?.allergies ?? "none recorded"}`,
           `Chief complaint: ${encounter.chief_complaint ?? "-"}`,
@@ -425,97 +492,115 @@ function ConsultCard({
           ...Object.entries(note).map(([key, v]) => `${key.replace(/_/g, " ")}: ${v || "-"}`),
           orders.length ? `Results: ${orders.map((o) => `${o.tests.join(", ")} -> ${o.result_notes ?? o.status}`).join("; ")}` : "",
         ].join("\n")} />
+
         <ClinicalCodingSelector value={coded} onChange={setCoded} disabled={busy} />
 
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" disabled={busy} onClick={saveNote}>Submit chart note</Button>
-          {patient ? <Button size="sm" variant="outline" onClick={() => setShowHistory((value) => !value)}><FileText className="mr-1 h-4 w-4" />{showHistory ? "Hide clinical history" : "Clinical history"}</Button> : null}
-          <Button size="sm" variant="outline" onClick={printConsult}>
-            <Printer className="mr-1 h-4 w-4" /> Print consultation summary
+        <div className="flex flex-wrap items-center gap-2 pt-2">
+          <Button size="sm" className="bg-[#0f766e] hover:bg-teal-800 text-white font-bold rounded-xl" disabled={busy} onClick={saveNote}>Save Chart Note</Button>
+          {patient ? <Button size="sm" variant="outline" className="rounded-xl border-slate-200 font-bold" onClick={() => setShowHistory((value) => !value)}><FileText className="mr-1.5 h-4 w-4 text-[#0f766e]" />{showHistory ? "Hide Clinical History" : "View Clinical History"}</Button> : null}
+          <Button size="sm" variant="outline" className="rounded-xl border-slate-200 font-bold" onClick={printConsult}>
+            <Printer className="mr-1.5 h-4 w-4 text-[#0f766e]" /> Print Summary
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setCert({ ...cert, open: !cert.open })}>
-            <FileText className="mr-1 h-4 w-4" /> Medical certificate
+          <Button size="sm" variant="outline" className="rounded-xl border-slate-200 font-bold" onClick={() => setCert({ ...cert, open: !cert.open })}>
+            <FileText className="mr-1.5 h-4 w-4 text-[#0f766e]" /> Medical Certificate
           </Button>
         </div>
 
         {patient && showHistory ? <PatientChart patient={patient} onClose={() => setShowHistory(false)} /> : null}
 
         {cert.open ? (
-          <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4">
+          <div className="grid gap-3 rounded-2xl border border-teal-200 bg-teal-50/50 p-4 sm:grid-cols-4">
             <div className="space-y-1">
-              <Label className="text-xs">Certificate type</Label>
+              <Label className="font-bold">Certificate Type</Label>
               <Select value={cert.kind} onValueChange={(v) => setCert({ ...cert, kind: v as "sick_leave" | "fitness" })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger className="bg-white"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="sick_leave">Sick leave</SelectItem>
-                  <SelectItem value="fitness">Fitness to resume</SelectItem>
+                  <SelectItem value="sick_leave">Sick Leave</SelectItem>
+                  <SelectItem value="fitness">Fitness to Resume</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">From</Label>
-              <Input type="date" value={cert.from} onChange={(e) => setCert({ ...cert, from: e.target.value })} />
+              <Label className="font-bold">From Date</Label>
+              <Input type="date" value={cert.from} onChange={(e) => setCert({ ...cert, from: e.target.value })} className="bg-white font-mono" />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">To</Label>
-              <Input type="date" value={cert.to} onChange={(e) => setCert({ ...cert, to: e.target.value })} />
+              <Label className="font-bold">To Date</Label>
+              <Input type="date" value={cert.to} onChange={(e) => setCert({ ...cert, to: e.target.value })} className="bg-white font-mono" />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Remarks</Label>
-              <Input value={cert.remarks} onChange={(e) => setCert({ ...cert, remarks: e.target.value })} placeholder="Optional" />
+              <Label className="font-bold">Remarks</Label>
+              <Input value={cert.remarks} onChange={(e) => setCert({ ...cert, remarks: e.target.value })} placeholder="Optional remarks" className="bg-white" />
             </div>
-            <Button size="sm" className="sm:col-span-4 sm:w-fit" onClick={printCertificate}>Generate certificate</Button>
+            <Button size="sm" className="sm:col-span-4 sm:w-fit bg-[#0f766e] text-white font-bold rounded-xl" onClick={printCertificate}>Generate Certificate PDF</Button>
           </div>
         ) : null}
 
-
-
-        <div className="rounded-lg border p-3">
-          <p className="text-sm font-semibold">Diagnostics</p>
-          <div className="mt-2 flex flex-wrap items-end gap-2">
-            <div className="w-40 space-y-1">
-              <Label className="text-xs">Order type</Label>
+        {/* Diagnostics Ordering Section */}
+        <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50/50 space-y-3">
+          <p className="font-extrabold text-slate-900 flex items-center gap-2">
+            <FlaskConical className="w-4 h-4 text-[#0f766e]" /> Diagnostics & Imaging Orders
+          </p>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="w-48 space-y-1">
+              <Label className="font-bold">Order Type</Label>
               <Select value={orderKind} onValueChange={setOrderKind}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger className="bg-white"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="lab">Laboratory</SelectItem>
-                  <SelectItem value="radiology">Radiology / imaging</SelectItem>
+                  <SelectItem value="radiology">Radiology / Imaging</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-            <TestPicker
-              inline
-              key={orderKind}
-              hospitalId={hospitalId}
-              kind={orderKind === "radiology" ? "radiology" : "lab"}
-              selected={tests.split(",").map((t) => t.trim()).filter(Boolean)}
-              onChange={(list) => setTests(list.join(", "))}
-            />
-            <Button size="sm" variant="outline" disabled={busy || !tests.trim()} onClick={orderTests}><FlaskConical className="mr-1 h-4 w-4" />Send {orderKind === "radiology" ? "radiology" : "lab"} requests</Button>
+            <div className="flex-1 min-w-[240px]">
+              <TestPicker
+                inline
+                key={orderKind}
+                hospitalId={hospitalId}
+                kind={orderKind === "radiology" ? "radiology" : "lab"}
+                selected={tests.split(",").map((t) => t.trim()).filter(Boolean)}
+                onChange={(list) => setTests(list.join(", "))}
+              />
+            </div>
+            <Button size="sm" className="bg-[#0f766e] hover:bg-teal-800 text-white font-bold rounded-xl h-9" disabled={busy || !tests.trim()} onClick={orderTests}>
+              <SendHorizontal className="mr-1.5 h-4 w-4" /> Send {orderKind === "radiology" ? "Radiology" : "Lab"} Request
+            </Button>
           </div>
-          <ul className="mt-3 space-y-2">
+          <ul className="space-y-2 mt-3">
             {orders.map((o) => (
               <ResultRow key={o.id} order={o} onReview={reviewOrder} busy={busy} />
             ))}
           </ul>
         </div>
 
-        <div className="rounded-lg border p-3">
-          <p className="text-sm font-semibold">Prescriptions</p>
-          <p className="text-xs text-muted-foreground">Add every drug to the list, then send them all together.</p>
-          <div className="mt-2">
-            {drugList.length > 0 ? <Select value={drugList.find((drug) => drug.name === rx.medication)?.id ?? ""} onValueChange={(id) => {
-              const drug = drugList.find((item) => item.id === id);
-              if (drug) setRx({ ...rx, medication: drug.name, unitPriceKobo: drug.unit_price_kobo });
-            }}><SelectTrigger aria-label="Hospital drug list"><SelectValue placeholder="Select hospital drug" /></SelectTrigger><SelectContent>{drugList.map((drug) => <SelectItem key={drug.id} value={drug.id}>{drug.name}</SelectItem>)}</SelectContent></Select> : null}
+        {/* Prescriptions Section */}
+        <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50/50 space-y-4">
+          <div>
+            <p className="font-extrabold text-slate-900 flex items-center gap-2">
+              <Pill className="w-4 h-4 text-[#0f766e]" /> Prescriptions & Medications
+            </p>
+            <p className="text-[11px] text-slate-500">Build prescription list below, then submit them together to the pharmacy.</p>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {drugList.length > 0 ? (
+              <Select value={drugList.find((drug) => drug.name === rx.medication)?.id ?? ""} onValueChange={(id) => {
+                const drug = drugList.find((item) => item.id === id);
+                if (drug) setRx({ ...rx, medication: drug.name, unitPriceKobo: drug.unit_price_kobo });
+              }}>
+                <SelectTrigger aria-label="Hospital drug list" className="bg-white"><SelectValue placeholder="Select hospital formulary drug" /></SelectTrigger>
+                <SelectContent>{drugList.map((drug) => <SelectItem key={drug.id} value={drug.id}>{drug.name}</SelectItem>)}</SelectContent>
+              </Select>
+            ) : null}
             <CodeLookupField
-              label="Drug (type 3 letters)"
+              label="Or type drug name (3 letters)"
               kind="medication"
               value={rx.medication ? { code: "", name: rx.medication } : null}
               onPick={(p) => setRx({ ...rx, medication: p ? p.name : "", unitPriceKobo: drugList.find((drug) => drug.name.toLowerCase() === p?.name.toLowerCase())?.unit_price_kobo ?? null })}
             />
           </div>
-          <div className="mt-2 grid gap-2 sm:grid-cols-5">
+
+          <div className="grid gap-2 sm:grid-cols-5">
             <SelectOrCustom
               ariaLabel="Dose amount"
               inputMode="decimal"
@@ -525,15 +610,15 @@ function ConsultCard({
               items={DOSE_AMOUNTS.map((a) => ({ value: a, label: `${a} ${rx.unit}` }))}
             />
             <Select value={rx.unit} onValueChange={(v) => setRx({ ...rx, unit: v })}>
-              <SelectTrigger aria-label="Dose unit"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Dose unit" className="bg-white"><SelectValue /></SelectTrigger>
               <SelectContent>{DOSE_UNITS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
             </Select>
             <Select value={rx.frequency} onValueChange={(v) => setRx({ ...rx, frequency: v })}>
-              <SelectTrigger aria-label="Frequency"><SelectValue placeholder="Frequency" /></SelectTrigger>
+              <SelectTrigger aria-label="Frequency" className="bg-white"><SelectValue placeholder="Frequency" /></SelectTrigger>
               <SelectContent>{FREQUENCIES.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
             </Select>
             <Select value={rx.duration} onValueChange={(v) => setRx({ ...rx, duration: v })}>
-              <SelectTrigger aria-label="Duration"><SelectValue placeholder="Duration" /></SelectTrigger>
+              <SelectTrigger aria-label="Duration" className="bg-white"><SelectValue placeholder="Duration" /></SelectTrigger>
               <SelectContent>{DURATIONS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
             </Select>
             <SelectOrCustom
@@ -545,61 +630,99 @@ function ConsultCard({
               items={QUANTITY_OPTIONS.map((q) => ({ value: q, label: q }))}
             />
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <select aria-label="Route" className="h-9 rounded-md border bg-background px-2 text-sm" value={rx.route} onChange={(e) => setRx({ ...rx, route: e.target.value })}>
-              <option value="oral">Oral</option><option value="topical">Topical</option><option value="iv">IV injection</option>
-              <option value="im">IM injection</option><option value="sc">Subcutaneous</option><option value="infusion">Infusion / drip</option>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <select aria-label="Route" className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold" value={rx.route} onChange={(e) => setRx({ ...rx, route: e.target.value })}>
+              <option value="oral">Oral</option><option value="topical">Topical</option><option value="iv">IV Injection</option>
+              <option value="im">IM Injection</option><option value="sc">Subcutaneous</option><option value="infusion">Infusion / Drip</option>
             </select>
-            <Input className="min-w-[14rem] flex-1" placeholder="Instructions" value={rx.instructions} onChange={(e) => setRx({ ...rx, instructions: e.target.value })} />
-            <Button size="sm" variant="outline" disabled={busy} onClick={addRx}>Add to list</Button>
-            <span className="text-sm text-muted-foreground">{rx.unitPriceKobo === null ? "Price confirmed by pharmacy" : `Estimated amount ₦${(rx.unitPriceKobo * Number(rx.quantity || 0) / 100).toLocaleString()}`}</span>
+            <Input className="min-w-[14rem] flex-1 bg-white" placeholder="Special instructions (e.g. after meals)" value={rx.instructions} onChange={(e) => setRx({ ...rx, instructions: e.target.value })} />
+            <Button size="sm" variant="outline" className="rounded-xl border-slate-200 font-bold" disabled={busy} onClick={addRx}>Add to List</Button>
           </div>
+
           {draft.length > 0 ? (
-            <div className="mt-3 rounded-md border border-dashed p-2">
-              <p className="text-xs font-semibold">Not sent yet ({draft.length})</p>
-              <div className="mt-2 overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b">{["Drug", "Dose", "Frequency", "Duration", "Qty", "Amount", ""].map((label, idx) => <th key={idx} className="px-2 py-2 font-medium">{label}</th>)}</tr></thead><tbody>
-                {draft.map((r, i) => (
-                  <tr key={i} className="border-b"><td className="px-2 py-2">{r.medication}</td><td className="px-2 py-2">{r.dosage}</td><td className="px-2 py-2">{r.frequency}</td><td className="px-2 py-2">{r.duration}</td><td className="px-2 py-2">{r.quantity}</td><td className="px-2 py-2">{r.unitPriceKobo === null ? "Pharmacy confirms" : `₦${(Number(r.quantity) * r.unitPriceKobo / 100).toLocaleString()}`}</td><td className="px-2 py-2"><Button size="sm" variant="ghost" onClick={() => setDraft((d) => d.filter((_, idx) => idx !== i))}>Remove</Button></td></tr>
+            <div className="rounded-xl border border-teal-200 bg-white p-3 space-y-2">
+              <p className="font-extrabold text-slate-900">Pending Prescriptions ({draft.length}):</p>
+              <ul className="divide-y divide-slate-100">
+                {draft.map((item, idx) => (
+                  <li key={idx} className="py-2 flex justify-between items-center text-xs">
+                    <div>
+                      <span className="font-bold text-slate-900">{item.medication}</span> — {item.dosage} {item.frequency} for {item.duration} (Qty: {item.quantity}) [{item.route.toUpperCase()}]
+                      {item.instructions ? <span className="block text-[11px] text-slate-500">Note: {item.instructions}</span> : null}
+                    </div>
+                    <Button size="sm" variant="ghost" className="text-red-600 hover:text-red-700 h-7 text-xs" onClick={() => setDraft(draft.filter((_, i) => i !== idx))}>Remove</Button>
+                  </li>
                 ))}
-              </tbody></table></div>
-              <Button className="mt-2" size="sm" disabled={busy} onClick={sendPrescriptions}>Send all prescriptions</Button>
+              </ul>
+              <Button className="w-full bg-[#0f766e] hover:bg-teal-800 text-white font-bold rounded-xl mt-2" disabled={busy} onClick={sendPrescriptions}>
+                Send All Prescriptions to Pharmacy & Patient WhatsApp
+              </Button>
             </div>
           ) : null}
-          <ul className="mt-3 space-y-1 text-sm">
-            {scripts.map((s) => (
-              <li key={s.id} className="flex items-center justify-between rounded border px-3 py-2">
-                <span>{s.medication} {s.dosage ?? ""} {s.frequency ?? ""} {s.duration ?? ""}</span>
-                <Badge variant={s.status === "dispensed" ? "secondary" : "outline"}>{s.status}</Badge>
-              </li>
-            ))}
-          </ul>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" disabled={busy || scripts.length === 0 || resultsPending || draft.length > 0 || Boolean(tests.trim())} onClick={() => moveTo("pharmacy")}><CheckCircle2 className="mr-1 h-4 w-4" />Complete consultation · pharmacy</Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => moveTo("billing")}>Send to billing</Button>
+        {/* Stage Routing Actions */}
+        <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-slate-200">
+          <Label className="font-extrabold text-slate-800">Route Encounter:</Label>
+          <Button size="sm" variant="outline" className="rounded-xl border-slate-200 font-bold" disabled={busy} onClick={() => moveTo("pharmacy")}>Send to Pharmacy</Button>
+          <Button size="sm" variant="outline" className="rounded-xl border-slate-200 font-bold" disabled={busy} onClick={() => moveTo("billing")}>Send to Billing</Button>
+          <Button size="sm" className="bg-[#0f766e] hover:bg-teal-800 text-white font-bold rounded-xl ml-auto" disabled={busy} onClick={() => moveTo("discharge")}>
+            Complete & Discharge Patient
+          </Button>
         </div>
       </CardContent>
     </Card>
   );
 }
 
-function ResultRow({ order, onReview, busy }: { order: DiagOrder; onReview: (id: string, note: string) => void; busy: boolean }) {
-  const [text, setText] = useState(order.doctor_review_note ?? "");
+function ResultRow({ order, onReview, busy }: { order: DiagOrder; onReview: (id: string, note: string) => Promise<void>; busy: boolean }) {
+  const [note, setNote] = useState(order.doctor_review_note ?? "");
+  const isCompleted = order.status === "completed";
+  const isReviewed = Boolean(order.reviewed_at);
+
   return (
-    <li className="rounded border p-3 text-sm">
+    <li className="p-3 rounded-xl border border-slate-200 bg-white space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium">{order.order_kind === "lab" ? "Lab" : "Radiology"}: {order.tests.join(", ")}</span>
-        <Badge variant={order.status === "completed" ? "secondary" : "outline"}>{order.status}</Badge>
+        <span className="font-bold text-slate-900 uppercase">
+          {order.order_kind}: {order.tests.join(", ")}
+        </span>
+        <Badge variant={isCompleted ? "default" : "secondary"} className={isCompleted ? "bg-emerald-50 text-emerald-800 font-bold" : "bg-amber-50 text-amber-800 font-bold"}>
+          {order.status}
+        </Badge>
       </div>
-      {order.result_notes ? <p className="mt-1 text-muted-foreground">Result: {order.result_notes}</p> : null}
-      {order.status === "completed" ? (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <Input className="min-w-[12rem] flex-1" placeholder="Review note" value={text} onChange={(e) => setText(e.target.value)} />
-          {order.reviewed_at ? <Badge variant="secondary">Reviewed</Badge> : null}
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => onReview(order.id, text)}>Save review</Button>
+      {order.result_notes ? (
+        <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-100 text-slate-700">
+          <p className="font-bold text-[11px] text-slate-900 mb-0.5">Results Report:</p>
+          <p>{order.result_notes}</p>
         </div>
+      ) : <p className="text-slate-400 italic">Results pending from laboratory/radiology...</p>}
+
+      {isCompleted && !isReviewed ? (
+        <div className="flex items-center gap-2 pt-1">
+          <Input 
+            className="flex-1 bg-slate-50 text-xs" 
+            placeholder="Review comment (e.g. Reviewed, normal findings)" 
+            value={note} 
+            onChange={(e) => setNote(e.target.value)} 
+          />
+          <Button size="sm" className="bg-[#0f766e] text-white font-bold rounded-xl" disabled={busy} onClick={() => void onReview(order.id, note)}>
+            Confirm Review
+          </Button>
+        </div>
+      ) : isReviewed ? (
+        <p className="text-[11px] text-emerald-700 font-bold flex items-center gap-1">
+          <CheckCircle2 className="w-3.5 h-3.5" /> Reviewed by physician on {new Date(order.reviewed_at!).toLocaleString()}
+          {order.doctor_review_note ? ` — "${order.doctor_review_note}"` : ""}
+        </p>
       ) : null}
     </li>
+  );
+}
+
+function ActivityIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M22 12h-4l-3 9L9 3l-3 9H2" />
+    </svg>
   );
 }
