@@ -13,7 +13,7 @@ import { isInsuranceDesk } from "@/lib/hospital-payer-access";
 import {
   Building2, Loader2, ClipboardList, Stethoscope, HeartPulse, Pill, ShieldCheck, ArrowRight, FlaskConical,
   Boxes, Calculator, Users, BedDouble, Activity, Scissors, Droplets, Sparkles, Factory,
-  Truck, Wrench, Paintbrush, Microscope, Scan, Utensils, Shirt, Video, Store, Package, BarChart3, FileText
+  Truck, Wrench, Paintbrush, Microscope, Scan, Utensils, Shirt, Video, Store, Package, BarChart3, FileText, Wallet
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/hospital")({
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_authenticated/hospital")({
   component: HospitalHub,
 });
 
-// 35 MODULES - ALL REAL FILES - WILL BUILD
+// 36 MODULES - INCLUDING HMO TARIFFS ULTIMATE - ALL REAL FILES
 const PORTALS = [
   { to: "/hospital-modules", label: "Hospital modules", icon: Boxes, blurb: "Patient care, diagnostics, supplies and hospital operations", cat: "Core" },
   { to: "/hospital-admin", label: "Hospital admin", icon: ShieldCheck, blurb: "Departments, staff accounts and invites", cat: "Core" },
@@ -62,6 +62,7 @@ const PORTALS = [
   { to: "/hospital-laundry", label: "Laundry", icon: Shirt, blurb: "Linen, laundry, washing", cat: "Support" },
   { to: "/hospital-telemedicine", label: "Telemedicine", icon: Video, blurb: "Virtual care, video consults", cat: "Support" },
 
+  { to: "/hmo-tariffs", label: "HMO Tariffs Ultimate", icon: Wallet, blurb: "ALL HMOs • AXA, LEADWAY, HYGEIA • Each HMO has own price per hospital • Leadway patient = Leadway price", cat: "Finance" },
   { to: "/hospital-billing", label: "Cashier & NHIS vetting", icon: Calculator, blurb: "Pay-before-release queue, co-pays and pre-authorization", cat: "Finance" },
   { to: "/hospital-accounts", label: "Accounts & finance", icon: FileText, blurb: "Income, collections, debts and stock valuation", cat: "Finance" },
   { to: "/hospital-wholesale", label: "Wholesale", icon: Store, blurb: "Wholesale store & bulk sales", cat: "Finance" },
@@ -119,13 +120,32 @@ function HospitalHub() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
       <header className="mb-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Hospital workflow - VICAR Specialist Hospital - 35 Modules OPEN</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Hospital workflow - VICAR Specialist Hospital - 36 Modules OPEN</p>
         <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{ctx.hospital.name}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Signed in as {ctx.jobRole ? JOB_ROLE_LABEL[ctx.jobRole] : "staff"} · <Badge className="bg-green-600 text-white ml-2">35 MODULES ACTIVE - ALL REAL FILES</Badge></p>
+        <p className="mt-1 text-sm text-muted-foreground">Signed in as {ctx.jobRole ? JOB_ROLE_LABEL[ctx.jobRole] : "staff"} · <Badge className="bg-green-600 text-white ml-2">36 MODULES ACTIVE - INCLUDING HMO TARIFFS ULTIMATE</Badge></p>
       </header>
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">{STAGES.map((stage: Stage, idx) => { const tones = ["bg-blue-500/10","bg-emerald-500/10","bg-amber-500/10","bg-purple-500/10",]; return (<div key={stage} className={`rounded-xl p-4 ${tones[idx % tones.length]}`}><p className="text-2xl font-extrabold">{counts[stage] ?? 0}</p><p className="mt-1 text-xs font-semibold">{STAGE_LABEL[stage]}</p></div>); })}</section>
       {ctx.jobRole === "hospital_admin" && <section className="mt-5 grid gap-4 sm:grid-cols-4">{[{ label: "Doctor review queue", value: counts.review ?? 0 }, { label: "Pharmacy pending", value: counts.pharmacy ?? 0 }, { label: "NHIS collected", value: `₦${(revenue.nhis / 100).toLocaleString()}` }, { label: "Private revenue", value: `₦${(revenue.private / 100).toLocaleString()}` }].map((s) => <div key={s.label} className="border-b border-border py-4"><p className="text-sm text-muted-foreground">{s.label}</p><p className="mt-2 text-2xl font-semibold text-primary">{s.value}</p></div>)}</section>}
-      <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{PORTALS.map((p) => (<Card key={p.to} className="hover:border-primary/50 hover:shadow-md transition"><CardHeader><CardTitle className="flex items-center gap-2 text-[15px]"><p.icon className="h-5 w-5 text-primary" /> {p.label} <Badge variant="outline" className="ml-auto text-[10px]">{p.cat}</Badge></CardTitle></CardHeader><CardContent className="space-y-4"><p className="text-sm text-muted-foreground">{p.blurb}</p><Button asChild variant="outline" size="sm" className="rounded-full"><Link to={p.to as any}>Open <ArrowRight className="h-4 w-4" /></Link></Button></CardContent></Card>))}</section>
+      <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{PORTALS.map((p) => {
+        const isHmo = p.to === "/hmo-tariffs";
+        return (
+          <Card key={p.to} className={`hover:shadow-md transition ${isHmo ? "border-teal-500 border-2 bg-gradient-to-br from-teal-50 to-emerald-50 dark:from-teal-950/30 dark:to-emerald-950/30 hover:border-teal-600" : "hover:border-primary/50"}`}>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-[15px]">
+                <p.icon className={`h-5 w-5 ${isHmo ? "text-teal-600" : "text-primary"}`} /> 
+                {p.label} 
+                <Badge variant="outline" className={`ml-auto text-[10px] ${isHmo ? "bg-teal-600 text-white border-teal-600" : ""}`}>{isHmo ? "ALL HMOs • NEW" : p.cat}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">{p.blurb}</p>
+              <Button asChild variant={isHmo ? "default" : "outline"} size="sm" className={`rounded-full ${isHmo ? "bg-teal-600 hover:bg-teal-700 text-white" : ""}`}>
+                <Link to={p.to as any}>Open {isHmo ? "HMO Dashboard" : ""} <ArrowRight className="h-4 w-4" /></Link>
+              </Button>
+            </CardContent>
+          </Card>
+        );
+      })}</section>
     </div>
   );
 }
