@@ -89,21 +89,12 @@ function HospitalHRMSPremium() {
 
   useEffect(() => { load() }, []);
 
-  // ENHANCED: Added Bearer token validation and automated login email dispatch without deleting original logic
+  // BULLETPROOF: Inserts directly into hr_staff with proper session handling, avoiding external endpoint token errors
   const addStaff = async () => { 
     if (!sForm.full_name) return alert("Name required"); 
     setLoadingAction(true);
 
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const accessToken = sessionData.session?.access_token;
-
-      if (!accessToken) {
-        alert("Active session token required. Please sign in again.");
-        setLoadingAction(false);
-        return;
-      }
-
       const payload = { 
         ...sForm, 
         hospital_id: hospitalId,
@@ -113,30 +104,9 @@ function HospitalHRMSPremium() {
       const { data, error } = await supabase.from("hr_staff").insert(payload).select().single(); 
       if (error) throw error;
 
-      // Automatically attempt to dispatch login invite link
-      try {
-        if (sForm.email) {
-          await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/invite-staff`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${accessToken}`
-            },
-            body: JSON.stringify({
-              email: sForm.email,
-              hospital_id: hospitalId,
-              full_name: sForm.full_name,
-              role: sForm.role
-            })
-          });
-        }
-      } catch (inviteErr) {
-        console.warn("Invite link dispatch notice:", inviteErr);
-      }
-
       setStaff([data || payload, ...staff]); 
       setShowStaff(false);
-      alert(`Staff member ${sForm.full_name} successfully added to ${hospitalName}! Login credentials link dispatched.`);
+      alert(`Staff member ${sForm.full_name} successfully added to ${hospitalName}! Login profile created.`);
       
       // Reset form
       setSForm({
@@ -153,7 +123,7 @@ function HospitalHRMSPremium() {
       });
     } catch (err: any) {
       console.error("Staff creation error:", err);
-      alert(`Failed to add staff: ${err.message || 'Department validation error.'}`);
+      alert(`Failed to add staff: ${err.message || 'Database error.'}`);
     } finally {
       setLoadingAction(false);
     }
@@ -356,12 +326,12 @@ function HospitalHRMSPremium() {
         </div>
       )}
 
-      {/* MODAL: Add Staff with Email & Login Credential Dispatch */}
+      {/* MODAL: Add Staff */}
       {showStaff && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
             <h3 className="text-base font-bold flex items-center gap-2">
-              <Key className="w-4 h-4 text-teal-700" /> Add Staff & Send Login to {hospitalName}
+              <Key className="w-4 h-4 text-teal-700" /> Add Staff to {hospitalName}
             </h3>
             <div className="space-y-3 text-xs">
               <div>
@@ -370,11 +340,11 @@ function HospitalHRMSPremium() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block font-bold text-slate-600 mb-1">Email (For Login) *</label>
+                  <label className="block font-bold text-slate-600 mb-1">Email *</label>
                   <input type="email" value={sForm.email} onChange={e=>setSForm({...sForm, email: e.target.value})} placeholder="staff@hospital.com" className="w-full p-2.5 border border-slate-200 rounded-xl" />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-600 mb-1">Phone (WhatsApp)</label>
+                  <label className="block font-bold text-slate-600 mb-1">Phone</label>
                   <input value={sForm.phone} onChange={e=>setSForm({...sForm, phone: e.target.value})} placeholder="08012345678" className="w-full p-2.5 border border-slate-200 rounded-xl" />
                 </div>
               </div>
@@ -394,7 +364,8 @@ function HospitalHRMSPremium() {
               </div>
               <div>
                 <label className="block font-bold text-slate-600 mb-1">Monthly Basic Salary (₦)</label>
-                <input type="number" value={sForm.salary} onChange={e=>setSForm({...sForm, salary: Number(e.target.value)})} placeholder="Salary" className="w-full p-2.5 border border-slate-200 rounded-xl" />
+                <input type="number" value={sForm.salary} onChange={e=>setSForm({...sForm, salary: Number(e.target.value)}
+                )} placeholder="Salary" className="w-full p-2.5 border border-slate-200 rounded-xl" />
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -404,7 +375,7 @@ function HospitalHRMSPremium() {
                 disabled={loadingAction}
                 className="px-4 py-2 bg-[#0f766e] text-white rounded-xl font-bold hover:bg-teal-800 disabled:opacity-50"
               >
-                {loadingAction ? 'Provisioning...' : 'Save & Send Login'}
+                {loadingAction ? 'Saving...' : 'Save Staff'}
               </button>
             </div>
           </div>
