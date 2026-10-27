@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { HeartPulse } from "lucide-react";
-import { Clock3, Users, ClipboardCheck } from "lucide-react";
+import { HeartPulse, Clock3, Users, ClipboardCheck, Activity, SendHorizontal, RefreshCw } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
 
@@ -20,10 +20,6 @@ export const Route = createFileRoute("/_authenticated/hospital-nurse")({
     meta: [
       { title: "Hospital Triage & Vitals — D-Coramed" },
       { name: "description", content: "Nurse triage station: record patient vitals, capture triage notes and move patients to the doctor's queue." },
-      { property: "og:title", content: "Hospital Triage & Vitals — D-Coramed" },
-      { property: "og:description", content: "Record vitals and move patients into the doctor's queue." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: NurseStation,
@@ -33,7 +29,7 @@ type Row = {
   id: string;
   chief_complaint: string | null;
   created_at: string;
-  patient: { mrn: string; full_name: string; gender: string | null; date_of_birth: string | null } | null;
+  patient: { mrn: string; full_name: string; gender: string | null; date_of_birth: string | null; phone?: string | null } | null;
 };
 
 const VITAL_FIELDS = [
@@ -54,6 +50,7 @@ function NurseStation() {
   const ctx = useHospital();
   const { user } = useAuth();
   const hospitalId = ctx.hospital?.id ?? null;
+  const hospitalName = ctx.hospital?.name ?? "D-CoRaMed Hospital";
   const [rows, setRows] = useState<Row[]>([]);
   const [tab, setTab] = useState("dashboard");
   const [loading, setLoading] = useState(true);
@@ -61,9 +58,10 @@ function NurseStation() {
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
+    setLoading(true);
     const { data, error } = await supabase
       .from("hospital_encounters")
-      .select("id, chief_complaint, created_at, patient:hospital_patients(mrn, full_name, gender, date_of_birth)")
+      .select("id, chief_complaint, created_at, patient:hospital_patients(mrn, full_name, gender, date_of_birth, phone)")
       .eq("hospital_id", hospitalId)
       .eq("status", "open")
       .eq("stage", "triage")
@@ -85,34 +83,72 @@ function NurseStation() {
     <HospitalPortalShell
       module="private_emr"
       ctx={ctx}
-      title="Triage & vitals"
+      title="Triage & Vitals"
       description="Take vitals for every waiting patient, then send them into the doctor's queue."
-      allowed={["nurse"]}
+      allowed={["nurse", "hospital_admin", "receptionist"]}
     >
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList><TabsTrigger value="dashboard">Dashboard</TabsTrigger><TabsTrigger value="triage">Triage & vitals ({rows.length})</TabsTrigger></TabsList>
-        <TabsContent value="dashboard" className="mt-5"><DepartmentDashboard title="Nursing dashboard" loading={loading} error={loadError} onRetry={() => void load()} metrics={[
-          { label: "Awaiting triage", count: rows.length, detail: "Open patients in the nurse queue", icon: HeartPulse, onOpen: () => setTab("triage") },
-          { label: "Today's waiting visits", count: rows.filter((r) => new Date(r.created_at).toDateString() === new Date().toDateString()).length, detail: "Opened today and awaiting triage", icon: Clock3, onOpen: () => setTab("triage") },
-          { label: "Patients waiting", count: rows.length, detail: "Current triage worklist", icon: Users, onOpen: () => setTab("triage") },
-          { label: "Complaints to assess", count: rows.filter((r) => Boolean(r.chief_complaint)).length, detail: "Waiting visits with a recorded complaint", icon: ClipboardCheck, onOpen: () => setTab("triage") },
-        ]} tasks={rows.slice(0, 6).map((r) => ({ id: r.id, title: `${r.patient?.full_name ?? "Patient"} · ${r.patient?.mrn ?? ""}`, detail: r.chief_complaint ?? "Vitals and triage pending", onOpen: () => { setTab("triage"); requestAnimationFrame(() => document.getElementById(`triage-${r.id}`)?.scrollIntoView({ block: "start" })); } }))} /></TabsContent>
-        <TabsContent value="triage" className="mt-5">
-      {rows.length === 0 ? (
-        <Card><CardContent className="p-6 text-sm text-muted-foreground">No patients waiting for triage.</CardContent></Card>
-      ) : null}
-      <div className="space-y-4">
-        {rows.map((r) => (
-          hospitalId ? <TriageCard key={r.id} row={r} hospitalId={hospitalId} userId={user?.id ?? null} onDone={load} /> : null
-        ))}
+      <div className="space-y-6">
+        {/* Banner Card */}
+        <div className="bg-[#0f766e] text-white rounded-3xl p-6 shadow-sm border border-teal-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-teal-200 text-xs font-bold uppercase tracking-wider mb-1">
+              <Activity className="w-4 h-4" /> {hospitalName} • Nursing Station
+            </div>
+            <h1 className="text-2xl font-black tracking-tight">Patient Triage & Vital Signs Matrix</h1>
+            <p className="text-teal-100 text-xs mt-1">
+              Record comprehensive clinical vitals, capture observations, and advance patients to the physician consultation queue.
+            </p>
+          </div>
+
+          <Button onClick={load} variant="outline" className="bg-teal-800 hover:bg-teal-900 text-white border-teal-600 text-xs font-bold gap-2">
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh Queue ({rows.length})
+          </Button>
+        </div>
+
+        <Tabs value={tab} onValueChange={setTab} className="space-y-6">
+          <TabsList className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm flex gap-1 h-auto">
+            <TabsTrigger value="dashboard" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Dashboard</TabsTrigger>
+            <TabsTrigger value="triage" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Triage Queue ({rows.length})</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="dashboard" className="mt-5">
+            <DepartmentDashboard 
+              title="Nursing Triage Dashboard" 
+              loading={loading} 
+              error={loadError} 
+              onRetry={() => void load()} 
+              metrics={[
+                { label: "Awaiting Triage", count: rows.length, detail: "Open patients in the nurse queue", icon: HeartPulse, onOpen: () => setTab("triage") },
+                { label: "Today's Waiting Visits", count: rows.filter((r) => new Date(r.created_at).toDateString() === new Date().toDateString()).length, detail: "Opened today and awaiting triage", icon: Clock3, onOpen: () => setTab("triage") },
+                { label: "Patients Waiting", count: rows.length, detail: "Current triage worklist", icon: Users, onOpen: () => setTab("triage") },
+                { label: "Complaints to Assess", count: rows.filter((r) => Boolean(r.chief_complaint)).length, detail: "Waiting visits with a recorded complaint", icon: ClipboardCheck, onOpen: () => setTab("triage") },
+              ]} 
+              tasks={rows.slice(0, 6).map((r) => ({ 
+                id: r.id, 
+                title: `${r.patient?.full_name ?? "Patient"} · ${r.patient?.mrn ?? ""}`, 
+                detail: r.chief_complaint ?? "Vitals and triage pending", 
+                onOpen: () => { setTab("triage"); requestAnimationFrame(() => document.getElementById(`triage-${r.id}`)?.scrollIntoView({ block: "start" })); } 
+              }))} 
+            />
+          </TabsContent>
+
+          <TabsContent value="triage" className="mt-5 space-y-4">
+            {rows.length === 0 ? (
+              <Card className="rounded-2xl border-slate-200 shadow-sm"><CardContent className="p-12 text-center text-xs text-slate-400 font-medium">No patients currently waiting for triage.</CardContent></Card>
+            ) : null}
+            <div className="space-y-4">
+              {rows.map((r) => (
+                hospitalId ? <TriageCard key={r.id} row={r} hospitalId={hospitalId} hospitalName={hospitalName} userId={user?.id ?? null} onDone={load} /> : null
+              ))}
+            </div>
+          </TabsContent>
+        </Tabs>
       </div>
-        </TabsContent>
-      </Tabs>
     </HospitalPortalShell>
   );
 }
 
-function TriageCard({ row, hospitalId, userId, onDone }: { row: Row; hospitalId: string; userId: string | null; onDone: () => Promise<void> }) {
+function TriageCard({ row, hospitalId, hospitalName, userId, onDone }: { row: Row; hospitalId: string; hospitalName: string; userId: string | null; onDone: () => Promise<void> }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
@@ -131,45 +167,76 @@ function TriageCard({ row, hospitalId, userId, onDone }: { row: Row; hospitalId:
     }
     const { error } = await supabase.from("hospital_vitals").insert(payload as never);
     if (error) { setBusy(false); toast.error(error.message); return; }
+    
     if (advance) {
       const { error: e2 } = await supabase.from("hospital_encounters").update({ stage: "doctor" }).eq("id", row.id).eq("hospital_id", hospitalId);
       if (e2) { setBusy(false); toast.error(e2.message); return; }
+
+      // WhatsApp Clinician Dispatch Notification
+      const patient = row.patient;
+      if (patient?.phone) {
+        const cleanPhone = patient.phone.replace(/\D/g, "");
+        const vitalsSummary = VITAL_FIELDS.map(f => values[f.key] ? `• ${f.label}: ${values[f.key]}` : "").filter(Boolean).join("\n");
+        const waText = `🩺 *${hospitalName.toUpperCase()} NURSING TRIAGE*\n\nPatient: *${patient.full_name}* (MRN: ${patient.mrn})\n\n📊 *Recorded Vitals:*\n${vitalsSummary || 'Routine vitals recorded'}\n\n📝 *Notes:* ${notes || 'None'}\n\nPatient has been routed to the doctor's consultation queue.`;
+        window.open(`https://wa.me/234${cleanPhone.slice(-10)}?text=${encodeURIComponent(waText)}`, "_blank");
+      }
     }
+
     setBusy(false);
-    toast.success(advance ? "Vitals saved — patient sent to the doctor" : "Vitals saved");
+    toast.success(advance ? "Vitals saved — patient sent to the doctor" : "Vitals saved successfully");
     await onDone();
   }
 
   return (
-    <Card id={`triage-${row.id}`}>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <HeartPulse className="h-4 w-4 text-primary" />
-          {row.patient?.full_name ?? "Patient"} · {row.patient?.mrn ?? ""}
-        </CardTitle>
+    <Card id={`triage-${row.id}`} className="rounded-2xl border-slate-200 shadow-sm overflow-hidden">
+      <CardHeader className="border-b border-slate-100 bg-slate-50/50 pb-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+          <CardTitle className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+            <HeartPulse className="h-4 w-4 text-[#0f766e]" />
+            {row.patient?.full_name ?? "Patient"} · <span className="font-mono text-teal-800">{row.patient?.mrn ?? ""}</span>
+          </CardTitle>
+          <Badge variant="outline" className="bg-teal-50 text-teal-800 border-teal-200 w-fit text-[10px] font-bold">
+            Awaiting Triage
+          </Badge>
+        </div>
+        <p className="text-xs text-slate-500 mt-1 font-medium">
+          Chief Complaint: <span className="text-slate-800">{row.chief_complaint ?? "No complaint recorded at reception."}</span>
+        </p>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">{row.chief_complaint ?? "No complaint recorded at reception."}</p>
-        <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      <CardContent className="p-6 space-y-5">
+        <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {VITAL_FIELDS.map((f) => (
-            <div key={f.key} className="space-y-1">
-              <Label className="text-xs" htmlFor={`${row.id}-${f.key}`}>{f.label}</Label>
+            <div key={f.key} className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-700" htmlFor={`${row.id}-${f.key}`}>{f.label}</Label>
               <Input
                 id={`${row.id}-${f.key}`}
                 inputMode="decimal"
+                className="bg-slate-50 font-mono text-xs rounded-xl"
                 value={values[f.key] ?? ""}
                 onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
+                placeholder="—"
               />
             </div>
           ))}
         </div>
-        <div className="space-y-1">
-          <Label className="text-xs" htmlFor={`${row.id}-notes`}>Triage notes</Label>
-          <Textarea id={`${row.id}-notes`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <div className="space-y-1.5">
+          <Label className="text-xs font-bold text-slate-700" htmlFor={`${row.id}-notes`}>Triage Observations & Notes</Label>
+          <Textarea 
+            id={`${row.id}-notes`} 
+            rows={2} 
+            className="bg-slate-50 text-xs rounded-xl"
+            placeholder="Enter clinical notes or observations..."
+            value={notes} 
+            onChange={(e) => setNotes(e.target.value)} 
+          />
         </div>
-        <div className="flex gap-2">
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => save(false)}>Save vitals</Button>
-          <Button size="sm" disabled={busy} onClick={() => save(true)}>Save &amp; send to doctor</Button>
+        <div className="flex flex-wrap gap-3 pt-2">
+          <Button size="sm" variant="outline" className="rounded-xl text-xs font-bold border-slate-200" disabled={busy} onClick={() => save(false)}>
+            Save Vitals Only
+          </Button>
+          <Button size="sm" className="bg-[#0f766e] hover:bg-teal-800 text-white rounded-xl text-xs font-bold shadow-md" disabled={busy} onClick={() => save(true)}>
+            <SendHorizontal className="w-3.5 h-3.5 mr-1.5" /> Save &amp; Send to Doctor
+          </Button>
         </div>
       </CardContent>
     </Card>
