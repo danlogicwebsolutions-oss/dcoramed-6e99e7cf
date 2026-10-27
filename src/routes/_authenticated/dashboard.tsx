@@ -1,6 +1,66 @@
+import { PaymentAlertBanner } from "@/components/payment-alert-banner";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useAuth, ROLE_LABEL, type AppRole, homeForRole } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Stethoscope, CalendarDays, ShieldCheck, Pill, FlaskConical, FileText, Users, Building2, ClipboardList, Sparkles, Wrench,
+} from "lucide-react";
+import { PayoutReadiness } from "@/components/payout-readiness";
+import { ProfileCompleteness } from "@/components/profile-completeness";
+import { ComplianceStatus } from "@/components/compliance-status";
+import { DashboardStats } from "@/components/dashboard-stats";
+import { useHospitalAccount } from "@/hooks/use-hospital-account";
+import { useHospital } from "@/hooks/use-hospital";
+import { DoctorOverview } from "@/components/doctor-overview";
+
+export const Route = createFileRoute("/_authenticated/dashboard")({
+  head: () => ({ meta: [{ title: "Your Clinical Dashboard — D-Coramed" }] }),
+  component: Dashboard,
+});
+
+function Dashboard() {
+  const { profile, user, roles, primaryRole } = useAuth();
+  const { loading: hLoading, isHospital } = useHospitalAccount();
+  const hospital = useHospital();
+  const name = profile?.full_name ?? user?.email ?? "there";
+  const independent = !hLoading && !isHospital;
+
+  if (primaryRole === "doctor" && !hLoading && (!isHospital || !hospital.loading)) return (
+    <div className="reference-workspace mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-8">
+      <header><h1 className="text-3xl font-bold text-primary sm:text-4xl">Dashboard</h1><p className="mt-2 text-sm text-foreground">Welcome back, {name}</p></header>
+      <DoctorOverview hospitalId={isHospital ? hospital.hospital?.id : null} />
+      {independent && user?.id && <><ComplianceStatus userId={user.id} isProvider /><ProfileCompleteness userId={user.id} role={primaryRole} /><PayoutReadiness userId={user.id} /></>}
+      {independent && <ProviderFirstRunPrompt userId={user?.id ?? null} />}
+    </div>
+  );
+
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      {primaryRole === "platform_admin" && <PaymentAlertBanner />}
+      <div className="flex items-start justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-primary">Welcome, {name}</h1>
+          <p className="text-sm text-muted-foreground">Your role-tailored workspace.</p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {roles.length === 0 && <Badge variant="outline">No role assigned</Badge>}
+          {roles.map((r) => (<Badge key={r} variant={r === "platform_admin" ? "default" : "secondary"}>{ROLE_LABEL[r]}</Badge>))}
+        </div>
+      </div>
+      {independent && user?.id && (<ComplianceStatus userId={user.id} isProvider={primaryRole === "doctor" || primaryRole === "nurse" || primaryRole === "hospital_admin"} />)}
+      {independent && user?.id && <ProfileCompleteness userId={user.id} role={primaryRole} />}
+      {independent && <DashboardStats role={primaryRole} userId={user?.id ?? null} />}
+      {isHospital ? <HospitalCards role={primaryRole} /> : independent ? <RoleCards role={primaryRole} /> : null}
+    </div>
+  );
+}
+
 function HospitalCards({ role }: { role: AppRole | null }) {
   const isAdmin = role === "hospital_admin" || role === "platform_admin";
-
   const allModules = [
     { title: "Hospital Hub", desc: "Overview & reception", to: "/hospital", icon: Building2, adminOnly: false },
     { title: "Staff & Departments", desc: "Create staff, assign roles", to: "/hospital-admin", icon: ShieldCheck, adminOnly: true },
@@ -12,16 +72,13 @@ function HospitalCards({ role }: { role: AppRole | null }) {
     { title: "Wards / Inpatient", desc: "Admissions, beds", to: "/hospital-wards", icon: Users, adminOnly: false },
     { title: "Care / Nursing Care", desc: "Care plans", to: "/hospital-care", icon: ClipboardList, adminOnly: false },
     { title: "CSSD", desc: "Sterilization", to: "/hospital-cssd", icon: Sparkles, adminOnly: true },
-    { title: "IT & Biomedical", desc: "Devices, maintenance", to: "/hospital-it", icon: ShieldCheck, adminOnly: true },
+    { title: "IT & Biomedical", desc: "Devices, maintenance", to: "/hospital-it", icon: Wrench, adminOnly: true },
     { title: "Billing & Finance", desc: "Invoices, payments", to: "/hospital-billing", icon: FileText, adminOnly: true },
   ];
-
   const visible = isAdmin ? allModules : allModules.filter(m => !m.adminOnly);
 
-  // For non-admin roles, keep old single-workstation logic if you want
   if (!isAdmin) {
-    const c =
-      role === "doctor" ? { title: "Doctor workstation", to: "/hospital-doctor", icon: Stethoscope, desc: "Your ward" }
+    const c = role === "doctor" ? { title: "Doctor workstation", to: "/hospital-doctor", icon: Stethoscope, desc: "Your ward" }
       : role === "nurse" ? { title: "Triage / vitals desk", to: "/hospital-nurse", icon: ClipboardList, desc: "Your workflow" }
       : { title: "Reception & billing", to: "/hospital", icon: ClipboardList, desc: "Front desk" };
     return (
@@ -35,30 +92,76 @@ function HospitalCards({ role }: { role: AppRole | null }) {
     );
   }
 
-  // ADMIN sees ALL modules
   return (
     <div className="space-y-3">
-      <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Hospital Admin - All Modules</h2>
+      <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Hospital Admin - All Modules (12)</h2>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {visible.map((c) => (
           <Card key={c.to} className={c.adminOnly ? "border-amber-200 bg-amber-50/30" : ""}>
             <CardHeader className="flex flex-row items-center gap-3">
-              <div className="h-10 w-10 rounded-md bg-primary/10 text-primary flex items-center justify-center">
-                <c.icon className="h-5 w-5" />
-              </div>
-              <div>
-                <CardTitle className="text-sm flex gap-2 items-center">{c.title} {c.adminOnly && <Badge variant="outline" className="text-[10px]">ADMIN</Badge>}</CardTitle>
-                <CardDescription className="text-xs">{c.desc}</CardDescription>
-              </div>
+              <div className="h-10 w-10 rounded-md bg-primary/10 text-primary flex items-center justify-center"><c.icon className="h-5 w-5" /></div>
+              <div><CardTitle className="text-sm flex gap-2 items-center">{c.title} {c.adminOnly && <Badge variant="outline" className="text-[10px]">ADMIN</Badge>}</CardTitle><CardDescription className="text-xs">{c.desc}</CardDescription></div>
             </CardHeader>
-            <CardContent>
-              <Button asChild size="sm" variant={c.adminOnly ? "default" : "outline"} className="w-full">
-                <Link to={c.to}>Open {c.title}</Link>
-              </Button>
-            </CardContent>
+            <CardContent><Button asChild size="sm" variant={c.adminOnly ? "default" : "outline"} className="w-full"><Link to={c.to}>Open</Link></Button></CardContent>
           </Card>
         ))}
       </div>
     </div>
   );
+}
+
+function ProviderFirstRunPrompt({ userId }: { userId: string | null }) {
+  const { primaryRole, user } = useAuth();
+  const navigate = useNavigate();
+  const [needsSetup, setNeedsSetup] = useState(false);
+  useEffect(() => {
+    (async () => {
+      if(!primaryRole || !user?.id) return;
+      if(window.location.pathname !== '/dashboard') return;
+      const { data: prof } = await supabase.from('profiles').select('institution_id').eq('id', user.id).maybeSingle();
+      const hasHospital = !!(prof as any)?.institution_id;
+      if(hasHospital && primaryRole !== 'patient' && primaryRole !== 'platform_admin'){ navigate({to: '/hospital' as any, replace: true}); return; }
+      const home = homeForRole(primaryRole);
+      if(home !== '/dashboard'){ navigate({to: home as any, replace: true}); }
+    })();
+  }, [primaryRole, navigate, user?.id]);
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    (async () => {
+      const { count } = await supabase.from("provider_availability").select("id", { head: true, count: "exact" }).eq("provider_id", userId).eq("active", true);
+      if (!cancelled) setNeedsSetup((count ?? 0) === 0);
+    })();
+    return () => { cancelled = true; };
+  }, [userId]);
+  if (!needsSetup) return null;
+  return (
+    <div className="relative overflow-hidden rounded-2xl border border-accent/40 bg-gradient-to-r from-primary/10 via-accent/10 to-primary/5 p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+      <div className="h-10 w-10 rounded-xl bg-accent/20 text-accent flex items-center justify-center shrink-0"><Sparkles className="h-5 w-5" /></div>
+      <div className="flex-1"><h2 className="font-semibold text-primary">Publish your first availability</h2><p className="text-sm text-muted-foreground">Patients cannot book you until you set weekly slots.</p></div>
+      <Button asChild><Link to="/availability">Add your first availability</Link></Button>
+    </div>
+  );
+}
+
+function RoleCards({ role }: { role: AppRole | null }) {
+  const cards = getCardsForRole(role);
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {cards.map((c) => (
+        <Card key={c.title}>
+          <CardHeader className="flex flex-row items-center gap-3"><div className="h-10 w-10 rounded-md bg-primary/10 text-primary flex items-center justify-center"><c.icon className="h-5 w-5" /></div><div><CardTitle className="text-base">{c.title}</CardTitle><CardDescription className="text-xs">{c.desc}</CardDescription></div></CardHeader>
+          <CardContent><Button asChild size="sm" variant="outline"><Link to={c.to}>{c.cta}</Link></Button></CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function getCardsForRole(role: AppRole | null) {
+  switch (role) {
+    case "platform_admin": return [{ title: "Vetting queue", desc: "Approve credentials.", to: "/admin", cta: "Open queue", icon: ShieldCheck }];
+    case "hospital_admin": return [{ title: "Hospital workflow hub", desc: "All modules", to: "/hospital", cta: "Open hub", icon: Building2 }];
+    default: return [{ title: "Book a consult", desc: "Speak to provider.", to: "/booking", cta: "Book now", icon: CalendarDays }];
+  }
 }
