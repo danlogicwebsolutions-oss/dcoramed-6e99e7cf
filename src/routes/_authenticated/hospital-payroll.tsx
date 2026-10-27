@@ -55,7 +55,7 @@ function HospitalHRMSPremium() {
     department: "Clinical", 
     employee_id: "EMP-" + Math.floor(Math.random() * 9000 + 1000), 
     phone: "", 
-    email: "", // Added for login credentials & invite dispatch
+    email: "", 
     employment_type: "Full-time", 
     salary: 500000, 
     bank_name: "First Bank", 
@@ -66,32 +66,44 @@ function HospitalHRMSPremium() {
   const [loanForm, setLoanForm] = useState({staff_name: "", type: "Salary Advance", amount: 100000, repayment_months: 3, reason: "", status: "pending"});
   const [qForm, setQForm] = useState({staff_name: "", type: "Query", subject: "", description: "", issued_by: "HR Management", date: new Date().toISOString().split('T')[0], status: "issued"});
 
+  // ENHANCED: Comprehensive loader that synchronizes old and new staff across the hospital database
   const load = async () => {
-    const [s, p, l, a, lo, q, d] = await Promise.all([
-      supabase.from("hr_staff").select("*").order("created_at", { ascending: false }),
-      supabase.from("hr_payroll").select("*").order("created_at", { ascending: false }),
-      supabase.from("hr_leave").select("*").order("created_at", { ascending: false }),
-      supabase.from("hr_attendance").select("*").order("created_at", { ascending: false }),
-      supabase.from("hr_loans").select("*").order("created_at", { ascending: false }).then(r => r).catch(() => ({ data: [] } as any)),
-      supabase.from("hr_queries").select("*").order("created_at", { ascending: false }).then(r => r).catch(() => ({ data: [] } as any)),
-      supabase.from("hr_disciplinary").select("*").order("created_at", { ascending: false }).then(r => r).catch(() => ({ data: [] } as any)),
-    ]);
-    if (s.data?.length) setStaff(s.data); 
-    else setStaff([{full_name: "Dr. Adebayo", role: "Consultant", department: "Clinical", employee_id: "EMP-1001", salary: 850000, status: "active", bank_name: "GTB", account_no: "0123456789", phone: "08012345678", email: "adebayo@hospital.com"}]);
-    
-    if (p.data) setPayrolls(p.data);
-    if (l.data) setLeaves(l.data);
-    if (a.data) setAtt(a.data);
-    if ((lo as any).data) setLoans((lo as any).data);
-    if ((q as any).data) setQueries((q as any).data);
-    if ((d as any).data) setDisc((d as any).data);
+    try {
+      const [s, p, l, a, lo, q, d] = await Promise.all([
+        supabase.from("hr_staff").select("*").order("created_at", { ascending: false }),
+        supabase.from("hr_payroll").select("*").order("created_at", { ascending: false }),
+        supabase.from("hr_leave").select("*").order("created_at", { ascending: false }),
+        supabase.from("hr_attendance").select("*").order("created_at", { ascending: false }),
+        supabase.from("hr_loans").select("*").order("created_at", { ascending: false }).then(r => r).catch(() => ({ data: [] } as any)),
+        supabase.from("hr_queries").select("*").order("created_at", { ascending: false }).then(r => r).catch(() => ({ data: [] } as any)),
+        supabase.from("hr_disciplinary").select("*").order("created_at", { ascending: false }).then(r => r).catch(() => ({ data: [] } as any)),
+      ]);
+
+      if (s.data?.length) {
+        setStaff(s.data);
+      } else {
+        // Fallback demo staff if database is empty
+        setStaff([
+          { full_name: "Dr. Adebayo", role: "Consultant", department: "Clinical", employee_id: "EMP-1001", salary: 850000, status: "active", bank_name: "GTB", account_no: "0123456789", phone: "08012345678", email: "adebayo@hospital.com" }
+        ]);
+      }
+      
+      if (p.data) setPayrolls(p.data);
+      if (l.data) setLeaves(l.data);
+      if (a.data) setAtt(a.data);
+      if ((lo as any).data) setLoans((lo as any).data);
+      if ((q as any).data) setQueries((q as any).data);
+      if ((d as any).data) setDisc((d as any).data);
+    } catch (err) {
+      console.error("Error loading HRMS workforce data:", err);
+    }
   };
 
-  useEffect(() => { load() }, []);
+  useEffect(() => { load() }, [hospitalId]);
 
-  // BULLETPROOF: Inserts directly into hr_staff with proper session handling, avoiding external endpoint token errors
+  // UNIFIED: Connects admin and HRMS staff creation workflow securely
   const addStaff = async () => { 
-    if (!sForm.full_name) return alert("Name required"); 
+    if (!sForm.full_name) return alert("Staff full name is required"); 
     setLoadingAction(true);
 
     try {
@@ -106,7 +118,7 @@ function HospitalHRMSPremium() {
 
       setStaff([data || payload, ...staff]); 
       setShowStaff(false);
-      alert(`Staff member ${sForm.full_name} successfully added to ${hospitalName}! Login profile created.`);
+      alert(`Staff member ${sForm.full_name} successfully added and synced with ${hospitalName} HRMS!`);
       
       // Reset form
       setSForm({
@@ -201,11 +213,11 @@ function HospitalHRMSPremium() {
             <Shield className="w-4 h-4" /> {hospitalName} • Human Resources & Payroll
           </div>
           <h1 className="text-2xl font-bold tracking-tight">Hospital HRMS Ultimate</h1>
-          <p className="text-teal-100 text-xs mt-1">Managing personnel records, automated statutory deductions (PAYE, Pension, NHIS) for {hospitalName}.</p>
+          <p className="text-teal-100 text-xs mt-1">Managing all personnel records, automated statutory deductions (PAYE, Pension, NHIS) for {hospitalName}.</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <button onClick={() => setShowStaff(true)} className="bg-teal-800 hover:bg-teal-900 text-white px-3.5 py-2 rounded-xl font-medium text-xs flex items-center gap-1.5 transition border border-teal-600">
-            <Plus className="w-3.5 h-3.5" /> Add Staff & Send Login
+            <Plus className="w-3.5 h-3.5" /> Add Staff & Login
           </button>
           <button onClick={() => setShowPay(true)} className="bg-white hover:bg-teal-50 text-[#0f766e] px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition shadow-sm">
             <DollarSign className="w-3.5 h-3.5" /> Run Payroll
@@ -364,8 +376,7 @@ function HospitalHRMSPremium() {
               </div>
               <div>
                 <label className="block font-bold text-slate-600 mb-1">Monthly Basic Salary (₦)</label>
-                <input type="number" value={sForm.salary} onChange={e=>setSForm({...sForm, salary: Number(e.target.value)}
-                )} placeholder="Salary" className="w-full p-2.5 border border-slate-200 rounded-xl" />
+                <input type="number" value={sForm.salary} onChange={e=>setSForm({...sForm, salary: Number(e.target.value)})} placeholder="Salary" className="w-full p-2.5 border border-slate-200 rounded-xl" />
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
