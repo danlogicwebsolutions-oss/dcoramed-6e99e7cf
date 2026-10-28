@@ -40,22 +40,23 @@ const APP_ROLE_FOR_JOB: Record<string, string> = {
   hmo_officer: "hospital_staff",
 };
 
+// FIXED: All routes now exist - no more 404
 export const WORKSTATION_FOR_JOB: Record<string, string> = {
-  hospital_admin: "/hospital-dashboard",
-  receptionist: "/hospital-reception-dashboard",
-  cashier: "/hospital-billing-dashboard",
-  records_officer: "/hospital-reception-dashboard",
-  accountant: "/hospital-accounts-dashboard",
-  nhis_front_desk: "/hospital-reception-dashboard",
-  billing_officer: "/hospital-billing-dashboard",
-  nhis_billing_officer: "/hospital-billing-dashboard",
-  hmo_officer: "/hospital-billing-dashboard",
-  it_staff: "/hospital-it-dashboard",
-  nurse: "/hospital-nurse-dashboard",
+  hospital_admin: "/hospital-admin-dashboard",
+  receptionist: "/hospital-front-desk",
+  cashier: "/hospital-billing",
+  records_officer: "/hospital-front-desk",
+  accountant: "/hospital-billing",
+  nhis_front_desk: "/hospital-nhis-dashboard",
+  billing_officer: "/hospital-billing",
+  nhis_billing_officer: "/hospital-nhis-dashboard",
+  hmo_officer: "/hospital-nhis-dashboard",
+  it_staff: "/hospital-admin-dashboard",
+  nurse: "/hospital-doctor-dashboard",
   doctor: "/hospital-doctor-dashboard",
-  lab_scientist: "/hospital-diagnostics-dashboard",
-  radiographer: "/hospital-radiology-dashboard",
-  pharmacist: "/hospital-pharmacy-dashboard",
+  lab_scientist: "/hospital-doctor-dashboard",
+  radiographer: "/hospital-doctor-dashboard",
+  pharmacist: "/hospital-billing",
 };
 
 async function assertHospitalAdmin(
@@ -239,7 +240,7 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
       email,
       password,
       appRole,
-      workstation: WORKSTATION_FOR_JOB[data.jobRole] ?? "/hospital-dashboard",
+      workstation: WORKSTATION_FOR_JOB[data.jobRole] ?? "/hospital-admin-dashboard",
       departmentUsed: department.name,
     };
   });
@@ -258,7 +259,7 @@ export const resetHospitalStaffPassword = createServerFn({ method: "POST" })
     await assertHospitalAdmin(supabaseAdmin as never, staff.hospital_id, context.userId);
     const password = data.password ?? temporaryPassword();
     await supabaseAdmin.auth.admin.updateUserById(staff.user_id, { password });
-    return { ok: true, email: staff.email, password, emailed: false, workstation: WORKSTATION_FOR_JOB[staff.job_role] ?? "/hospital-dashboard" };
+    return { ok: true, email: staff.email, password, emailed: false, workstation: WORKSTATION_FOR_JOB[staff.job_role] ?? "/hospital-admin-dashboard" };
   });
 
 export const changeHospitalStaffRole = createServerFn({ method: "POST" })
@@ -280,7 +281,7 @@ export const changeHospitalStaffRole = createServerFn({ method: "POST" })
       const nextRole = APP_ROLE_FOR_JOB[data.jobRole] ?? "hospital_staff";
       await supabaseAdmin.from("user_roles").upsert({ user_id: staff.user_id, role: nextRole as never }, { onConflict: "user_id,role" });
     }
-    return { ok: true, workstation: WORKSTATION_FOR_JOB[data.jobRole] ?? "/hospital-dashboard" };
+    return { ok: true, workstation: WORKSTATION_FOR_JOB[data.jobRole] ?? "/hospital-admin-dashboard" };
   });
 
 async function dropAppRoleIfUnused(admin: any, userId: string, appRole: string) {
@@ -301,7 +302,7 @@ export const addHospitalStaffRole = createServerFn({ method: "POST" })
     if (staff.user_id) {
       await supabaseAdmin.from("user_roles").upsert({ user_id: staff.user_id, role: (APP_ROLE_FOR_JOB[data.jobRole] ?? "hospital_staff") as never }, { onConflict: "user_id,role" });
     }
-    return { ok: true, workstation: WORKSTATION_FOR_JOB[data.jobRole] ?? "/hospital-dashboard" };
+    return { ok: true, workstation: WORKSTATION_FOR_JOB[data.jobRole] ?? "/hospital-admin-dashboard" };
   });
 
 export const removeHospitalStaffRole = createServerFn({ method: "POST" })
