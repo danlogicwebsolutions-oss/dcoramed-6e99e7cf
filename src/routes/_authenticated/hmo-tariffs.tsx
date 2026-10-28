@@ -94,7 +94,10 @@ function UltimateHmoCatalog() {
 
   const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newItemName || !newItemCode || !hospitalId) return
+    if (!newItemName || !newItemCode || !hospitalId) {
+      alert('Hospital not loaded - refresh page')
+      return
+    }
     try {
       const newItem = {
         code: newItemCode.toUpperCase().trim(),
@@ -124,7 +127,12 @@ function UltimateHmoCatalog() {
 
   const handleCsvUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (!file || !hospitalId) return
+    if (!file) return
+    if (!hospitalId) {
+      alert('Hospital ID not loaded yet. Refresh and wait for hospital name to appear at top.')
+      e.target.value = ''
+      return
+    }
     setUploadingCsv(true)
     const reader = new FileReader()
     reader.onload = async (event) => {
@@ -209,10 +217,13 @@ function UltimateHmoCatalog() {
             <button onClick={() => setIsTemplateModalOpen(true)} className="bg-teal-900 hover:bg-teal-950 text-teal-100 px-3.5 py-2.5 rounded-xl text-xs font-bold transition border border-teal-700 flex items-center gap-1.5">
               <FileText className="w-4 h-4" /> CSV Guide
             </button>
-            <label className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-sm">
+            
+            {/* FIXED UPLOAD - NOW CLICKS */}
+            <input type="file" accept=".csv" onChange={handleCsvUpload} className="hidden" id="hmo-csv-input" />
+            <label htmlFor="hmo-csv-input" className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-sm select-none">
               <Upload className="w-4 h-4" /> {uploadingCsv ? 'Uploading...' : `Upload CSV (${selectedHMO})`}
-              <input type="file" accept=".csv" onChange={handleCsvUpload} className="hidden" disabled={uploadingCsv || !hospitalId} />
             </label>
+
             <button onClick={fetchData} className="bg-teal-800 hover:bg-teal-900 text-white p-2.5 rounded-xl transition border border-teal-600 flex items-center gap-2 text-xs font-bold">
               <RefreshCw className="w-4 h-4" /> Sync
             </button>
