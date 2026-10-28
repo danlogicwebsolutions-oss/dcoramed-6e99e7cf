@@ -55,3 +55,5 @@
 - [x] HMS P4: admin config (HMO list, tariffs, co-pay, validity days)
 - [x] HMS P5: announcement ticker + patient broadcasts
 - [x] HMS P6: accounting expenses, profit/loss, HMO receivables
+
+- [ ] Externally added hospital pages (lab, radiology, payroll, HMO tariffs, billing dashboard, modules, patient portal, ICU, IT) query fields/tables the database lacks; type checks suppressed — realign each with the real data layout.
