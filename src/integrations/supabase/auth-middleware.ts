@@ -24,53 +24,84 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
   };
 }
 
-// FIX: Extract access token from Supabase cookie (TanStack Start uses cookies, not Bearer header)
+// 100% FIX: Handles Supabase chunked cookies (sb-xxx-auth-token.0, .1, .2 etc) + base64
 function getTokenFromCookies(cookieHeader: string | null): string | null {
   if (!cookieHeader) return null;
   try {
-    // Supabase cookie is like: sb-<project>-auth-token=base64Json
-    const cookies = cookieHeader.split(';').map(c => c.trim());
-    for (const cookie of cookies) {
-      if (cookie.includes('-auth-token')) {
-        const value = cookie.split('=')[1];
-        if (!value) continue;
-        // Try to decode - it may be base64 encoded JSON like ["access_token","refresh_token"] or {"access_token":...}
-        try {
-          // URL decode first
-          const decoded = decodeURIComponent(value);
-          // Remove base64 wrapper if starts with base64-
-          let jsonStr = decoded;
-          if (decoded.startsWith('base64-')) {
-            jsonStr = atob(decoded.replace('base64-', ''));
-          } else {
-            // Try atob directly
-            try { jsonStr = atob(decoded); } catch { jsonStr = decoded; }
-          }
-          const parsed = JSON.parse(jsonStr);
-          // Format can be array [access_token, refresh] or object {access_token}
-          if (Array.isArray(parsed) && parsed[0]) return parsed[0];
-          if (parsed?.access_token) return parsed.access_token;
-          if (parsed?.accessToken) return parsed.accessToken;
-          if (typeof parsed === 'string' && parsed.split('.').length === 3) return parsed;
-        } catch {
-          // If not JSON, maybe it's the token directly
-          if (value.split('.').length === 3) return value;
+    const cookieMap = new Map<string, string>();
+    cookieHeader.split(';').forEach(c => {
+      const idx = c.indexOf('=');
+      if (idx === -1) return;
+      const k = c.substring(0, idx).trim();
+      const v = c.substring(idx + 1).trim();
+      cookieMap.set(k, v);
+    });
+
+    // Collect all auth token chunks
+    let combinedValue = '';
+    let found = false;
+
+    // Check for chunked format: sb-xxx-auth-token.0, .1, .2
+    const chunkKeys = Array.from(cookieMap.keys()).filter(k => k.includes('-auth-token.')).sort();
+    if (chunkKeys.length > 0) {
+      // Reassemble chunks in order
+      const ordered = chunkKeys.sort((a, b) => {
+        const numA = parseInt(a.split('.').pop() || '0');
+        const numB = parseInt(b.split('.').pop() || '0');
+        return numA - numB;
+      });
+      for (const key of ordered) {
+        combinedValue += cookieMap.get(key) || '';
+      }
+      found = true;
+    } else {
+      // Single cookie format: sb-xxx-auth-token
+      for (const [key, val] of cookieMap.entries()) {
+        if (key.includes('-auth-token') && !key.includes('.')) {
+          combinedValue = val;
+          found = true;
+          break;
         }
       }
-      // Also check for sb-access-token directly
-      if (cookie.startsWith('sb-access-token=')) {
-        return decodeURIComponent(cookie.split('=')[1]);
+    }
+
+    // Also check sb-access-token direct
+    if (!found && cookieMap.has('sb-access-token')) {
+      return decodeURIComponent(cookieMap.get('sb-access-token') || '');
+    }
+
+    if (!found || !combinedValue) return null;
+
+    // Decode value
+    try {
+      const decoded = decodeURIComponent(combinedValue);
+      let jsonStr = decoded;
+      if (decoded.startsWith('base64-')) {
+        jsonStr = atob(decoded.replace('base64-', ''));
+      } else {
+        try { jsonStr = atob(decoded); } catch { jsonStr = decoded; }
       }
+      const parsed = JSON.parse(jsonStr);
+      if (Array.isArray(parsed) && parsed[0]) return parsed[0];
+      if (parsed?.access_token) return parsed.access_token;
+      if (parsed?.accessToken) return parsed.accessToken;
+      if (typeof parsed === 'string' && parsed.split('.').length === 3) return parsed;
+    } catch {
+      // Raw JWT
+      if (combinedValue.split('.').length === 3) return combinedValue;
+      try {
+        const dec = decodeURIComponent(combinedValue);
+        if (dec.split('.').length === 3) return dec;
+      } catch {}
     }
   } catch (e) {
-    console.warn('[Auth] Failed to parse cookies', e);
+    console.warn('[Auth] Cookie parse failed', e);
   }
   return null;
 }
 
 export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server(
   async ({ next }) => {
-    
     const SUPABASE_URL = process.env.SUPABASE_URL;
     const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
 
@@ -79,44 +110,27 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
         ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
         ...(!SUPABASE_PUBLISHABLE_KEY ? ['SUPABASE_PUBLISHABLE_KEY'] : []),
       ];
-      const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Connect Supabase in Lovable Cloud.`;
-      console.error(`[Supabase] ${message}`);
-      throw new Error(message);
+      throw new Error(`Missing Supabase env: ${missing.join(', ')}`);
     }
     
     const request = getRequest();
-
-    if (!request?.headers) {
-      throw new Error('Unauthorized: No request headers available');
-    }
+    if (!request?.headers) throw new Error('Unauthorized: No request headers');
 
     let token: string | null = null;
-    const authHeader = request.headers.get('authorization');
+    const authHeader = request.headers.get('authorization') || request.headers.get('Authorization');
 
-    if (authHeader && authHeader.startsWith('Bearer ')) {
+    if (authHeader?.startsWith('Bearer ')) {
       token = authHeader.replace('Bearer ', '').trim();
     } else {
-      // FIX: Try to get token from cookies (TanStack Start browser calls don't send Authorization header)
-      const cookieHeader = request.headers.get('cookie');
-      token = getTokenFromCookies(cookieHeader);
-      
-      // Fallback: also check for authorization in lowercase
-      if (!token) {
-        const altAuth = request.headers.get('Authorization') || request.headers.get('AUTHORIZATION');
-        if (altAuth?.startsWith('Bearer ')) {
-          token = altAuth.replace('Bearer ', '').trim();
-        }
-      }
+      token = getTokenFromCookies(request.headers.get('cookie'));
     }
 
     if (!token) {
-      // FIX: Don't throw "No authorization header" - try to get user from Supabase client using cookies session
-      // For now, throw more helpful error
-      throw new Error('Unauthorized: Please refresh page and login again. No session found (cookies missing).');
+      throw new Error('Unauthorized: Session expired - please refresh and login again');
     }
 
     if (token.split('.').length !== 3) {
-      throw new Error('Unauthorized: Invalid token format');
+      throw new Error('Unauthorized: Invalid token - please login again');
     }
 
     const supabase = createClient<Database>(
@@ -125,34 +139,21 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
       {
         global: {
           fetch: createSupabaseFetch(SUPABASE_PUBLISHABLE_KEY!),
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: { Authorization: `Bearer ${token}` },
         },
-        auth: {
-          storage: undefined,
-          persistSession: false,
-          autoRefreshToken: false,
-        },
+        auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
       }
     );
 
     const { data, error } = await supabase.auth.getClaims(token);
     if (error || !data?.claims) {
       console.error('[Auth] getClaims failed', error);
-      throw new Error('Unauthorized: Invalid or expired token - please login again');
+      throw new Error('Unauthorized: Token expired - please login again');
     }
-
-    if (!data.claims.sub) {
-      throw new Error('Unauthorized: No user ID found in token');
-    }
+    if (!data.claims.sub) throw new Error('Unauthorized: No user ID');
 
     return next({
-      context: {
-        supabase,
-        userId: data.claims.sub,
-        claims: data.claims,
-      },
+      context: { supabase, userId: data.claims.sub, claims: data.claims },
     });
   },
 );
