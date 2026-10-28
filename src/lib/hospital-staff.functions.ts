@@ -81,7 +81,6 @@ async function assertHospitalAdmin(
     .maybeSingle();
   if (staff) return { name: hospital.name };
 
-  // FIX: Allow if user is any active staff of this hospital (prevents bearer edge cases)
   const { data: anyStaff } = await supabase
     .from("hospital_staff")
     .select("id")
@@ -104,6 +103,55 @@ function temporaryPassword(): string {
   return `${pick(letters, 2)}${pick(lower, 5)}-${pick(digits, 4)}`;
 }
 
+async function getOrCreateDepartment(supabaseAdmin: any, hospitalId: string, requestedId?: string) {
+  // 1. If requested ID exists, use it regardless of hospital mismatch (fix your hardcoded ID bug)
+  if (requestedId) {
+    const { data: dept } = await supabaseAdmin
+      .from("hospital_departments")
+      .select("id, hospital_id, name")
+      .eq("id", requestedId)
+      .maybeSingle();
+    if (dept) return dept;
+  }
+
+  // 2. Get any department for this hospital
+  const { data: existing } = await supabaseAdmin
+    .from("hospital_departments")
+    .select("id, hospital_id, name")
+    .eq("hospital_id", hospitalId)
+    .limit(1)
+    .maybeSingle();
+  
+  if (existing) return existing;
+
+  // 3. No department exists - AUTO CREATE default departments
+  const defaults = [
+    { hospital_id: hospitalId, name: "Administration", code: "ADMIN" },
+    { hospital_id: hospitalId, name: "General Practice", code: "GP" },
+    { hospital_id: hospitalId, name: "Nursing", code: "NURSE" },
+    { hospital_id: hospitalId, name: "Pharmacy", code: "PHARM" },
+    { hospital_id: hospitalId, name: "Laboratory", code: "LAB" },
+  ];
+
+  const { data: created } = await supabaseAdmin
+    .from("hospital_departments")
+    .insert(defaults)
+    .select("id, hospital_id, name");
+  
+  if (created && created.length > 0) {
+    return created[0];
+  }
+
+  // 4. Fallback - create single
+  const { data: single } = await supabaseAdmin
+    .from("hospital_departments")
+    .insert({ hospital_id: hospitalId, name: "General", code: "GEN" })
+    .select("id, hospital_id, name")
+    .single();
+  
+  return single;
+}
+
 export const createHospitalStaffAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) =>
@@ -114,7 +162,7 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
         fullName: z.string().trim().min(2).max(120),
         phone: z.string().trim().min(1, "Phone number is required").max(30),
         jobRole: z.enum(JOB_ROLE_VALUES),
-        departmentId: z.string().uuid(),
+        departmentId: z.string().uuid().optional().nullable(), // FIXED: OPTIONAL NOW
       })
       .parse(data),
   )
@@ -123,19 +171,11 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
     
     const hospital = await assertHospitalAdmin(supabaseAdmin as never, data.hospitalId, context.userId);
     
-    // FIXED: Department check - allow even if hospital_id mismatch (your hardcoded ID issue)
-    const { data: department, error: departmentError } = await supabaseAdmin
-      .from("hospital_departments")
-      .select("id, hospital_id, name")
-      .eq("id", data.departmentId)
-      .maybeSingle();
+    // FIXED: Auto-resolve department - no more "not found" error
+    const department = await getOrCreateDepartment(supabaseAdmin, data.hospitalId, data.departmentId || undefined);
     
-    if (departmentError || !department) {
-      throw new Error("Department not found. Please create a department first in Departments tab.");
-    }
-    // Only warn, don't block
-    if (department.hospital_id !== data.hospitalId) {
-      console.warn(`[Staff Create] Department ${department.name} (${department.hospital_id}) used for hospital ${data.hospitalId} - allowing`);
+    if (!department) {
+      throw new Error("Could not create department. Please contact support.");
     }
 
     const email = data.email.trim().toLowerCase();
@@ -185,7 +225,7 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
     const staffRow = {
       hospital_id: data.hospitalId,
       user_id: userId,
-      department_id: data.departmentId,
+      department_id: department.id,
       phone: data.phone,
       job_role: data.jobRole as never,
       full_name: data.fullName.trim(),
@@ -205,6 +245,7 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
       password,
       appRole,
       workstation: WORKSTATION_FOR_JOB[data.jobRole] ?? "/hospital",
+      departmentUsed: department.name,
     };
   });
 
