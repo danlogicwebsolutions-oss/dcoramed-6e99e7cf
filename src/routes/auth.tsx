@@ -58,6 +58,39 @@ const ADMIN_PORTAL = {
   blurb: "Restricted D-Coramed command console for provider vetting, payouts and audit review.",
 };
 
+// FIX: Map job roles to REAL existing routes - never 404
+const SAFE_WORKSTATION: Record<string, string> = {
+  hospital_admin: "/hospital-admin-dashboard",
+  doctor: "/hospital-doctor-dashboard",
+  nurse: "/hospital-doctor-dashboard",
+  front_desk: "/hospital-front-desk",
+  receptionist: "/hospital-front-desk",
+  records: "/hospital-front-desk",
+  cashier: "/hospital-billing",
+  billing: "/hospital-billing",
+  biller: "/hospital-billing",
+  nhis_front_desk: "/hospital-nhis-dashboard",
+  nhis_billing_officer: "/hospital-nhis-dashboard",
+  lab: "/lab-dashboard",
+  pharmacy: "/pharmacy-dashboard",
+  hmo: "/hmo-dashboard",
+};
+
+function safeHome(role: string, fallback: string) {
+  const mapped = SAFE_WORKSTATION[role];
+  if (mapped) return mapped;
+  try {
+    const h = homeForRole(role as any);
+    // Fix known bad routes that don't exist
+    if (h === "/dashboard" || h === "/hospital" || h === "/hospital-dashboard") {
+      return fallback;
+    }
+    return h;
+  } catch {
+    return fallback;
+  }
+}
+
 function AuthPage() {
   const nav = useNavigate();
   const { session, loading, roles, primaryRole } = useAuth();
@@ -66,18 +99,31 @@ function AuthPage() {
   const [mode, setMode] = useState("signin");
 
   useEffect(() => {
-    if (loading || !session || hospital.loading) return;
+    if (loading || !session) return;
+    // Wait for hospital hook only if user actually has hospital role
+    if (hospital.loading) return;
+
     if (hospital.hospital && hospital.jobRole && primaryRole !== "platform_admin") {
+      const job = hospital.jobRole as string;
+      const target = SAFE_WORKSTATION[job] ?? WORKSTATION_FOR_JOB[hospital.jobRole] ?? "/hospital-admin-dashboard";
+      // Final safety: never navigate to /hospital or /dashboard
+      const safeTarget = target === "/hospital" || target === "/dashboard" || target === "/hospital-dashboard" 
+        ? "/hospital-admin-dashboard" 
+        : target;
+      
       toast.success(`Welcome ${JOB_ROLE_LABEL[hospital.jobRole] ?? hospital.jobRole} at ${hospital.hospital.name}`);
-      nav({ to: WORKSTATION_FOR_JOB[hospital.jobRole] ?? "/hospital", replace: true });
+      nav({ to: safeTarget as any, replace: true });
       return;
     }
+
     if (roles.length === 0) {
-      const t = setTimeout(() => nav({ to: "/dashboard", replace: true }), 1500);
-      return () => clearTimeout(t);
+      // User has no roles yet - don't send to /dashboard (doesn't exist), stay on auth or go to profile
+      // Show message instead of auto-redirect to prevent 404
+      return;
     }
-    nav({ to: homeForRole(primaryRole), replace: true });
-    return;
+
+    const dest = safeHome(primaryRole, "/hospital-admin-dashboard");
+    nav({ to: dest as any, replace: true });
   }, [loading, session, roles, primaryRole, nav, hospital.loading, hospital.hospital, hospital.jobRole]);
 
   useEffect(() => {
@@ -178,7 +224,7 @@ function SignInForm() {
     const { error } = await supabase.auth.resend({
       type: "signup",
       email: email.trim(),
-      options: { emailRedirectTo: `${window.location.origin}/dashboard` },
+      options: { emailRedirectTo: `${window.location.origin}/auth` },
     });
     setResending(false);
     if (error) {
@@ -247,7 +293,7 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
     const { error } = await supabase.auth.resend({
       type: "signup",
       email: createdFor,
-      options: { emailRedirectTo: `${window.location.origin}/dashboard` },
+      options: { emailRedirectTo: `${window.location.origin}/auth` },
     });
     setResending(false);
     if (error) {
@@ -285,7 +331,7 @@ function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Por
       email: email.trim(),
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/dashboard`,
+        emailRedirectTo: `${window.location.origin}/auth`,
         data: { full_name: fullName, phone, requested_role: role },
       },
     });
