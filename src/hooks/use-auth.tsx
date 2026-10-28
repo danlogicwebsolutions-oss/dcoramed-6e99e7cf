@@ -10,6 +10,11 @@ export type AppRole =
   | "nurse"
   | "hospital_admin"
   | "hospital_staff"
+  | "nhis_front_desk"
+  | "receptionist"
+  | "front_desk"
+  | "billing_officer"
+  | "billing"
   | "pharmacy_admin"
   | "lab_admin"
   | "radiology_admin"
@@ -40,8 +45,13 @@ type Ctx = {
 
 export const ROLE_HOME: Record<AppRole, string> = {
   platform_admin: "/admin",
-  hospital_admin: "/hospital",
-  hospital_staff: "/hospital",
+  hospital_admin: "/dashboard", // VICAR OWNER - vicarclinic@gmail.com -> sees 39 modules
+  hospital_staff: "/dashboard",
+  nhis_front_desk: "/dashboard", // FAITH OJO - faithojoameh@icloud.com -> staff of VICAR
+  receptionist: "/dashboard",
+  front_desk: "/dashboard",
+  billing_officer: "/dashboard",
+  billing: "/dashboard",
   pharmacy_admin: "/hospital",
   lab_admin: "/lab-orders",
   radiology_admin: "/hospital-radiology",
@@ -67,12 +77,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   async function loadFor(uid: string) {
-    const [{ data: p }, { data: r }] = await Promise.all([
+    // Load from both user_roles AND hospital_staff for hospital roles
+    const [{ data: p }, { data: r }, { data: hs }] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", uid).maybeSingle(),
       supabase.from("user_roles").select("role").eq("user_id", uid),
+      supabase.from("hospital_staff").select("job_role").eq("user_id", uid).eq("is_active", true).maybeSingle(),
     ]);
+    
     setProfile((p as Profile)?? null);
-    setRoles(((r?? []) as { role: AppRole }[]).map((x) => x.role));
+    
+    const userRoles = ((r?? []) as { role: AppRole }[]).map((x) => x.role);
+    
+    // If hospital_staff table has a role, add it (for nhis_front_desk etc)
+    if ((hs as any)?.job_role) {
+      const staffRole = (hs as any).job_role as AppRole;
+      if (!userRoles.includes(staffRole)) {
+        userRoles.push(staffRole);
+      }
+      // Also ensure hospital_staff is present
+      if (!userRoles.includes('hospital_staff' as AppRole) && staffRole !== 'hospital_admin') {
+        // Keep original roles, but allow staff role to be primary
+      }
+    }
+    
+    setRoles(userRoles);
   }
 
   useEffect(() => {
@@ -114,7 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   const primaryRole: AppRole | null =
-    (["platform_admin", "it_admin", "radiology_admin", "lab_admin", "hospital_admin", "hospital_staff", "pharmacy_admin", "hmo_admin", "doctor", "nurse", "patient"] as AppRole[]).find((r) =>
+    (["platform_admin", "hospital_admin", "nhis_front_desk", "receptionist", "front_desk", "billing_officer", "billing", "it_admin", "radiology_admin", "lab_admin", "hospital_staff", "pharmacy_admin", "hmo_admin", "doctor", "nurse", "patient"] as AppRole[]).find((r) =>
       roles.includes(r),
     )?? null;
 
@@ -147,8 +175,13 @@ export const ROLE_LABEL: Record<AppRole, string> = {
   patient: "Patient",
   doctor: "Doctor",
   nurse: "Nurse",
-  hospital_admin: "Hospital Admin",
+  hospital_admin: "Hospital Admin (VICAR OWNER - vicarclinic@gmail.com)",
   hospital_staff: "Hospital Staff",
+  nhis_front_desk: "NHIS Front Desk (VICAR Staff - Faith Ojo)",
+  receptionist: "Receptionist",
+  front_desk: "Front Desk",
+  billing_officer: "Billing Officer",
+  billing: "Billing",
   pharmacy_admin: "Pharmacy Admin",
   lab_admin: "Lab Admin (VH/LAB)",
   radiology_admin: "Radiology (VH/RAD)",
