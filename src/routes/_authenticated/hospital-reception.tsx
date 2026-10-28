@@ -49,7 +49,7 @@ type Patient = {
   gender: string | null;
   date_of_birth: string | null;
   phone: string | null;
-  insurance_provider: string | null;
+  hmo_provider: string | null;
   created_at: string;
 };
 
@@ -103,7 +103,7 @@ function HospitalReception() {
     // 1. Load Patients
     const { data: patData } = await supabase
       .from("hospital_patients")
-      .select("id, full_name, mrn, gender, date_of_birth, phone, insurance_provider, created_at")
+      .select("id, full_name, mrn, gender, date_of_birth, phone, hmo_provider:hmo_name, created_at")
       .eq("hospital_id", hospitalId)
       .order("created_at", { ascending: false });
 
@@ -156,8 +156,9 @@ function HospitalReception() {
           phone: regPhone.trim() || null,
           gender: regGender,
           date_of_birth: regDob || null,
-          insurance_provider: regInsurance !== "none" ? regInsurance : null,
-          insurance_number: regInsuranceNo.trim() || null,
+          hmo_name: regInsurance !== "none" ? regInsurance : null,
+          payer_type: regInsurance !== "none" ? "hmo" : "private",
+          hmo_enrollee_id: regInsuranceNo.trim() || null,
         })
         .select()
         .single();
@@ -391,8 +392,8 @@ function HospitalReception() {
                           <div className="flex items-center gap-2">
                             <p className="font-extrabold text-slate-900 text-sm">{pat.full_name}</p>
                             <Badge className="bg-teal-50 text-teal-800 border-teal-200 font-bold">{pat.mrn}</Badge>
-                            {pat.insurance_provider ? (
-                              <Badge className="bg-purple-100 text-purple-800 border-purple-200 font-bold">{pat.insurance_provider}</Badge>
+                            {pat.hmo_provider ? (
+                              <Badge className="bg-purple-100 text-purple-800 border-purple-200 font-bold">{pat.hmo_provider}</Badge>
                             ) : (
                               <Badge className="bg-slate-100 text-slate-700 font-bold">Cash / Private</Badge>
                             )}
