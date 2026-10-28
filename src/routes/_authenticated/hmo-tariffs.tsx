@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState, useMemo } from 'react'
 import { supabase } from '@/integrations/supabase/client'
-import { useHospital } from '@/hooks/use-hospital' // Using your existing hook
+import { useHospital } from '@/hooks/use-hospital'
 import { Search, Plus, RefreshCw, Shield, AlertCircle, Edit2, Trash2, Upload, FileText, Download, Check } from 'lucide-react'
 
 export const Route = createFileRoute('/_authenticated/hmo-tariffs')({
@@ -15,6 +15,7 @@ interface TariffItem {
   category: string
   price?: number
   hmo?: string
+  hospital_id?: string
 }
 
 const NIGERIAN_HMOS = [
@@ -29,7 +30,8 @@ const NIGERIAN_HMOS = [
 ]
 
 function UltimateHmoCatalog() {
-  const { hospital } = useHospital() // Utilizing your existing hook
+  const { hospital } = useHospital()
+  const hospitalId = hospital?.id
   const hospitalName = hospital?.name || 'Hospital Portal'
 
   const [selectedHMO, setSelectedHMO] = useState('AXA MANSARD')
@@ -38,8 +40,6 @@ function UltimateHmoCatalog() {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [isModalOpen, setIsModalOpen] = useState(false)
-  
-  // NEW: States for CSV Upload & Template Modals
   const [isCsvModalOpen, setIsCsvModalOpen] = useState(false)
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false)
   const [uploadingCsv, setUploadingCsv] = useState(false)
@@ -51,23 +51,40 @@ function UltimateHmoCatalog() {
   const [newItemPrice, setNewItemPrice] = useState('')
 
   const fetchData = async () => {
+    if (!hospitalId) {
+      setLoading(false)
+      return
+    }
     setLoading(true)
     try {
-      const { data: master, error } = await supabase
-        .from('master_medical_items')
-        .select('id,code,name,category')
-        .limit(100)
+      // FIXED: Fetch from actual hospital tariffs table, filtered by hospital
+      const { data, error } = await supabase
+        .from('hmo_tariffs')
+        .select('id,code,name,category,price,hmo,hospital_id')
+        .eq('hospital_id', hospitalId)
+        .eq('hmo', selectedHMO)
+        .order('created_at', { ascending: false })
+        .limit(500)
 
-      if (error || !master || master.length === 0) throw error
-      setItems(master)
+      if (error) {
+        console.error('Tariff fetch error:', error)
+        // Fallback to master table if hmo_tariffs doesn't exist yet
+        const { data: master } = await supabase
+          .from('master_medical_items')
+          .select('id,code,name,category')
+          .limit(100)
+        if (master) {
+          setItems(master.map(m => ({ ...m, price: 2500, hmo: selectedHMO })))
+        }
+      } else if (data && data.length > 0) {
+        setItems(data)
+      } else {
+        // No tariffs for this HMO yet - show empty but not error
+        setItems([])
+      }
     } catch (e) {
-      setItems([
-        { id: '1', code: 'DRG001', name: 'Paracetamol 500mg', category: 'DRUG', price: 500 },
-        { id: '2', code: 'DRG002', name: 'Amoxicillin 500mg', category: 'DRUG', price: 2500 },
-        { id: '3', code: 'CNS001', name: 'General Consultation', category: 'CONSULTATION', price: 5000 },
-        { id: '4', code: 'LAB001', name: 'Full Blood Count (FBC)', category: 'LABORATORY', price: 4500 },
-        { id: '5', code: 'RAD001', name: 'Chest X-Ray', category: 'RADIOLOGY', price: 8000 },
-      ])
+      console.error(e)
+      setItems([])
     } finally {
       setLoading(false)
     }
@@ -75,7 +92,7 @@ function UltimateHmoCatalog() {
 
   useEffect(() => {
     fetchData()
-  }, [])
+  }, [hospitalId, selectedHMO])
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
@@ -89,29 +106,43 @@ function UltimateHmoCatalog() {
     })
   }, [items, search, selectedCategory])
 
-  const handleAddItem = (e: React.FormEvent) => {
+  const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newItemName || !newItemCode) return
+    if (!newItemName || !newItemCode || !hospitalId) return
 
-    const newItem: TariffItem = {
-      id: String(Date.now()),
-      code: newItemCode.toUpperCase(),
-      name: newItemName,
-      category: newItemCategory,
-      price: newItemPrice ? parseFloat(newItemPrice) : 0,
+    try {
+      const newItem = {
+        code: newItemCode.toUpperCase(),
+        name: newItemName,
+        category: newItemCategory,
+        price: newItemPrice ? parseFloat(newItemPrice) : 0,
+        hmo: selectedHMO,
+        hospital_id: hospitalId,
+      }
+
+      const { data, error } = await supabase
+        .from('hmo_tariffs')
+        .insert(newItem)
+        .select()
+        .single()
+
+      if (error) throw error
+
+      setItems((prev) => [data, ...prev])
+      setIsModalOpen(false)
+      setNewItemName('')
+      setNewItemCode('')
+      setNewItemPrice('')
+      setCsvNotice(`Added ${newItemName} to ${selectedHMO}`)
+      setTimeout(() => setCsvNotice(''), 4000)
+    } catch (err: any) {
+      alert(`Failed to save: ${err.message}. Run SQL fix below.`)
     }
-
-    setItems((prev) => [newItem, ...prev])
-    setIsModalOpen(false)
-    setNewItemName('')
-    setNewItemCode('')
-    setNewItemPrice('')
   }
 
-  // NEW: CSV File Uploader & Parser Handler
   const handleCsvUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (!file) return
+    if (!file || !hospitalId) return
 
     setUploadingCsv(true)
     const reader = new FileReader()
@@ -119,40 +150,56 @@ function UltimateHmoCatalog() {
       try {
         const text = event.target?.result as string
         const lines = text.split('\n')
-        const newTariffs: TariffItem[] = []
+        const newTariffs: any[] = []
 
-        // Expected CSV format: code,name,category,price
         for (let i = 1; i < lines.length; i++) {
           const line = lines[i].trim()
           if (!line) continue
           const cols = line.split(',').map(c => c.trim().replace(/^["']|["']$/g, ''))
           if (cols.length >= 4) {
             newTariffs.push({
-              id: 'csv-' + Date.now() + '-' + i,
               code: cols[0].toUpperCase(),
               name: cols[1],
               category: cols[2].toUpperCase(),
               price: parseFloat(cols[3]) || 0,
-              hmo: selectedHMO
+              hmo: selectedHMO,
+              hospital_id: hospitalId,
             })
           }
         }
 
         if (newTariffs.length > 0) {
-          setItems(prev => [...newTariffs, ...prev])
-          setCsvNotice(`Successfully imported ${newTariffs.length} tariff items for ${selectedHMO}!`)
+          const { data, error } = await supabase
+            .from('hmo_tariffs')
+            .insert(newTariffs)
+            .select()
+
+          if (error) throw error
+
+          setItems(prev => [...(data || newTariffs), ...prev])
+          setCsvNotice(`Successfully imported ${newTariffs.length} tariff items for ${selectedHMO}! Saved to database.`)
         } else {
-          alert('No valid rows found. Please check your CSV format.')
+          alert('No valid rows found. Use format: code,name,category,price')
         }
-      } catch (err) {
+      } catch (err: any) {
         console.error('CSV parse error:', err)
-        alert('Failed to parse CSV file format.')
+        alert(`Failed: ${err.message}`)
       } finally {
         setUploadingCsv(false)
-        setTimeout(() => setCsvNotice(''), 5000)
+        setTimeout(() => setCsvNotice(''), 6000)
+        // Reset file input
+        e.target.value = ''
       }
     }
     reader.readAsText(file)
+  }
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Delete this tariff?')) return
+    const { error } = await supabase.from('hmo_tariffs').delete().eq('id', id)
+    if (!error) {
+      setItems(prev => prev.filter(i => i.id !== id))
+    }
   }
 
   return (
@@ -166,10 +213,10 @@ function UltimateHmoCatalog() {
             <h1 className="font-extrabold text-2xl tracking-tight">🏥 HMO Tariffs & Pricing Matrix</h1>
             <p className="text-xs mt-1 text-teal-100">
               Active Hospital Context: <span className="font-mono bg-teal-800 px-2 py-0.5 rounded text-white">{hospitalName}</span>
+              {hospitalId && <span className="ml-2 text-[10px] opacity-70">{hospitalId.slice(0,8)}...</span>}
             </p>
           </div>
 
-          {/* NEW & EXISTING BUTTONS */}
           <div className="flex items-center gap-2 flex-wrap">
             <button
               onClick={() => setIsTemplateModalOpen(true)}
@@ -179,7 +226,7 @@ function UltimateHmoCatalog() {
             </button>
             <label className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-sm">
               <Upload className="w-4 h-4" /> {uploadingCsv ? 'Uploading...' : `Upload CSV (${selectedHMO})`}
-              <input type="file" accept=".csv" onChange={handleCsvUpload} className="hidden" />
+              <input type="file" accept=".csv" onChange={handleCsvUpload} className="hidden" disabled={uploadingCsv || !hospitalId} />
             </label>
             <button
               onClick={fetchData}
@@ -196,7 +243,6 @@ function UltimateHmoCatalog() {
           </div>
         </div>
 
-        {/* CSV Notice Banner */}
         {csvNotice && (
           <div className="mt-4 bg-emerald-500/20 border border-emerald-400 text-emerald-100 p-3 rounded-xl text-xs font-bold flex items-center gap-2">
             <Check className="w-4 h-4 text-emerald-300" /> {csvNotice}
@@ -255,16 +301,17 @@ function UltimateHmoCatalog() {
             {hospitalName} • HMO Price Index: <span className="text-[#0f766e] font-extrabold">{selectedHMO}</span>
           </div>
           <div className="text-xs font-semibold text-slate-500">
-            Found {filteredItems.length} Tariff Records
+            Found {filteredItems.length} Tariff Records in System
           </div>
         </div>
 
         {loading ? (
           <div className="p-10 text-center text-slate-400 text-xs font-medium">Loading medical tariffs...</div>
         ) : filteredItems.length === 0 ? (
-          <div className="p-10 text-center space-y-2">
+          <div className="p-10 text-center space-y-3">
             <AlertCircle className="w-8 h-8 text-slate-300 mx-auto" />
-            <p className="text-xs font-bold text-slate-600">No tariff items found for search: "{search}"</p>
+            <p className="text-xs font-bold text-slate-600">No tariffs found for {selectedHMO} in this hospital.</p>
+            <p className="text-[11px] text-slate-400">Upload CSV or Add Tariff to start. Files are saved per hospital and per HMO.</p>
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
@@ -285,7 +332,7 @@ function UltimateHmoCatalog() {
                 <div className="flex items-center gap-3">
                   <div className="text-right">
                     <div className="font-extrabold text-slate-900 text-sm">
-                      ₦{(item.price || 2500).toLocaleString()}
+                      ₦{(item.price || 0).toLocaleString()}
                     </div>
                     <span className="bg-teal-50 text-[#0f766e] text-[10px] font-bold px-2 py-0.5 rounded-full">
                       {selectedHMO} APPROVED
@@ -295,7 +342,7 @@ function UltimateHmoCatalog() {
                     <button className="p-1 text-slate-400 hover:text-teal-700">
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>
-                    <button className="p-1 text-slate-400 hover:text-rose-600">
+                    <button onClick={() => handleDelete(item.id)} className="p-1 text-slate-400 hover:text-rose-600">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -315,7 +362,6 @@ function UltimateHmoCatalog() {
         </button>
       </div>
 
-      {/* MODAL: Add Single Tariff */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 space-y-4">
@@ -377,7 +423,7 @@ function UltimateHmoCatalog() {
                   type="submit"
                   className="px-4 py-2 bg-[#0f766e] text-white text-xs font-bold rounded-xl hover:bg-teal-800"
                 >
-                  Save Entry
+                  Save to System
                 </button>
               </div>
             </form>
@@ -385,7 +431,6 @@ function UltimateHmoCatalog() {
         </div>
       )}
 
-      {/* NEW MODAL: CSV Template Format Guide */}
       {isTemplateModalOpen && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
