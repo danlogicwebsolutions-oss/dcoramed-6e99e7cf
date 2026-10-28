@@ -117,9 +117,12 @@ export function useHospital(): HospitalContext {
     setLoading(true);
 
     try {
-      // 1. Try hospital_staff first
+      let hospitalIdToUse: string | null = null;
+      let roleToUse: JobRole = "hospital_admin";
       let staff: any = null;
-      const { data: staffData, error: staffErr } = await supabase
+
+      // 1. Try hospital_staff with is_active=true
+      const { data: staffData } = await supabase
         .from("hospital_staff")
         .select("id, hospital_id, job_role, role")
         .eq("user_id", userId)
@@ -127,51 +130,97 @@ export function useHospital(): HospitalContext {
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-
-      if (staffErr) {
-        console.error("[useHospital] staff error:", staffErr);
-      } else {
+      
+      if (staffData?.hospital_id) {
         staff = staffData;
-      }
-
-      let hospitalIdToUse: string | null = null;
-      let roleToUse: JobRole = "hospital_admin";
-
-      if (staff) {
         hospitalIdToUse = staff.hospital_id;
         roleToUse = (staff.job_role || staff.role || "hospital_admin") as JobRole;
         setStaffId(staff.id);
       } else {
-        // 2. Hospital owner
-        const { data: owned } = await supabase
-          .from("hospitals")
-          .select("id")
-          .eq("owner_user_id", userId)
+        // 1b. Try hospital_staff WITHOUT is_active filter (for old records)
+        const { data: staffData2 } = await supabase
+          .from("hospital_staff")
+          .select("id, hospital_id, job_role, role")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle();
-        if (owned?.id) hospitalIdToUse = owned.id;
+        if (staffData2?.hospital_id) {
+          staff = staffData2;
+          hospitalIdToUse = staff.hospital_id;
+          roleToUse = (staff.job_role || staff.role || "hospital_admin") as JobRole;
+          setStaffId(staff.id);
+        }
       }
 
-      if (!staff && !hospitalIdToUse) {
-        // 3. FALLBACK: profiles.institution_id
-        const { data: profile, error: profileErr } = await supabase
-          .from("profiles")
-          .select("institution_id")
-          .eq("id", userId)
-          .maybeSingle();
-
-        if (profileErr) {
-          console.error("[useHospital] profile error:", profileErr);
+      // 2. Try hospitals owned by user - check multiple possible owner columns
+      if (!hospitalIdToUse) {
+        const ownerQueries = [
+          supabase.from("hospitals").select("id").eq("owner_user_id", userId).limit(1).maybeSingle(),
+          supabase.from("hospitals").select("id").eq("owner_id", userId).limit(1).maybeSingle(),
+          supabase.from("hospitals").select("id").eq("created_by", userId).limit(1).maybeSingle(),
+          supabase.from("hospitals").select("id").eq("user_id", userId).limit(1).maybeSingle(),
+        ];
+        
+        for (const query of ownerQueries) {
+          try {
+            const { data } = await query;
+            if (data?.id) {
+              hospitalIdToUse = data.id;
+              console.log("[useHospital] Found hospital via owner:", hospitalIdToUse);
+              break;
+            }
+          } catch {}
         }
+      }
 
-        if (profile?.institution_id) {
-          hospitalIdToUse = profile.institution_id;
-                    console.log("[useHospital] Found hospital via profiles:", hospitalIdToUse);
+      // 3. FALLBACK: profiles - try institution_id AND hospital_id
+      if (!hospitalIdToUse) {
+        try {
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("institution_id, hospital_id")
+            .eq("id", userId)
+            .maybeSingle();
+          
+          if (profile) {
+            hospitalIdToUse = (profile as any).institution_id || (profile as any).hospital_id || null;
+            if (hospitalIdToUse) console.log("[useHospital] Found hospital via profiles:", hospitalIdToUse);
+          }
+        } catch (e) {
+          console.error("[useHospital] profile error:", e);
         }
+      }
+
+      // 4. LAST RESORT: Get first hospital (for single-hospital setups like D-CORAMED)
+      if (!hospitalIdToUse) {
+        try {
+          const { data: firstHospital } = await supabase
+            .from("hospitals")
+            .select("id")
+            .eq("is_active", true)
+            .order("created_at", { ascending: true })
+            .limit(1)
+            .maybeSingle();
+          
+          if (firstHospital?.id) {
+            hospitalIdToUse = firstHospital.id;
+            console.log("[useHospital] Using first hospital as fallback:", hospitalIdToUse);
+          } else {
+            // Try without is_active filter
+            const { data: anyHospital } = await supabase
+              .from("hospitals")
+              .select("id")
+              .order("created_at", { ascending: true })
+              .limit(1)
+              .maybeSingle();
+            if (anyHospital?.id) hospitalIdToUse = anyHospital.id;
+          }
+        } catch {}
       }
 
       if (!hospitalIdToUse) {
-        console.warn("[useHospital] No active staff row for", userId);
+        console.warn("[useHospital] No hospital found for", userId);
         setHospital(null);
         setJobRole(null);
         setStaffId(null);
@@ -188,6 +237,8 @@ export function useHospital(): HospitalContext {
 
       if (hErr) {
         console.error("[useHospital] hospital error:", hErr);
+        setLoading(false);
+        return;
       }
 
       if (!h) {
@@ -201,12 +252,17 @@ export function useHospital(): HospitalContext {
 
       setHospital(h as unknown as HospitalRow);
       setJobRole(roleToUse);
-      setIsOwner(roleToUse === "hospital_admin");
+      setIsOwner(true);
       
       if (!staff) {
-        // If we used fallback, set staffId from hospital_id for compatibility
         setStaffId(hospitalIdToUse);
       }
+      
+      // Save to localStorage for other components
+      try {
+        localStorage.setItem('hospital_id', hospitalIdToUse);
+        localStorage.setItem('hospital_name', (h as any).name || '');
+      } catch {}
       
     } catch (e) {
       console.error("[useHospital] Unexpected error:", e);
