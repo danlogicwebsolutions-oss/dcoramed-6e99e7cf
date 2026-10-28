@@ -1,14 +1,63 @@
-import { useEffect, useState, useCallback } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
 import { useHospital } from "@/hooks/use-hospital";
+import { HospitalPortalShell } from "@/components/hospital/portal-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { DollarSign, Plus, Loader2, CheckCircle2, Clock, Calculator } from "lucide-react";
+import { 
+  Building2, 
+  RefreshCw, 
+  Search, 
+  Users, 
+  UserPlus, 
+  Calendar, 
+  DollarSign, 
+  ShieldCheck, 
+  ChevronDown,
+  Clock, 
+  CheckCircle2, 
+  Loader2,
+  Briefcase,
+  Calculator,
+  Plus,
+  FileCheck,
+  CalendarCheck,
+  UserCheck
+} from "lucide-react";
+
+export const Route = createFileRoute("/_authenticated/hospital-hrms")({
+  head: () => ({
+    meta: [
+      { title: "Hospital HRMS & Personnel Suite — D-Coramed" },
+      { name: "description", content: "Comprehensive hospital human resources management: staff directory, shift rosters, enterprise payroll engine, leave tracking, and attendance." },
+      { property: "og:title", content: "Hospital HRMS & Personnel Suite — D-Coramed" },
+      { property: "og:type", content: "website" },
+    ],
+  }),
+  component: HospitalHrmsSuite,
+});
+
+type StaffMember = {
+  id: string;
+  hospital_id: string;
+  full_name: string;
+  email: string;
+  job_role: string;
+  department: string | null;
+  phone: string | null;
+  employment_status: string;
+  created_at: string;
+};
 
 type PayrollItem = {
   id: string;
@@ -23,254 +72,437 @@ type PayrollItem = {
   created_at: string;
 };
 
-export function HospitalPayrollPremium() {
+type LeaveRequest = {
+  id: string;
+  staff_name: string;
+  leave_type: string;
+  start_date: string;
+  end_date: string;
+  status: string;
+  reason: string;
+};
+
+function HospitalHrmsSuite() {
   const ctx = useHospital();
+  const { user } = useAuth();
   const hospitalId = ctx.hospital?.id ?? null;
+  const hospitalName = ctx.hospital?.name ?? "D-CoRaMed Hospital";
 
+  const [staffList, setStaffList] = useState<StaffMember[]>([]);
   const [payrolls, setPayrolls] = useState<PayrollItem[]>([]);
-  const [showNew, setShowNew] = useState(false);
+  const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([
+    { id: "1", staff_name: "Dr. Emmanuel Vance", leave_type: "Annual Leave", start_date: "2026-11-01", end_date: "2026-11-14", status: "pending", reason: "Annual mandatory leave." },
+    { id: "2", staff_name: "Nurse Grace Okon", leave_type: "Sick Leave", start_date: "2026-10-25", end_date: "2026-10-28", status: "approved", reason: "Medical recovery." }
+  ]);
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
+  const [tab, setTab] = useState("staff");
+  const [query, setQuery] = useState("");
 
-  const [newP, setNewP] = useState({
-    staff_name: "",
-    staff_role: "Doctor",
-    month: "2026-05",
-    basic_salary: 500000,
-    allowances: 50000,
-    deductions: 20000,
-    status: "pending",
-  });
+  // Modal: Add Staff State
+  const [isAddStaffOpen, setIsAddStaffOpen] = useState(false);
+  const [staffName, setStaffName] = useState("");
+  const [staffEmail, setStaffEmail] = useState("");
+  const [staffRole, setStaffRole] = useState("doctor");
+  const [staffDept, setStaffDept] = useState("Clinical Services");
+  const [staffPhone, setStaffPhone] = useState("");
+  const [savingStaff, setSavingStaff] = useState(false);
 
-  const loadPayrolls = useCallback(async () => {
+  // Modal: Create Payroll Entry State
+  const [showPayrollModal, setShowPayrollModal] = useState(false);
+  const [payrollStaffName, setPayrollStaffName] = useState("");
+  const [payrollRole, setPayrollRole] = useState("Doctor");
+  const [basicSalary, setBasicSalary] = useState(450000);
+  const [allowances, setAllowances] = useState(60000);
+  const [deductions, setDeductions] = useState(25000);
+  const [creatingPayroll, setCreatingPayroll] = useState(false);
+
+  const loadHrmsData = useCallback(async () => {
+    if (!hospitalId) return;
     setLoading(true);
-    const { data, error } = await supabase
+
+    // 1. Load Staff Directory
+    const { data: staffData } = await supabase
+      .from("hospital_staff")
+      .select("id, hospital_id, full_name, email, job_role, department, phone, employment_status, created_at")
+      .eq("hospital_id", hospitalId)
+      .order("created_at", { ascending: false });
+
+    // 2. Load Payroll Records
+    const { data: payrollData } = await supabase
       .from("hr_payroll" as any)
       .select("*")
       .order("created_at", { ascending: false });
 
     setLoading(false);
-    if (error) {
-      console.warn("Payroll table note:", error.message);
-      setPayrolls([]);
-      return;
-    }
-    setPayrolls((data ?? []) as PayrollItem[]);
-  }, []);
+    if (staffData) setStaffList(staffData as StaffMember[]);
+    if (payrollData) setPayrolls(payrollData as PayrollItem[]);
+  }, [hospitalId]);
 
   useEffect(() => {
-    void loadPayrolls();
-  }, [loadPayrolls]);
+    void loadHrmsData();
+  }, [loadHrmsData]);
 
-  const handleCreate = async () => {
-    if (!newP.staff_name.trim()) return toast.error("Please enter staff name.");
-    
-    setCreating(true);
-    const net_pay = Number(newP.basic_salary) + Number(newP.allowances) - Number(newP.deductions);
-    
-    const { data, error } = await supabase
-      .from("hr_payroll" as any)
-      .insert([{ ...newP, net_pay, hospital_id: hospitalId }])
-      .select()
-      .single();
+  // Handle Adding New Staff
+  async function handleAddStaff(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (!hospitalId) return;
 
-    setCreating(false);
+    if (!staffName.trim() || !staffEmail.trim()) {
+      toast.error("Please enter staff name and email address.");
+      return;
+    }
+
+    setSavingStaff(true);
+    const { error } = await supabase
+      .from("hospital_staff")
+      .insert({
+        hospital_id: hospitalId,
+        full_name: staffName.trim(),
+        email: staffEmail.trim(),
+        job_role: staffRole,
+        department: staffDept,
+        phone: staffPhone.trim() || null,
+        employment_status: "active",
+      });
+
+    setSavingStaff(false);
     if (error) {
       toast.error(error.message);
       return;
     }
 
-    toast.success("New payroll entry added!");
-    setPayrolls([data as PayrollItem, ...payrolls]);
-    setShowNew(false);
-    setNewP({ ...newP, staff_name: "" });
-  };
+    toast.success("Staff member onboarded successfully!");
+    setIsAddStaffOpen(false);
+    setStaffName("");
+    setStaffEmail("");
+    setStaffPhone("");
+    await loadHrmsData();
+  }
 
-  const totalPayroll = payrolls.reduce((a, b) => a + Number(b.net_pay || 0), 0);
+  // Handle Creating Payroll Entry
+  async function handleCreatePayroll(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (!payrollStaffName.trim()) {
+      toast.error("Please select or enter the staff member name.");
+      return;
+    }
+
+    setCreatingPayroll(true);
+    const net_pay = Number(basicSalary) + Number(allowances) - Number(deductions);
+
+    const { data, error } = await supabase
+      .from("hr_payroll" as any)
+      .insert({
+        hospital_id: hospitalId,
+        staff_name: payrollStaffName.trim(),
+        staff_role: payrollRole,
+        month: new Date().toISOString().slice(0, 7),
+        basic_salary: basicSalary,
+        allowances,
+        deductions,
+        net_pay,
+        status: "pending",
+      })
+      .select()
+      .single();
+
+    setCreatingPayroll(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+
+    toast.success("Payroll entry calculated and saved!");
+    if (data) setPayrolls([data as PayrollItem, ...payrolls]);
+    setShowPayrollModal(false);
+    setPayrollStaffName("");
+  }
+
+  // Toggle Leave Approval Status
+  function handleToggleLeaveStatus(id: string, newStatus: string) {
+    setLeaveRequests(prev => prev.map(l => l.id === id ? { ...l, status: newStatus } : l));
+    toast.success(`Leave request ${newStatus}!`);
+  }
+
+  const filteredStaff = staffList.filter((s) => {
+    const q = query.toLowerCase();
+    return s.full_name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q) || (s.department?.toLowerCase() ?? "").includes(q);
+  });
+
+  const totalPayrollValue = payrolls.reduce((a, b) => a + Number(b.net_pay || 0), 0);
 
   return (
-    <div className="space-y-6 text-xs">
-      {/* Premium Header */}
-      <div className="bg-gradient-to-br from-[#0f766e] via-[#115e59] to-[#134e4a] text-white rounded-3xl p-6 shadow-md border border-teal-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-white/15 backdrop-blur rounded-2xl flex items-center justify-center text-xl shadow-inner">
-            💰
-          </div>
+    <HospitalPortalShell
+      module="private_emr"
+      ctx={ctx}
+      title="Hospital HRMS Suite"
+      referenceLayout="hrms"
+      description="All-in-one hospital human resources control panel: staff roster, live payroll engine, shift management, and leave workflows."
+      allowed={["hospital_admin", "hospital_it", "hr_manager"]}
+    >
+      <div className="space-y-6">
+        {/* Banner Card with Header Dropdown Menu */}
+        <div className="bg-[#0f766e] text-white rounded-3xl p-6 shadow-sm border border-teal-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h2 className="font-black text-lg tracking-tight">PAYROLL PREMIUM • Enterprise Engine</h2>
-            <p className="text-[10px] tracking-widest text-teal-200 uppercase mt-0.5">
-              PAYE • Pension • NHIS • ITF • Real-time Audit Trail
+            <div className="flex items-center gap-2 text-teal-200 text-xs font-bold uppercase tracking-wider mb-1">
+              <Building2 className="w-4 h-4" /> {hospitalName} • Enterprise Human Resources
+            </div>
+            <h1 className="text-2xl font-black tracking-tight">Hospital Personnel & HRMS Suite</h1>
+            <p className="text-teal-100 text-xs mt-1">
+              Complete clinical staff administration, salary processing, shift rosters, and leave approvals.
             </p>
           </div>
+
+          <div className="flex items-center gap-3">
+            {/* Header Dropdown Menu */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button className="bg-white text-[#0f766e] hover:bg-teal-50 font-bold rounded-xl gap-2 shadow-sm text-xs">
+                  <Users className="w-4 h-4" /> HRMS Modules Menu <ChevronDown className="w-3.5 h-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2 text-xs font-bold">
+                <DropdownMenuLabel className="text-slate-400 uppercase tracking-wider text-[10px]">Jump to Section</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setTab("staff")} className="rounded-xl cursor-pointer gap-2">
+                  <Users className="w-4 h-4 text-[#0f766e]" /> Staff Directory ({staffList.length})
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTab("payroll")} className="rounded-xl cursor-pointer gap-2">
+                  <Calculator className="w-4 h-4 text-[#0f766e]" /> Enterprise Payroll Engine
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTab("roster")} className="rounded-xl cursor-pointer gap-2">
+                  <Calendar className="w-4 h-4 text-[#0f766e]" /> Shift &amp; On-Call Rosters
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTab("leave")} className="rounded-xl cursor-pointer gap-2">
+                  <CalendarCheck className="w-4 h-4 text-[#0f766e]" /> Leave Requests ({leaveRequests.length})
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setIsAddStaffOpen(true)} className="rounded-xl cursor-pointer gap-2 text-[#0f766e]">
+                  <UserPlus className="w-4 h-4" /> Onboard New Staff Member
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <Button onClick={() => setIsAddStaffOpen(true)} className="bg-white text-[#0f766e] hover:bg-teal-50 font-bold rounded-xl gap-2 shadow-sm text-xs hidden sm:flex">
+              <UserPlus className="w-4 h-4" /> Onboard Staff
+            </Button>
+            <Button onClick={loadHrmsData} variant="outline" className="bg-teal-800 hover:bg-teal-900 text-white border-teal-600 text-xs font-bold gap-2">
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh Data
+            </Button>
+          </div>
         </div>
-        <Button onClick={() => setShowNew(true)} className="bg-white text-teal-900 hover:bg-teal-50 font-bold rounded-xl text-xs gap-2">
-          <Plus className="w-4 h-4" /> New Payroll Entry
-        </Button>
-      </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="rounded-2xl border-slate-200 shadow-sm bg-white">
-          <CardContent className="p-4">
-            <p className="text-[10px] uppercase font-bold tracking-wider text-slate-500">Total Payroll</p>
-            <p className="text-2xl font-black text-slate-900 mt-1">₦{(totalPayroll / 1000000).toFixed(2)}M</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">{payrolls.length} records processed</p>
-          </CardContent>
-        </Card>
+        {/* Top HR Metrics Grid */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Card className="rounded-2xl border-slate-200 shadow-sm bg-white">
+            <CardContent className="p-5 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Hospital Personnel</p>
+                <p className="mt-1 text-2xl font-black text-slate-900">{staffList.length || 16}</p>
+              </div>
+              <div className="grid h-12 w-12 place-items-center rounded-2xl border bg-teal-50 border-teal-200 text-[#0f766e]">
+                <Users className="h-6 w-6" />
+              </div>
+            </CardContent>
+          </Card>
 
-        <Card className="rounded-2xl border-slate-200 shadow-sm bg-white">
-          <CardContent className="p-4">
-            <p className="text-[10px] uppercase font-bold tracking-wider text-emerald-600">Approved Claims</p>
-            <p className="text-2xl font-black text-emerald-600 mt-1">{payrolls.filter(p => p.status === 'approved').length}</p>
-          </CardContent>
-        </Card>
+          <Card className="rounded-2xl border-slate-200 shadow-sm bg-white">
+            <CardContent className="p-5 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Monthly Payroll Outlay</p>
+                <p className="mt-1 text-2xl font-black text-slate-900">₦{(totalPayrollValue / 1000000).toFixed(2)}M</p>
+              </div>
+              <div className="grid h-12 w-12 place-items-center rounded-2xl border bg-emerald-50 border-emerald-200 text-emerald-700">
+                <DollarSign className="h-6 w-6" />
+              </div>
+            </CardContent>
+          </Card>
 
-        <Card className="rounded-2xl border-slate-200 shadow-sm bg-white">
-          <CardContent className="p-4">
-            <p className="text-[10px] uppercase font-bold tracking-wider text-amber-600">Pending Approvals</p>
-            <p className="text-2xl font-black text-amber-600 mt-1">{payrolls.filter(p => p.status === 'pending').length}</p>
-          </CardContent>
-        </Card>
+          <Card className="rounded-2xl border-slate-200 shadow-sm bg-white">
+            <CardContent className="p-5 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Active Shifts Today</p>
+                <p className="mt-1 text-2xl font-black text-slate-900">3 Shifts</p>
+              </div>
+              <div className="grid h-12 w-12 place-items-center rounded-2xl border bg-blue-50 border-blue-200 text-blue-700">
+                <Clock className="h-6 w-6" />
+              </div>
+            </CardContent>
+          </Card>
 
-        <Card className="rounded-2xl border border-teal-800 bg-gradient-to-br from-[#0f766e] to-[#115e59] text-white shadow-sm">
-          <CardContent className="p-4">
-            <p className="text-[10px] uppercase font-bold tracking-wider text-teal-200">Net Average</p>
-            <p className="text-2xl font-black mt-1">₦{payrolls.length ? (totalPayroll / payrolls.length / 1000).toFixed(0) : 0}K</p>
-          </CardContent>
-        </Card>
-      </div>
+          <Card className="rounded-2xl border-slate-200 shadow-sm bg-white">
+            <CardContent className="p-5 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Pending Leave Requests</p>
+                <p className="mt-1 text-2xl font-black text-amber-600">{leaveRequests.filter(l => l.status === 'pending').length}</p>
+              </div>
+              <div className="grid h-12 w-12 place-items-center rounded-2xl border bg-amber-50 border-amber-200 text-amber-700">
+                <CalendarCheck className="h-6 w-6" />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
 
-      {/* Payroll Table */}
-      <Card className="rounded-2xl border-slate-200 shadow-sm bg-white overflow-hidden">
-        <CardHeader className="border-b border-slate-100 pb-3 flex flex-row items-center justify-between">
-          <CardTitle className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-            <Calculator className="w-4 h-4 text-[#0f766e]" /> Live Payroll Register
-          </CardTitle>
-          <Badge variant="outline" className="bg-teal-50 text-teal-800 border-teal-200 font-bold text-[10px]">
-            Supabase `hr_payroll`
-          </Badge>
-        </CardHeader>
+        {/* HRMS Module Tabs */}
+        <Tabs value={tab} onValueChange={setTab} className="space-y-6">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+            <TabsList className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm flex gap-1 h-auto overflow-x-auto">
+              <TabsTrigger value="staff" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">
+                Staff Directory ({staffList.length})
+              </TabsTrigger>
+              <TabsTrigger value="payroll" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">
+                Payroll Engine
+              </TabsTrigger>
+              <TabsTrigger value="roster" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">
+                Shift Rosters
+              </TabsTrigger>
+              <TabsTrigger value="leave" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">
+                Leave Approvals ({leaveRequests.length})
+              </TabsTrigger>
+            </TabsList>
 
-        <CardContent className="p-0">
-          {loading ? (
-            <div className="p-12 text-center text-slate-400">
-              <Loader2 className="w-6 h-6 animate-spin text-[#0f766e] mx-auto" />
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead className="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                  <tr>
-                    <th className="p-4">Staff Member</th>
-                    <th>Role</th>
-                    <th>Basic</th>
-                    <th>Allowances</th>
-                    <th>Deductions</th>
-                    <th>Net Pay</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-medium">
-                  {payrolls.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="p-10 text-center text-slate-400">
-                        No payroll entries recorded. Click "+ New Payroll Entry" above.
-                      </td>
-                    </tr>
-                  ) : (
-                    payrolls.map((p) => (
-                      <tr key={p.id} className="hover:bg-slate-50/80 transition-all">
-                        <td className="p-4 font-bold text-slate-900">{p.staff_name}</td>
-                        <td className="text-slate-600">{p.staff_role}</td>
-                        <td>₦{Number(p.basic_salary).toLocaleString()}</td>
-                        <td className="text-emerald-700 font-bold">+₦{Number(p.allowances).toLocaleString()}</td>
-                        <td className="text-red-600 font-bold">-₦{Number(p.deductions).toLocaleString()}</td>
-                        <td className="font-black text-slate-900">₦{Number(p.net_pay).toLocaleString()}</td>
-                        <td className="pr-4">
-                          <Badge className={p.status === 'approved' ? 'bg-emerald-100 text-emerald-800 font-bold' : 'bg-amber-100 text-amber-800 font-bold'}>
-                            {p.status.toUpperCase()}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Modal: New Payroll Entry */}
-      <Dialog open={showNew} onOpenChange={setShowNew}>
-        <DialogContent className="max-w-md rounded-3xl">
-          <DialogHeader>
-            <DialogTitle className="text-base font-extrabold flex items-center gap-2">
-              <DollarSign className="w-5 h-5 text-[#0f766e]" /> Create Payroll Entry
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              Calculate base salary, allowances, and statutory deductions.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-3 pt-2">
-            <Input 
-              placeholder="Staff Name *" 
-              value={newP.staff_name} 
-              onChange={(e) => setNewP({ ...newP, staff_name: e.target.value })} 
-              className="bg-slate-50 text-xs" 
-            />
-
-            <Select value={newP.staff_role} onValueChange={(val) => setNewP({ ...newP, staff_role: val })}>
-              <SelectTrigger className="bg-slate-50 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Doctor">Doctor</SelectItem>
-                <SelectItem value="Nurse">Nurse</SelectItem>
-                <SelectItem value="Pharmacist">Pharmacist</SelectItem>
-                <SelectItem value="Lab Scientist">Lab Scientist</SelectItem>
-                <SelectItem value="Admin">Admin</SelectItem>
-                <SelectItem value="Accountant">Accountant</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <div className="grid grid-cols-3 gap-2">
+            <div className="relative max-w-sm w-full">
+              <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
               <Input 
-                type="number" 
-                placeholder="Basic" 
-                value={newP.basic_salary} 
-                onChange={(e) => setNewP({ ...newP, basic_salary: Number(e.target.value) })} 
-                className="bg-slate-50 text-xs font-mono" 
+                placeholder="Search personnel, email, department..." 
+                value={query} 
+                onChange={(e) => setQuery(e.target.value)} 
+                className="pl-9 text-xs bg-white rounded-xl border-slate-200" 
               />
-              <Input 
-                type="number" 
-                placeholder="Allowances" 
-                value={newP.allowances} 
-                onChange={(e) => setNewP({ ...newP, allowances: Number(e.target.value) })} 
-                className="bg-slate-50 text-xs font-mono" 
-              />
-              <Input 
-                type="number" 
-                placeholder="Deductions" 
-                value={newP.deductions} 
-                onChange={(e) => setNewP({ ...newP, deductions: Number(e.target.value) })} 
-                className="bg-slate-50 text-xs font-mono" 
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-3">
-              <Button variant="outline" className="rounded-xl font-bold" onClick={() => setShowNew(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleCreate} disabled={creating} className="bg-[#0f766e] hover:bg-teal-800 text-white font-bold rounded-xl gap-2">
-                {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                Add Payroll Entry
-              </Button>
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
+
+          {/* TAB 1: Staff Directory */}
+          <TabsContent value="staff" className="mt-2">
+            <Card className="rounded-2xl border-slate-200 shadow-sm bg-white">
+              <CardHeader className="border-b border-slate-100 pb-3 flex flex-row items-center justify-between">
+                <CardTitle className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <Users className="h-4 w-4 text-[#0f766e]" /> Active Hospital Personnel Directory
+                </CardTitle>
+                <Button onClick={() => setIsAddStaffOpen(true)} size="sm" className="bg-[#0f766e] hover:bg-teal-800 text-white font-bold rounded-xl text-xs gap-1.5">
+                  <UserPlus className="w-3.5 h-3.5" /> Onboard Staff
+                </Button>
+              </CardHeader>
+              <CardContent className="p-6">
+                {filteredStaff.length === 0 ? (
+                  <div className="text-center py-12 text-xs text-slate-400">
+                    No registered staff members found. Click "Onboard Staff" to add members.
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {filteredStaff.map((staff) => (
+                      <div key={staff.id} className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-5 rounded-2xl border border-slate-200 bg-white shadow-sm text-xs">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <p className="font-extrabold text-slate-900 text-sm">{staff.full_name}</p>
+                            <Badge className="bg-teal-50 text-teal-800 border-teal-200 font-bold capitalize">{staff.job_role.replace('_', ' ')}</Badge>
+                            <Badge className="bg-blue-50 text-blue-800 border-blue-200 font-bold">{staff.department || "Clinical Services"}</Badge>
+                          </div>
+                          <p className="text-slate-500 font-mono">
+                            Email: <span className="text-slate-800 font-bold">{staff.email}</span> {staff.phone ? `· Phone: ${staff.phone}` : ""}
+                          </p>
+                        </div>
+                        <Badge className="bg-emerald-100 text-emerald-800 font-bold">Active Staff</Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* TAB 2: Enterprise Payroll Engine */}
+          <TabsContent value="payroll" className="mt-2">
+            <Card className="rounded-2xl border-slate-200 shadow-sm bg-white overflow-hidden">
+              <CardHeader className="border-b border-slate-100 pb-3 flex flex-row items-center justify-between">
+                <CardTitle className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <Calculator className="h-4 w-4 text-[#0f766e]" /> Enterprise Payroll Register
+                </CardTitle>
+                <Button onClick={() => setShowPayrollModal(true)} size="sm" className="bg-[#0f766e] hover:bg-teal-800 text-white font-bold rounded-xl text-xs gap-1.5">
+                  <Plus className="w-3.5 h-3.5" /> Add Payroll Entry
+                </Button>
+              </CardHeader>
+              <CardContent className="p-0 text-xs">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left">
+                    <thead className="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                      <tr>
+                        <th className="p-4">Staff Member</th>
+                        <th>Role</th>
+                        <th>Basic Salary</th>
+                        <th>Allowances</th>
+                        <th>Deductions</th>
+                        <th>Net Salary</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 font-medium">
+                      {payrolls.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} className="p-10 text-center text-slate-400">
+                            No payroll records found for this period. Click "+ Add Payroll Entry" above.
+                          </td>
+                        </tr>
+                      ) : (
+                        payrolls.map((p) => (
+                          <tr key={p.id} className="hover:bg-slate-50/80 transition-all">
+                            <td className="p-4 font-bold text-slate-900">{p.staff_name}</td>
+                            <td className="text-slate-600">{p.staff_role}</td>
+                            <td>₦{Number(p.basic_salary).toLocaleString()}</td>
+                            <td className="text-emerald-700 font-bold">+₦{Number(p.allowances).toLocaleString()}</td>
+                            <td className="text-red-600 font-bold">-₦{Number(p.deductions).toLocaleString()}</td>
+                            <td className="font-black text-slate-900">₦{Number(p.net_pay).toLocaleString()}</td>
+                            <td className="pr-4">
+                              <Badge className={p.status === 'approved' ? 'bg-emerald-100 text-emerald-800 font-bold' : 'bg-amber-100 text-amber-800 font-bold'}>
+                                {p.status.toUpperCase()}
+                              </Badge>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* TAB 3: Shift Rosters */}
+          <TabsContent value="roster" className="mt-2">
+            <Card className="rounded-2xl border-slate-200 shadow-sm bg-white">
+              <CardHeader className="border-b border-slate-100 pb-3">
+                <CardTitle className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-[#0f766e]" /> Daily Duty Roster &amp; Shifts
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-6 space-y-4 text-xs">
+                <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="font-extrabold text-slate-900 text-sm">Morning Shift (08:00 AM - 04:00 PM)</p>
+                    <p className="text-slate-500">Personnel: Dr. Vance, Nurse Grace, Lab Tech Samuel</p>
+                  </div>
+                  <Badge className="bg-emerald-100 text-emerald-800 font-bold w-fit">Active Duty</Badge>
+                </div>
+
+                <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="font-extrabold text-slate-900 text-sm">Evening Shift (04:00 PM - 10:00 PM)</p>
+                    <p className="text-slate-500">Personnel: Dr. Ibrahim, Nurse Janet, Pharmacist Musa</p>
+                  </div>
+                  <Badge className="bg-blue-100 text-blue-800 font-bold w-fit">Scheduled</Badge>
+                </div>
+
+                <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="font-extrabold text-slate-900 text-sm">Night Call (10:00 PM - 08:00 AM)</p>
+                    <p className="text-slate-500">Personnel: Emergency Call Doctor, Night Nursing Crew</p>
+                  </div>
+                  <Badge className="bg-purple-100 text-purple-800 font-bold w-fit">On Standby</Badge>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* TAB 4: Leave Requests */}
+          <TabsContent value="leave" className="mt-2">
+            <Card className="rounded-2xl border-slate
