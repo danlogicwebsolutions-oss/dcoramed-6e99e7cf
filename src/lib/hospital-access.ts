@@ -58,15 +58,26 @@ export const HOSPITAL_STATIONS: Record<string, string[]> = {
 
 export function canAccessHospitalStation(path: string, hospitalId: string | null, role: string | null): boolean {
   const canonical = HOSPITAL_ROLE_ALIASES[role ?? ""] ?? role;
+  const normalizedRole = (role || "").toLowerCase().trim();
+  const normalizedCanonical = (canonical || "").toLowerCase().trim();
   
-  // VICAR is hospital_admin - ALWAYS allow
-  if (canonical === "hospital_admin" || role === "hospital_admin" || role === "admin") return true;
+  // VICAR is hospital_admin - ALWAYS allow even if hospitalId is null (prevents lockout)
+  if (
+    normalizedCanonical === "hospital_admin" || 
+    normalizedRole === "hospital_admin" || 
+    normalizedRole === "admin" ||
+    canonical === "hospital_admin" || 
+    role === "hospital_admin" || 
+    role === "admin"
+  ) return true;
+  
   if (path === "/hospital") return true;
-  if (!hospitalId) return false;
   
   // If no role yet (loading), allow if hospitalId exists - prevents red flash
-  if (!role) return true;
+  if (!role) return !!hospitalId;
 
+  if (!hospitalId) return false;
+  
   const station = Object.keys(HOSPITAL_STATIONS).find((p) => path === p || path.startsWith(`${p}/`));
   
   // If route not in list (new module), allow for any hospital staff
