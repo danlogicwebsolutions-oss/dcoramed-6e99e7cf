@@ -58,7 +58,7 @@ const ADMIN_PORTAL = {
   blurb: "Restricted D-Coramed command console for provider vetting, payouts and audit review.",
 };
 
-// FIX: Map job roles to REAL existing routes - never 404
+// FINAL FIX: ONLY routes that EXIST - never 404
 const SAFE_WORKSTATION: Record<string, string> = {
   hospital_admin: "/hospital-admin-dashboard",
   doctor: "/hospital-doctor-dashboard",
@@ -66,25 +66,43 @@ const SAFE_WORKSTATION: Record<string, string> = {
   front_desk: "/hospital-front-desk",
   receptionist: "/hospital-front-desk",
   records: "/hospital-front-desk",
+  records_officer: "/hospital-front-desk",
   cashier: "/hospital-billing",
   billing: "/hospital-billing",
   biller: "/hospital-billing",
+  billing_officer: "/hospital-billing",
+  accountant: "/hospital-billing",
   nhis_front_desk: "/hospital-nhis-dashboard",
   nhis_billing_officer: "/hospital-nhis-dashboard",
-  lab: "/lab-dashboard",
-  pharmacy: "/pharmacy-dashboard",
-  hmo: "/hmo-dashboard",
+  hmo_officer: "/hospital-nhis-dashboard",
+  hmo: "/hospital-nhis-dashboard",
+  lab: "/hospital-doctor-dashboard",
+  lab_scientist: "/hospital-doctor-dashboard",
+  radiographer: "/hospital-doctor-dashboard",
+  radiology: "/hospital-doctor-dashboard",
+  pharmacy: "/hospital-billing",
+  pharmacist: "/hospital-billing",
+  it: "/hospital-admin-dashboard",
+  it_staff: "/hospital-admin-dashboard",
 };
 
+const BAD_ROUTES = [
+  "/dashboard","/hospital","/hospital-dashboard",
+  "/lab-dashboard","/pharmacy-dashboard","/hmo-dashboard",
+  "/hospital-reception-dashboard","/hospital-billing-dashboard",
+  "/hospital-accounts-dashboard","/hospital-it-dashboard",
+  "/hospital-nurse-dashboard","/hospital-diagnostics-dashboard",
+  "/hospital-radiology-dashboard","/hospital-pharmacy-dashboard",
+  "/hospital-lab-dashboard",
+];
+
 function safeHome(role: string, fallback: string) {
-  const mapped = SAFE_WORKSTATION[role];
-  if (mapped) return mapped;
+  const key = role?.toLowerCase() || "";
+  if (SAFE_WORKSTATION[key]) return SAFE_WORKSTATION[key];
+  if (SAFE_WORKSTATION[role]) return SAFE_WORKSTATION[role];
   try {
     const h = homeForRole(role as any);
-    // Fix known bad routes that don't exist
-    if (h === "/dashboard" || h === "/hospital" || h === "/hospital-dashboard") {
-      return fallback;
-    }
+    if (!h || BAD_ROUTES.includes(h)) return fallback;
     return h;
   } catch {
     return fallback;
@@ -100,25 +118,18 @@ function AuthPage() {
 
   useEffect(() => {
     if (loading || !session) return;
-    // Wait for hospital hook only if user actually has hospital role
     if (hospital.loading) return;
 
     if (hospital.hospital && hospital.jobRole && primaryRole !== "platform_admin") {
-      const job = hospital.jobRole as string;
-      const target = SAFE_WORKSTATION[job] ?? WORKSTATION_FOR_JOB[hospital.jobRole] ?? "/hospital-admin-dashboard";
-      // Final safety: never navigate to /hospital or /dashboard
-      const safeTarget = target === "/hospital" || target === "/dashboard" || target === "/hospital-dashboard" 
-        ? "/hospital-admin-dashboard" 
-        : target;
-      
+      const job = (hospital.jobRole as string).toLowerCase();
+      const rawTarget = SAFE_WORKSTATION[job] ?? SAFE_WORKSTATION[hospital.jobRole as string] ?? (WORKSTATION_FOR_JOB as any)[hospital.jobRole] ?? "/hospital-admin-dashboard";
+      const safeTarget = BAD_ROUTES.includes(rawTarget) ? "/hospital-admin-dashboard" : rawTarget;
       toast.success(`Welcome ${JOB_ROLE_LABEL[hospital.jobRole] ?? hospital.jobRole} at ${hospital.hospital.name}`);
       nav({ to: safeTarget as any, replace: true });
       return;
     }
 
     if (roles.length === 0) {
-      // User has no roles yet - don't send to /dashboard (doesn't exist), stay on auth or go to profile
-      // Show message instead of auto-redirect to prevent 404
       return;
     }
 
