@@ -1,13 +1,13 @@
 import { PaymentAlertBanner } from "@/components/payment-alert-banner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useAuth, ROLE_LABEL, type AppRole, homeForRole } from "@/hooks/use-auth";
+import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  Stethoscope, CalendarDays, ShieldCheck, Pill, FlaskConical, FileText, Users, Building2, ClipboardList, Sparkles, Wrench, Activity, Monitor, HeartPulse, Baby, Scissors, Droplets, Archive, Utensils, Dumbbell, Package, UserCog, Paintbrush, Scan, Truck, BarChart3, Microscope, Shirt, Factory, Video, Store, BedDouble, Cross
+  Stethoscope, CalendarDays, ShieldCheck, Pill, FlaskConical, FileText, Users, Building2, ClipboardList, Sparkles, Wrench, Activity, Monitor, HeartPulse, Baby, Scissors, Droplets, Utensils, Package, UserCog, Paintbrush, Scan, Truck, BarChart3, Microscope, Shirt, Factory, Video, Store, BedDouble
 } from "lucide-react";
 import { PayoutReadiness } from "@/components/payout-readiness";
 import { ProfileCompleteness } from "@/components/profile-completeness";
@@ -44,7 +44,13 @@ function Dashboard() {
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-primary">Welcome, {name}</h1>
-          <p className="text-sm text-muted-foreground">Your role-tailored workspace - 39 Modules Linked to Admin.</p>
+          <p className="text-sm text-muted-foreground">
+            {primaryRole === 'hospital_admin' ? 'VICAR SPECIALIST HOSPITAL - Owner: vicarclinic@gmail.com' : 
+             primaryRole === 'nhis_front_desk' ? 'VICAR SPECIALIST HOSPITAL - Staff: Faith Ojo (NHIS Desk)' :
+             'Your role-tailored workspace - 39 Modules Linked to Admin.'}
+          </p>
+          {primaryRole === 'nhis_front_desk' && <Badge className="mt-2 bg-blue-600">STAFF OF VICAR - efbdcd21-ff60-4364-ac4f-2a38b2e49ada</Badge>}
+          {primaryRole === 'hospital_admin' && <Badge className="mt-2 bg-amber-500">OWNER - vicarclinic@gmail.com</Badge>}
         </div>
         <div className="flex flex-wrap gap-1.5">
           {roles.length === 0 && <Badge variant="outline">No role assigned</Badge>}
@@ -108,17 +114,41 @@ function HospitalCards({ role }: { role: AppRole | null }) {
   ];
 
   if (!isAdmin) {
-    const c = role === "doctor" ? { title: "Doctor workstation", to: "/hospital-doctor", icon: Stethoscope, desc: "Your ward" }
-      : role === "nurse" ? { title: "Triage / vitals desk", to: "/hospital-nurse", icon: ClipboardList, desc: "Your workflow" }
-      : { title: "Reception & billing", to: "/hospital", icon: ClipboardList, desc: "Front desk" };
+    // FIXED: Role-specific cards for STAFF - no more 404
+    let staffCards: typeof allModules = [];
+    
+    if (role === "doctor") {
+      staffCards = allModules.filter(m => ["/hospital-doctor", "/hospital-wards", "/hospital-lab"].includes(m.to));
+    } else if (role === "nurse") {
+      staffCards = allModules.filter(m => ["/hospital-nurse", "/hospital-wards", "/hospital-care"].includes(m.to));
+    } else if (role === "nhis_front_desk" || (role as string) === "receptionist" || (role as string) === "front_desk") {
+      // FAITH OJO - NHIS Staff of VICAR
+      staffCards = allModules.filter(m => ["/hospital", "/hospital-reception", "/hospital-billing", "/hospital-analytics", "/hospital-admissions"].includes(m.to));
+    } else {
+      // Generic staff - billing, reception, etc
+      staffCards = allModules.filter(m => ["/hospital", "/hospital-reception", "/hospital-billing"].includes(m.to));
+    }
+
     return (
-      <Card>
-        <CardHeader className="flex flex-row items-center gap-3">
-          <div className="h-10 w-10 rounded-md bg-primary/10 text-primary flex items-center justify-center"><c.icon className="h-5 w-5" /></div>
-          <div><CardTitle className="text-base">{c.title}</CardTitle><CardDescription className="text-xs">{c.desc}</CardDescription></div>
-        </CardHeader>
-        <CardContent><Button asChild size="sm"><Link to={c.to as any}>Open</Link></Button></CardContent>
-      </Card>
+      <div className="space-y-4">
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-bold text-primary uppercase tracking-wider">
+            {role === 'nhis_front_desk' ? 'NHIS Desk - VICAR Staff Dashboard' : `${role} Dashboard`}
+          </h2>
+          <Badge variant="secondary">{staffCards.length} Modules</Badge>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {staffCards.map((c) => (
+            <Card key={c.to} className="hover:border-primary/50 transition">
+              <CardHeader className="flex flex-row items-center gap-3 py-3">
+                <div className="h-9 w-9 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0"><c.icon className="h-4 w-4" /></div>
+                <div className="flex-1 min-w-0"><CardTitle className="text-[13px] truncate">{c.title}</CardTitle><CardDescription className="text-[11px] truncate">{c.desc}</CardDescription></div>
+              </CardHeader>
+              <CardContent className="pt-0"><Button asChild size="sm" className="w-full h-8 text-xs"><Link to={c.to as any}>Open</Link></Button></CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
     );
   }
 
@@ -127,8 +157,8 @@ function HospitalCards({ role }: { role: AppRole | null }) {
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <h2 className="text-sm font-bold text-primary uppercase tracking-wider">Hospital Admin - All 39 Modules Dashboard</h2>
-        <Badge className="bg-amber-500 text-white">ADMIN HAS FULL ACCESS</Badge>
+        <h2 className="text-sm font-bold text-primary uppercase tracking-wider">Hospital Admin - All 39 Modules Dashboard (OWNER: vicarclinic@gmail.com)</h2>
+        <Badge className="bg-amber-500 text-white">ADMIN HAS FULL ACCESS - VICAR</Badge>
       </div>
       {Object.entries(grouped).map(([cat, mods]) => (
         <div key={cat} className="space-y-2">
@@ -154,17 +184,24 @@ function ProviderFirstRunPrompt({ userId }: { userId: string | null }) {
   const { primaryRole, user } = useAuth();
   const navigate = useNavigate();
   const [needsSetup, setNeedsSetup] = useState(false);
+  
+  // FIXED: Removed 404-causing redirect - stay on /dashboard
   useEffect(() => {
     (async () => {
       if(!primaryRole || !user?.id) return;
       if(window.location.pathname !== '/dashboard') return;
       const { data: prof } = await supabase.from('profiles').select('institution_id').eq('id', user.id).maybeSingle();
       const hasHospital = !!(prof as any)?.institution_id;
-      if(hasHospital && primaryRole !== 'patient' && primaryRole !== 'platform_admin'){ navigate({to: '/hospital' as any, replace: true}); return; }
-      const home = homeForRole(primaryRole);
-      if(home !== '/dashboard'){ navigate({to: home as any, replace: true}); }
+      // Only redirect hospital staff to /hospital if they are on /dashboard and want hub - safe route
+      if(hasHospital && primaryRole === 'hospital_admin' && window.location.pathname === '/dashboard') {
+        // Optional: stay on dashboard to see all modules, don't force redirect
+        // navigate({to: '/hospital' as any, replace: true}); 
+        return; 
+      }
+      // REMOVED: homeForRole redirect that caused 404 to /hospital-admin-dashboard
     })();
   }, [primaryRole, navigate, user?.id]);
+
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
@@ -174,6 +211,7 @@ function ProviderFirstRunPrompt({ userId }: { userId: string | null }) {
     })();
     return () => { cancelled = true; };
   }, [userId]);
+  
   if (!needsSetup) return null;
   return (
     <div className="relative overflow-hidden rounded-2xl border border-accent/40 bg-gradient-to-r from-primary/10 via-accent/10 to-primary/5 p-5 flex flex-col sm:flex-row sm:items-center gap-4">
@@ -201,7 +239,8 @@ function RoleCards({ role }: { role: AppRole | null }) {
 function getCardsForRole(role: AppRole | null) {
   switch (role) {
     case "platform_admin": return [{ title: "Vetting queue", desc: "Approve credentials.", to: "/admin", cta: "Open queue", icon: ShieldCheck }];
-    case "hospital_admin": return [{ title: "Hospital workflow hub", desc: "All modules", to: "/hospital", cta: "Open hub", icon: Building2 }];
+    case "hospital_admin": return [{ title: "Hospital workflow hub - VICAR OWNER", desc: "All 39 modules - vicarclinic@gmail.com", to: "/hospital", cta: "Open hub", icon: Building2 }];
+    case "nhis_front_desk" as any: return [{ title: "NHIS Front Desk - VICAR Staff", desc: "Faith Ojo - Staff of vicarclinic@gmail.com", to: "/hospital", cta: "Open hub", icon: ClipboardList }];
     default: return [{ title: "Book a consult", desc: "Speak to provider.", to: "/booking", cta: "Book now", icon: CalendarDays }];
   }
 }
