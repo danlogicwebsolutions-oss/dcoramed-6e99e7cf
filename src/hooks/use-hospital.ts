@@ -90,13 +90,8 @@ export type HospitalContext = {
   refresh: () => Promise<void>;
 };
 
-// Columns that ACTUALLY exist in your hospitals table
 const HOSPITAL_COLUMNS = "id, name, slug, email, phone, city, address, is_verified";
 
-/**
- * Resolves the hospital the signed-in user works in, plus their job role.
- * Source of truth is hospital_staff table (not owner_user_id)
- */
 export function useHospital(): HospitalContext {
   const { user, loading: authLoading } = useAuth();
   const userId = user?.id ?? null;
@@ -117,57 +112,94 @@ export function useHospital(): HospitalContext {
     }
     setLoading(true);
 
-    // hospital_staff is the link - this matches your DB: vicarclinic@gmail.com -> VICAR
-    const { data: staff, error: staffErr } = await supabase
-      .from("hospital_staff")
-      .select("id, hospital_id, job_role, role")
-      .eq("user_id", userId)
-      .eq("is_active", true)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
+    try {
+      // 1. Try hospital_staff first
+      let staff: any = null;
+      const { data: staffData, error: staffErr } = await supabase
+        .from("hospital_staff")
+        .select("id, hospital_id, job_role, role")
+        .eq("user_id", userId)
+        .eq("is_active", true)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
-    if (staffErr) {
-      console.error("[useHospital] staff error:", staffErr);
-    }
+      if (staffErr) {
+        console.error("[useHospital] staff error:", staffErr);
+      } else {
+        staff = staffData;
+      }
 
-    if (!staff) {
-      console.warn("[useHospital] No active staff row for", userId);
-      setHospital(null);
-      setJobRole(null);
-      setStaffId(null);
-      setIsOwner(false);
+      let hospitalIdToUse: string | null = null;
+      let roleToUse: JobRole = "hospital_admin";
+
+      if (staff) {
+        hospitalIdToUse = staff.hospital_id;
+        roleToUse = (staff.job_role || staff.role || "hospital_admin") as JobRole;
+        setStaffId(staff.id);
+      } else {
+        // 2. FALLBACK: Use profiles.institution_id (your case!)
+        console.log("[useHospital] No staff row, trying profiles fallback");
+        const { data: profile, error: profileErr } = await supabase
+          .from("profiles")
+          .select("institution_id, role")
+          .eq("id", userId)
+          .maybeSingle();
+
+        if (profileErr) {
+          console.error("[useHospital] profile error:", profileErr);
+        }
+
+        if (profile?.institution_id) {
+          hospitalIdToUse = profile.institution_id;
+          roleToUse = (profile.role as JobRole) || "hospital_admin";
+          console.log("[useHospital] Found hospital via profiles:", hospitalIdToUse);
+        }
+      }
+
+      if (!hospitalIdToUse) {
+        console.warn("[useHospital] No active staff row for", userId);
+        setHospital(null);
+        setJobRole(null);
+        setStaffId(null);
+        setIsOwner(false);
+        setLoading(false);
+        return;
+      }
+
+      const { data: h, error: hErr } = await supabase
+        .from("hospitals")
+        .select(HOSPITAL_COLUMNS)
+        .eq("id", hospitalIdToUse)
+        .maybeSingle();
+
+      if (hErr) {
+        console.error("[useHospital] hospital error:", hErr);
+      }
+
+      if (!h) {
+        console.warn("[useHospital] Hospital not found for id", hospitalIdToUse);
+        setHospital(null);
+        setJobRole(null);
+        setIsOwner(false);
+        setLoading(false);
+        return;
+      }
+
+      setHospital(h as HospitalRow);
+      setJobRole(roleToUse);
+      setIsOwner(roleToUse === "hospital_admin");
+      
+      if (!staff) {
+        // If we used fallback, set staffId from hospital_id for compatibility
+        setStaffId(hospitalIdToUse);
+      }
+      
+    } catch (e) {
+      console.error("[useHospital] Unexpected error:", e);
+    } finally {
       setLoading(false);
-      return;
     }
-
-    const { data: h, error: hErr } = await supabase
-      .from("hospitals")
-      .select(HOSPITAL_COLUMNS)
-      .eq("id", (staff as any).hospital_id)
-      .maybeSingle();
-
-    if (hErr) {
-      console.error("[useHospital] hospital error:", hErr);
-    }
-
-    if (!h) {
-      console.warn("[useHospital] Hospital not found for id", (staff as any).hospital_id);
-      setHospital(null);
-      setJobRole(null);
-      setStaffId(null);
-      setIsOwner(false);
-      setLoading(false);
-      return;
-    }
-
-    setHospital(h as HospitalRow);
-    // job_role OR role column - support both
-    const roleValue = (staff as any).job_role || (staff as any).role || "hospital_admin";
-    setJobRole(roleValue as JobRole);
-    setStaffId((staff as any).id);
-    setIsOwner(roleValue === "hospital_admin");
-    setLoading(false);
   }, [userId]);
 
   useEffect(() => {
