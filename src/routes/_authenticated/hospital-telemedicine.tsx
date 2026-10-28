@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { toast } from "sonner"
 import { Video, Clock, CheckCircle2, ShieldCheck, Loader2, Search } from "lucide-react"
 import { HmoCoverageBadge, HmoListBadge } from "@/components/hospital/hmo-coverage-badge"
-import { getHospitalOnlineConsultations, completeOnlineConsultation } from "@/server/hospital-online-consultations-server"
+import { getHospitalOnlineConsultations, completeOnlineConsultation } from "@/lib/hospital-online-consultations.functions"
 
 export const Route = createFileRoute("/_authenticated/hospital-telemedicine")({
   component: HospitalTelemedicinePage,
@@ -32,7 +32,7 @@ function HospitalTelemedicinePage() {
   async function loadBookings() {
     setLoading(true)
     try {
-      const data = await getHospitalOnlineConsultations({ hospitalId: HARDCODED_HOSPITAL_ID })
+      const data = await getHospitalOnlineConsultations({ data: { hospitalId: HARDCODED_HOSPITAL_ID } })
       setBookings(data || [])
     } catch (err: any) {
       console.error(err)
@@ -45,7 +45,7 @@ function HospitalTelemedicinePage() {
   async function handleComplete(bookingId: string) {
     try {
       toast.loading("Completing consultation...")
-      await completeOnlineConsultation({ bookingId })
+      await completeOnlineConsultation({ data: { encounterId: bookingId } })
       toast.dismiss()
       toast.success("Consultation completed")
       setBookings(prev => prev.filter(b => b.id !== bookingId))
@@ -116,7 +116,6 @@ function HospitalTelemedicinePage() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-3">
-                {/* SERVICE COVERAGE CHECKER */}
                 <div className="space-y-2 p-3 rounded-xl bg-slate-50 border border-slate-100">
                   <label className="text-xs font-black text-slate-700 flex items-center gap-1.5">
                     <Search className="w-3.5 h-3.5" /> Check if service/drug is covered for {booking.patientHmo}:
@@ -130,11 +129,6 @@ function HospitalTelemedicinePage() {
                         setServiceToCheck(e.target.value)
                       }}
                       className="text-xs h-9 bg-white"
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          setSelectedBookingId(booking.id)
-                        }
-                      }}
                     />
                   </div>
                   {selectedBookingId === booking.id && serviceToCheck && serviceToCheck.length > 2 && (
