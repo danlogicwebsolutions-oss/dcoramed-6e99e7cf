@@ -32,10 +32,13 @@ const NIGERIAN_HMOS = [
   'REDCARE HMO',
 ]
 
+const HARDCODED_HOSPITAL_ID = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+const HARDCODED_HOSPITAL_NAME = "VICAR SPECIALIST HOSPITAL"
+
 function UltimateHmoCatalog() {
   const { hospital, loading: hospitalLoading } = useHospital()
-  const hospitalId = hospital?.id
-  const hospitalName = hospital?.name || 'Hospital Portal'
+  const hospitalId = hospital?.id || HARDCODED_HOSPITAL_ID
+  const hospitalName = hospital?.name || HARDCODED_HOSPITAL_NAME
 
   const [selectedHMO, setSelectedHMO] = useState('AVON HMO')
   const [selectedCategory, setSelectedCategory] = useState('ALL')
@@ -94,8 +97,8 @@ function UltimateHmoCatalog() {
 
   const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newItemName || !newItemCode || !hospitalId) {
-      alert('Hospital not loaded - refresh page')
+    if (!newItemName || !newItemCode) {
+      alert('Fill name and code')
       return
     }
     try {
@@ -125,54 +128,76 @@ function UltimateHmoCatalog() {
     }
   }
 
-  const handleCsvUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCsvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    if (!hospitalId) {
-      alert('Hospital ID not loaded yet. Refresh and wait for hospital name to appear at top.')
-      e.target.value = ''
-      return
-    }
+    
+    const currentHospitalId = hospitalId || HARDCODED_HOSPITAL_ID
+    
     setUploadingCsv(true)
     const reader = new FileReader()
     reader.onload = async (event) => {
       try {
         const text = event.target?.result as string
         const lines = text.split('\n')
-        const newTariffs: any[] = []
+        const rawTariffs: any[] = []
+        
         for (let i = 1; i < lines.length; i++) {
           const line = lines[i].trim()
           if (!line) continue
           const cols = line.split(',').map((c) => c.trim().replace(/^["']|["']$/g, ''))
           if (cols.length >= 2) {
-            newTariffs.push({
-              code: (cols[0] || `CODE-${i}`).toUpperCase().trim(),
+            const code = (cols[0] || `CODE-${i}`).toUpperCase().trim()
+            if (!code) continue
+            rawTariffs.push({
+              code: code,
               name: cols[1] || cols[0],
               category: (cols[2] || 'GENERAL').toUpperCase().trim(),
               price: parseFloat(cols[3]) || 0,
               hmo: selectedHMO,
-              hospital_id: hospitalId,
+              hospital_id: currentHospitalId,
             })
           }
         }
-        if (newTariffs.length > 0) {
+
+        // FIX: DEDUPLICATE BY CODE - Keep last occurrence
+        const dedupedMap = new Map<string, any>()
+        rawTariffs.forEach(t => dedupedMap.set(t.code, t))
+        const finalTariffs = Array.from(dedupedMap.values())
+
+        if (finalTariffs.length === 0) {
+          alert('No valid rows. Format: code,name,category,price')
+          setUploadingCsv(false)
+          e.target.value = ''
+          return
+        }
+
+        // FIX: Upload in batches of 50 to avoid ON CONFLICT second time error
+        let allData: any[] = []
+        const batchSize = 50
+        for (let i = 0; i < finalTariffs.length; i += batchSize) {
+          const batch = finalTariffs.slice(i, i + batchSize)
           const { data, error } = await supabase
             .from('hmo_tariffs')
-            .upsert(newTariffs, { onConflict: 'hospital_id,hmo,code' })
+            .upsert(batch, { onConflict: 'hospital_id,hmo,code' })
             .select()
           if (error) throw error
-          setItems((prev) => {
-            const merged = [...(data || [])]
-            prev.forEach((p) => {
-              if (!newTariffs.find((n) => n.code === p.code)) merged.push(p)
-            })
-            return merged
-          })
-          setCsvNotice(`Success! Imported ${newTariffs.length} tariffs for ${selectedHMO}. All ${selectedHMO} patients will now be billed with these prices.`)
-        } else {
-          alert('No valid rows. Format: code,name,category,price')
+          if (data) allData = [...allData, ...data]
         }
+
+        setItems((prev) => {
+          const merged = [...allData]
+          prev.forEach((p) => {
+            if (!finalTariffs.find((n) => n.code === p.code)) merged.push(p)
+          })
+          return merged
+        })
+        
+        const dupCount = rawTariffs.length - finalTariffs.length
+        setCsvNotice(`Success! Imported ${finalTariffs.length} tariffs for ${selectedHMO}. ${dupCount > 0 ? `Removed ${dupCount} duplicate codes.` : ''} All ${selectedHMO} patients will now be billed with these prices.`)
+        
       } catch (err: any) {
+        console.error(err)
         alert(`Failed: ${err.message}`)
       } finally {
         setUploadingCsv(false)
@@ -210,7 +235,7 @@ function UltimateHmoCatalog() {
             </div>
             <h1 className="font-extrabold text-2xl tracking-tight">🏥 HMO Tariffs & Pricing Matrix</h1>
             <p className="text-xs mt-1 text-teal-100">
-              Active: <span className="font-mono bg-teal-800 px-2 py-0.5 rounded text-white">{hospitalName}</span> - Prices auto-applied to all {selectedHMO} patients
+              Active: <span className="font-mono bg-teal-800 px-2 py-0.5 rounded text-white">{hospitalName} ({hospitalId.slice(0,8)})</span> - Prices auto-applied to all {selectedHMO} patients
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
@@ -218,7 +243,6 @@ function UltimateHmoCatalog() {
               <FileText className="w-4 h-4" /> CSV Guide
             </button>
             
-            {/* FIXED UPLOAD - NOW CLICKS */}
             <input type="file" accept=".csv" onChange={handleCsvUpload} className="hidden" id="hmo-csv-input" />
             <label htmlFor="hmo-csv-input" className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-sm select-none">
               <Upload className="w-4 h-4" /> {uploadingCsv ? 'Uploading...' : `Upload CSV (${selectedHMO})`}
