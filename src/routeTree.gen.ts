@@ -57,24 +57,39 @@ import { Route as AuthenticatedHospitalRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedHospitalAccountsRouteImport } from './routes/_authenticated/hospital-accounts'
 import { Route as AuthenticatedHospitalAdminRouteImport } from './routes/_authenticated/hospital-admin'
 import { Route as AuthenticatedHospitalAdmissionsRouteImport } from './routes/_authenticated/hospital-admissions'
+import { Route as AuthenticatedHospitalAmbulanceRouteImport } from './routes/_authenticated/hospital-ambulance'
+import { Route as AuthenticatedHospitalAnalyticsRouteImport } from './routes/_authenticated/hospital-analytics'
 import { Route as AuthenticatedHospitalBillingRouteImport } from './routes/_authenticated/hospital-billing'
 import { Route as AuthenticatedHospitalBillingDashboardRouteImport } from './routes/_authenticated/hospital-billing-dashboard'
+import { Route as AuthenticatedHospitalBiomedicalRouteImport } from './routes/_authenticated/hospital-biomedical'
+import { Route as AuthenticatedHospitalBloodBankRouteImport } from './routes/_authenticated/hospital-blood-bank'
 import { Route as AuthenticatedHospitalBrandingRouteImport } from './routes/_authenticated/hospital-branding'
 import { Route as AuthenticatedHospitalCareRouteImport } from './routes/_authenticated/hospital-care'
+import { Route as AuthenticatedHospitalCssdRouteImport } from './routes/_authenticated/hospital-cssd'
 import { Route as AuthenticatedHospitalDiagnosticsRouteImport } from './routes/_authenticated/hospital-diagnostics'
-import { Route as AuthenticatedHospitalDoctorRouteImport } from './routes/_authenticated/hospital-doctor'
 import { Route as AuthenticatedHospitalDoctorDashboardRouteImport } from './routes/_authenticated/hospital-doctor-dashboard'
+import { Route as AuthenticatedHospitalEquipmentRouteImport } from './routes/_authenticated/hospital-equipment'
+import { Route as AuthenticatedHospitalIcuRouteImport } from './routes/_authenticated/hospital-icu'
 import { Route as AuthenticatedHospitalInjectionsRouteImport } from './routes/_authenticated/hospital-injections'
 import { Route as AuthenticatedHospitalInventoryRouteImport } from './routes/_authenticated/hospital-inventory'
 import { Route as AuthenticatedHospitalItRouteImport } from './routes/_authenticated/hospital-it'
 import { Route as AuthenticatedHospitalItDashboardRouteImport } from './routes/_authenticated/hospital-it-dashboard'
 import { Route as AuthenticatedHospitalJoinRouteImport } from './routes/_authenticated/hospital-join'
+import { Route as AuthenticatedHospitalKitchenRouteImport } from './routes/_authenticated/hospital-kitchen'
+import { Route as AuthenticatedHospitalLabRouteImport } from './routes/_authenticated/hospital-lab'
+import { Route as AuthenticatedHospitalLaundryRouteImport } from './routes/_authenticated/hospital-laundry'
 import { Route as AuthenticatedHospitalModulesRouteImport } from './routes/_authenticated/hospital-modules'
 import { Route as AuthenticatedHospitalNurseRouteImport } from './routes/_authenticated/hospital-nurse'
 import { Route as AuthenticatedHospitalOxygenRouteImport } from './routes/_authenticated/hospital-oxygen'
+import { Route as AuthenticatedHospitalPayrollRouteImport } from './routes/_authenticated/hospital-payroll'
 import { Route as AuthenticatedHospitalPharmacyRouteImport } from './routes/_authenticated/hospital-pharmacy'
+import { Route as AuthenticatedHospitalPosRouteImport } from './routes/_authenticated/hospital-pos'
 import { Route as AuthenticatedHospitalRadiologyRouteImport } from './routes/_authenticated/hospital-radiology'
 import { Route as AuthenticatedHospitalReceptionRouteImport } from './routes/_authenticated/hospital-reception'
+import { Route as AuthenticatedHospitalSurgicalOtRouteImport } from './routes/_authenticated/hospital-surgical-ot'
+import { Route as AuthenticatedHospitalTelemedicineRouteImport } from './routes/_authenticated/hospital-telemedicine'
+import { Route as AuthenticatedHospitalWardsRouteImport } from './routes/_authenticated/hospital-wards'
+import { Route as AuthenticatedHospitalWholesaleRouteImport } from './routes/_authenticated/hospital-wholesale'
 import { Route as AuthenticatedInventoryRouteImport } from './routes/_authenticated/inventory'
 import { Route as AuthenticatedLabOrdersRouteImport } from './routes/_authenticated/lab-orders'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
@@ -120,678 +135,664 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const AdminLoginRoute = AdminLoginRouteImport.update({
   id: '/admin-login',
   path: '/admin-login',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const BookingRoute = BookingRouteImport.update({
   id: '/booking',
   path: '/booking',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const FamilyDashboardRoute = FamilyDashboardRouteImport.update({
   id: '/family-dashboard',
   path: '/family-dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const FamilyLoginRoute = FamilyLoginRouteImport.update({
   id: '/family-login',
   path: '/family-login',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const FaqRoute = FaqRouteImport.update({
   id: '/faq',
   path: '/faq',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const GuideRoute = GuideRouteImport.update({
   id: '/guide',
   path: '/guide',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const HospitalsRoute = HospitalsRouteImport.update({
   id: '/hospitals',
   path: '/hospitals',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const PrivacyAndTermsAndComplianceRoute =
   PrivacyAndTermsAndComplianceRouteImport.update({
     id: '/privacy-and-terms-and-compliance',
     path: '/privacy-and-terms-and-compliance',
     getParentRoute: () => rootRouteImport,
   } as any)
-
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const ServicesRoute = ServicesRouteImport.update({
   id: '/services',
   path: '/services',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const VicarHospitalRoute = VicarHospitalRouteImport.update({
   id: '/vicar-hospital',
   path: '/vicar-hospital',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const WalletRouteRoute = WalletRouteRouteImport.update({
   id: '/wallet',
   path: '/wallet',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const AuthenticatedAccessLogsRoute = AuthenticatedAccessLogsRouteImport.update({
   id: '/access-logs',
   path: '/access-logs',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedAdminEmailsRoute =
   AuthenticatedAdminEmailsRouteImport.update({
     id: '/admin-emails',
     path: '/admin-emails',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedAdminHospitalsRoute =
   AuthenticatedAdminHospitalsRouteImport.update({
     id: '/admin-hospitals',
     path: '/admin-hospitals',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedAdminOnboardingRoute =
   AuthenticatedAdminOnboardingRouteImport.update({
     id: '/admin-onboarding',
     path: '/admin-onboarding',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedAdminPaymentsRoute =
   AuthenticatedAdminPaymentsRouteImport.update({
     id: '/admin-payments',
     path: '/admin-payments',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedAdminVerificationRoute =
   AuthenticatedAdminVerificationRouteImport.update({
     id: '/admin-verification',
     path: '/admin-verification',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedAppointmentsRoute =
   AuthenticatedAppointmentsRouteImport.update({
     id: '/appointments',
     path: '/appointments',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedAuditLogsRoute = AuthenticatedAuditLogsRouteImport.update({
   id: '/audit-logs',
   path: '/audit-logs',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedAuthHealthRoute = AuthenticatedAuthHealthRouteImport.update({
   id: '/auth-health',
   path: '/auth-health',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedAvailabilityRoute =
   AuthenticatedAvailabilityRouteImport.update({
     id: '/availability',
     path: '/availability',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedBookConsultRoute =
   AuthenticatedBookConsultRouteImport.update({
     id: '/book-consult',
     path: '/book-consult',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedBookingInboxRoute =
   AuthenticatedBookingInboxRouteImport.update({
     id: '/booking-inbox',
     path: '/booking-inbox',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedCredentialsRoute =
   AuthenticatedCredentialsRouteImport.update({
     id: '/credentials',
     path: '/credentials',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedDisputesRoute = AuthenticatedDisputesRouteImport.update({
   id: '/disputes',
   path: '/disputes',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedDownloadRecordsRoute =
   AuthenticatedDownloadRecordsRouteImport.update({
     id: '/download-records',
     path: '/download-records',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedEarningsRoute = AuthenticatedEarningsRouteImport.update({
   id: '/earnings',
   path: '/earnings',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedEmailPreferencesRoute =
   AuthenticatedEmailPreferencesRouteImport.update({
     id: '/email-preferences',
     path: '/email-preferences',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedGoLiveRoute = AuthenticatedGoLiveRouteImport.update({
   id: '/go-live',
   path: '/go-live',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedHmoClaimsRoute = AuthenticatedHmoClaimsRouteImport.update({
   id: '/hmo-claims',
   path: '/hmo-claims',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedHmoTariffsRoute = AuthenticatedHmoTariffsRouteImport.update({
   id: '/hmo-tariffs',
   path: '/hmo-tariffs',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedHospitalRoute = AuthenticatedHospitalRouteImport.update({
   id: '/hospital',
   path: '/hospital',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedHospitalAccountsRoute =
   AuthenticatedHospitalAccountsRouteImport.update({
     id: '/hospital-accounts',
     path: '/hospital-accounts',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedHospitalAdminRoute =
   AuthenticatedHospitalAdminRouteImport.update({
     id: '/hospital-admin',
     path: '/hospital-admin',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedHospitalAdmissionsRoute =
   AuthenticatedHospitalAdmissionsRouteImport.update({
     id: '/hospital-admissions',
     path: '/hospital-admissions',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
+const AuthenticatedHospitalAmbulanceRoute =
+  AuthenticatedHospitalAmbulanceRouteImport.update({
+    id: '/hospital-ambulance',
+    path: '/hospital-ambulance',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalAnalyticsRoute =
+  AuthenticatedHospitalAnalyticsRouteImport.update({
+    id: '/hospital-analytics',
+    path: '/hospital-analytics',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedHospitalBillingRoute =
   AuthenticatedHospitalBillingRouteImport.update({
     id: '/hospital-billing',
     path: '/hospital-billing',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedHospitalBillingDashboardRoute =
   AuthenticatedHospitalBillingDashboardRouteImport.update({
     id: '/hospital-billing-dashboard',
     path: '/hospital-billing-dashboard',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
+const AuthenticatedHospitalBiomedicalRoute =
+  AuthenticatedHospitalBiomedicalRouteImport.update({
+    id: '/hospital-biomedical',
+    path: '/hospital-biomedical',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalBloodBankRoute =
+  AuthenticatedHospitalBloodBankRouteImport.update({
+    id: '/hospital-blood-bank',
+    path: '/hospital-blood-bank',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedHospitalBrandingRoute =
   AuthenticatedHospitalBrandingRouteImport.update({
     id: '/hospital-branding',
     path: '/hospital-branding',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedHospitalCareRoute =
   AuthenticatedHospitalCareRouteImport.update({
     id: '/hospital-care',
     path: '/hospital-care',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
+const AuthenticatedHospitalCssdRoute =
+  AuthenticatedHospitalCssdRouteImport.update({
+    id: '/hospital-cssd',
+    path: '/hospital-cssd',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedHospitalDiagnosticsRoute =
   AuthenticatedHospitalDiagnosticsRouteImport.update({
     id: '/hospital-diagnostics',
     path: '/hospital-diagnostics',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
-const AuthenticatedHospitalDoctorRoute =
-  AuthenticatedHospitalDoctorRouteImport.update({
-    id: '/hospital-doctor',
-    path: '/hospital-doctor',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-
 const AuthenticatedHospitalDoctorDashboardRoute =
   AuthenticatedHospitalDoctorDashboardRouteImport.update({
     id: '/hospital-doctor-dashboard',
     path: '/hospital-doctor-dashboard',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
+const AuthenticatedHospitalEquipmentRoute =
+  AuthenticatedHospitalEquipmentRouteImport.update({
+    id: '/hospital-equipment',
+    path: '/hospital-equipment',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalIcuRoute =
+  AuthenticatedHospitalIcuRouteImport.update({
+    id: '/hospital-icu',
+    path: '/hospital-icu',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedHospitalInjectionsRoute =
   AuthenticatedHospitalInjectionsRouteImport.update({
     id: '/hospital-injections',
     path: '/hospital-injections',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedHospitalInventoryRoute =
   AuthenticatedHospitalInventoryRouteImport.update({
     id: '/hospital-inventory',
     path: '/hospital-inventory',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedHospitalItRoute = AuthenticatedHospitalItRouteImport.update({
   id: '/hospital-it',
   path: '/hospital-it',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedHospitalItDashboardRoute =
   AuthenticatedHospitalItDashboardRouteImport.update({
     id: '/hospital-it-dashboard',
     path: '/hospital-it-dashboard',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedHospitalJoinRoute =
   AuthenticatedHospitalJoinRouteImport.update({
     id: '/hospital-join',
     path: '/hospital-join',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
+const AuthenticatedHospitalKitchenRoute =
+  AuthenticatedHospitalKitchenRouteImport.update({
+    id: '/hospital-kitchen',
+    path: '/hospital-kitchen',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalLabRoute =
+  AuthenticatedHospitalLabRouteImport.update({
+    id: '/hospital-lab',
+    path: '/hospital-lab',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalLaundryRoute =
+  AuthenticatedHospitalLaundryRouteImport.update({
+    id: '/hospital-laundry',
+    path: '/hospital-laundry',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedHospitalModulesRoute =
   AuthenticatedHospitalModulesRouteImport.update({
     id: '/hospital-modules',
     path: '/hospital-modules',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedHospitalNurseRoute =
   AuthenticatedHospitalNurseRouteImport.update({
     id: '/hospital-nurse',
     path: '/hospital-nurse',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedHospitalOxygenRoute =
   AuthenticatedHospitalOxygenRouteImport.update({
     id: '/hospital-oxygen',
     path: '/hospital-oxygen',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
+const AuthenticatedHospitalPayrollRoute =
+  AuthenticatedHospitalPayrollRouteImport.update({
+    id: '/hospital-payroll',
+    path: '/hospital-payroll',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedHospitalPharmacyRoute =
   AuthenticatedHospitalPharmacyRouteImport.update({
     id: '/hospital-pharmacy',
     path: '/hospital-pharmacy',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
+const AuthenticatedHospitalPosRoute =
+  AuthenticatedHospitalPosRouteImport.update({
+    id: '/hospital-pos',
+    path: '/hospital-pos',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedHospitalRadiologyRoute =
   AuthenticatedHospitalRadiologyRouteImport.update({
     id: '/hospital-radiology',
     path: '/hospital-radiology',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedHospitalReceptionRoute =
   AuthenticatedHospitalReceptionRouteImport.update({
     id: '/hospital-reception',
     path: '/hospital-reception',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
+const AuthenticatedHospitalSurgicalOtRoute =
+  AuthenticatedHospitalSurgicalOtRouteImport.update({
+    id: '/hospital-surgical-ot',
+    path: '/hospital-surgical-ot',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalTelemedicineRoute =
+  AuthenticatedHospitalTelemedicineRouteImport.update({
+    id: '/hospital-telemedicine',
+    path: '/hospital-telemedicine',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalWardsRoute =
+  AuthenticatedHospitalWardsRouteImport.update({
+    id: '/hospital-wards',
+    path: '/hospital-wards',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalWholesaleRoute =
+  AuthenticatedHospitalWholesaleRouteImport.update({
+    id: '/hospital-wholesale',
+    path: '/hospital-wholesale',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedInventoryRoute = AuthenticatedInventoryRouteImport.update({
   id: '/inventory',
   path: '/inventory',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedLabOrdersRoute = AuthenticatedLabOrdersRouteImport.update({
   id: '/lab-orders',
   path: '/lab-orders',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedMessagesRoute = AuthenticatedMessagesRouteImport.update({
   id: '/messages',
   path: '/messages',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedMyWalletRoute = AuthenticatedMyWalletRouteImport.update({
   id: '/my-wallet',
   path: '/my-wallet',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedPatientsRoute = AuthenticatedPatientsRouteImport.update({
   id: '/patients',
   path: '/patients',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedPaymentStatusRoute =
   AuthenticatedPaymentStatusRouteImport.update({
     id: '/payment-status',
     path: '/payment-status',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedPaymentsRoute = AuthenticatedPaymentsRouteImport.update({
   id: '/payments',
   path: '/payments',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedPerformanceRoute =
   AuthenticatedPerformanceRouteImport.update({
     id: '/performance',
     path: '/performance',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedPharmacyRoute = AuthenticatedPharmacyRouteImport.update({
   id: '/pharmacy',
   path: '/pharmacy',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedPrescriptionsRoute =
   AuthenticatedPrescriptionsRouteImport.update({
     id: '/prescriptions',
     path: '/prescriptions',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedProviderOnboardingRoute =
   AuthenticatedProviderOnboardingRouteImport.update({
     id: '/provider-onboarding',
     path: '/provider-onboarding',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedRecordsRoute = AuthenticatedRecordsRouteImport.update({
   id: '/records',
   path: '/records',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-
 const AuthenticatedSystemStatusRoute =
   AuthenticatedSystemStatusRouteImport.update({
     id: '/system-status',
     path: '/system-status',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedWalletReportsRoute =
   AuthenticatedWalletReportsRouteImport.update({
     id: '/wallet-reports',
     path: '/wallet-reports',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const AuthenticatedWorkflowGuideRoute =
   AuthenticatedWorkflowGuideRouteImport.update({
     id: '/workflow-guide',
     path: '/workflow-guide',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const ConsultBookingIdRoute = ConsultBookingIdRouteImport.update({
   id: '/consult/$bookingId',
   path: '/consult/$bookingId',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const GuidesOnlineConsultationPrepRoute =
   GuidesOnlineConsultationPrepRouteImport.update({
     id: '/guides/online-consultation-prep',
     path: '/guides/online-consultation-prep',
     getParentRoute: () => rootRouteImport,
   } as any)
-
 const HospitalAdminWalletRoute = HospitalAdminWalletRouteImport.update({
   id: '/hospital-admin/wallet',
   path: '/hospital-admin/wallet',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const Hospital_patient_portalWalletRoute =
   Hospital_patient_portalWalletRouteImport.update({
     id: '/hospital_patient_portal/wallet',
     path: '/hospital_patient_portal/wallet',
     getParentRoute: () => rootRouteImport,
   } as any)
-
 const PProviderIdRoute = PProviderIdRouteImport.update({
   id: '/p/$providerId',
   path: '/p/$providerId',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const StaffChatRoute = StaffChatRouteImport.update({
   id: '/staff/chat',
   path: '/staff/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const AuthenticatedAdminWalletsRoute =
   AuthenticatedAdminWalletsRouteImport.update({
     id: '/wallets',
     path: '/wallets',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-
 const AuthenticatedHospitalBillingPendingRoute =
   AuthenticatedHospitalBillingPendingRouteImport.update({
     id: '/pending',
     path: '/pending',
     getParentRoute: () => AuthenticatedHospitalBillingRoute,
   } as any)
-
 const AuthenticatedHospitalBillingRejectedRoute =
   AuthenticatedHospitalBillingRejectedRouteImport.update({
     id: '/rejected',
     path: '/rejected',
     getParentRoute: () => AuthenticatedHospitalBillingRoute,
   } as any)
-
 const AuthenticatedPharmacyCompletedRoute =
   AuthenticatedPharmacyCompletedRouteImport.update({
     id: '/completed',
     path: '/completed',
     getParentRoute: () => AuthenticatedPharmacyRoute,
   } as any)
-
 const AuthenticatedPharmacyNewRoute =
   AuthenticatedPharmacyNewRouteImport.update({
     id: '/new',
     path: '/new',
     getParentRoute: () => AuthenticatedPharmacyRoute,
   } as any)
-
 const AuthenticatedPharmacyPendingRoute =
   AuthenticatedPharmacyPendingRouteImport.update({
     id: '/pending',
     path: '/pending',
     getParentRoute: () => AuthenticatedPharmacyRoute,
   } as any)
-
 const AuthenticatedReportsWalletsRoute =
   AuthenticatedReportsWalletsRouteImport.update({
     id: '/reports/wallets',
     path: '/reports/wallets',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-
 const ApiPublicCspReportRoute = ApiPublicCspReportRouteImport.update({
   id: '/api/public/csp-report',
   path: '/api/public/csp-report',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const ApiPublicPaystackWebhookRoute =
   ApiPublicPaystackWebhookRouteImport.update({
     id: '/api/public/paystack-webhook',
     path: '/api/public/paystack-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
-
 const HospitalPatientPortalRoute = HospitalPatientPortalRouteImport.update({
   id: '/hospital/patient/portal',
   path: '/hospital/patient/portal',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const LovableEmailEventsRoute = LovableEmailEventsRouteImport.update({
   id: '/lovable/email/events',
   path: '/lovable/email/events',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const ApiPublicHooksAvailabilityRemindersRoute =
   ApiPublicHooksAvailabilityRemindersRouteImport.update({
     id: '/api/public/hooks/availability-reminders',
     path: '/api/public/hooks/availability-reminders',
     getParentRoute: () => rootRouteImport,
   } as any)
-
 const ApiPublicHooksBookingMaintenanceRoute =
   ApiPublicHooksBookingMaintenanceRouteImport.update({
     id: '/api/public/hooks/booking-maintenance',
     path: '/api/public/hooks/booking-maintenance',
     getParentRoute: () => rootRouteImport,
   } as any)
-
 const ApiPublicHooksBookingRemindersRoute =
   ApiPublicHooksBookingRemindersRouteImport.update({
     id: '/api/public/hooks/booking-reminders',
     path: '/api/public/hooks/booking-reminders',
     getParentRoute: () => rootRouteImport,
   } as any)
-
 const ApiPublicHooksCredentialExpiryRoute =
   ApiPublicHooksCredentialExpiryRouteImport.update({
     id: '/api/public/hooks/credential-expiry',
     path: '/api/public/hooks/credential-expiry',
     getParentRoute: () => rootRouteImport,
   } as any)
-
 const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
   id: '/lovable/email/auth/preview',
   path: '/lovable/email/auth/preview',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const LovableEmailAuthWebhookRoute = LovableEmailAuthWebhookRouteImport.update({
   id: '/lovable/email/auth/webhook',
   path: '/lovable/email/auth/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
-
 const LovableEmailTransactionalPreviewRoute =
   LovableEmailTransactionalPreviewRouteImport.update({
     id: '/lovable/email/transactional/preview',
@@ -822,7 +823,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/vicar-hospital': typeof VicarHospitalRoute
   '/access-logs': typeof AuthenticatedAccessLogsRoute
-  '/admin': typeof AuthenticatedAdminRoute
+  '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/admin-emails': typeof AuthenticatedAdminEmailsRoute
   '/admin-hospitals': typeof AuthenticatedAdminHospitalsRoute
   '/admin-onboarding': typeof AuthenticatedAdminOnboardingRoute
@@ -847,24 +848,39 @@ export interface FileRoutesByFullPath {
   '/hospital-accounts': typeof AuthenticatedHospitalAccountsRoute
   '/hospital-admin': typeof AuthenticatedHospitalAdminRoute
   '/hospital-admissions': typeof AuthenticatedHospitalAdmissionsRoute
+  '/hospital-ambulance': typeof AuthenticatedHospitalAmbulanceRoute
+  '/hospital-analytics': typeof AuthenticatedHospitalAnalyticsRoute
   '/hospital-billing': typeof AuthenticatedHospitalBillingRouteWithChildren
   '/hospital-billing-dashboard': typeof AuthenticatedHospitalBillingDashboardRoute
+  '/hospital-biomedical': typeof AuthenticatedHospitalBiomedicalRoute
+  '/hospital-blood-bank': typeof AuthenticatedHospitalBloodBankRoute
   '/hospital-branding': typeof AuthenticatedHospitalBrandingRoute
   '/hospital-care': typeof AuthenticatedHospitalCareRoute
+  '/hospital-cssd': typeof AuthenticatedHospitalCssdRoute
   '/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
-  '/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
   '/hospital-doctor-dashboard': typeof AuthenticatedHospitalDoctorDashboardRoute
+  '/hospital-equipment': typeof AuthenticatedHospitalEquipmentRoute
+  '/hospital-icu': typeof AuthenticatedHospitalIcuRoute
   '/hospital-injections': typeof AuthenticatedHospitalInjectionsRoute
   '/hospital-inventory': typeof AuthenticatedHospitalInventoryRoute
   '/hospital-it': typeof AuthenticatedHospitalItRoute
   '/hospital-it-dashboard': typeof AuthenticatedHospitalItDashboardRoute
   '/hospital-join': typeof AuthenticatedHospitalJoinRoute
+  '/hospital-kitchen': typeof AuthenticatedHospitalKitchenRoute
+  '/hospital-lab': typeof AuthenticatedHospitalLabRoute
+  '/hospital-laundry': typeof AuthenticatedHospitalLaundryRoute
   '/hospital-modules': typeof AuthenticatedHospitalModulesRoute
   '/hospital-nurse': typeof AuthenticatedHospitalNurseRoute
   '/hospital-oxygen': typeof AuthenticatedHospitalOxygenRoute
-  '/hospital-pharmacy': typeof AuthenticatedHospitalPharmacyRouteWithChildren
+  '/hospital-payroll': typeof AuthenticatedHospitalPayrollRoute
+  '/hospital-pharmacy': typeof AuthenticatedHospitalPharmacyRoute
+  '/hospital-pos': typeof AuthenticatedHospitalPosRoute
   '/hospital-radiology': typeof AuthenticatedHospitalRadiologyRoute
   '/hospital-reception': typeof AuthenticatedHospitalReceptionRoute
+  '/hospital-surgical-ot': typeof AuthenticatedHospitalSurgicalOtRoute
+  '/hospital-telemedicine': typeof AuthenticatedHospitalTelemedicineRoute
+  '/hospital-wards': typeof AuthenticatedHospitalWardsRoute
+  '/hospital-wholesale': typeof AuthenticatedHospitalWholesaleRoute
   '/inventory': typeof AuthenticatedInventoryRoute
   '/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/messages': typeof AuthenticatedMessagesRoute
@@ -905,7 +921,6 @@ export interface FileRoutesByFullPath {
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
-
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/wallet': typeof WalletRouteRoute
@@ -929,7 +944,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/vicar-hospital': typeof VicarHospitalRoute
   '/access-logs': typeof AuthenticatedAccessLogsRoute
-  '/admin': typeof AuthenticatedAdminRoute
+  '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/admin-emails': typeof AuthenticatedAdminEmailsRoute
   '/admin-hospitals': typeof AuthenticatedAdminHospitalsRoute
   '/admin-onboarding': typeof AuthenticatedAdminOnboardingRoute
@@ -954,24 +969,39 @@ export interface FileRoutesByTo {
   '/hospital-accounts': typeof AuthenticatedHospitalAccountsRoute
   '/hospital-admin': typeof AuthenticatedHospitalAdminRoute
   '/hospital-admissions': typeof AuthenticatedHospitalAdmissionsRoute
+  '/hospital-ambulance': typeof AuthenticatedHospitalAmbulanceRoute
+  '/hospital-analytics': typeof AuthenticatedHospitalAnalyticsRoute
   '/hospital-billing': typeof AuthenticatedHospitalBillingRouteWithChildren
   '/hospital-billing-dashboard': typeof AuthenticatedHospitalBillingDashboardRoute
+  '/hospital-biomedical': typeof AuthenticatedHospitalBiomedicalRoute
+  '/hospital-blood-bank': typeof AuthenticatedHospitalBloodBankRoute
   '/hospital-branding': typeof AuthenticatedHospitalBrandingRoute
   '/hospital-care': typeof AuthenticatedHospitalCareRoute
+  '/hospital-cssd': typeof AuthenticatedHospitalCssdRoute
   '/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
-  '/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
   '/hospital-doctor-dashboard': typeof AuthenticatedHospitalDoctorDashboardRoute
+  '/hospital-equipment': typeof AuthenticatedHospitalEquipmentRoute
+  '/hospital-icu': typeof AuthenticatedHospitalIcuRoute
   '/hospital-injections': typeof AuthenticatedHospitalInjectionsRoute
   '/hospital-inventory': typeof AuthenticatedHospitalInventoryRoute
   '/hospital-it': typeof AuthenticatedHospitalItRoute
   '/hospital-it-dashboard': typeof AuthenticatedHospitalItDashboardRoute
   '/hospital-join': typeof AuthenticatedHospitalJoinRoute
+  '/hospital-kitchen': typeof AuthenticatedHospitalKitchenRoute
+  '/hospital-lab': typeof AuthenticatedHospitalLabRoute
+  '/hospital-laundry': typeof AuthenticatedHospitalLaundryRoute
   '/hospital-modules': typeof AuthenticatedHospitalModulesRoute
   '/hospital-nurse': typeof AuthenticatedHospitalNurseRoute
   '/hospital-oxygen': typeof AuthenticatedHospitalOxygenRoute
-  '/hospital-pharmacy': typeof AuthenticatedHospitalPharmacyRouteWithChildren
+  '/hospital-payroll': typeof AuthenticatedHospitalPayrollRoute
+  '/hospital-pharmacy': typeof AuthenticatedHospitalPharmacyRoute
+  '/hospital-pos': typeof AuthenticatedHospitalPosRoute
   '/hospital-radiology': typeof AuthenticatedHospitalRadiologyRoute
   '/hospital-reception': typeof AuthenticatedHospitalReceptionRoute
+  '/hospital-surgical-ot': typeof AuthenticatedHospitalSurgicalOtRoute
+  '/hospital-telemedicine': typeof AuthenticatedHospitalTelemedicineRoute
+  '/hospital-wards': typeof AuthenticatedHospitalWardsRoute
+  '/hospital-wholesale': typeof AuthenticatedHospitalWholesaleRoute
   '/inventory': typeof AuthenticatedInventoryRoute
   '/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/messages': typeof AuthenticatedMessagesRoute
@@ -1012,11 +1042,11 @@ export interface FileRoutesByTo {
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
-
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/wallet': typeof WalletRouteRoute
   '/about': typeof AboutRoute
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
@@ -1036,7 +1066,6 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/vicar-hospital': typeof VicarHospitalRoute
-  '/wallet': typeof WalletRouteRoute
   '/_authenticated/access-logs': typeof AuthenticatedAccessLogsRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/admin-emails': typeof AuthenticatedAdminEmailsRoute
@@ -1063,24 +1092,39 @@ export interface FileRoutesById {
   '/_authenticated/hospital-accounts': typeof AuthenticatedHospitalAccountsRoute
   '/_authenticated/hospital-admin': typeof AuthenticatedHospitalAdminRoute
   '/_authenticated/hospital-admissions': typeof AuthenticatedHospitalAdmissionsRoute
+  '/_authenticated/hospital-ambulance': typeof AuthenticatedHospitalAmbulanceRoute
+  '/_authenticated/hospital-analytics': typeof AuthenticatedHospitalAnalyticsRoute
   '/_authenticated/hospital-billing': typeof AuthenticatedHospitalBillingRouteWithChildren
   '/_authenticated/hospital-billing-dashboard': typeof AuthenticatedHospitalBillingDashboardRoute
+  '/_authenticated/hospital-biomedical': typeof AuthenticatedHospitalBiomedicalRoute
+  '/_authenticated/hospital-blood-bank': typeof AuthenticatedHospitalBloodBankRoute
   '/_authenticated/hospital-branding': typeof AuthenticatedHospitalBrandingRoute
   '/_authenticated/hospital-care': typeof AuthenticatedHospitalCareRoute
+  '/_authenticated/hospital-cssd': typeof AuthenticatedHospitalCssdRoute
   '/_authenticated/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
-  '/_authenticated/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
   '/_authenticated/hospital-doctor-dashboard': typeof AuthenticatedHospitalDoctorDashboardRoute
+  '/_authenticated/hospital-equipment': typeof AuthenticatedHospitalEquipmentRoute
+  '/_authenticated/hospital-icu': typeof AuthenticatedHospitalIcuRoute
   '/_authenticated/hospital-injections': typeof AuthenticatedHospitalInjectionsRoute
   '/_authenticated/hospital-inventory': typeof AuthenticatedHospitalInventoryRoute
   '/_authenticated/hospital-it': typeof AuthenticatedHospitalItRoute
   '/_authenticated/hospital-it-dashboard': typeof AuthenticatedHospitalItDashboardRoute
   '/_authenticated/hospital-join': typeof AuthenticatedHospitalJoinRoute
+  '/_authenticated/hospital-kitchen': typeof AuthenticatedHospitalKitchenRoute
+  '/_authenticated/hospital-lab': typeof AuthenticatedHospitalLabRoute
+  '/_authenticated/hospital-laundry': typeof AuthenticatedHospitalLaundryRoute
   '/_authenticated/hospital-modules': typeof AuthenticatedHospitalModulesRoute
   '/_authenticated/hospital-nurse': typeof AuthenticatedHospitalNurseRoute
   '/_authenticated/hospital-oxygen': typeof AuthenticatedHospitalOxygenRoute
-  '/_authenticated/hospital-pharmacy': typeof AuthenticatedHospitalPharmacyRouteWithChildren
+  '/_authenticated/hospital-payroll': typeof AuthenticatedHospitalPayrollRoute
+  '/_authenticated/hospital-pharmacy': typeof AuthenticatedHospitalPharmacyRoute
+  '/_authenticated/hospital-pos': typeof AuthenticatedHospitalPosRoute
   '/_authenticated/hospital-radiology': typeof AuthenticatedHospitalRadiologyRoute
   '/_authenticated/hospital-reception': typeof AuthenticatedHospitalReceptionRoute
+  '/_authenticated/hospital-surgical-ot': typeof AuthenticatedHospitalSurgicalOtRoute
+  '/_authenticated/hospital-telemedicine': typeof AuthenticatedHospitalTelemedicineRoute
+  '/_authenticated/hospital-wards': typeof AuthenticatedHospitalWardsRoute
+  '/_authenticated/hospital-wholesale': typeof AuthenticatedHospitalWholesaleRoute
   '/_authenticated/inventory': typeof AuthenticatedInventoryRoute
   '/_authenticated/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
@@ -1121,7 +1165,6 @@ export interface FileRoutesById {
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
-
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
@@ -1172,24 +1215,39 @@ export interface FileRouteTypes {
     | '/hospital-accounts'
     | '/hospital-admin'
     | '/hospital-admissions'
+    | '/hospital-ambulance'
+    | '/hospital-analytics'
     | '/hospital-billing'
     | '/hospital-billing-dashboard'
+    | '/hospital-biomedical'
+    | '/hospital-blood-bank'
     | '/hospital-branding'
     | '/hospital-care'
+    | '/hospital-cssd'
     | '/hospital-diagnostics'
-    | '/hospital-doctor'
     | '/hospital-doctor-dashboard'
+    | '/hospital-equipment'
+    | '/hospital-icu'
     | '/hospital-injections'
     | '/hospital-inventory'
     | '/hospital-it'
     | '/hospital-it-dashboard'
     | '/hospital-join'
+    | '/hospital-kitchen'
+    | '/hospital-lab'
+    | '/hospital-laundry'
     | '/hospital-modules'
     | '/hospital-nurse'
     | '/hospital-oxygen'
+    | '/hospital-payroll'
     | '/hospital-pharmacy'
+    | '/hospital-pos'
     | '/hospital-radiology'
     | '/hospital-reception'
+    | '/hospital-surgical-ot'
+    | '/hospital-telemedicine'
+    | '/hospital-wards'
+    | '/hospital-wholesale'
     | '/inventory'
     | '/lab-orders'
     | '/messages'
@@ -1278,24 +1336,39 @@ export interface FileRouteTypes {
     | '/hospital-accounts'
     | '/hospital-admin'
     | '/hospital-admissions'
+    | '/hospital-ambulance'
+    | '/hospital-analytics'
     | '/hospital-billing'
     | '/hospital-billing-dashboard'
+    | '/hospital-biomedical'
+    | '/hospital-blood-bank'
     | '/hospital-branding'
     | '/hospital-care'
+    | '/hospital-cssd'
     | '/hospital-diagnostics'
-    | '/hospital-doctor'
     | '/hospital-doctor-dashboard'
+    | '/hospital-equipment'
+    | '/hospital-icu'
     | '/hospital-injections'
     | '/hospital-inventory'
     | '/hospital-it'
     | '/hospital-it-dashboard'
     | '/hospital-join'
+    | '/hospital-kitchen'
+    | '/hospital-lab'
+    | '/hospital-laundry'
     | '/hospital-modules'
     | '/hospital-nurse'
     | '/hospital-oxygen'
+    | '/hospital-payroll'
     | '/hospital-pharmacy'
+    | '/hospital-pos'
     | '/hospital-radiology'
     | '/hospital-reception'
+    | '/hospital-surgical-ot'
+    | '/hospital-telemedicine'
+    | '/hospital-wards'
+    | '/hospital-wholesale'
     | '/inventory'
     | '/lab-orders'
     | '/messages'
@@ -1339,6 +1412,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/wallet'
     | '/about'
     | '/admin-login'
     | '/auth'
@@ -1358,7 +1432,6 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms'
     | '/vicar-hospital'
-    | '/wallet'
     | '/_authenticated/access-logs'
     | '/_authenticated/admin'
     | '/_authenticated/admin-emails'
@@ -1385,24 +1458,39 @@ export interface FileRouteTypes {
     | '/_authenticated/hospital-accounts'
     | '/_authenticated/hospital-admin'
     | '/_authenticated/hospital-admissions'
+    | '/_authenticated/hospital-ambulance'
+    | '/_authenticated/hospital-analytics'
     | '/_authenticated/hospital-billing'
     | '/_authenticated/hospital-billing-dashboard'
+    | '/_authenticated/hospital-biomedical'
+    | '/_authenticated/hospital-blood-bank'
     | '/_authenticated/hospital-branding'
     | '/_authenticated/hospital-care'
+    | '/_authenticated/hospital-cssd'
     | '/_authenticated/hospital-diagnostics'
-    | '/_authenticated/hospital-doctor'
     | '/_authenticated/hospital-doctor-dashboard'
+    | '/_authenticated/hospital-equipment'
+    | '/_authenticated/hospital-icu'
     | '/_authenticated/hospital-injections'
     | '/_authenticated/hospital-inventory'
     | '/_authenticated/hospital-it'
     | '/_authenticated/hospital-it-dashboard'
     | '/_authenticated/hospital-join'
+    | '/_authenticated/hospital-kitchen'
+    | '/_authenticated/hospital-lab'
+    | '/_authenticated/hospital-laundry'
     | '/_authenticated/hospital-modules'
     | '/_authenticated/hospital-nurse'
     | '/_authenticated/hospital-oxygen'
+    | '/_authenticated/hospital-payroll'
     | '/_authenticated/hospital-pharmacy'
+    | '/_authenticated/hospital-pos'
     | '/_authenticated/hospital-radiology'
     | '/_authenticated/hospital-reception'
+    | '/_authenticated/hospital-surgical-ot'
+    | '/_authenticated/hospital-telemedicine'
+    | '/_authenticated/hospital-wards'
+    | '/_authenticated/hospital-wholesale'
     | '/_authenticated/inventory'
     | '/_authenticated/lab-orders'
     | '/_authenticated/messages'
@@ -1442,135 +1530,931 @@ export interface FileRouteTypes {
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
-  fileRoutesByPath: {
-    '/': typeof IndexRoute
-    '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
-    '/about': typeof AboutRoute
-    '/admin-login': typeof AdminLoginRoute
-    '/auth': typeof AuthRoute
-    '/booking': typeof BookingRoute
-    '/contact': typeof ContactRoute
-    '/family-dashboard': typeof FamilyDashboardRoute
-    '/family-login': typeof FamilyLoginRoute
-    '/faq': typeof FaqRoute
-    '/forgot-password': typeof ForgotPasswordRoute
-    '/guide': typeof GuideRoute
-    '/hospitals': typeof HospitalsRoute
-    '/privacy': typeof PrivacyRoute
-    '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
-    '/profile': typeof ProfileRoute
-    '/reset-password': typeof ResetPasswordRoute
-    '/services': typeof ServicesRoute
-    '/sitemap.xml': typeof SitemapDotxmlRoute
-    '/terms': typeof TermsRoute
-    '/vicar-hospital': typeof VicarHospitalRoute
-    '/wallet': typeof WalletRouteRoute
-    '/_authenticated/access-logs': typeof AuthenticatedAccessLogsRoute
-    '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
-    '/_authenticated/admin-emails': typeof AuthenticatedAdminEmailsRoute
-    '/_authenticated/admin-hospitals': typeof AuthenticatedAdminHospitalsRoute
-    '/_authenticated/admin-onboarding': typeof AuthenticatedAdminOnboardingRoute
-    '/_authenticated/admin-payments': typeof AuthenticatedAdminPaymentsRoute
-    '/_authenticated/admin-verification': typeof AuthenticatedAdminVerificationRoute
-    '/_authenticated/appointments': typeof AuthenticatedAppointmentsRoute
-    '/_authenticated/audit-logs': typeof AuthenticatedAuditLogsRoute
-    '/_authenticated/auth-health': typeof AuthenticatedAuthHealthRoute
-    '/_authenticated/availability': typeof AuthenticatedAvailabilityRoute
-    '/_authenticated/book-consult': typeof AuthenticatedBookConsultRoute
-    '/_authenticated/booking-inbox': typeof AuthenticatedBookingInboxRoute
-    '/_authenticated/credentials': typeof AuthenticatedCredentialsRoute
-    '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
-    '/_authenticated/disputes': typeof AuthenticatedDisputesRoute
-    '/_authenticated/download-records': typeof AuthenticatedDownloadRecordsRoute
-    '/_authenticated/earnings': typeof AuthenticatedEarningsRoute
-    '/_authenticated/email-preferences': typeof AuthenticatedEmailPreferencesRoute
-    '/_authenticated/go-live': typeof AuthenticatedGoLiveRoute
-    '/_authenticated/hmo-claims': typeof AuthenticatedHmoClaimsRoute
-    '/_authenticated/hmo-tariffs': typeof AuthenticatedHmoTariffsRoute
-    '/_authenticated/hospital': typeof AuthenticatedHospitalRoute
-    '/_authenticated/hospital-accounts': typeof AuthenticatedHospitalAccountsRoute
-    '/_authenticated/hospital-admin': typeof AuthenticatedHospitalAdminRoute
-    '/_authenticated/hospital-admissions': typeof AuthenticatedHospitalAdmissionsRoute
-    '/_authenticated/hospital-billing': typeof AuthenticatedHospitalBillingRouteWithChildren
-    '/_authenticated/hospital-billing-dashboard': typeof AuthenticatedHospitalBillingDashboardRoute
-    '/_authenticated/hospital-branding': typeof AuthenticatedHospitalBrandingRoute
-    '/_authenticated/hospital-care': typeof AuthenticatedHospitalCareRoute
-    '/_authenticated/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
-    '/_authenticated/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
-    '/_authenticated/hospital-doctor-dashboard': typeof AuthenticatedHospitalDoctorDashboardRoute
-    '/_authenticated/hospital-injections': typeof AuthenticatedHospitalInjectionsRoute
-    '/_authenticated/hospital-inventory': typeof AuthenticatedHospitalInventoryRoute
-    '/_authenticated/hospital-it': typeof AuthenticatedHospitalItRoute
-    '/_authenticated/hospital-it-dashboard': typeof AuthenticatedHospitalItDashboardRoute
-    '/_authenticated/hospital-join': typeof AuthenticatedHospitalJoinRoute
-    '/_authenticated/hospital-modules': typeof AuthenticatedHospitalModulesRoute
-    '/_authenticated/hospital-nurse': typeof AuthenticatedHospitalNurseRoute
-    '/_authenticated/hospital-oxygen': typeof AuthenticatedHospitalOxygenRoute
-    '/_authenticated/hospital-pharmacy': typeof AuthenticatedHospitalPharmacyRouteWithChildren
-    '/_authenticated/hospital-radiology': typeof AuthenticatedHospitalRadiologyRoute
-    '/_authenticated/hospital-reception': typeof AuthenticatedHospitalReceptionRoute
-    '/_authenticated/inventory': typeof AuthenticatedInventoryRoute
-    '/_authenticated/lab-orders': typeof AuthenticatedLabOrdersRoute
-    '/_authenticated/messages': typeof AuthenticatedMessagesRoute
-    '/_authenticated/my-wallet': typeof AuthenticatedMyWalletRoute
-    '/_authenticated/patients': typeof AuthenticatedPatientsRoute
-    '/_authenticated/payment-status': typeof AuthenticatedPaymentStatusRoute
-    '/_authenticated/payments': typeof AuthenticatedPaymentsRoute
-    '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
-    '/_authenticated/pharmacy': typeof AuthenticatedPharmacyRouteWithChildren
-    '/_authenticated/prescriptions': typeof AuthenticatedPrescriptionsRoute
-    '/_authenticated/provider-onboarding': typeof AuthenticatedProviderOnboardingRoute
-    '/_authenticated/records': typeof AuthenticatedRecordsRoute
-    '/_authenticated/system-status': typeof AuthenticatedSystemStatusRoute
-    '/_authenticated/wallet-reports': typeof AuthenticatedWalletReportsRoute
-    '/_authenticated/workflow-guide': typeof AuthenticatedWorkflowGuideRoute
-    '/consult/$bookingId': typeof ConsultBookingIdRoute
-    '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
-    '/hospital-admin/wallet': typeof HospitalAdminWalletRoute
-    '/hospital_patient_portal/wallet': typeof Hospital_patient_portalWalletRoute
-    '/p/$providerId': typeof PProviderIdRoute
-    '/staff/chat': typeof StaffChatRoute
-    '/_authenticated/admin/wallets': typeof AuthenticatedAdminWalletsRoute
-    '/_authenticated/hospital-billing/pending': typeof AuthenticatedHospitalBillingPendingRoute
-    '/_authenticated/hospital-billing/rejected': typeof AuthenticatedHospitalBillingRejectedRoute
-    '/_authenticated/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
-    '/_authenticated/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
-    '/_authenticated/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
-    '/_authenticated/reports/wallets': typeof AuthenticatedReportsWalletsRoute
-    '/api/public/csp-report': typeof ApiPublicCspReportRoute
-    '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
-    '/hospital/patient/portal': typeof HospitalPatientPortalRoute
-    '/lovable/email/events': typeof LovableEmailEventsRoute
-    '/api/public/hooks/availability-reminders': typeof ApiPublicHooksAvailabilityRemindersRoute
-    '/api/public/hooks/booking-maintenance': typeof ApiPublicHooksBookingMaintenanceRoute
-    '/api/public/hooks/booking-reminders': typeof ApiPublicHooksBookingRemindersRoute
-    '/api/public/hooks/credential-expiry': typeof ApiPublicHooksCredentialExpiryRoute
-    '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
-    '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
-    '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
+  fileRoutesById: FileRoutesById
+}
+export interface RootRouteChildren {
+  IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  WalletRouteRoute: typeof WalletRouteRoute
+  AboutRoute: typeof AboutRoute
+  AdminLoginRoute: typeof AdminLoginRoute
+  AuthRoute: typeof AuthRoute
+  BookingRoute: typeof BookingRoute
+  ContactRoute: typeof ContactRoute
+  FamilyDashboardRoute: typeof FamilyDashboardRoute
+  FamilyLoginRoute: typeof FamilyLoginRoute
+  FaqRoute: typeof FaqRoute
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
+  GuideRoute: typeof GuideRoute
+  HospitalsRoute: typeof HospitalsRoute
+  PrivacyRoute: typeof PrivacyRoute
+  PrivacyAndTermsAndComplianceRoute: typeof PrivacyAndTermsAndComplianceRoute
+  ProfileRoute: typeof ProfileRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
+  ServicesRoute: typeof ServicesRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  TermsRoute: typeof TermsRoute
+  VicarHospitalRoute: typeof VicarHospitalRoute
+  ConsultBookingIdRoute: typeof ConsultBookingIdRoute
+  GuidesOnlineConsultationPrepRoute: typeof GuidesOnlineConsultationPrepRoute
+  HospitalAdminWalletRoute: typeof HospitalAdminWalletRoute
+  Hospital_patient_portalWalletRoute: typeof Hospital_patient_portalWalletRoute
+  PProviderIdRoute: typeof PProviderIdRoute
+  StaffChatRoute: typeof StaffChatRoute
+  ApiPublicCspReportRoute: typeof ApiPublicCspReportRoute
+  ApiPublicPaystackWebhookRoute: typeof ApiPublicPaystackWebhookRoute
+  HospitalPatientPortalRoute: typeof HospitalPatientPortalRoute
+  LovableEmailEventsRoute: typeof LovableEmailEventsRoute
+  ApiPublicHooksAvailabilityRemindersRoute: typeof ApiPublicHooksAvailabilityRemindersRoute
+  ApiPublicHooksBookingMaintenanceRoute: typeof ApiPublicHooksBookingMaintenanceRoute
+  ApiPublicHooksBookingRemindersRoute: typeof ApiPublicHooksBookingRemindersRoute
+  ApiPublicHooksCredentialExpiryRoute: typeof ApiPublicHooksCredentialExpiryRoute
+  LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
+  LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
+  LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
+}
+
+declare module '@tanstack/react-router' {
+  interface FileRoutesByPath {
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin-login': {
+      id: '/admin-login'
+      path: '/admin-login'
+      fullPath: '/admin-login'
+      preLoaderRoute: typeof AdminLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/booking': {
+      id: '/booking'
+      path: '/booking'
+      fullPath: '/booking'
+      preLoaderRoute: typeof BookingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/family-dashboard': {
+      id: '/family-dashboard'
+      path: '/family-dashboard'
+      fullPath: '/family-dashboard'
+      preLoaderRoute: typeof FamilyDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/family-login': {
+      id: '/family-login'
+      path: '/family-login'
+      fullPath: '/family-login'
+      preLoaderRoute: typeof FamilyLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guide': {
+      id: '/guide'
+      path: '/guide'
+      fullPath: '/guide'
+      preLoaderRoute: typeof GuideRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hospitals': {
+      id: '/hospitals'
+      path: '/hospitals'
+      fullPath: '/hospitals'
+      preLoaderRoute: typeof HospitalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy-and-terms-and-compliance': {
+      id: '/privacy-and-terms-and-compliance'
+      path: '/privacy-and-terms-and-compliance'
+      fullPath: '/privacy-and-terms-and-compliance'
+      preLoaderRoute: typeof PrivacyAndTermsAndComplianceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/services': {
+      id: '/services'
+      path: '/services'
+      fullPath: '/services'
+      preLoaderRoute: typeof ServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vicar-hospital': {
+      id: '/vicar-hospital'
+      path: '/vicar-hospital'
+      fullPath: '/vicar-hospital'
+      preLoaderRoute: typeof VicarHospitalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/wallet': {
+      id: '/wallet'
+      path: '/wallet'
+      fullPath: '/wallet'
+      preLoaderRoute: typeof WalletRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/access-logs': {
+      id: '/_authenticated/access-logs'
+      path: '/access-logs'
+      fullPath: '/access-logs'
+      preLoaderRoute: typeof AuthenticatedAccessLogsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin-emails': {
+      id: '/_authenticated/admin-emails'
+      path: '/admin-emails'
+      fullPath: '/admin-emails'
+      preLoaderRoute: typeof AuthenticatedAdminEmailsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin-hospitals': {
+      id: '/_authenticated/admin-hospitals'
+      path: '/admin-hospitals'
+      fullPath: '/admin-hospitals'
+      preLoaderRoute: typeof AuthenticatedAdminHospitalsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin-onboarding': {
+      id: '/_authenticated/admin-onboarding'
+      path: '/admin-onboarding'
+      fullPath: '/admin-onboarding'
+      preLoaderRoute: typeof AuthenticatedAdminOnboardingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin-payments': {
+      id: '/_authenticated/admin-payments'
+      path: '/admin-payments'
+      fullPath: '/admin-payments'
+      preLoaderRoute: typeof AuthenticatedAdminPaymentsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin-verification': {
+      id: '/_authenticated/admin-verification'
+      path: '/admin-verification'
+      fullPath: '/admin-verification'
+      preLoaderRoute: typeof AuthenticatedAdminVerificationRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/appointments': {
+      id: '/_authenticated/appointments'
+      path: '/appointments'
+      fullPath: '/appointments'
+      preLoaderRoute: typeof AuthenticatedAppointmentsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/audit-logs': {
+      id: '/_authenticated/audit-logs'
+      path: '/audit-logs'
+      fullPath: '/audit-logs'
+      preLoaderRoute: typeof AuthenticatedAuditLogsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/auth-health': {
+      id: '/_authenticated/auth-health'
+      path: '/auth-health'
+      fullPath: '/auth-health'
+      preLoaderRoute: typeof AuthenticatedAuthHealthRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/availability': {
+      id: '/_authenticated/availability'
+      path: '/availability'
+      fullPath: '/availability'
+      preLoaderRoute: typeof AuthenticatedAvailabilityRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/book-consult': {
+      id: '/_authenticated/book-consult'
+      path: '/book-consult'
+      fullPath: '/book-consult'
+      preLoaderRoute: typeof AuthenticatedBookConsultRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/booking-inbox': {
+      id: '/_authenticated/booking-inbox'
+      path: '/booking-inbox'
+      fullPath: '/booking-inbox'
+      preLoaderRoute: typeof AuthenticatedBookingInboxRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/credentials': {
+      id: '/_authenticated/credentials'
+      path: '/credentials'
+      fullPath: '/credentials'
+      preLoaderRoute: typeof AuthenticatedCredentialsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/disputes': {
+      id: '/_authenticated/disputes'
+      path: '/disputes'
+      fullPath: '/disputes'
+      preLoaderRoute: typeof AuthenticatedDisputesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/download-records': {
+      id: '/_authenticated/download-records'
+      path: '/download-records'
+      fullPath: '/download-records'
+      preLoaderRoute: typeof AuthenticatedDownloadRecordsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/earnings': {
+      id: '/_authenticated/earnings'
+      path: '/earnings'
+      fullPath: '/earnings'
+      preLoaderRoute: typeof AuthenticatedEarningsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/email-preferences': {
+      id: '/_authenticated/email-preferences'
+      path: '/email-preferences'
+      fullPath: '/email-preferences'
+      preLoaderRoute: typeof AuthenticatedEmailPreferencesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/go-live': {
+      id: '/_authenticated/go-live'
+      path: '/go-live'
+      fullPath: '/go-live'
+      preLoaderRoute: typeof AuthenticatedGoLiveRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hmo-claims': {
+      id: '/_authenticated/hmo-claims'
+      path: '/hmo-claims'
+      fullPath: '/hmo-claims'
+      preLoaderRoute: typeof AuthenticatedHmoClaimsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hmo-tariffs': {
+      id: '/_authenticated/hmo-tariffs'
+      path: '/hmo-tariffs'
+      fullPath: '/hmo-tariffs'
+      preLoaderRoute: typeof AuthenticatedHmoTariffsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital': {
+      id: '/_authenticated/hospital'
+      path: '/hospital'
+      fullPath: '/hospital'
+      preLoaderRoute: typeof AuthenticatedHospitalRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-accounts': {
+      id: '/_authenticated/hospital-accounts'
+      path: '/hospital-accounts'
+      fullPath: '/hospital-accounts'
+      preLoaderRoute: typeof AuthenticatedHospitalAccountsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-admin': {
+      id: '/_authenticated/hospital-admin'
+      path: '/hospital-admin'
+      fullPath: '/hospital-admin'
+      preLoaderRoute: typeof AuthenticatedHospitalAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-admissions': {
+      id: '/_authenticated/hospital-admissions'
+      path: '/hospital-admissions'
+      fullPath: '/hospital-admissions'
+      preLoaderRoute: typeof AuthenticatedHospitalAdmissionsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-ambulance': {
+      id: '/_authenticated/hospital-ambulance'
+      path: '/hospital-ambulance'
+      fullPath: '/hospital-ambulance'
+      preLoaderRoute: typeof AuthenticatedHospitalAmbulanceRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-analytics': {
+      id: '/_authenticated/hospital-analytics'
+      path: '/hospital-analytics'
+      fullPath: '/hospital-analytics'
+      preLoaderRoute: typeof AuthenticatedHospitalAnalyticsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-billing': {
+      id: '/_authenticated/hospital-billing'
+      path: '/hospital-billing'
+      fullPath: '/hospital-billing'
+      preLoaderRoute: typeof AuthenticatedHospitalBillingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-billing-dashboard': {
+      id: '/_authenticated/hospital-billing-dashboard'
+      path: '/hospital-billing-dashboard'
+      fullPath: '/hospital-billing-dashboard'
+      preLoaderRoute: typeof AuthenticatedHospitalBillingDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-biomedical': {
+      id: '/_authenticated/hospital-biomedical'
+      path: '/hospital-biomedical'
+      fullPath: '/hospital-biomedical'
+      preLoaderRoute: typeof AuthenticatedHospitalBiomedicalRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-blood-bank': {
+      id: '/_authenticated/hospital-blood-bank'
+      path: '/hospital-blood-bank'
+      fullPath: '/hospital-blood-bank'
+      preLoaderRoute: typeof AuthenticatedHospitalBloodBankRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-branding': {
+      id: '/_authenticated/hospital-branding'
+      path: '/hospital-branding'
+      fullPath: '/hospital-branding'
+      preLoaderRoute: typeof AuthenticatedHospitalBrandingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-care': {
+      id: '/_authenticated/hospital-care'
+      path: '/hospital-care'
+      fullPath: '/hospital-care'
+      preLoaderRoute: typeof AuthenticatedHospitalCareRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-cssd': {
+      id: '/_authenticated/hospital-cssd'
+      path: '/hospital-cssd'
+      fullPath: '/hospital-cssd'
+      preLoaderRoute: typeof AuthenticatedHospitalCssdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-diagnostics': {
+      id: '/_authenticated/hospital-diagnostics'
+      path: '/hospital-diagnostics'
+      fullPath: '/hospital-diagnostics'
+      preLoaderRoute: typeof AuthenticatedHospitalDiagnosticsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-doctor-dashboard': {
+      id: '/_authenticated/hospital-doctor-dashboard'
+      path: '/hospital-doctor-dashboard'
+      fullPath: '/hospital-doctor-dashboard'
+      preLoaderRoute: typeof AuthenticatedHospitalDoctorDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-equipment': {
+      id: '/_authenticated/hospital-equipment'
+      path: '/hospital-equipment'
+      fullPath: '/hospital-equipment'
+      preLoaderRoute: typeof AuthenticatedHospitalEquipmentRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-icu': {
+      id: '/_authenticated/hospital-icu'
+      path: '/hospital-icu'
+      fullPath: '/hospital-icu'
+      preLoaderRoute: typeof AuthenticatedHospitalIcuRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-injections': {
+      id: '/_authenticated/hospital-injections'
+      path: '/hospital-injections'
+      fullPath: '/hospital-injections'
+      preLoaderRoute: typeof AuthenticatedHospitalInjectionsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-inventory': {
+      id: '/_authenticated/hospital-inventory'
+      path: '/hospital-inventory'
+      fullPath: '/hospital-inventory'
+      preLoaderRoute: typeof AuthenticatedHospitalInventoryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-it': {
+      id: '/_authenticated/hospital-it'
+      path: '/hospital-it'
+      fullPath: '/hospital-it'
+      preLoaderRoute: typeof AuthenticatedHospitalItRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-it-dashboard': {
+      id: '/_authenticated/hospital-it-dashboard'
+      path: '/hospital-it-dashboard'
+      fullPath: '/hospital-it-dashboard'
+      preLoaderRoute: typeof AuthenticatedHospitalItDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-join': {
+      id: '/_authenticated/hospital-join'
+      path: '/hospital-join'
+      fullPath: '/hospital-join'
+      preLoaderRoute: typeof AuthenticatedHospitalJoinRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-kitchen': {
+      id: '/_authenticated/hospital-kitchen'
+      path: '/hospital-kitchen'
+      fullPath: '/hospital-kitchen'
+      preLoaderRoute: typeof AuthenticatedHospitalKitchenRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-lab': {
+      id: '/_authenticated/hospital-lab'
+      path: '/hospital-lab'
+      fullPath: '/hospital-lab'
+      preLoaderRoute: typeof AuthenticatedHospitalLabRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-laundry': {
+      id: '/_authenticated/hospital-laundry'
+      path: '/hospital-laundry'
+      fullPath: '/hospital-laundry'
+      preLoaderRoute: typeof AuthenticatedHospitalLaundryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-modules': {
+      id: '/_authenticated/hospital-modules'
+      path: '/hospital-modules'
+      fullPath: '/hospital-modules'
+      preLoaderRoute: typeof AuthenticatedHospitalModulesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-nurse': {
+      id: '/_authenticated/hospital-nurse'
+      path: '/hospital-nurse'
+      fullPath: '/hospital-nurse'
+      preLoaderRoute: typeof AuthenticatedHospitalNurseRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-oxygen': {
+      id: '/_authenticated/hospital-oxygen'
+      path: '/hospital-oxygen'
+      fullPath: '/hospital-oxygen'
+      preLoaderRoute: typeof AuthenticatedHospitalOxygenRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-payroll': {
+      id: '/_authenticated/hospital-payroll'
+      path: '/hospital-payroll'
+      fullPath: '/hospital-payroll'
+      preLoaderRoute: typeof AuthenticatedHospitalPayrollRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-pharmacy': {
+      id: '/_authenticated/hospital-pharmacy'
+      path: '/hospital-pharmacy'
+      fullPath: '/hospital-pharmacy'
+      preLoaderRoute: typeof AuthenticatedHospitalPharmacyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-pos': {
+      id: '/_authenticated/hospital-pos'
+      path: '/hospital-pos'
+      fullPath: '/hospital-pos'
+      preLoaderRoute: typeof AuthenticatedHospitalPosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-radiology': {
+      id: '/_authenticated/hospital-radiology'
+      path: '/hospital-radiology'
+      fullPath: '/hospital-radiology'
+      preLoaderRoute: typeof AuthenticatedHospitalRadiologyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-reception': {
+      id: '/_authenticated/hospital-reception'
+      path: '/hospital-reception'
+      fullPath: '/hospital-reception'
+      preLoaderRoute: typeof AuthenticatedHospitalReceptionRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-surgical-ot': {
+      id: '/_authenticated/hospital-surgical-ot'
+      path: '/hospital-surgical-ot'
+      fullPath: '/hospital-surgical-ot'
+      preLoaderRoute: typeof AuthenticatedHospitalSurgicalOtRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-telemedicine': {
+      id: '/_authenticated/hospital-telemedicine'
+      path: '/hospital-telemedicine'
+      fullPath: '/hospital-telemedicine'
+      preLoaderRoute: typeof AuthenticatedHospitalTelemedicineRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-wards': {
+      id: '/_authenticated/hospital-wards'
+      path: '/hospital-wards'
+      fullPath: '/hospital-wards'
+      preLoaderRoute: typeof AuthenticatedHospitalWardsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-wholesale': {
+      id: '/_authenticated/hospital-wholesale'
+      path: '/hospital-wholesale'
+      fullPath: '/hospital-wholesale'
+      preLoaderRoute: typeof AuthenticatedHospitalWholesaleRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/inventory': {
+      id: '/_authenticated/inventory'
+      path: '/inventory'
+      fullPath: '/inventory'
+      preLoaderRoute: typeof AuthenticatedInventoryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/lab-orders': {
+      id: '/_authenticated/lab-orders'
+      path: '/lab-orders'
+      fullPath: '/lab-orders'
+      preLoaderRoute: typeof AuthenticatedLabOrdersRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/messages': {
+      id: '/_authenticated/messages'
+      path: '/messages'
+      fullPath: '/messages'
+      preLoaderRoute: typeof AuthenticatedMessagesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/my-wallet': {
+      id: '/_authenticated/my-wallet'
+      path: '/my-wallet'
+      fullPath: '/my-wallet'
+      preLoaderRoute: typeof AuthenticatedMyWalletRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/patients': {
+      id: '/_authenticated/patients'
+      path: '/patients'
+      fullPath: '/patients'
+      preLoaderRoute: typeof AuthenticatedPatientsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/payment-status': {
+      id: '/_authenticated/payment-status'
+      path: '/payment-status'
+      fullPath: '/payment-status'
+      preLoaderRoute: typeof AuthenticatedPaymentStatusRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/payments': {
+      id: '/_authenticated/payments'
+      path: '/payments'
+      fullPath: '/payments'
+      preLoaderRoute: typeof AuthenticatedPaymentsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/performance': {
+      id: '/_authenticated/performance'
+      path: '/performance'
+      fullPath: '/performance'
+      preLoaderRoute: typeof AuthenticatedPerformanceRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/pharmacy': {
+      id: '/_authenticated/pharmacy'
+      path: '/pharmacy'
+      fullPath: '/pharmacy'
+      preLoaderRoute: typeof AuthenticatedPharmacyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/prescriptions': {
+      id: '/_authenticated/prescriptions'
+      path: '/prescriptions'
+      fullPath: '/prescriptions'
+      preLoaderRoute: typeof AuthenticatedPrescriptionsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/provider-onboarding': {
+      id: '/_authenticated/provider-onboarding'
+      path: '/provider-onboarding'
+      fullPath: '/provider-onboarding'
+      preLoaderRoute: typeof AuthenticatedProviderOnboardingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/records': {
+      id: '/_authenticated/records'
+      path: '/records'
+      fullPath: '/records'
+      preLoaderRoute: typeof AuthenticatedRecordsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/system-status': {
+      id: '/_authenticated/system-status'
+      path: '/system-status'
+      fullPath: '/system-status'
+      preLoaderRoute: typeof AuthenticatedSystemStatusRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/wallet-reports': {
+      id: '/_authenticated/wallet-reports'
+      path: '/wallet-reports'
+      fullPath: '/wallet-reports'
+      preLoaderRoute: typeof AuthenticatedWalletReportsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/workflow-guide': {
+      id: '/_authenticated/workflow-guide'
+      path: '/workflow-guide'
+      fullPath: '/workflow-guide'
+      preLoaderRoute: typeof AuthenticatedWorkflowGuideRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/consult/$bookingId': {
+      id: '/consult/$bookingId'
+      path: '/consult/$bookingId'
+      fullPath: '/consult/$bookingId'
+      preLoaderRoute: typeof ConsultBookingIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guides/online-consultation-prep': {
+      id: '/guides/online-consultation-prep'
+      path: '/guides/online-consultation-prep'
+      fullPath: '/guides/online-consultation-prep'
+      preLoaderRoute: typeof GuidesOnlineConsultationPrepRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hospital-admin/wallet': {
+      id: '/hospital-admin/wallet'
+      path: '/hospital-admin/wallet'
+      fullPath: '/hospital-admin/wallet'
+      preLoaderRoute: typeof HospitalAdminWalletRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hospital_patient_portal/wallet': {
+      id: '/hospital_patient_portal/wallet'
+      path: '/hospital_patient_portal/wallet'
+      fullPath: '/hospital_patient_portal/wallet'
+      preLoaderRoute: typeof Hospital_patient_portalWalletRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/p/$providerId': {
+      id: '/p/$providerId'
+      path: '/p/$providerId'
+      fullPath: '/p/$providerId'
+      preLoaderRoute: typeof PProviderIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff/chat': {
+      id: '/staff/chat'
+      path: '/staff/chat'
+      fullPath: '/staff/chat'
+      preLoaderRoute: typeof StaffChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/admin/wallets': {
+      id: '/_authenticated/admin/wallets'
+      path: '/wallets'
+      fullPath: '/admin/wallets'
+      preLoaderRoute: typeof AuthenticatedAdminWalletsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/hospital-billing/pending': {
+      id: '/_authenticated/hospital-billing/pending'
+      path: '/pending'
+      fullPath: '/hospital-billing/pending'
+      preLoaderRoute: typeof AuthenticatedHospitalBillingPendingRouteImport
+      parentRoute: typeof AuthenticatedHospitalBillingRoute
+    }
+    '/_authenticated/hospital-billing/rejected': {
+      id: '/_authenticated/hospital-billing/rejected'
+      path: '/rejected'
+      fullPath: '/hospital-billing/rejected'
+      preLoaderRoute: typeof AuthenticatedHospitalBillingRejectedRouteImport
+      parentRoute: typeof AuthenticatedHospitalBillingRoute
+    }
+    '/_authenticated/pharmacy/completed': {
+      id: '/_authenticated/pharmacy/completed'
+      path: '/completed'
+      fullPath: '/pharmacy/completed'
+      preLoaderRoute: typeof AuthenticatedPharmacyCompletedRouteImport
+      parentRoute: typeof AuthenticatedPharmacyRoute
+    }
+    '/_authenticated/pharmacy/new': {
+      id: '/_authenticated/pharmacy/new'
+      path: '/new'
+      fullPath: '/pharmacy/new'
+      preLoaderRoute: typeof AuthenticatedPharmacyNewRouteImport
+      parentRoute: typeof AuthenticatedPharmacyRoute
+    }
+    '/_authenticated/pharmacy/pending': {
+      id: '/_authenticated/pharmacy/pending'
+      path: '/pending'
+      fullPath: '/pharmacy/pending'
+      preLoaderRoute: typeof AuthenticatedPharmacyPendingRouteImport
+      parentRoute: typeof AuthenticatedPharmacyRoute
+    }
+    '/_authenticated/reports/wallets': {
+      id: '/_authenticated/reports/wallets'
+      path: '/reports/wallets'
+      fullPath: '/reports/wallets'
+      preLoaderRoute: typeof AuthenticatedReportsWalletsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/csp-report': {
+      id: '/api/public/csp-report'
+      path: '/api/public/csp-report'
+      fullPath: '/api/public/csp-report'
+      preLoaderRoute: typeof ApiPublicCspReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/paystack-webhook': {
+      id: '/api/public/paystack-webhook'
+      path: '/api/public/paystack-webhook'
+      fullPath: '/api/public/paystack-webhook'
+      preLoaderRoute: typeof ApiPublicPaystackWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hospital/patient/portal': {
+      id: '/hospital/patient/portal'
+      path: '/hospital/patient/portal'
+      fullPath: '/hospital/patient/portal'
+      preLoaderRoute: typeof HospitalPatientPortalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lovable/email/events': {
+      id: '/lovable/email/events'
+      path: '/lovable/email/events'
+      fullPath: '/lovable/email/events'
+      preLoaderRoute: typeof LovableEmailEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/availability-reminders': {
+      id: '/api/public/hooks/availability-reminders'
+      path: '/api/public/hooks/availability-reminders'
+      fullPath: '/api/public/hooks/availability-reminders'
+      preLoaderRoute: typeof ApiPublicHooksAvailabilityRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/booking-maintenance': {
+      id: '/api/public/hooks/booking-maintenance'
+      path: '/api/public/hooks/booking-maintenance'
+      fullPath: '/api/public/hooks/booking-maintenance'
+      preLoaderRoute: typeof ApiPublicHooksBookingMaintenanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/booking-reminders': {
+      id: '/api/public/hooks/booking-reminders'
+      path: '/api/public/hooks/booking-reminders'
+      fullPath: '/api/public/hooks/booking-reminders'
+      preLoaderRoute: typeof ApiPublicHooksBookingRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/credential-expiry': {
+      id: '/api/public/hooks/credential-expiry'
+      path: '/api/public/hooks/credential-expiry'
+      fullPath: '/api/public/hooks/credential-expiry'
+      preLoaderRoute: typeof ApiPublicHooksCredentialExpiryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lovable/email/auth/preview': {
+      id: '/lovable/email/auth/preview'
+      path: '/lovable/email/auth/preview'
+      fullPath: '/lovable/email/auth/preview'
+      preLoaderRoute: typeof LovableEmailAuthPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lovable/email/auth/webhook': {
+      id: '/lovable/email/auth/webhook'
+      path: '/lovable/email/auth/webhook'
+      fullPath: '/lovable/email/auth/webhook'
+      preLoaderRoute: typeof LovableEmailAuthWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lovable/email/transactional/preview': {
+      id: '/lovable/email/transactional/preview'
+      path: '/lovable/email/transactional/preview'
+      fullPath: '/lovable/email/transactional/preview'
+      preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
-const AuthenticatedAdminRouteChildren = {
+interface AuthenticatedAdminRouteChildren {
+  AuthenticatedAdminWalletsRoute: typeof AuthenticatedAdminWalletsRoute
+}
+
+const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminWalletsRoute: AuthenticatedAdminWalletsRoute,
 }
 
 const AuthenticatedAdminRouteWithChildren =
   AuthenticatedAdminRoute._addFileChildren(AuthenticatedAdminRouteChildren)
 
-const AuthenticatedHospitalBillingRouteChildren = {
-  AuthenticatedHospitalBillingPendingRoute:
-    AuthenticatedHospitalBillingPendingRoute,
-  AuthenticatedHospitalBillingRejectedRoute:
-    AuthenticatedHospitalBillingRejectedRoute,
+interface AuthenticatedHospitalBillingRouteChildren {
+  AuthenticatedHospitalBillingPendingRoute: typeof AuthenticatedHospitalBillingPendingRoute
+  AuthenticatedHospitalBillingRejectedRoute: typeof AuthenticatedHospitalBillingRejectedRoute
 }
+
+const AuthenticatedHospitalBillingRouteChildren: AuthenticatedHospitalBillingRouteChildren =
+  {
+    AuthenticatedHospitalBillingPendingRoute:
+      AuthenticatedHospitalBillingPendingRoute,
+    AuthenticatedHospitalBillingRejectedRoute:
+      AuthenticatedHospitalBillingRejectedRoute,
+  }
 
 const AuthenticatedHospitalBillingRouteWithChildren =
   AuthenticatedHospitalBillingRoute._addFileChildren(
     AuthenticatedHospitalBillingRouteChildren,
   )
 
-const AuthenticatedPharmacyRouteChildren = {
+interface AuthenticatedPharmacyRouteChildren {
+  AuthenticatedPharmacyCompletedRoute: typeof AuthenticatedPharmacyCompletedRoute
+  AuthenticatedPharmacyNewRoute: typeof AuthenticatedPharmacyNewRoute
+  AuthenticatedPharmacyPendingRoute: typeof AuthenticatedPharmacyPendingRoute
+}
+
+const AuthenticatedPharmacyRouteChildren: AuthenticatedPharmacyRouteChildren = {
   AuthenticatedPharmacyCompletedRoute: AuthenticatedPharmacyCompletedRoute,
   AuthenticatedPharmacyNewRoute: AuthenticatedPharmacyNewRoute,
   AuthenticatedPharmacyPendingRoute: AuthenticatedPharmacyPendingRoute,
@@ -1581,7 +2465,85 @@ const AuthenticatedPharmacyRouteWithChildren =
     AuthenticatedPharmacyRouteChildren,
   )
 
-const AuthenticatedRouteRouteChildren = {
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAccessLogsRoute: typeof AuthenticatedAccessLogsRoute
+  AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
+  AuthenticatedAdminEmailsRoute: typeof AuthenticatedAdminEmailsRoute
+  AuthenticatedAdminHospitalsRoute: typeof AuthenticatedAdminHospitalsRoute
+  AuthenticatedAdminOnboardingRoute: typeof AuthenticatedAdminOnboardingRoute
+  AuthenticatedAdminPaymentsRoute: typeof AuthenticatedAdminPaymentsRoute
+  AuthenticatedAdminVerificationRoute: typeof AuthenticatedAdminVerificationRoute
+  AuthenticatedAppointmentsRoute: typeof AuthenticatedAppointmentsRoute
+  AuthenticatedAuditLogsRoute: typeof AuthenticatedAuditLogsRoute
+  AuthenticatedAuthHealthRoute: typeof AuthenticatedAuthHealthRoute
+  AuthenticatedAvailabilityRoute: typeof AuthenticatedAvailabilityRoute
+  AuthenticatedBookConsultRoute: typeof AuthenticatedBookConsultRoute
+  AuthenticatedBookingInboxRoute: typeof AuthenticatedBookingInboxRoute
+  AuthenticatedCredentialsRoute: typeof AuthenticatedCredentialsRoute
+  AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedDisputesRoute: typeof AuthenticatedDisputesRoute
+  AuthenticatedDownloadRecordsRoute: typeof AuthenticatedDownloadRecordsRoute
+  AuthenticatedEarningsRoute: typeof AuthenticatedEarningsRoute
+  AuthenticatedEmailPreferencesRoute: typeof AuthenticatedEmailPreferencesRoute
+  AuthenticatedGoLiveRoute: typeof AuthenticatedGoLiveRoute
+  AuthenticatedHmoClaimsRoute: typeof AuthenticatedHmoClaimsRoute
+  AuthenticatedHmoTariffsRoute: typeof AuthenticatedHmoTariffsRoute
+  AuthenticatedHospitalRoute: typeof AuthenticatedHospitalRoute
+  AuthenticatedHospitalAccountsRoute: typeof AuthenticatedHospitalAccountsRoute
+  AuthenticatedHospitalAdminRoute: typeof AuthenticatedHospitalAdminRoute
+  AuthenticatedHospitalAdmissionsRoute: typeof AuthenticatedHospitalAdmissionsRoute
+  AuthenticatedHospitalAmbulanceRoute: typeof AuthenticatedHospitalAmbulanceRoute
+  AuthenticatedHospitalAnalyticsRoute: typeof AuthenticatedHospitalAnalyticsRoute
+  AuthenticatedHospitalBillingRoute: typeof AuthenticatedHospitalBillingRouteWithChildren
+  AuthenticatedHospitalBillingDashboardRoute: typeof AuthenticatedHospitalBillingDashboardRoute
+  AuthenticatedHospitalBiomedicalRoute: typeof AuthenticatedHospitalBiomedicalRoute
+  AuthenticatedHospitalBloodBankRoute: typeof AuthenticatedHospitalBloodBankRoute
+  AuthenticatedHospitalBrandingRoute: typeof AuthenticatedHospitalBrandingRoute
+  AuthenticatedHospitalCareRoute: typeof AuthenticatedHospitalCareRoute
+  AuthenticatedHospitalCssdRoute: typeof AuthenticatedHospitalCssdRoute
+  AuthenticatedHospitalDiagnosticsRoute: typeof AuthenticatedHospitalDiagnosticsRoute
+  AuthenticatedHospitalDoctorDashboardRoute: typeof AuthenticatedHospitalDoctorDashboardRoute
+  AuthenticatedHospitalEquipmentRoute: typeof AuthenticatedHospitalEquipmentRoute
+  AuthenticatedHospitalIcuRoute: typeof AuthenticatedHospitalIcuRoute
+  AuthenticatedHospitalInjectionsRoute: typeof AuthenticatedHospitalInjectionsRoute
+  AuthenticatedHospitalInventoryRoute: typeof AuthenticatedHospitalInventoryRoute
+  AuthenticatedHospitalItRoute: typeof AuthenticatedHospitalItRoute
+  AuthenticatedHospitalItDashboardRoute: typeof AuthenticatedHospitalItDashboardRoute
+  AuthenticatedHospitalJoinRoute: typeof AuthenticatedHospitalJoinRoute
+  AuthenticatedHospitalKitchenRoute: typeof AuthenticatedHospitalKitchenRoute
+  AuthenticatedHospitalLabRoute: typeof AuthenticatedHospitalLabRoute
+  AuthenticatedHospitalLaundryRoute: typeof AuthenticatedHospitalLaundryRoute
+  AuthenticatedHospitalModulesRoute: typeof AuthenticatedHospitalModulesRoute
+  AuthenticatedHospitalNurseRoute: typeof AuthenticatedHospitalNurseRoute
+  AuthenticatedHospitalOxygenRoute: typeof AuthenticatedHospitalOxygenRoute
+  AuthenticatedHospitalPayrollRoute: typeof AuthenticatedHospitalPayrollRoute
+  AuthenticatedHospitalPharmacyRoute: typeof AuthenticatedHospitalPharmacyRoute
+  AuthenticatedHospitalPosRoute: typeof AuthenticatedHospitalPosRoute
+  AuthenticatedHospitalRadiologyRoute: typeof AuthenticatedHospitalRadiologyRoute
+  AuthenticatedHospitalReceptionRoute: typeof AuthenticatedHospitalReceptionRoute
+  AuthenticatedHospitalSurgicalOtRoute: typeof AuthenticatedHospitalSurgicalOtRoute
+  AuthenticatedHospitalTelemedicineRoute: typeof AuthenticatedHospitalTelemedicineRoute
+  AuthenticatedHospitalWardsRoute: typeof AuthenticatedHospitalWardsRoute
+  AuthenticatedHospitalWholesaleRoute: typeof AuthenticatedHospitalWholesaleRoute
+  AuthenticatedInventoryRoute: typeof AuthenticatedInventoryRoute
+  AuthenticatedLabOrdersRoute: typeof AuthenticatedLabOrdersRoute
+  AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
+  AuthenticatedMyWalletRoute: typeof AuthenticatedMyWalletRoute
+  AuthenticatedPatientsRoute: typeof AuthenticatedPatientsRoute
+  AuthenticatedPaymentStatusRoute: typeof AuthenticatedPaymentStatusRoute
+  AuthenticatedPaymentsRoute: typeof AuthenticatedPaymentsRoute
+  AuthenticatedPerformanceRoute: typeof AuthenticatedPerformanceRoute
+  AuthenticatedPharmacyRoute: typeof AuthenticatedPharmacyRouteWithChildren
+  AuthenticatedPrescriptionsRoute: typeof AuthenticatedPrescriptionsRoute
+  AuthenticatedProviderOnboardingRoute: typeof AuthenticatedProviderOnboardingRoute
+  AuthenticatedRecordsRoute: typeof AuthenticatedRecordsRoute
+  AuthenticatedSystemStatusRoute: typeof AuthenticatedSystemStatusRoute
+  AuthenticatedWalletReportsRoute: typeof AuthenticatedWalletReportsRoute
+  AuthenticatedWorkflowGuideRoute: typeof AuthenticatedWorkflowGuideRoute
+  AuthenticatedReportsWalletsRoute: typeof AuthenticatedReportsWalletsRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccessLogsRoute: AuthenticatedAccessLogsRoute,
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
   AuthenticatedAdminEmailsRoute: AuthenticatedAdminEmailsRoute,
@@ -1608,28 +2570,43 @@ const AuthenticatedRouteRouteChildren = {
   AuthenticatedHospitalAccountsRoute: AuthenticatedHospitalAccountsRoute,
   AuthenticatedHospitalAdminRoute: AuthenticatedHospitalAdminRoute,
   AuthenticatedHospitalAdmissionsRoute: AuthenticatedHospitalAdmissionsRoute,
+  AuthenticatedHospitalAmbulanceRoute: AuthenticatedHospitalAmbulanceRoute,
+  AuthenticatedHospitalAnalyticsRoute: AuthenticatedHospitalAnalyticsRoute,
   AuthenticatedHospitalBillingRoute:
     AuthenticatedHospitalBillingRouteWithChildren,
   AuthenticatedHospitalBillingDashboardRoute:
     AuthenticatedHospitalBillingDashboardRoute,
+  AuthenticatedHospitalBiomedicalRoute: AuthenticatedHospitalBiomedicalRoute,
+  AuthenticatedHospitalBloodBankRoute: AuthenticatedHospitalBloodBankRoute,
   AuthenticatedHospitalBrandingRoute: AuthenticatedHospitalBrandingRoute,
   AuthenticatedHospitalCareRoute: AuthenticatedHospitalCareRoute,
+  AuthenticatedHospitalCssdRoute: AuthenticatedHospitalCssdRoute,
   AuthenticatedHospitalDiagnosticsRoute: AuthenticatedHospitalDiagnosticsRoute,
-  AuthenticatedHospitalDoctorRoute: AuthenticatedHospitalDoctorRoute,
   AuthenticatedHospitalDoctorDashboardRoute:
     AuthenticatedHospitalDoctorDashboardRoute,
+  AuthenticatedHospitalEquipmentRoute: AuthenticatedHospitalEquipmentRoute,
+  AuthenticatedHospitalIcuRoute: AuthenticatedHospitalIcuRoute,
   AuthenticatedHospitalInjectionsRoute: AuthenticatedHospitalInjectionsRoute,
   AuthenticatedHospitalInventoryRoute: AuthenticatedHospitalInventoryRoute,
   AuthenticatedHospitalItRoute: AuthenticatedHospitalItRoute,
   AuthenticatedHospitalItDashboardRoute: AuthenticatedHospitalItDashboardRoute,
   AuthenticatedHospitalJoinRoute: AuthenticatedHospitalJoinRoute,
+  AuthenticatedHospitalKitchenRoute: AuthenticatedHospitalKitchenRoute,
+  AuthenticatedHospitalLabRoute: AuthenticatedHospitalLabRoute,
+  AuthenticatedHospitalLaundryRoute: AuthenticatedHospitalLaundryRoute,
   AuthenticatedHospitalModulesRoute: AuthenticatedHospitalModulesRoute,
   AuthenticatedHospitalNurseRoute: AuthenticatedHospitalNurseRoute,
   AuthenticatedHospitalOxygenRoute: AuthenticatedHospitalOxygenRoute,
-  AuthenticatedHospitalPharmacyRoute:
-    AuthenticatedHospitalPharmacyRouteWithChildren,
+  AuthenticatedHospitalPayrollRoute: AuthenticatedHospitalPayrollRoute,
+  AuthenticatedHospitalPharmacyRoute: AuthenticatedHospitalPharmacyRoute,
+  AuthenticatedHospitalPosRoute: AuthenticatedHospitalPosRoute,
   AuthenticatedHospitalRadiologyRoute: AuthenticatedHospitalRadiologyRoute,
   AuthenticatedHospitalReceptionRoute: AuthenticatedHospitalReceptionRoute,
+  AuthenticatedHospitalSurgicalOtRoute: AuthenticatedHospitalSurgicalOtRoute,
+  AuthenticatedHospitalTelemedicineRoute:
+    AuthenticatedHospitalTelemedicineRoute,
+  AuthenticatedHospitalWardsRoute: AuthenticatedHospitalWardsRoute,
+  AuthenticatedHospitalWholesaleRoute: AuthenticatedHospitalWholesaleRoute,
   AuthenticatedInventoryRoute: AuthenticatedInventoryRoute,
   AuthenticatedLabOrdersRoute: AuthenticatedLabOrdersRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
@@ -1651,116 +2628,10 @@ const AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
-export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/wallet': typeof WalletRouteRoute
-  '/about': typeof AboutRoute
-  '/admin-login': typeof AdminLoginRoute
-  '/auth': typeof AuthRoute
-  '/booking': typeof BookingRoute
-  '/contact': typeof ContactRoute
-  '/family-dashboard': typeof FamilyDashboardRoute
-  '/family-login': typeof FamilyLoginRoute
-  '/faq': typeof FaqRoute
-  '/forgot-password': typeof ForgotPasswordRoute
-  '/guide': typeof GuideRoute
-  '/hospitals': typeof HospitalsRoute
-  '/privacy': typeof PrivacyRoute
-  '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
-  '/profile': typeof ProfileRoute
-  '/reset-password': typeof ResetPasswordRoute
-  '/services': typeof ServicesRoute
-  '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/terms': typeof TermsRoute
-  '/vicar-hospital': typeof VicarHospitalRoute
-  '/access-logs': typeof AuthenticatedAccessLogsRoute
-  '/admin': typeof AuthenticatedAdminRouteWithChildren
-  '/admin-emails': typeof AuthenticatedAdminEmailsRoute
-  '/admin-hospitals': typeof AuthenticatedAdminHospitalsRoute
-  '/admin-onboarding': typeof AuthenticatedAdminOnboardingRoute
-  '/admin-payments': typeof AuthenticatedAdminPaymentsRoute
-  '/admin-verification': typeof AuthenticatedAdminVerificationRoute
-  '/appointments': typeof AuthenticatedAppointmentsRoute
-  '/audit-logs': typeof AuthenticatedAuditLogsRoute
-  '/auth-health': typeof AuthenticatedAuthHealthRoute
-  '/availability': typeof AuthenticatedAvailabilityRoute
-  '/book-consult': typeof AuthenticatedBookConsultRoute
-  '/booking-inbox': typeof AuthenticatedBookingInboxRoute
-  '/credentials': typeof AuthenticatedCredentialsRoute
-  '/dashboard': typeof AuthenticatedDashboardRoute
-  '/disputes': typeof AuthenticatedDisputesRoute
-  '/download-records': typeof AuthenticatedDownloadRecordsRoute
-  '/earnings': typeof AuthenticatedEarningsRoute
-  '/email-preferences': typeof AuthenticatedEmailPreferencesRoute
-  '/go-live': typeof AuthenticatedGoLiveRoute
-  '/hmo-claims': typeof AuthenticatedHmoClaimsRoute
-  '/hmo-tariffs': typeof AuthenticatedHmoTariffsRoute
-  '/hospital': typeof AuthenticatedHospitalRoute
-  '/hospital-accounts': typeof AuthenticatedHospitalAccountsRoute
-  '/hospital-admin': typeof AuthenticatedHospitalAdminRoute
-  '/hospital-admissions': typeof AuthenticatedHospitalAdmissionsRoute
-  '/hospital-billing': typeof AuthenticatedHospitalBillingRouteWithChildren
-  '/hospital-billing-dashboard': typeof AuthenticatedHospitalBillingDashboardRoute
-  '/hospital-branding': typeof AuthenticatedHospitalBrandingRoute
-  '/hospital-care': typeof AuthenticatedHospitalCareRoute
-  '/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
-  '/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
-  '/hospital-doctor-dashboard': typeof AuthenticatedHospitalDoctorDashboardRoute
-  '/hospital-injections': typeof AuthenticatedHospitalInjectionsRoute
-  '/hospital-inventory': typeof AuthenticatedHospitalInventoryRoute
-  '/hospital-it': typeof AuthenticatedHospitalItRoute
-  '/hospital-it-dashboard': typeof AuthenticatedHospitalItDashboardRoute
-  '/hospital-join': typeof AuthenticatedHospitalJoinRoute
-  '/hospital-modules': typeof AuthenticatedHospitalModulesRoute
-  '/hospital-nurse': typeof AuthenticatedHospitalNurseRoute
-  '/hospital-oxygen': typeof AuthenticatedHospitalOxygenRoute
-  '/hospital-pharmacy': typeof AuthenticatedHospitalPharmacyRouteWithChildren
-  '/hospital-radiology': typeof AuthenticatedHospitalRadiologyRoute
-  '/hospital-reception': typeof AuthenticatedHospitalReceptionRoute
-  '/inventory': typeof AuthenticatedInventoryRoute
-  '/lab-orders': typeof AuthenticatedLabOrdersRoute
-  '/messages': typeof AuthenticatedMessagesRoute
-  '/my-wallet': typeof AuthenticatedMyWalletRoute
-  '/patients': typeof AuthenticatedPatientsRoute
-  '/payment-status': typeof AuthenticatedPaymentStatusRoute
-  '/payments': typeof AuthenticatedPaymentsRoute
-  '/performance': typeof AuthenticatedPerformanceRoute
-  '/pharmacy': typeof AuthenticatedPharmacyRouteWithChildren
-  '/prescriptions': typeof AuthenticatedPrescriptionsRoute
-  '/provider-onboarding': typeof AuthenticatedProviderOnboardingRoute
-  '/records': typeof AuthenticatedRecordsRoute
-  '/system-status': typeof AuthenticatedSystemStatusRoute
-  '/wallet-reports': typeof AuthenticatedWalletReportsRoute
-  '/workflow-guide': typeof AuthenticatedWorkflowGuideRoute
-  '/consult/$bookingId': typeof ConsultBookingIdRoute
-  '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
-  '/hospital-admin/wallet': typeof HospitalAdminWalletRoute
-  '/hospital_patient_portal/wallet': typeof Hospital_patient_portalWalletRoute
-  '/p/$providerId': typeof PProviderIdRoute
-  '/staff/chat': typeof StaffChatRoute
-  '/admin/wallets': typeof AuthenticatedAdminWalletsRoute
-  '/hospital-billing/pending': typeof AuthenticatedHospitalBillingPendingRoute
-  '/hospital-billing/rejected': typeof AuthenticatedHospitalBillingRejectedRoute
-  '/pharmacy/completed': typeof AuthenticatedPharmacyCompletedRoute
-  '/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
-  '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
-  '/reports/wallets': typeof AuthenticatedReportsWalletsRoute
-  '/api/public/csp-report': typeof ApiPublicCspReportRoute
-  '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
-  '/hospital/patient/portal': typeof HospitalPatientPortalRoute
-  '/lovable/email/events': typeof LovableEmailEventsRoute
-  '/api/public/hooks/availability-reminders': typeof ApiPublicHooksAvailabilityRemindersRoute
-  '/api/public/hooks/booking-maintenance': typeof ApiPublicHooksBookingMaintenanceRoute
-  '/api/public/hooks/booking-reminders': typeof ApiPublicHooksBookingRemindersRoute
-  '/api/public/hooks/credential-expiry': typeof ApiPublicHooksCredentialExpiryRoute
-  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
-  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
-  '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
-}
-
-const rootRouteChildren = {
+const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  WalletRouteRoute: WalletRouteRoute,
   AboutRoute: AboutRoute,
   AdminLoginRoute: AdminLoginRoute,
   AuthRoute: AuthRoute,
@@ -1780,7 +2651,6 @@ const rootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   VicarHospitalRoute: VicarHospitalRoute,
-  WalletRouteRoute: WalletRouteRoute,
   ConsultBookingIdRoute: ConsultBookingIdRoute,
   GuidesOnlineConsultationPrepRoute: GuidesOnlineConsultationPrepRoute,
   HospitalAdminWalletRoute: HospitalAdminWalletRoute,
@@ -1800,7 +2670,6 @@ const rootRouteChildren = {
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
-
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()

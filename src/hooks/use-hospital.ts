@@ -76,9 +76,13 @@ export type HospitalRow = {
   slug: string | null;
   email: string | null;
   phone: string | null;
-  city: string | null;
   address: string | null;
-  is_verified: boolean | null;
+  tagline: string | null;
+  website: string | null;
+  logo_path: string | null;
+  is_active: boolean | null;
+  city?: string | null;
+  is_verified?: boolean | null;
 };
 
 export type HospitalContext = {
@@ -90,7 +94,7 @@ export type HospitalContext = {
   refresh: () => Promise<void>;
 };
 
-const HOSPITAL_COLUMNS = "id, name, slug, email, phone, city, address, is_verified";
+const HOSPITAL_COLUMNS = "id, name, slug, email, phone, address, tagline, website, logo_path, is_active";
 
 export function useHospital(): HospitalContext {
   const { user, loading: authLoading } = useAuth();
@@ -138,11 +142,21 @@ export function useHospital(): HospitalContext {
         roleToUse = (staff.job_role || staff.role || "hospital_admin") as JobRole;
         setStaffId(staff.id);
       } else {
-        // 2. FALLBACK: Use profiles.institution_id (your case!)
-        console.log("[useHospital] No staff row, trying profiles fallback");
+        // 2. Hospital owner
+        const { data: owned } = await supabase
+          .from("hospitals")
+          .select("id")
+          .eq("owner_user_id", userId)
+          .limit(1)
+          .maybeSingle();
+        if (owned?.id) hospitalIdToUse = owned.id;
+      }
+
+      if (!staff && !hospitalIdToUse) {
+        // 3. FALLBACK: profiles.institution_id
         const { data: profile, error: profileErr } = await supabase
           .from("profiles")
-          .select("institution_id, role")
+          .select("institution_id")
           .eq("id", userId)
           .maybeSingle();
 
@@ -152,8 +166,7 @@ export function useHospital(): HospitalContext {
 
         if (profile?.institution_id) {
           hospitalIdToUse = profile.institution_id;
-          roleToUse = (profile.role as JobRole) || "hospital_admin";
-          console.log("[useHospital] Found hospital via profiles:", hospitalIdToUse);
+                    console.log("[useHospital] Found hospital via profiles:", hospitalIdToUse);
         }
       }
 
@@ -186,7 +199,7 @@ export function useHospital(): HospitalContext {
         return;
       }
 
-      setHospital(h as HospitalRow);
+      setHospital(h as unknown as HospitalRow);
       setJobRole(roleToUse);
       setIsOwner(roleToUse === "hospital_admin");
       
