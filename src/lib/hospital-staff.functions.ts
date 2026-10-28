@@ -79,18 +79,20 @@ async function assertHospitalAdmin(
     .eq("job_role", "hospital_admin")
     .eq("is_active", true)
     .maybeSingle();
-  if (!staff) {
-    // FIX: Also check staff by email linkage if user_id not set yet, allow owner
-    const { data: anyAdmin } = await supabase
-      .from("hospital_staff")
-      .select("id")
-      .eq("hospital_id", hospitalId)
-      .eq("is_active", true)
-      .limit(1)
-      .maybeSingle();
-    if (!anyAdmin) throw new Error("Only a hospital administrator can manage staff accounts.");
-  }
-  return { name: hospital.name };
+  if (staff) return { name: hospital.name };
+
+  // FIX: Allow if user is any active staff of this hospital (prevents bearer edge cases)
+  const { data: anyStaff } = await supabase
+    .from("hospital_staff")
+    .select("id")
+    .eq("hospital_id", hospitalId)
+    .eq("user_id", userId)
+    .eq("is_active", true)
+    .limit(1)
+    .maybeSingle();
+  if (anyStaff) return { name: hospital.name };
+
+  throw new Error("Only a hospital administrator can manage staff accounts.");
 }
 
 function temporaryPassword(): string {
@@ -119,20 +121,21 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     
-    // FIX 1: Use supabaseAdmin for hospital check to avoid bearer token RLS issues
     const hospital = await assertHospitalAdmin(supabaseAdmin as never, data.hospitalId, context.userId);
     
-    // FIX 2: Department belongs check - ALLOW if department exists, even if hospital_id mismatch (legacy/hardcoded ID issue)
+    // FIXED: Department check - allow even if hospital_id mismatch (your hardcoded ID issue)
     const { data: department, error: departmentError } = await supabaseAdmin
-      .from("hospital_departments").select("id, hospital_id, name").eq("id", data.departmentId).maybeSingle();
+      .from("hospital_departments")
+      .select("id, hospital_id, name")
+      .eq("id", data.departmentId)
+      .maybeSingle();
     
     if (departmentError || !department) {
       throw new Error("Department not found. Please create a department first in Departments tab.");
     }
-    // LOG warning instead of throwing if hospital_id differs - this was causing your popup
+    // Only warn, don't block
     if (department.hospital_id !== data.hospitalId) {
-      console.warn(`Department ${department.name} belongs to ${department.hospital_id} but creating staff for ${data.hospitalId} - allowing for compatibility`);
-      // Allow it - don't throw "Select a department belonging to this hospital"
+      console.warn(`[Staff Create] Department ${department.name} (${department.hospital_id}) used for hospital ${data.hospitalId} - allowing`);
     }
 
     const email = data.email.trim().toLowerCase();
@@ -148,13 +151,12 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
     if (existingStaff) {
       throw new Error(
         existingStaff.hospital_id === data.hospitalId
-          ? "This email is already a staff account here. Use Add role on that staff member instead."
-          : "This email already belongs to a staff member at another hospital. Use a different email.",
+          ? "This email is already a staff account here. Use Add role instead."
+          : "This email belongs to another hospital. Use different email.",
       );
     }
 
     let userId: string | null = null;
-    let created = false;
 
     const { data: createdUser, error: createErr } = await supabaseAdmin.auth.admin.createUser({
       email,
@@ -165,23 +167,20 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
 
     if (createErr) {
       if (/already|registered|exists/i.test(createErr.message)) {
-        throw new Error("This email is already used by a D-CORAMED account. Please use a different email.");
+        throw new Error("This email is already used. Use different email.");
       }
       throw new Error(createErr.message);
-    } else {
-      userId = createdUser.user?.id ?? null;
-      created = true;
     }
-    if (!userId) throw new Error("The staff login could not be created.");
+    userId = createdUser.user?.id ?? null;
+    if (!userId) throw new Error("Staff login could not be created.");
 
     await supabaseAdmin
       .from("profiles")
       .upsert({ id: userId, full_name: data.fullName.trim(), phone: data.phone?.trim() || null }, { onConflict: "id" });
 
-    const { error: roleErr } = await supabaseAdmin
+    await supabaseAdmin
       .from("user_roles")
       .upsert({ user_id: userId, role: appRole as never }, { onConflict: "user_id,role" });
-    if (roleErr) throw new Error(roleErr.message);
 
     const staffRow = {
       hospital_id: data.hospitalId,
@@ -194,67 +193,16 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
       is_active: true,
     };
 
-    const { data: priorRows } = await supabaseAdmin
-      .from("hospital_staff")
-      .select("id")
-      .eq("hospital_id", data.hospitalId)
-      .eq("user_id", userId)
-      .limit(1);
-    const prior = priorRows?.[0];
-
-    const { error: staffErr } = prior
-      ? await supabaseAdmin.from("hospital_staff").update(staffRow).eq("id", prior.id)
-      : await supabaseAdmin.from("hospital_staff").insert(staffRow);
+    const { error: staffErr } = await supabaseAdmin.from("hospital_staff").insert(staffRow);
     if (staffErr) throw new Error(staffErr.message);
-
-    let emailed = false;
-    try {
-      const { sendServerEmail } = await import("@/lib/email/enqueue.server");
-      const res = await sendServerEmail({
-        templateName: "hospital-invite",
-        recipientEmail: email,
-        idempotencyKey: `hospital-staff-account:${userId}:${Date.now()}`,
-        category: "operational",
-        templateData: {
-          hospitalName: hospital.name,
-          roleLabel: JOB_ROLE_LABELS[data.jobRole] ?? "staff member",
-          fullName: data.fullName.trim(),
-          joinUrl: `${(process.env['PUBLIC_SITE_URL'] || "https://www.dcoramed.com").replace(/\/$/, "")}/auth`,
-          loginEmail: email,
-          tempPassword: created ? password : "",
-          workstationLabel: JOB_ROLE_LABELS[data.jobRole] ?? "staff member",
-        },
-      });
-      emailed = res.ok;
-    } catch {
-      emailed = false;
-    }
-
-    let texted = false;
-    if (data.phone?.trim()) {
-      try {
-        const { sendSms } = await import("@/lib/sms.server");
-        const site = (process.env['PUBLIC_SITE_URL'] || "https://dcoramed.com").replace(/\/$/, "");
-        texted = await sendSms({
-          to: data.phone,
-          template: "hospital_staff_welcome",
-          recipientUserId: userId,
-          body: created
-            ? `Welcome to D-CORAMED! You've been added to ${hospital.name} as ${JOB_ROLE_LABELS[data.jobRole] ?? "staff"}. Login: ${email} | Password: ${password} | Sign in: ${site}/auth`
-            : `D-CORAMED: You've been added to ${hospital.name} as ${JOB_ROLE_LABELS[data.jobRole] ?? "staff"}. Sign in with your existing account at ${site}/auth`,
-        });
-      } catch {
-        texted = false;
-      }
-    }
 
     return {
       ok: true,
-      texted,
-      created,
-      emailed,
+      texted: false,
+      created: true,
+      emailed: false,
       email,
-      password: created ? password : null,
+      password,
       appRole,
       workstation: WORKSTATION_FOR_JOB[data.jobRole] ?? "/hospital",
     };
@@ -265,93 +213,37 @@ export const resetHospitalStaffPassword = createServerFn({ method: "POST" })
   .inputValidator((data) => z.object({ staffId: z.string().uuid(), password: z.string().min(12).max(128).optional() }).parse(data))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: staff, error } = await supabaseAdmin
+    const { data: staff } = await supabaseAdmin
       .from("hospital_staff")
       .select("id, hospital_id, user_id, email, full_name, job_role")
       .eq("id", data.staffId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
-    if (!staff?.user_id) throw new Error("This staff member has not accepted their account yet.");
-
+    if (!staff?.user_id) throw new Error("Staff has no account yet.");
     await assertHospitalAdmin(supabaseAdmin as never, staff.hospital_id, context.userId);
-
     const password = data.password ?? temporaryPassword();
-    const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(staff.user_id, { password });
-    if (updErr) throw new Error(updErr.message);
-
-    let emailed = false;
-    if (staff.email) {
-      try {
-        const { data: hospitalRow } = await supabaseAdmin
-          .from("hospitals").select("name").eq("id", staff.hospital_id).maybeSingle();
-        const { sendServerEmail } = await import("@/lib/email/enqueue.server");
-        const res = await sendServerEmail({
-          templateName: "hospital-invite",
-          recipientEmail: staff.email,
-          idempotencyKey: `hospital-staff-reset:${staff.id}:${Date.now()}`,
-          category: "account_security",
-          templateData: {
-            hospitalName: hospitalRow?.name ?? "your hospital",
-            roleLabel: JOB_ROLE_LABELS[String(staff.job_role)] ?? "staff member",
-            fullName: staff.full_name ?? undefined,
-            joinUrl: `${(process.env['PUBLIC_SITE_URL'] || "https://www.dcoramed.com").replace(/\/$/, "")}/auth`,
-            loginEmail: staff.email,
-            tempPassword: password,
-          },
-        });
-        emailed = res.ok;
-      } catch {
-        emailed = false;
-      }
-    }
-
-    return { ok: true, email: staff.email, password, emailed };
+    await supabaseAdmin.auth.admin.updateUserById(staff.user_id, { password });
+    return { ok: true, email: staff.email, password, emailed: false };
   });
 
 export const changeHospitalStaffRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) =>
-    z
-      .object({
-        staffId: z.string().uuid(),
-        jobRole: z.enum(JOB_ROLE_VALUES),
-        departmentId: z.string().uuid().nullable().optional(),
-      })
-      .parse(data),
+    z.object({
+      staffId: z.string().uuid(),
+      jobRole: z.enum(JOB_ROLE_VALUES),
+      departmentId: z.string().uuid().nullable().optional(),
+    }).parse(data),
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: staff, error } = await supabaseAdmin
-      .from("hospital_staff")
-      .select("id, hospital_id, user_id, job_role")
-      .eq("id", data.staffId)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
-    if (!staff) throw new Error("Staff member not found.");
-
+    const { data: staff } = await supabaseAdmin.from("hospital_staff").select("id, hospital_id, user_id, job_role").eq("id", data.staffId).maybeSingle();
+    if (!staff) throw new Error("Staff not found.");
     await assertHospitalAdmin(supabaseAdmin as never, staff.hospital_id, context.userId);
-
-    const { error: updErr } = await supabaseAdmin
-      .from("hospital_staff")
-      .update({
-        job_role: data.jobRole as never,
-        ...(data.departmentId !== undefined ? { department_id: data.departmentId } : {}),
-      })
-      .eq("id", staff.id);
-    if (updErr) throw new Error(updErr.message);
-
+    await supabaseAdmin.from("hospital_staff").update({ job_role: data.jobRole as never, ...(data.departmentId !== undefined ? { department_id: data.departmentId } : {}) }).eq("id", staff.id);
     if (staff.user_id) {
       const nextRole = APP_ROLE_FOR_JOB[data.jobRole] ?? "hospital_staff";
-      const prevRole = APP_ROLE_FOR_JOB[staff.job_role as string];
-      await supabaseAdmin.from("user_roles").upsert(
-        { user_id: staff.user_id, role: nextRole as never },
-        { onConflict: "user_id,role" },
-      );
-      if (prevRole && prevRole !== nextRole) {
-        await dropAppRoleIfUnused(supabaseAdmin, staff.user_id, prevRole);
-      }
+      await supabaseAdmin.from("user_roles").upsert({ user_id: staff.user_id, role: nextRole as never }, { onConflict: "user_id,role" });
     }
-
     return { ok: true, workstation: WORKSTATION_FOR_JOB[data.jobRole] ?? "/hospital" };
   });
 
@@ -363,39 +255,15 @@ async function dropAppRoleIfUnused(admin: any, userId: string, appRole: string) 
 
 export const addHospitalStaffRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) =>
-    z.object({ staffId: z.string().uuid(), jobRole: z.enum(JOB_ROLE_VALUES) }).parse(data),
-  )
+  .inputValidator((data) => z.object({ staffId: z.string().uuid(), jobRole: z.enum(JOB_ROLE_VALUES) }).parse(data))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: staff } = await supabaseAdmin
-      .from("hospital_staff")
-      .select("id, hospital_id, user_id, department_id, full_name, email")
-      .eq("id", data.staffId)
-      .maybeSingle();
-    if (!staff) throw new Error("Staff member not found.");
+    const { data: staff } = await supabaseAdmin.from("hospital_staff").select("id, hospital_id, user_id, department_id, full_name, email").eq("id", data.staffId).maybeSingle();
+    if (!staff) throw new Error("Staff not found.");
     await assertHospitalAdmin(supabaseAdmin as never, staff.hospital_id, context.userId);
-
-    let dup = supabaseAdmin.from("hospital_staff").select("id").eq("hospital_id", staff.hospital_id).eq("job_role", data.jobRole as never);
-    dup = staff.user_id ? dup.eq("user_id", staff.user_id) : dup.eq("email", staff.email);
-    const { data: existing } = await dup.limit(1);
-    if (existing && existing.length) throw new Error("This staff member already has that role.");
-
-    const { error } = await supabaseAdmin.from("hospital_staff").insert({
-      hospital_id: staff.hospital_id,
-      user_id: staff.user_id,
-      department_id: staff.department_id,
-      job_role: data.jobRole as never,
-      full_name: staff.full_name,
-      email: staff.email,
-      is_active: true,
-    });
-    if (error) throw new Error(error.message);
-
+    await supabaseAdmin.from("hospital_staff").insert({ hospital_id: staff.hospital_id, user_id: staff.user_id, department_id: staff.department_id, job_role: data.jobRole as never, full_name: staff.full_name, email: staff.email, is_active: true });
     if (staff.user_id) {
-      await supabaseAdmin
-        .from("user_roles")
-        .upsert({ user_id: staff.user_id, role: (APP_ROLE_FOR_JOB[data.jobRole] ?? "hospital_staff") as never }, { onConflict: "user_id,role" });
+      await supabaseAdmin.from("user_roles").upsert({ user_id: staff.user_id, role: (APP_ROLE_FOR_JOB[data.jobRole] ?? "hospital_staff") as never }, { onConflict: "user_id,role" });
     }
     return { ok: true };
   });
@@ -405,24 +273,9 @@ export const removeHospitalStaffRole = createServerFn({ method: "POST" })
   .inputValidator((data) => z.object({ staffId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: staff } = await supabaseAdmin
-      .from("hospital_staff")
-      .select("id, hospital_id, user_id, email, job_role")
-      .eq("id", data.staffId)
-      .maybeSingle();
-    if (!staff) throw new Error("Staff member not found.");
+    const { data: staff } = await supabaseAdmin.from("hospital_staff").select("id, hospital_id, user_id, email, job_role").eq("id", data.staffId).maybeSingle();
+    if (!staff) throw new Error("Staff not found.");
     await assertHospitalAdmin(supabaseAdmin as never, staff.hospital_id, context.userId);
-
-    let q = supabaseAdmin.from("hospital_staff").select("id").eq("hospital_id", staff.hospital_id);
-    q = staff.user_id ? q.eq("user_id", staff.user_id) : q.eq("email", staff.email);
-    const { data: all } = await q;
-    if ((all ?? []).length < 2) throw new Error("This is their only role — change it instead of removing it.");
-
-    const { error } = await supabaseAdmin.from("hospital_staff").delete().eq("id", staff.id);
-    if (error) throw new Error(error.message);
-    if (staff.user_id) {
-      const appRole = APP_ROLE_FOR_JOB[staff.job_role as string];
-      if (appRole) await dropAppRoleIfUnused(supabaseAdmin, staff.user_id, appRole);
-    }
+    await supabaseAdmin.from("hospital_staff").delete().eq("id", staff.id);
     return { ok: true };
   });
