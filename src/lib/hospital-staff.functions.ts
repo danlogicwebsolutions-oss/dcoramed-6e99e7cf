@@ -41,21 +41,21 @@ const APP_ROLE_FOR_JOB: Record<string, string> = {
 };
 
 export const WORKSTATION_FOR_JOB: Record<string, string> = {
-  hospital_admin: "/hospital",
-  receptionist: "/hospital-reception",
-  cashier: "/hospital-billing",
-  records_officer: "/hospital-reception",
-  accountant: "/hospital-accounts",
-  nhis_front_desk: "/hospital-reception",
-  billing_officer: "/hospital-billing",
-  nhis_billing_officer: "/hospital-billing",
-  hmo_officer: "/hospital-billing",
+  hospital_admin: "/hospital-dashboard",
+  receptionist: "/hospital-reception-dashboard",
+  cashier: "/hospital-billing-dashboard",
+  records_officer: "/hospital-reception-dashboard",
+  accountant: "/hospital-accounts-dashboard",
+  nhis_front_desk: "/hospital-reception-dashboard",
+  billing_officer: "/hospital-billing-dashboard",
+  nhis_billing_officer: "/hospital-billing-dashboard",
+  hmo_officer: "/hospital-billing-dashboard",
   it_staff: "/hospital-it-dashboard",
-  nurse: "/hospital-nurse",
-  doctor: "/hospital-doctor",
-  lab_scientist: "/hospital-diagnostics",
-  radiographer: "/hospital-radiology",
-  pharmacist: "/hospital-pharmacy",
+  nurse: "/hospital-nurse-dashboard",
+  doctor: "/hospital-doctor-dashboard",
+  lab_scientist: "/hospital-diagnostics-dashboard",
+  radiographer: "/hospital-radiology-dashboard",
+  pharmacist: "/hospital-pharmacy-dashboard",
 };
 
 async function assertHospitalAdmin(
@@ -104,7 +104,6 @@ function temporaryPassword(): string {
 }
 
 async function getOrCreateDepartment(supabaseAdmin: any, hospitalId: string, requestedId?: string) {
-  // 1. If requested ID exists, use it regardless of hospital mismatch (fix your hardcoded ID bug)
   if (requestedId) {
     const { data: dept } = await supabaseAdmin
       .from("hospital_departments")
@@ -114,7 +113,6 @@ async function getOrCreateDepartment(supabaseAdmin: any, hospitalId: string, req
     if (dept) return dept;
   }
 
-  // 2. Get any department for this hospital
   const { data: existing } = await supabaseAdmin
     .from("hospital_departments")
     .select("id, hospital_id, name")
@@ -124,7 +122,6 @@ async function getOrCreateDepartment(supabaseAdmin: any, hospitalId: string, req
   
   if (existing) return existing;
 
-  // 3. No department exists - AUTO CREATE default departments
   const defaults = [
     { hospital_id: hospitalId, name: "Administration", code: "ADMIN" },
     { hospital_id: hospitalId, name: "General Practice", code: "GP" },
@@ -142,7 +139,6 @@ async function getOrCreateDepartment(supabaseAdmin: any, hospitalId: string, req
     return created[0];
   }
 
-  // 4. Fallback - create single
   const { data: single } = await supabaseAdmin
     .from("hospital_departments")
     .insert({ hospital_id: hospitalId, name: "General", code: "GEN" })
@@ -162,16 +158,15 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
         fullName: z.string().trim().min(2).max(120),
         phone: z.string().trim().min(1, "Phone number is required").max(30),
         jobRole: z.enum(JOB_ROLE_VALUES),
-        departmentId: z.string().uuid().optional().nullable(), // FIXED: OPTIONAL NOW
+        departmentId: z.string().uuid().optional().nullable(),
       })
       .parse(data),
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     
-    const hospital = await assertHospitalAdmin(supabaseAdmin as never, data.hospitalId, context.userId);
+    await assertHospitalAdmin(supabaseAdmin as never, data.hospitalId, context.userId);
     
-    // FIXED: Auto-resolve department - no more "not found" error
     const department = await getOrCreateDepartment(supabaseAdmin, data.hospitalId, data.departmentId || undefined);
     
     if (!department) {
@@ -244,7 +239,7 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
       email,
       password,
       appRole,
-      workstation: WORKSTATION_FOR_JOB[data.jobRole] ?? "/hospital",
+      workstation: WORKSTATION_FOR_JOB[data.jobRole] ?? "/hospital-dashboard",
       departmentUsed: department.name,
     };
   });
@@ -263,7 +258,7 @@ export const resetHospitalStaffPassword = createServerFn({ method: "POST" })
     await assertHospitalAdmin(supabaseAdmin as never, staff.hospital_id, context.userId);
     const password = data.password ?? temporaryPassword();
     await supabaseAdmin.auth.admin.updateUserById(staff.user_id, { password });
-    return { ok: true, email: staff.email, password, emailed: false };
+    return { ok: true, email: staff.email, password, emailed: false, workstation: WORKSTATION_FOR_JOB[staff.job_role] ?? "/hospital-dashboard" };
   });
 
 export const changeHospitalStaffRole = createServerFn({ method: "POST" })
@@ -285,7 +280,7 @@ export const changeHospitalStaffRole = createServerFn({ method: "POST" })
       const nextRole = APP_ROLE_FOR_JOB[data.jobRole] ?? "hospital_staff";
       await supabaseAdmin.from("user_roles").upsert({ user_id: staff.user_id, role: nextRole as never }, { onConflict: "user_id,role" });
     }
-    return { ok: true, workstation: WORKSTATION_FOR_JOB[data.jobRole] ?? "/hospital" };
+    return { ok: true, workstation: WORKSTATION_FOR_JOB[data.jobRole] ?? "/hospital-dashboard" };
   });
 
 async function dropAppRoleIfUnused(admin: any, userId: string, appRole: string) {
@@ -306,7 +301,7 @@ export const addHospitalStaffRole = createServerFn({ method: "POST" })
     if (staff.user_id) {
       await supabaseAdmin.from("user_roles").upsert({ user_id: staff.user_id, role: (APP_ROLE_FOR_JOB[data.jobRole] ?? "hospital_staff") as never }, { onConflict: "user_id,role" });
     }
-    return { ok: true };
+    return { ok: true, workstation: WORKSTATION_FOR_JOB[data.jobRole] ?? "/hospital-dashboard" };
   });
 
 export const removeHospitalStaffRole = createServerFn({ method: "POST" })
