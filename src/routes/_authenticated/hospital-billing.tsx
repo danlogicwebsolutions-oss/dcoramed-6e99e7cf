@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital";
@@ -10,444 +10,485 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { UserPlus, Users, FileClock, Wallet, Receipt, CheckCircle2, AlertTriangle, Search, Stethoscope, XCircle, Plus, DollarSign, ShieldCheck, Baby, Heart, User } from "lucide-react";
+import { NhisClaims } from "@/components/hospital/nhis-claims";
+import { NHISDailyVisitList } from "@/components/billing/NHISDailyVisitList";
+import { InsuranceDrugApproval } from "@/components/hospital/insurance-drug-approval";
+import { canSeeHospitalPayer, isInsuranceDesk } from "@/lib/hospital-payer-access";
+import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
+import { 
+  ClipboardCheck, Pill, CheckCircle2, Receipt, ShieldCheck, 
+  RefreshCw, Wallet, PlusCircle, Search, CreditCard, Users,
+  AlertTriangle, ShieldAlert, Loader2, Plus
+} from "lucide-react";
 
-export const Route = createFileRoute("/_authenticated/hospital-reception")({
-  component: ReceptionDesk,
+export const Route = createFileRoute("/_authenticated/hospital-billing")({
+  head: () => ({
+    meta: [
+      { title: "Cashier, Wallets & NHIS Vetting Desk — D-Coramed" },
+      { name: "description", content: "Collect payments, top-up patient wallets, and vet HMO/NHIS orders." },
+      { property: "og:title", content: "Cashier, Wallets & NHIS Vetting Desk — D-Coramed" },
+    ],
+  }),
+  component: BillingDesk,
 });
 
-type Patient = {
-  id: string; full_name: string; mrn: string; phone: string; 
-  payer_type: string; hmo_name: string | null; hmo_enrollee_id: string | null; hmo_provider: string | null;
-  wallet_balance_kobo: number; owing_balance_kobo: number; created_at: string;
-  is_principal: boolean; principal_id: string | null;
+type Item = {
+  kind: "diagnostic" | "rx" | "oxygen"; id: string; encounter_id: string; 
+  label: string; release_status: string;
+  amount_due_kobo: number; amount_paid_kobo: number; 
+  price_kobo: number; payer_type: string;
 };
 
-type Dependant = {
-  id: string; principal_patient_id: string; hospital_id: string;
-  name: string; hmo_id: string; phone: string; relationship: string; dob: string | null;
-  is_off_age: boolean; visitation_blocked: boolean; blocked_reason: string | null;
-  created_at: string; principal?: Patient;
-};
+type PatientWallet = { id: string; full_name: string; mrn: string; phone: string; };
+type HmoTariff = { hmo: string; code: string; name: string; price: number; category: string; }
 
-type Visit = {
-  id: string; patient_id: string; status: string; 
-  payer_type: string; consultation_type: string; amount_due_kobo: number;
-  amount_paid_kobo: number; created_at: string; closed_at: string | null;
-  patient?: Patient;
-};
+const naira = (k: number) => `₦${(k / 100).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`;
+const HARDCODED_HOSPITAL_ID = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
 
-type PriceItem = { id: string; name: string; price_kobo: number; category: string; };
+function HmoUnavailableAlerts({ hospitalId }: { hospitalId: string }) {
+  const [alerts, setAlerts] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [priceKobo, setPriceKobo] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState<string | null>(null)
 
-const naira = (k: number) => `₦${(k/100).toLocaleString("en-NG", {minimumFractionDigits:2})}`;
-const toKobo = (n: string) => Math.round(Number(n||0)*100);
+  const loadAlerts = useCallback(async () => {
+    setLoading(true)
+    const { data } = await supabase.from("hmo_unavailable_service_requests")
+      .select("*").eq("hospital_id", hospitalId).eq("status", "pending").order("created_at", { ascending: false }).limit(100)
+    setAlerts(data || [])
+    setLoading(false)
+  }, [hospitalId])
 
-function calcAge(dobStr: string): number {
-  if (!dobStr) return 0;
-  const dob = new Date(dobStr);
-  const diff = Date.now() - dob.getTime();
-  return Math.floor(diff / (1000*60*60*24*365.25));
-}
+  useEffect(() => { void loadAlerts() }, [loadAlerts])
 
-function ReceptionDesk() {
-  const ctx = useHospital();
-  const hospitalId = ctx.hospital?.id;
-  const jobRole = String(ctx.jobRole || (ctx as any).rawRole || "").toLowerCase();
-  const isNhisDesk = ["nhis_front_desk","nhis_officer"].includes(jobRole);
-  const isAdmin = ["hospital_admin","hospital_it"].includes(jobRole);
+  useEffect(() => {
+    if (!hospitalId) return
+    const ch = supabase.channel(`hmo-alerts-${hospitalId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "hmo_unavailable_service_requests", filter: `hospital_id=eq.${hospitalId}` }, () => void loadAlerts())
+      .subscribe()
+    return () => { void supabase.removeChannel(ch) }
+  }, [hospitalId, loadAlerts])
 
-  const [patients, setPatients] = useState<Patient[]>([]);
-  const [principals, setPrincipals] = useState<Patient[]>([]);
-  const [dependants, setDependants] = useState<Dependant[]>([]);
-  const [visits, setVisits] = useState<Visit[]>([]);
-  const [owingPatients, setOwingPatients] = useState<Patient[]>([]);
-  const [prices, setPrices] = useState<PriceItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-
-  const [form, setForm] = useState({
-    full_name: "", phone: "", age: "", gender: "male",
-    payer_type: "private", hmo_name: "", hmo_enrollee_id: "",
-    consultation_type: "general_consultation",
-    registration_price_id: "", payment_method: "cash",
-    // Principal / Dependant
-    registration_mode: "principal", // principal | dependant
-    principal_patient_id: "",
-    dependant_name: "", dependant_hmo_id: "", dependant_phone: "",
-    dependant_relationship: "child", dependant_dob: "",
-  });
-
-  const consultationTypes = [
-    { value: "general_consultation", label: "General Consultation", price_kobo: 500000 },
-    { value: "specialist_consultation", label: "Specialist Consultation", price_kobo: 1000000 },
-    { value: "emergency_consultation", label: "Emergency Consultation", price_kobo: 1500000 },
-    { value: "follow_up", label: "Follow-up Visit", price_kobo: 300000 },
-    { value: "anc", label: "ANC Visit", price_kobo: 400000 },
-  ];
-
-  const paymentOptions = [
-    { value: "cash", label: "Cash Payment" },
-    { value: "transfer", label: "Bank Transfer" },
-    { value: "pos", label: "POS" },
-    { value: "wallet", label: "Patient Wallet" },
-    { value: "owing", label: "Owing / Credit - Add to Profile" },
-    { value: "wallet_cash", label: "Wallet + Cash Mix" },
-  ];
-
-  const payerOptions = [
-    { value: "private", label: "Private Patient" },
-    { value: "hmo", label: "HMO Patient" },
-    { value: "nhis", label: "NHIS Patient" },
-    { value: "retainer", label: "Retainer / Company" },
-  ];
-
-  const relationshipOptions = [
-    { value: "spouse", label: "Spouse - No 18 years rule - Allowed as Principal" },
-    { value: "child", label: "Child - Must be < 18 years" },
-    { value: "dependant", label: "Other Dependant - Must be < 18 years" },
-  ];
-
-  const loadAll = useCallback(async () => {
-    if (!hospitalId) return;
-    setLoading(true);
+  async function handleAddToTariff(alert: any) {
+    const kobo = Math.round(Number(priceKobo[alert.id] || "0") * 100)
+    if (!kobo || kobo < 100) { toast.error("Enter price e.g. 500 = ₦500"); return }
+    setBusy(alert.id)
     try {
-      const [{ data: pat }, { data: vis }, { data: priceList }, { data: dep }] = await Promise.all([
-        supabase.from("hospital_patients").select("*").eq("hospital_id", hospitalId).order("created_at", {ascending:false}).limit(300),
-        supabase.from("hospital_encounters").select("*, patient:hospital_patients(*)").eq("hospital_id", hospitalId).gte("created_at", new Date().toISOString().split("T")[0]).order("created_at", {ascending:false}),
-        supabase.from("hospital_price_list").select("*").eq("hospital_id", hospitalId).eq("is_active", true).limit(100).then(r => r as any).catch(() => ({data: []})),
-        supabase.from("hospital_dependants").select("*, principal:hospital_patients!principal_patient_id(*)").eq("hospital_id", hospitalId).order("created_at", {ascending:false}).limit(200).then(r => r as any).catch(() => ({data: []})),
-      ]);
-      const allPats = (pat || []) as Patient[];
-      setPatients(allPats);
-      setPrincipals(allPats.filter(p=> p.payer_type!=="private" && (p.is_principal!==false)));
-      setVisits((vis as any) || []);
-      setOwingPatients(allPats.filter((p:any) => (p.owing_balance_kobo||0) > 0));
-      setDependants((dep || []) as Dependant[]);
-      if (priceList && priceList.length > 0) {
-        setPrices(priceList.map((p:any) => ({id:p.id, name:p.name, price_kobo: p.price_kobo || Math.round((p.price||0)*100), category:p.category||"consultation"})));
-      } else {
-        setPrices([
-          {id:"reg_1", name:"Registration Fee - Private", price_kobo:200000, category:"registration"},
-          {id:"reg_2", name:"Registration Fee - HMO", price_kobo:0, category:"registration"},
-          {id:"card_1", name:"Hospital Card", price_kobo:100000, category:"registration"},
-          ...consultationTypes.map(c => ({id:c.value, name:c.label, price_kobo:c.price_kobo, category:"consultation"})),
-        ]);
-      }
-    } catch(e:any){ console.error(e); }
-    setLoading(false);
-  }, [hospitalId]);
-
-  useEffect(()=>{ void loadAll(); }, [loadAll]);
-
-  useEffect(()=>{
-    if (!hospitalId) return;
-    const ch = supabase.channel(`reception-v2-${hospitalId}`)
-      .on("postgres_changes", {event:"*", schema:"public", table:"hospital_encounters", filter:`hospital_id=eq.${hospitalId}`}, ()=>void loadAll())
-      .on("postgres_changes", {event:"*", schema:"public", table:"hospital_patients", filter:`hospital_id=eq.${hospitalId}`}, ()=>void loadAll())
-      .on("postgres_changes", {event:"*", schema:"public", table:"hospital_dependants", filter:`hospital_id=eq.${hospitalId}`}, ()=>void loadAll())
-      .subscribe();
-    return ()=>{ void supabase.removeChannel(ch); };
-  }, [hospitalId, loadAll]);
-
-  async function handleRegister(e: React.FormEvent) {
-    e.preventDefault();
-    if (!hospitalId) return;
-
-    const isDependantMode = form.registration_mode==="dependant";
-    const selectedConsult = consultationTypes.find(c=>c.value===form.consultation_type);
-    const selectedPrice = prices.find(p=>p.id===form.registration_price_id);
-    const totalKobo = (selectedConsult?.price_kobo||0) + (selectedPrice?.price_kobo||0);
-
-    // Age check for dependant
-    if (isDependantMode) {
-      if (!form.principal_patient_id) { toast.error("Select principal person for dependant"); return; }
-      if (!form.dependant_name || !form.dependant_hmo_id) { toast.error("Enter dependant name and HMO ID"); return; }
-      const age = calcAge(form.dependant_dob);
-      const isSpouse = form.dependant_relationship==="spouse";
-      const isOffAge = !isSpouse && age >= 18;
-      
-      try {
-        toast.loading("Registering dependant...");
-        const { error } = await supabase.from("hospital_dependants").insert({
-          hospital_id: hospitalId,
-          principal_patient_id: form.principal_patient_id,
-          name: form.dependant_name,
-          hmo_id: form.dependant_hmo_id,
-          phone: form.dependant_phone,
-          relationship: form.dependant_relationship,
-          dob: form.dependant_dob || null,
-          is_off_age: isOffAge,
-          visitation_blocked: isOffAge,
-          blocked_reason: isOffAge ? `Dependant is ${age} years old - Above 18 years limit. Only spouse exempt. Admin must open visitation.` : null,
-        } as any);
-        if (error) throw error;
-        
-        // Also create patient record for dependant with HMO ID showing on profile
-        const principal = patients.find(p=>p.id===form.principal_patient_id);
-        await supabase.from("hospital_patients").insert({
-          hospital_id: hospitalId,
-          full_name: form.dependant_name,
-          phone: form.dependant_phone,
-          payer_type: principal?.payer_type || form.payer_type,
-          hmo_name: principal?.hmo_name || form.hmo_name,
-          hmo_enrollee_id: form.dependant_hmo_id,
-          mrn: `DEP-${Date.now().toString().slice(-6)}`,
-          is_principal: false,
-          principal_id: form.principal_patient_id,
-          wallet_balance_kobo: 0,
-          owing_balance_kobo: 0,
-        } as any);
-
-        toast.dismiss();
-        if (isOffAge) {
-          toast.error(`Dependant ${form.dependant_name} is ${age} years old - FLAGGED OFF AGE - Visitation CLOSED until admin opens it. Spouse exempt, but child/dependant monitored.`);
-        } else {
-          toast.success(`Dependant ${form.dependant_name} registered under principal ${principal?.full_name} - HMO ID ${form.dependant_hmo_id} attached to profile`);
-        }
-        setForm({...form, dependant_name:"", dependant_hmo_id:"", dependant_phone:"", dependant_dob:""});
-        void loadAll();
-        return;
-      } catch(err:any){ toast.dismiss(); toast.error(err.message); return; }
-    }
-
-    // Principal registration
-    if (!form.full_name) { toast.error("Enter full name"); return; }
-    try {
-      toast.loading("Registering principal...");
-      let patientId = patients.find(p=>p.phone===form.phone && form.phone && p.full_name===form.full_name)?.id;
-      if (!patientId) {
-        const { data: newPat, error: patErr } = await supabase.from("hospital_patients").insert({
-          hospital_id: hospitalId,
-          full_name: form.full_name,
-          phone: form.phone,
-          gender: form.gender,
-          payer_type: form.payer_type,
-          hmo_name: form.hmo_name || null,
-          hmo_enrollee_id: form.hmo_enrollee_id || null,
-          hmo_provider: form.hmo_name || null,
-          mrn: `MRN-${Date.now().toString().slice(-6)}`,
-          is_principal: true,
-          wallet_balance_kobo: 0,
-          owing_balance_kobo: form.payment_method==="owing" ? totalKobo : 0,
-        } as any).select("id").single();
-        if (patErr) throw patErr;
-        patientId = newPat.id;
-      }
-
-      const { data: enc, error: encErr } = await supabase.from("hospital_encounters").insert({
+      toast.loading(`Adding ${alert.service_name} to ${alert.hmo_name}...`)
+      const { error } = await supabase.from("hmo_tariffs").insert({
         hospital_id: hospitalId,
-        patient_id: patientId,
-        payer_type: form.payer_type,
-        status: form.payer_type==="private" ? "awaiting_payment" : "opened",
-        consultation_type: form.consultation_type,
-        amount_due_kobo: totalKobo,
-        amount_paid_kobo: form.payment_method==="owing" ? 0 : totalKobo,
-        payment_method: form.payment_method,
-        opened_by: jobRole,
-        visit_opened_at: new Date().toISOString(),
-      } as any).select("id").single();
-      if (encErr) throw encErr;
-
-      if (form.payment_method==="owing") {
-        await supabase.from("hospital_patients").update({ owing_balance_kobo: totalKobo } as any).eq("id", patientId);
-      }
-
-      toast.dismiss();
-      toast.success(`${form.full_name} - HMO ID ${form.hmo_enrollee_id||"N/A"} attached to profile - ${form.payer_type==="private" ? `Charged ${naira(totalKobo)} before vitals` : `Visit opened`}`);
-      setForm({full_name:"", phone:"", age:"", gender:"male", payer_type:"private", hmo_name:"", hmo_enrollee_id:"", consultation_type:"general_consultation", registration_price_id:"", payment_method:"cash", registration_mode:"principal", principal_patient_id:"", dependant_name:"", dependant_hmo_id:"", dependant_phone:"", dependant_relationship:"child", dependant_dob:""});
-      void loadAll();
-    } catch(err:any){ toast.dismiss(); toast.error(err.message); }
+        hmo: alert.hmo_name,
+        code: alert.service_code || alert.service_name.substring(0, 25).toUpperCase().replace(/\s+/g, '_'),
+        name: alert.service_name,
+        category: alert.category || 'DRUG',
+        price: kobo / 100
+      } as any)
+      if (error) throw error
+      await supabase.from("hmo_unavailable_service_requests").update({
+        status: 'added_to_tariff',
+        resolved_at: new Date().toISOString()
+      }).eq("id", alert.id)
+      toast.dismiss()
+      toast.success(`${alert.service_name} added to ${alert.hmo_name} at ${naira(kobo)}`)
+      void loadAlerts()
+    } catch (err: any) {
+      toast.dismiss()
+      toast.error(err.message || "Failed to add")
+    } finally { setBusy(null) }
   }
 
-  async function sendToVitals(visitId: string, payerType: string) {
-    if (payerType!=="private" && !isNhisDesk && !isAdmin) {
-      toast.error("Only NHIS Front Desk can send HMO/NHIS patients to vitals");
-      return;
-    }
-    const { error } = await supabase.from("hospital_encounters").update({ status:"awaiting_vitals", sent_to_vitals_at: new Date().toISOString() } as any).eq("id", visitId);
-    if (error) toast.error(error.message); else { toast.success("Sent to vitals"); void loadAll(); }
+  async function handleDismiss(id: string) {
+    await supabase.from("hmo_unavailable_service_requests").update({ status: 'rejected', resolved_at: new Date().toISOString() }).eq("id", id)
+    toast.success("Alert dismissed")
+    void loadAlerts()
   }
 
-  async function closeVisit(visitId: string) {
-    const { error } = await supabase.from("hospital_encounters").update({ status:"closed", closed_at: new Date().toISOString() } as any).eq("id", visitId);
-    if (error) toast.error(error.message); else { toast.success("Visit closed"); void loadAll(); }
+  if (loading) return <div className="p-6 flex justify-center"><Loader2 className="w-6 h-6 animate-spin" /></div>
+  if (alerts.length === 0) {
+    return (
+      <Card className="rounded-2xl border-dashed border-slate-200">
+        <CardContent className="p-8 text-center">
+          <CheckCircle2 className="w-10 h-10 mx-auto text-emerald-500 mb-2" />
+          <p className="font-black text-sm">No pending unavailable alerts</p>
+          <p className="text-xs text-slate-500 mt-1">When doctors flag a service not in HMO tariff, it appears here.</p>
+        </CardContent>
+      </Card>
+    )
   }
-
-  async function addOwing(patientId: string, amountStr: string) {
-    const kobo = toKobo(amountStr);
-    if (!kobo) return;
-    const pat = patients.find(p=>p.id===patientId);
-    const newOwing = (pat?.owing_balance_kobo||0) + kobo;
-    const { error } = await supabase.from("hospital_patients").update({ owing_balance_kobo: newOwing } as any).eq("id", patientId);
-    if (error) toast.error(error.message); else { toast.success(`Added ${naira(kobo)} to owing - Total ${naira(newOwing)}`); void loadAll(); }
-  }
-
-  async function payOwing(patientId: string, amountStr: string) {
-    const kobo = toKobo(amountStr);
-    if (!kobo) { toast.error("Enter amount"); return; }
-    const pat = patients.find(p=>p.id===patientId);
-    const current = pat?.owing_balance_kobo||0;
-    if (kobo > current) { toast.error(`Cannot pay more than owing ${naira(current)}`); return; }
-    const newOwing = current - kobo;
-    const { error } = await supabase.from("hospital_patients").update({ owing_balance_kobo: newOwing } as any).eq("id", patientId);
-    if (error) toast.error(error.message); 
-    else { 
-      toast.success(`Paid ${naira(kobo)} - Remaining owing ${naira(newOwing)}`); 
-      void loadAll(); 
-    }
-  }
-
-  async function unblockDependant(depId: string) {
-    if (!isAdmin) { toast.error("Only admin can open blocked visitation"); return; }
-    const { error } = await supabase.from("hospital_dependants").update({ visitation_blocked:false, blocked_reason:null, is_off_age:false } as any).eq("id", depId);
-    if (error) toast.error(error.message); else { toast.success("Visitation opened by admin - Dependant can now have visit"); void loadAll(); }
-  }
-
-  const filteredPatients = patients.filter(p=> p.full_name.toLowerCase().includes(search.toLowerCase()) || p.mrn.toLowerCase().includes(search.toLowerCase()) || p.phone.includes(search) || (p.hmo_enrollee_id||"").toLowerCase().includes(search.toLowerCase()));
-  const todayVisits = visits;
 
   return (
-    <HospitalPortalShell ctx={ctx} title="Reception - HMO/NHIS ID + Dependants" description={`HMO ID shows on profile. ${dependants.length} dependants, ${principals.length} principals, ${visits.length} visits today.`} allowed={["hospital_receptionist","receptionist","front_desk","hospital_staff","records_officer","nhis_front_desk","cashier","billing_officer","hospital_admin","hospital_it"]}>
-      <Tabs defaultValue="registration" className="space-y-4">
-        <TabsList className="bg-white p-1.5 rounded-2xl border flex flex-wrap gap-1 h-auto">
-          <TabsTrigger value="registration" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white flex gap-1.5"><UserPlus className="w-3.5 h-3.5"/>New Registration + Dependant</TabsTrigger>
-          <TabsTrigger value="patients" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white"><Users className="w-3.5 h-3.5 mr-1"/>Patients HMO ID ({patients.length})</TabsTrigger>
-          <TabsTrigger value="dependants" className="rounded-xl text-xs font-bold data-[state=active]:bg-purple-600 data-[state=active]:text-white"><Baby className="w-3.5 h-3.5 mr-1"/>Dependants ({dependants.length})</TabsTrigger>
-          <TabsTrigger value="today" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white"><FileClock className="w-3.5 h-3.5 mr-1"/>Today Queue ({todayVisits.length})</TabsTrigger>
-          <TabsTrigger value="owing" className="rounded-xl text-xs font-bold data-[state=active]:bg-amber-600 data-[state=active]:text-white"><Receipt className="w-3.5 h-3.5 mr-1"/>Owing ({owingPatients.length})</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="registration" className="space-y-4">
-          <Card className="rounded-2xl border-slate-200 shadow-sm"><CardHeader className="border-b"><CardTitle className="text-sm font-black flex gap-2"><ShieldCheck className="w-4 h-4 text-[#0f766e]"/> Register Patient - HMO/NHIS ID Shows on Profile Name</CardTitle></CardHeader>
-            <CardContent className="p-5">
-              <form onSubmit={handleRegister} className="grid md:grid-cols-2 gap-4 text-xs">
-                {/* MODE SELECTOR */}
-                <div className="md:col-span-2 grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-900">
-                  <Button type="button" onClick={()=>setForm({...form, registration_mode:"principal"})} className={`h-12 rounded-xl font-black text-xs ${form.registration_mode==="principal" ? "bg-[#0f766e] text-white" : "bg-white text-black"}`}><User className="w-4 h-4 mr-1"/>Principal Person Registration</Button>
-                  <Button type="button" onClick={()=>setForm({...form, registration_mode:"dependant"})} className={`h-12 rounded-xl font-black text-xs ${form.registration_mode==="dependant" ? "bg-purple-600 text-white" : "bg-white text-black"}`}><Baby className="w-4 h-4 mr-1"/>Dependant Under Principal</Button>
-                </div>
-
-                {form.registration_mode==="principal" ? (
-                  <>
-                    <div className="space-y-1.5"><Label className="font-bold">Full Name * Principal</Label><Input required value={form.full_name} onChange={e=>setForm({...form, full_name:e.target.value})} placeholder="Principal Full Name" className="h-10 font-bold bg-slate-50 border-2"/></div>
-                    <div className="space-y-1.5"><Label className="font-bold">Phone</Label><Input value={form.phone} onChange={e=>setForm({...form, phone:e.target.value})} placeholder="080..." className="h-10 bg-slate-50"/></div>
-                    <div className="space-y-1.5"><Label className="font-bold">Gender</Label>
-                      <Select value={form.gender} onValueChange={v=>setForm({...form, gender:v})}><SelectTrigger className="h-10 bg-white border-2 font-bold"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="male">Male</SelectItem><SelectItem value="female">Female</SelectItem></SelectContent></Select>
-                    </div>
-                    <div className="space-y-1.5"><Label className="font-bold">Payer Type * Clickable</Label>
-                      <Select value={form.payer_type} onValueChange={v=>setForm({...form, payer_type:v})}><SelectTrigger className="h-10 bg-white border-2 border-black font-black"><SelectValue/></SelectTrigger><SelectContent>{payerOptions.map(o=><SelectItem key={o.value} value={o.value} className="font-bold">{o.label}</SelectItem>)}</SelectContent></Select>
-                    </div>
-                    {(form.payer_type==="hmo"||form.payer_type==="nhis") && (
-                      <>
-                        <div className="space-y-1.5"><Label className="font-bold">HMO / NHIS Name *</Label><Input value={form.hmo_name} onChange={e=>setForm({...form, hmo_name:e.target.value})} placeholder="e.g. AVON, NHIS, HYGEA" className="h-10 bg-purple-50 border-purple-200 font-bold"/></div>
-                        <div className="space-y-1.5"><Label className="font-bold">HMO / NHIS Patient ID * Shows on profile third line attached to info</Label><Input required={form.payer_type!=="private"} value={form.hmo_enrollee_id} onChange={e=>setForm({...form, hmo_enrollee_id:e.target.value})} placeholder="Enrollee ID e.g. AVON-123456" className="h-10 bg-purple-50 border-2 border-purple-600 font-black"/></div>
-                      </>
-                    )}
-                    <div className="space-y-1.5"><Label className="font-bold">Consultation Type - Clickable - Private charged before vitals</Label>
-                      <Select value={form.consultation_type} onValueChange={v=>setForm({...form, consultation_type:v})}><SelectTrigger className="h-10 bg-white border-2 border-black font-black"><SelectValue/></SelectTrigger><SelectContent>{consultationTypes.map(c=><SelectItem key={c.value} value={c.value} className="font-bold">{c.label} - {naira(c.price_kobo)}</SelectItem>)}</SelectContent></Select>
-                    </div>
-                    <div className="space-y-1.5"><Label className="font-bold">Registration / Fixed Price - Clickable dropdown</Label>
-                      <Select value={form.registration_price_id} onValueChange={v=>setForm({...form, registration_price_id:v})}><SelectTrigger className="h-10 bg-white border-2 font-bold"><SelectValue placeholder="Select Registration Fee, Card, etc"/></SelectTrigger><SelectContent>{prices.map(p=><SelectItem key={p.id} value={p.id} className="font-bold">{p.name} - {naira(p.price_kobo)}</SelectItem>)}</SelectContent></Select>
-                    </div>
-                    <div className="space-y-1.5"><Label className="font-bold">Payment Method * All options including Wallet - Clickable</Label>
-                      <Select value={form.payment_method} onValueChange={v=>setForm({...form, payment_method:v})}><SelectTrigger className="h-10 bg-white border-2 border-black font-black"><SelectValue/></SelectTrigger><SelectContent>{paymentOptions.map(o=><SelectItem key={o.value} value={o.value} className="font-bold">{o.label}</SelectItem>)}</SelectContent></Select>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="md:col-span-2 p-3 rounded-xl bg-purple-50 border-2 border-purple-200">
-                      <p className="font-black text-purple-900 text-xs flex gap-2"><Baby className="w-4 h-4"/> DEPENDANT REGISTRATION UNDER PRINCIPAL - Fields: HMO ID, Name, Phone, Relationship, DOB - Age monitoring</p>
-                    </div>
-                    <div className="space-y-1.5"><Label className="font-bold">Select Principal Person * Clickable dropdown</Label>
-                      <Select value={form.principal_patient_id} onValueChange={v=>setForm({...form, principal_patient_id:v})}><SelectTrigger className="h-11 bg-white border-2 border-purple-600 font-black"><SelectValue placeholder="Search principal - HMO ID shows"/></SelectTrigger><SelectContent>{principals.map(p=><SelectItem key={p.id} value={p.id} className="font-bold">{p.full_name} - {p.mrn} - HMO ID: {p.hmo_enrollee_id||"No ID"} - {p.hmo_name||p.payer_type}</SelectItem>)}</SelectContent></Select>
-                    </div>
-                    <div className="space-y-1.5"><Label className="font-bold">Relationship * Clickable - Spouse exempt from 18yrs rule</Label>
-                      <Select value={form.dependant_relationship} onValueChange={v=>setForm({...form, dependant_relationship:v})}><SelectTrigger className="h-10 bg-white border-2 border-black font-black"><SelectValue/></SelectTrigger><SelectContent>{relationshipOptions.map(o=><SelectItem key={o.value} value={o.value} className="font-bold">{o.label}</SelectItem>)}</SelectContent></Select>
-                    </div>
-                    <div className="space-y-1.5"><Label className="font-bold">Dependant Full Name *</Label><Input required value={form.dependant_name} onChange={e=>setForm({...form, dependant_name:e.target.value})} placeholder="Dependant Name" className="h-10 font-bold bg-white border-2"/></div>
-                    <div className="space-y-1.5"><Label className="font-bold">Dependant HMO / NHIS ID * Shows on profile</Label><Input required value={form.dependant_hmo_id} onChange={e=>setForm({...form, dependant_hmo_id:e.target.value})} placeholder="e.g. DEP-AVON-789" className="h-10 font-black bg-purple-50 border-2 border-purple-600"/></div>
-                    <div className="space-y-1.5"><Label className="font-bold">Dependant Phone</Label><Input value={form.dependant_phone} onChange={e=>setForm({...form, dependant_phone:e.target.value})} placeholder="Phone" className="h-10 bg-slate-50"/></div>
-                    <div className="space-y-1.5"><Label className="font-bold">Date of Birth * For NHIS age check - If >18 and not spouse, flagged off age</Label><Input type="date" value={form.dependant_dob} onChange={e=>setForm({...form, dependant_dob:e.target.value})} className="h-10 bg-white border-2 font-bold"/></div>
-                    {form.dependant_dob && (
-                      <div className="md:col-span-2 p-3 rounded-xl border-2 font-black text-xs flex gap-2" style={{backgroundColor: (calcAge(form.dependant_dob)>=18 && form.dependant_relationship!=="spouse") ? "#fee2e2" : "#dcfce7", borderColor: (calcAge(form.dependant_dob)>=18 && form.dependant_relationship!=="spouse") ? "#dc2626" : "#16a34a", color: (calcAge(form.dependant_dob)>=18 && form.dependant_relationship!=="spouse") ? "#991b1b" : "#166534"}}>
-                        {calcAge(form.dependant_dob)>=18 && form.dependant_relationship!=="spouse" ? <><AlertTriangle className="w-4 h-4"/> FLAGGED: Dependant is {calcAge(form.dependant_dob)} years old - OFF AGE - Visitation will be CLOSED until admin opens. Spouse exempt, children/dependant monitored.</> : <><CheckCircle2 className="w-4 h-4"/> OK: Dependant is {calcAge(form.dependant_dob)} years - {form.dependant_relationship==="spouse" ? "Spouse exempt from 18yrs rule - Allowed as principal" : "Within NHIS limit (<18)"}</>}
-                      </div>
-                    )}
-                  </>
-                )}
-                <div className="md:col-span-2 flex gap-3 pt-2"><Button type="submit" className="flex-1 bg-[#0f766e] hover:bg-teal-800 text-white font-black h-12 rounded-xl text-sm"><Plus className="w-4 h-4 mr-1"/>{form.registration_mode==="principal" ? "Register Principal - HMO ID Attached to Profile" : "Register Dependant Under Principal"}</Button><Button type="button" variant="outline" onClick={()=>setForm({full_name:"", phone:"", age:"", gender:"male", payer_type:"private", hmo_name:"", hmo_enrollee_id:"", consultation_type:"general_consultation", registration_price_id:"", payment_method:"cash", registration_mode:"principal", principal_patient_id:"", dependant_name:"", dependant_hmo_id:"", dependant_phone:"", dependant_relationship:"child", dependant_dob:""})} className="h-12 rounded-xl">Reset</Button></div>
-              </form>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="patients" className="space-y-3">
-          <div className="flex gap-2"><div className="relative flex-1"><Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400"/><Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search name, MRN, HMO ID, phone - HMO ID shows on profile" className="pl-9 h-10 bg-white rounded-xl border-2 font-bold"/></div></div>
-          <div className="grid md:grid-cols-2 gap-3">{filteredPatients.slice(0,60).map(p=>(
-            <Card key={p.id} className="rounded-2xl border-slate-200 shadow-sm hover:border-teal-200"><CardContent className="p-4 flex justify-between items-center">
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h3 className="font-black text-sm flex items-center gap-2"><ShieldAlert className="w-5 h-5 text-amber-600" /> Doctor Raised - Service Not in Tariff ({alerts.length})</h3>
+        <Button variant="outline" size="sm" onClick={() => void loadAlerts()} className="rounded-xl text-xs gap-1"><RefreshCw className="w-3.5 h-3.5" /> Refresh</Button>
+      </div>
+      {alerts.map(alert => (
+        <Card key={alert.id} className="rounded-2xl border-amber-200 bg-amber-50/40 shadow-sm">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex justify-between items-start gap-3">
               <div className="flex-1">
-                <p className="font-black text-sm flex items-center gap-2">{p.full_name} <Badge className="text-[10px] bg-slate-900 text-white font-black">{p.mrn}</Badge> {p.hmo_enrollee_id && <Badge className="bg-purple-600 text-white font-black text-[10px]"><ShieldCheck className="w-3 h-3 mr-1"/>HMO ID: {p.hmo_enrollee_id}</Badge>}</p>
-                <p className="text-xs text-slate-700 font-bold mt-1">Third Profile Line: {p.full_name} | MRN: {p.mrn} | HMO ID: {p.hmo_enrollee_id||"No ID"} | HMO: {p.hmo_name||p.hmo_provider||p.payer_type.toUpperCase()} | Phone: {p.phone||"N/A"}</p>
-                <p className="text-[11px] text-slate-500">Wallet {naira(p.wallet_balance_kobo||0)} {(p.owing_balance_kobo||0)>0 && <span className="text-red-600 font-black">• Owing {naira(p.owing_balance_kobo)}</span>} {p.is_principal===false && <span className="text-purple-600 font-bold">• Dependant of {patients.find(pr=>pr.id===p.principal_id)?.full_name||p.principal_id}</span>}</p>
-              </div>
-              <Button size="sm" className="bg-[#0f766e] text-white rounded-xl text-xs font-bold" onClick={()=>{ setForm({...form, registration_mode:"principal", full_name:p.full_name, phone:p.phone, payer_type:p.payer_type, hmo_name:p.hmo_name||"", hmo_enrollee_id:p.hmo_enrollee_id||""}); toast.success(`Loaded ${p.full_name} - HMO ID ${p.hmo_enrollee_id||"N/A"} - For new visit`); }}>Open Visit</Button>
-            </CardContent></Card>
-          ))}</div>
-        </TabsContent>
-
-        <TabsContent value="dependants" className="space-y-3">
-          {dependants.length===0 ? <Card className="rounded-2xl"><CardContent className="p-8 text-center text-xs text-slate-400">No dependants yet - Register dependant under principal</CardContent></Card> : dependants.map(d=> {
-            const age = d.dob ? calcAge(d.dob) : 0;
-            const isOffAge = d.is_off_age || d.visitation_blocked;
-            return (
-              <Card key={d.id} className={`rounded-2xl shadow-sm ${isOffAge ? "border-red-300 bg-red-50/40" : "border-slate-200"}`}><CardContent className="p-4 space-y-2">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <p className="font-black text-sm flex gap-2 items-center"><Baby className="w-4 h-4 text-purple-600"/>{d.name} <Badge className="bg-purple-600 text-white text-[10px] font-black">HMO ID: {d.hmo_id}</Badge> <Badge variant="outline" className="text-[10px] font-bold bg-white">{d.relationship.toUpperCase()}</Badge> {d.relationship==="spouse" ? <Badge className="bg-emerald-600 text-white text-[10px]"><Heart className="w-3 h-3 mr-1"/>Spouse - No age rule - Allowed as principal</Badge> : isOffAge ? <Badge className="bg-red-600 text-white text-[10px] animate-pulse"><AlertTriangle className="w-3 h-3 mr-1"/>OFF AGE {age}Y - Visitation CLOSED - Admin must open</Badge> : <Badge className="bg-emerald-100 text-emerald-700 text-[10px]">{age} years - Within limit</Badge>}</p>
-                    <p className="text-xs font-bold text-slate-700 mt-1">Principal: { (d.principal as any)?.full_name || patients.find(p=>p.id===d.principal_patient_id)?.full_name || d.principal_patient_id} | Principal HMO ID: {(d.principal as any)?.hmo_enrollee_id || patients.find(p=>p.id===d.principal_patient_id)?.hmo_enrollee_id || "N/A"} | Dependant Phone: {d.phone||"N/A"} | DOB: {d.dob||"No DOB"} ({age} years)</p>
-                    {d.blocked_reason && <p className="text-[11px] text-red-600 font-bold bg-white p-2 rounded-lg border border-red-200 mt-2">{d.blocked_reason}</p>}
-                  </div>
-                  <div className="flex gap-2">
-                    {isOffAge && isAdmin && <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black" onClick={()=>unblockDependant(d.id)}><CheckCircle2 className="w-3.5 h-3.5 mr-1"/>Admin Open Visitation</Button>}
-                    {isOffAge && !isAdmin && <Badge variant="outline" className="bg-white border-red-300 text-red-600 font-black text-[10px]">Blocked - Wait Admin</Badge>}
-                    {!isOffAge && <Badge className="bg-emerald-600 text-white font-black text-[10px]"><CheckCircle2 className="w-3 h-3 mr-1"/>Visitation Open</Badge>}
-                  </div>
+                <p className="font-black text-sm flex items-center gap-2"><AlertTriangle className="w-4 h-4 text-amber-600" /> {alert.service_name}</p>
+                <div className="flex flex-wrap gap-1 mt-2">
+                  <Badge className="bg-purple-600 text-white font-bold text-[10px]">{alert.hmo_name}</Badge>
+                  <Badge variant="outline" className="text-[10px] bg-white">{alert.category}</Badge>
+                  <Badge variant="outline" className="text-[10px] bg-white">{new Date(alert.created_at).toLocaleString()}</Badge>
                 </div>
-              </CardContent></Card>
-            );
-          })}
-        </TabsContent>
-
-        <TabsContent value="today" className="space-y-3">
-          {todayVisits.length===0 ? <Card className="rounded-2xl"><CardContent className="p-8 text-center text-xs text-slate-400">No visits today</CardContent></Card> : todayVisits.map(v=>(
-            <Card key={v.id} className="rounded-2xl border-slate-200 shadow-sm"><CardContent className="p-4 space-y-3">
-              <div className="flex justify-between items-start">
-                <div><p className="font-black text-sm flex items-center gap-2">{v.patient?.full_name||"Patient"} {v.status!=="closed" && <Badge className="bg-emerald-600 text-white font-black text-[10px] animate-pulse"><CheckCircle2 className="w-3 h-3 mr-1"/>VISIT OPENED</Badge>} {v.patient?.hmo_enrollee_id && <Badge className="bg-purple-600 text-white text-[10px]">HMO ID: {v.patient?.hmo_enrollee_id}</Badge>}</p>
-                  <p className="text-xs text-slate-700 font-bold">Third Line Profile: {v.patient?.full_name} | {v.patient?.mrn} | HMO ID: {v.patient?.hmo_enrollee_id||"No ID"} | {v.patient?.hmo_name||v.payer_type} | Wallet {naira(v.patient?.wallet_balance_kobo||0)}</p>
-                  <p className="text-[11px] text-slate-500">Status {v.status} • Due {naira(v.amount_due_kobo)} Paid {naira(v.amount_paid_kobo)} • {v.consultation_type}</p>
+                <div className="mt-3 p-2.5 rounded-xl bg-white border border-amber-100 text-xs text-slate-700">
+                  <p className="font-bold text-[11px] text-slate-500 uppercase">Doctor Reason:</p>
+                  {alert.reason || 'Clinically needed but not in tariff'}
                 </div>
-                <p className="text-[11px] text-slate-400">{new Date(v.created_at).toLocaleTimeString()}</p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" disabled={v.status==="closed"||v.status==="awaiting_vitals"||(v.payer_type!=="private" && !isNhisDesk && !isAdmin)} onClick={()=>sendToVitals(v.id, v.payer_type)} className="bg-[#0f766e] text-white rounded-xl text-xs font-bold gap-1"><Stethoscope className="w-3.5 h-3.5"/> {v.payer_type==="private" ? "Charge & Send to Vitals" : isNhisDesk ? "NHIS Send to Vitals" : isAdmin ? "Admin Send to Vitals" : "NHIS Desk Only"}</Button>
-                <Button size="sm" variant="outline" disabled={v.status==="closed"} onClick={()=>closeVisit(v.id)} className="rounded-xl text-xs font-bold gap-1 border-red-200 text-red-600"><XCircle className="w-3.5 h-3.5"/>Close Visit</Button>
-                <div className="flex gap-1 items-center ml-auto"><Input placeholder="Owing ₦" id={`owing-${v.id}`} className="h-8 w-28 text-xs rounded-xl"/><Button size="sm" variant="outline" onClick={()=>{ const el=document.getElementById(`owing-${v.id}`) as HTMLInputElement; if(el?.value) addOwing(v.patient_id, el.value); }} className="h-8 rounded-xl text-xs bg-amber-50 border-amber-200">Add Owing to Profile</Button></div>
+            </div>
+            <div className="flex gap-2 items-end bg-white p-3 rounded-xl border border-amber-200">
+              <div className="flex-1">
+                <Label className="text-[10px] font-black text-slate-600 uppercase">Set Price for {alert.hmo_name}</Label>
+                <div className="relative mt-1">
+                  <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">₦</span>
+                  <Input placeholder="15000 = ₦15,000" value={priceKobo[alert.id] || ""} onChange={e => setPriceKobo(prev => ({ ...prev, [alert.id]: e.target.value }))} className="h-9 pl-7 text-xs font-bold bg-slate-50" />
+                </div>
               </div>
-            </CardContent></Card>
-          ))}
-        </TabsContent>
+              <Button onClick={() => handleAddToTariff(alert)} disabled={busy === alert.id} size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs gap-1.5 rounded-xl h-9 px-4">
+                {busy === alert.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Add to Tariff
+              </Button>
+              <Button onClick={() => handleDismiss(alert.id)} variant="outline" size="sm" className="text-xs rounded-xl h-9">Dismiss</Button>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  )
+}
 
-        <TabsContent value="owing" className="space-y-3">
-          {owingPatients.length===0 ? <Card className="rounded-2xl"><CardContent className="p-8 text-center"><CheckCircle2 className="w-8 h-8 mx-auto text-emerald-500"/><p className="text-xs font-bold mt-2">No patient owing</p></CardContent></Card> : owingPatients.map(p=>(
-            <Card key={p.id} className="rounded-2xl border-amber-200 bg-amber-50/30"><CardContent className="p-4 flex flex-col md:flex-row justify-between gap-3">
-              <div><p className="font-black text-sm">{p.full_name} <Badge className="bg-purple-600 text-white text-[10px] ml-2">HMO ID: {p.hmo_enrollee_id||"No ID"}</Badge> <Badge className="bg-red-600 text-white font-black ml-1">{naira(p.owing_balance_kobo)} OWING</Badge></p><p className="text-xs text-slate-600 font-bold">Third Line: {p.full_name} | {p.mrn} | HMO ID: {p.hmo_enrollee_id||"No ID"} | Phone {p.phone}</p><p className="text-xs text-slate-500">Wallet {naira(p.wallet_balance_kobo||0)}</p></div>
-              <div className="flex gap-2 items-center"><Input placeholder="Pay ₦" id={`pay-${p.id}`} className="h-9 w-32 text-xs bg-white rounded-xl border-2"/><Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs gap-1" onClick={()=>{ const el=document.getElementById(`pay-${p.id}`) as HTMLInputElement; payOwing(p.id, el?.value||"0"); if(el) el.value=""; }}><DollarSign className="w-3.5 h-3.5"/>Pay & Deduct</Button></div>
-            </CardContent></Card>
-          ))}
-        </TabsContent>
-      </Tabs>
+function BillingDesk() {
+  const ctx = useHospital();
+  const hospitalId = ctx.hospital?.id ?? HARDCODED_HOSPITAL_ID;
+  const hospitalName = ctx.hospital?.name ?? "VICAR SPECIALIST HOSPITAL";
+  const insuranceOnly = isInsuranceDesk(ctx.jobRole);
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const [items, setItems] = useState<Item[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [input, setInput] = useState<Record<string, { amt?: string; pre?: string; pct?: string; total?: string; method?: string }>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [hmoOf, setHmoOf] = useState<Record<string, string>>({});
+  const [hmoCfg, setHmoCfg] = useState<{ id: string; name: string; default_copay_percent: number }[]>([]);
+  const [tariffs, setTariffs] = useState<{ hmo_id: string; item_name: string; amount_kobo: number }[]>([]);
+  const [newHmoTariffs, setNewHmoTariffs] = useState<HmoTariff[]>([]);
+  const [unavailableCount, setUnavailableCount] = useState(0);
+  const [patients, setPatients] = useState<PatientWallet[]>([]);
+  const [walletSearch, setWalletSearch] = useState("");
+  const [selectedPatientForWallet, setSelectedPatientForWallet] = useState<PatientWallet | null>(null);
+  const [topUpAmount, setTopUpAmount] = useState("");
+  const [topUpMethod, setTopUpMethod] = useState("cash");
+
+  const searchTab = typeof location.search === "string"
+    ? new URLSearchParams(location.search).get("tab")
+    : (location.search as any)?.tab;
+
+  const defaultTab = "dashboard";
+  const activeTab = (insuranceOnly && searchTab === "cashier" ? defaultTab : searchTab ?? defaultTab) as string;
+
+  const load = useCallback(async () => {
+    if (!hospitalId) return;
+    setLoading(true);
+    const [{ data: dx, error: dxError }, { data: rx, error: rxError }, { data: ox, error: oxError }, { data: patData }] = await Promise.all([
+      (supabase as any).from("hospital_diagnostic_orders").select("id, encounter_id, order_kind, tests, release_status, amount_due_kobo, amount_paid_kobo, price_kobo, payer_type").eq("hospital_id", hospitalId).in("release_status", ["awaiting_vetting", "awaiting_payment"]).order("created_at"),
+      (supabase as any).from("hospital_prescriptions").select("id, encounter_id, medication, quantity, unit_price_kobo, release_status, amount_due_kobo, amount_paid_kobo, payer_type").eq("hospital_id", hospitalId).in("release_status", ["awaiting_vetting", "vetted", "awaiting_payment", "partial"]).order("created_at"),
+      (supabase as any).from("hospital_oxygen_orders").select("id, encounter_id, hospital_patient_id, hours, amount_due_kobo, amount_paid_kobo, total_kobo, copay_percent").eq("hospital_id", hospitalId).eq("billing_status", "awaiting_payment").order("created_at"),
+      (supabase as any).from("hospital_patients").select("id, full_name, mrn, phone").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(100),
+    ]);
+    setLoading(false);
+    if (dxError || rxError || oxError) { setLoadError("Could not load billing requests."); return; }
+    setLoadError(null);
+    setPatients(patData ?? []);
+
+    const list: Item[] = [
+      ...(dx ?? []).map((d: any) => ({ kind: "diagnostic" as const, id: d.id, encounter_id: d.encounter_id, label: `${d.order_kind === "radiology" ? "Radiology" : "Lab"}: ${d.tests.join(", ")}`, release_status: d.release_status, amount_due_kobo: d.amount_due_kobo, amount_paid_kobo: d.amount_paid_kobo, price_kobo: d.price_kobo ?? 0, payer_type: d.payer_type })),
+      ...(rx ?? []).map((r: any) => ({ kind: "rx" as const, id: r.id, encounter_id: r.encounter_id, label: `Pharmacy: ${r.medication}${r.quantity ? ` x ${r.quantity}` : ""}`, release_status: r.release_status, amount_due_kobo: r.amount_due_kobo, amount_paid_kobo: r.amount_paid_kobo, price_kobo: (r.unit_price_kobo ?? 0) * (r.quantity ?? 1), payer_type: r.payer_type })),
+      ...((ox ?? []) as any[]).map((o: any) => ({ kind: "oxygen" as const, id: o.id, encounter_id: o.encounter_id ?? `pt-${o.hospital_patient_id}`, label: `Oxygen: ${o.hours ?? 0} h`, release_status: "awaiting_payment", amount_due_kobo: o.amount_due_kobo ?? 0, amount_paid_kobo: o.amount_paid_kobo ?? 0, price_kobo: o.total_kobo ?? 0, payer_type: Number(o.copay_percent) > 0 ? "hmo" : "private" })),
+    ];
+    const encIds = Array.from(new Set(list.map((i) => i.encounter_id).filter((x) => !x.startsWith("pt-"))));
+    if (!encIds.length) { 
+      setItems(insuranceOnly ? [] : list); 
+      const { count } = await (supabase as any).from("hmo_unavailable_service_requests").select("id", { count: 'exact', head: true }).eq("hospital_id", hospitalId).eq("status", "pending");
+      setUnavailableCount(count || 0);
+      return; 
+    }
+    const { data: encs } = await (supabase as any).from("hospital_encounters").select("id, payer_type, patient:hospital_patients(full_name, mrn, hmo_provider, hmo_enrollee_id, hmo_name)").eq("hospital_id", hospitalId).in("id", encIds);
+    const scoped = list.map((item) => item.kind === "oxygen" ? { ...item, payer_type: (encs ?? []).find((e: any) => e.id === item.encounter_id)?.payer_type ?? item.payer_type } : item);
+    setItems(scoped.filter((item) => canSeeHospitalPayer(ctx.jobRole, item.payer_type) && (!insuranceOnly || (encs ?? []).some((e: any) => e.id === item.encounter_id && canSeeHospitalPayer(ctx.jobRole, e.payer_type)))));
+    const hm: Record<string, string> = {};
+    for (const e of (encs ?? []) as any[]) {
+      const prov = e.patient?.hmo_provider || e.patient?.hmo_name || "";
+      if (prov) hm[e.id] = prov;
+    }
+    setHmoOf(hm);
+    const [{ data: hl }, { data: tl }, { data: newTl }, { count: pendingCount }] = await Promise.all([
+      (supabase as any).from("hospital_hmos").select("id, name, default_copay_percent").eq("hospital_id", hospitalId),
+      (supabase as any).from("hospital_hmo_tariffs").select("hmo_id, item_name, amount_kobo").eq("hospital_id", hospitalId),
+      (supabase as any).from("hmo_tariffs").select("hmo, code, name, price, category").eq("hospital_id", hospitalId),
+      (supabase as any).from("hmo_unavailable_service_requests").select("id", { count: 'exact', head: true }).eq("hospital_id", hospitalId).eq("status", "pending"),
+    ]);
+    setHmoCfg(hl ?? []); setTariffs(tl ?? []);
+    setNewHmoTariffs((newTl as HmoTariff[]) ?? []);
+    setUnavailableCount(pendingCount || 0);
+    const map: Record<string, string> = {};
+    for (const e of (encs ?? []) as any[]) {
+      const p = e.patient;
+      map[e.id] = p ? `${p.full_name} - ${p.mrn}${p.hmo_provider || p.hmo_name ? ` - ${p.hmo_provider || p.hmo_name} ${p.hmo_enrollee_id ?? ""}` : ""}` : "Patient";
+    }
+    setNames(map);
+  }, [hospitalId, insuranceOnly, ctx.jobRole]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const set = (id: string, k: string, v: string) => setInput((s) => ({ ...s, [id]: { ...s[id], [k]: v } }));
+
+  function suggest(i: Item) {
+    const hmoNameRaw = hmoOf[i.encounter_id] ?? "";
+    const hmoNameUpper = hmoNameRaw.toUpperCase();
+    const cleanLabel = i.label.replace(/^[^:]+:\s*/, "").replace(/\s×.*$/, "").toLowerCase().trim();
+    const matchedNew = newHmoTariffs.filter(t => t.hmo.toUpperCase() === hmoNameUpper && (t.name.toLowerCase().includes(cleanLabel) || cleanLabel.includes(t.name.toLowerCase()) || t.code.toLowerCase() === cleanLabel));
+    if (matchedNew.length > 0) {
+      const best = matchedNew[0];
+      return { pct: 10, tariff: Math.round(best.price * 100), tariffName: best.name, tariffHmo: best.hmo, isHmoPrice: true };
+    }
+    const h = hmoCfg.find((x) => x.name.toLowerCase() === hmoNameRaw.toLowerCase() || x.name.toUpperCase() === hmoNameUpper);
+    const name = cleanLabel;
+    const t = h ? tariffs.filter((x) => x.hmo_id === h.id && name.includes(x.item_name.toLowerCase())).reduce((s, x) => s + x.amount_kobo, 0) : 0;
+    if (t > 0) return { pct: h?.default_copay_percent ?? 10, tariff: t, tariffName: "HMO Tariff", tariffHmo: h?.name, isHmoPrice: true };
+    return { pct: 0, tariff: i.price_kobo, tariffName: "Private", tariffHmo: "", isHmoPrice: false };
+  }
+
+  async function vet(i: Item) {
+    const f = input[i.id] ?? {};
+    const sg = suggest(i);
+    const pct = Number(f.pct ?? String(sg.pct));
+    const total = Math.round(Number(f.total ?? String(sg.tariff / 100)) * 100);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 100) return toast.error("Co-pay must be 0 to 100 percent");
+    setBusy(i.id);
+    const { error } = await (supabase as any).rpc("hms_vet_order", { _kind: i.kind === "rx" ? "rx" : "diagnostic", _order_id: i.id, _preauth: f.pre ?? "", _copay_percent: pct, _total_kobo: Number.isFinite(total) ? total : 0 });
+    setBusy(null);
+    if (error) return toast.error(error.message);
+    toast.success(`Vetted at ${sg.isHmoPrice ? sg.tariffHmo + " price " + naira(sg.tariff) : naira(total)}`);
+    void load();
+  }
+
+  async function collectGroup(enc: string, list: Item[], amount: number | null) {
+    const key = `g-${enc}`;
+    const method = input[key]?.method ?? "cash";
+    const payable = list.filter((i) => i.amount_due_kobo - i.amount_paid_kobo > 0);
+    if (amount !== null && (!Number.isFinite(amount) || amount <= 0)) return toast.error("Enter amount");
+    let left = amount ?? Infinity;
+    setBusy(key);
+    let paid = 0;
+    for (const i of payable) {
+      if (left <= 0) break;
+      const owed = i.amount_due_kobo - i.amount_paid_kobo;
+      if (i.kind === "oxygen") {
+        if (left < owed) continue;
+        const { error } = await (supabase as any).rpc("hms_oxygen_pay", { _order_id: i.id, _method: method });
+        if (error) continue;
+        left -= owed; paid += owed; continue;
+      }
+      const amt = Math.min(owed, left);
+      if (amt < owed && i.kind !== "rx") continue;
+      const { error } = await (supabase as any).rpc("hms_collect_payment", { _kind: i.kind, _order_id: i.id, _amount_kobo: amt, _method: method });
+      if (error) continue;
+      left -= amt; paid += amt;
+    }
+    setBusy(null);
+    if (paid > 0) toast.success(`Collected ${naira(paid)}`);
+    void load();
+  }
+
+  async function handleWalletTopUp(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedPatientForWallet) { toast.error("Please select patient."); return; }
+    const amountVal = Math.round(Number(topUpAmount) * 100);
+    if (!Number.isFinite(amountVal) || amountVal <= 0) { toast.error("Enter valid amount."); return; }
+    setBusy("wallet-topup");
+    try {
+      const { error } = await supabase.from("hospital_patient_wallets" as any).insert({
+        hospital_id: hospitalId,
+        patient_id: selectedPatientForWallet.id,
+        amount_kobo: amountVal,
+        transaction_type: "credit",
+        payment_method: topUpMethod,
+        description: `Wallet Top-Up ${topUpMethod}`
+      });
+      if (error) throw error;
+      toast.success(`Credited ₦${Number(topUpAmount).toLocaleString()} to ${selectedPatientForWallet.full_name}!`);
+      setSelectedPatientForWallet(null); setTopUpAmount(""); await load();
+    } catch (err: any) { toast.error(`Failed: ${err.message}`); } finally { setBusy(null); }
+  }
+
+  async function release(i: Item) {
+    setBusy(i.id);
+    const { data, error } = await (supabase as any).rpc("hms_release_vetted_rx", { _rx_id: i.id });
+    setBusy(null);
+    if (error) return toast.error(error.message);
+    toast.success(data === "released" ? "Sent to pharmacy" : "Sent to billing");
+    void load();
+  }
+
+  const vetting = items.filter((i) => i.kind !== "rx" && i.release_status === "awaiting_vetting");
+  const approved = items.filter((i) => i.release_status === "vetted");
+  const cashier = items.filter((i) => i.release_status === "awaiting_payment" || i.release_status === "partial");
+  const groups = Object.entries(cashier.reduce<Record<string, Item[]>>((m, i) => { (m[i.encounter_id] ??= []).push(i); return m; }, {}));
+
+  const filteredWalletPatients = patients.filter((p) => p.full_name.toLowerCase().includes(walletSearch.toLowerCase()) || p.mrn.toLowerCase().includes(walletSearch.toLowerCase()) || p.phone.includes(walletSearch));
+
+  const row = (i: Item, body: React.ReactNode) => {
+    const sg = suggest(i);
+    const patientHmo = hmoOf[i.encounter_id];
+    return (
+      <li key={i.id} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-teal-200 transition">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+          <div>
+            <p className="font-extrabold text-slate-900 text-sm">{i.label}</p>
+            <p className="text-xs text-slate-500">{names[i.encounter_id] ?? "Loading..."} {patientHmo ? ` - ${patientHmo}` : ""}</p>
+          </div>
+          <div className="flex gap-1">
+            <Badge variant="outline" className="bg-teal-50 text-teal-800 border-teal-200 font-bold text-[10px]">{i.payer_type.toUpperCase()}</Badge>
+            {sg.isHmoPrice ? <Badge className="bg-purple-600 text-white font-bold text-[10px]">{sg.tariffHmo} PRICE: {naira(sg.tariff)}</Badge> : <Badge className="bg-slate-100 text-slate-600 text-[10px]">PRIVATE: {naira(i.price_kobo)}</Badge>}
+          </div>
+        </div>
+        {body}
+      </li>
+    );
+  };
+
+  return (
+    <HospitalPortalShell
+      ctx={ctx}
+      title={insuranceOnly ? "NHIS / HMO Billing & Wallets" : "Cashier, Wallets & NHIS Vetting"}
+      description={`Pay-before-release cashier. ${newHmoTariffs.length} HMO tariffs loaded. ${unavailableCount} alerts pending.`}
+      allowed={[
+        "hospital_receptionist",
+        "receptionist", 
+        "front_desk",
+        "hospital_staff",
+        "records_officer",
+        "nhis_front_desk",
+        "cashier", 
+        "billing_officer", 
+        "accountant",
+        "nhis_billing_officer", 
+        "nhis_officer",
+        "hospital_admin",
+        "hospital_it"
+      ]}
+    >
+      <div className="space-y-6">
+        <div className="bg-[#0f766e] text-white rounded-3xl p-6 shadow-sm border border-teal-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-teal-200 text-xs font-bold uppercase tracking-wider mb-1"><ShieldCheck className="w-4 h-4" /> {hospitalName} - Billing - {newHmoTariffs.length} Tariffs - {unavailableCount} Alerts</div>
+            <h1 className="text-2xl font-black tracking-tight">{insuranceOnly ? "NHIS Claims & Wallets" : "Cashier - HMO Auto-Pricing plus Doctor Alerts"}</h1>
+            <p className="text-teal-100 text-xs mt-1">AVON patient equals AVON price auto. Private equals Private price.</p>
+          </div>
+          <Button onClick={load} variant="outline" className="bg-teal-800 hover:bg-teal-900 text-white border-teal-600 text-xs font-bold gap-2"><RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Sync</Button>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1"><p className="text-[11px] font-bold text-slate-500 uppercase flex items-center gap-1.5"><Receipt className="w-3.5 h-3.5 text-[#0f766e]" /> Pending Cashier</p><p className="text-2xl font-black text-slate-900">{cashier.length}</p></div>
+          <div className="bg-white p-4 rounded-2xl border border-purple-200 shadow-sm space-y-1 bg-purple-50/50"><p className="text-[11px] font-bold text-purple-700 uppercase flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5" /> HMO Tariffs</p><p className="text-2xl font-black text-purple-900">{newHmoTariffs.length}</p></div>
+          <div className="bg-amber-50 p-4 rounded-2xl border border-amber-200 shadow-sm space-y-1"><p className="text-[11px] font-bold text-amber-700 uppercase flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> Doctor Alerts</p><p className="text-2xl font-black text-amber-700">{unavailableCount}</p></div>
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1"><p className="text-[11px] font-bold text-slate-500 uppercase flex items-center gap-1.5"><ClipboardCheck className="w-3.5 h-3.5 text-amber-600" /> To Vet</p><p className="text-2xl font-black text-slate-900">{vetting.length}</p></div>
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1"><p className="text-[11px] font-bold text-emerald-600 uppercase flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> Approved</p><p className="text-2xl font-black text-emerald-700">{approved.length}</p></div>
+        </div>
+
+        <Tabs value={activeTab} onValueChange={(next) => navigate({ to: "/hospital-billing", search: { tab: next } as any })}>
+          <TabsList className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap gap-1 h-auto">
+            <TabsTrigger value="dashboard" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Dashboard</TabsTrigger>
+            {!insuranceOnly && <TabsTrigger value="cashier" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Cashier ({cashier.length})</TabsTrigger>}
+            <TabsTrigger value="doctor-alerts" className="rounded-xl text-xs font-bold data-[state=active]:bg-amber-600 data-[state=active]:text-white flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> Doctor Alerts</TabsTrigger>
+            <TabsTrigger value="wallets" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white flex items-center gap-1.5"><Wallet className="w-3.5 h-3.5" /> Wallets</TabsTrigger>
+            <TabsTrigger value="nhis" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">NHIS Pending</TabsTrigger>
+            <TabsTrigger value="nhis-drugs" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">NHIS Drugs</TabsTrigger>
+            <TabsTrigger value="daily-visits" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Daily Visits</TabsTrigger>
+            <TabsTrigger value="vetting" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">HMO Vetting ({vetting.length})</TabsTrigger>
+            <TabsTrigger value="approved" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Approved ({approved.length})</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="dashboard" className="mt-5">
+            <DepartmentDashboard title={insuranceOnly ? "NHIS / HMO Billing Dashboard" : "Financial Ops"} loading={loading} error={loadError} onRetry={() => void load()} metrics={[
+                { label: "To Vet", count: vetting.length, detail: `Using ${newHmoTariffs.length} tariffs`, icon: ClipboardCheck, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: "vetting" } as any }) },
+                { label: "Doctor Alerts", count: unavailableCount, detail: "Services not in tariff", icon: AlertTriangle, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: "doctor-alerts" } as any }) },
+                { label: "Wallets", count: patients.length, detail: "Patient Accounts", icon: Wallet, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: "wallets" } as any }) },
+                { label: "Payment", count: cashier.length, detail: "HMO price applied", icon: Receipt, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: insuranceOnly ? "daily-visits" : "cashier" } as any }) },
+              ]} tasks={items.slice(0, 6).map((i) => ({ id: `${i.kind}-${i.id}`, title: `${names[i.encounter_id] ?? "Patient"} - ${i.label} - ${suggest(i).isHmoPrice ? suggest(i).tariffHmo + " " + naira(suggest(i).tariff) : naira(i.price_kobo)}`, detail: `${i.payer_type.toUpperCase()} - ${i.release_status.replaceAll("_", " ")}`, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: i.release_status === "vetted" ? "approved" : i.release_status === "awaiting_vetting" ? i.kind === "rx" ? "nhis-drugs" : "vetting" : insuranceOnly ? "daily-visits" : "cashier" } as any }) }))} />
+          </TabsContent>
+
+          {!insuranceOnly && (
+            <TabsContent value="cashier" className="mt-4">
+              {cashier.length === 0 ? <Card className="rounded-2xl border-slate-200"><CardContent className="p-8 text-center text-xs text-slate-400 font-medium">No pending payments.</CardContent></Card> : (
+                <ul className="space-y-4">
+                  {groups.map(([enc, list]) => {
+                    const total = list.reduce((s, i) => s + i.amount_due_kobo - i.amount_paid_kobo, 0);
+                    const key = `g-${enc}`;
+                    return (
+                      <li key={enc} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <div className="flex justify-between items-center border-b border-slate-100 pb-3"><p className="font-extrabold text-slate-900 text-sm">{names[enc] ?? "Patient"}</p><Badge className="bg-[#0f766e] text-white font-black text-xs px-3 py-1">Due: {naira(total)}</Badge></div>
+                        <ul className="divide-y divide-slate-100 bg-slate-50 rounded-xl border border-slate-200">
+                          {list.map((i) => { const sg = suggest(i); return (<li key={i.id} className="flex justify-between px-4 py-2.5 text-xs"><span>{i.label} {sg.isHmoPrice && <span className="text-purple-600 font-bold">[{sg.tariffHmo} {naira(sg.tariff)}]</span>}</span><strong>{naira(i.amount_due_kobo - i.amount_paid_kobo)}</strong></li>) })}
+                        </ul>
+                        <div className="flex flex-wrap gap-2 pt-1 items-center">
+                          <select className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold" value={input[key]?.method ?? "cash"} onChange={(e) => set(key, "method", e.target.value)}><option value="cash">Cash</option><option value="transfer">Transfer</option><option value="pos">POS</option><option value="wallet">Wallet</option></select>
+                          <Button size="sm" className="bg-[#0f766e] hover:bg-teal-800 text-white font-bold text-xs rounded-xl" disabled={busy === key} onClick={() => collectGroup(enc, list, null)}>Collect All {naira(total)}</Button>
+                          <Input className="h-9 w-32 text-xs rounded-xl" placeholder="Part Naira" value={input[key]?.amt ?? ""} onChange={(e) => set(key, "amt", e.target.value)} />
+                          <Button size="sm" variant="outline" className="font-bold text-xs rounded-xl" disabled={busy === key} onClick={() => collectGroup(enc, list, Math.round(Number(input[key]?.amt ?? "0") * 100))}>Collect Part</Button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </TabsContent>
+          )}
+
+          <TabsContent value="doctor-alerts" className="mt-4"><HmoUnavailableAlerts hospitalId={hospitalId} /></TabsContent>
+
+          <TabsContent value="wallets" className="mt-4">
+            <div className="grid lg:grid-cols-3 gap-6">
+              <Card className="lg:col-span-1 rounded-2xl border-slate-200 shadow-sm"><CardHeader className="border-b border-slate-100 pb-3"><CardTitle className="text-sm font-extrabold flex items-center gap-2"><Users className="w-4 h-4 text-[#0f766e]" /> Select Patient</CardTitle></CardHeader><CardContent className="p-4 space-y-3"><div className="relative"><Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" /><Input value={walletSearch} onChange={(e) => setWalletSearch(e.target.value)} placeholder="Search name, MRN..." className="pl-9 text-xs" /></div><div className="max-h-[420px] overflow-y-auto space-y-2 pr-1">{filteredWalletPatients.length === 0 ? <p className="p-4 text-center text-xs text-slate-400">No patients.</p> : filteredWalletPatients.map((p) => { const isSelected = selectedPatientForWallet?.id === p.id; return (<div key={p.id} onClick={() => setSelectedPatientForWallet(p)} className={`p-3 rounded-xl border text-xs cursor-pointer transition ${isSelected ? 'bg-teal-50/90 border-[#0f766e]' : 'bg-white border-slate-200 hover:bg-slate-50'}`}><div className="flex justify-between font-bold text-slate-900"><span>{p.full_name}</span><span className="font-mono text-teal-700">{p.mrn}</span></div><p className="text-[11px] text-slate-500">Phone: {p.phone || 'N/A'}</p></div>); })}</div></CardContent></Card>
+              <Card className="lg:col-span-2 rounded-2xl border-slate-200 shadow-sm"><CardHeader className="border-b pb-3"><CardTitle className="text-sm font-extrabold flex items-center gap-2"><PlusCircle className="w-4 h-4 text-[#0f766e]" /> Fund Wallet</CardTitle></CardHeader><CardContent className="p-6">{selectedPatientForWallet ? (<form onSubmit={handleWalletTopUp} className="space-y-4 text-xs"><div className="bg-teal-50 border border-teal-200 p-4 rounded-xl flex items-center justify-between"><div><h3 className="font-extrabold text-sm">{selectedPatientForWallet.full_name}</h3><p className="text-xs font-mono">MRN: {selectedPatientForWallet.mrn}</p></div><Badge className="bg-[#0f766e] text-white">Active</Badge></div><div className="space-y-1.5"><Label className="font-bold">Amount Naira *</Label><div className="relative"><span className="absolute left-3.5 top-2.5 font-bold text-slate-400">₦</span><Input required type="number" min="100" step="any" value={topUpAmount} onChange={(e) => setTopUpAmount(e.target.value)} placeholder="15000" className="pl-8 bg-slate-50 font-bold" /></div></div><div className="space-y-1.5"><Label className="font-bold">Method</Label><select value={topUpMethod} onChange={(e) => setTopUpMethod(e.target.value)} className="w-full p-3 bg-slate-50 border rounded-xl font-bold text-xs"><option value="cash">Cash</option><option value="transfer">Transfer</option><option value="pos">POS</option></select></div><div className="pt-2 flex gap-3"><Button type="button" variant="outline" onClick={() => setSelectedPatientForWallet(null)} className="flex-1 rounded-xl">Cancel</Button><Button type="submit" disabled={busy === "wallet-topup"} className="flex-1 bg-[#0f766e] text-white rounded-xl"><Wallet className="w-4 h-4 mr-1.5" />Credit Wallet</Button></div></form>) : (<div className="p-12 text-center space-y-2 border-2 border-dashed rounded-2xl"><CreditCard className="w-10 h-10 text-slate-300 mx-auto" /><p className="font-bold text-xs text-slate-600">Select patient to fund wallet.</p></div>)}</CardContent></Card>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="nhis" className="mt-4"><div className="bg-white rounded-2xl border p-6">{hospitalId && <NhisClaims hospitalId={hospitalId} jobRole={ctx.jobRole} />}</div></TabsContent>
+          <TabsContent value="nhis-drugs" className="mt-4"><div className="bg-white rounded-2xl border p-6">{hospitalId && <InsuranceDrugApproval hospitalId={hospitalId} jobRole={ctx.jobRole} onChanged={load} />}</div></TabsContent>
+          <TabsContent value="daily-visits" className="mt-4"><div className="bg-white rounded-2xl border p-6">{hospitalId && <NHISDailyVisitList hospitalId={hospitalId} jobRole={ctx.jobRole} />}</div></TabsContent>
+
+          <TabsContent value="vetting" className="mt-4">
+            {vetting.length === 0 ? <Card className="rounded-2xl"><CardContent className="p-8 text-center text-xs text-slate-400">No HMO orders waiting.</CardContent></Card> : (
+              <ul className="space-y-3">
+                {vetting.map((i) => { const sg = suggest(i); return row(i, (
+                  <div className="space-y-2">
+                    <div className="flex gap-2 text-[11px]"><span className="font-bold">HMO Detected: {hmoOf[i.encounter_id] || "None"} - Auto Price: {naira(sg.tariff)}</span></div>
+                    <div className="flex flex-wrap gap-2 pt-1 items-center">
+                      <Input className="h-9 w-40 text-xs rounded-xl" placeholder="Pre-auth Code" value={input[i.id]?.pre ?? ""} onChange={(e) => set(i.id, "pre", e.target.value)} />
+                      <Input className="h-9 w-24 text-xs rounded-xl" placeholder={`Co-pay ${sg.pct} percent`} value={input[i.id]?.pct ?? String(sg.pct)} onChange={(e) => set(i.id, "pct", e.target.value)} />
+                      <Input className="h-9 w-28 text-xs rounded-xl font-bold" placeholder={`Total ${naira(sg.tariff)}`} value={input[i.id]?.total ?? String(sg.tariff / 100)} onChange={(e) => set(i.id, "total", e.target.value)} />
+                      <Button size="sm" className="bg-[#0f766e] text-white font-bold text-xs rounded-xl" disabled={busy === i.id} onClick={() => vet(i)}>Approve at {naira(sg.tariff)}</Button>
+                    </div>
+                  </div>
+                )); })}
+              </ul>
+            )}
+          </TabsContent>
+
+          <TabsContent value="approved" className="mt-4">
+            {approved.length === 0 ? <Card className="rounded-2xl"><CardContent className="p-8 text-center text-xs text-slate-400">No approved orders.</CardContent></Card> : (
+              <ul className="space-y-3">{approved.map((i) => row(i, <Button size="sm" className="bg-[#0f766e] text-white font-bold text-xs rounded-xl" disabled={busy === i.id} onClick={() => release(i)}>Send to Pharmacy</Button>))}</ul>
+            )}
+          </TabsContent>
+        </Tabs>
+      </div>
     </HospitalPortalShell>
   );
 }
