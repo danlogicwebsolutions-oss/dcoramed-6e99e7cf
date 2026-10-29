@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { setTenantServerUrl } from "@/services/hospitalSync";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Loader2, Building2, LayoutDashboard, UserPlus, Users, FileClock, Receipt, CreditCard, ShieldCheck, Wallet, Flask, Pill, Scan, Bed, Heart, Stethoscope, Menu, X, Droplets } from "lucide-react";
+import { Loader2, Building2, LayoutDashboard, UserPlus, Users, FileClock, Receipt, CreditCard, ShieldCheck, Wallet, FlaskConical, Pill, Scan, Bed, Heart, Stethoscope, Menu, X, Droplet } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,7 @@ type Props = {
   referenceLayout?: "reception" | "doctor";
 };
 
-// FULL DEPARTMENT ISOLATION MAP - Each tool belongs to ONE dept only
+// FULL DEPARTMENT ISOLATION MAP - Each tool belongs to ONE dept only - FULL SCREEN
 const TOOL_MAP: Record<string, { label: string; icon: any; path: string; roles: JobRole[] }> = {
   reception_dashboard: { label: "Reception Dashboard", icon: LayoutDashboard, path: "/hospital-reception", roles: ["hospital_receptionist","front_desk","hospital_staff","nhis_front_desk"] },
   new_registration: { label: "New Registration", icon: UserPlus, path: "/hospital-reception?tab=register", roles: ["hospital_receptionist","front_desk","hospital_staff","nhis_front_desk"] },
@@ -43,9 +43,9 @@ const TOOL_MAP: Record<string, { label: string; icon: any; path: string; roles: 
   nhis_vetting_queue: { label: "NHIS Vetting", icon: ShieldCheck, path: "/nhis-vetting", roles: ["nhis_officer","hospital_admin"] },
   nhis_dashboard: { label: "NHIS Dashboard", icon: ShieldCheck, path: "/nhis-dashboard", roles: ["nhis_officer","hospital_admin"] },
   
-  lab_dashboard: { label: "Lab Dashboard", icon: Flask, path: "/hospital-lab", roles: ["lab_tech","hospital_admin"] },
-  lab_queue: { label: "Lab Queue", icon: Flask, path: "/hospital-lab-queue", roles: ["lab_tech","hospital_admin"] },
-  blood_bank: { label: "Blood Bank", icon: Droplets, path: "/blood-bank", roles: ["lab_tech","hospital_admin"] },
+  lab_dashboard: { label: "Lab Dashboard", icon: FlaskConical, path: "/hospital-lab", roles: ["lab_tech","hospital_admin"] },
+  lab_queue: { label: "Lab Queue", icon: FlaskConical, path: "/hospital-lab-queue", roles: ["lab_tech","hospital_admin"] },
+  blood_bank: { label: "Blood Bank", icon: Droplet, path: "/blood-bank", roles: ["lab_tech","hospital_admin"] },
   
   radiology_dashboard: { label: "Radiology", icon: Scan, path: "/hospital-radiology", roles: ["radiologist","hospital_admin"] },
   wards_dashboard: { label: "Wards", icon: Bed, path: "/hospital-wards", roles: ["nurse","doctor","hospital_admin"] },
@@ -112,10 +112,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
   const permitted = jobRole === "hospital_admin" || jobRole === "hospital_it" || (jobRole !== null && allowed.includes(jobRole));
   const isAdmin = jobRole === "hospital_admin" || jobRole === "hospital_it";
 
-  // ISOLATION LOGIC: What does this role see?
-  // 1. If DB has permissions, use DB (admin can add)
-  // 2. If admin, see all
-  // 3. Otherwise, filter TOOL_MAP by roles
+  // ISOLATION LOGIC: What does this role see? DB wins, then Admin, then default by role
   let visibleTools: Array<{ key: string; label: string; icon: any; path: string }>;
   if (isAdmin) {
     visibleTools = Object.entries(TOOL_MAP).map(([k, v]) => ({ key: k, ...v }));
@@ -125,7 +122,6 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
     visibleTools = Object.entries(TOOL_MAP).filter(([_, v]) => jobRole && (v.roles as any).includes(jobRole)).map(([k, v]) => ({ key: k, ...v }));
   }
 
-  // For non-admin, hide all other depts completely
   const sidebarTitle = isAdmin ? "ADMIN - ALL DEPARTMENTS" : `${(jobRole || "STAFF").toString().replace(/_/g, " ").toUpperCase()} ONLY - FULL SCREEN`;
 
   if (!permitted) {
@@ -138,7 +134,6 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
 
   return (
     <div className="min-h-screen bg-slate-100 flex">
-      {/* SIDEBAR - ONLY YOUR DEPT TOOLS */}
       <div className={`fixed lg:static inset-y-0 left-0 z-50 w-[280px] bg-slate-900 text-white flex flex-col transition-transform duration-200 ${showSidebar ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} shadow-2xl`}>
         <div className="p-5 border-b border-slate-800 flex justify-between items-center">
           <div className="flex items-center gap-3">
@@ -182,9 +177,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
 
       {showSidebar && <div className="fixed inset-0 bg-black/60 z-40 lg:hidden" onClick={()=>setShowSidebar(false)} />}
 
-      {/* MAIN - FULL SCREEN DASHBOARD ONLY */}
       <div className="flex-1 flex flex-col min-h-screen overflow-hidden">
-        {/* Mobile top bar */}
         <div className="lg:hidden bg-white border-b px-4 py-3 flex items-center gap-3 sticky top-0 z-30">
           <Button variant="outline" size="icon" className="h-8 w-8" onClick={()=>setShowSidebar(true)}><Menu className="w-4 h-4"/></Button>
           <div className="min-w-0"><p className="text-[10px] font-black text-teal-600 tracking-widest truncate">{sidebarTitle}</p><p className="text-sm font-black truncate">{title}</p></div>
