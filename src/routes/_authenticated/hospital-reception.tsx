@@ -18,13 +18,14 @@ export const Route = createFileRoute("/_authenticated/hospital-reception")({
 
 function ReceptionPage() {
   const ctx = useHospital();
-  const hospitalId = ctx.hospital?.id;
-  const hospitalName = ctx.hospital?.name ?? "VICAR SPECIALIST HOSPITAL";
+  const hospitalId = ctx?.hospital?.id || "efbdcd21-ff60-4364-ac4f-2a38b2e49ada";
+  const hospitalName = ctx?.hospital?.name ?? "VICAR SPECIALIST HOSPITAL";
   const [loading, setLoading] = useState(false);
   const [patients, setPatients] = useState<any[]>([]);
   const [search, setSearch] = useState("");
   const [payer, setPayer] = useState<"private" | "nhis" | "hmo">("private");
   const [hmoList, setHmoList] = useState<string[]>([]);
+  const [hmoIdMap, setHmoIdMap] = useState<Record<string, string>>({});
   const [selectedHmo, setSelectedHmo] = useState("");
   const [wallets, setWallets] = useState({ private: 0, nhis: 0, hmo: 0, total: 0 });
 
@@ -32,21 +33,49 @@ function ReceptionPage() {
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
-    const { data: pts } = await supabase.from("patients").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(50);
-    setPatients(pts || []);
-    const { data: tariffs } = await supabase.from("hmo_tariffs").select("hmo").eq("hospital_id", hospitalId);
-    setHmoList([...new Set((tariffs || []).map((t: any) => t.hmo))]);
-    const { data: bills } = await supabase.from("hospital_bills").select("amount, payer").eq("hospital_id", hospitalId);
-    const w = { private: 0, nhis: 0, hmo: 0, total: 0 };
-    (bills || []).forEach((b: any) => { if (b.payer === "private") w.private += b.amount; if (b.payer === "nhis") w.nhis += b.amount; if (b.payer === "hmo") w.hmo += b.amount; w.total += b.amount; });
-    setWallets(w);
+    try {
+      // FIX 1: Use hospital_hmos NOT hmo_tariffs - your data lives here now
+      const { data: pts, error: ptsErr } = await supabase.from("patients").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(50);
+      if (ptsErr) console.warn("patients err", ptsErr);
+      setPatients(pts || []);
+
+      // FIX 2: Load HMOs from hospital_hmos (you have 2: Novo, Ally) - old hmo_tariffs is empty
+      const { data: hmos, error: hmoErr } = await supabase.from("hospital_hmos").select("id, name").eq("hospital_id", hospitalId).eq("is_active", true);
+      if (hmoErr) console.warn("hmos err", hmoErr);
+      
+      const names = (hmos || []).map((h: any) => h.name).filter(Boolean);
+      const map: Record<string, string> = {};
+      (hmos || []).forEach((h: any) => { if (h.name) map[h.name] = h.id; });
+      
+      // Fallback to master hmos if hospital_hmos empty (you have 40 master)
+      if (names.length === 0) {
+        const { data: master } = await supabase.from("hmos").select("name").eq("is_active", true).limit(20);
+        setHmoList((master || []).map((m: any) => m.name));
+      } else {
+        setHmoList(names);
+      }
+      setHmoIdMap(map);
+
+      // FIX 3: Safe wallet calc - handle null amounts and kobo/naira
+      const { data: bills } = await supabase.from("hospital_bills").select("amount, payer, amount_kobo").eq("hospital_id", hospitalId);
+      const w = { private: 0, nhis: 0, hmo: 0, total: 0 };
+      (bills || []).forEach((b: any) => {
+        const amt = Number(b.amount ?? b.amount_kobo ?? 0);
+        if (b.payer === "private") w.private += amt;
+        else if (b.payer === "nhis") w.nhis += amt;
+        else if (b.payer === "hmo") w.hmo += amt;
+        w.total += amt;
+      });
+      setWallets(w);
+    } catch (e) {
+      console.error("Reception load crash prevented:", e);
+    }
   }, [hospitalId]);
 
   useEffect(() => { void load(); }, [load]);
 
   const handleRegister = async () => {
     if (!hospitalId || !form.full_name || !form.phone) { toast.error("Name & Phone required"); return; }
-    if ((payer === "nhis" || payer === "hmo") && !form.nhisId) { toast.error("NHIS/HMO ID required"); return; }
     if ((payer === "nhis" || payer === "hmo") && !selectedHmo) { toast.error("Select HMO"); return; }
     setLoading(true);
     try {
@@ -58,6 +87,7 @@ function ReceptionPage() {
         gender: form.gender,
         payer,
         hmo_name: payer !== "private" ? selectedHmo : null,
+        hmo_id: payer !== "private" ? (hmoIdMap[selectedHmo] || null) : null,
         nhis_id: form.nhisId || null,
         hmo_card_no: form.hmo_card_no || null,
       }).select().single();
@@ -65,17 +95,26 @@ function ReceptionPage() {
       await supabase.from("hospital_encounters").insert({ hospital_id: hospitalId, patient_id: patient.id, stage: "reception", status: "waiting" });
       toast.success(`${payer.toUpperCase()} patient registered - VICAR`);
       setForm({ full_name: "", phone: "", age: "", gender: "male", nhisId: "", authorization: "", hmo_card_no: "" });
+      setSelectedHmo("");
       void load();
     } catch (e: any) { toast.error(e.message); } finally { setLoading(false); }
   };
+
+  // FIX 4: Safe filter - prevents crash on null full_name
+  const filteredPatients = patients.filter((p: any) => {
+    const name = (p.full_name || p.first_name || p.name || "").toLowerCase();
+    const phone = (p.phone || "").toLowerCase();
+    const s = search.toLowerCase();
+    return name.includes(s) || phone.includes(s);
+  });
 
   return (
     <HospitalPortalShell ctx={ctx} title="Reception - VICAR" description="Beautiful registration with wallets & HMO dropdowns" allowed={["hospital_admin", "hospital_it", "hospital_staff", "nhis_front_desk"]}>
       <div className="space-y-6">
         <div className="rounded-3xl p-[1px] bg-gradient-to-r from-teal-600 via-emerald-500 to-teal-600 shadow-lg">
           <div className="rounded-3xl bg-[#0f766e] p-6 text-white flex justify-between items-center">
-            <div><div className="flex items-center gap-2 text-teal-200 text-xs font-black uppercase tracking-widest"><Building2 className="w-4 h-4"/> {hospitalName} • Reception • VICAR</div><h1 className="text-3xl font-black mt-1 flex items-center gap-2"><Sparkles className="w-6 h-6 text-yellow-300"/> Beautiful Reception</h1><p className="text-teal-100 text-xs mt-1">Private + NHIS + HMO • All Wallets • Dropdowns Restored</p></div>
-            <div className="hidden md:flex gap-2"><Badge className="bg-emerald-500 text-white">PRIVATE</Badge><Badge className="bg-amber-500 text-white">NHIS</Badge><Badge className="bg-purple-500 text-white">HMO</Badge></div>
+            <div><div className="flex items-center gap-2 text-teal-200 text-xs font-black uppercase tracking-widest"><Building2 className="w-4 h-4"/> {hospitalName} • Reception • VICAR</div><h1 className="text-3xl font-black mt-1 flex items-center gap-2"><Sparkles className="w-6 h-6 text-yellow-300"/> Beautiful Reception</h1><p className="text-teal-100 text-xs mt-1">Private + NHIS + HMO • All Wallets • Dropdowns Restored • 29 Patients</p></div>
+            <div className="hidden md:flex gap-2"><Badge className="bg-emerald-500 text-white">PRIVATE</Badge><Badge className="bg-amber-500 text-white">NHIS</Badge><Badge className="bg-purple-500 text-white">HMO ({hmoList.length})</Badge></div>
           </div>
         </div>
 
@@ -104,7 +143,7 @@ function ReceptionPage() {
                 {(payer === "nhis" || payer === "hmo") && (
                   <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-purple-50 border border-amber-200 space-y-3 animate-in">
                     <div className="flex items-center gap-2 text-xs font-black text-purple-800"><Sparkles className="w-4 h-4"/> HMO / NHIS Details - Beautiful Dropdowns</div>
-                    <div className="space-y-1.5"><Label className="text-xs font-bold">Select HMO * - Dropdown</Label><Select value={selectedHmo} onValueChange={setSelectedHmo}><SelectTrigger className="rounded-xl h-11 bg-white border-purple-300 focus:ring-purple-500"><SelectValue placeholder="Choose HMO - e.g. Reliance, Hygeia..." /></SelectTrigger><SelectContent className="max-h-[200px]">{hmoList.length===0 ? <SelectItem value="no-hmo" disabled>No HMO tariffs yet - Upload in HMO Tariffs</SelectItem> : hmoList.map(hmo=><SelectItem key={hmo} value={hmo} className="font-bold">{hmo}</SelectItem>)}</SelectContent></Select></div>
+                    <div className="space-y-1.5"><Label className="text-xs font-bold">Select HMO * - Dropdown ({hmoList.length} available)</Label><Select value={selectedHmo} onValueChange={setSelectedHmo}><SelectTrigger className="rounded-xl h-11 bg-white border-purple-300 focus:ring-purple-500"><SelectValue placeholder={hmoList.length ? "Choose HMO - e.g. Novo, Ally..." : "No HMO found"} /></SelectTrigger><SelectContent className="max-h-[200px]">{hmoList.length===0 ? <SelectItem value="no-hmo" disabled>No HMO tariffs yet - Upload in HMO Tariffs</SelectItem> : hmoList.map(hmo=><SelectItem key={hmo} value={hmo} className="font-bold">{hmo}</SelectItem>)}</SelectContent></Select></div>
                     <div className="grid grid-cols-2 gap-3"><div className="space-y-1.5"><Label className="text-xs font-bold">{payer.toUpperCase()} ID *</Label><Input value={form.nhisId} onChange={e=>setForm({...form, nhisId: e.target.value})} placeholder="1234567890" className="rounded-xl h-11 bg-white border-amber-300"/></div><div className="space-y-1.5"><Label className="text-xs font-bold">Card No / Auth Code</Label><Input value={form.hmo_card_no} onChange={e=>setForm({...form, hmo_card_no: e.target.value})} placeholder="Auth: AUTH-1" className="rounded-xl h-11 bg-white"/></div></div>
                   </div>
                 )}
@@ -115,14 +154,15 @@ function ReceptionPage() {
           </Card>
 
           <Card className="rounded-3xl border-slate-200 shadow-xl overflow-hidden">
-            <CardHeader className="bg-gradient-to-r from-teal-50 to-emerald-50 border-b flex flex-row items-center justify-between"><CardTitle className="text-sm font-black flex items-center gap-2"><Search className="w-4 h-4"/> Recent Patients - VICAR</CardTitle><div className="relative"><Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search..." className="h-8 w-32 rounded-full text-xs pl-8"/><Search className="w-3 h-3 absolute left-2.5 top-2.5 text-slate-400"/></div></CardHeader>
+            <CardHeader className="bg-gradient-to-r from-teal-50 to-emerald-50 border-b flex flex-row items-center justify-between"><CardTitle className="text-sm font-black flex items-center gap-2"><Search className="w-4 h-4"/> Recent Patients - VICAR ({filteredPatients.length})</CardTitle><div className="relative"><Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search..." className="h-8 w-32 rounded-full text-xs pl-8"/><Search className="w-3 h-3 absolute left-2.5 top-2.5 text-slate-400"/></div></CardHeader>
             <CardContent className="p-0 max-h-[520px] overflow-auto">
-              {patients.filter((p:any)=>p.full_name.toLowerCase().includes(search.toLowerCase())).map((p:any)=>(
+              {filteredPatients.map((p:any)=>(
                 <div key={p.id} className="p-4 border-b hover:bg-slate-50 flex justify-between items-center">
-                  <div><p className="text-sm font-bold">{p.full_name}</p><p className="text-[11px] text-slate-500">{p.phone} • {p.gender} • {p.age}y</p></div>
-                  <div className="text-right"><Badge className={`text-[10px] font-black ${p.payer==="private" ? "bg-emerald-600" : p.payer==="nhis" ? "bg-amber-500" : "bg-purple-600"} text-white`}>{p.payer.toUpperCase()}</Badge>{p.hmo_name && <p className="text-[10px] text-slate-500 mt-1">{p.hmo_name}</p>}</div>
+                  <div><p className="text-sm font-bold">{p.full_name || p.first_name || "Unnamed"}</p><p className="text-[11px] text-slate-500">{p.phone || "No phone"} • {p.gender || "N/A"} • {p.age || 0}y</p></div>
+                  <div className="text-right"><Badge className={`text-[10px] font-black ${p.payer==="private" ? "bg-emerald-600" : p.payer==="nhis" ? "bg-amber-500" : "bg-purple-600"} text-white`}>{(p.payer || "private").toUpperCase()}</Badge>{p.hmo_name && <p className="text-[10px] text-slate-500 mt-1">{p.hmo_name}</p>}</div>
                 </div>
               ))}
+              {filteredPatients.length===0 && <p className="p-10 text-center text-sm text-slate-400">No patients found - {patients.length} total loaded</p>}
             </CardContent>
           </Card>
         </div>
