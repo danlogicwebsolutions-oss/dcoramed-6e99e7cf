@@ -67,6 +67,7 @@ import { Route as AuthenticatedHospitalBrandingRouteImport } from './routes/_aut
 import { Route as AuthenticatedHospitalCareRouteImport } from './routes/_authenticated/hospital-care'
 import { Route as AuthenticatedHospitalCssdRouteImport } from './routes/_authenticated/hospital-cssd'
 import { Route as AuthenticatedHospitalDiagnosticsRouteImport } from './routes/_authenticated/hospital-diagnostics'
+import { Route as AuthenticatedHospitalDoctorRouteImport } from './routes/_authenticated/hospital-doctor'
 import { Route as AuthenticatedHospitalDoctorDashboardRouteImport } from './routes/_authenticated/hospital-doctor-dashboard'
 import { Route as AuthenticatedHospitalEquipmentRouteImport } from './routes/_authenticated/hospital-equipment'
 import { Route as AuthenticatedHospitalIcuRouteImport } from './routes/_authenticated/hospital-icu'
@@ -443,6 +444,12 @@ const AuthenticatedHospitalDiagnosticsRoute =
   AuthenticatedHospitalDiagnosticsRouteImport.update({
     id: '/hospital-diagnostics',
     path: '/hospital-diagnostics',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalDoctorRoute =
+  AuthenticatedHospitalDoctorRouteImport.update({
+    id: '/hospital-doctor',
+    path: '/hospital-doctor',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedHospitalDoctorDashboardRoute =
@@ -858,6 +865,7 @@ export interface FileRoutesByFullPath {
   '/hospital-care': typeof AuthenticatedHospitalCareRoute
   '/hospital-cssd': typeof AuthenticatedHospitalCssdRoute
   '/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
+  '/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
   '/hospital-doctor-dashboard': typeof AuthenticatedHospitalDoctorDashboardRoute
   '/hospital-equipment': typeof AuthenticatedHospitalEquipmentRoute
   '/hospital-icu': typeof AuthenticatedHospitalIcuRoute
@@ -979,6 +987,7 @@ export interface FileRoutesByTo {
   '/hospital-care': typeof AuthenticatedHospitalCareRoute
   '/hospital-cssd': typeof AuthenticatedHospitalCssdRoute
   '/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
+  '/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
   '/hospital-doctor-dashboard': typeof AuthenticatedHospitalDoctorDashboardRoute
   '/hospital-equipment': typeof AuthenticatedHospitalEquipmentRoute
   '/hospital-icu': typeof AuthenticatedHospitalIcuRoute
@@ -1102,6 +1111,7 @@ export interface FileRoutesById {
   '/_authenticated/hospital-care': typeof AuthenticatedHospitalCareRoute
   '/_authenticated/hospital-cssd': typeof AuthenticatedHospitalCssdRoute
   '/_authenticated/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
+  '/_authenticated/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
   '/_authenticated/hospital-doctor-dashboard': typeof AuthenticatedHospitalDoctorDashboardRoute
   '/_authenticated/hospital-equipment': typeof AuthenticatedHospitalEquipmentRoute
   '/_authenticated/hospital-icu': typeof AuthenticatedHospitalIcuRoute
@@ -1225,6 +1235,7 @@ export interface FileRouteTypes {
     | '/hospital-care'
     | '/hospital-cssd'
     | '/hospital-diagnostics'
+    | '/hospital-doctor'
     | '/hospital-doctor-dashboard'
     | '/hospital-equipment'
     | '/hospital-icu'
@@ -1346,6 +1357,7 @@ export interface FileRouteTypes {
     | '/hospital-care'
     | '/hospital-cssd'
     | '/hospital-diagnostics'
+    | '/hospital-doctor'
     | '/hospital-doctor-dashboard'
     | '/hospital-equipment'
     | '/hospital-icu'
@@ -1468,6 +1480,7 @@ export interface FileRouteTypes {
     | '/_authenticated/hospital-care'
     | '/_authenticated/hospital-cssd'
     | '/_authenticated/hospital-diagnostics'
+    | '/_authenticated/hospital-doctor'
     | '/_authenticated/hospital-doctor-dashboard'
     | '/_authenticated/hospital-equipment'
     | '/_authenticated/hospital-icu'
@@ -1980,6 +1993,13 @@ declare module '@tanstack/react-router' {
       path: '/hospital-diagnostics'
       fullPath: '/hospital-diagnostics'
       preLoaderRoute: typeof AuthenticatedHospitalDiagnosticsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-doctor': {
+      id: '/_authenticated/hospital-doctor'
+      path: '/hospital-doctor'
+      fullPath: '/hospital-doctor'
+      preLoaderRoute: typeof AuthenticatedHospitalDoctorRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/hospital-doctor-dashboard': {
@@ -2502,6 +2522,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHospitalCareRoute: typeof AuthenticatedHospitalCareRoute
   AuthenticatedHospitalCssdRoute: typeof AuthenticatedHospitalCssdRoute
   AuthenticatedHospitalDiagnosticsRoute: typeof AuthenticatedHospitalDiagnosticsRoute
+  AuthenticatedHospitalDoctorRoute: typeof AuthenticatedHospitalDoctorRoute
   AuthenticatedHospitalDoctorDashboardRoute: typeof AuthenticatedHospitalDoctorDashboardRoute
   AuthenticatedHospitalEquipmentRoute: typeof AuthenticatedHospitalEquipmentRoute
   AuthenticatedHospitalIcuRoute: typeof AuthenticatedHospitalIcuRoute
@@ -2582,6 +2603,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHospitalCareRoute: AuthenticatedHospitalCareRoute,
   AuthenticatedHospitalCssdRoute: AuthenticatedHospitalCssdRoute,
   AuthenticatedHospitalDiagnosticsRoute: AuthenticatedHospitalDiagnosticsRoute,
+  AuthenticatedHospitalDoctorRoute: AuthenticatedHospitalDoctorRoute,
   AuthenticatedHospitalDoctorDashboardRoute:
     AuthenticatedHospitalDoctorDashboardRoute,
   AuthenticatedHospitalEquipmentRoute: AuthenticatedHospitalEquipmentRoute,
