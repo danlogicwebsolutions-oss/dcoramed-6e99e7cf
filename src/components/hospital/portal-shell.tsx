@@ -128,15 +128,11 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
     }
   }, [hid, module, jobRole]);
 
-  // HIDE OUTER TEAL SIDEBAR FROM YOUR SCREENSHOT - CRITICAL
+  // HIDE OUTER TEAL SIDEBAR
   useEffect(() => {
     const styleEl = document.createElement('style');
     styleEl.id = 'hide-outer-hospital-sidebar';
-    styleEl.innerHTML = `
-      aside[data-sidebar="outer"], aside[data-sidebar="main"] { display: none !important; }
-      /* Hide global layout for hospital portal - only ticked menu shows */
-      body > div > div > aside:not([data-portal-sidebar="true"]) { display: none !important; }
-    `;
+    styleEl.innerHTML = `aside[data-sidebar="outer"], aside[data-sidebar="main"] { display: none !important; } body > div > div > aside:not([data-portal-sidebar="true"]) { display: none !important; }`;
     document.head.appendChild(styleEl);
     const interval = setInterval(() => {
       const allAsides = document.querySelectorAll('aside');
@@ -144,7 +140,6 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
         allAsides.forEach((el) => {
           const aside = el as HTMLElement;
           if (aside.getAttribute('data-portal-sidebar') !== 'true') {
-            // Check if this is the outer green/teal sidebar - hide it
             if (aside.offsetWidth > 0 && !aside.closest('[data-hospital-portal="true"]')) {
               aside.style.display = 'none';
             }
@@ -152,24 +147,34 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
         });
       }
     }, 300);
-    return () => {
-      clearInterval(interval);
-      document.getElementById('hide-outer-hospital-sidebar')?.remove();
-      document.querySelectorAll('aside').forEach((el) => {
-        (el as HTMLElement).style.display = '';
-      });
-    };
+    return () => { clearInterval(interval); document.getElementById('hide-outer-hospital-sidebar')?.remove(); };
   }, []);
 
+  const normalizedRole = String(rawRole || jobRole || "").toLowerCase();
+  const isAdmin = normalizedRole === "hospital_admin" || normalizedRole === "hospital_it";
+  const isReceptionRole = ["hospital_receptionist","receptionist","front_desk","hospital_staff","nhis_front_desk","records_officer","staff"].includes(normalizedRole);
+  
+  // TARGET WORKING PAGE FOR EACH ROLE
+  const targetWorkingPage = LEGACY_DASHBOARD[normalizedRole] || LEGACY_DASHBOARD[jobRole as string] || "/hospital-reception";
+  const permitted = isAdmin || (jobRole !== null && allowed.includes(jobRole)) || allowed.includes(normalizedRole as JobRole) || allowed.includes("receptionist" as JobRole) || (isReceptionRole && (allowed.includes("hospital_receptionist" as JobRole) || allowed.includes("receptionist" as JobRole)));
+
+  // AUTO REDIRECT - NO STAFF SHOULD SEE "HOSPITAL ACCESS REQUIRED" PAGE
   useEffect(() => {
     if (loading) return;
     if (!jobRole && !rawRole) return;
-    const roleKey = String(rawRole || jobRole || "").toLowerCase();
-    const isReception = ["receptionist","hospital_receptionist","front_desk","hospital_staff","records_officer","staff"].includes(roleKey);
-    if (isReception && pathname === "/hospital") {
+    // If on /hospital or on a page they don't have permission for, send to working page
+    if (!permitted && pathname !== targetWorkingPage) {
+      navigate({ to: targetWorkingPage as any });
+    }
+    // If reception lands on billing page that is blocked, send to reception
+    if (isReceptionRole && pathname === "/hospital-billing") {
       navigate({ to: "/hospital-reception" as any });
     }
-  }, [loading, jobRole, rawRole, pathname, navigate]);
+    // General: if at /hospital root, always go to working page
+    if (pathname === "/hospital") {
+      navigate({ to: targetWorkingPage as any });
+    }
+  }, [loading, jobRole, rawRole, pathname, permitted, targetWorkingPage, navigate, isReceptionRole]);
 
   if (loading) return <div className="flex min-h-[50vh] items-center justify-center bg-white"><Loader2 className="h-6 w-6 animate-spin" style={{color:'#000'}} /><span className="ml-2 text-sm font-bold" style={{color:'#000'}}>{staffCode}...</span></div>;
 
@@ -177,21 +182,15 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
     return <div className="mx-auto max-w-2xl px-4 py-16"><Card><CardHeader><CardTitle className="flex items-center gap-2"><Building2 className="h-5 w-5" /> No hospital linked</CardTitle></CardHeader><CardContent><Button style={{backgroundColor:'#0d9488', color:'white'}} onClick={()=>navigate({to: "/hospital-reception" as any})}>Go to Reception</Button></CardContent></Card></div>;
   }
 
-  const normalizedRole = String(rawRole || jobRole || "").toLowerCase();
-  const isAdmin = normalizedRole === "hospital_admin" || normalizedRole === "hospital_it";
-  const isReceptionRole = ["hospital_receptionist","receptionist","front_desk","hospital_staff","nhis_front_desk","records_officer","staff"].includes(normalizedRole);
-  const permitted = isAdmin || (jobRole !== null && allowed.includes(jobRole)) || allowed.includes(normalizedRole as JobRole) || allowed.includes("receptionist" as JobRole) || (isReceptionRole && (allowed.includes("hospital_receptionist" as JobRole) || allowed.includes("receptionist" as JobRole)));
-
+  // IF NOT PERMITTED, DON'T SHOW ACCESS DENIED PAGE - REDIRECT INSTANTLY
   if (!permitted) {
-    const targetPath = LEGACY_DASHBOARD[normalizedRole] || "/hospital-reception";
     return (
-      <div className="min-h-screen flex items-center justify-center p-6" style={{backgroundColor:'#ffffff'}}>
-        <Card className="max-w-md w-full" style={{backgroundColor:'#ffffff', border:'2px solid #000'}}><CardHeader><CardTitle style={{color:'#000'}}>Redirecting {rawRole}...</CardTitle></CardHeader><CardContent className="space-y-3 text-sm"><p style={{color:'#000'}}>Role {rawRole} ({staffCode}) → {targetPath}</p><Button style={{backgroundColor:'#0d9488', color:'#ffffff', width:'100%'}} onClick={()=>navigate({to: targetPath as any})}>Go to {targetPath}</Button></CardContent></Card>
+      <div className="fixed inset-0 z-[9999] bg-white flex items-center justify-center" style={{backgroundColor:'#ffffff'}}>
+        <div className="text-center"><Loader2 className="h-8 w-8 animate-spin mx-auto mb-2" style={{color:'#0d9488'}} /><p className="text-sm font-bold" style={{color:'#000'}}>Redirecting {rawRole} to {targetWorkingPage}...</p></div>
       </div>
     );
   }
 
-  // ONLY TICKED MENU - IF DB ALLOWED EXISTS, SHOW ONLY TICKED
   let visibleGroups = ALL_GROUPS.filter(g => {
     if (isAdmin) return true;
     if (isReceptionRole) return ["Reception", "Cashier / Billing"].includes(g.name);
@@ -208,9 +207,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
   const handleNav = (path: string) => { setShowSidebar(false); navigate({ to: path as any }); };
 
   return (
-    // FULL SCREEN FIX - COVERS AND HIDES OUTER GREEN SIDEBAR - ONLY TICKED MENU VISIBLE
     <div data-hospital-portal="true" className="fixed inset-0 z-[9999] flex overflow-hidden" style={{backgroundColor:'#f1f5f9', position:'fixed', inset:0, zIndex:9999, width:'100vw', height:'100vh'}}>
-      {/* SINGLE SIDEBAR - ONLY TICKED */}
       <aside data-portal-sidebar="true" className={`fixed lg:static inset-y-0 left-0 z-[10000] w-[300px] flex flex-col transition-transform duration-200 ${showSidebar ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`} style={{backgroundColor:'#0f172a', color:'#ffffff', borderRight:'3px solid #1e293b'}}>
         <div className="p-4 flex justify-between items-center" style={{backgroundColor:'#0f172a', borderBottom:'2px solid #1e293b'}}>
           <div className="flex items-center gap-3">
@@ -243,13 +240,12 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
               )}
             </div>
           ))}
-          {visibleGroups.length===0 && <p className="text-xs px-3" style={{color:'#94a3b8'}}>No tools ticked. Ask admin to tick tools in Role Permissions for {staffCode}</p>}
         </div>
 
         <div className="p-3" style={{backgroundColor:'#0f172a', borderTop:'2px solid #1e293b'}}>
           <div className="flex items-center gap-3 px-3 py-2 rounded-xl" style={{backgroundColor:'#1e293b', border:'1px solid #334155'}}>
             <ProfileAvatar path={profile?.avatar_url} name={profile?.full_name} className="h-8 w-8" />
-            <div className="min-w-0 flex-1"><p className="text-xs font-bold truncate" style={{color:'#ffffff'}}>{profile?.full_name ?? "Staff"} • {staffCode}</p><p className="text-[11px] truncate" style={{color:'#94a3b8'}}>{rawRole ? (JOB_ROLE_LABEL[rawRole as JobRole] || rawRole) : jobRole ? JOB_ROLE_LABEL[jobRole] : jobRole} • {staffCode}</p></div>
+            <div className="min-w-0 flex-1"><p className="text-xs font-bold truncate" style={{color:'#ffffff'}}>{profile?.full_name ?? "Staff"} • {staffCode}</p><p className="text-[11px] truncate" style={{color:'#94a3b8'}}>{rawRole} • {staffCode}</p></div>
             {isAdmin && <LocalServerStatus key={serverKey} hospitalId={hospital.id} />}
           </div>
         </div>
