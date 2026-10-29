@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
@@ -24,22 +24,22 @@ function ReceptionPage() {
   const [patients, setPatients] = useState<any[]>([]);
   const [search, setSearch] = useState("");
   const [payer, setPayer] = useState<"private" | "nhis" | "hmo">("private");
+  const [filterPayer, setFilterPayer] = useState<"all" | "private" | "nhis" | "hmo">("all");
   const [hmoList, setHmoList] = useState<string[]>([]);
   const [hmoIdMap, setHmoIdMap] = useState<Record<string, string>>({});
   const [selectedHmo, setSelectedHmo] = useState("");
   const [wallets, setWallets] = useState({ private: 0, nhis: 0, hmo: 0, total: 0 });
+  const patientListRef = useRef<HTMLDivElement>(null);
 
   const [form, setForm] = useState({ full_name: "", phone: "", age: "", gender: "male", nhisId: "", authorization: "", hmo_card_no: "" });
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
     try {
-      // FIX 1: Use hospital_hmos NOT hmo_tariffs - your data lives here now
       const { data: pts, error: ptsErr } = await supabase.from("patients").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(50);
       if (ptsErr) console.warn("patients err", ptsErr);
       setPatients(pts || []);
 
-      // FIX 2: Load HMOs from hospital_hmos (you have 2: Novo, Ally) - old hmo_tariffs is empty
       const { data: hmos, error: hmoErr } = await supabase.from("hospital_hmos").select("id, name").eq("hospital_id", hospitalId).eq("is_active", true);
       if (hmoErr) console.warn("hmos err", hmoErr);
       
@@ -47,7 +47,6 @@ function ReceptionPage() {
       const map: Record<string, string> = {};
       (hmos || []).forEach((h: any) => { if (h.name) map[h.name] = h.id; });
       
-      // Fallback to master hmos if hospital_hmos empty (you have 40 master)
       if (names.length === 0) {
         const { data: master } = await supabase.from("hmos").select("name").eq("is_active", true).limit(20);
         setHmoList((master || []).map((m: any) => m.name));
@@ -56,7 +55,6 @@ function ReceptionPage() {
       }
       setHmoIdMap(map);
 
-      // FIX 3: Safe wallet calc - handle null amounts and kobo/naira
       const { data: bills } = await supabase.from("hospital_bills").select("amount, payer, amount_kobo").eq("hospital_id", hospitalId);
       const w = { private: 0, nhis: 0, hmo: 0, total: 0 };
       (bills || []).forEach((b: any) => {
@@ -73,6 +71,12 @@ function ReceptionPage() {
   }, [hospitalId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  const handleFilter = (type: "all" | "private" | "nhis" | "hmo") => {
+    setFilterPayer(type);
+    // Smooth scroll to patient list
+    setTimeout(() => patientListRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
+  };
 
   const handleRegister = async () => {
     if (!hospitalId || !form.full_name || !form.phone) { toast.error("Name & Phone required"); return; }
@@ -100,12 +104,14 @@ function ReceptionPage() {
     } catch (e: any) { toast.error(e.message); } finally { setLoading(false); }
   };
 
-  // FIX 4: Safe filter - prevents crash on null full_name
   const filteredPatients = patients.filter((p: any) => {
     const name = (p.full_name || p.first_name || p.name || "").toLowerCase();
     const phone = (p.phone || "").toLowerCase();
     const s = search.toLowerCase();
-    return name.includes(s) || phone.includes(s);
+    const matchesSearch = name.includes(s) || phone.includes(s);
+    const pType = (p.payer || "private").toLowerCase();
+    const matchesPayer = filterPayer === "all" ? true : pType === filterPayer;
+    return matchesSearch && matchesPayer;
   });
 
   return (
@@ -113,16 +119,21 @@ function ReceptionPage() {
       <div className="space-y-6">
         <div className="rounded-3xl p-[1px] bg-gradient-to-r from-teal-600 via-emerald-500 to-teal-600 shadow-lg">
           <div className="rounded-3xl bg-[#0f766e] p-6 text-white flex justify-between items-center">
-            <div><div className="flex items-center gap-2 text-teal-200 text-xs font-black uppercase tracking-widest"><Building2 className="w-4 h-4"/> {hospitalName} • Reception • VICAR</div><h1 className="text-3xl font-black mt-1 flex items-center gap-2"><Sparkles className="w-6 h-6 text-yellow-300"/> Beautiful Reception</h1><p className="text-teal-100 text-xs mt-1">Private + NHIS + HMO • All Wallets • Dropdowns Restored • 29 Patients</p></div>
-            <div className="hidden md:flex gap-2"><Badge className="bg-emerald-500 text-white">PRIVATE</Badge><Badge className="bg-amber-500 text-white">NHIS</Badge><Badge className="bg-purple-500 text-white">HMO ({hmoList.length})</Badge></div>
+            <div><div className="flex items-center gap-2 text-teal-200 text-xs font-black uppercase tracking-widest"><Building2 className="w-4 h-4"/> {hospitalName} • Reception • VICAR</div><h1 className="text-3xl font-black mt-1 flex items-center gap-2"><Sparkles className="w-6 h-6 text-yellow-300"/> Beautiful Reception</h1><p className="text-teal-100 text-xs mt-1">Private + NHIS + HMO • All Wallets • Dropdowns Restored • {patients.length} Patients • Filter: {filterPayer.toUpperCase()}</p></div>
+            <div className="hidden md:flex gap-2">
+              <button onClick={()=>handleFilter("private")} className={`px-3 py-1.5 rounded-full text-[11px] font-black transition-all hover:scale-105 cursor-pointer ${filterPayer==="private" ? "ring-2 ring-white scale-110 bg-emerald-400 text-emerald-900" : "bg-emerald-500 text-white"}`}>PRIVATE</button>
+              <button onClick={()=>handleFilter("nhis")} className={`px-3 py-1.5 rounded-full text-[11px] font-black transition-all hover:scale-105 cursor-pointer ${filterPayer==="nhis" ? "ring-2 ring-white scale-110 bg-amber-300 text-amber-900" : "bg-amber-500 text-white"}`}>NHIS</button>
+              <button onClick={()=>handleFilter("hmo")} className={`px-3 py-1.5 rounded-full text-[11px] font-black transition-all hover:scale-105 cursor-pointer ${filterPayer==="hmo" ? "ring-2 ring-white scale-110 bg-purple-300 text-purple-900" : "bg-purple-500 text-white"}`}>HMO ({hmoList.length})</button>
+              {filterPayer!=="all" && <button onClick={()=>handleFilter("all")} className="px-3 py-1.5 rounded-full text-[11px] font-black bg-white text-teal-800 hover:scale-105 cursor-pointer">SHOW ALL ✕</button>}
+            </div>
           </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-4">
-          <Card className="rounded-2xl border-0 shadow-lg bg-gradient-to-br from-slate-900 to-slate-800 text-white"><CardHeader className="pb-2 flex flex-row justify-between"><CardTitle className="text-[11px] uppercase text-slate-400">Total Wallet</CardTitle><Wallet className="w-4 h-4 text-emerald-400"/></CardHeader><CardContent><p className="text-2xl font-black">₦{(wallets.total/100).toLocaleString()}</p><p className="text-[11px] text-slate-400">All payers</p></CardContent></Card>
-          <Card className="rounded-2xl border-0 shadow-lg bg-gradient-to-br from-emerald-600 to-teal-700 text-white"><CardHeader className="pb-2 flex flex-row justify-between"><CardTitle className="text-[11px] uppercase text-emerald-100">Private Wallet</CardTitle><Banknote className="w-4 h-4"/></CardHeader><CardContent><p className="text-2xl font-black">₦{(wallets.private/100).toLocaleString()}</p><p className="text-[11px] text-emerald-100">Cash patients</p></CardContent></Card>
-          <Card className="rounded-2xl border-0 shadow-lg bg-gradient-to-br from-amber-500 to-orange-600 text-white"><CardHeader className="pb-2 flex flex-row justify-between"><CardTitle className="text-[11px] uppercase text-amber-100">NHIS Wallet</CardTitle><ShieldCheck className="w-4 h-4"/></CardHeader><CardContent><p className="text-2xl font-black">₦{(wallets.nhis/100).toLocaleString()}</p><p className="text-[11px] text-amber-100">NHIS covered</p></CardContent></Card>
-          <Card className="rounded-2xl border-0 shadow-lg bg-gradient-to-br from-purple-600 to-indigo-700 text-white"><CardHeader className="pb-2 flex flex-row justify-between"><CardTitle className="text-[11px] uppercase text-purple-100">HMO Wallet</CardTitle><CreditCard className="w-4 h-4"/></CardHeader><CardContent><p className="text-2xl font-black">₦{(wallets.hmo/100).toLocaleString()}</p><p className="text-[11px] text-purple-100">HMO covered</p></CardContent></Card>
+          <Card onClick={()=>handleFilter("all")} className={`rounded-2xl border-0 shadow-lg bg-gradient-to-br from-slate-900 to-slate-800 text-white cursor-pointer hover:scale-[1.03] transition-all ${filterPayer==="all" ? "ring-4 ring-teal-400 shadow-2xl" : ""}`}><CardHeader className="pb-2 flex flex-row justify-between"><CardTitle className="text-[11px] uppercase text-slate-400">TOTAL WALLET {filterPayer==="all" && "• ACTIVE"}</CardTitle><Wallet className="w-4 h-4 text-emerald-400"/></CardHeader><CardContent><p className="text-2xl font-black">₦{(wallets.total/100).toLocaleString()}</p><p className="text-[11px] text-slate-400">{patients.length} total - Click to show all</p></CardContent></Card>
+          <Card onClick={()=>handleFilter("private")} className={`rounded-2xl border-0 shadow-lg bg-gradient-to-br from-emerald-600 to-teal-700 text-white cursor-pointer hover:scale-[1.03] transition-all ${filterPayer==="private" ? "ring-4 ring-white shadow-2xl" : ""}`}><CardHeader className="pb-2 flex flex-row justify-between"><CardTitle className="text-[11px] uppercase text-emerald-100">PRIVATE WALLET {filterPayer==="private" && "✓"}</CardTitle><Banknote className="w-4 h-4"/></CardHeader><CardContent><p className="text-2xl font-black">₦{(wallets.private/100).toLocaleString()}</p><p className="text-[11px] text-emerald-100">{patients.filter((p:any)=> (p.payer||"private")==="private").length} patients - Click to filter</p></CardContent></Card>
+          <Card onClick={()=>handleFilter("nhis")} className={`rounded-2xl border-0 shadow-lg bg-gradient-to-br from-amber-500 to-orange-600 text-white cursor-pointer hover:scale-[1.03] transition-all ${filterPayer==="nhis" ? "ring-4 ring-white shadow-2xl" : ""}`}><CardHeader className="pb-2 flex flex-row justify-between"><CardTitle className="text-[11px] uppercase text-amber-100">NHIS WALLET {filterPayer==="nhis" && "✓"}</CardTitle><ShieldCheck className="w-4 h-4"/></CardHeader><CardContent><p className="text-2xl font-black">₦{(wallets.nhis/100).toLocaleString()}</p><p className="text-[11px] text-amber-100">{patients.filter((p:any)=>p.payer==="nhis").length} patients - Click to filter</p></CardContent></Card>
+          <Card onClick={()=>handleFilter("hmo")} className={`rounded-2xl border-0 shadow-lg bg-gradient-to-br from-purple-600 to-indigo-700 text-white cursor-pointer hover:scale-[1.03] transition-all ${filterPayer==="hmo" ? "ring-4 ring-white shadow-2xl" : ""}`}><CardHeader className="pb-2 flex flex-row justify-between"><CardTitle className="text-[11px] uppercase text-purple-100">HMO WALLET {filterPayer==="hmo" && "✓"}</CardTitle><CreditCard className="w-4 h-4"/></CardHeader><CardContent><p className="text-2xl font-black">₦{(wallets.hmo/100).toLocaleString()}</p><p className="text-[11px] text-purple-100">{patients.filter((p:any)=>p.payer==="hmo").length} patients - Click to filter</p></CardContent></Card>
         </div>
 
         <div className="grid lg:grid-cols-2 gap-6">
@@ -153,16 +164,17 @@ function ReceptionPage() {
             </CardContent>
           </Card>
 
-          <Card className="rounded-3xl border-slate-200 shadow-xl overflow-hidden">
-            <CardHeader className="bg-gradient-to-r from-teal-50 to-emerald-50 border-b flex flex-row items-center justify-between"><CardTitle className="text-sm font-black flex items-center gap-2"><Search className="w-4 h-4"/> Recent Patients - VICAR ({filteredPatients.length})</CardTitle><div className="relative"><Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search..." className="h-8 w-32 rounded-full text-xs pl-8"/><Search className="w-3 h-3 absolute left-2.5 top-2.5 text-slate-400"/></div></CardHeader>
+          <Card ref={patientListRef} className="rounded-3xl border-slate-200 shadow-xl overflow-hidden">
+            <CardHeader className="bg-gradient-to-r from-teal-50 to-emerald-50 border-b flex flex-row items-center justify-between"><CardTitle className="text-sm font-black flex items-center gap-2"><Search className="w-4 h-4"/> {filterPayer==="all" ? `Recent Patients - VICAR (${filteredPatients.length})` : `${filterPayer.toUpperCase()} Patients - VICAR (${filteredPatients.length})`}</CardTitle><div className="flex items-center gap-2"><div className="relative"><Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search..." className="h-8 w-32 rounded-full text-xs pl-8"/><Search className="w-3 h-3 absolute left-2.5 top-2.5 text-slate-400"/></div></div></CardHeader>
             <CardContent className="p-0 max-h-[520px] overflow-auto">
+              {filterPayer!=="all" && <div className="p-3 bg-teal-50 border-b flex justify-between items-center"><span className="text-xs font-bold text-teal-800">Showing {filterPayer.toUpperCase()} only • {filteredPatients.length} of {patients.length}</span><Button size="sm" variant="ghost" onClick={()=>handleFilter("all")} className="h-6 text-[10px]">Clear Filter ✕</Button></div>}
               {filteredPatients.map((p:any)=>(
                 <div key={p.id} className="p-4 border-b hover:bg-slate-50 flex justify-between items-center">
                   <div><p className="text-sm font-bold">{p.full_name || p.first_name || "Unnamed"}</p><p className="text-[11px] text-slate-500">{p.phone || "No phone"} • {p.gender || "N/A"} • {p.age || 0}y</p></div>
                   <div className="text-right"><Badge className={`text-[10px] font-black ${p.payer==="private" ? "bg-emerald-600" : p.payer==="nhis" ? "bg-amber-500" : "bg-purple-600"} text-white`}>{(p.payer || "private").toUpperCase()}</Badge>{p.hmo_name && <p className="text-[10px] text-slate-500 mt-1">{p.hmo_name}</p>}</div>
                 </div>
               ))}
-              {filteredPatients.length===0 && <p className="p-10 text-center text-sm text-slate-400">No patients found - {patients.length} total loaded</p>}
+              {filteredPatients.length===0 && <p className="p-10 text-center text-sm text-slate-400">No {filterPayer!=="all" ? filterPayer.toUpperCase() : ""} patients found - {patients.length} total loaded<br/><Button variant="link" onClick={()=>handleFilter("all")} className="mt-2 text-xs">Show all {patients.length} patients</Button></p>}
             </CardContent>
           </Card>
         </div>
