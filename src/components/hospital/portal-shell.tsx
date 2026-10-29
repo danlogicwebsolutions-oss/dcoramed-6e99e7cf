@@ -40,7 +40,7 @@ const ALL_GROUPS = [
   },
   {
     name: "Cashier / Billing",
-    roles: ["cashier","hospital_admin","hospital_it"] as JobRole[],
+    roles: ["hospital_receptionist","front_desk","hospital_staff","nhis_front_desk","cashier","hospital_admin","hospital_it"] as JobRole[],
     tools: [
       { key: "cashier_dashboard", label: "Cashier Dashboard", icon: Receipt, path: "/hospital-cashier" },
       { key: "billing_queue", label: "Billing Queue", icon: CreditCard, path: "/hospital-billing" },
@@ -109,8 +109,8 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
 
   const permitted = jobRole === "hospital_admin" || jobRole === "hospital_it" || (jobRole !== null && allowed.includes(jobRole));
   const isAdmin = jobRole === "hospital_admin" || jobRole === "hospital_it";
+  const isReceptionRole = ["hospital_receptionist","front_desk","hospital_staff","nhis_front_desk"].includes(jobRole as string);
 
-  // RIGHT DASHBOARD PER ROLE - ROUTING
   const roleDashboard: Record<string, string> = {
     hospital_receptionist: "/hospital-reception",
     front_desk: "/hospital-reception",
@@ -135,8 +135,8 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
     );
   }
 
-  // FILTER - REMOVE ANY TOOL NOT FOR THIS ROLE ENTIRELY FROM SIDEBAR
-  const visibleGroups = ALL_GROUPS.map(g => {
+  // FILTER - RECEPTION ONLY GETS RECEPTION + CASHIER/BILLING, OTHERS GET THEIR OWN
+  let visibleGroups = ALL_GROUPS.map(g => {
     if (isAdmin) {
       const filteredTools = dbAllowed && !dbAllowed.includes("*") ? g.tools.filter(t => dbAllowed.includes(t.key)) : g.tools;
       return { ...g, tools: filteredTools };
@@ -150,14 +150,18 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
     return g;
   }).filter(Boolean) as typeof ALL_GROUPS;
 
+  // EXTRA FIX: Reception sees ONLY Reception + Cashier/Billing
+  if (isReceptionRole) {
+    visibleGroups = visibleGroups.filter(g => ["Reception", "Cashier / Billing"].includes(g.name));
+  }
+
   const toggleGroup = (name: string) => setOpenGroups(o => ({ ...o, [name]: !o[name] }));
 
   return (
-    // SINGLE SIDEBAR ONLY - FULL SCREEN OVERLAY - NO HUB
     <div className="fixed inset-0 z-[100] bg-slate-100 flex overflow-hidden">
       <div className={`fixed lg:static inset-y-0 left-0 z-[110] w-[300px] bg-slate-900 text-white flex flex-col transition-transform duration-200 ${showSidebar ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} shadow-2xl`}>
         <div className="p-5 border-b border-slate-800 flex justify-between items-center">
-          <div className="flex items-center gap-3"><img src={logoUrl ?? dcoramedLogo} alt={hospital.name} className="h-10 w-10 rounded-xl object-contain bg-white p-1" /><div className="min-w-0"><p className="text-[10px] tracking-widest text-teal-400 font-black truncate">{(jobRole || "STAFF").toString().replace(/_/g, " ").toUpperCase()} ONLY</p><p className="font-black text-sm truncate max-w-[150px]">{hospital.name}</p></div></div>
+          <div className="flex items-center gap-3"><img src={logoUrl ?? dcoramedLogo} alt={hospital.name} className="h-10 w-10 rounded-xl object-contain bg-white p-1" /><div className="min-w-0"><p className="text-[10px] tracking-widest text-teal-400 font-black truncate">{isReceptionRole ? "RECEPTION ONLY" : (jobRole || "STAFF").toString().replace(/_/g, " ").toUpperCase() + " ONLY"}</p><p className="font-black text-sm truncate max-w-[150px]">{hospital.name}</p></div></div>
           <button onClick={()=>setShowSidebar(false)} className="lg:hidden"><X className="w-5 h-5"/></button>
         </div>
 
@@ -177,6 +181,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
               )}
             </div>
           ))}
+          {visibleGroups.length===0 && <p className="text-xs text-slate-500 px-3">No tools assigned. Ask admin to add tools in Role Permissions.</p>}
         </div>
 
         <div className="p-3 border-t border-slate-800">
