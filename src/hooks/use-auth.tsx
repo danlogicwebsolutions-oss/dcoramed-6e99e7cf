@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { useRouter } from "@tanstack/react-router";
-import { ensureValidSession, hardSignOut, clearAuthStorage } from "@/lib/session-guard";
+import { ensureValidSession, clearAuthStorage } from "@/lib/session-guard";
 
 export type AppRole =
   | "patient"
@@ -11,10 +11,6 @@ export type AppRole =
   | "hospital_admin"
   | "hospital_staff"
   | "nhis_front_desk"
-  | "receptionist"
-  | "front_desk"
-  | "billing_officer"
-  | "billing"
   | "pharmacy_admin"
   | "lab_admin"
   | "radiology_admin"
@@ -43,19 +39,16 @@ type Ctx = {
   refresh: () => Promise<void>;
 };
 
+// FIXED: ALL EXISTING ROUTE - /dashboard ONLY - NO 404
 export const ROLE_HOME: Record<AppRole, string> = {
-  platform_admin: "/admin",
-  hospital_admin: "/dashboard", // VICAR OWNER - vicarclinic@gmail.com -> sees 39 modules
+  platform_admin: "/dashboard",
+  hospital_admin: "/dashboard", // VICAR OWNER vicarclinic@gmail.com
   hospital_staff: "/dashboard",
-  nhis_front_desk: "/dashboard", // FAITH OJO - faithojoameh@icloud.com -> staff of VICAR
-  receptionist: "/dashboard",
-  front_desk: "/dashboard",
-  billing_officer: "/dashboard",
-  billing: "/dashboard",
-  pharmacy_admin: "/hospital",
-  lab_admin: "/lab-orders",
-  radiology_admin: "/hospital-radiology",
-  it_admin: "/hospital-it-dashboard",
+  nhis_front_desk: "/dashboard", // FAITH OJO faithojoameh@icloud.com STAFF OF VICAR
+  pharmacy_admin: "/dashboard",
+  lab_admin: "/dashboard",
+  radiology_admin: "/dashboard",
+  it_admin: "/dashboard",
   hmo_admin: "/dashboard",
   doctor: "/dashboard",
   nurse: "/dashboard",
@@ -77,37 +70,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   async function loadFor(uid: string) {
-    // Load from both user_roles AND hospital_staff for hospital roles
-    const [{ data: p }, { data: r }, { data: hs }] = await Promise.all([
-      supabase.from("profiles").select("*").eq("id", uid).maybeSingle(),
-      supabase.from("user_roles").select("role").eq("user_id", uid),
-      supabase.from("hospital_staff").select("job_role").eq("user_id", uid).eq("is_active", true).maybeSingle(),
-    ]);
-    
-    setProfile((p as Profile)?? null);
-    
-    const userRoles = ((r?? []) as { role: AppRole }[]).map((x) => x.role);
-    
-    // If hospital_staff table has a role, add it (for nhis_front_desk etc)
-    if ((hs as any)?.job_role) {
-      const staffRole = (hs as any).job_role as AppRole;
-      if (!userRoles.includes(staffRole)) {
-        userRoles.push(staffRole);
-      }
-      // Also ensure hospital_staff is present
-      if (!userRoles.includes('hospital_staff' as AppRole) && staffRole !== 'hospital_admin') {
-        // Keep original roles, but allow staff role to be primary
-      }
+    try {
+      const [{ data: p }, { data: r }] = await Promise.all([
+        supabase.from("profiles").select("*").eq("id", uid).maybeSingle(),
+        supabase.from("user_roles").select("role").eq("user_id", uid),
+      ]);
+      setProfile((p as Profile) ?? null);
+      const userRoles = ((r ?? []) as { role: AppRole }[]).map((x) => x.role);
+      setRoles(userRoles);
+    } catch {
+      // Don't crash on RLS error - keep existing roles
     }
-    
-    setRoles(userRoles);
   }
 
   useEffect(() => {
     let mounted = true;
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       if (!mounted) return;
-      if (event!== "SIGNED_IN" && event!== "SIGNED_OUT" && event!== "USER_UPDATED" && event!== "INITIAL_SESSION") return;
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED" && event !== "INITIAL_SESSION") return;
       setSession(s);
       if (s?.user) {
         setTimeout(() => loadFor(s.user.id), 0);
@@ -142,13 +122,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   const primaryRole: AppRole | null =
-    (["platform_admin", "hospital_admin", "nhis_front_desk", "receptionist", "front_desk", "billing_officer", "billing", "it_admin", "radiology_admin", "lab_admin", "hospital_staff", "pharmacy_admin", "hmo_admin", "doctor", "nurse", "patient"] as AppRole[]).find((r) =>
-      roles.includes(r),
-    )?? null;
+    ([
+      "platform_admin",
+      "hospital_admin",
+      "nhis_front_desk",
+      "hospital_staff",
+      "pharmacy_admin",
+      "lab_admin",
+      "radiology_admin",
+      "it_admin",
+      "hmo_admin",
+      "doctor",
+      "nurse",
+      "patient",
+    ] as AppRole[]).find((r) => roles.includes(r)) ?? null;
 
   const value: Ctx = {
     session,
-    user: session?.user?? null,
+    user: session?.user ?? null,
     profile,
     roles,
     loading,
@@ -178,14 +169,10 @@ export const ROLE_LABEL: Record<AppRole, string> = {
   hospital_admin: "Hospital Admin (VICAR OWNER - vicarclinic@gmail.com)",
   hospital_staff: "Hospital Staff",
   nhis_front_desk: "NHIS Front Desk (VICAR Staff - Faith Ojo)",
-  receptionist: "Receptionist",
-  front_desk: "Front Desk",
-  billing_officer: "Billing Officer",
-  billing: "Billing",
   pharmacy_admin: "Pharmacy Admin",
-  lab_admin: "Lab Admin (VH/LAB)",
-  radiology_admin: "Radiology (VH/RAD)",
-  it_admin: "IT Support (VH/IT)",
+  lab_admin: "Lab Admin",
+  radiology_admin: "Radiology",
+  it_admin: "IT Support",
   hmo_admin: "HMO Admin",
   platform_admin: "Platform Admin",
 };
