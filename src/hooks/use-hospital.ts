@@ -83,7 +83,11 @@ export type HospitalRow = {
   is_active: boolean | null;
   city?: string | null;
   is_verified?: boolean | null;
+  owner_user_id?: string | null;
 };
+
+// FIXED - Added owner_user_id to check owner bypass
+const HOSPITAL_COLUMNS = "id, name, slug, email, phone, address, tagline, website, logo_path, is_active, owner_user_id, city, is_verified";
 
 export type HospitalContext = {
   loading: boolean;
@@ -93,8 +97,6 @@ export type HospitalContext = {
   isOwner: boolean;
   refresh: () => Promise<void>;
 };
-
-const HOSPITAL_COLUMNS = "id, name, slug, email, phone, address, tagline, website, logo_path, is_active";
 
 export function useHospital(): HospitalContext {
   const { user, loading: authLoading } = useAuth();
@@ -117,7 +119,7 @@ export function useHospital(): HospitalContext {
     setLoading(true);
 
     try {
-      // 1. Try hospital_staff first
+      // 1. Try hospital_staff first (active staff)
       let staff: any = null;
       const { data: staffData, error: staffErr } = await supabase
         .from("hospital_staff")
@@ -136,42 +138,36 @@ export function useHospital(): HospitalContext {
 
       let hospitalIdToUse: string | null = null;
       let roleToUse: JobRole = "hospital_admin";
+      let ownerFlag = false;
 
       if (staff) {
         hospitalIdToUse = staff.hospital_id;
         roleToUse = (staff.job_role || staff.role || "hospital_admin") as JobRole;
         setStaffId(staff.id);
       } else {
-        // 2. Hospital owner
-        const { data: owned } = await supabase
+        // 2. OWNER BYPASS - This fixes "No hospital linked" for vicarclinic@gmail.com
+        const { data: owned, error: ownedErr } = await supabase
           .from("hospitals")
-          .select("id")
+          .select("id, owner_user_id")
           .eq("owner_user_id", userId)
           .limit(1)
           .maybeSingle();
-        if (owned?.id) hospitalIdToUse = owned.id;
-      }
 
-      if (!staff && !hospitalIdToUse) {
-        // 3. FALLBACK: profiles.institution_id
-        const { data: profile, error: profileErr } = await supabase
-          .from("profiles")
-          .select("institution_id")
-          .eq("id", userId)
-          .maybeSingle();
+        if (ownedErr) console.error("[useHospital] owned error:", ownedErr);
 
-        if (profileErr) {
-          console.error("[useHospital] profile error:", profileErr);
-        }
-
-        if (profile?.institution_id) {
-          hospitalIdToUse = profile.institution_id;
-                    console.log("[useHospital] Found hospital via profiles:", hospitalIdToUse);
+        if (owned?.id) {
+          hospitalIdToUse = owned.id;
+          roleToUse = "hospital_admin";
+          ownerFlag = true;
+          console.log("[useHospital] Found hospital via owner:", hospitalIdToUse);
         }
       }
+
+      // 3. REMOVED broken profiles.institution_id fallback - your profiles table doesn't have that column
+      // If you need a fallback, use profiles.hospital_id or check your actual column name
 
       if (!hospitalIdToUse) {
-        console.warn("[useHospital] No active staff row for", userId);
+        console.warn("[useHospital] No active staff or owned hospital for", userId);
         setHospital(null);
         setJobRole(null);
         setStaffId(null);
@@ -199,12 +195,15 @@ export function useHospital(): HospitalContext {
         return;
       }
 
+      // FINAL OWNER CHECK - owner_user_id OR hospital_admin role = owner
+      const isActuallyOwner = ownerFlag || h.owner_user_id === userId || roleToUse === "hospital_admin";
+
       setHospital(h as unknown as HospitalRow);
       setJobRole(roleToUse);
-      setIsOwner(roleToUse === "hospital_admin");
+      setIsOwner(isActuallyOwner);
       
       if (!staff) {
-        // If we used fallback, set staffId from hospital_id for compatibility
+        // If we used owner bypass, set staffId to hospitalId for compatibility
         setStaffId(hospitalIdToUse);
       }
       
