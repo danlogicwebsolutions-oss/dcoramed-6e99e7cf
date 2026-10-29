@@ -67,7 +67,7 @@ const naira = (k: number) => `₦${(k / 100).toLocaleString("en-NG", { minimumFr
 
 const HARDCODED_HOSPITAL_ID = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
 
-// ====== HMO UNAVAILABLE ALERTS COMPONENT (INLINE FOR ONE-FILE COMMIT) ======
+// ====== HMO UNAVAILABLE ALERTS COMPONENT ======
 function HmoUnavailableAlerts({ hospitalId }: { hospitalId: string }) {
   const [alerts, setAlerts] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -437,7 +437,22 @@ function BillingDesk() {
       ctx={ctx}
       title={insuranceOnly ? "NHIS / HMO Billing & Wallets" : "Cashier, Wallets & NHIS Vetting"}
       description={`Pay-before-release cashier. ${newHmoTariffs.length} HMO tariffs loaded. ${unavailableCount} doctor alerts pending.`}
-      allowed={["cashier", "billing_officer", "nhis_billing_officer", "receptionist", "nhis_front_desk", "hospital_admin"]}
+      // FIXED: Reception + ALL STAFF can access billing queue - no more "Hospital access required"
+      allowed={[
+        "hospital_receptionist",
+        "receptionist", 
+        "front_desk",
+        "hospital_staff",
+        "records_officer",
+        "nhis_front_desk",
+        "cashier", 
+        "billing_officer", 
+        "accountant",
+        "nhis_billing_officer", 
+        "nhis_officer",
+        "hospital_admin",
+        "hospital_it"
+      ]}
     >
       <div className="space-y-6">
         <div className="bg-[#0f766e] text-white rounded-3xl p-6 shadow-sm border border-teal-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
