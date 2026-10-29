@@ -3,7 +3,7 @@ import { OrderAlerts } from "@/components/hospital/order-alerts";
 import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { setTenantServerUrl } from "@/services/hospitalSync";
-import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
+import { useRouterState, useNavigate } from "@tanstack/react-router";
 import { Loader2, Building2, LayoutDashboard, UserPlus, Users, FileClock, Receipt, CreditCard, ShieldCheck, Wallet, FlaskConical, Pill, Scan, Bed, Heart, Stethoscope, Menu, X, Droplet, ChevronDown, ChevronRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -57,9 +57,9 @@ const ALL_GROUPS = [
     roles: ["hospital_receptionist","receptionist","front_desk","hospital_staff","nhis_front_desk","records_officer","hospital_admin","hospital_it"] as JobRole[],
     tools: [
       { key: "reception_dashboard", label: "Reception Dashboard", icon: LayoutDashboard, path: "/hospital-reception" },
-      { key: "new_registration", label: "New Registration", icon: UserPlus, path: "/hospital-reception?tab=register" },
-      { key: "patients", label: "Patients", icon: Users, path: "/hospital-reception?tab=patients" },
-      { key: "visits", label: "Today Queue", icon: FileClock, path: "/hospital-reception?tab=visits" },
+      { key: "new_registration", label: "New Registration", icon: UserPlus, path: "/hospital-reception" },
+      { key: "patients", label: "Patients", icon: Users, path: "/hospital-reception" },
+      { key: "visits", label: "Today Queue", icon: FileClock, path: "/hospital-reception" },
     ]
   },
   {
@@ -106,7 +106,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
   const [moduleOn, setModuleOn] = useState(true);
   const [dbAllowed, setDbAllowed] = useState<string[] | null>(null);
   const [showSidebar, setShowSidebar] = useState(false);
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ Reception: true, "Cashier / Billing": true, "NHIS / HMO": true, Laboratory: true, Radiology: true, Wards: true, ICU: true, Pharmacy: true, Doctor: true });
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ Reception: true, "Cashier / Billing": true });
   const hid = hospital?.id;
   const conn = useServerConnection(hid);
   const pathname = useRouterState({ select: s => s.location.pathname });
@@ -128,107 +128,112 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
     }
   }, [hid, module, jobRole]);
 
-  // AUTO REDIRECT OLD + NEW STAFF - FIXES ACCESS DENIED LOOP FROM SCREENSHOT
   useEffect(() => {
     if (loading) return;
     if (!jobRole && !rawRole) return;
     const roleKey = String(rawRole || jobRole || "").toLowerCase();
-    const target = LEGACY_DASHBOARD[roleKey] || LEGACY_DASHBOARD[jobRole as string];
     const isReception = ["receptionist","hospital_receptionist","front_desk","hospital_staff","records_officer","staff"].includes(roleKey);
     if (isReception && pathname === "/hospital") {
       navigate({ to: "/hospital-reception" as any });
     }
-    if (target && pathname === "/hospital" && target !== "/hospital") {
-      navigate({ to: target as any });
-    }
   }, [loading, jobRole, rawRole, pathname, navigate]);
 
-  if (loading) return <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-6 w-6 animate-spin" /><span className="ml-2 text-xs">{staffCode} loading...</span></div>;
+  if (loading) return <div className="flex min-h-[50vh] items-center justify-center bg-white"><Loader2 className="h-6 w-6 animate-spin" style={{color:'#000'}} /><span className="ml-2 text-sm font-bold" style={{color:'#000'}}>{staffCode}...</span></div>;
 
   if (!hospital) {
-    return <div className="mx-auto max-w-2xl px-4 py-16"><Card><CardHeader><CardTitle className="flex items-center gap-2"><Building2 className="h-5 w-5" /> No hospital linked</CardTitle></CardHeader><CardContent><Button onClick={()=>navigate({to: "/hospital-reception" as any})}>Go to Reception</Button></CardContent></Card></div>;
+    return <div className="mx-auto max-w-2xl px-4 py-16"><Card><CardHeader><CardTitle className="flex items-center gap-2"><Building2 className="h-5 w-5" /> No hospital linked</CardTitle></CardHeader><CardContent><Button style={{backgroundColor:'#0d9488', color:'white'}} onClick={()=>navigate({to: "/hospital-reception" as any})}>Go to Reception</Button></CardContent></Card></div>;
   }
 
   const normalizedRole = String(rawRole || jobRole || "").toLowerCase();
-  const isAdmin = jobRole === "hospital_admin" || jobRole === "hospital_it" || normalizedRole === "hospital_admin" || normalizedRole === "hospital_it";
+  const isAdmin = normalizedRole === "hospital_admin" || normalizedRole === "hospital_it";
   const isReceptionRole = ["hospital_receptionist","receptionist","front_desk","hospital_staff","nhis_front_desk","records_officer","staff"].includes(normalizedRole);
-
-  // PERMITTED - INCLUDES LEGACY receptionist
   const permitted = isAdmin || (jobRole !== null && allowed.includes(jobRole)) || allowed.includes(normalizedRole as JobRole) || allowed.includes("receptionist" as JobRole) || (isReceptionRole && (allowed.includes("hospital_receptionist" as JobRole) || allowed.includes("receptionist" as JobRole)));
 
   if (!permitted) {
-    const targetPath = LEGACY_DASHBOARD[normalizedRole] || LEGACY_DASHBOARD[jobRole as string] || "/hospital-reception";
+    const targetPath = LEGACY_DASHBOARD[normalizedRole] || "/hospital-reception";
     return (
-      <div className="fixed inset-0 z-[100] bg-slate-50 flex items-center justify-center p-6">
-        <Card className="max-w-md w-full"><CardHeader><CardTitle className="flex items-center gap-2"><Loader2 className="h-5 w-5 animate-spin"/> Redirecting {rawRole}...</CardTitle></CardHeader><CardContent className="space-y-3 text-sm"><p>Your role <b>{rawRole || jobRole}</b> ({staffCode}) belongs to <b>{targetPath}</b></p><p className="text-xs text-slate-500">Staff ID: {staffCode} • Hospital: {hospital.name} • Showing VICAR- not DCM</p><Button className="w-full bg-teal-600" asChild><Link to={targetPath as any}>Go to my dashboard - {targetPath}</Link></Button><Button variant="outline" className="w-full mt-2" onClick={()=>navigate({to: targetPath as any})}>Auto Go Now - {staffCode}</Button></CardContent></Card>
+      <div className="min-h-screen flex items-center justify-center p-6" style={{backgroundColor:'#ffffff'}}>
+        <Card className="max-w-md w-full" style={{backgroundColor:'#ffffff', border:'2px solid #000'}}><CardHeader><CardTitle style={{color:'#000'}}>Redirecting {rawRole}...</CardTitle></CardHeader><CardContent className="space-y-3 text-sm"><p style={{color:'#000'}}>Role {rawRole} ({staffCode}) → {targetPath}</p><Button style={{backgroundColor:'#0d9488', color:'#ffffff', width:'100%'}} onClick={()=>navigate({to: targetPath as any})}>Go to {targetPath}</Button></CardContent></Card>
       </div>
     );
   }
 
-  // FILTER - RECEPTION ONLY GETS RECEPTION + CASHIER/BILLING
-  let visibleGroups = ALL_GROUPS.map(g => {
-    if (isAdmin) {
-      const filteredTools = dbAllowed && !dbAllowed.includes("*") ? g.tools.filter(t => dbAllowed.includes(t.key)) : g.tools;
-      return { ...g, tools: filteredTools };
+  let visibleGroups = ALL_GROUPS.filter(g => {
+    if (isAdmin) return true;
+    if (isReceptionRole) return ["Reception", "Cashier / Billing"].includes(g.name);
+    return g.roles.includes(jobRole as JobRole) || g.roles.includes(normalizedRole as JobRole);
+  }).map(g => {
+    if (isAdmin && dbAllowed && !dbAllowed.includes("*")) {
+      return { ...g, tools: g.tools.filter(t => dbAllowed.includes(t.key)) };
     }
-    if (dbAllowed && !dbAllowed.includes("*")) {
-      const filteredTools = g.tools.filter(t => dbAllowed.includes(t.key));
-      if (filteredTools.length === 0) return null;
-      return { ...g, tools: filteredTools };
-    }
-    if (!jobRole) return null;
-    const hasRole = g.roles.includes(jobRole) || g.roles.includes(normalizedRole as JobRole) || (isReceptionRole && (g.name === "Reception" || g.name === "Cashier / Billing"));
-    if (!hasRole) return null;
     return g;
-  }).filter(Boolean) as typeof ALL_GROUPS;
-
-  if (isReceptionRole) {
-    visibleGroups = visibleGroups.filter(g => ["Reception", "Cashier / Billing"].includes(g.name));
-  }
+  });
 
   const toggleGroup = (name: string) => setOpenGroups(o => ({ ...o, [name]: !o[name] }));
+  const handleNav = (path: string) => { setShowSidebar(false); navigate({ to: path as any }); };
 
   return (
-    <div className="fixed inset-0 z-[100] bg-slate-100 flex overflow-hidden">
-      <div className={`fixed lg:static inset-y-0 left-0 z-[110] w-[300px] bg-slate-900 text-white flex flex-col transition-transform duration-200 ${showSidebar ? "translate-x-0" : "-translate-x-full lg:translate-x-0"} shadow-2xl`}>
-        <div className="p-5 border-b border-slate-800 flex justify-between items-center">
-          <div className="flex items-center gap-3"><img src={logoUrl ?? dcoramedLogo} alt={hospital.name} className="h-10 w-10 rounded-xl object-contain bg-white p-1" /><div className="min-w-0"><p className="text-[10px] tracking-widest text-teal-400 font-black truncate">{staffCode || "STAFF"} • {isReceptionRole ? "RECEPTION ONLY" : (rawRole || jobRole || "STAFF").toString().replace(/_/g, " ").toUpperCase() + " ONLY"}</p><p className="font-black text-sm truncate max-w-[150px]">{hospital.name}</p></div></div>
-          <button onClick={()=>setShowSidebar(false)} className="lg:hidden"><X className="w-5 h-5"/></button>
+    // SINGLE SIDEBAR FIX - NO fixed inset-0 z-[100] - FIXES DOUBLE MENU
+    <div className="min-h-screen flex" style={{backgroundColor:'#f1f5f9'}}>
+      <aside className={`fixed lg:static inset-y-0 left-0 z-40 w-[280px] flex flex-col transition-transform duration-200 ${showSidebar ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`} style={{backgroundColor:'#0f172a', color:'#ffffff', borderRight:'2px solid #1e293b'}}>
+        <div className="p-4 flex justify-between items-center" style={{backgroundColor:'#0f172a', borderBottom:'2px solid #1e293b'}}>
+          <div className="flex items-center gap-3">
+            <img src={logoUrl ?? dcoramedLogo} alt={hospital.name} className="h-9 w-9 rounded-xl bg-white p-1" style={{backgroundColor:'#ffffff'}} />
+            <div className="min-w-0">
+              <p className="text-[11px] font-black truncate" style={{color:'#2dd4bf'}}>{staffCode} • RECEPTION ONLY</p>
+              <p className="font-black text-sm truncate max-w-[150px]" style={{color:'#ffffff'}}>{hospital.name}</p>
+            </div>
+          </div>
+          <button onClick={()=>setShowSidebar(false)} className="lg:hidden p-2 rounded" style={{backgroundColor:'#334155', color:'white'}}><X className="w-5 h-5"/></button>
         </div>
 
-        <div className="p-3 flex-1 overflow-auto space-y-3">
+        <div className="p-3 flex-1 overflow-auto space-y-3" style={{backgroundColor:'#0f172a'}}>
           {visibleGroups.map(group => (
             <div key={group.name} className="space-y-1">
-              <button onClick={()=>toggleGroup(group.name)} className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-black tracking-widest text-slate-300">
-                <span>{group.name.toUpperCase()}</span>{openGroups[group.name] ? <ChevronDown className="w-3 h-3"/> : <ChevronRight className="w-3 h-3"/>}
+              <button onClick={()=>toggleGroup(group.name)} className="w-full flex items-center justify-between px-3 py-3 rounded-lg font-black text-xs" style={{backgroundColor:'#1e293b', color:'#ffffff', border:'1px solid #334155'}}>
+                <span>{group.name.toUpperCase()}</span>{openGroups[group.name] ? <ChevronDown className="w-4 h-4"/> : <ChevronRight className="w-4 h-4"/>}
               </button>
               {openGroups[group.name] && (
-                <div className="space-y-1 mt-1">
+                <div className="space-y-2 mt-2">
                   {group.tools.map(tool => {
-                    const active = pathname === tool.path.split("?")[0];
-                    return <Link key={tool.key} to={tool.path as any} onClick={()=>setShowSidebar(false)} className={`flex items-center gap-3 px-4 py-3 rounded-xl text-[13px] font-bold transition-all ${active ? "bg-teal-600 text-white shadow-lg" : "text-slate-400 hover:bg-slate-800 hover:text-white"}`}><tool.icon className="w-4 h-4 shrink-0" /> {tool.label}</Link>;
+                    const active = pathname === tool.path;
+                    return (
+                      <button key={tool.key} onClick={()=>handleNav(tool.path)} className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-[14px] font-bold text-left" style={{backgroundColor: active ? '#0d9488' : '#ffffff', color: active ? '#ffffff' : '#000000', border: active ? '2px solid #0f766e' : '2px solid #000000', display:'flex'}}>
+                        <tool.icon className="w-5 h-5 shrink-0" /> {tool.label}
+                      </button>
+                    );
                   })}
                 </div>
               )}
             </div>
           ))}
-          {visibleGroups.length===0 && <p className="text-xs text-slate-500 px-3">No tools assigned. Ask admin to add tools in Role Permissions. Staff {staffCode}</p>}
         </div>
 
-        <div className="p-3 border-t border-slate-800">
-          <div className="flex items-center gap-3 px-3 py-2 rounded-xl bg-slate-800"><ProfileAvatar path={profile?.avatar_url} name={profile?.full_name} className="h-8 w-8" /><div className="min-w-0 flex-1"><p className="text-xs font-bold truncate">{profile?.full_name ?? "Staff"} {staffCode && `• ${staffCode}`}</p><p className="text-[10px] text-slate-400 truncate">{rawRole ? (JOB_ROLE_LABEL[rawRole as JobRole] || rawRole) : jobRole ? JOB_ROLE_LABEL[jobRole] : jobRole} {staffCode && `• ${staffCode}`}</p></div>{jobRole === "hospital_admin" && <LocalServerStatus key={serverKey} hospitalId={hospital.id} />}</div>
+        <div className="p-3" style={{backgroundColor:'#0f172a', borderTop:'2px solid #1e293b'}}>
+          <div className="flex items-center gap-3 px-3 py-2 rounded-xl" style={{backgroundColor:'#1e293b', border:'1px solid #334155'}}>
+            <ProfileAvatar path={profile?.avatar_url} name={profile?.full_name} className="h-8 w-8" />
+            <div className="min-w-0 flex-1"><p className="text-xs font-bold truncate" style={{color:'#ffffff'}}>{profile?.full_name ?? "Staff"} {staffCode && `• ${staffCode}`}</p><p className="text-[11px] truncate" style={{color:'#94a3b8'}}>{staffCode}</p></div>
+            {isAdmin && <LocalServerStatus key={serverKey} hospitalId={hospital.id} />}
+          </div>
         </div>
-      </div>
+      </aside>
 
-      {showSidebar && <div className="fixed inset-0 bg-black/60 z-[105] lg:hidden" onClick={()=>setShowSidebar(false)} />}
+      {showSidebar && <div className="fixed inset-0 z-30 lg:hidden" onClick={()=>setShowSidebar(false)} style={{backgroundColor:'rgba(0,0,0,0.6)'}} />}
 
-      <div className="flex-1 flex flex-col min-h-screen overflow-hidden bg-slate-100">
-        <div className="bg-white border-b px-4 py-3 flex items-center gap-3 sticky top-0 z-20">
-          <Button variant="outline" size="icon" className="h-8 w-8 lg:hidden" onClick={()=>setShowSidebar(true)}><Menu className="w-4 h-4"/></Button>
-          <div className="min-w-0"><p className="text-sm font-black truncate">{title} {staffCode && `• ${staffCode}`}</p>{description && <p className="text-[11px] text-muted-foreground truncate">{description}</p>}</div>
-          <div className="ml-auto flex items-center gap-2"><Badge variant="secondary" className="text-[10px]">{staffCode || jobRole}</Badge><Badge variant="secondary" className="text-[10px]">{rawRole || jobRole}</Badge></div>
+      <div className="flex-1 flex flex-col min-h-screen overflow-hidden" style={{backgroundColor:'#ffffff'}}>
+        <div className="px-4 py-3 flex items-center gap-3 sticky top-0 z-20" style={{backgroundColor:'#ffffff', borderBottom:'2px solid #000000'}}>
+          <button onClick={()=>setShowSidebar(true)} className="lg:hidden h-10 w-10 flex items-center justify-center rounded-lg font-black" style={{backgroundColor:'#000000', color:'#ffffff', border:'2px solid #000000', display:'flex'}}><Menu className="w-6 h-6"/></button>
+          <div className="min-w-0"><p className="text-sm font-black truncate" style={{color:'#000000'}}>{title} {staffCode && `• ${staffCode}`}</p>{description && <p className="text-[11px] truncate" style={{color:'#000000'}}>{description}</p>}</div>
+          <div className="ml-auto flex items-center gap-2"><Badge style={{backgroundColor:'#000000', color:'#ffffff', border:'2px solid #000000'}}>{staffCode}</Badge></div>
         </div>
-        <div className="flex-1 overflow-auto"><div className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 sm:py-6"><AnnouncementTicker hospitalId={hospital.id} audience="staff" />{jobRole === "hospital_admin" && conn.mode === "HYBRID_LOCAL" && conn.reachable === false ? <div className="mb-4 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">Local Server Unreachable.</div> : null}<OrderAlerts hospitalId={hospital.id} jobRole={jobRole} />{!moduleOn ? <Card className="border-amber-300 bg-amber-50"><CardHeader><CardTitle>Module inactive</CardTitle></CardHeader></Card> : <div className="space-y-4">{children}</div>}</div></div>
+        <div className="flex-1 overflow-auto" style={{backgroundColor:'#f8fafc'}}>
+          <div className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 sm:py-6">
+            <AnnouncementTicker hospitalId={hospital.id} audience="staff" />
+            {isAdmin && conn.mode === "HYBRID_LOCAL" && conn.reachable === false ? <div className="mb-4 rounded-xl px-4 py-3 text-sm font-bold" style={{backgroundColor:'#fee2e2', color:'#991b1b', border:'2px solid #dc2626'}}>Local Server Unreachable.</div> : null}
+            <OrderAlerts hospitalId={hospital.id} jobRole={jobRole} />
+            {!moduleOn ? <Card style={{border:'2px solid #d97706', backgroundColor:'#fffbeb'}}><CardHeader><CardTitle style={{color:'#000'}}>Module inactive</CardTitle></CardHeader></Card> : <div className="space-y-4">{children}</div>}
+          </div>
+        </div>
       </div>
     </div>
   );
