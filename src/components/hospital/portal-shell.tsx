@@ -128,6 +128,39 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
     }
   }, [hid, module, jobRole]);
 
+  // HIDE OUTER TEAL SIDEBAR FROM YOUR SCREENSHOT - CRITICAL
+  useEffect(() => {
+    const styleEl = document.createElement('style');
+    styleEl.id = 'hide-outer-hospital-sidebar';
+    styleEl.innerHTML = `
+      aside[data-sidebar="outer"], aside[data-sidebar="main"] { display: none !important; }
+      /* Hide global layout for hospital portal - only ticked menu shows */
+      body > div > div > aside:not([data-portal-sidebar="true"]) { display: none !important; }
+    `;
+    document.head.appendChild(styleEl);
+    const interval = setInterval(() => {
+      const allAsides = document.querySelectorAll('aside');
+      if (allAsides.length > 1) {
+        allAsides.forEach((el) => {
+          const aside = el as HTMLElement;
+          if (aside.getAttribute('data-portal-sidebar') !== 'true') {
+            // Check if this is the outer green/teal sidebar - hide it
+            if (aside.offsetWidth > 0 && !aside.closest('[data-hospital-portal="true"]')) {
+              aside.style.display = 'none';
+            }
+          }
+        });
+      }
+    }, 300);
+    return () => {
+      clearInterval(interval);
+      document.getElementById('hide-outer-hospital-sidebar')?.remove();
+      document.querySelectorAll('aside').forEach((el) => {
+        (el as HTMLElement).style.display = '';
+      });
+    };
+  }, []);
+
   useEffect(() => {
     if (loading) return;
     if (!jobRole && !rawRole) return;
@@ -158,29 +191,32 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
     );
   }
 
+  // ONLY TICKED MENU - IF DB ALLOWED EXISTS, SHOW ONLY TICKED
   let visibleGroups = ALL_GROUPS.filter(g => {
     if (isAdmin) return true;
     if (isReceptionRole) return ["Reception", "Cashier / Billing"].includes(g.name);
     return g.roles.includes(jobRole as JobRole) || g.roles.includes(normalizedRole as JobRole);
   }).map(g => {
-    if (isAdmin && dbAllowed && !dbAllowed.includes("*")) {
-      return { ...g, tools: g.tools.filter(t => dbAllowed.includes(t.key)) };
+    if (dbAllowed && !dbAllowed.includes("*")) {
+      const filtered = g.tools.filter(t => dbAllowed.includes(t.key));
+      return { ...g, tools: filtered };
     }
     return g;
-  });
+  }).filter(g => g.tools.length > 0);
 
   const toggleGroup = (name: string) => setOpenGroups(o => ({ ...o, [name]: !o[name] }));
   const handleNav = (path: string) => { setShowSidebar(false); navigate({ to: path as any }); };
 
   return (
-    // SINGLE SIDEBAR FIX - NO fixed inset-0 z-[100] - FIXES DOUBLE MENU
-    <div className="min-h-screen flex" style={{backgroundColor:'#f1f5f9'}}>
-      <aside className={`fixed lg:static inset-y-0 left-0 z-40 w-[280px] flex flex-col transition-transform duration-200 ${showSidebar ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`} style={{backgroundColor:'#0f172a', color:'#ffffff', borderRight:'2px solid #1e293b'}}>
+    // FULL SCREEN FIX - COVERS AND HIDES OUTER GREEN SIDEBAR - ONLY TICKED MENU VISIBLE
+    <div data-hospital-portal="true" className="fixed inset-0 z-[9999] flex overflow-hidden" style={{backgroundColor:'#f1f5f9', position:'fixed', inset:0, zIndex:9999, width:'100vw', height:'100vh'}}>
+      {/* SINGLE SIDEBAR - ONLY TICKED */}
+      <aside data-portal-sidebar="true" className={`fixed lg:static inset-y-0 left-0 z-[10000] w-[300px] flex flex-col transition-transform duration-200 ${showSidebar ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`} style={{backgroundColor:'#0f172a', color:'#ffffff', borderRight:'3px solid #1e293b'}}>
         <div className="p-4 flex justify-between items-center" style={{backgroundColor:'#0f172a', borderBottom:'2px solid #1e293b'}}>
           <div className="flex items-center gap-3">
-            <img src={logoUrl ?? dcoramedLogo} alt={hospital.name} className="h-9 w-9 rounded-xl bg-white p-1" style={{backgroundColor:'#ffffff'}} />
+            <img src={logoUrl ?? dcoramedLogo} alt={hospital.name} className="h-10 w-10 rounded-xl bg-white p-1" style={{backgroundColor:'#ffffff'}} />
             <div className="min-w-0">
-              <p className="text-[11px] font-black truncate" style={{color:'#2dd4bf'}}>{staffCode} • RECEPTION ONLY</p>
+              <p className="text-[11px] font-black truncate" style={{color:'#2dd4bf'}}>{staffCode} • {isReceptionRole ? "RECEPTION ONLY" : String(rawRole || jobRole).replace(/_/g," ").toUpperCase()}</p>
               <p className="font-black text-sm truncate max-w-[150px]" style={{color:'#ffffff'}}>{hospital.name}</p>
             </div>
           </div>
@@ -199,7 +235,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
                     const active = pathname === tool.path;
                     return (
                       <button key={tool.key} onClick={()=>handleNav(tool.path)} className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-[14px] font-bold text-left" style={{backgroundColor: active ? '#0d9488' : '#ffffff', color: active ? '#ffffff' : '#000000', border: active ? '2px solid #0f766e' : '2px solid #000000', display:'flex'}}>
-                        <tool.icon className="w-5 h-5 shrink-0" /> {tool.label}
+                        <tool.icon className="w-5 h-5 shrink-0" style={{color: active ? '#fff' : '#000'}} /> {tool.label}
                       </button>
                     );
                   })}
@@ -207,18 +243,19 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
               )}
             </div>
           ))}
+          {visibleGroups.length===0 && <p className="text-xs px-3" style={{color:'#94a3b8'}}>No tools ticked. Ask admin to tick tools in Role Permissions for {staffCode}</p>}
         </div>
 
         <div className="p-3" style={{backgroundColor:'#0f172a', borderTop:'2px solid #1e293b'}}>
           <div className="flex items-center gap-3 px-3 py-2 rounded-xl" style={{backgroundColor:'#1e293b', border:'1px solid #334155'}}>
             <ProfileAvatar path={profile?.avatar_url} name={profile?.full_name} className="h-8 w-8" />
-            <div className="min-w-0 flex-1"><p className="text-xs font-bold truncate" style={{color:'#ffffff'}}>{profile?.full_name ?? "Staff"} {staffCode && `• ${staffCode}`}</p><p className="text-[11px] truncate" style={{color:'#94a3b8'}}>{staffCode}</p></div>
+            <div className="min-w-0 flex-1"><p className="text-xs font-bold truncate" style={{color:'#ffffff'}}>{profile?.full_name ?? "Staff"} • {staffCode}</p><p className="text-[11px] truncate" style={{color:'#94a3b8'}}>{rawRole ? (JOB_ROLE_LABEL[rawRole as JobRole] || rawRole) : jobRole ? JOB_ROLE_LABEL[jobRole] : jobRole} • {staffCode}</p></div>
             {isAdmin && <LocalServerStatus key={serverKey} hospitalId={hospital.id} />}
           </div>
         </div>
       </aside>
 
-      {showSidebar && <div className="fixed inset-0 z-30 lg:hidden" onClick={()=>setShowSidebar(false)} style={{backgroundColor:'rgba(0,0,0,0.6)'}} />}
+      {showSidebar && <div className="fixed inset-0 z-[9998] lg:hidden" onClick={()=>setShowSidebar(false)} style={{backgroundColor:'rgba(0,0,0,0.7)'}} />}
 
       <div className="flex-1 flex flex-col min-h-screen overflow-hidden" style={{backgroundColor:'#ffffff'}}>
         <div className="px-4 py-3 flex items-center gap-3 sticky top-0 z-20" style={{backgroundColor:'#ffffff', borderBottom:'2px solid #000000'}}>
