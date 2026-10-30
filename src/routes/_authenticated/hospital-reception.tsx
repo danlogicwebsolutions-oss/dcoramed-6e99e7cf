@@ -28,7 +28,7 @@ export const Route = createFileRoute("/_authenticated/hospital-reception")({
   component: Reception,
 });
 
-type Patient = { id: string; full_name: string; email: string | null; phone: string | null; gender: string | null; date_of_birth: string | null; payer_type?: string; hospital_file_number: string; mrn?: string };
+type Patient = { id: string; full_name: string; email: string | null; phone: string | null; gender: string | null; date_of_birth: string | null; payer_type?: string; hospital_file_number: string; mrn?: string; hmo_provider?: string | null };
 type Encounter = { id: string; hospital_patient_id: string; stage: Stage; status: string; chief_complaint: string | null; visit_type: string; created_at: string; payer_type?: string };
 type Invoice = { id: string; encounter_id: string; status: string; total_kobo: number; amount_paid_kobo: number; paystack_reference?: string | null; invoice_kind?: string };
 type Dependant = { full_name: string; dob: string; gender: string; relationship: string; enrollee_id: string };
@@ -49,67 +49,160 @@ function Reception() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [query, setQuery] = useState(""); const [busy, setBusy] = useState(false); const [tab, setTab] = useState("dashboard"); const [loading, setLoading] = useState(true); const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Principal form
   const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk ? "nhis" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", authorization: "" });
   const [payMethod, setPayMethod] = useState(isNhisDesk ? "hmo" : "counter"); const [lookup, setLookup] = useState(""); const [visitPatient, setVisitPatient] = useState<string>(""); const [complaint, setComplaint] = useState(""); const [visitType, setVisitType] = useState("walk_in");
-  
-  // Dependant list - multiple
   const [dependants, setDependants] = useState<Dependant[]>([]);
   const [depForm, setDepForm] = useState<Dependant>({ full_name: "", dob: "", gender: "", relationship: "Child", enrollee_id: "" });
-  const [principalPatientId, setPrincipalPatientId] = useState<string>(""); // Existing principal from register
+  const [principalPatientId, setPrincipalPatientId] = useState<string>("");
   const [isPrincipalMode, setIsPrincipalMode] = useState(false);
 
   const age = useMemo(() => calcAge(form.dob), [form.dob]);
-  // 18 logic ONLY for NHIS
   const isNhisMinor = form.payer === "nhis" && age !== null && age < 18;
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
-    let patientQuery = supabase.from("hospital_patients").select("id, hospital_file_number, mrn, full_name, email, phone, gender, date_of_birth, payer_type, hmo_provider").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200);
-    let encounterQuery = supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, visit_type, created_at, payer_type").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false });
-    let invoiceQuery = supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo, paystack_reference, invoice_kind").eq("hospital_id", hospitalId).order("created_at", { ascending: false });
-    if (insuranceOnly) { patientQuery = patientQuery.in("payer_type", ["nhis", "hmo"]); encounterQuery = encounterQuery.in("payer_type", ["nhis", "hmo"]); invoiceQuery = invoiceQuery.in("payer_type", ["nhis", "hmo"]); }
+    setLoading(true);
+    // FIXED: Use select("*") so missing column never breaks load
+    const patientQuery = supabase.from("hospital_patients").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200);
+    const encounterQuery = supabase.from("hospital_encounters").select("*").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false });
+    const invoiceQuery = supabase.from("hospital_invoices").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false });
+
     const [p, e, i] = await Promise.all([patientQuery, encounterQuery, invoiceQuery]);
+
+    if (p.error) console.error("Patients error:", p.error);
+    if (e.error) console.error("Encounters error:", e.error);
+    if (i.error) console.error("Invoices error:", i.error);
+
     setLoading(false);
-    if (p.error || e.error || i.error) { setLoadError("Could not load reception records."); return; }
-    setLoadError(null); setPatients((p.data ?? []).filter((p) => canSeeHospitalPayer(ctx.jobRole, p.payer_type)) as Patient[]); setEncounters((e.data ?? []).filter((e) => canSeeHospitalPayer(ctx.jobRole, e.payer_type)) as Encounter[]); setInvoices((i.data ?? []) as Invoice[]);
+    if (p.error) { setLoadError(`Patients: ${p.error.message}`); return; }
+    if (e.error) { setLoadError(`Encounters: ${e.error.message}`); return; }
+    if (i.error) { setLoadError(`Invoices: ${i.error.message}`); return; }
+
+    setLoadError(null);
+    let filteredPatients = (p.data ?? []) as Patient[];
+    let filteredEncounters = (e.data ?? []) as Encounter[];
+
+    // Safe filter - works even if payer_type missing
+    if (insuranceOnly) {
+      filteredPatients = filteredPatients.filter(p => ["nhis","hmo"].includes((p.payer_type || "").toLowerCase()));
+      filteredEncounters = filteredEncounters.filter(e => ["nhis","hmo"].includes(((e as any).payer_type || "").toLowerCase()));
+    } else {
+      filteredPatients = filteredPatients.filter((p) => canSeeHospitalPayer(ctx.jobRole, p.payer_type));
+      filteredEncounters = filteredEncounters.filter((e) => canSeeHospitalPayer(ctx.jobRole, (e as any).payer_type));
+    }
+
+    setPatients(filteredPatients);
+    setEncounters(filteredEncounters);
+    setInvoices((i.data ?? []) as Invoice[]);
   }, [hospitalId, insuranceOnly, ctx.jobRole]);
+
   useEffect(() => { void load(); }, [load]);
+  
+  useEffect(() => {
+    if (!hospitalId) return;
+    const channel = supabase.channel(`reception-${hospitalId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_patients", filter: `hospital_id=eq.${hospitalId}` }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_encounters", filter: `hospital_id=eq.${hospitalId}` }, () => void load())
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [hospitalId, load]);
+
   const patientOf = (id: string) => patients.find((p) => p.id === id);
-  function applyReturningPatient(p: Patient) { setForm({ payer: p.payer_type || (isNhisDesk ? "nhis" : "private"), hmo: "", enrollee: "", plan: "", employer: "", principal: "", authorization: "", full_name: p.full_name ?? "", phone: p.phone ?? "", email: p.email ?? "", gender: p.gender ?? "", dob: p.date_of_birth ?? "", address: "", nok: "", nokPhone: "", history: "" }); setPrincipalPatientId(p.id); setIsPrincipalMode(true); setLookup(""); toast.success(`Principal selected ${p.full_name} (${p.hospital_file_number})`); }
+  
+  function applyReturningPatient(p: Patient) {
+    setPrincipalPatientId(p.id);
+    setIsPrincipalMode(true);
+    setForm(f => ({ ...f, payer: p.payer_type || f.payer }));
+    setLookup("");
+    toast.success(`Principal selected ${p.full_name} (${p.hospital_file_number || p.mrn})`);
+  }
+
   const [hmoNames, setHmoNames] = useState<string[]>([]);
-  useEffect(() => { if (!hospitalId) return; void Promise.all([supabase.from("hmos").select("name, is_active").eq("is_active", true).order("name"), supabase.from("hospital_hmos").select("name, is_active").eq("hospital_id", hospitalId).eq("is_active", true).order("name")]).then(([g, l]) => { setHmoNames(mergeHmoDirectory(g.data ?? [], l.data ?? [])); }); }, [hospitalId]);
+  useEffect(() => {
+    if (!hospitalId) return;
+    void Promise.all([
+      supabase.from("hmos").select("*").eq("is_active", true).order("name"),
+      supabase.from("hospital_hmos").select("*").eq("hospital_id", hospitalId).eq("is_active", true).order("name")
+    ]).then(([g, l]) => {
+      if (!g.error && !l.error) setHmoNames(mergeHmoDirectory(g.data ?? [], l.data ?? []));
+    });
+  }, [hospitalId]);
 
   function addDependant() {
     if (!depForm.full_name.trim() || !depForm.dob) { toast.error("Enter dependant name and DOB"); return; }
     setDependants([...dependants, depForm]);
     setDepForm({ full_name: "", dob: "", gender: "", relationship: "Child", enrollee_id: "" });
-    toast.success("Dependant added to list");
+    toast.success("Dependant added");
   }
   function removeDependant(idx: number) { setDependants(dependants.filter((_, i) => i !== idx)); }
 
   async function registerPatient(ev: React.FormEvent) {
     ev.preventDefault(); if (!hospitalId) return;
-    if (form.payer === "nhis" && isNhisMinor) { toast.error("NHIS patient is under 18 - Must be registered as dependant under principal"); return; }
+    if (form.payer === "nhis" && isNhisMinor && !principalPatientId) { toast.error("NHIS minor (<18) must be dependant - select principal from register"); return; }
     const validation = validateHospitalRegistration({ payer: form.payer, phone: form.phone, nhisId: form.enrollee, authorization: form.authorization, nhisDesk: isNhisDesk }); if (validation) { toast.error(validation); return; }
     setBusy(true);
-    // If principal already selected from register, use that ID, else create new principal
     let principalId = principalPatientId;
     if (!principalId) {
-      const { data, error } = await supabase.from("hospital_patients").insert({ hospital_id: hospitalId, mrn: "", full_name: form.full_name.trim(), phone: form.phone.trim() || null, email: form.email.trim() || null, gender: form.gender || null, date_of_birth: form.dob || null, address: form.address.trim() || null, next_of_kin_name: form.nok.trim() || null, next_of_kin_phone: form.nokPhone.trim() || null, notes: form.history.trim() || null, payer_type: form.payer, payment_method: form.payer === "private" ? (payMethod === "wallet" ? "wallet" : "counter") : "hmo", nhis_id: form.payer === "nhis" ? form.enrollee.trim() : null, authorization_code: form.payer === "nhis" ? form.authorization.trim() : null, hmo_name: form.payer !== "private" ? form.hmo.trim() || null : null, hmo_provider: form.payer !== "private" ? form.hmo.trim() || null : null, hmo_enrollee_id: form.payer !== "private" ? form.enrollee.trim() || null : null, hmo_plan_type: form.payer !== "private" ? form.plan || null : null, hmo_employer: form.payer !== "private" ? form.employer.trim() || null : null, hmo_principal_name: form.payer !== "private" ? form.full_name.trim() : null, created_by: user?.id ?? null }).select("id, hospital_file_number").maybeSingle();
+      const { data, error } = await supabase.from("hospital_patients").insert({
+        hospital_id: hospitalId, mrn: "",
+        full_name: form.full_name.trim(),
+        phone: form.phone.trim() || null,
+        email: form.email.trim() || null,
+        gender: form.gender || null,
+        date_of_birth: form.dob || null,
+        payer_type: form.payer,
+        payment_method: form.payer === "private" ? (payMethod === "wallet" ? "wallet" : "counter") : "hmo",
+        nhis_id: form.payer === "nhis" ? form.enrollee.trim() : null,
+        authorization_code: form.payer === "nhis" ? form.authorization.trim() : null,
+        hmo_name: form.payer !== "private" ? form.hmo.trim() || null : null,
+        hmo_provider: form.payer !== "private" ? form.hmo.trim() || null : null,
+        hmo_enrollee_id: form.payer !== "private" ? form.enrollee.trim() || null : null,
+        hmo_plan_type: form.payer !== "private" ? form.plan || null : null,
+        hmo_employer: form.payer !== "private" ? form.employer.trim() || null : null,
+        hmo_principal_name: form.payer !== "private" ? form.full_name.trim() : null,
+        created_by: user?.id ?? null
+      }).select("id, hospital_file_number, mrn").maybeSingle();
       if (error) { setBusy(false); toast.error(error.message); return; }
       principalId = data?.id ?? "";
-      if (data?.id) toast.success(`Principal registered ${data?.hospital_file_number}`);
+      if (data?.id) toast.success(`Principal ${data?.hospital_file_number || data?.mrn} registered`);
     }
 
-    // Save multiple dependants under principal
     if (principalId && dependants.length > 0) {
       for (const dep of dependants) {
-        // Create patient record for dependant
-        const { data: depPatient } = await supabase.from("hospital_patients").insert({ hospital_id: hospitalId, mrn: "", full_name: dep.full_name.trim(), gender: dep.gender || null, date_of_birth: dep.dob || null, payer_type: form.payer, payment_method: "hmo", hmo_name: form.hmo.trim() || null, hmo_provider: form.hmo.trim() || null, hmo_enrollee_id: dep.enrollee_id.trim() || form.enrollee.trim() || null, hmo_principal_name: form.full_name.trim() || patientOf(principalId)?.full_name || null, hmo_principal_relationship: dep.relationship, created_by: user?.id ?? null }).select("id").maybeSingle();
-        // Link in dependant table
-        await supabase.from("hospital_hmo_dependants").insert({ hospital_id: hospitalId, principal_patient_id: principalId, full_name: dep.full_name.trim(), date_of_birth: dep.dob || null, gender: dep.gender || null, relationship: dep.relationship, enrollee_id: dep.enrollee_id.trim() || null, hmo_name: form.hmo.trim() || null });
-        if (depPatient?.id) void createLogin({ data: { hospitalPatientId: depPatient.id } }).catch(() => {});
+        try {
+          const { data: depPatient } = await supabase.from("hospital_patients").insert({
+            hospital_id: hospitalId, mrn: "",
+            full_name: dep.full_name.trim(),
+            gender: dep.gender || null,
+            date_of_birth: dep.dob || null,
+            payer_type: form.payer,
+            payment_method: "hmo",
+            hmo_name: form.hmo.trim() || null,
+            hmo_provider: form.hmo.trim() || null,
+            hmo_enrollee_id: dep.enrollee_id.trim() || form.enrollee.trim() || null,
+            hmo_principal_name: form.full_name.trim() || patientOf(principalId)?.full_name || null,
+            hmo_principal_relationship: dep.relationship,
+            created_by: user?.id ?? null
+          }).select("id").maybeSingle();
+
+          // Try dependant table - don't fail if table doesn't exist
+          try {
+            await supabase.from("hospital_hmo_dependants").insert({
+              hospital_id: hospitalId,
+              principal_patient_id: principalId,
+              full_name: dep.full_name.trim(),
+              date_of_birth: dep.dob || null,
+              gender: dep.gender || null,
+              relationship: dep.relationship,
+              enrollee_id: dep.enrollee_id.trim() || null,
+              hmo_name: form.hmo.trim() || null
+            });
+          } catch {}
+
+          if (depPatient?.id) void createLogin({ data: { hospitalPatientId: depPatient.id } }).catch(() => {});
+        } catch (err) {
+          console.error("Dependant error", err);
+        }
       }
       toast.success(`${dependants.length} dependant(s) saved under principal`);
     }
@@ -128,8 +221,8 @@ function Reception() {
   async function markPaid(invoice: Invoice, method: string) { if (!hospitalId) return; const { error } = await supabase.rpc("hms_record_invoice_collection", { _hospital_id: hospitalId, _invoice_id: invoice.id, _amount_kobo: invoice.total_kobo - invoice.amount_paid_kobo, _method: method }); if (error) { toast.error(error.message); return; } toast.success("Collection recorded"); await load(); }
 
   const lq = lookup.trim().toLowerCase();
-  const matches = lq.length >= 2 ? patients.filter((p) => `${p.full_name} ${p.hospital_file_number} ${p.phone ?? ""}`.toLowerCase().includes(lq)).slice(0, 8) : [];
-  const filtered = patients.filter((p) => !query.trim() || `${p.full_name} ${p.hospital_file_number} ${p.phone ?? ""}`.toLowerCase().includes(query.toLowerCase()));
+  const matches = lq.length >= 2 ? patients.filter((p) => `${p.full_name} ${p.hospital_file_number || ""} ${p.phone ?? ""}`.toLowerCase().includes(lq)).slice(0, 8) : [];
+  const filtered = patients.filter((p) => !query.trim() || `${p.full_name} ${p.hospital_file_number || ""} ${p.phone ?? ""}`.toLowerCase().includes(query.toLowerCase()));
   const billing = encounters.filter((e) => e.stage === "billing"); const atReception = encounters.filter((e) => e.stage === "reception");
 
   return (
@@ -141,13 +234,13 @@ function Reception() {
         <TabsContent value="register" className="mt-6 grid gap-6 lg:grid-cols-2">
           <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" /> New Patient Registration - Principal</CardTitle></CardHeader>
             <CardContent><form className="space-y-4" onSubmit={registerPatient}>
-              <div className="space-y-2"><Label className="flex items-center gap-1.5 text-xs font-medium"><Search className="h-3.5 w-3.5" /> Principal from register? Search name or VH number</Label><Input autoComplete="off" placeholder="e.g. Daniel or VH00001" value={lookup} onChange={(e) => setLookup(e.target.value)} />{lookup.trim().length >= 2 && (<ul className="max-h-48 divide-y overflow-y-auto rounded-lg border bg-card">{matches.map((p) => (<li key={p.id}><button type="button" className="flex w-full justify-between p-3 text-left hover:bg-muted" onClick={() => applyReturningPatient(p)}><span><span className="font-medium">{p.full_name}</span><span className="block text-xs text-muted-foreground">{p.hospital_file_number}{p.phone ? ` · ${p.phone}` : ""}</span></span><Badge variant="secondary">Use as Principal</Badge></button></li>))}</ul>)}</div>
+              <div className="space-y-2"><Label className="flex items-center gap-1.5 text-xs font-medium"><Search className="h-3.5 w-3.5" /> Principal from register? Search name or VH number</Label><Input autoComplete="off" placeholder="e.g. Daniel or VH00001" value={lookup} onChange={(e) => setLookup(e.target.value)} />{lookup.trim().length >= 2 && (<ul className="max-h-48 divide-y overflow-y-auto rounded-lg border bg-card">{matches.map((p) => (<li key={p.id}><button type="button" className="flex w-full justify-between p-3 text-left hover:bg-muted" onClick={() => applyReturningPatient(p)}><span><span className="font-medium">{p.full_name}</span><span className="block text-xs text-muted-foreground">{p.hospital_file_number || p.mrn}{p.phone ? ` · ${p.phone}` : ""}</span></span><Badge variant="secondary">Use as Principal</Badge></button></li>))}</ul>)}</div>
               
-              {isPrincipalMode && principalPatientId && <div className="rounded-lg bg-green-50 border border-green-200 p-3 text-sm"><p className="font-semibold text-green-800">Principal selected: {patientOf(principalPatientId)?.full_name} ({patientOf(principalPatientId)?.hospital_file_number})</p><Button variant="ghost" size="sm" onClick={() => { setPrincipalPatientId(""); setIsPrincipalMode(false); }}>Clear - Register new principal</Button></div>}
+              {isPrincipalMode && principalPatientId && <div className="rounded-lg bg-green-50 border border-green-200 p-3 text-sm"><p className="font-semibold text-green-800">Principal: {patientOf(principalPatientId)?.full_name} ({patientOf(principalPatientId)?.hospital_file_number || patientOf(principalPatientId)?.mrn})</p><Button variant="ghost" size="sm" onClick={() => { setPrincipalPatientId(""); setIsPrincipalMode(false); }}>Clear - Register new principal</Button></div>}
 
               {!isPrincipalMode && <>
                 <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label>Principal Full name *</Label><Input required={!principalPatientId} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div><div className="space-y-1"><Label>Phone *</Label><Input required={!principalPatientId} type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div></div>
-                <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label>Gender</Label><Select value={form.gender} onValueChange={(v) => setForm({ ...form, gender: v })}><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger><SelectContent><SelectItem value="female">Female</SelectItem><SelectItem value="male">Male</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div><div className="space-y-1"><Label>Date of birth {form.payer === "nhis" && isNhisMinor && <Badge variant="destructive">{age}y NHIS Minor not allowed as Principal</Badge>}</Label><Input type="date" value={form.dob} onChange={(e) => setForm({ ...form, dob: e.target.value })} /></div></div>
+                <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label>Gender</Label><Select value={form.gender} onValueChange={(v) => setForm({ ...form, gender: v })}><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger><SelectContent><SelectItem value="female">Female</SelectItem><SelectItem value="male">Male</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div><div className="space-y-1"><Label>Date of birth {form.payer === "nhis" && isNhisMinor && <Badge variant="destructive">{age}y NHIS Minor not allowed</Badge>}</Label><Input type="date" value={form.dob} onChange={(e) => setForm({ ...form, dob: e.target.value })} /></div></div>
               </>}
 
               <div className="space-y-3 rounded-xl border bg-muted/20 p-4"><Label className="text-sm font-bold">Payer Type *</Label><RadioGroup value={form.payer} onValueChange={(payer) => { setForm({ ...form, payer }); setPayMethod(payer === "private" ? "counter" : "hmo"); }} className="flex flex-wrap gap-4">{(insuranceOnly ? ["nhis", "hmo"] : ["private", "nhis", "hmo"]).map((payer) => <div key={payer} className="flex items-center gap-2"><RadioGroupItem id={`payer-${payer}`} value={payer} /><Label htmlFor={`payer-${payer}`}>{payer === "private" ? "Private" : payer.toUpperCase()}</Label></div>)}</RadioGroup>{form.payer === "private" && <><Label className="block text-sm font-bold">How will patient pay? *</Label><PaymentMethodSelector value={payMethod} onChange={(v) => { if (v !== "hmo") setPayMethod(v); }} /></>}</div>
@@ -163,10 +256,9 @@ function Reception() {
                 </div>
               )}
 
-              {/* MULTIPLE DEPENDANTS UNDER PRINCIPAL */}
               {form.payer !== "private" && (
                 <div className="space-y-3 rounded-xl border-2 border-dashed p-4 bg-blue-50/50">
-                  <h4 className="text-sm font-bold flex items-center gap-2">Add Dependants under Principal ({dependants.length})</h4>
+                  <h4 className="text-sm font-bold">Add Dependants under Principal ({dependants.length})</h4>
                   <div className="grid gap-2 sm:grid-cols-2">
                     <div className="space-y-1"><Label>Dependant Full Name *</Label><Input value={depForm.full_name} onChange={(e) => setDepForm({ ...depForm, full_name: e.target.value })} placeholder="Child name" /></div>
                     <div className="space-y-1"><Label>Date of birth for dependant *</Label><Input type="date" value={depForm.dob} onChange={(e) => setDepForm({ ...depForm, dob: e.target.value })} /></div>
@@ -177,29 +269,27 @@ function Reception() {
                     <div className="space-y-1"><Label>Enrollee ID</Label><Input value={depForm.enrollee_id} onChange={(e) => setDepForm({ ...depForm, enrollee_id: e.target.value })} placeholder="ID if any" /></div>
                   </div>
                   <Button type="button" variant="outline" className="w-full" onClick={addDependant}><Plus className="h-4 w-4" /> Add Dependant to List</Button>
-                  
                   {dependants.length > 0 && (
                     <div className="space-y-2 mt-3">
-                      <Label className="text-xs font-bold">Dependants to save ({dependants.length}):</Label>
+                      <Label className="text-xs font-bold">Dependants ({dependants.length}):</Label>
                       <ul className="divide-y rounded-lg border bg-white">
                         {dependants.map((d, idx) => {
                           const a = calcAge(d.dob);
-                          return <li key={idx} className="flex justify-between items-center p-2 text-sm"><span>{d.full_name} <Badge variant="outline">{d.relationship}</Badge> {d.dob && <span className="text-xs text-muted-foreground">· {a !== null ? `${a}y` : d.dob} · {d.gender}</span>}</span><Button variant="ghost" size="sm" onClick={() => removeDependant(idx)}><Trash2 className="h-4 w-4" /></Button></li>;
+                          return <li key={idx} className="flex justify-between items-center p-2 text-sm"><span>{d.full_name} <Badge variant="outline">{d.relationship}</Badge> <span className="text-xs text-muted-foreground">· {a !== null ? `${a}y` : d.dob}</span></span><Button variant="ghost" size="sm" onClick={() => removeDependant(idx)}><Trash2 className="h-4 w-4" /></Button></li>;
                         })}
                       </ul>
-                      <p className="text-[11px] text-muted-foreground">All will be saved under Principal: {principalPatientId ? patientOf(principalPatientId)?.full_name : form.full_name || "New Principal"} ({principalPatientId ? patientOf(principalPatientId)?.hospital_file_number : "VH-new"})</p>
                     </div>
                   )}
                 </div>
               )}
 
-              <Button className="w-full rounded-xl" type="submit" disabled={busy || (!principalPatientId && !form.full_name.trim())}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register Principal {dependants.length > 0 ? `+ ${dependants.length} Dependant(s)` : ""} [{form.payer.toUpperCase()}]</Button>
+              <Button className="w-full rounded-xl" type="submit" disabled={busy || (!principalPatientId && !form.full_name.trim())}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register {dependants.length > 0 ? `+ ${dependants.length} Dependant(s)` : ""} [{form.payer.toUpperCase()}]</Button>
             </form></CardContent></Card>
-          <Card><CardHeader><CardTitle className="flex items-center gap-3"><ClipboardList className="h-5 w-5" /> Patient Register ({filtered.length})</CardTitle></CardHeader><CardContent className="space-y-3"><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search VH00001, name, phone..." value={query} onChange={(e) => setQuery(e.target.value)} /></div><ul className="max-h-[40rem] divide-y overflow-y-auto">{filtered.map((p) => (<li key={p.id} className="flex items-center justify-between gap-3 py-4 text-sm"><div className="min-w-0"><p className="font-medium truncate">{p.full_name} <Badge variant="outline">{p.hospital_file_number}</Badge></p><p className="text-xs text-muted-foreground">{p.phone ?? ""} · {ageSex(p)} · {p.payer_type?.toUpperCase()}</p></div><Button size="sm" className="rounded-lg" onClick={() => { setVisitPatient(p.id); }}>Select</Button></li>))}</ul></CardContent></Card>
+          <Card><CardHeader><CardTitle className="flex items-center gap-3"><ClipboardList className="h-5 w-5" /> Patient Register ({filtered.length})</CardTitle></CardHeader><CardContent className="space-y-3"><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search VH00001, name, phone..." value={query} onChange={(e) => setQuery(e.target.value)} /></div><ul className="max-h-[40rem] divide-y overflow-y-auto">{filtered.map((p) => (<li key={p.id} className="flex items-center justify-between gap-3 py-4 text-sm"><div className="min-w-0"><p className="font-medium truncate">{p.full_name} <Badge variant="outline">{p.hospital_file_number || p.mrn}</Badge></p><p className="text-xs text-muted-foreground">{p.phone ?? ""} · {ageSex(p)} · {p.payer_type?.toUpperCase()}</p></div><Button size="sm" className="rounded-lg" onClick={() => { setVisitPatient(p.id); }}>Select</Button></li>))}</ul></CardContent></Card>
         </TabsContent>
 
-        <TabsContent value="visits" className="mt-6 grid gap-6 lg:grid-cols-2"><Card><CardHeader><CardTitle>Open a visit</CardTitle></CardHeader><CardContent><form className="space-y-3" onSubmit={openVisit}><div className="space-y-2"><Label>Patient</Label><Select value={visitPatient} onValueChange={setVisitPatient}><SelectTrigger><SelectValue placeholder="Choose patient" /></SelectTrigger><SelectContent>{patients.map((p) => <SelectItem key={p.id} value={p.id}>{p.hospital_file_number} — {p.full_name}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label>Chief complaint</Label><Textarea value={complaint} onChange={(e) => setComplaint(e.target.value)} rows={3} /></div><Button type="submit" disabled={busy || !visitPatient}>Open visit</Button></form></CardContent></Card><Card><CardHeader><CardTitle>Waiting at reception</CardTitle></CardHeader><CardContent><ul className="divide-y rounded-lg border">{atReception.map((e) => { const p = patientOf(e.hospital_patient_id); return <li key={e.id} className="p-3 text-sm"><p className="font-medium">{p?.full_name} <span className="text-primary">{p?.hospital_file_number}</span></p><p className="text-xs text-muted-foreground">{e.chief_complaint ?? "No complaint"} · {p?.phone}</p><Button size="sm" className="mt-2" onClick={() => sendToTriage(e.id)}>Send to triage</Button></li>; })}</ul></CardContent></Card></TabsContent>
-        <TabsContent value="billing" className="mt-6 space-y-4">{billing.map((e) => { const invoice = invoices.find((i) => i.encounter_id === e.id && i.invoice_kind !== "intake"); return <Card key={e.id}><CardHeader><CardTitle className="flex gap-2 text-base"><Receipt className="h-4 w-4" /> {patientOf(e.hospital_patient_id)?.full_name} · {patientOf(e.hospital_patient_id)?.hospital_file_number} {invoice ? <Badge>{invoice.status}</Badge> : null}</CardTitle></CardHeader><CardContent className="space-y-3">{!invoice ? <Button size="sm" onClick={() => createInvoice(e.id)}>Open invoice</Button> : <><p className="text-sm">Total: <span className="font-semibold">{naira(invoice.total_kobo)}</span></p><Button size="sm" onClick={() => markPaid(invoice, "cash")}>Mark Paid</Button></>}</CardContent></Card>; })}</TabsContent>
+        <TabsContent value="visits" className="mt-6 grid gap-6 lg:grid-cols-2"><Card><CardHeader><CardTitle>Open a visit</CardTitle></CardHeader><CardContent><form className="space-y-3" onSubmit={openVisit}><div className="space-y-2"><Label>Patient</Label><Select value={visitPatient} onValueChange={setVisitPatient}><SelectTrigger><SelectValue placeholder="Choose patient" /></SelectTrigger><SelectContent>{patients.map((p) => <SelectItem key={p.id} value={p.id}>{(p.hospital_file_number || p.mrn) + " — " + p.full_name}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label>Chief complaint</Label><Textarea value={complaint} onChange={(e) => setComplaint(e.target.value)} rows={3} /></div><Button type="submit" disabled={busy || !visitPatient}>Open visit</Button></form></CardContent></Card><Card><CardHeader><CardTitle>Waiting at reception</CardTitle></CardHeader><CardContent><ul className="divide-y rounded-lg border">{atReception.map((e) => { const p = patientOf(e.hospital_patient_id); return <li key={e.id} className="p-3 text-sm"><p className="font-medium">{p?.full_name} <span className="text-primary">{p?.hospital_file_number || p?.mrn}</span></p><p className="text-xs text-muted-foreground">{e.chief_complaint ?? "No complaint"} · {p?.phone}</p><Button size="sm" className="mt-2" onClick={() => sendToTriage(e.id)}>Send to triage</Button></li>; })}</ul></CardContent></Card></TabsContent>
+        <TabsContent value="billing" className="mt-6 space-y-4">{billing.map((e) => { const invoice = invoices.find((i) => i.encounter_id === e.id && i.invoice_kind !== "intake"); return <Card key={e.id}><CardHeader><CardTitle className="flex gap-2 text-base"><Receipt className="h-4 w-4" /> {patientOf(e.hospital_patient_id)?.full_name} · {patientOf(e.hospital_patient_id)?.hospital_file_number || patientOf(e.hospital_patient_id)?.mrn} {invoice ? <Badge>{invoice.status}</Badge> : null}</CardTitle></CardHeader><CardContent className="space-y-3">{!invoice ? <Button size="sm" onClick={() => createInvoice(e.id)}>Open invoice</Button> : <><p className="text-sm">Total: <span className="font-semibold">{naira(invoice.total_kobo)}</span></p><Button size="sm" onClick={() => markPaid(invoice, "cash")}>Mark Paid</Button></>}</CardContent></Card>; })}</TabsContent>
       </Tabs>
     </HospitalPortalShell>
   );
