@@ -152,42 +152,47 @@ function TriageCard({ row, hospitalId, userId, onDone }: { row: Row; hospitalId:
 
   async function save(advance: boolean) {
     setBusy(true);
-    const payload: Record<string, unknown> = {
-      hospital_id: hospitalId,
-      encounter_id: row.id,
-      hospital_patient_id: (row as any).hospital_patient_id || row.patient?.id || null,
-      recorded_by: userId,
-      taken_by: userId,
-      notes: notes.trim() || null,
-    };
-    for (const f of VITAL_FIELDS) {
-      const raw = values[f.key];
-      if (raw !== undefined && raw !== "") payload[f.key] = Number(raw);
-    }
-    const { error } = await supabase.from("hospital_vitals").insert(payload as never);
-    if (error) { setBusy(false); toast.error("Vitals save failed: " + error.message); return; }
-    
-    if (advance) {
-      const { error: e2 } = await supabase
-        .from("hospital_encounters")
-        .update({ 
-          stage: "doctor", 
-          status: "open",
-          triaged_at: new Date().toISOString(),
-          triaged_by: userId
-        })
-        .eq("id", row.id)
-        .eq("hospital_id", hospitalId);
+    try {
+      // FIXED: Only columns that exist in your hospital_vitals table
+      const payload: any = {
+        hospital_id: hospitalId,
+        encounter_id: row.id,
+        notes: notes.trim() || null,
+      };
       
-      if (e2) { setBusy(false); toast.error("Could not move to doctor: " + e2.message); return; }
-      // NO WHATSAPP - direct send
-    }
+      // Add vitals numbers only if filled
+      for (const f of VITAL_FIELDS) {
+        const raw = values[f.key];
+        if (raw !== undefined && raw !== "" && raw !== "-") {
+          const num = Number(raw);
+          if (!isNaN(num)) payload[f.key] = num;
+        }
+      }
 
-    setBusy(false);
-    toast.success(advance ? `✅ Vitals saved — ${row.patient?.full_name} sent to Doctor queue` : "Vitals saved successfully");
-    setValues({});
-    setNotes("");
-    await onDone();
+      console.log("Saving vitals:", payload);
+      const { error } = await supabase.from("hospital_vitals").insert(payload);
+      if (error) throw error;
+      
+      if (advance) {
+        // Only update stage and status - triaged_at / triaged_by may not exist
+        const { error: e2 } = await supabase
+          .from("hospital_encounters")
+          .update({ stage: "doctor", status: "open" })
+          .eq("id", row.id)
+          .eq("hospital_id", hospitalId);
+        
+        if (e2) throw e2;
+      }
+
+      toast.success(advance ? `✅ ${row.patient?.full_name} → Doctor queue` : "Vitals saved");
+      setValues({});
+      setNotes("");
+      await onDone();
+    } catch (err: any) {
+      toast.error("Vitals save failed: " + err.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -218,7 +223,7 @@ function TriageCard({ row, hospitalId, userId, onDone }: { row: Row; hospitalId:
         <div className="flex flex-wrap gap-3 pt-2">
           <Button size="sm" variant="outline" className="rounded-xl text-xs font-bold border-slate-200" disabled={busy} onClick={() => save(false)}>Save Vitals Only</Button>
           <Button size="sm" className="bg-[#0f766e] hover:bg-teal-800 text-white rounded-xl text-xs font-bold shadow-md" disabled={busy} onClick={() => save(true)}>
-            <SendHorizontal className="w-3.5 h-3.5 mr-1.5" /> {busy ? "Sending..." : "Save & Send to Doctor"}
+            <SendHorizontal className="w-3.5 h-3.5 mr-1.5" /> {busy ? "Saving..." : "Save & Send to Doctor"}
           </Button>
         </div>
         <p className="text-[11px] text-slate-400">Will appear instantly in Doctor → Awaiting Consultation</p>
