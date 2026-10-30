@@ -62,7 +62,6 @@ function Reception() {
   const load = useCallback(async () => {
     if (!hospitalId) return;
     setLoading(true);
-    // FIXED: Use select("*") so missing column never breaks load
     const patientQuery = supabase.from("hospital_patients").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200);
     const encounterQuery = supabase.from("hospital_encounters").select("*").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false });
     const invoiceQuery = supabase.from("hospital_invoices").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false });
@@ -82,7 +81,6 @@ function Reception() {
     let filteredPatients = (p.data ?? []) as Patient[];
     let filteredEncounters = (e.data ?? []) as Encounter[];
 
-    // Safe filter - works even if payer_type missing
     if (insuranceOnly) {
       filteredPatients = filteredPatients.filter(p => ["nhis","hmo"].includes((p.payer_type || "").toLowerCase()));
       filteredEncounters = filteredEncounters.filter(e => ["nhis","hmo"].includes(((e as any).payer_type || "").toLowerCase()));
@@ -185,7 +183,6 @@ function Reception() {
             created_by: user?.id ?? null
           }).select("id").maybeSingle();
 
-          // Try dependant table - don't fail if table doesn't exist
           try {
             await supabase.from("hospital_hmo_dependants").insert({
               hospital_id: hospitalId,
@@ -215,7 +212,7 @@ function Reception() {
   }
 
   async function startVisit(patientId: string, chiefComplaint: string, type: string) { if (!hospitalId || !patientId) return false; setBusy(true); const { error } = await supabase.from("hospital_encounters").insert({ hospital_id: hospitalId, hospital_patient_id: patientId, chief_complaint: chiefComplaint.trim() || null, visit_type: type, opened_by: user?.id ?? null }); setBusy(false); if (error) { toast.error(error.message); return false; } toast.success("Visit opened"); await load(); return true; }
-  async function openVisit(ev: React.FormEvent) { ev.preventDefault(); if (await startVisit(visitPatient, complaint, visitType)) setComplaint(""); }
+  async function openVisit(ev: React.FormEvent) { ev.preventDefault(); if (await startVisit(visitPatient, complaint, visitType)) { setComplaint(""); setTab("dashboard"); } }
   async function sendToTriage(id: string) { const { error } = await supabase.from("hospital_encounters").update({ stage: "triage" }).eq("id", id).eq("hospital_id", hospitalId ?? ""); if (error) { toast.error(error.message); return; } toast.success("Sent to triage"); await load(); }
   async function createInvoice(encounterId: string) { if (!hospitalId) return; const { error } = await supabase.from("hospital_invoices").insert({ hospital_id: hospitalId, encounter_id: encounterId, issued_by: user?.id ?? null }); if (error) { toast.error(error.message); return; } toast.success("Invoice opened"); await load(); }
   async function markPaid(invoice: Invoice, method: string) { if (!hospitalId) return; const { error } = await supabase.rpc("hms_record_invoice_collection", { _hospital_id: hospitalId, _invoice_id: invoice.id, _amount_kobo: invoice.total_kobo - invoice.amount_paid_kobo, _method: method }); if (error) { toast.error(error.message); return; } toast.success("Collection recorded"); await load(); }
@@ -236,7 +233,7 @@ function Reception() {
             <CardContent><form className="space-y-4" onSubmit={registerPatient}>
               <div className="space-y-2"><Label className="flex items-center gap-1.5 text-xs font-medium"><Search className="h-3.5 w-3.5" /> Principal from register? Search name or VH number</Label><Input autoComplete="off" placeholder="e.g. Daniel or VH00001" value={lookup} onChange={(e) => setLookup(e.target.value)} />{lookup.trim().length >= 2 && (<ul className="max-h-48 divide-y overflow-y-auto rounded-lg border bg-card">{matches.map((p) => (<li key={p.id}><button type="button" className="flex w-full justify-between p-3 text-left hover:bg-muted" onClick={() => applyReturningPatient(p)}><span><span className="font-medium">{p.full_name}</span><span className="block text-xs text-muted-foreground">{p.hospital_file_number || p.mrn}{p.phone ? ` · ${p.phone}` : ""}</span></span><Badge variant="secondary">Use as Principal</Badge></button></li>))}</ul>)}</div>
               
-              {isPrincipalMode && principalPatientId && <div className="rounded-lg bg-green-50 border border-green-200 p-3 text-sm"><p className="font-semibold text-green-800">Principal: {patientOf(principalPatientId)?.full_name} ({patientOf(principalPatientId)?.hospital_file_number || patientOf(principalPatientId)?.mrn})</p><Button variant="ghost" size="sm" onClick={() => { setPrincipalPatientId(""); setIsPrincipalMode(false); }}>Clear - Register new principal</Button></div>}
+              {isPrincipalMode && principalPatientId && <div className="rounded-lg bg-green-50 border border-green-200 p-3 text-sm"><p className="font-semibold text-green-800">Principal: {patientOf(principalPatientId)?.full_name} ({patientOf(principalPatientId)?.hospital_file_number || patientOf(principalPatientId)?.mrn})</p><Button variant="ghost" size="sm" type="button" onClick={() => { setPrincipalPatientId(""); setIsPrincipalMode(false); }}>Clear - Register new principal</Button></div>}
 
               {!isPrincipalMode && <>
                 <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label>Principal Full name *</Label><Input required={!principalPatientId} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div><div className="space-y-1"><Label>Phone *</Label><Input required={!principalPatientId} type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div></div>
@@ -275,7 +272,7 @@ function Reception() {
                       <ul className="divide-y rounded-lg border bg-white">
                         {dependants.map((d, idx) => {
                           const a = calcAge(d.dob);
-                          return <li key={idx} className="flex justify-between items-center p-2 text-sm"><span>{d.full_name} <Badge variant="outline">{d.relationship}</Badge> <span className="text-xs text-muted-foreground">· {a !== null ? `${a}y` : d.dob}</span></span><Button variant="ghost" size="sm" onClick={() => removeDependant(idx)}><Trash2 className="h-4 w-4" /></Button></li>;
+                          return <li key={idx} className="flex justify-between items-center p-2 text-sm"><span>{d.full_name} <Badge variant="outline">{d.relationship}</Badge> <span className="text-xs text-muted-foreground">· {a !== null ? `${a}y` : d.dob}</span></span><Button variant="ghost" size="sm" type="button" onClick={() => removeDependant(idx)}><Trash2 className="h-4 w-4" /></Button></li>;
                         })}
                       </ul>
                     </div>
@@ -285,11 +282,31 @@ function Reception() {
 
               <Button className="w-full rounded-xl" type="submit" disabled={busy || (!principalPatientId && !form.full_name.trim())}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register {dependants.length > 0 ? `+ ${dependants.length} Dependant(s)` : ""} [{form.payer.toUpperCase()}]</Button>
             </form></CardContent></Card>
-          <Card><CardHeader><CardTitle className="flex items-center gap-3"><ClipboardList className="h-5 w-5" /> Patient Register ({filtered.length})</CardTitle></CardHeader><CardContent className="space-y-3"><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search VH00001, name, phone..." value={query} onChange={(e) => setQuery(e.target.value)} /></div><ul className="max-h-[40rem] divide-y overflow-y-auto">{filtered.map((p) => (<li key={p.id} className="flex items-center justify-between gap-3 py-4 text-sm"><div className="min-w-0"><p className="font-medium truncate">{p.full_name} <Badge variant="outline">{p.hospital_file_number || p.mrn}</Badge></p><p className="text-xs text-muted-foreground">{p.phone ?? ""} · {ageSex(p)} · {p.payer_type?.toUpperCase()}</p></div><Button size="sm" className="rounded-lg" onClick={() => { setVisitPatient(p.id); }}>Select</Button></li>))}</ul></CardContent></Card>
+          <Card><CardHeader><CardTitle className="flex items-center gap-3"><ClipboardList className="h-5 w-5" /> Patient Register ({filtered.length})</CardTitle></CardHeader><CardContent className="space-y-3"><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search VH00001, name, phone..." value={query} onChange={(e) => setQuery(e.target.value)} /></div><ul className="max-h-[40rem] divide-y overflow-y-auto">{filtered.map((p) => (
+            <li key={p.id} className="flex items-center justify-between gap-3 py-4 text-sm">
+              <div className="min-w-0">
+                <p className="font-medium truncate">{p.full_name} <Badge variant="outline">{p.hospital_file_number || p.mrn}</Badge></p>
+                <p className="text-xs text-muted-foreground">{p.phone ?? ""} · {ageSex(p)} · {p.payer_type?.toUpperCase()}</p>
+              </div>
+              {/* FIXED BUTTON - now clickable and opens visit */}
+              <Button 
+                size="sm" 
+                type="button"
+                className="rounded-full bg-[#0e5a6a] hover:bg-[#0a4551] text-white px-4 pointer-events-auto relative z-10 cursor-pointer" 
+                onClick={() => { 
+                  setVisitPatient(p.id); 
+                  setTab("visits"); 
+                  toast.success(`Selected ${p.full_name} - add complaint & open visit`);
+                }}
+              >
+                Select
+              </Button>
+            </li>
+          ))}</ul></CardContent></Card>
         </TabsContent>
 
-        <TabsContent value="visits" className="mt-6 grid gap-6 lg:grid-cols-2"><Card><CardHeader><CardTitle>Open a visit</CardTitle></CardHeader><CardContent><form className="space-y-3" onSubmit={openVisit}><div className="space-y-2"><Label>Patient</Label><Select value={visitPatient} onValueChange={setVisitPatient}><SelectTrigger><SelectValue placeholder="Choose patient" /></SelectTrigger><SelectContent>{patients.map((p) => <SelectItem key={p.id} value={p.id}>{(p.hospital_file_number || p.mrn) + " — " + p.full_name}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label>Chief complaint</Label><Textarea value={complaint} onChange={(e) => setComplaint(e.target.value)} rows={3} /></div><Button type="submit" disabled={busy || !visitPatient}>Open visit</Button></form></CardContent></Card><Card><CardHeader><CardTitle>Waiting at reception</CardTitle></CardHeader><CardContent><ul className="divide-y rounded-lg border">{atReception.map((e) => { const p = patientOf(e.hospital_patient_id); return <li key={e.id} className="p-3 text-sm"><p className="font-medium">{p?.full_name} <span className="text-primary">{p?.hospital_file_number || p?.mrn}</span></p><p className="text-xs text-muted-foreground">{e.chief_complaint ?? "No complaint"} · {p?.phone}</p><Button size="sm" className="mt-2" onClick={() => sendToTriage(e.id)}>Send to triage</Button></li>; })}</ul></CardContent></Card></TabsContent>
-        <TabsContent value="billing" className="mt-6 space-y-4">{billing.map((e) => { const invoice = invoices.find((i) => i.encounter_id === e.id && i.invoice_kind !== "intake"); return <Card key={e.id}><CardHeader><CardTitle className="flex gap-2 text-base"><Receipt className="h-4 w-4" /> {patientOf(e.hospital_patient_id)?.full_name} · {patientOf(e.hospital_patient_id)?.hospital_file_number || patientOf(e.hospital_patient_id)?.mrn} {invoice ? <Badge>{invoice.status}</Badge> : null}</CardTitle></CardHeader><CardContent className="space-y-3">{!invoice ? <Button size="sm" onClick={() => createInvoice(e.id)}>Open invoice</Button> : <><p className="text-sm">Total: <span className="font-semibold">{naira(invoice.total_kobo)}</span></p><Button size="sm" onClick={() => markPaid(invoice, "cash")}>Mark Paid</Button></>}</CardContent></Card>; })}</TabsContent>
+        <TabsContent value="visits" className="mt-6 grid gap-6 lg:grid-cols-2"><Card data-visit-form><CardHeader><CardTitle>Open a visit</CardTitle></CardHeader><CardContent><form className="space-y-3" onSubmit={openVisit}><div className="space-y-2"><Label>Patient</Label><Select value={visitPatient} onValueChange={setVisitPatient}><SelectTrigger><SelectValue placeholder="Choose patient" /></SelectTrigger><SelectContent>{patients.map((p) => <SelectItem key={p.id} value={p.id}>{(p.hospital_file_number || p.mrn) + " — " + p.full_name}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label>Chief complaint</Label><Textarea value={complaint} onChange={(e) => setComplaint(e.target.value)} rows={3} placeholder="e.g. Fever, headache..." /></div><Button type="submit" disabled={busy || !visitPatient}>Open visit</Button></form></CardContent></Card><Card><CardHeader><CardTitle>Waiting at reception</CardTitle></CardHeader><CardContent><ul className="divide-y rounded-lg border">{atReception.map((e) => { const p = patientOf(e.hospital_patient_id); return <li key={e.id} className="p-3 text-sm"><p className="font-medium">{p?.full_name} <span className="text-primary">{p?.hospital_file_number || p?.mrn}</span></p><p className="text-xs text-muted-foreground">{e.chief_complaint ?? "No complaint"} · {p?.phone}</p><Button size="sm" className="mt-2" type="button" onClick={() => sendToTriage(e.id)}>Send to triage</Button></li>; })}</ul></CardContent></Card></TabsContent>
+        <TabsContent value="billing" className="mt-6 space-y-4">{billing.map((e) => { const invoice = invoices.find((i) => i.encounter_id === e.id && i.invoice_kind !== "intake"); return <Card key={e.id}><CardHeader><CardTitle className="flex gap-2 text-base"><Receipt className="h-4 w-4" /> {patientOf(e.hospital_patient_id)?.full_name} · {patientOf(e.hospital_patient_id)?.hospital_file_number || patientOf(e.hospital_patient_id)?.mrn} {invoice ? <Badge>{invoice.status}</Badge> : null}</CardTitle></CardHeader><CardContent className="space-y-3">{!invoice ? <Button size="sm" type="button" onClick={() => createInvoice(e.id)}>Open invoice</Button> : <><p className="text-sm">Total: <span className="font-semibold">{naira(invoice.total_kobo)}</span></p><Button size="sm" type="button" onClick={() => markPaid(invoice, "cash")}>Mark Paid</Button></>}</CardContent></Card>; })}</TabsContent>
       </Tabs>
     </HospitalPortalShell>
   );
