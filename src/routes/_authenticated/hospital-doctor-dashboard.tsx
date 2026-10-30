@@ -141,13 +141,12 @@ function DoctorBeautifulDashboard() {
     data.sort((a,b)=> new Date(b.date).getTime() - new Date(a.date).getTime()); setHistoryData(data); setHistoryOpen(true);
   };
 
-  // ===== PLATFORM ICD-10 - WORKS GENERALLY - NO hospital_id - REPLACED ADMIN CATALOG =====
+  // ===== PLATFORM ICD-10 - WORKS GENERALLY - NO hospital_id =====
   const searchICD = async (q:string) => { 
     setIcdSearch(q); 
     if(q.length<1){ setIcdResults([]); return; }
     let results:any[]=[];
     try{
-      // PLATFORM ICD-10 TABLE - Works Generally - No hospital_id filter
       const {data}=await supabase.from("icd10_codes").select("code, description").or(`code.ilike.%${q}%,description.ilike.%${q}%`).limit(50);
       if(data?.length) results=[...results, ...data.map((d:any)=>({code:d.code, description:d.description, source:"PLATFORM ICD-10 - Works Generally - WHO"}))];
     }catch{}
@@ -178,7 +177,6 @@ function DoctorBeautifulDashboard() {
   const searchDiagCatalog = async (q:string) => { 
     setDiagCatalogSearch(q); 
     if(q.length<1){ setDiagCatalogResults([]); return; }
-    // ALSO PLATFORM ICD-10 - Works Generally - Same as above - Replaced admin catalog
     let results:any[]=[];
     try{
       const {data}=await supabase.from("icd10_codes").select("code, description").or(`code.ilike.%${q}%,description.ilike.%${q}%`).limit(50);
@@ -204,15 +202,90 @@ function DoctorBeautifulDashboard() {
   const runAiSuggest = async () => { if(!selected) return; setAiLoading(true); try{ const c=(selected.chief_complaint||"").toLowerCase(); if(c.includes("fever")){ setDiagnoses([{code:"B54", description:"Malaria", source:"PLATFORM ICD-10 - Works Generally"}]); await searchDrugs("artemether"); } toast.success("AI seeded - Check diagnosis + drugs dropdown - Platform ICD-10"); } finally { setAiLoading(false); } };
   const checkStock = async () => { if(prescriptionRows.length===0) return true; try{ for(const row of prescriptionRows){ const {data}=await supabase.from("hospital_pharmacy_stock").select("drug_name, quantity_available").ilike("drug_name", `%${row.drug_description.split(" ")[0]}%`).limit(1); if(data?.[0] && Number(data[0].quantity_available) < Number(row.total_qty)){ toast.error(`NOT AVAILABLE: ${row.drug_description} - Need ${row.total_qty}, Available ${data[0].quantity_available}`, {duration:6000}); return false; } } return true; }catch{ return true; } };
   const sendPrescriptionsToPharmacy = async () => { if(prescriptionRows.length===0){ toast.error("Add drugs via dropdown first - Search catalog"); return; } setSavingRx(true); try{ const ok=await checkStock(); if(!ok){ setSavingRx(false); return; } const patient=selected.patient; const hmo=patient?.hmo_name||"Private"; const isPrivate=!hmo||hmo.toLowerCase()==="private"; const bulk=prescriptionRows.map(r=>({ encounter_id:selected.id, hospital_id:hospitalId, hospital_patient_id:selected.hospital_patient_id, drug_name:r.drug_description, drug_code:r.drug_code, dosage:r.qty_once, frequency:r.time_freq, freq_period:r.freq_period, duration:`${r.presc_period} days`, quantity:r.total_qty, price:r.price, hmo_name:hmo, source:r.source, status: isPrivate ? "awaiting_pharmacy_stock_check" : "awaiting_nhis_vetting", patient_name:patient.full_name, patient_mrn:patient.mrn||patient.hospital_file_number, patient_phone:patient.phone, patient_type:isPrivate?"private":"hmo", qty_taken_once:r.qty_once, time_freq:r.time_freq, presc_period:r.presc_period, total_quantity:r.total_qty, remarks:r.remarks })); const {error}=await supabase.from("hospital_prescriptions").insert(bulk as any); if(error) throw error; toast.success(`✅ ${prescriptionRows.length} drugs bulk sent to ${isPrivate ? "Pharmacy" : "NHIS Desk"} - ${getTariff().displayType}`); setRxSent(true); }catch(e:any){ toast.error(e.message); } finally { setSavingRx(false); } };
+
+  // ===== FIXED FINISH CONSULTATION - NO .catch() - FIXES YOUR ERROR =====
   const finishConsultation = async () => {
-    if(!selected) return; if(!rxSent && prescriptionRows.length>0){ toast.error("Send prescriptions first"); return; } if(diagnoses.length===0 && !note.trim()){ toast.error("Add diagnosis or notes"); return; } setSaving(true);
+    if(!selected) return; 
+    if(!rxSent && prescriptionRows.length>0){ toast.error("Send prescriptions first"); return; } 
+    if(diagnoses.length===0 && !note.trim()){ toast.error("Add diagnosis or notes"); return; } 
+    setSaving(true);
     try{
-      const patient=selected.patient; const hmo=patient?.hmo_name||"Private"; const isPrivate=!hmo||hmo.toLowerCase()==="private"; const nextStage=isPrivate?"pharmacy":"nhis";
-      await supabase.from("hospital_encounters").update({ stage:nextStage, status:isPrivate?"awaiting_pharmacy_stock_check":"awaiting_nhis_vetting", doctor_notes:note, doctor_diagnoses:diagnoses.map((d:any)=>`${d.code} ${d.description}`).join(", "), updated_at:new Date().toISOString(), patient_full_name:patient.full_name, patient_mrn:patient.mrn||patient.hospital_file_number, patient_hmo:hmo }).eq("id", selected.id);
-      if(diagnoses.length){ const diagBulk=diagnoses.map((d:any)=>({ encounter_id:selected.id, hospital_id:hospitalId, hospital_patient_id:selected.hospital_patient_id, icd10_code:d.code, description:d.description, is_primary:diagnoses[0].code===d.code, patient_name:patient.full_name, hmo_name:hmo, source:d.source||"PLATFORM ICD-10 - Works Generally" })); await supabase.from("hospital_diagnoses").insert(diagBulk as any).catch(()=>{}); }
-      if(labs.length||scans.length||procedures.length){ const all=[...labs.map((l:any)=>({...l, order_type:"lab"})), ...scans.map((s:any)=>({...s, order_type:"scan"})), ...procedures.map((p:any)=>({...p, order_type:"procedure"}))]; const bulk=all.map((o:any)=>({ encounter_id:selected.id, hospital_id:hospitalId, hospital_patient_id:selected.hospital_patient_id, test_name:o.name, order_type:o.order_type, price:o.price, hmo_name:hmo, source:o.source, status:isPrivate?"pending":"awaiting_nhis_vetting", patient_name:patient.full_name, patient_mrn:patient.mrn||patient.hospital_file_number })); await supabase.from("hospital_diagnostic_orders").insert(bulk as any).catch(()=>{}); }
-      toast.success(`Finished: ${patient.full_name} → ${isPrivate ? "Pharmacy" : "NHIS Desk"} - Platform ICD-10 ${diagnoses.map(d=>d.code).join(",")} works generally`); setQueue(q=>q.filter((x:any)=>x.id!==selected.id)); setSelected(null); setFullProfile(null); setPrescriptionRows([]); setLabs([]); setScans([]); setProcedures([]); setDiagnoses([]); setNote(""); setRxSent(false); document.getElementById("queue-top")?.scrollIntoView({behavior:"smooth"}); await load();
-    }catch(e:any){ toast.error(e.message); } finally { setSaving(false); }
+      const patient=selected.patient; 
+      const hmo=patient?.hmo_name||"Private"; 
+      const isPrivate=!hmo||hmo.toLowerCase()==="private"; 
+      const nextStage=isPrivate?"pharmacy":"nhis";
+      
+      const {error: encError} = await supabase.from("hospital_encounters").update({ 
+        stage:nextStage, 
+        status:isPrivate?"awaiting_pharmacy_stock_check":"awaiting_nhis_vetting", 
+        doctor_notes:note, 
+        doctor_diagnoses:diagnoses.map((d:any)=>`${d.code} ${d.description}`).join(", "), 
+        updated_at:new Date().toISOString(), 
+        patient_full_name:patient.full_name, 
+        patient_mrn:patient.mrn||patient.hospital_file_number, 
+        patient_hmo:hmo 
+      }).eq("id", selected.id);
+      
+      if(encError) throw encError;
+
+      if(diagnoses.length){
+        try{
+          const diagBulk=diagnoses.map((d:any)=>({ 
+            encounter_id:selected.id, 
+            hospital_id:hospitalId, 
+            hospital_patient_id:selected.hospital_patient_id, 
+            icd10_code:d.code, 
+            description:d.description, 
+            is_primary:diagnoses[0].code===d.code, 
+            patient_name:patient.full_name, 
+            hmo_name:hmo, 
+            source:d.source||"PLATFORM ICD-10 - Works Generally" 
+          }));
+          const {error} = await supabase.from("hospital_diagnoses").insert(diagBulk as any);
+          if(error) console.log("diag insert non-blocking error:", error.message);
+        }catch(e){ console.log("diag insert failed non-blocking", e); }
+      }
+
+      if(labs.length||scans.length||procedures.length){
+        try{
+          const all=[...labs.map((l:any)=>({...l, order_type:"lab"})), ...scans.map((s:any)=>({...s, order_type:"scan"})), ...procedures.map((p:any)=>({...p, order_type:"procedure"}))];
+          const bulk=all.map((o:any)=>({ 
+            encounter_id:selected.id, 
+            hospital_id:hospitalId, 
+            hospital_patient_id:selected.hospital_patient_id, 
+            test_name:o.name, 
+            order_type:o.order_type, 
+            price:o.price, 
+            hmo_name:hmo, 
+            source:o.source, 
+            status:isPrivate?"pending":"awaiting_nhis_vetting", 
+            patient_name:patient.full_name, 
+            patient_mrn:patient.mrn||patient.hospital_file_number 
+          }));
+          const {error} = await supabase.from("hospital_diagnostic_orders").insert(bulk as any);
+          if(error) console.log("orders insert non-blocking error:", error.message);
+        }catch(e){ console.log("orders insert failed non-blocking", e); }
+      }
+
+      toast.success(`Finished: ${patient.full_name} → ${isPrivate ? "Pharmacy" : "NHIS Desk"} - Platform ICD-10 ${diagnoses.map(d=>d.code).join(",")} works generally`); 
+      setQueue(q=>q.filter((x:any)=>x.id!==selected.id)); 
+      setSelected(null); 
+      setFullProfile(null); 
+      setPrescriptionRows([]); 
+      setLabs([]); 
+      setScans([]); 
+      setProcedures([]); 
+      setDiagnoses([]); 
+      setNote(""); 
+      setRxSent(false); 
+      document.getElementById("queue-top")?.scrollIntoView({behavior:"smooth"}); 
+      await load();
+    }catch(e:any){ 
+      console.error(e);
+      toast.error(e.message || "Failed to finish consultation"); 
+    } finally { 
+      setSaving(false); 
+    }
   };
 
   if(loading) return (<HospitalPortalShell ctx={ctx} title="Doctor Work Station" allowed={["hospital_admin","doctor"]}><div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-6 w-6 animate-spin"/></div></HospitalPortalShell>);
@@ -321,7 +394,6 @@ function DoctorBeautifulDashboard() {
                 <Button size="sm" variant="outline" className="rounded-full h-7 text-[11px] gap-1 bg-white" disabled={aiLoading} onClick={runAiSuggest}><Brain className="w-3 h-3"/> AI Add Platform ICD-10 - {getTariff().displayType} - Analytics {analytics.diagnoses} diagnoses today</Button>
               </div>
 
-              {/* PLATFORM ICD-10 - WORKS GENERALLY - REPLACED ADMIN CATALOG */}
               <div className="p-4 space-y-2 border-b bg-emerald-50/30 border-teal-200">
                 <Label className="text-[11px] font-black flex items-center gap-1"><ClipboardList className="w-4 h-4"/> Diagnosis - PLATFORM ICD-10 Works Generally - WHO ICD-10 - No hospital_id - Analytics {analytics.diagnoses} today - Top {analytics.topDiagnosis}</Label>
                 <div className="grid md:grid-cols-2 gap-2">
