@@ -184,7 +184,6 @@ function HospitalAdmin() {
       const res = await registerStaffAccount({ data: { hospitalId, email: staffEmail.trim().toLowerCase(), fullName: staffName.trim(), phone: staffPhone.trim(), jobRole: staffRole, departmentId: staffDept } });
       setCredential(res.password ? { email: res.email, password: res.password, workstation: res.workstation } : null);
       toast.success(res.created ? `Staff created - Login: ${res.email} / ${res.password}` : "Already had login — linked to hospital.");
-      // Copy login immediately
       if (res.password) await navigator.clipboard.writeText(`DCORAMED LOGIN\nEmail: ${res.email}\nPassword: ${res.password}\nRole: ${staffRole}\nURL: https://www.dcoramed.com/login`);
       setStaffName(""); setStaffEmail(""); setStaffPhone(""); await load();
     } catch (err) { toast.error(err instanceof Error ? err.message : "Could not create staff"); } finally { setBusy(false); }
@@ -283,7 +282,16 @@ function HospitalAdmin() {
         </div>
       )}
 
-      {section === "overview" && <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"><StatTile tone="bg-accent/20 text-foreground" icon={<MailQuestion className="h-5 w-5" />} label="Pending requests" value={pendingInvites.length} /><StatTile tone="bg-accent/20 text-foreground" icon={<Users className="h-5 w-5" />} label="Active staff" value={staff.filter((s) => s.is_active).length} /><StatTile tone="bg-accent/20 text-foreground" icon={<Clock className="h-5 w-5" />} label="Patients in building" value={queue.length} /><StatTile tone="bg-accent/20 text-foreground" icon={<ReceiptText className="h-5 w-5" />} label="Unpaid bills" value={invoiceStats.pending} /><StatTile tone="bg-accent/20 text-foreground" icon={<Banknote className="h-5 w-5" />} label="Payments received" value={naira(invoiceStats.paidKobo)} /><StatTile tone="bg-accent/20 text-foreground" icon={<Wallet className="h-5 w-5" />} label="Hospital wallet" value={wallet?.ready ? "Linked" : "Not set up"} /></div>}
+      {section === "overview" && (
+        <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <StatTile color="bg-gradient-to-br from-amber-100 to-orange-200 border-amber-300 text-amber-900" tone="" icon={<MailQuestion className="h-5 w-5 text-amber-700" />} label="Pending requests" value={pendingInvites.length} />
+          <StatTile color="bg-gradient-to-br from-blue-100 to-indigo-200 border-blue-300 text-blue-900" tone="" icon={<Users className="h-5 w-5 text-blue-700" />} label="Active staff" value={staff.filter((s) => s.is_active).length} />
+          <StatTile color="bg-gradient-to-br from-emerald-100 to-teal-200 border-emerald-300 text-emerald-900" tone="" icon={<Clock className="h-5 w-5 text-emerald-700" />} label="Patients in building" value={queue.length} />
+          <StatTile color="bg-gradient-to-br from-rose-100 to-red-200 border-rose-300 text-rose-900" tone="" icon={<ReceiptText className="h-5 w-5 text-rose-700" />} label="Unpaid bills" value={invoiceStats.pending} />
+          <StatTile color="bg-gradient-to-br from-violet-100 to-purple-200 border-violet-300 text-violet-900" tone="" icon={<Banknote className="h-5 w-5 text-violet-700" />} label="Payments received" value={naira(invoiceStats.paidKobo)} />
+          <StatTile color={wallet?.ready ? "bg-gradient-to-br from-cyan-100 to-sky-200 border-cyan-300 text-cyan-900" : "bg-gradient-to-br from-slate-100 to-gray-200 border-slate-300 text-slate-800"} tone="" icon={<Wallet className={`h-5 w-5 ${wallet?.ready ? "text-cyan-700" : "text-slate-600"}`} />} label="Hospital wallet" value={wallet?.ready ? "Linked" : "Not set up"} />
+        </div>
+      )}
 
       {hospitalId && (<>{section === "catalog" && <MedicalCatalogEditor hospitalId={hospitalId} />}{section === "prices" && <ServicePriceEditor hospitalId={hospitalId} />}{section === "tariffs" && <NhisPriceEditor hospitalId={hospitalId} />}{section === "settings" && <div className="space-y-6"><HospitalBrandingSettings ctx={ctx} /><ServerUrlSettings hospitalId={hospitalId} /></div>}{section === "broadcasts" && <BroadcastManager hospitalId={hospitalId} />}{section === "ai" && <HospitalAiCredits hospitalId={hospitalId} />}</>)}
 
@@ -313,6 +321,16 @@ function HospitalAdmin() {
   );
 }
 
-function StatTile({ tone, icon, label, value }: { tone: string; icon: React.ReactNode; label: string; value: number | string }) {
-  return <div className={`flex items-center gap-3 rounded-xl border p-4 ${tone}`}><div className="rounded-lg bg-background/70 p-2">{icon}</div><div><p className="text-xs font-medium uppercase tracking-wide opacity-80">{label}</p><p className="text-2xl font-bold leading-tight">{value}</p></div></div>;
+function StatTile({ color, tone, icon, label, value }: { color: string; tone: string; icon: React.ReactNode; label: string; value: number | string }) {
+  return (
+    <div className={`flex items-center gap-3 rounded-2xl border p-4 shadow-sm hover:shadow-md transition-shadow ${color}`}>
+      <div className="rounded-xl bg-white/80 backdrop-blur p-2.5 shadow-sm">
+        {icon}
+      </div>
+      <div className="min-w-0">
+        <p className="text-[11px] font-bold uppercase tracking-wider opacity-70 leading-none mb-1">{label}</p>
+        <p className="text-2xl font-black leading-tight truncate">{value}</p>
+      </div>
+    </div>
+  );
 }
