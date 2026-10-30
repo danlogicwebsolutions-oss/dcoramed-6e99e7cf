@@ -26,7 +26,7 @@ import { sendHospitalInvite, resendHospitalInvite } from "@/lib/hospital-invite.
 import { getHospitalWallet, saveHospitalBankAccount } from "@/lib/hospital-wallet.functions";
 import { listNigerianBanks } from "@/lib/bank.functions";
 import { toast } from "sonner";
-import { Loader2, Copy, Mail, Wallet, Users, Clock, MailQuestion, ReceiptText, Banknote, UserPlus, KeyRound, ShieldCheck, LayoutDashboard } from "lucide-react";
+import { Loader2, Copy, Mail, Wallet, Users, Clock, MailQuestion, ReceiptText, Banknote, UserPlus, KeyRound, ShieldCheck, LayoutDashboard, Eye, EyeOff, Trash2 } from "lucide-react";
 import { createHospitalStaffAccount, resetHospitalStaffPassword, changeHospitalStaffRole, addHospitalStaffRole, removeHospitalStaffRole } from "@/lib/hospital-staff.functions";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/_authenticated/hospital-admin")({
 });
 
 type Dept = { id: string; name: string; code: string | null; is_active: boolean };
-type Staff = { id: string; full_name: string; email: string; job_role: JobRole; is_active: boolean; department_id: string | null };
+type Staff = { id: string; full_name: string; email: string; job_role: JobRole; is_active: boolean; department_id: string | null; temp_password?: string | null; phone?: string | null; created_at?: string };
 type Invite = { id: string; email: string; job_role: JobRole; status: string; token: string; expires_at: string; last_sent_at: string | null; send_count: number | null };
 type QueueRow = { id: string; stage: Stage; created_at: string; chief_complaint: string | null; patient: string; mrn: string };
 type WalletType = { bankName: string | null; accountNumber: string | null; accountName: string | null; ready: boolean };
@@ -119,6 +119,7 @@ function HospitalAdmin() {
   const [credential, setCredential] = useState<{ email: string; password: string; workstation: string } | null>(null);
   const [resetTarget, setResetTarget] = useState<Staff | null>(null);
   const [newPassword, setNewPassword] = useState("");
+  const [showPass, setShowPass] = useState<Record<string, boolean>>({});
 
   const [inviteName, setInviteName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
@@ -128,24 +129,25 @@ function HospitalAdmin() {
   const load = useCallback(async () => {
     if (!hospitalId) return;
     const [d, s, i, rp] = await Promise.all([
-      supabase.from("hospital_departments").select("id, name, code, is_active").eq("hospital_id", hospitalId).order("name"),
-      supabase.from("hospital_staff").select("id, full_name, email, job_role, is_active, department_id").eq("hospital_id", hospitalId).order("created_at"),
-      supabase.from("hospital_staff_invites").select("id, email, job_role, status, token, expires_at, last_sent_at, send_count").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
-      supabase.from("hospital_role_permissions").select("id, role, allowed_tools").eq("hospital_id", hospitalId).order("role"),
+      supabase.from("hospital_departments").select("*").eq("hospital_id", hospitalId).order("name"),
+      supabase.from("hospital_staff").select("*").eq("hospital_id", hospitalId).order("created_at"),
+      supabase.from("hospital_staff_invites").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
+      supabase.from("hospital_role_permissions").select("*").eq("hospital_id", hospitalId).order("role"),
     ]);
-    if (d.error || s.error || i.error) { toast.error("Could not load hospital staff and departments. Try again."); return; }
+    if (d.error) console.error("depts", d.error);
+    if (s.error) console.error("staff", s.error);
     setDepts((d.data ?? []) as Dept[]);
     setStaff((s.data ?? []) as Staff[]);
     setInvites((i.data ?? []) as Invite[]);
     setRolePerms((rp.data ?? []) as RolePerm[]);
 
-    const { data: enc } = await supabase.from("hospital_encounters").select("id, stage, created_at, chief_complaint, hospital_patient_id").eq("hospital_id", hospitalId).neq("stage", "completed").order("created_at", { ascending: true });
-    const ids = [...new Set((enc ?? []).map((e) => e.hospital_patient_id))];
-    const { data: pats } = ids.length ? await supabase.from("hospital_patients").select("id, full_name, mrn").eq("hospital_id", hospitalId).in("id", ids) : { data: [] as { id: string; full_name: string; mrn: string }[] };
-    const byId = new Map((pats ?? []).map((p) => [p.id, p]));
-    setQueue((enc ?? []).map((e) => ({ id: e.id, stage: e.stage as Stage, created_at: e.created_at, chief_complaint: e.chief_complaint, patient: byId.get(e.hospital_patient_id)?.full_name ?? "Patient", mrn: byId.get(e.hospital_patient_id)?.mrn ?? "" })));
+    const { data: enc } = await supabase.from("hospital_encounters").select("*").eq("hospital_id", hospitalId).neq("stage", "completed").order("created_at", { ascending: true });
+    const ids = [...new Set((enc ?? []).map((e: any) => e.hospital_patient_id))];
+    const { data: pats } = ids.length ? await supabase.from("hospital_patients").select("*").eq("hospital_id", hospitalId).in("id", ids) : { data: [] as any[] };
+    const byId = new Map((pats ?? []).map((p: any) => [p.id, p]));
+    setQueue((enc ?? []).map((e: any) => ({ id: e.id, stage: e.stage as Stage, created_at: e.created_at, chief_complaint: e.chief_complaint, patient: byId.get(e.hospital_patient_id)?.full_name ?? "Patient", mrn: byId.get(e.hospital_patient_id)?.hospital_file_number || byId.get(e.hospital_patient_id)?.mrn || "" })));
 
-    const { data: inv } = await supabase.from("hospital_invoices").select("id, status, total_kobo, amount_paid_kobo").eq("hospital_id", hospitalId);
+    const { data: inv } = await supabase.from("hospital_invoices").select("*").eq("hospital_id", hospitalId);
     const rows = (inv ?? []) as { status: string; total_kobo: number | null; amount_paid_kobo: number | null }[];
     setInvoiceStats({ pending: rows.filter((r) => r.status !== "paid" && r.status !== "cancelled").length, pendingKobo: rows.filter((r) => r.status !== "paid" && r.status !== "cancelled").reduce((sum, r) => sum + Math.max((r.total_kobo ?? 0) - (r.amount_paid_kobo ?? 0), 0), 0), paidKobo: rows.reduce((sum, r) => sum + (r.amount_paid_kobo ?? 0), 0) });
   }, [hospitalId]);
@@ -181,18 +183,31 @@ function HospitalAdmin() {
     try {
       const res = await registerStaffAccount({ data: { hospitalId, email: staffEmail.trim().toLowerCase(), fullName: staffName.trim(), phone: staffPhone.trim(), jobRole: staffRole, departmentId: staffDept } });
       setCredential(res.password ? { email: res.email, password: res.password, workstation: res.workstation } : null);
-      toast.success(res.created ? `Staff created${res.emailed ? " and emailed" : ""}.` : "Already had login — linked to hospital."); setStaffName(""); setStaffEmail(""); setStaffPhone(""); await load();
+      toast.success(res.created ? `Staff created - Login: ${res.email} / ${res.password}` : "Already had login — linked to hospital.");
+      // Copy login immediately
+      if (res.password) await navigator.clipboard.writeText(`DCORAMED LOGIN\nEmail: ${res.email}\nPassword: ${res.password}\nRole: ${staffRole}\nURL: https://www.dcoramed.com/login`);
+      setStaffName(""); setStaffEmail(""); setStaffPhone(""); await load();
     } catch (err) { toast.error(err instanceof Error ? err.message : "Could not create staff"); } finally { setBusy(false); }
   }
 
   async function resetPassword(row: Staff) {
     setBusy(true);
-    try { const res = await resetStaffPassword({ data: { staffId: row.id, password: newPassword } }); setCredential({ email: res.email, password: res.password, workstation: "their workstation" }); setResetTarget(null); setNewPassword(""); toast.success("New temp password issued."); } catch (err) { toast.error(err instanceof Error ? err.message : "Could not reset"); } finally { setBusy(false); }
+    try { const res = await resetStaffPassword({ data: { staffId: row.id, password: newPassword } }); setCredential({ email: res.email, password: res.password, workstation: "their workstation" }); setResetTarget(null); setNewPassword(""); toast.success(`New password: ${res.password} - Copied`); await navigator.clipboard.writeText(`Email: ${res.email}\nNew Password: ${res.password}`); await load(); } catch (err) { toast.error(err instanceof Error ? err.message : "Could not reset"); } finally { setBusy(false); }
   }
 
   async function addRole(row: Staff, jobRole: JobRole) { try { await addStaffRole({ data: { staffId: row.id, jobRole } }); toast.success(`${row.full_name} can now also work as ${JOB_ROLE_LABEL[jobRole]}.`); await load(); } catch (err) { toast.error(err instanceof Error ? err.message : "Could not add role"); } }
   async function removeRole(row: Staff) { try { await removeStaffRole({ data: { staffId: row.id } }); toast.success(`Removed ${JOB_ROLE_LABEL[row.job_role]} from ${row.full_name}.`); await load(); } catch (err) { toast.error(err instanceof Error ? err.message : "Could not remove role"); } }
   async function updateRole(row: Staff, jobRole: JobRole) { try { await changeStaffRole({ data: { staffId: row.id, jobRole } }); toast.success(`${row.full_name} now ${JOB_ROLE_LABEL[jobRole]}.`); await load(); } catch (err) { toast.error(err instanceof Error ? err.message : "Could not change role"); } }
+
+  async function deleteStaff(row: Staff) {
+    if (!confirm(`DELETE staff ${row.full_name} (${row.email})?\n\nThey will lose access to this hospital immediately.\nThis cannot be undone.`)) return;
+    setBusy(true);
+    const { error } = await supabase.from("hospital_staff").delete().eq("id", row.id).eq("hospital_id", hospitalId ?? "");
+    setBusy(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success(`${row.full_name} removed from hospital`);
+    await load();
+  }
 
   async function sendInvite(e: React.FormEvent) {
     e.preventDefault(); if (!hospitalId) return; setBusy(true);
@@ -206,11 +221,17 @@ function HospitalAdmin() {
 
   async function toggleStaff(row: Staff) {
     if (!hospitalId) return; const { error } = await supabase.from("hospital_staff").update({ is_active: !row.is_active }).eq("id", row.id).eq("hospital_id", hospitalId);
-    if (error) { toast.error(error.message); return; } toast.success(row.is_active ? "Deactivated" : "Reactivated"); await load();
+    if (error) { toast.error(error.message); return; } toast.success(row.is_active ? "Deactivated - cannot login" : "Reactivated - can login"); await load();
   }
 
   async function revokeInvite(id: string) { if (!hospitalId) return; const { error } = await supabase.from("hospital_staff_invites").update({ status: "revoked" }).eq("id", id).eq("hospital_id", hospitalId); if (error) { toast.error(error.message); return; } await load(); }
   function copyLink(token: string) { const url = `${window.location.origin}/hospital-join?token=${token}`; void navigator.clipboard.writeText(url); toast.success("Join link copied"); }
+  function copyLoginDetails(s: Staff) {
+    const pwd = (s as any).temp_password || credential?.password || "Check reset";
+    const text = `DCORAMED HOSPITAL LOGIN\nHospital: ${ctx.hospital?.name || hospitalId}\nName: ${s.full_name}\nEmail: ${s.email}\nPassword: ${pwd}\nRole: ${JOB_ROLE_LABEL[s.job_role] || s.job_role}\nLogin URL: https://www.dcoramed.com/login`;
+    void navigator.clipboard.writeText(text);
+    toast.success("Login details copied - share with staff");
+  }
 
   async function toggleToolPermission(roleRow: RolePerm, toolKey: string) {
     const has = roleRow.allowed_tools.includes(toolKey) || roleRow.allowed_tools.includes("*");
@@ -242,7 +263,7 @@ function HospitalAdmin() {
         <TabsList className="flex flex-wrap h-auto gap-1 bg-slate-900 p-1 rounded-xl">
           <TabsTrigger value="overview"><LayoutDashboard className="w-4 h-4 mr-1"/> Overview</TabsTrigger>
           <TabsTrigger value="role_perms" className="bg-teal-600 text-white data-[state=active]:bg-teal-700"><ShieldCheck className="w-4 h-4 mr-1"/> Role Permissions</TabsTrigger>
-          <TabsTrigger value="team"><Users className="w-4 h-4 mr-1"/> Staff</TabsTrigger>
+          <TabsTrigger value="team"><Users className="w-4 h-4 mr-1"/> Staff ({staff.length})</TabsTrigger>
           <TabsTrigger value="requests">Pending ({pendingInvites.length})</TabsTrigger>
           <TabsTrigger value="settings">Branding & Server</TabsTrigger>
           <TabsTrigger value="catalog">Catalog</TabsTrigger>
@@ -257,103 +278,37 @@ function HospitalAdmin() {
 
       {section === "role_perms" && (
         <div className="space-y-6">
-          <Card className="border-teal-300 bg-teal-50">
-            <CardHeader><CardTitle className="flex items-center gap-2 text-teal-800"><ShieldCheck className="w-5 h-5"/> Role Isolation - Admin Only</CardTitle></CardHeader>
-            <CardContent className="text-sm text-teal-900">
-              <p><b>Each role sees ONLY checked tools.</b> Unchecked = REMOVED ENTIRELY from their sidebar.</p>
-            </CardContent>
-          </Card>
-          <div className="grid gap-6">
-            {rolePerms.map(rp => (
-              <Card key={rp.id} className="overflow-hidden">
-                <CardHeader className="bg-slate-50 border-b flex flex-row justify-between items-center">
-                  <CardTitle className="text-sm flex items-center gap-2"><LayoutDashboard className="w-4 h-4"/> {rp.role} - {rp.allowed_tools.length} tools</CardTitle>
-                  <Badge variant="secondary">{rp.allowed_tools.includes("*") ? "ADMIN SEES ALL" : `${rp.allowed_tools.length} active`}</Badge>
-                </CardHeader>
-                <CardContent className="p-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    {ALL_TOOLS.map(tool => {
-                      const checked = rp.allowed_tools.includes("*") || rp.allowed_tools.includes(tool.key);
-                      return (
-                        <label key={tool.key} className={`flex items-start gap-2 p-3 rounded-xl border cursor-pointer ${checked ? "bg-teal-50 border-teal-300" : "bg-white hover:bg-slate-50"}`}>
-                          <Checkbox checked={checked} onCheckedChange={()=>toggleToolPermission(rp, tool.key)} className="mt-0.5" />
-                          <div className="min-w-0"><p className="text-xs font-bold leading-tight">{tool.label}</p><p className="text-[10px] text-slate-500">{tool.dept} • {tool.key}</p></div>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-            <Card>
-              <CardHeader><CardTitle className="text-sm">Create missing role</CardTitle></CardHeader>
-              <CardContent className="flex gap-2 flex-wrap">
-                {JOB_ROLES.map(j=>!rolePerms.find(r=>r.role===j.value) && <Button key={j.value} size="sm" variant="outline" onClick={()=>createMissingRolePerm(j.value)}>+ Add {j.label}</Button>)}
-              </CardContent>
-            </Card>
-          </div>
+          <Card className="border-teal-300 bg-teal-50"><CardHeader><CardTitle className="flex items-center gap-2 text-teal-800"><ShieldCheck className="w-5 h-5"/> Role Isolation - Admin Only</CardTitle></CardHeader><CardContent className="text-sm text-teal-900"><p><b>Each role sees ONLY checked tools.</b> Unchecked = REMOVED ENTIRELY from their sidebar.</p></CardContent></Card>
+          <div className="grid gap-6">{rolePerms.map(rp => (<Card key={rp.id} className="overflow-hidden"><CardHeader className="bg-slate-50 border-b flex flex-row justify-between items-center"><CardTitle className="text-sm flex items-center gap-2"><LayoutDashboard className="w-4 h-4"/> {rp.role} - {rp.allowed_tools.length} tools</CardTitle><Badge variant="secondary">{rp.allowed_tools.includes("*") ? "ADMIN SEES ALL" : `${rp.allowed_tools.length} active`}</Badge></CardHeader><CardContent className="p-4"><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">{ALL_TOOLS.map(tool => { const checked = rp.allowed_tools.includes("*") || rp.allowed_tools.includes(tool.key); return (<label key={tool.key} className={`flex items-start gap-2 p-3 rounded-xl border cursor-pointer ${checked ? "bg-teal-50 border-teal-300" : "bg-white hover:bg-slate-50"}`}><Checkbox checked={checked} onCheckedChange={()=>toggleToolPermission(rp, tool.key)} className="mt-0.5" /><div className="min-w-0"><p className="text-xs font-bold leading-tight">{tool.label}</p><p className="text-[10px] text-slate-500">{tool.dept} • {tool.key}</p></div></label>); })}</div></CardContent></Card>))}<Card><CardHeader><CardTitle className="text-sm">Create missing role</CardTitle></CardHeader><CardContent className="flex gap-2 flex-wrap">{JOB_ROLES.map(j=>!rolePerms.find(r=>r.role===j.value) && <Button key={j.value} size="sm" variant="outline" onClick={()=>createMissingRolePerm(j.value)}>+ Add {j.label}</Button>)}</CardContent></Card></div>
         </div>
       )}
 
-      {section === "overview" && <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <StatTile tone="bg-accent/20 text-foreground" icon={<MailQuestion className="h-5 w-5" />} label="Pending requests" value={pendingInvites.length} />
-        <StatTile tone="bg-accent/20 text-foreground" icon={<Users className="h-5 w-5" />} label="Active staff" value={staff.filter((s) => s.is_active).length} />
-        <StatTile tone="bg-accent/20 text-foreground" icon={<Clock className="h-5 w-5" />} label="Patients in building" value={queue.length} />
-        <StatTile tone="bg-accent/20 text-foreground" icon={<ReceiptText className="h-5 w-5" />} label="Unpaid bills" value={invoiceStats.pending} />
-        <StatTile tone="bg-accent/20 text-foreground" icon={<Banknote className="h-5 w-5" />} label="Payments received" value={naira(invoiceStats.paidKobo)} />
-        <StatTile tone="bg-accent/20 text-foreground" icon={<Wallet className="h-5 w-5" />} label="Hospital wallet" value={wallet?.ready ? "Linked" : "Not set up"} />
-      </div>}
+      {section === "overview" && <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"><StatTile tone="bg-accent/20 text-foreground" icon={<MailQuestion className="h-5 w-5" />} label="Pending requests" value={pendingInvites.length} /><StatTile tone="bg-accent/20 text-foreground" icon={<Users className="h-5 w-5" />} label="Active staff" value={staff.filter((s) => s.is_active).length} /><StatTile tone="bg-accent/20 text-foreground" icon={<Clock className="h-5 w-5" />} label="Patients in building" value={queue.length} /><StatTile tone="bg-accent/20 text-foreground" icon={<ReceiptText className="h-5 w-5" />} label="Unpaid bills" value={invoiceStats.pending} /><StatTile tone="bg-accent/20 text-foreground" icon={<Banknote className="h-5 w-5" />} label="Payments received" value={naira(invoiceStats.paidKobo)} /><StatTile tone="bg-accent/20 text-foreground" icon={<Wallet className="h-5 w-5" />} label="Hospital wallet" value={wallet?.ready ? "Linked" : "Not set up"} /></div>}
 
-      {hospitalId && (
-        <>
-          {section === "catalog" && <MedicalCatalogEditor hospitalId={hospitalId} />}
-          {section === "prices" && <ServicePriceEditor hospitalId={hospitalId} />}
-          {section === "tariffs" && <NhisPriceEditor hospitalId={hospitalId} />}
-          {section === "settings" && <div className="space-y-6"><HospitalBrandingSettings ctx={ctx} /><ServerUrlSettings hospitalId={hospitalId} /></div>}
-          {section === "broadcasts" && <BroadcastManager hospitalId={hospitalId} />}
-          {section === "ai" && <HospitalAiCredits hospitalId={hospitalId} />}
-        </>
-      )}
+      {hospitalId && (<>{section === "catalog" && <MedicalCatalogEditor hospitalId={hospitalId} />}{section === "prices" && <ServicePriceEditor hospitalId={hospitalId} />}{section === "tariffs" && <NhisPriceEditor hospitalId={hospitalId} />}{section === "settings" && <div className="space-y-6"><HospitalBrandingSettings ctx={ctx} /><ServerUrlSettings hospitalId={hospitalId} /></div>}{section === "broadcasts" && <BroadcastManager hospitalId={hospitalId} />}{section === "ai" && <HospitalAiCredits hospitalId={hospitalId} />}</>)}
 
       {section === "overview" && invoiceStats.pendingKobo > 0 ? <p className="mb-6 text-sm text-muted-foreground">{naira(invoiceStats.pendingKobo)} outstanding across {invoiceStats.pending} bills.</p> : null}
 
-      {section === "requests" && <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Pending staff requests</h2><Button variant="outline" onClick={() => setSection("team")}><UserPlus className="h-4 w-4" />Invite staff</Button></div>
-        <Table><TableHeader><TableRow><TableHead>Email</TableHead><TableHead>Role</TableHead><TableHead>Expires</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>
-          {pendingInvites.map((inv) => <TableRow key={inv.id}><TableCell>{inv.email}</TableCell><TableCell>{JOB_ROLE_LABEL[inv.job_role]}</TableCell><TableCell>{new Date(inv.expires_at).toLocaleDateString("en-NG")}</TableCell><TableCell><Badge variant="outline">Awaiting</Badge></TableCell><TableCell><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => copyLink(inv.token)}><Copy className="h-4 w-4" />Link</Button><Button size="sm" variant="outline" disabled={resending === inv.id || (inv.send_count ?? 1) >= 5 || (cooldown[inv.id] ?? 0) > Date.now()} onClick={() => void resend(inv.id)}><Mail className="h-4 w-4" />Resend</Button><Button size="sm" variant="ghost" onClick={() => void revokeInvite(inv.id)}>Revoke</Button></div></TableCell></TableRow>)}
-          {!pendingInvites.length && <TableRow><TableCell colSpan={5} className="py-8 text-muted-foreground">No pending invitations.</TableCell></TableRow>}
-        </TableBody></Table>
-      </section>}
+      {section === "requests" && <section className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Pending staff requests</h2><Button variant="outline" onClick={() => setSection("team")}><UserPlus className="h-4 w-4" />Invite staff</Button></div><Table><TableHeader><TableRow><TableHead>Email</TableHead><TableHead>Role</TableHead><TableHead>Expires</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>{pendingInvites.map((inv) => <TableRow key={inv.id}><TableCell>{inv.email}</TableCell><TableCell>{JOB_ROLE_LABEL[inv.job_role]}</TableCell><TableCell>{new Date(inv.expires_at).toLocaleDateString("en-NG")}</TableCell><TableCell><Badge variant="outline">Awaiting</Badge></TableCell><TableCell><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => copyLink(inv.token)}><Copy className="h-4 w-4" />Link</Button><Button size="sm" variant="outline" disabled={resending === inv.id || (inv.send_count ?? 1) >= 5 || (cooldown[inv.id] ?? 0) > Date.now()} onClick={() => void resend(inv.id)}><Mail className="h-4 w-4" />Resend</Button><Button size="sm" variant="ghost" onClick={() => void revokeInvite(inv.id)}>Revoke</Button></div></TableCell></TableRow>)}{!pendingInvites.length && <TableRow><TableCell colSpan={5} className="py-8 text-muted-foreground">No pending invitations.</TableCell></TableRow>}</TableBody></Table></section>}
 
-      {(section === "overview" || section === "wallet") && section !== "payroll" && section !== "role_perms" && section !== "requests" && section !== "team" && section !== "catalog" && section !== "prices" && section !== "tariffs" && section !== "broadcasts" && section !== "settings" && section !== "ai" && (
-        <div className="mb-6 grid gap-6 lg:grid-cols-2">
-          {section === "overview" && <>
-          <Card><CardHeader><CardTitle>Live queue</CardTitle></CardHeader><CardContent><ul className="divide-y rounded-lg border">{queue.length === 0 ? <li className="p-4 text-sm text-muted-foreground">Nobody waiting.</li> : null}{queue.map((row, idx) => (<li key={row.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"><div><p className="font-medium">{row.patient} <span className="text-xs text-muted-foreground">{row.mrn}</span></p><p className="text-xs text-muted-foreground">Arrived {new Date(row.created_at).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })} · {row.chief_complaint ?? "No complaint"}</p></div><div className="text-right"><Badge variant="outline">{STAGE_LABEL[row.stage]}</Badge><p className="mt-1 text-xs text-muted-foreground">Seen by ~{nextSlot(row, idx)}</p></div></li>))}</ul></CardContent></Card>
-          <div className="space-y-6"><Card><CardHeader><CardTitle>Staff by role</CardTitle></CardHeader><CardContent><ul className="grid gap-2 sm:grid-cols-2">{JOB_ROLES.map((r) => (<li key={r.value} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm"><span>{r.label}</span><span className="font-semibold">{staff.filter((s) => s.job_role === r.value && s.is_active).length}</span></li>))}</ul></CardContent></Card></div></>}
-          {section === "wallet" && <div className="lg:col-span-2"><Card><CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="h-5 w-5" /> Hospital wallet</CardTitle></CardHeader><CardContent className="space-y-3">{wallet?.ready ? <p className="text-sm">Settles into <span className="font-semibold">{wallet.accountName}</span> · {wallet.bankName} · ****{(wallet.accountNumber ?? "").slice(-4)}</p> : <p className="text-sm text-muted-foreground">Add bank account so payments reach hospital directly.</p>}<form className="flex flex-wrap items-end gap-3" onSubmit={saveBank}><div className="min-w-[12rem] flex-1 space-y-2"><Label>Bank</Label><Select value={bankCode} onValueChange={setBankCode} onOpenChange={(o) => { if (o) void openBankPicker(); }}><SelectTrigger><SelectValue placeholder="Select bank" /></SelectTrigger><SelectContent>{banks.map((b) => <SelectItem key={b.code} value={b.code}>{b.name}</SelectItem>)}</SelectContent></Select></div><div className="w-40 space-y-2"><Label htmlFor="nuban">Account number</Label><Input id="nuban" inputMode="numeric" maxLength={10} value={nuban} onChange={(e) => setNuban(e.target.value.replace(/\D/g, ""))} /></div><Button type="submit" disabled={busy || !bankCode || nuban.length !== 10}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Verify & link</Button></form></CardContent></Card></div>}
-        </div>
-      )}
+      {(section === "overview" || section === "wallet") && section !== "payroll" && section !== "role_perms" && section !== "requests" && section !== "team" && section !== "catalog" && section !== "prices" && section !== "tariffs" && section !== "broadcasts" && section !== "settings" && section !== "ai" && (<div className="mb-6 grid gap-6 lg:grid-cols-2">{section === "overview" && <><Card><CardHeader><CardTitle>Live queue</CardTitle></CardHeader><CardContent><ul className="divide-y rounded-lg border">{queue.length === 0 ? <li className="p-4 text-sm text-muted-foreground">Nobody waiting.</li> : null}{queue.map((row, idx) => (<li key={row.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"><div><p className="font-medium">{row.patient} <span className="text-xs text-muted-foreground">{row.mrn}</span></p><p className="text-xs text-muted-foreground">Arrived {new Date(row.created_at).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })} · {row.chief_complaint ?? "No complaint"}</p></div><div className="text-right"><Badge variant="outline">{STAGE_LABEL[row.stage]}</Badge><p className="mt-1 text-xs text-muted-foreground">Seen by ~{nextSlot(row, idx)}</p></div></li>))}</ul></CardContent></Card><div className="space-y-6"><Card><CardHeader><CardTitle>Staff by role</CardTitle></CardHeader><CardContent><ul className="grid gap-2 sm:grid-cols-2">{JOB_ROLES.map((r) => (<li key={r.value} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm"><span>{r.label}</span><span className="font-semibold">{staff.filter((s) => s.job_role === r.value && s.is_active).length}</span></li>))}</ul></CardContent></Card></div></>}{section === "wallet" && <div className="lg:col-span-2"><Card><CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="h-5 w-5" /> Hospital wallet</CardTitle></CardHeader><CardContent className="space-y-3">{wallet?.ready ? <p className="text-sm">Settles into <span className="font-semibold">{wallet.accountName}</span> · {wallet.bankName} · ****{(wallet.accountNumber ?? "").slice(-4)}</p> : <p className="text-sm text-muted-foreground">Add bank account so payments reach hospital directly.</p>}<form className="flex flex-wrap items-end gap-3" onSubmit={saveBank}><div className="min-w-[12rem] flex-1 space-y-2"><Label>Bank</Label><Select value={bankCode} onValueChange={setBankCode} onOpenChange={(o) => { if (o) void openBankPicker(); }}><SelectTrigger><SelectValue placeholder="Select bank" /></SelectTrigger><SelectContent>{banks.map((b) => <SelectItem key={b.code} value={b.code}>{b.name}</SelectItem>)}</SelectContent></Select></div><div className="w-40 space-y-2"><Label htmlFor="nuban">Account number</Label><Input id="nuban" inputMode="numeric" maxLength={10} value={nuban} onChange={(e) => setNuban(e.target.value.replace(/\D/g, ""))} /></div><Button type="submit" disabled={busy || !bankCode || nuban.length !== 10}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Verify & link</Button></form></CardContent></Card></div>}</div>)}
 
       {section === "team" && <><div className="grid gap-6 lg:grid-cols-2">
         <Card><CardHeader><CardTitle>Departments</CardTitle></CardHeader><CardContent className="space-y-4"><form className="flex flex-wrap items-end gap-3" onSubmit={addDepartment}><div className="min-w-[12rem] flex-1 space-y-2"><Label htmlFor="d-name">Department name</Label><Input id="d-name" required value={deptName} onChange={(e) => setDeptName(e.target.value)} placeholder="e.g. GOPD" /></div><div className="w-28 space-y-2"><Label htmlFor="d-code">Code</Label><Input id="d-code" value={deptCode} onChange={(e) => setDeptCode(e.target.value)} placeholder="GOPD" /></div><Button type="submit" disabled={busy || !deptName.trim()}>Add</Button></form><ul className="divide-y rounded-lg border">{depts.length === 0 ? <li className="p-4 text-sm text-muted-foreground">No departments yet.</li> : null}{depts.map((d) => (<li key={d.id} className="flex items-center justify-between p-3 text-sm"><span className="font-medium">{d.name}</span>{d.code ? <Badge variant="outline">{d.code}</Badge> : null}</li>))}</ul></CardContent></Card>
-        <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" /> Register staff account</CardTitle></CardHeader><CardContent className="space-y-4"><p className="text-sm text-muted-foreground">Creates login immediately, only screens their job needs. Share temp password.</p><form className="space-y-3" onSubmit={registerStaff}><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="s-name">Full name</Label><Input id="s-name" required value={staffName} onChange={(e) => setStaffName(e.target.value)} /></div><div className="space-y-2"><Label htmlFor="s-email">Work email</Label><Input id="s-email" type="email" required value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} /></div></div><div className="grid gap-3 sm:grid-cols-3"><div className="space-y-2"><Label htmlFor="s-phone">Phone *</Label><Input id="s-phone" type="tel" required value={staffPhone} onChange={(e) => setStaffPhone(e.target.value)} /></div><div className="space-y-2"><Label>Job role</Label><Select value={staffRole} onValueChange={(v) => setStaffRole(v as JobRole)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{JOB_ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label>Department *</Label><Select value={staffDept} onValueChange={setStaffDept}><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger><SelectContent><SelectItem value="none" disabled>Select</SelectItem>{depts.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent></Select></div></div><Button type="submit" disabled={busy || !staffEmail.trim() || !staffName.trim() || !staffPhone.trim() || staffDept === "none"}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} Create staff</Button></form>{credential ? <div className="rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm"><p className="font-semibold">Account ready — copy now</p><p className="mt-1">Email: <span className="font-mono">{credential.email}</span></p><p>Password: <span className="font-mono">{credential.password}</span></p><Button size="sm" variant="outline" className="mt-2" onClick={() => { void navigator.clipboard.writeText(`${credential.email} / ${credential.password}`); toast.success("Copied"); }}><Copy className="h-3.5 w-3.5" /> Copy</Button></div> : null}</CardContent></Card>
+        <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" /> Register staff account - Shows Login</CardTitle></CardHeader><CardContent className="space-y-4"><p className="text-sm text-muted-foreground">Creates login immediately. Password shown below and saved for admin.</p><form className="space-y-3" onSubmit={registerStaff}><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="s-name">Full name</Label><Input id="s-name" required value={staffName} onChange={(e) => setStaffName(e.target.value)} /></div><div className="space-y-2"><Label htmlFor="s-email">Work email (login)</Label><Input id="s-email" type="email" required value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} /></div></div><div className="grid gap-3 sm:grid-cols-3"><div className="space-y-2"><Label htmlFor="s-phone">Phone *</Label><Input id="s-phone" type="tel" required value={staffPhone} onChange={(e) => setStaffPhone(e.target.value)} /></div><div className="space-y-2"><Label>Job role</Label><Select value={staffRole} onValueChange={(v) => setStaffRole(v as JobRole)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{JOB_ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label>Department *</Label><Select value={staffDept} onValueChange={setStaffDept}><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger><SelectContent><SelectItem value="none" disabled>Select</SelectItem>{depts.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent></Select></div></div><Button type="submit" disabled={busy || !staffEmail.trim() || !staffName.trim() || !staffPhone.trim() || staffDept === "none"}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} Create staff</Button></form>{credential ? <div className="rounded-lg border border-green-500 bg-green-50 p-3 text-sm"><p className="font-semibold text-green-800">✅ Staff Created - LOGIN DETAILS</p><p className="mt-2">Email: <span className="font-mono font-bold">{credential.email}</span></p><p>Password: <span className="font-mono font-bold">{credential.password}</span></p><p className="text-xs mt-1">Workstation: {credential.workstation}</p><div className="flex gap-2 mt-2"><Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(`Email: ${credential.email}\nPassword: ${credential.password}\nRole: ${staffRole}\nLogin: https://www.dcoramed.com/login`); toast.success("Login copied - share with staff"); }}><Copy className="h-3.5 w-3.5" /> Copy Login</Button></div></div> : null}</CardContent></Card>
         <Card><CardHeader><CardTitle>Or invite by email</CardTitle></CardHeader><CardContent className="space-y-4"><form className="space-y-3" onSubmit={sendInvite}><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="i-name">Full name</Label><Input id="i-name" value={inviteName} onChange={(e) => setInviteName(e.target.value)} /></div><div className="space-y-2"><Label htmlFor="i-email">Work email</Label><Input id="i-email" type="email" required value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} /></div></div><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label>Job role</Label><Select value={inviteRole} onValueChange={(v) => setInviteRole(v as JobRole)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{JOB_ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label>Department</Label><Select value={inviteDept} onValueChange={setInviteDept}><SelectTrigger><SelectValue placeholder="Optional" /></SelectTrigger><SelectContent><SelectItem value="none">No department</SelectItem>{depts.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent></Select></div></div><Button type="submit" disabled={busy || !inviteEmail.trim()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Send invitation</Button></form><ul className="divide-y rounded-lg border">{invites.length === 0 ? <li className="p-4 text-sm text-muted-foreground">No invitations.</li> : null}{invites.map((inv) => (<li key={inv.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"><div><p className="font-medium">{inv.email}</p><p className="text-xs text-muted-foreground">{JOB_ROLE_LABEL[inv.job_role]} · {inv.status}</p></div><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => copyLink(inv.token)}><Copy className="h-3.5 w-3.5" /> Link</Button>{inv.status === "pending" ? <><Button size="sm" variant="outline" disabled={(cooldown[inv.id] ?? 0) > Date.now() || (inv.send_count ?? 1) >= 5 || resending === inv.id} onClick={() => resend(inv.id)}>{resending === inv.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}{(() => { void tick; const waitMs = (cooldown[inv.id] ?? 0) - Date.now(); return waitMs > 0 ? `Wait ${Math.ceil(waitMs/1000)}s` : "Resend"; })()}</Button><Button size="sm" variant="ghost" onClick={() => revokeInvite(inv.id)}>Revoke</Button></> : null}</div></li>))}</ul></CardContent></Card>
       </div>
-      <Card className="mt-6"><CardHeader><CardTitle>Staff accounts</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Email</TableHead><TableHead>Role</TableHead><TableHead>Dept</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader><TableBody>{staff.length === 0 ? <TableRow><TableCell colSpan={6} className="text-sm text-muted-foreground">No staff yet.</TableCell></TableRow> : null}{staff.map((s) => (<TableRow key={s.id}><TableCell className="font-medium">{s.full_name}</TableCell><TableCell>{s.email}</TableCell><TableCell><Select value={s.job_role} onValueChange={(v) => updateRole(s, v as JobRole)}><SelectTrigger className="h-8 w-[180px]"><SelectValue /></SelectTrigger><SelectContent>{JOB_ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent></Select></TableCell><TableCell>{depts.find((d) => d.id === s.department_id)?.name ?? "—"}</TableCell><TableCell><Badge variant={s.is_active ? "secondary" : "destructive"}>{s.is_active ? "Active" : "Inactive"}</Badge></TableCell><TableCell className="text-right"><div className="flex justify-end gap-2"><Select value="" onValueChange={(v) => addRole(s, v as JobRole)}><SelectTrigger className="h-8 w-[150px]"><SelectValue placeholder="+ Add role" /></SelectTrigger><SelectContent>{JOB_ROLES.filter((r) => !staff.some((o) => o.email === s.email && o.job_role === r.value)).map((r) => (<SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>))}</SelectContent></Select>{staff.filter((o) => o.email === s.email).length > 1 ? <Button size="sm" variant="outline" onClick={() => removeRole(s)}>Remove role</Button> : null}<Button size="sm" variant="outline" onClick={() => { setResetTarget(s); setNewPassword(""); }}><KeyRound className="h-3.5 w-3.5" /> Reset</Button><Button size="sm" variant="outline" onClick={() => toggleStaff(s)}>{s.is_active ? "Deactivate" : "Reactivate"}</Button></div></TableCell></TableRow>))}</TableBody></Table></CardContent></Card></>}
-
-      {section === "payroll" && (
-        <div className="space-y-6">
-          <Card className="border-amber-300 bg-amber-50">
-            <CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="w-5 h-5"/> Payroll PAYE - Hospital Admin Only</CardTitle></CardHeader>
-            <CardContent className="text-sm">
-              <p>Payroll is isolated as its own module. Staff payroll, PAYE, pension, deductions.</p>
-              <Button asChild className="mt-3 bg-amber-500 hover:bg-amber-600 text-black"><a href="/hospital-payroll">Open Payroll Dashboard →</a></Button>
-            </CardContent>
-          </Card>
+      <Card className="mt-6"><CardHeader><CardTitle>Staff accounts - Login Details & Delete</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Login Email</TableHead><TableHead>Password / Login</TableHead><TableHead>Role</TableHead><TableHead>Dept</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>{staff.length === 0 ? <TableRow><TableCell colSpan={7} className="text-sm text-muted-foreground">No staff yet.</TableCell></TableRow> : null}{staff.map((s) => (<TableRow key={s.id}><TableCell className="font-medium">{s.full_name}</TableCell><TableCell><span className="font-mono text-xs">{s.email}</span></TableCell><TableCell>
+        <div className="flex items-center gap-1">
+          <span className="font-mono text-xs bg-muted px-2 py-1 rounded">{showPass[s.id] ? ((s as any).temp_password || "••••••••") : "••••••••"}</span>
+          <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => setShowPass(p => ({ ...p, [s.id]: !p[s.id] }))}>{showPass[s.id] ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}</Button>
+          <Button variant="ghost" size="sm" className="h-6 px-1" onClick={() => copyLoginDetails(s)}><Copy className="h-3 w-3" /></Button>
         </div>
-      )}
+      </TableCell><TableCell><Select value={s.job_role} onValueChange={(v) => updateRole(s, v as JobRole)}><SelectTrigger className="h-8 w-[160px]"><SelectValue /></SelectTrigger><SelectContent>{JOB_ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent></Select></TableCell><TableCell>{depts.find((d) => d.id === s.department_id)?.name ?? "—"}</TableCell><TableCell><Badge variant={s.is_active ? "secondary" : "destructive"}>{s.is_active ? "Active" : "Inactive"}</Badge></TableCell><TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1"><Button size="sm" variant="outline" onClick={() => { setResetTarget(s); setNewPassword(""); }}><KeyRound className="h-3 w-3" /> Reset</Button><Button size="sm" variant="outline" onClick={() => toggleStaff(s)}>{s.is_active ? "Deactivate" : "Activate"}</Button><Button size="sm" variant="destructive" onClick={() => deleteStaff(s)}><Trash2 className="h-3 w-3" /> Delete</Button></div></TableCell></TableRow>))}</TableBody></Table></CardContent></Card></>}
 
-      <Dialog open={!!resetTarget} onOpenChange={(open) => { if (!busy && !open) { setResetTarget(null); setNewPassword(""); } }}><DialogContent onInteractOutside={(e) => { if (busy) e.preventDefault(); }}><DialogHeader><DialogTitle>Reset password</DialogTitle></DialogHeader><form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (resetTarget) void resetPassword(resetTarget); }}><Label htmlFor="staff-reset-password">New password for {resetTarget?.full_name}</Label><Input id="staff-reset-password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={busy} /><Button type="submit" disabled={busy || newPassword.length < 12}><KeyRound className="h-4 w-4" />{busy ? "Saving…" : "Reset"}</Button></form></DialogContent></Dialog>
+      {section === "payroll" && (<div className="space-y-6"><Card className="border-amber-300 bg-amber-50"><CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="w-5 h-5"/> Payroll PAYE - Hospital Admin Only</CardTitle></CardHeader><CardContent className="text-sm"><p>Payroll is isolated as its own module.</p><Button asChild className="mt-3 bg-amber-500 hover:bg-amber-600 text-black"><a href="/hospital-payroll">Open Payroll Dashboard →</a></Button></CardContent></Card></div>)}
+
+      <Dialog open={!!resetTarget} onOpenChange={(open) => { if (!busy && !open) { setResetTarget(null); setNewPassword(""); } }}><DialogContent onInteractOutside={(e) => { if (busy) e.preventDefault(); }}><DialogHeader><DialogTitle>Reset password for {resetTarget?.full_name}</DialogTitle></DialogHeader><form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (resetTarget) void resetPassword(resetTarget); }}><Label htmlFor="staff-reset-password">New password</Label><Input id="staff-reset-password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={busy} placeholder="Min 8 chars" /><Button type="submit" disabled={busy || newPassword.length < 8}><KeyRound className="h-4 w-4" />{busy ? "Saving…" : "Reset & Show Login"}</Button></form></DialogContent></Dialog>
     </HospitalPortalShell>
   );
 }
