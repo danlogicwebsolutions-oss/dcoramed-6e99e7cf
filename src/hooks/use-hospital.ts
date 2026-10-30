@@ -74,20 +74,17 @@ export type HospitalRow = {
   id: string;
   name: string;
   slug: string | null;
-  email: string | null;
-  phone: string | null;
-  address: string | null;
-  tagline: string | null;
-  website: string | null;
-  logo_path: string | null;
-  is_active: boolean | null;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  tagline?: string | null;
+  website?: string | null;
+  logo_path?: string | null;
+  is_active?: boolean | null;
   city?: string | null;
   is_verified?: boolean | null;
   owner_user_id?: string | null;
 };
-
-// FIXED - Added owner_user_id, city, is_verified to support owner bypass
-const HOSPITAL_COLUMNS = "id, name, slug, email, phone, address, tagline, website, logo_path, is_active, owner_user_id, city, is_verified";
 
 export type HospitalContext = {
   loading: boolean;
@@ -140,7 +137,7 @@ export function useHospital(): HospitalContext {
       let roleToUse: JobRole = "hospital_admin";
       let ownerFlag = false;
 
-      if (staff) {
+      if (staff?.hospital_id) {
         hospitalIdToUse = staff.hospital_id;
         roleToUse = (staff.job_role || staff.role || "hospital_admin") as JobRole;
         setStaffId(staff.id);
@@ -153,7 +150,9 @@ export function useHospital(): HospitalContext {
           .limit(1)
           .maybeSingle();
 
-        if (ownedErr) console.error("[useHospital] owned error:", ownedErr);
+        if (ownedErr) {
+          console.error("[useHospital] owned error:", ownedErr);
+        }
 
         if (owned?.id) {
           hospitalIdToUse = owned.id;
@@ -173,14 +172,20 @@ export function useHospital(): HospitalContext {
         return;
       }
 
+      // FIXED: Use * instead of specific columns to avoid 400 if column missing
       const { data: h, error: hErr } = await supabase
         .from("hospitals")
-        .select(HOSPITAL_COLUMNS)
+        .select("*")
         .eq("id", hospitalIdToUse)
         .maybeSingle();
 
       if (hErr) {
-        console.error("[useHospital] hospital error:", hErr);
+        console.error("[useHospital] hospital error:", JSON.stringify(hErr, null, 2));
+        setHospital(null);
+        setJobRole(null);
+        setIsOwner(false);
+        setLoading(false);
+        return;
       }
 
       if (!h) {
@@ -192,7 +197,6 @@ export function useHospital(): HospitalContext {
         return;
       }
 
-      // FINAL OWNER CHECK - owner_user_id OR hospital_admin role = owner
       const isActuallyOwner = ownerFlag || h.owner_user_id === userId || roleToUse === "hospital_admin";
 
       setHospital(h as unknown as HospitalRow);
