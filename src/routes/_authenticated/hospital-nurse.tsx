@@ -29,7 +29,8 @@ type Row = {
   id: string;
   chief_complaint: string | null;
   created_at: string;
-  patient: { mrn: string; full_name: string; gender: string | null; date_of_birth: string | null; phone?: string | null } | null;
+  hospital_patient_id?: string;
+  patient: { id?: string; mrn: string; full_name: string; gender: string | null; date_of_birth: string | null; phone?: string | null; hospital_file_number?: string } | null;
 };
 
 const VITAL_FIELDS = [
@@ -61,13 +62,13 @@ function NurseStation() {
     setLoading(true);
     const { data, error } = await supabase
       .from("hospital_encounters")
-      .select("id, chief_complaint, created_at, patient:hospital_patients(mrn, full_name, gender, date_of_birth, phone)")
+      .select("id, hospital_patient_id, chief_complaint, created_at, patient:hospital_patients(id, mrn, hospital_file_number, full_name, gender, date_of_birth, phone)")
       .eq("hospital_id", hospitalId)
       .eq("status", "open")
       .eq("stage", "triage")
       .order("created_at");
     setLoading(false);
-    if (error) { setLoadError("Could not load the triage queue."); return; }
+    if (error) { setLoadError("Could not load the triage queue: " + error.message); return; }
     setLoadError(null);
     setRows((data ?? []) as unknown as Row[]);
   }, [hospitalId]);
@@ -85,21 +86,17 @@ function NurseStation() {
       ctx={ctx}
       title="Triage & Vitals"
       description="Take vitals for every waiting patient, then send them into the doctor's queue."
-      allowed={["nurse", "hospital_admin", "receptionist"]}
+      allowed={["nurse", "hospital_admin", "receptionist", "hospital_nurse"]}
     >
       <div className="space-y-6">
-        {/* Banner Card */}
         <div className="bg-[#0f766e] text-white rounded-3xl p-6 shadow-sm border border-teal-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-teal-200 text-xs font-bold uppercase tracking-wider mb-1">
               <Activity className="w-4 h-4" /> {hospitalName} • Nursing Station
             </div>
             <h1 className="text-2xl font-black tracking-tight">Patient Triage & Vital Signs Matrix</h1>
-            <p className="text-teal-100 text-xs mt-1">
-              Record comprehensive clinical vitals, capture observations, and advance patients to the physician consultation queue.
-            </p>
+            <p className="text-teal-100 text-xs mt-1">Record comprehensive clinical vitals, capture observations, and advance patients to the physician consultation queue.</p>
           </div>
-
           <Button onClick={load} variant="outline" className="bg-teal-800 hover:bg-teal-900 text-white border-teal-600 text-xs font-bold gap-2">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh Queue ({rows.length})
           </Button>
@@ -138,7 +135,7 @@ function NurseStation() {
             ) : null}
             <div className="space-y-4">
               {rows.map((r) => (
-                hospitalId ? <TriageCard key={r.id} row={r} hospitalId={hospitalId} hospitalName={hospitalName} userId={user?.id ?? null} onDone={load} /> : null
+                hospitalId ? <TriageCard key={r.id} row={r} hospitalId={hospitalId} userId={user?.id ?? null} onDone={load} /> : null
               ))}
             </div>
           </TabsContent>
@@ -148,7 +145,7 @@ function NurseStation() {
   );
 }
 
-function TriageCard({ row, hospitalId, hospitalName, userId, onDone }: { row: Row; hospitalId: string; hospitalName: string; userId: string | null; onDone: () => Promise<void> }) {
+function TriageCard({ row, hospitalId, userId, onDone }: { row: Row; hospitalId: string; userId: string | null; onDone: () => Promise<void> }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
@@ -158,7 +155,9 @@ function TriageCard({ row, hospitalId, hospitalName, userId, onDone }: { row: Ro
     const payload: Record<string, unknown> = {
       hospital_id: hospitalId,
       encounter_id: row.id,
+      hospital_patient_id: (row as any).hospital_patient_id || row.patient?.id || null,
       recorded_by: userId,
+      taken_by: userId,
       notes: notes.trim() || null,
     };
     for (const f of VITAL_FIELDS) {
@@ -166,23 +165,28 @@ function TriageCard({ row, hospitalId, hospitalName, userId, onDone }: { row: Ro
       if (raw !== undefined && raw !== "") payload[f.key] = Number(raw);
     }
     const { error } = await supabase.from("hospital_vitals").insert(payload as never);
-    if (error) { setBusy(false); toast.error(error.message); return; }
+    if (error) { setBusy(false); toast.error("Vitals save failed: " + error.message); return; }
     
     if (advance) {
-      const { error: e2 } = await supabase.from("hospital_encounters").update({ stage: "doctor" }).eq("id", row.id).eq("hospital_id", hospitalId);
-      if (e2) { setBusy(false); toast.error(e2.message); return; }
-
-      const patient = row.patient;
-      if (patient?.phone) {
-        const cleanPhone = patient.phone.replace(/\D/g, "");
-        const vitalsSummary = VITAL_FIELDS.map(f => values[f.key] ? `• ${f.label}: ${values[f.key]}` : "").filter(Boolean).join("\n");
-        const waText = `🩺 *${hospitalName.toUpperCase()} NURSING TRIAGE*\n\nPatient: *${patient.full_name}* (MRN: ${patient.mrn})\n\n📊 *Recorded Vitals:*\n${vitalsSummary || 'Routine vitals recorded'}\n\n📝 *Notes:* ${notes || 'None'}\n\nPatient has been routed to the doctor's consultation queue.`;
-        window.open(`https://wa.me/234${cleanPhone.slice(-10)}?text=${encodeURIComponent(waText)}`, "_blank");
-      }
+      const { error: e2 } = await supabase
+        .from("hospital_encounters")
+        .update({ 
+          stage: "doctor", 
+          status: "open",
+          triaged_at: new Date().toISOString(),
+          triaged_by: userId
+        })
+        .eq("id", row.id)
+        .eq("hospital_id", hospitalId);
+      
+      if (e2) { setBusy(false); toast.error("Could not move to doctor: " + e2.message); return; }
+      // NO WHATSAPP - direct send
     }
 
     setBusy(false);
-    toast.success(advance ? "Vitals saved — patient sent to the doctor" : "Vitals saved successfully");
+    toast.success(advance ? `✅ Vitals saved — ${row.patient?.full_name} sent to Doctor queue` : "Vitals saved successfully");
+    setValues({});
+    setNotes("");
     await onDone();
   }
 
@@ -192,51 +196,32 @@ function TriageCard({ row, hospitalId, hospitalName, userId, onDone }: { row: Ro
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
             <HeartPulse className="h-4 w-4 text-[#0f766e]" />
-            {row.patient?.full_name ?? "Patient"} · <span className="font-mono text-teal-800">{row.patient?.mrn ?? ""}</span>
+            {row.patient?.full_name ?? "Patient"} · <span className="font-mono text-teal-800">{row.patient?.mrn ?? row.patient?.hospital_file_number ?? ""}</span>
           </CardTitle>
-          <Badge variant="outline" className="bg-teal-50 text-teal-800 border-teal-200 w-fit text-[10px] font-bold">
-            Awaiting Triage
-          </Badge>
+          <Badge variant="outline" className="bg-teal-50 text-teal-800 border-teal-200 w-fit text-[10px] font-bold">Awaiting Triage</Badge>
         </div>
-        <p className="text-xs text-slate-500 mt-1 font-medium">
-          Chief Complaint: <span className="text-slate-800">{row.chief_complaint ?? "No complaint recorded at reception."}</span>
-        </p>
+        <p className="text-xs text-slate-500 mt-1 font-medium">Chief Complaint: <span className="text-slate-800">{row.chief_complaint ?? "No complaint recorded at reception."}</span></p>
       </CardHeader>
       <CardContent className="p-6 space-y-5">
         <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {VITAL_FIELDS.map((f) => (
             <div key={f.key} className="space-y-1.5">
               <Label className="text-xs font-bold text-slate-700" htmlFor={`${row.id}-${f.key}`}>{f.label}</Label>
-              <Input
-                id={`${row.id}-${f.key}`}
-                inputMode="decimal"
-                className="bg-slate-50 font-mono text-xs rounded-xl"
-                value={values[f.key] ?? ""}
-                onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
-                placeholder="—"
-              />
+              <Input id={`${row.id}-${f.key}`} inputMode="decimal" className="bg-slate-50 font-mono text-xs rounded-xl" value={values[f.key] ?? ""} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} placeholder="—" />
             </div>
           ))}
         </div>
         <div className="space-y-1.5">
           <Label className="text-xs font-bold text-slate-700" htmlFor={`${row.id}-notes`}>Triage Observations & Notes</Label>
-          <Textarea 
-            id={`${row.id}-notes`} 
-            rows={2} 
-            className="bg-slate-50 text-xs rounded-xl"
-            placeholder="Enter clinical notes or observations..."
-            value={notes} 
-            onChange={(e) => setNotes(e.target.value)} 
-          />
+          <Textarea id={`${row.id}-notes`} rows={2} className="bg-slate-50 text-xs rounded-xl" placeholder="Enter clinical notes or observations..." value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
         <div className="flex flex-wrap gap-3 pt-2">
-          <Button size="sm" variant="outline" className="rounded-xl text-xs font-bold border-slate-200" disabled={busy} onClick={() => save(false)}>
-            Save Vitals Only
-          </Button>
+          <Button size="sm" variant="outline" className="rounded-xl text-xs font-bold border-slate-200" disabled={busy} onClick={() => save(false)}>Save Vitals Only</Button>
           <Button size="sm" className="bg-[#0f766e] hover:bg-teal-800 text-white rounded-xl text-xs font-bold shadow-md" disabled={busy} onClick={() => save(true)}>
-            <SendHorizontal className="w-3.5 h-3.5 mr-1.5" /> Save &amp; Send to Doctor
+            <SendHorizontal className="w-3.5 h-3.5 mr-1.5" /> {busy ? "Sending..." : "Save & Send to Doctor"}
           </Button>
         </div>
+        <p className="text-[11px] text-slate-400">Will appear instantly in Doctor → Awaiting Consultation</p>
       </CardContent>
     </Card>
   );
