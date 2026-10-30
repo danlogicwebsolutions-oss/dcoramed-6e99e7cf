@@ -2,7 +2,7 @@
 
 ## Current platform and deployment notes
 
-DoraMed (dcoramed) is the SaaS product owned by the DoraMed team. Vicar Hospital, Abuja is a client/tenant, not the platform owner. The historical product brief below is retained for reference, not current deployment instructions.
+D-Coramed (dcoramed) is the SaaS product owned by the D-Coramed team. Vicar Hospital, Abuja is a client/tenant, not the platform owner. The historical product brief below is retained for reference, not current deployment instructions.
 
 - Both doctors photos are source-controlled JPEGs: `public/images/doctors-3.jpg` and `public/images/doctors-fallback.jpg`. The homepage uses `/images/doctors-3.jpg` and a local fallback. `npm run prebuild` validates both JPEGs; no install/build-time download is required.
 - This is a full-stack TanStack Start application, not a static React SPA. Keep the existing Vite/Worker configuration. A catch-all redirect to `/index.html` would bypass server routes and does not belong in this deployment.

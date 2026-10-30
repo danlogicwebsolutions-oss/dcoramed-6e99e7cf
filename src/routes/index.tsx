@@ -34,9 +34,9 @@ const heroPromo = { url: "/images/hero-promo.jpg" };
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "DoraMed — Hospital EHR & Online Care in Nigeria" },
-      { name: "description", content: "DoraMed connects hospital records, NHIS/HMO billing and online doctor consultations. Vicar Hospital, Abuja is a client of the DoraMed platform." },
-      { property: "og:title", content: "DoraMed — Hospital EHR & Online Care in Nigeria" },
+      { title: "D-Coramed — Hospital EHR & Online Care in Nigeria" },
+      { name: "description", content: "D-Coramed connects hospital records, NHIS/HMO billing and online doctor consultations. Vicar Hospital, Abuja is a client of the D-Coramed platform." },
+      { property: "og:title", content: "D-Coramed — Hospital EHR & Online Care in Nigeria" },
       { property: "og:description", content: "Hospital records, NHIS/HMO billing and verified online care in one platform. Client: Vicar Hospital, Abuja." },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://www.dcoramed.com/" },
@@ -45,7 +45,7 @@ export const Route = createFileRoute("/")({
       { property: "article:publisher", content: "https://www.facebook.com/profile.php?id=100092007801454" },
       { property: "fb:pages", content: "100092007801454" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "DoraMed — Hospital EHR & Online Care in Nigeria" },
+      { name: "twitter:title", content: "D-Coramed — Hospital EHR & Online Care in Nigeria" },
       { name: "twitter:description", content: "Hospital records, NHIS/HMO billing and online care. Client: Vicar Hospital, Abuja." },
     ],
     links: [
@@ -65,7 +65,7 @@ export const Route = createFileRoute("/")({
           email: "danlogicwebsolutions@dcoramed.com",
           sameAs: ["https://www.facebook.com/profile.php?id=100092007801454"],
           areaServed: { "@type": "Country", name: "Nigeria" },
-          parentOrganization: { "@type": "Organization", name: "DoraMed team" },
+          parentOrganization: { "@type": "Organization", name: "D-Coramed team" },
           medicalSpecialty: "PrimaryCare",
           availableService: [
             { "@type": "MedicalTherapy", name: "Online doctor consultation" },
@@ -95,7 +95,7 @@ function Landing() {
   const [demo, setDemo] = useState(false);
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
-      <PublicNav brandName="DoraMed" clientLabel="Vicar Hospital, Abuja" />
+      <PublicNav brandName="D-Coramed" clientLabel="Vicar Hospital, Abuja" />
       <Hero />
       <VideoSection />
       <MetricsTicker />
@@ -109,7 +109,7 @@ function Landing() {
       <Quote />
       <Testimonials />
       <CtaBand />
-      <p className="px-4 py-4 text-center text-sm text-muted-foreground">DoraMed SaaS is owned by the DoraMed team. Vicar Hospital, Abuja is a client hospital.</p>
+      <p className="px-4 py-4 text-center text-sm text-muted-foreground">D-Coramed SaaS is owned by the D-Coramed team. Vicar Hospital, Abuja is a client hospital.</p>
       <SiteFooter />
       <DemoDialog open={demo} onOpenChange={setDemo} />
     </div>
@@ -125,7 +125,7 @@ function Hero() {
             Hospital records & online care
           </span>
           <h1 className="mt-5 font-serif text-4xl sm:text-5xl xl:text-6xl font-bold leading-[1.05] text-primary text-balance">
-            DoraMed — Hospital EHR for Nigeria
+            D-Coramed — Hospital EHR for Nigeria
           </h1>
           <p className="mt-5 text-base sm:text-lg text-muted-foreground max-w-[52ch]">
             Hospital teams, patient records, NHIS/HMO billing and online care in one platform.
