@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState, useMemo } from 'react'
 import { supabase } from '@/integrations/supabase/client'
 import { useHospital } from '@/hooks/use-hospital'
-import { Search, Plus, RefreshCw, Shield, AlertCircle, Trash2, Upload, FileText, Check } from 'lucide-react'
+import { Search, Plus, RefreshCw, Shield, AlertCircle, Trash2, Upload, FileText, Check, Database, Layers } from 'lucide-react'
 
 export const Route = createFileRoute('/_authenticated/hmo-tariffs')({
   component: UltimateHmoCatalog,
@@ -55,6 +55,11 @@ function UltimateHmoCatalog() {
   const [newItemCategory, setNewItemCategory] = useState('DRUG')
   const [newItemPrice, setNewItemPrice] = useState('')
 
+  // NEW: All uploaded HMO tariffs manager - does not disconnect patients
+  const [allHmoSummary, setAllHmoSummary] = useState<{hmo: string, count: number, lastFile: string, lastDate: string}[]>([])
+  const [loadingAll, setLoadingAll] = useState(false)
+  const [replacingHmo, setReplacingHmo] = useState<string | null>(null)
+
   const fetchData = async () => {
     if (!hospitalId) {
       setLoading(false)
@@ -79,9 +84,44 @@ function UltimateHmoCatalog() {
     }
   }
 
+  // NEW: Fetch ALL HMO tariffs uploaded via CSV - grouped by HMO
+  const fetchAllHmoTariffs = async () => {
+    if (!hospitalId) return
+    setLoadingAll(true)
+    try {
+      const { data, error } = await supabase
+        .from('hmo_tariffs')
+        .select('hmo, created_at')
+        .eq('hospital_id', hospitalId)
+      if (error) throw error
+      const grouped: Record<string, {count: number, lastDate: string}> = {}
+      data?.forEach((row: any) => {
+        const hmo = row.hmo || 'UNKNOWN'
+        if (!grouped[hmo]) grouped[hmo] = { count: 0, lastDate: row.created_at }
+        grouped[hmo].count++
+        if (new Date(row.created_at) > new Date(grouped[hmo].lastDate)) grouped[hmo].lastDate = row.created_at
+      })
+      const summary = Object.entries(grouped).map(([hmo, v]) => ({
+        hmo,
+        count: v.count,
+        lastFile: `${hmo}_tariff.csv`,
+        lastDate: v.lastDate
+      })).sort((a,b)=> b.count - a.count)
+      setAllHmoSummary(summary)
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setLoadingAll(false)
+    }
+  }
+
   useEffect(() => {
     fetchData()
   }, [hospitalId, selectedHMO])
+
+  useEffect(() => {
+    fetchAllHmoTariffs()
+  }, [hospitalId])
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
@@ -123,6 +163,7 @@ function UltimateHmoCatalog() {
       setNewItemPrice('')
       setCsvNotice(`Saved ${newItemName} to ${selectedHMO} - All ${selectedHMO} patients will use this price`)
       setTimeout(() => setCsvNotice(''), 4000)
+      void fetchAllHmoTariffs()
     } catch (err: any) {
       alert(`Failed to save: ${err.message}`)
     }
@@ -195,6 +236,7 @@ function UltimateHmoCatalog() {
         
         const dupCount = rawTariffs.length - finalTariffs.length
         setCsvNotice(`Success! Imported ${finalTariffs.length} tariffs for ${selectedHMO}. ${dupCount > 0 ? `Removed ${dupCount} duplicate codes.` : ''} All ${selectedHMO} patients will now be billed with these prices.`)
+        void fetchAllHmoTariffs()
         
       } catch (err: any) {
         console.error(err)
@@ -208,10 +250,88 @@ function UltimateHmoCatalog() {
     reader.readAsText(file)
   }
 
+  // NEW: Upload new CSV for a specific HMO without disconnecting patients - keeps hmo name
+  const handleCsvUploadForHmo = async (targetHmo: string, file: File) => {
+    if (!file || !targetHmo) return
+    setReplacingHmo(targetHmo)
+    const currentHospitalId = hospitalId || HARDCODED_HOSPITAL_ID
+    const reader = new FileReader()
+    reader.onload = async (event) => {
+      try {
+        const text = event.target?.result as string
+        const lines = text.split('\n')
+        const rawTariffs: any[] = []
+        for (let i = 1; i < lines.length; i++) {
+          const line = lines[i].trim()
+          if (!line) continue
+          const cols = line.split(',').map((c) => c.trim().replace(/^["']|["']$/g, ''))
+          if (cols.length >= 2) {
+            const code = (cols[0] || `CODE-${i}`).toUpperCase().trim()
+            if (!code) continue
+            rawTariffs.push({
+              code,
+              name: cols[1] || cols[0],
+              category: (cols[2] || 'GENERAL').toUpperCase().trim(),
+              price: parseFloat(cols[3]) || 0,
+              hmo: targetHmo,
+              hospital_id: currentHospitalId,
+            })
+          }
+        }
+        const dedupedMap = new Map<string, any>()
+        rawTariffs.forEach(t => dedupedMap.set(t.code, t))
+        const finalTariffs = Array.from(dedupedMap.values())
+        if (finalTariffs.length === 0) {
+          alert('No valid rows')
+          setReplacingHmo(null)
+          return
+        }
+        // IMPORTANT: Delete only tariff items for this HMO, NOT hospital_hmos - patients stay connected via hmo_name
+        await supabase.from('hmo_tariffs').delete().eq('hospital_id', currentHospitalId).eq('hmo', targetHmo)
+        
+        let allData: any[] = []
+        const batchSize = 50
+        for (let i = 0; i < finalTariffs.length; i += batchSize) {
+          const batch = finalTariffs.slice(i, i + batchSize)
+          const { data, error } = await supabase.from('hmo_tariffs').upsert(batch, { onConflict: 'hospital_id,hmo,code' }).select()
+          if (error) throw error
+          if (data) allData = [...allData, ...data]
+        }
+        
+        setCsvNotice(`Replaced ${targetHmo} tariff - ${finalTariffs.length} services uploaded - Patients immediately connected (hmo_name kept: ${targetHmo})`)
+        if (targetHmo === selectedHMO) {
+          setItems(allData)
+        }
+        void fetchAllHmoTariffs()
+      } catch (err: any) {
+        alert(`Failed: ${err.message}`)
+      } finally {
+        setReplacingHmo(null)
+      }
+    }
+    reader.readAsText(file)
+  }
+
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this tariff?')) return
     const { error } = await supabase.from('hmo_tariffs').delete().eq('id', id)
-    if (!error) setItems((prev) => prev.filter((i) => i.id !== id))
+    if (!error) {
+      setItems((prev) => prev.filter((i) => i.id !== id))
+      void fetchAllHmoTariffs()
+    }
+  }
+
+  // NEW: Delete all tariffs for a specific HMO - keeps HMO in hospital_hmos so patients not disconnected
+  const handleDeleteHmoTariffs = async (hmoName: string) => {
+    if (!confirm(`Delete ALL tariffs for ${hmoName}? This will remove ${allHmoSummary.find(s=>s.hmo===hmoName)?.count || 0} services. Patients will stay with HMO ${hmoName} but need new tariff upload. Continue?`)) return
+    const { error } = await supabase.from('hmo_tariffs').delete().eq('hospital_id', hospitalId).eq('hmo', hmoName)
+    if (!error) {
+      toast.success(`Deleted all ${hmoName} tariffs - HMO ${hmoName} still exists for patients, upload new CSV to reconnect prices`)
+      void fetchAllHmoTariffs()
+      if (hmoName === selectedHMO) setItems([])
+    } else {
+      toast.error(`Delete failed: ${error.message}`)
+    }
   }
 
   if (hospitalLoading) {
@@ -288,6 +408,80 @@ function UltimateHmoCatalog() {
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* NEW: ALL UPLOADED CSV TARIFFS MANAGER - Lists all HMO tariffs uploaded, can delete, upload new without disconnecting */}
+      <div className="bg-white rounded-2xl border-2 border-amber-200 shadow-sm p-5 space-y-4">
+        <div className="flex items-center justify-between border-b border-amber-100 pb-3">
+          <div className="text-sm font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+            <Database className="w-5 h-5 text-amber-600" />
+            <Layers className="w-4 h-4 text-amber-500" />
+            Ultimate - All Uploaded HMO Tariff CSVs ({allHmoSummary.length} HMOs) - Manage Without Disconnecting Patients
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-semibold text-slate-500">{allHmoSummary.reduce((s,x)=>s+x.count,0)} total services</span>
+            <button onClick={()=>void fetchAllHmoTariffs()} className="bg-amber-100 hover:bg-amber-200 text-amber-800 p-1.5 rounded-lg">
+              <RefreshCw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+        
+        {loadingAll ? (
+          <div className="p-6 text-center text-xs text-slate-400">Loading all tariffs...</div>
+        ) : allHmoSummary.length === 0 ? (
+          <div className="p-8 text-center">
+            <FileText className="w-10 h-10 text-slate-200 mx-auto mb-2" />
+            <p className="text-xs font-bold text-slate-500">No HMO tariffs uploaded yet</p>
+            <p className="text-[11px] text-slate-400 mt-1">Upload CSV above - All patients with that HMO will immediately use new prices (connected via HMO name)</p>
+          </div>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {allHmoSummary.map((entry) => (
+              <div key={entry.hmo} className="border-2 border-slate-100 rounded-xl p-3 space-y-2 hover:border-amber-200 hover:bg-amber-50/50 transition">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-extrabold text-xs text-slate-900 truncate">{entry.hmo}</p>
+                    <p className="text-[11px] text-slate-600 mt-0.5">{entry.count} services • Last: {new Date(entry.lastDate).toLocaleDateString()}</p>
+                    <p className="text-[10px] text-emerald-700 font-bold mt-1">✅ Connected - {entry.hmo} patients use these prices immediately</p>
+                  </div>
+                  <span className="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-1 rounded-full shrink-0">{entry.count}</span>
+                </div>
+                
+                <div className="flex gap-1.5 pt-1">
+                  <label className="flex-1">
+                    <input 
+                      type="file" 
+                      accept=".csv" 
+                      className="hidden" 
+                      id={`replace-${entry.hmo}`}
+                      onChange={(e)=>{
+                        const file = e.target.files?.[0]
+                        if (file) void handleCsvUploadForHmo(entry.hmo, file)
+                        e.target.value=""
+                      }}
+                    />
+                    <span className={`flex items-center justify-center gap-1 w-full text-[11px] font-bold px-2 py-1.5 rounded-lg cursor-pointer border ${replacingHmo===entry.hmo ? 'bg-amber-200' : 'bg-white hover:bg-amber-100 border-amber-200 text-amber-800'}`}>
+                      <Upload className="w-3 h-3" /> {replacingHmo===entry.hmo ? 'Uploading...' : 'Upload New CSV'}
+                    </span>
+                  </label>
+                  <button 
+                    onClick={()=>void handleDeleteHmoTariffs(entry.hmo)}
+                    className="flex-1 flex items-center justify-center gap-1 text-[11px] font-bold px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700"
+                  >
+                    <Trash2 className="w-3 h-3" /> Delete All
+                  </button>
+                </div>
+                <p className="text-[10px] text-slate-400">Re-upload keeps same HMO name → patients NOT disconnected, prices replaced instantly</p>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-[11px] text-blue-800">
+          <p className="font-bold">How it stays connected when you upload new CSV:</p>
+          <p>1. Patients linked by <code className="bg-blue-100 px-1 rounded">hmo = '{'{'}HMO name{'}'}'</code> + <code className="bg-blue-100 px-1 rounded">hospital_id</code> - NOT by tariff ID</p>
+          <p>2. Upload new CSV for AVON HMO → we DELETE old AVON items, INSERT new AVON items with SAME hmo name</p>
+          <p>3. All AVON patients immediately billed with new prices - no re-registration needed</p>
         </div>
       </div>
 
