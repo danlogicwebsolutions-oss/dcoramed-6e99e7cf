@@ -116,7 +116,6 @@ function DoctorBeautifulDashboard() {
   const [o2Duration, setO2Duration]=useState("");
   const [o2Reason, setO2Reason]=useState("");
 
-  // REMOVE LEFT SIDEBAR - KEEP MIDDLE ONLY
   useEffect(() => {
     const style = document.createElement('style');
     style.id = 'hide-left-sidebar-doctor-only';
@@ -244,7 +243,7 @@ function DoctorBeautifulDashboard() {
           await supabase.from("hospital_injections").insert(injBulk as any);
         }catch(e){}
       }
-      toast.success(`✅ ${prescriptionRows.length} drugs sent → ${injectionDrugs.length} Injection, ${prescriptionRows.filter(r=>r.department==="pharmacy").length} Pharmacy, ${prescriptionRows.filter(r=>r.department==="oxygen").length} Oxygen`); 
+      toast.success(`✅ ${prescriptionRows.length} drugs sent`); 
       setRxSent(true); 
     }catch(e:any){ toast.error(e.message); } finally { setSavingRx(false); } 
   };
@@ -265,7 +264,7 @@ function DoctorBeautifulDashboard() {
         patient_name: selected.patient?.full_name,
       } as any);
       if(error) throw error;
-      toast.success(`🏥 Admitted to ${admitWard} ${admitBed} → Admission List`);
+      toast.success(`🏥 Admitted to ${admitWard}`);
       setAdmitWard(""); setAdmitBed(""); setAdmitReason("");
       void load();
     }catch(e:any){ toast.error(e.message); } finally { setSaving(false); }
@@ -287,7 +286,7 @@ function DoctorBeautifulDashboard() {
         patient_name: selected.patient?.full_name,
       } as any);
       if(error) throw error;
-      toast.success(`💨 Oxygen ${o2Mode} ${o2Flow}L/min → Oxygen Dept`);
+      toast.success(`💨 Oxygen ${o2Mode} ${o2Flow}L/min`);
       setO2Mode(""); setO2Flow(""); setO2Duration(""); setO2Reason("");
     }catch(e:any){ toast.error(e.message); } finally { setSaving(false); }
   };
@@ -326,8 +325,9 @@ function DoctorBeautifulDashboard() {
 
   if(loading) return (<HospitalPortalShell ctx={ctx} title="Doctor Work Station" allowed={["hospital_admin","doctor"]}><div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-6 w-6 animate-spin"/></div></HospitalPortalShell>);
 
+  // FIXED SIDEBAR - STICKY, DOES NOT MOVE WHEN SCROLLING
   const DoctorSidebar = () => (
-    <div className={`${sidebarOpen ? "flex" : "hidden lg:flex"} w-[240px] shrink-0 flex-col bg-[#0f172a] text-slate-200 border-r border-slate-800`}>
+    <div className={`${sidebarOpen ? "flex" : "hidden lg:flex"} w-[260px] shrink-0 flex-col bg-[#0f172a] text-slate-200 border-r border-slate-800 sticky top-0 self-start h-screen overflow-y-auto overflow-x-hidden z-20`}>
       <div className="p-3 space-y-1">
         <div className="flex items-center justify-between mb-2">
           <p className="text-[10px] font-black tracking-widest text-slate-400 uppercase">Doctor Workstation</p>
@@ -363,10 +363,10 @@ function DoctorBeautifulDashboard() {
 
   return (
     <HospitalPortalShell ctx={ctx} title="Doctor Dashboard" description="Clinical consultations and patient care" allowed={["hospital_admin","hospital_it","doctor","hospital_doctor"]}>
-      <div className="flex -m-4 lg:-m-6 min-h-[85vh] bg-[#fcfdf9]">
+      <div className="flex -m-4 lg:-m-6 min-h-screen bg-[#fcfdf9] items-start">
         <DoctorSidebar />
-        <div className="flex-1 min-w-0">
-          <div className="lg:hidden flex items-center justify-between p-3 border-b bg-white">
+        <div className="flex-1 min-w-0 min-h-screen overflow-y-auto">
+          <div className="lg:hidden flex items-center justify-between p-3 border-b bg-white sticky top-0 z-10">
             <Button size="sm" variant="outline" className="rounded-full" onClick={()=>setSidebarOpen(true)}><Menu size={14} className="mr-2"/>Menu</Button>
             <p className="text-xs font-black">Doctor Dashboard</p>
             <Button size="sm" className="rounded-full bg-[#0f766e] text-xs" onClick={load}><RefreshCw size={12} className="mr-1"/>Refresh</Button>
