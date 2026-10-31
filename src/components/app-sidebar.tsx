@@ -160,10 +160,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Oxygen", to: "/hospital-oxygen", icon: Wind },
       { title: "Admissions", to: "/hospital-admissions", icon: BedDouble },
-      { title: "Wards", to: "/hospital-wards", icon: BedDouble },
-      { title: "ICU", to: "/hospital-icu", icon: HeartPulse },
-      { title: "Blood Bank", to: "/hospital-blood-bank", icon: Droplets },
-      { title: "Lab", to: "/hospital-lab", icon: FlaskConical },
+      // REMOVED: Wards, ICU, Blood Bank, Lab - per your request
     ]},
   ],
   facility: [
