@@ -39,7 +39,6 @@ function DoctorBeautifulDashboard() {
   
   const [note, setNote] = useState(""); const [saving, setSaving]=useState(false); const [savingRx, setSavingRx]=useState(false);
   const [icdSearch, setIcdSearch]=useState(""); const [icdResults, setIcdResults]=useState<any[]>([]); const [diagnoses, setDiagnoses]=useState<any[]>([]);
-  const [diagCatalogSearch, setDiagCatalogSearch]=useState(""); const [diagCatalogResults, setDiagCatalogResults]=useState<any[]>([]);
   const [drugSearch, setDrugSearch]=useState(""); const [drugResults, setDrugResults]=useState<any[]>([]); const [prescriptionRows, setPrescriptionRows]=useState<PrescriptionRow[]>([]);
   const [labSearch, setLabSearch]=useState(""); const [labResults, setLabResults]=useState<any[]>([]); const [labs, setLabs]=useState<any[]>([]);
   const [scanSearch, setScanSearch]=useState(""); const [scanResults, setScanResults]=useState<any[]>([]); const [scans, setScans]=useState<any[]>([]);
@@ -193,7 +192,7 @@ function DoctorBeautifulDashboard() {
     data.sort((a,b)=> new Date(b.date).getTime() - new Date(a.date).getTime()); setHistoryData(data); setHistoryOpen(true);
   };
 
-  // ===== WHO ICD-10 ONLY - NO LOCAL FALLBACK =====
+  // ===== WHO ICD-10 ONLY - ONE BOX - NO LOCAL FALLBACK =====
   const searchICD = async (q:string) => { 
     setIcdSearch(q); 
     if(q.length<1){ setIcdResults([]); return; }
@@ -202,7 +201,11 @@ function DoctorBeautifulDashboard() {
       const { data, error } = await supabase.functions.invoke('who-icd-search', { body: { query: q, limit: 30 } });
       if(error) throw error;
       if(data?.results?.length){
-        const mapped = data.results.map((d:any)=>({ code: d.code || d.id?.split('/').pop() || "", description: d.title || d.description || d.label || "", source: "WHO ICD-10" })).filter((r:any)=> r.code);
+        const mapped = data.results.map((d:any)=>({ 
+          code: d.code || d.id?.split('/').pop() || "", 
+          description: (d.title || d.description || "").replace(/<[^>]*>/g, ""),
+          source: "WHO ICD-10" 
+        })).filter((r:any)=> r.code);
         const unique = Array.from(new Map(mapped.map((r:any)=>[r.code, r])).values());
         setIcdResults(unique.slice(0,30));
       } else {
@@ -212,28 +215,6 @@ function DoctorBeautifulDashboard() {
       console.error("WHO ICD search failed:", e);
       toast.error("WHO ICD API failed - check function logs");
       setIcdResults([]);
-    } finally {
-      setIcdLoading(false);
-    }
-  };
-
-  const searchDiagCatalog = async (q:string) => { 
-    setDiagCatalogSearch(q); 
-    if(q.length<1){ setDiagCatalogResults([]); return; }
-    setIcdLoading(true);
-    try{
-      const { data, error } = await supabase.functions.invoke('who-icd-search', { body: { query: q, limit: 30 } });
-      if(error) throw error;
-      if(data?.results?.length){
-        const mapped = data.results.map((d:any)=>({ code: d.code || d.id?.split('/').pop() || "", description: d.title || d.description || "", source: "WHO ICD-10" })).filter((r:any)=> r.code);
-        const unique = Array.from(new Map(mapped.map((r:any)=>[r.code, r])).values());
-        setDiagCatalogResults(unique.slice(0,30));
-      } else {
-        setDiagCatalogResults([]);
-      }
-    }catch(e:any){
-      console.error("WHO search failed", e);
-      setDiagCatalogResults([]);
     } finally {
       setIcdLoading(false);
     }
@@ -392,15 +373,36 @@ function DoctorBeautifulDashboard() {
                     <Button size="sm" variant="outline" className="rounded-full h-7 text-[11px] gap-1 bg-white" disabled={aiLoading} onClick={runAiSuggest}><Brain className="w-3 h-3"/> AI Assist</Button>
                   </div>
 
+                  {/* ===== ONE BOX ONLY - WHO ICD-10 STANDARD API ===== */}
                   <div className="p-4 space-y-2 border-b bg-emerald-50/30 border-teal-200">
-                    <Label className="text-[11px] font-black flex items-center gap-1"><ClipboardList className="w-4 h-4"/> Diagnosis - WHO ICD-10 (Standard API Only) {icdLoading && <Loader2 className="w-3 h-3 animate-spin ml-2"/>}</Label>
-                    <div className="grid md:grid-cols-2 gap-2">
-                      <div className="relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={icdSearch} onChange={e=>searchICD(e.target.value)} placeholder="Search WHO ICD-10 e.g. Malaria B54, Typhoid A01" className="pl-7 h-8 text-xs rounded-lg bg-white border-teal-300"/></div>
-                      <div className="relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={diagCatalogSearch} onChange={e=>searchDiagCatalog(e.target.value)} placeholder="Search WHO ICD-10 e.g. Diabetes, Hypertension" className="pl-7 h-8 text-xs rounded-lg bg-white border-teal-300"/></div>
+                    <Label className="text-[11px] font-black flex items-center gap-2"><ClipboardList className="w-4 h-4 text-teal-700"/> Diagnosis - WHO ICD-10 (Standard API Only) {icdLoading && <Loader2 className="w-3.5 h-3.5 animate-spin"/>}</Label>
+                    <div className="relative">
+                      <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
+                      <Input 
+                        value={icdSearch} 
+                        onChange={e=>searchICD(e.target.value)} 
+                        placeholder="Search WHO ICD-10 Standard - e.g. Typhoid A01.0, Malaria B54, Diabetes E11" 
+                        className="pl-10 h-10 text-sm rounded-xl bg-white border-teal-300 border-2 shadow-sm focus:border-teal-500"
+                      />
                     </div>
-                    {(icdResults.length>0||diagCatalogResults.length>0) && <div className="border-2 border-teal-200 rounded-lg max-h-[200px] overflow-auto bg-white shadow text-xs"><div className="p-1 bg-teal-50 text-[10px] font-bold text-teal-800">{icdResults.length+diagCatalogResults.length} WHO results - {icdLoading ? "Searching WHO..." : "Standard API"}</div>{icdResults.map((icd:any)=><div key={icd.code} className="p-2 hover:bg-teal-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!diagnoses.find(d=>d.code===icd.code)) setDiagnoses([...diagnoses, icd]); setIcdSearch(""); setIcdResults([]); }}><span><b>{icd.code}</b> {icd.description}</span><Plus className="w-3 h-3"/></div>)}{diagCatalogResults.map((d:any,i)=><div key={i} className="p-2 hover:bg-emerald-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!diagnoses.find(x=>x.code===d.code)) setDiagnoses([...diagnoses, d]); setDiagCatalogSearch(""); setDiagCatalogResults([]); }}><span><b>{d.code}</b> {d.description}</span><Plus className="w-3 h-3 text-emerald-600"/></div>)}</div>}
-                    {(icdSearch.length>1 || diagCatalogSearch.length>1) && icdResults.length===0 && diagCatalogResults.length===0 && !icdLoading && <div className="text-[11px] text-slate-500 p-2 border rounded bg-white">No WHO results for "{icdSearch || diagCatalogSearch}" - try "typhoid", "malaria", "diabetes"</div>}
-                    <div className="flex flex-wrap gap-1">{diagnoses.map((d,i)=><Badge key={i} className="bg-teal-600 text-white text-[10px] gap-1 pr-1">{d.code} {d.description} <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setDiagnoses(diagnoses.filter((_,idx)=>idx!==i))}><X className="w-2 h-2"/></Button></Badge>)}{diagnoses.length===0 && <span className="text-[11px] text-slate-400">Search WHO ICD-10 Standard API - e.g. Typhoid A01.0, Malaria B54</span>}</div>
+                    {icdResults.length>0 && (
+                      <div className="border-2 border-teal-300 rounded-xl max-h-[240px] overflow-auto bg-white shadow-xl text-sm">
+                        <div className="p-2 bg-teal-50 text-[11px] font-black text-teal-800 border-b sticky top-0">{icdResults.length} WHO results - Standard API {icdLoading ? "(Searching...)" : ""}</div>
+                        {icdResults.map((icd:any)=>(
+                          <div key={icd.code} className="p-3 hover:bg-teal-50 flex justify-between border-b cursor-pointer group" onClick={()=>{ if(!diagnoses.find(d=>d.code===icd.code)) setDiagnoses([...diagnoses, icd]); setIcdSearch(""); setIcdResults([]); }}>
+                            <span className="font-medium"><b className="text-teal-800">{icd.code}</b> {icd.description}</span>
+                            <Plus className="w-4 h-4 text-teal-600 group-hover:bg-teal-600 group-hover:text-white rounded-full p-0.5"/>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {icdSearch.length>1 && icdResults.length===0 && !icdLoading && (
+                      <div className="text-[11px] text-slate-500 p-3 border rounded-xl bg-white">No WHO results for "{icdSearch}" - try "typhoid", "malaria", "diabetes", "hypertension"</div>
+                    )}
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {diagnoses.map((d,i)=><Badge key={i} className="bg-teal-700 text-white text-[11px] gap-1.5 pr-1 py-1 px-2.5 rounded-full">{d.code} {d.description} <Button size="icon" variant="ghost" className="h-4 w-4 rounded-full hover:bg-white/20" onClick={()=>setDiagnoses(diagnoses.filter((_,idx)=>idx!==i))}><X className="w-3 h-3"/></Button></Badge>)}
+                      {diagnoses.length===0 && <span className="text-[11px] text-slate-500 italic py-1">Type to search WHO ICD-10 Standard - e.g. Typhoid will show A01.0 Typhoid fever</span>}
+                    </div>
                   </div>
 
                   <div className="p-0 border-y bg-white">
