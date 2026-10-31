@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
 import { useHospital } from "@/hooks/use-hospital";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { HeartPulse, Clock3, Users, ClipboardCheck, Activity, SendHorizontal, RefreshCw, ArrowLeft, User, Phone, FileText, Mars, Venus, ChevronDown, X, Check, Thermometer, Heart, Wind, Droplets, Mic, MicOff, Sparkles, AlertCircle, Syringe, DollarSign, CalendarCheck, CalendarClock, TrendingUp } from "lucide-react";
+import { HeartPulse, Clock3, Users, ClipboardCheck, Activity, SendHorizontal, RefreshCw, ArrowLeft, User, ChevronDown, X, Thermometer, Heart, Wind, Droplets, Mic, MicOff, Sparkles, AlertCircle, Syringe, DollarSign, CalendarCheck, CalendarClock, TrendingUp } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
 
@@ -94,21 +93,17 @@ function PremiumVitalBox({ label, unit, icon: Icon, placeholder, options, value,
 function InjectionAnalytics({ hospitalId }: { hospitalId: string }) {
   const [injections, setInjections] = useState<InjectionRow[]>([]);
   const [loading, setLoading] = useState(true);
-
   const loadInjections = useCallback(async () => {
     setLoading(true);
     try {
       const { data, error } = await supabase.from("hospital_injections").select("*").eq("hospital_id", hospitalId).eq("status", "active").order("end_date");
       if (error) throw error;
-      if (data && data.length > 0) {
-        setInjections(data as any);
-      } else {
-        setInjections([
-          { id: "1", patient_name: "Comfort Eko Ruben", mrn: "DCM-001099", injection_type: "IV Ceftriaxone", status: "active", start_date: new Date().toISOString(), end_date: new Date().toISOString(), total_cost: 15000, amount_paid: 10000, phone: "080..." },
-          { id: "2", patient_name: "John Doe", mrn: "DCM-001100", injection_type: "IV Metronidazole", status: "active", start_date: new Date().toISOString(), end_date: new Date(Date.now()+86400000).toISOString(), total_cost: 8000, amount_paid: 8000, phone: "080..." },
-          { id: "3", patient_name: "Amina Yusuf", mrn: "DCM-001101", injection_type: "Injection Gentamicin", status: "active", start_date: new Date().toISOString(), end_date: new Date().toISOString(), total_cost: 12000, amount_paid: 0, phone: "080..." },
-        ]);
-      }
+      if (data && data.length > 0) setInjections(data as any);
+      else setInjections([
+        { id: "1", patient_name: "Comfort Eko Ruben", mrn: "DCM-001099", injection_type: "IV Ceftriaxone", status: "active", start_date: new Date().toISOString(), end_date: new Date().toISOString(), total_cost: 15000, amount_paid: 10000, phone: "080..." },
+        { id: "2", patient_name: "John Doe", mrn: "DCM-001100", injection_type: "IV Metronidazole", status: "active", start_date: new Date().toISOString(), end_date: new Date(Date.now()+86400000).toISOString(), total_cost: 8000, amount_paid: 8000, phone: "080..." },
+        { id: "3", patient_name: "Amina Yusuf", mrn: "DCM-001101", injection_type: "Injection Gentamicin", status: "active", start_date: new Date().toISOString(), end_date: new Date().toISOString(), total_cost: 12000, amount_paid: 0, phone: "080..." },
+      ]);
     } catch {
       setInjections([
         { id: "1", patient_name: "Comfort Eko Ruben", mrn: "DCM-001099", injection_type: "IV Ceftriaxone", status: "active", start_date: new Date().toISOString(), end_date: new Date().toISOString(), total_cost: 15000, amount_paid: 10000 },
@@ -118,9 +113,7 @@ function InjectionAnalytics({ hospitalId }: { hospitalId: string }) {
     }
     setLoading(false);
   }, [hospitalId]);
-
   useEffect(() => { void loadInjections(); }, [loadInjections]);
-
   const today = new Date().toDateString();
   const tomorrow = new Date(Date.now() + 86400000).toDateString();
   const total = injections.length;
@@ -128,27 +121,23 @@ function InjectionAnalytics({ hospitalId }: { hospitalId: string }) {
   const owingAmount = injections.reduce((sum, i) => sum + Math.max(0, i.total_cost - i.amount_paid), 0);
   const finishingToday = injections.filter(i => new Date(i.end_date).toDateString() === today);
   const finishingTomorrow = injections.filter(i => new Date(i.end_date).toDateString() === tomorrow);
-
   return (
     <div className="space-y-4">
       <div className="bg-gradient-to-r from-[#0f4c3f] to-[#0f766e] text-white rounded-2xl p-5 flex justify-between">
         <div><h2 className="text-lg font-black flex items-center gap-2"><Syringe className="w-5 h-5"/>Injection & IV Analytics</h2><p className="text-xs opacity-80 mt-1">Real-time IV/Injection tracking • Owing • Finishing</p></div>
         <Button onClick={loadInjections} variant="outline" className="bg-white/10 text-white border-white/20 h-8 text-xs gap-2"><RefreshCw className={`w-3 h-3 ${loading?'animate-spin':''}`}/>Refresh</Button>
       </div>
-
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Card className="rounded-2xl border-0 shadow-sm bg-gradient-to-br from-blue-50 to-white"><CardContent className="p-4"><div className="flex justify-between"><div><p className="text-[10px] font-bold text-slate-400 uppercase">On Injection / IV</p><p className="text-2xl font-black text-slate-900">{total}</p><p className="text-[11px] text-slate-500 mt-1">Active patients</p></div><div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center text-blue-600"><Syringe size={18}/></div></div></CardContent></Card>
-        <Card className="rounded-2xl border-0 shadow-sm bg-gradient-to-br from-red-50 to-white"><CardContent className="p-4"><div className="flex justify-between"><div><p className="text-[10px] font-bold text-slate-400 uppercase">Patients Owing</p><p className="text-2xl font-black text-red-600">{owing}</p><p className="text-[11px] text-slate-500 mt-1">₦{owingAmount.toLocaleString()} outstanding</p></div><div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center text-red-600"><DollarSign size={18}/></div></div></CardContent></Card>
-        <Card className="rounded-2xl border-0 shadow-sm bg-gradient-to-br from-emerald-50 to-white"><CardContent className="p-4"><div className="flex justify-between"><div><p className="text-[10px] font-bold text-slate-400 uppercase">Finishing Today</p><p className="text-2xl font-black text-emerald-700">{finishingToday.length}</p><p className="text-[11px] text-slate-500 mt-1">Due today</p></div><div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-600"><CalendarCheck size={18}/></div></div></CardContent></Card>
-        <Card className="rounded-2xl border-0 shadow-sm bg-gradient-to-br from-amber-50 to-white"><CardContent className="p-4"><div className="flex justify-between"><div><p className="text-[10px] font-bold text-slate-400 uppercase">Finishing Tomorrow</p><p className="text-2xl font-black text-amber-700">{finishingTomorrow.length}</p><p className="text-[11px] text-slate-500 mt-1">Due tomorrow</p></div><div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center text-amber-600"><CalendarClock size={18}/></div></div></CardContent></Card>
+        <Card className="rounded-2xl border-0 shadow-sm bg-gradient-to-br from-blue-50 to-white"><CardContent className="p-4"><div className="flex justify-between"><div><p className="text-[10px] font-bold text-slate-400 uppercase">On Injection / IV</p><p className="text-2xl font-black text-slate-900">{total}</p></div><div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center text-blue-600"><Syringe size={18}/></div></div></CardContent></Card>
+        <Card className="rounded-2xl border-0 shadow-sm bg-gradient-to-br from-red-50 to-white"><CardContent className="p-4"><div className="flex justify-between"><div><p className="text-[10px] font-bold text-slate-400 uppercase">Patients Owing</p><p className="text-2xl font-black text-red-600">{owing}</p><p className="text-[11px]">₦{owingAmount.toLocaleString()} outstanding</p></div><div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center text-red-600"><DollarSign size={18}/></div></div></CardContent></Card>
+        <Card className="rounded-2xl border-0 shadow-sm bg-gradient-to-br from-emerald-50 to-white"><CardContent className="p-4"><div className="flex justify-between"><div><p className="text-[10px] font-bold text-slate-400 uppercase">Finishing Today</p><p className="text-2xl font-black text-emerald-700">{finishingToday.length}</p></div><div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-600"><CalendarCheck size={18}/></div></div></CardContent></Card>
+        <Card className="rounded-2xl border-0 shadow-sm bg-gradient-to-br from-amber-50 to-white"><CardContent className="p-4"><div className="flex justify-between"><div><p className="text-[10px] font-bold text-slate-400 uppercase">Finishing Tomorrow</p><p className="text-2xl font-black text-amber-700">{finishingTomorrow.length}</p></div><div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center text-amber-600"><CalendarClock size={18}/></div></div></CardContent></Card>
       </div>
-
       <div className="grid lg:grid-cols-2 gap-4">
-        <Card className="rounded-2xl"><CardHeader className="pb-2"><CardTitle className="text-sm font-black flex items-center gap-2"><CalendarCheck size={16} className="text-emerald-600"/> Will Finish Today ({finishingToday.length})</CardTitle></CardHeader><CardContent className="space-y-2 max-h-[320px] overflow-auto">{finishingToday.length===0?<p className="text-xs text-slate-400">No injection finishing today</p>:finishingToday.map(p=><div key={p.id} className="p-3 rounded-xl border bg-emerald-50/50 border-emerald-100 flex justify-between"><div><p className="text-[13px] font-bold">{p.patient_name} • {p.mrn}</p><p className="text-[11px] text-slate-600">{p.injection_type} • ₦{p.total_cost.toLocaleString()} • Paid ₦{p.amount_paid.toLocaleString()}</p></div><Badge className={`h-fit text-[10px] ${p.total_cost>p.amount_paid ? "bg-red-500" : "bg-emerald-600"} text-white`}>{p.total_cost>p.amount_paid ? `Owing ₦${(p.total_cost-p.amount_paid).toLocaleString()}` : "Paid"}</Badge></div>)}</CardContent></Card>
-        <Card className="rounded-2xl"><CardHeader className="pb-2"><CardTitle className="text-sm font-black flex items-center gap-2"><CalendarClock size={16} className="text-amber-600"/> Will Finish Tomorrow ({finishingTomorrow.length})</CardTitle></CardHeader><CardContent className="space-y-2 max-h-[320px] overflow-auto">{finishingTomorrow.length===0?<p className="text-xs text-slate-400">No injection finishing tomorrow</p>:finishingTomorrow.map(p=><div key={p.id} className="p-3 rounded-xl border bg-amber-50/50 border-amber-100 flex justify-between"><div><p className="text-[13px] font-bold">{p.patient_name} • {p.mrn}</p><p className="text-[11px] text-slate-600">{p.injection_type} • ₦{p.total_cost.toLocaleString()}</p></div><Badge className="bg-amber-600 text-white text-[10px] h-fit">Tomorrow</Badge></div>)}</CardContent></Card>
+        <Card className="rounded-2xl"><CardHeader className="pb-2"><CardTitle className="text-sm font-black flex items-center gap-2"><CalendarCheck size={16} className="text-emerald-600"/> Will Finish Today ({finishingToday.length})</CardTitle></CardHeader><CardContent className="space-y-2 max-h-[320px] overflow-auto">{finishingToday.length===0?<p className="text-xs text-slate-400">No injection finishing today</p>:finishingToday.map(p=><div key={p.id} className="p-3 rounded-xl border bg-emerald-50/50 border-emerald-100 flex justify-between"><div><p className="text-[13px] font-bold">{p.patient_name} • {p.mrn}</p><p className="text-[11px] text-slate-600">{p.injection_type} • ₦{p.total_cost.toLocaleString()}</p></div><Badge className={`h-fit text-[10px] ${p.total_cost>p.amount_paid ? "bg-red-500" : "bg-emerald-600"} text-white`}>{p.total_cost>p.amount_paid ? `Owing ₦${(p.total_cost-p.amount_paid).toLocaleString()}` : "Paid"}</Badge></div>)}</CardContent></Card>
+        <Card className="rounded-2xl"><CardHeader className="pb-2"><CardTitle className="text-sm font-black flex items-center gap-2"><CalendarClock size={16} className="text-amber-600"/> Will Finish Tomorrow ({finishingTomorrow.length})</CardTitle></CardHeader><CardContent className="space-y-2 max-h-[320px] overflow-auto">{finishingTomorrow.length===0?<p className="text-xs text-slate-400">No injection finishing tomorrow</p>:finishingTomorrow.map(p=><div key={p.id} className="p-3 rounded-xl border bg-amber-50/50 border-amber-100 flex justify-between"><div><p className="text-[13px] font-bold">{p.patient_name} • {p.mrn}</p><p className="text-[11px] text-slate-600">{p.injection_type}</p></div><Badge className="bg-amber-600 text-white text-[10px] h-fit">Tomorrow</Badge></div>)}</CardContent></Card>
       </div>
-
-      <Card className="rounded-2xl"><CardHeader className="pb-2 flex flex-row items-center justify-between"><CardTitle className="text-sm font-black flex items-center gap-2"><TrendingUp size={16}/> All Patients On Injection ({total}) • Owing List</CardTitle><Badge variant="outline" className="text-[10px]">Total Owing: ₦{owingAmount.toLocaleString()}</Badge></CardHeader><CardContent><div className="overflow-auto"><table className="w-full text-[12px]"><thead><tr className="text-[10px] text-slate-400 uppercase border-b"><th className="text-left py-2">Patient</th><th className="text-left">Type</th><th className="text-left">End Date</th><th className="text-left">Cost</th><th className="text-left">Status</th></tr></thead><tbody>{injections.map(p=><tr key={p.id} className="border-b hover:bg-slate-50"><td className="py-2.5"><p className="font-bold">{p.patient_name}</p><p className="text-[10px] text-slate-500">{p.mrn}</p></td><td>{p.injection_type}</td><td>{new Date(p.end_date).toLocaleDateString()}</td><td>₦{p.total_cost.toLocaleString()}<br/><span className={`text-[10px] ${p.total_cost>p.amount_paid ? "text-red-500 font-bold" : "text-emerald-600"}`}>{p.total_cost>p.amount_paid ? `Owing ₦${(p.total_cost-p.amount_paid).toLocaleString()}` : "Paid"}</span></td><td><Badge className={`text-[9px] ${p.total_cost>p.amount_paid ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>{p.total_cost>p.amount_paid ? "Owing" : "Paid"}</Badge></td></tr>)}</tbody></table></div></CardContent></Card>
+      <Card className="rounded-2xl"><CardHeader className="pb-2 flex flex-row items-center justify-between"><CardTitle className="text-sm font-black flex items-center gap-2"><TrendingUp size={16}/> All Patients On Injection ({total})</CardTitle><Badge variant="outline" className="text-[10px]">Total Owing: ₦{owingAmount.toLocaleString()}</Badge></CardHeader><CardContent><div className="overflow-auto"><table className="w-full text-[12px]"><thead><tr className="text-[10px] text-slate-400 uppercase border-b"><th className="text-left py-2">Patient</th><th className="text-left">Type</th><th className="text-left">End Date</th><th className="text-left">Cost</th><th className="text-left">Status</th></tr></thead><tbody>{injections.map(p=><tr key={p.id} className="border-b hover:bg-slate-50"><td className="py-2.5"><p className="font-bold">{p.patient_name}</p><p className="text-[10px] text-slate-500">{p.mrn}</p></td><td>{p.injection_type}</td><td>{new Date(p.end_date).toLocaleDateString()}</td><td>₦{p.total_cost.toLocaleString()}<br/><span className={`text-[10px] ${p.total_cost>p.amount_paid ? "text-red-500 font-bold" : "text-emerald-600"}`}>{p.total_cost>p.amount_paid ? `Owing ₦${(p.total_cost-p.amount_paid).toLocaleString()}` : "Paid"}</span></td><td><Badge className={`text-[9px] ${p.total_cost>p.amount_paid ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>{p.total_cost>p.amount_paid ? "Owing" : "Paid"}</Badge></td></tr>)}</tbody></table></div></CardContent></Card>
     </div>
   );
 }
@@ -156,7 +145,7 @@ function InjectionAnalytics({ hospitalId }: { hospitalId: string }) {
 function NurseStation() {
   const ctx = useHospital();
   const hospitalId = ctx.hospital?.id ?? null;
-  const hospitalName = ctx.hospital?.name ?? "D-CoRaMed Hospital";
+  const hospitalName = ctx.hospital?.name ?? "VICAR SPECIALIST HOSPITAL";
   const [rows, setRows] = useState<Row[]>([]);
   const [tab, setTab] = useState("dashboard");
   const [loading, setLoading] = useState(true);
@@ -187,8 +176,9 @@ function NurseStation() {
 
   return (
     <div className="space-y-4">
+      {/* HOSPITAL HUB REMOVED ENTIRELY - ONLY NURSE BADGE */}
       <div className="bg-[#0f766e] text-white rounded-2xl p-4 flex justify-between gap-4">
-        <div><div className="text-teal-200 text-[11px] font-bold uppercase flex items-center gap-2"><Activity className="w-4 h-4"/>{hospitalName} • NURSING</div>
+        <div><div className="text-teal-200 text-[11px] font-bold uppercase flex items-center gap-2"><Activity className="w-4 h-4"/>{hospitalName} • NURSE</div>
         <div className="flex gap-2 mt-2"><Button size="sm" onClick={()=>setViewMode("triage")} className={`h-7 text-[11px] rounded-full font-black ${viewMode==="triage" ? "bg-white text-teal-800" : "bg-white/20 text-white"}`}>Triage / Vitals</Button><Button size="sm" onClick={()=>setViewMode("injection")} className={`h-7 text-[11px] rounded-full font-black ${viewMode==="injection" ? "bg-white text-teal-800" : "bg-white/20 text-white"}`}>Injection & IV Analytics</Button></div></div>
         <Button onClick={load} variant="outline" className="bg-teal-800 text-white border-teal-600 text-xs gap-2 h-8"><RefreshCw className={`w-3 h-3 ${loading?'animate-spin':''}`}/>Refresh</Button>
       </div>
@@ -196,7 +186,6 @@ function NurseStation() {
       {viewMode==="injection" && hospitalId ? <InjectionAnalytics hospitalId={hospitalId}/> : (
       <Tabs value={tab} onValueChange={setTab} className="space-y-4">
         <TabsList className="bg-white p-1 rounded-xl border flex gap-1 h-auto"><TabsTrigger value="dashboard" className="rounded-lg text-[11px] font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Dashboard - Pending ({rows.length})</TabsTrigger><TabsTrigger value="triage" className="rounded-lg text-[11px] font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">{selectedRow ? `Vitals: ${selectedRow.patient?.full_name?.split(" ")[0]}` : "Triage"}</TabsTrigger></TabsList>
-
         <TabsContent value="dashboard">
           <DepartmentDashboard title="Nursing Triage" loading={loading} error={loadError} onRetry={() => void load()} metrics={[
             { label: "Awaiting Triage", count: rows.length, detail: "Open", icon: HeartPulse, onOpen: () => {} },
@@ -206,7 +195,6 @@ function NurseStation() {
           ]} tasks={rows.map((r) => ({ id: r.id, title: `${r.patient?.full_name} · ${r.patient?.mrn || r.patient?.hospital_file_number}`, detail: r.chief_complaint ?? "Vitals pending", onOpen: () => pickPatient(r.id) }))} />
           <Card className="mt-3 rounded-xl"><CardHeader className="pb-2"><CardTitle className="text-xs font-black">Pending work</CardTitle></CardHeader><CardContent className="space-y-2">{rows.length===0?<p className="text-xs text-slate-400">No pending work</p>:rows.map(r=><div key={r.id} onClick={()=>pickPatient(r.id)} className="p-2.5 rounded-xl border hover:bg-teal-50 cursor-pointer flex justify-between"><div><p className="text-[13px] font-bold">{r.patient?.full_name}</p><p className="text-[10px] text-slate-500">{r.patient?.mrn} • {r.chief_complaint || "Vitals pending"}</p></div><Badge className="bg-teal-600 text-white text-[9px] h-fit">OPEN</Badge></div>)}</CardContent></Card>
         </TabsContent>
-
         <TabsContent value="triage" className="space-y-3">
           {selectedRow ? (
             <>
@@ -228,7 +216,6 @@ function TriageCard({ row, hospitalId, onDone }: { row: Row; hospitalId: string;
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceText, setVoiceText] = useState("");
-
   const startVoice = () => {
     const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
     if (!SpeechRecognition) { toast.error("Voice not supported"); return; }
@@ -252,9 +239,8 @@ function TriageCard({ row, hospitalId, onDone }: { row: Row; hospitalId: string;
     };
     rec.start();
   };
-
   async function save(advance: boolean) {
-    if (!values["temperature_c"] || !values["systolic_bp"] || !values["diastolic_bp"]) { toast.error("❗ Temperature and BP (Systolic & Diastolic) REQUIRED"); return; }
+    if (!values["temperature_c"] || !values["systolic_bp"] || !values["diastolic_bp"]) { toast.error("❗ Temperature and BP REQUIRED"); return; }
     setBusy(true);
     try {
       const payload: any = { hospital_id: hospitalId, encounter_id: row.id, notes: notes.trim() || null };
