@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { HeartPulse, Clock3, Users, ClipboardCheck, Activity, SendHorizontal, RefreshCw, ArrowLeft } from "lucide-react";
+import { HeartPulse, Clock3, Users, ClipboardCheck, Activity, SendHorizontal, RefreshCw, ArrowLeft, User, Phone, Calendar, Hash, FileText, Mars, Venus } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
 
@@ -53,9 +53,25 @@ const TRIAGE_NOTES_SEED = [
   "Vomiting + diarrhea",
 ];
 
+function calcAge(dob: string | null) {
+  if (!dob) return "—";
+  try {
+    const birth = new Date(dob);
+    const now = new Date();
+    let age = now.getFullYear() - birth.getFullYear();
+    const m = now.getMonth() - birth.getMonth();
+    if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
+    return `${age} yrs`;
+  } catch { return "—"; }
+}
+
+function formatDOB(dob: string | null) {
+  if (!dob) return "—";
+  try { return new Date(dob).toLocaleDateString(); } catch { return dob; }
+}
+
 function NurseStation() {
   const ctx = useHospital();
-  const { user } = useAuth();
   const hospitalId = ctx.hospital?.id ?? null;
   const hospitalName = ctx.hospital?.name ?? "D-CoRaMed Hospital";
   const [rows, setRows] = useState<Row[]>([]);
@@ -95,11 +111,10 @@ function NurseStation() {
 
   return (
     <div className="space-y-6">
-      {/* MIDDLE SIDEBAR REMOVED - ONLY LEFT GLOBAL SIDEBAR WILL SHOW */}
       <div className="bg-[#0f766e] text-white rounded-3xl p-6 flex justify-between gap-4">
         <div><div className="text-teal-200 text-xs font-bold uppercase flex items-center gap-2"><Activity className="w-4 h-4"/>{hospitalName} • NURSING {selectedRow ? `• ${selectedRow.patient?.full_name}` : ""}</div>
         <h1 className="text-2xl font-black">{selectedRow ? `Vitals: ${selectedRow.patient?.full_name}` : "Patient Triage & Vitals"}</h1>
-        <p className="text-teal-100 text-xs mt-1">{selectedRow ? `File: ${selectedRow.patient?.mrn || selectedRow.patient?.hospital_file_number} • Phone: ${selectedRow.patient?.phone || "—"} • ${selectedRow.chief_complaint || "No complaint"}` : "Click patient in pending work → open single vitals page with seeded options"}</p></div>
+        <p className="text-teal-100 text-xs mt-1">{selectedRow ? `File: ${selectedRow.patient?.mrn || selectedRow.patient?.hospital_file_number} • Phone: ${selectedRow.patient?.phone || "—"} • ${selectedRow.chief_complaint || "No complaint"}` : "Click patient in pending work → open single vitals page with full profile"}</p></div>
         <Button onClick={load} variant="outline" className="bg-teal-800 text-white border-teal-600 text-xs font-bold gap-2"><RefreshCw className={`w-3.5 h-3.5 ${loading?'animate-spin':''}`}/>Refresh ({rows.length})</Button>
       </div>
 
@@ -113,12 +128,41 @@ function NurseStation() {
             { label: "Patients Waiting", count: rows.length, detail: "Worklist", icon: Users, onOpen: () => {} },
             { label: "Complaints", count: rows.filter((r) => Boolean(r.chief_complaint)).length, detail: "With complaint", icon: ClipboardCheck, onOpen: () => {} },
           ]} tasks={rows.map((r) => ({ id: r.id, title: `${r.patient?.full_name} · ${r.patient?.mrn || r.patient?.hospital_file_number}`, detail: r.chief_complaint ?? "Vitals pending", onOpen: () => pickPatient(r.id) }))} />
-          <Card className="mt-4 rounded-2xl"><CardHeader className="pb-2"><CardTitle className="text-sm font-black">Pending work - Click to open single patient</CardTitle></CardHeader><CardContent className="space-y-2">{rows.length===0?<p className="text-xs text-slate-400">No pending work</p>:rows.map(r=><div key={r.id} onClick={()=>pickPatient(r.id)} className="p-3 rounded-xl border hover:bg-teal-50 hover:border-teal-200 cursor-pointer flex justify-between"><div><p className="text-sm font-bold">{r.patient?.full_name} · {r.patient?.mrn || r.patient?.hospital_file_number}</p><p className="text-[11px] text-slate-500">{r.chief_complaint || "Vitals and triage pending"}</p></div><Badge className="bg-teal-600 text-white text-[10px] h-fit">OPEN</Badge></div>)}</CardContent></Card>
+          <Card className="mt-4 rounded-2xl"><CardHeader className="pb-2"><CardTitle className="text-sm font-black">Pending work - Click to open full profile + vitals</CardTitle></CardHeader><CardContent className="space-y-2">{rows.length===0?<p className="text-xs text-slate-400">No pending work</p>:rows.map(r=><div key={r.id} onClick={()=>pickPatient(r.id)} className="p-3 rounded-xl border hover:bg-teal-50 hover:border-teal-200 cursor-pointer flex justify-between"><div><p className="text-sm font-bold">{r.patient?.full_name} · {r.patient?.mrn || r.patient?.hospital_file_number}</p><p className="text-[11px] text-slate-500">{r.patient?.gender || "—"} • {calcAge(r.patient?.date_of_birth || null)} • {r.patient?.phone || "No phone"} • {r.chief_complaint || "Vitals and triage pending"}</p></div><Badge className="bg-teal-600 text-white text-[10px] h-fit">OPEN</Badge></div>)}</CardContent></Card>
         </TabsContent>
 
         <TabsContent value="triage" className="space-y-4">
-          {selectedRow ? <><Button size="sm" variant="outline" className="rounded-full text-xs gap-2" onClick={()=>{ setSelectedId(null); setTab("dashboard"); }}><ArrowLeft className="w-3.5 h-3.5"/>Back to Pending Work ({rows.length})</Button><TriageCard key={selectedRow.id} row={selectedRow} hospitalId={hospitalId!} onDone={async()=>{ setSelectedId(null); setTab("dashboard"); await load(); }} /></> :
-          <Card className="rounded-2xl"><CardContent className="p-12 text-center"><p className="text-sm font-bold">No patient selected</p><p className="text-xs text-slate-400">Go to Dashboard → Pending work → Click patient</p><Button size="sm" className="mt-4 rounded-full bg-[#0f766e]" onClick={()=>setTab("dashboard")}>Go to Pending Work</Button></CardContent></Card>}
+          {selectedRow ? (
+            <>
+              <Button size="sm" variant="outline" className="rounded-full text-xs gap-2" onClick={()=>{ setSelectedId(null); setTab("dashboard"); }}><ArrowLeft className="w-3.5 h-3.5"/>Back to Pending Work ({rows.length})</Button>
+              
+              {/* FULL PATIENT PROFILE - SHOWS WHEN NURSE CLICKS */}
+              <Card className="rounded-2xl border-2 border-slate-200 shadow-sm overflow-hidden">
+                <CardHeader className="bg-white border-b pb-4">
+                  <CardTitle className="text-base font-black flex items-center gap-2"><User className="h-5 w-5 text-[#0f766e]"/>Patient Full Profile</CardTitle>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="flex gap-4 p-5">
+                    <div className="w-20 h-20 rounded-2xl bg-teal-100 flex items-center justify-center text-teal-800 font-black text-2xl shrink-0">
+                      {selectedRow.patient?.full_name?.charAt(0) || "P"}
+                    </div>
+                    <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-4">
+                      <div><p className="text-[11px] font-bold text-slate-400 uppercase flex items-center gap-1"><User size={12}/> Full Name</p><p className="text-sm font-black text-slate-900">{selectedRow.patient?.full_name || "—"}</p></div>
+                      <div><p className="text-[11px] font-bold text-slate-400 uppercase flex items-center gap-1"><Hash size={12}/> MRN / File No</p><p className="text-sm font-bold">{selectedRow.patient?.mrn || selectedRow.patient?.hospital_file_number || "—"}</p><p className="text-[11px] text-slate-500">Hosp No: {selectedRow.patient?.hospital_file_number || "—"}</p></div>
+                      <div><p className="text-[11px] font-bold text-slate-400 uppercase flex items-center gap-1">{selectedRow.patient?.gender?.toLowerCase() === 'female' ? <Venus size={12}/> : <Mars size={12}/>} Gender / Age</p><p className="text-sm font-bold capitalize">{selectedRow.patient?.gender || "—"} • {calcAge(selectedRow.patient?.date_of_birth || null)}</p><p className="text-[11px] text-slate-500">DOB: {formatDOB(selectedRow.patient?.date_of_birth || null)}</p></div>
+                      <div><p className="text-[11px] font-bold text-slate-400 uppercase flex items-center gap-1"><Phone size={12}/> Phone</p><p className="text-sm font-bold">{selectedRow.patient?.phone || "—"}</p><p className="text-[11px] text-slate-500">ID: {selectedRow.patient?.id?.slice(0,8) || "—"}</p></div>
+                      <div className="col-span-2 md:col-span-4 pt-2 border-t mt-2"><p className="text-[11px] font-bold text-slate-400 uppercase flex items-center gap-1"><FileText size={12}/> Chief Complaint / Reason for Visit</p><p className="text-sm font-medium text-slate-800 mt-1 bg-amber-50 border border-amber-100 rounded-xl p-3">{selectedRow.chief_complaint || "No complaint recorded at reception"}</p></div>
+                      <div><p className="text-[11px] font-bold text-slate-400 uppercase flex items-center gap-1"><Calendar size={12}/> Encounter</p><p className="text-[11px] text-slate-600">{new Date(selectedRow.created_at).toLocaleString()} • ID: {selectedRow.id.slice(0,8)}</p></div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <TriageCard key={selectedRow.id} row={selectedRow} hospitalId={hospitalId!} onDone={async()=>{ setSelectedId(null); setTab("dashboard"); await load(); }} />
+            </>
+          ) : (
+            <Card className="rounded-2xl"><CardContent className="p-12 text-center"><p className="text-sm font-bold">No patient selected</p><p className="text-xs text-slate-400">Go to Dashboard → Pending work → Click patient to see full profile + vitals</p><Button size="sm" className="mt-4 rounded-full bg-[#0f766e]" onClick={()=>setTab("dashboard")}>Go to Pending Work</Button></CardContent></Card>
+          )}
         </TabsContent>
       </Tabs>
     </div>
@@ -151,7 +195,7 @@ function TriageCard({ row, hospitalId, onDone }: { row: Row; hospitalId: string;
   }
   return (
     <Card id={`triage-${row.id}`} className="rounded-2xl border-2 border-teal-200 shadow-sm overflow-hidden">
-      <CardHeader className="bg-teal-50/70 border-b pb-4"><CardTitle className="text-base font-black flex items-center gap-2"><HeartPulse className="h-5 w-5 text-[#0f766e]"/>{row.patient?.full_name} · {row.patient?.mrn || row.patient?.hospital_file_number} <Badge className="bg-[#0f766e] text-white text-[10px] ml-2">Single Patient Mode</Badge></CardTitle><p className="text-xs text-slate-500">Chief Complaint: <span className="text-slate-800">{row.chief_complaint || "No complaint recorded"}</span> • Phone: {row.patient?.phone || "—"}</p></CardHeader>
+      <CardHeader className="bg-teal-50/70 border-b pb-4"><CardTitle className="text-base font-black flex items-center gap-2"><HeartPulse className="h-5 w-5 text-[#0f766e]"/>Input Vitals for {row.patient?.full_name} <Badge className="bg-[#0f766e] text-white text-[10px] ml-2">Single Patient Mode</Badge></CardTitle><p className="text-xs text-slate-500">Select chip or type to edit • File: {row.patient?.mrn || row.patient?.hospital_file_number}</p></CardHeader>
       <CardContent className="p-6 space-y-6">
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {Object.entries(VITAL_SEED).map(([key, cfg]) => (
@@ -179,7 +223,7 @@ function TriageCard({ row, hospitalId, onDone }: { row: Row; hospitalId: string;
         </div>
         <div className="flex flex-wrap gap-3 pt-2">
           <Button size="sm" variant="outline" className="rounded-xl text-xs font-bold border-slate-200 h-11" disabled={busy} onClick={() => save(false)}>Save Vitals Only</Button>
-          <Button size="sm" className="bg-[#0f766e] hover:bg-teal-800 text-white rounded-xl text-sm font-bold shadow-md h-11 px-6" disabled={busy} onClick={() => save(true)}><SendHorizontal className="w-4 h-4 mr-2"/>{busy ? "Sending..." : "Save & Send to Doctor → Back to List"}</Button>
+          <Button size="sm" className="bg-[#0f766e] hover:bg-teal-800 text-white rounded-xl text-sm font-bold shadow-md h-11 px-6" disabled={busy} onClick={() => save(true)}><SendHorizontal className="w-4 h-4 mr-2"/>{busy ? "Sending..." : `Save & Send ${row.patient?.full_name?.split(" ")[0]} to Doctor`}</Button>
         </div>
       </CardContent>
     </Card>
