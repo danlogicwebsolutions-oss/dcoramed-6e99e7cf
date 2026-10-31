@@ -8,7 +8,7 @@ import { BookOpen, LayoutDashboard, CalendarDays, Users, FlaskConical, Pill, Shi
   Settings, LogOut, FileText, Wallet, MessageSquare, ClipboardList, Package,
   CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse, BadgeCheck, Inbox, ShieldAlert,
   ScrollText, Activity, BellRing, Rocket, ChevronDown, Droplets, Wrench, Bed, Ambulance, BarChart3, Server, HardDrive, Video, Snowflake, ChefHat, Shirt, Microscope, Scissors,
-  Star, ShieldQuestion, Boxes, Calculator, Syringe, Wind, Globe2, BedDouble, } from "lucide-react";
+  Star, ShieldQuestion, Boxes, Calculator, Syringe, Wind, Globe2, BedDouble, EyeIcon, History, RefreshCw } from "lucide-react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { useHospitalAccount } from "@/hooks/use-hospital-account";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import { useState } from "react";
 import { useWorkspaceNavigation } from "@/components/workspace-navigation";
 import { useHospital } from "@/hooks/use-hospital";
 
-type Item = { title: string; to: string; search?: { tab: string }; icon?: React.ComponentType<{ className?: string }>; isDropdown?: boolean; options?: Item[] };
+type Item = { title: string; to: string; search?: { tab: string; view?: string }; icon?: React.ComponentType<{ className?: string }>; isDropdown?: boolean; options?: Item[] };
 type Group = { label: string; items: Item[] };
 
 const MENUS: Record<string, Group[]> = {
@@ -43,10 +43,6 @@ const MENUS: Record<string, Group[]> = {
       { title: "Booking Inbox", to: "/booking-inbox", icon: Inbox },
       { title: "My Appointments", to: "/appointments", icon: CalendarDays },
       { title: "My Patients", to: "/patients", icon: Users },
-    ]},
-    { label: "Business", items: [
-      { title: "Earnings & Payouts", to: "/earnings", icon: Wallet },
-      { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
   ],
   nurse: [
@@ -140,19 +136,29 @@ const MENUS: Record<string, Group[]> = {
       { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
     ]},
   ],
+  // ===== UPDATED DOCTOR WORKSTATION - DROPDOWN WITH YOUR 7 ITEMS =====
   hospital_doctor: [
-    { label: "Hospital", items: [
-      { title: "Doctor Dashboard", to: "/hospital-doctor-dashboard", icon: LayoutDashboard },
-      { title: "Doctor Workstation", to: "/hospital-doctor", icon: Stethoscope },
-      { title: "Admissions", to: "/hospital-admissions", icon: BedDouble },
-      { title: "Wards", to: "/hospital-wards", icon: BedDouble },
-      { title: "ICU", to: "/hospital-icu", icon: HeartPulse },
-      { title: "Blood Bank", to: "/hospital-blood-bank", icon: Droplets },
-      { title: "Lab", to: "/hospital-lab", icon: FlaskConical },
-      { title: "Radiology", to: "/hospital-radiology", icon: Activity },
-      { title: "Surgical OT", to: "/hospital-surgical-ot", icon: Scissors },
-      { title: "Equipment", to: "/hospital-equipment", icon: Wrench },
-    ]},
+    { 
+      label: "Doctor Workstation", 
+      items: [
+        { 
+          title: "Doctor Workstation", 
+          to: "/hospital-doctor-dashboard", 
+          icon: Stethoscope, 
+          isDropdown: true, 
+          options: [
+            { title: "Dashboard & Queue", to: "/hospital-doctor-dashboard", icon: LayoutDashboard },
+            { title: "Waiting Review", to: "/hospital-doctor-dashboard", icon: EyeIcon },
+            { title: "Ward Round - Admitted", to: "/hospital-admissions", icon: BedDouble },
+            { title: "My Consultations", to: "/hospital-doctor-dashboard", icon: CheckCircle2 },
+            { title: "Admissions", to: "/hospital-admissions", icon: Building2 },
+            { title: "Wards / Admissions", to: "/hospital-boarding", icon: BedDouble },
+            { title: "Patient History", to: "/hospital-doctor-dashboard", icon: History },
+            { title: "Refresh Queue", to: "/hospital-doctor-dashboard", icon: RefreshCw },
+          ]
+        },
+      ]
+    },
   ],
   hospital_nurse: [
     { label: "Hospital", items: [
@@ -160,7 +166,6 @@ const MENUS: Record<string, Group[]> = {
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Oxygen", to: "/hospital-oxygen", icon: Wind },
       { title: "Admissions", to: "/hospital-admissions", icon: BedDouble },
-      // REMOVED: Wards, ICU, Blood Bank, Lab - per your request
     ]},
   ],
   facility: [
@@ -230,6 +235,8 @@ export function AppSidebar() {
   if (isHospital && key === "doctor") key = "hospital_doctor";
   if (isHospital && key === "nurse") key = "hospital_nurse";
   if (isHospital && (hospital.jobRole === "nhis_front_desk" || hospital.jobRole === "nhis_billing_officer")) key = "hospital_nhis";
+  // Force doctor workstation for hospital_doctor job role
+  if (hospital.jobRole === "hospital_doctor" || hospital.jobRole === "doctor") key = "hospital_doctor";
   
   const allowedItem = () => true;
   const groups = MENUS[key].map(group => ({ ...group, items: group.items.filter(allowedItem).map(item => ({ ...item, options: item.options?.filter(allowedItem) })) })).filter(group => group.items.length > 0);
