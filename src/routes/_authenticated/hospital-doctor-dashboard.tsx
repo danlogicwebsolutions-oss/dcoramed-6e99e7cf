@@ -193,44 +193,50 @@ function DoctorBeautifulDashboard() {
     data.sort((a,b)=> new Date(b.date).getTime() - new Date(a.date).getTime()); setHistoryData(data); setHistoryOpen(true);
   };
 
+  // ===== WHO ICD-10 ONLY - NO LOCAL FALLBACK =====
   const searchICD = async (q:string) => { 
     setIcdSearch(q); 
     if(q.length<1){ setIcdResults([]); return; }
     setIcdLoading(true);
-    let results:any[]=[];
     try{
       const { data, error } = await supabase.functions.invoke('who-icd-search', { body: { query: q, limit: 30 } });
-      if(!error && data?.results?.length){
-        results=[...results, ...data.results.map((d:any)=>({ code: d.code || d.id?.split('/').pop(), description: d.title || d.description || d.label || "", source: "WHO ICD-10" }))];
+      if(error) throw error;
+      if(data?.results?.length){
+        const mapped = data.results.map((d:any)=>({ code: d.code || d.id?.split('/').pop() || "", description: d.title || d.description || d.label || "", source: "WHO ICD-10" })).filter((r:any)=> r.code);
+        const unique = Array.from(new Map(mapped.map((r:any)=>[r.code, r])).values());
+        setIcdResults(unique.slice(0,30));
+      } else {
+        setIcdResults([]);
       }
-    }catch(e){}
-    if(results.length===0){
-      try{
-        const {data}=await supabase.from("icd10_codes").select("code, description").or(`code.ilike.%${q}%,description.ilike.%${q}%`).limit(30);
-        if(data?.length) results=[...results, ...data.map((d:any)=>({code:d.code, description:d.description, source:"WHO ICD-10"}))];
-      }catch{}
+    }catch(e:any){
+      console.error("WHO ICD search failed:", e);
+      toast.error("WHO ICD API failed - check function logs");
+      setIcdResults([]);
+    } finally {
+      setIcdLoading(false);
     }
-    if(results.length===0){
-      const common=[ {code:"B54", description:"Malaria"}, {code:"I10", description:"Essential hypertension"}, {code:"E11", description:"Type 2 diabetes mellitus"}, {code:"J06", description:"Acute upper respiratory infection"}, {code:"R50", description:"Fever"}, {code:"A09", description:"Diarrhea and gastroenteritis"}, {code:"J18", description:"Pneumonia"}, {code:"N39", description:"Urinary tract infection"}, {code:"K29", description:"Gastritis"}, {code:"M54", description:"Back pain"}, {code:"R51", description:"Headache"}, ].filter(x=> x.code.toLowerCase().includes(q.toLowerCase()) || x.description.toLowerCase().includes(q.toLowerCase()));
-      results=[...results, ...common.map(c=>({...c, source:"WHO ICD-10"}))];
-    }
-    const unique = Array.from(new Map(results.map((r:any)=>[r.code, r])).values());
-    setIcdResults(unique.slice(0,30));
-    setIcdLoading(false);
   };
 
   const searchDiagCatalog = async (q:string) => { 
     setDiagCatalogSearch(q); 
     if(q.length<1){ setDiagCatalogResults([]); return; }
-    let results:any[]=[];
+    setIcdLoading(true);
     try{
       const { data, error } = await supabase.functions.invoke('who-icd-search', { body: { query: q, limit: 30 } });
-      if(!error && data?.results?.length){ results=data.results.map((d:any)=>({ code: d.code || d.id?.split('/').pop(), description: d.title || d.description || "", source: "WHO ICD-10" })); }
-    }catch{}
-    if(results.length===0){
-      try{ const {data}=await supabase.from("icd10_codes").select("code, description").or(`code.ilike.%${q}%,description.ilike.%${q}%`).limit(30); if(data?.length) results=data.map((d:any)=>({code:d.code, description:d.description, source:"WHO ICD-10"})); }catch{}
+      if(error) throw error;
+      if(data?.results?.length){
+        const mapped = data.results.map((d:any)=>({ code: d.code || d.id?.split('/').pop() || "", description: d.title || d.description || "", source: "WHO ICD-10" })).filter((r:any)=> r.code);
+        const unique = Array.from(new Map(mapped.map((r:any)=>[r.code, r])).values());
+        setDiagCatalogResults(unique.slice(0,30));
+      } else {
+        setDiagCatalogResults([]);
+      }
+    }catch(e:any){
+      console.error("WHO search failed", e);
+      setDiagCatalogResults([]);
+    } finally {
+      setIcdLoading(false);
     }
-    setDiagCatalogResults(results.slice(0,30));
   };
 
   const searchDrugs = async (q:string) => { setDrugSearch(q); if(q.length<1||!selected){ setDrugResults([]); return; } const {hmo, isPrivate, displayType}=getTariff(); let results:any[]=[]; try{ if(!isPrivate && hmo){ const {data}=await supabase.from("hmo_tariffs").select("service_name, price, hmo, service_type").ilike("hmo", `%${hmo}%`).ilike("service_name", `%${q}%`).limit(30); if(data?.length) results=data.map((d:any)=>({name:d.service_name, code:d.service_name.substring(0,8).toUpperCase(), price:d.price, source:`${d.hmo}`, hmo:d.hmo})); if(results.length===0){ const {data:globalTariff}=await supabase.from("hmo_tariffs").select("service_name, price, hmo").ilike("service_name", `%${q}%`).limit(20); if(globalTariff?.length) results=globalTariff.map((d:any)=>({name:d.service_name, code:d.service_name.substring(0,8).toUpperCase(), price:d.price, source:`${d.hmo}`, hmo:d.hmo})); } } else { try{ const {data:cat}=await supabase.from("hospital_drug_catalog").select("name, selling_price, price, code").ilike("name", `%${q}%`).limit(25); if(cat?.length) results=cat.map((d:any)=>({name:d.name, code:d.code||d.name.substring(0,6).toUpperCase(), price:d.selling_price||d.price, source:"Hospital Formulary"})); }catch{} if(results.length===0){ try{ const {data:cat2}=await supabase.from("hospital_drug_catalog").select("name, selling_price, price, code").eq("hospital_id", hospitalId).ilike("name", `%${q}%`).limit(25); if(cat2?.length) results=cat2.map((d:any)=>({name:d.name, code:d.code||d.name.substring(0,6).toUpperCase(), price:d.selling_price||d.price, source:"Hospital Formulary"})); }catch{} } if(results.length===0){ try{ const {data:stock}=await supabase.from("hospital_pharmacy_stock").select("drug_name, selling_price, price, quantity_available, drug_code").ilike("drug_name", `%${q}%`).limit(25); if(stock?.length) results=stock.map((d:any)=>({name:d.drug_name, code:d.drug_code||d.drug_name.substring(0,6).toUpperCase(), price:d.selling_price||d.price, source:`Stock - ${d.quantity_available} available`})); }catch{} } } }catch(e){ console.error(e); } if(results.length===0){ try{ const {data:priceList}=await supabase.from("hospital_price_list").select("service_name, price").ilike("service_name", `%${q}%`).limit(10); if(priceList?.length) results=priceList.map((d:any)=>({name:d.service_name, code:d.service_name.substring(0,6).toUpperCase(), price:d.price, source:`${displayType}`})); }catch{} } setDrugResults(results.slice(0,30)); };
@@ -306,15 +312,12 @@ function DoctorBeautifulDashboard() {
         <button onClick={()=>{ setView("queue"); setSelected(null); setSidebarOpen(false); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold ${view==="queue" && !selected ? "bg-teal-600 text-white" : "text-slate-300 hover:bg-slate-800"}`}><BarChart3 className="w-4 h-4"/> Dashboard & Queue <Badge className="ml-auto bg-white text-slate-900 text-[9px]">{analytics.queue}</Badge></button>
         <button onClick={()=>{ setView("review"); setSelected(null); setSidebarOpen(false); load(); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold ${view==="review" ? "bg-amber-600 text-white" : "text-slate-300 hover:bg-slate-800"}`}><EyeIcon className="w-4 h-4"/> Waiting Review <Badge className="ml-auto bg-amber-400 text-slate-900 text-[9px]">{reviewQueue.length}</Badge></button>
         <button onClick={()=>{ setView("queue"); setSidebarOpen(false); }} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs text-slate-300 hover:bg-slate-800"><CheckCircle className="w-4 h-4"/> My Consultations <Badge className="ml-auto bg-slate-700 text-[9px]">{analytics.todaySeen}</Badge></button>
-        
-        {/* SERVICES REMOVED AS REQUESTED - Only Wards remains */}
         <div className="pt-3 mt-3 border-t border-slate-700">
           <div className="px-3 py-2 text-[11px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-2"><Building2 className="w-4 h-4"/> Admissions</div>
           <div className="mt-1 space-y-1">
             <button onClick={()=>{ navigate({to:"/hospital-boarding" as any}); setSidebarOpen(false); }} className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white"><Bed className="w-4 h-4"/> Wards / Admissions</button>
           </div>
         </div>
-
         <div className="pt-3 mt-3 border-t border-slate-700 space-y-1">
           <button onClick={()=>setHistoryOpen(true)} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800"><History className="w-3.5 h-3.5"/> Patient History</button>
           <button onClick={()=>load()} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800"><BarChart3 className="w-3.5 h-3.5"/> Refresh Queue</button>
@@ -334,82 +337,70 @@ function DoctorBeautifulDashboard() {
             <span className="font-black text-sm flex items-center gap-2"><Stethoscope className="w-4 h-4 text-teal-600"/> Doctor</span>
             <Badge className="bg-teal-600 text-white text-[10px]">{view==="queue" ? `${analytics.queue} queue` : view==="review" ? `${reviewQueue.length} review` : "Consult"}</Badge>
           </div>
-
           <div className="p-4 lg:p-5 space-y-5">
             {view!=="consult" && (
               <div className="rounded-[22px] p-[1.5px] bg-gradient-to-r from-teal-600 via-emerald-500 to-cyan-600 shadow-xl">
                 <div className="rounded-[20px] bg-gradient-to-br from-[#0f766e] via-[#115e59] to-[#0f766e] p-5 text-white">
                   <div className="flex flex-col md:flex-row justify-between gap-3">
-                    <div><div className="text-teal-200 text-[11px] font-black uppercase flex items-center gap-2"><BarChart3 className="w-4 h-4"/> Doctor Analytics - Click to Filter</div><h1 className="text-[20px] font-black mt-1 flex items-center gap-2"><Stethoscope className="w-5 h-5 text-yellow-300"/> {view==="review" ? "Waiting for Review" : "Doctor Dashboard"}</h1><p className="text-teal-100 text-[11px] mt-1">Click cards to navigate • Queue and review management</p></div>
+                    <div><div className="text-teal-200 text-[11px] font-black uppercase flex items-center gap-2"><BarChart3 className="w-4 h-4"/> Doctor Analytics</div><h1 className="text-[20px] font-black mt-1 flex items-center gap-2"><Stethoscope className="w-5 h-5 text-yellow-300"/> {view==="review" ? "Waiting for Review" : "Doctor Dashboard"}</h1></div>
                     <Button onClick={load} size="sm" className="rounded-full bg-white text-teal-800 font-black h-9 text-xs"><BarChart3 className="w-3 h-3 mr-1"/> Refresh</Button>
                   </div>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">
-                    <div onClick={()=>{ setView("queue"); setSelected(null); }} className="rounded-2xl bg-white/10 backdrop-blur border border-white/20 p-4 cursor-pointer hover:bg-white/20 transition hover:scale-[1.02]"><div className="flex justify-between"><p className="text-[11px] text-teal-200 font-bold uppercase">Live Queue</p><Users className="w-4 h-4 text-yellow-300"/></div><p className="text-[32px] font-black mt-1">{analytics.queue}</p><p className="text-[11px] text-teal-100 mt-1">Click to view queue • Private {analytics.privateQueue}</p></div>
-                    <div onClick={()=>{ setView("review"); setSelected(null); }} className="rounded-2xl bg-amber-500/20 backdrop-blur border border-amber-300/30 p-4 cursor-pointer hover:bg-amber-500/30 transition hover:scale-[1.02]"><div className="flex justify-between"><p className="text-[11px] text-amber-200 font-bold uppercase">Waiting Review</p><EyeIcon className="w-4 h-4 text-amber-300"/></div><p className="text-[32px] font-black mt-1">{reviewQueue.length}</p><p className="text-[11px] text-amber-100 mt-1">Click to review • Labs & Scans</p></div>
-                    <div onClick={()=>setView("queue")} className="rounded-2xl bg-white/10 backdrop-blur border border-white/20 p-4 cursor-pointer hover:bg-white/20 transition"><div className="flex justify-between"><p className="text-[11px] text-teal-200 font-bold uppercase">Today Seen</p><CheckCircle className="w-4 h-4 text-emerald-300"/></div><p className="text-[32px] font-black mt-1">{analytics.todaySeen}</p><p className="text-[11px] text-teal-100 mt-1">Total {analytics.totalSeen} • Avg {analytics.avgWait}m</p></div>
-                    <div className="rounded-2xl bg-white/10 backdrop-blur border border-white/20 p-4"><div className="flex justify-between"><p className="text-[11px] text-teal-200 font-bold uppercase">Diagnoses Today</p><ClipboardList className="w-4 h-4 text-cyan-300"/></div><p className="text-[32px] font-black mt-1">{analytics.diagnoses}</p><p className="text-[11px] text-teal-100 mt-1">Top: {analytics.topDiagnosis}</p></div>
+                    <div onClick={()=>{ setView("queue"); setSelected(null); }} className="rounded-2xl bg-white/10 backdrop-blur border border-white/20 p-4 cursor-pointer hover:bg-white/20 transition"><div className="flex justify-between"><p className="text-[11px] text-teal-200 font-bold uppercase">Live Queue</p><Users className="w-4 h-4 text-yellow-300"/></div><p className="text-[32px] font-black mt-1">{analytics.queue}</p></div>
+                    <div onClick={()=>{ setView("review"); setSelected(null); }} className="rounded-2xl bg-amber-500/20 backdrop-blur border border-amber-300/30 p-4 cursor-pointer hover:bg-amber-500/30 transition"><div className="flex justify-between"><p className="text-[11px] text-amber-200 font-bold uppercase">Waiting Review</p><EyeIcon className="w-4 h-4 text-amber-300"/></div><p className="text-[32px] font-black mt-1">{reviewQueue.length}</p></div>
+                    <div className="rounded-2xl bg-white/10 backdrop-blur border border-white/20 p-4"><div className="flex justify-between"><p className="text-[11px] text-teal-200 font-bold uppercase">Today Seen</p><CheckCircle className="w-4 h-4 text-emerald-300"/></div><p className="text-[32px] font-black mt-1">{analytics.todaySeen}</p></div>
+                    <div className="rounded-2xl bg-white/10 backdrop-blur border border-white/20 p-4"><div className="flex justify-between"><p className="text-[11px] text-teal-200 font-bold uppercase">Diagnoses Today</p><ClipboardList className="w-4 h-4 text-cyan-300"/></div><p className="text-[32px] font-black mt-1">{analytics.diagnoses}</p></div>
                   </div>
                 </div>
               </div>
             )}
 
             {view==="queue" && !selected && (
-              <Card id="queue-top" className="rounded-[22px] border-slate-200 shadow-xl">
-                <CardHeader className="bg-slate-50 border-b flex flex-row justify-between py-3"><CardTitle className="text-sm font-black flex items-center gap-2"><Play className="w-4 h-4 fill-teal-600"/> Live Queue ({filteredQueue.length}) - Click OPEN to consult</CardTitle><div className="relative"><Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search..." className="h-8 w-40 rounded-full pl-8 text-xs"/></div></CardHeader>
+              <Card className="rounded-[22px] border-slate-200 shadow-xl">
+                <CardHeader className="bg-slate-50 border-b flex flex-row justify-between py-3"><CardTitle className="text-sm font-black flex items-center gap-2"><Play className="w-4 h-4 fill-teal-600"/> Live Queue ({filteredQueue.length})</CardTitle><div className="relative"><Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search..." className="h-8 w-40 rounded-full pl-8 text-xs"/></div></CardHeader>
                 <CardContent className="p-0 max-h-[600px] overflow-auto">
-                  {filteredQueue.length===0?<div className="p-16 text-center"><Stethoscope className="w-10 h-10 mx-auto text-slate-300 mb-3"/><p className="text-sm text-slate-500 font-bold">No patients in queue</p><p className="text-xs text-slate-400 mt-1">Waiting for new consultations</p><Button size="sm" className="mt-4 rounded-full" onClick={load}>Refresh</Button></div>:<div className="divide-y">{filteredQueue.map((item:any)=>{ const name=item.patient?.full_name||"Patient"; const hmo=item.patient?.hmo_name||"Private"; return (<div key={item.id} className="p-4 flex justify-between items-center hover:bg-teal-50/50 transition"><div className="flex gap-3 items-center"><div className="h-10 w-10 rounded-xl overflow-hidden bg-teal-600 text-white grid place-items-center font-bold text-xs">{item.patient?.photo_url ? <img src={item.patient.photo_url} className="h-10 w-10 object-cover"/> : name.charAt(0)}</div><div><p className="text-sm font-black flex items-center gap-2">{name} <Badge variant="outline" className="text-[9px]">{item.patient?.mrn||item.patient?.hospital_file_number} • {hmo}</Badge></p><p className="text-[11px] text-slate-500 mt-0.5">{item.chief_complaint||"Consult"} • Blood {item.patient?.blood_group||"—"} • {new Date(item.created_at).toLocaleTimeString()}</p></div></div><Button size="sm" className="rounded-full bg-[#0f766e] hover:bg-teal-800 text-[11px] h-8 px-5 font-black" onClick={()=>handleOpenPatient(item)}><Eye className="w-3.5 h-3.5 mr-1.5"/> OPEN</Button></div>); })}</div>}
+                  {filteredQueue.length===0?<div className="p-16 text-center"><Stethoscope className="w-10 h-10 mx-auto text-slate-300 mb-3"/><p className="text-sm text-slate-500 font-bold">No patients in queue</p></div>:<div className="divide-y">{filteredQueue.map((item:any)=>{ const name=item.patient?.full_name||"Patient"; const hmo=item.patient?.hmo_name||"Private"; return (<div key={item.id} className="p-4 flex justify-between items-center hover:bg-teal-50/50 transition"><div className="flex gap-3 items-center"><div className="h-10 w-10 rounded-xl overflow-hidden bg-teal-600 text-white grid place-items-center font-bold text-xs">{name.charAt(0)}</div><div><p className="text-sm font-black">{name} <Badge variant="outline" className="text-[9px]">{hmo}</Badge></p><p className="text-[11px] text-slate-500">{item.chief_complaint||"Consult"}</p></div></div><Button size="sm" className="rounded-full bg-[#0f766e] text-[11px] h-8 px-5 font-black" onClick={()=>handleOpenPatient(item)}><Eye className="w-3.5 h-3.5 mr-1.5"/> OPEN</Button></div>); })}</div>}
                 </CardContent>
               </Card>
             )}
 
             {view==="review" && !selected && (
               <Card className="rounded-[22px] border-amber-200 shadow-xl">
-                <CardHeader className="bg-amber-50 border-b flex flex-row justify-between py-3"><CardTitle className="text-sm font-black flex items-center gap-2"><EyeIcon className="w-4 h-4 text-amber-600"/> Waiting for Review ({filteredReview.length}) - Labs & Scans Results</CardTitle><div className="flex gap-2"><div className="relative"><Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search..." className="h-8 w-40 rounded-full pl-8 text-xs"/></div><Button size="sm" variant="outline" className="rounded-full h-8 text-xs" onClick={()=>setView("queue")}>Back to Queue</Button></div></CardHeader>
+                <CardHeader className="bg-amber-50 border-b flex flex-row justify-between py-3"><CardTitle className="text-sm font-black flex items-center gap-2"><EyeIcon className="w-4 h-4 text-amber-600"/> Waiting for Review ({filteredReview.length})</CardTitle><Button size="sm" variant="outline" className="rounded-full h-8 text-xs" onClick={()=>setView("queue")}>Back to Queue</Button></CardHeader>
                 <CardContent className="p-0 max-h-[600px] overflow-auto">
-                  {filteredReview.length===0?<div className="p-16 text-center"><ClipboardList className="w-10 h-10 mx-auto text-amber-300 mb-3"/><p className="text-sm text-slate-600 font-bold">No patients waiting for review</p><p className="text-xs text-slate-400 mt-1">Lab and imaging results will appear here</p></div>:<div className="divide-y">{filteredReview.map((item:any)=>{ const name=item.patient?.full_name||"Patient"; const hmo=item.patient?.hmo_name||"Private"; return (<div key={item.id} className="p-4 flex justify-between items-center hover:bg-amber-50/50 transition"><div className="flex gap-3 items-center"><div className="h-10 w-10 rounded-xl bg-amber-500 text-white grid place-items-center font-bold text-xs">{name.charAt(0)}</div><div><p className="text-sm font-black flex items-center gap-2">{name} <Badge className="bg-amber-100 text-amber-800 border-amber-200 text-[9px]">Waiting Review</Badge><Badge variant="outline" className="text-[9px]">{hmo}</Badge></p><p className="text-[11px] text-slate-500 mt-0.5">{item.chief_complaint||"Review lab results"} • {new Date(item.created_at).toLocaleDateString()} {new Date(item.created_at).toLocaleTimeString()}</p></div></div><Button size="sm" className="rounded-full bg-amber-600 hover:bg-amber-700 text-[11px] h-8 px-5 font-black" onClick={()=>handleOpenPatient(item)}><EyeIcon className="w-3.5 h-3.5 mr-1.5"/> REVIEW</Button></div>); })}</div>}
+                  {filteredReview.length===0?<div className="p-16 text-center"><ClipboardList className="w-10 h-10 mx-auto text-amber-300 mb-3"/><p className="text-sm text-slate-600 font-bold">No patients waiting for review</p></div>:<div className="divide-y">{filteredReview.map((item:any)=>{ const name=item.patient?.full_name||"Patient"; return (<div key={item.id} className="p-4 flex justify-between items-center hover:bg-amber-50/50"><div className="flex gap-3 items-center"><div className="h-10 w-10 rounded-xl bg-amber-500 text-white grid place-items-center font-bold text-xs">{name.charAt(0)}</div><div><p className="text-sm font-black">{name}</p><p className="text-[11px] text-slate-500">{item.chief_complaint||"Review"}</p></div></div><Button size="sm" className="rounded-full bg-amber-600 text-[11px] h-8 px-5 font-black" onClick={()=>handleOpenPatient(item)}><EyeIcon className="w-3.5 h-3.5 mr-1.5"/> REVIEW</Button></div>); })}</div>}
                 </CardContent>
               </Card>
             )}
 
             {view==="consult" && selected && (
-              <Card id="consultation-down" className="rounded-[22px] border-teal-300 shadow-2xl bg-white border-2 overflow-hidden">
+              <Card className="rounded-[22px] border-teal-300 shadow-2xl bg-white border-2 overflow-hidden">
                 <CardHeader className="bg-gradient-to-r from-teal-50 to-emerald-50 border-b py-3 flex flex-row justify-between">
                   <div className="flex gap-3 items-center">
                     <Button size="icon" variant="outline" className="rounded-full h-8 w-8 mr-1" onClick={handleBackToQueue}><ArrowRight className="w-4 h-4 rotate-180"/></Button>
-                    <div className="h-14 w-14 rounded-2xl overflow-hidden bg-teal-600 text-white grid place-items-center font-black text-lg border-2 border-white shadow">{selected.patient?.photo_url ? <img src={selected.patient.photo_url} className="h-14 w-14 object-cover"/> : selected.patient?.full_name?.charAt(0)}</div>
+                    <div className="h-14 w-14 rounded-2xl overflow-hidden bg-teal-600 text-white grid place-items-center font-black text-lg border-2 border-white shadow">{selected.patient?.full_name?.charAt(0)}</div>
                     <div>
-                      <CardTitle className="text-sm font-black flex items-center gap-2">{selected.patient?.full_name} • {selected.patient?.mrn||selected.patient?.hospital_file_number} • {getTariff().displayType} • Blood {selected.patient?.blood_group||"—"} <Badge className={getTariff().isPrivate?"bg-slate-700":"bg-purple-600"}>{getTariff().displayType}</Badge></CardTitle>
-                      <p className="text-[11px] text-slate-600 mt-1">Complaint: {chiefComplaint || selected.chief_complaint||"General"} • Phone {selected.patient?.phone} • Duration: {duration || "—"} • {severity}</p>
+                      <CardTitle className="text-sm font-black">{selected.patient?.full_name} • {getTariff().displayType}</CardTitle>
+                      <p className="text-[11px] text-slate-600 mt-1">Complaint: {chiefComplaint || selected.chief_complaint||"General"}</p>
                     </div>
                   </div>
                   <Button size="icon" variant="ghost" className="rounded-full" onClick={handleBackToQueue}><X className="w-4 h-4"/></Button>
                 </CardHeader>
                 <CardContent className="p-0 space-y-0">
-                  <div className="p-4 bg-slate-50 border-b">
-                    <Label className="text-xs font-black mb-2">Full Patient Profile - Click to View History</Label>
-                    <div className="grid md:grid-cols-4 gap-2 mt-2">
-                      <Card className="rounded-xl border hover:shadow-md cursor-pointer bg-white" onClick={()=>openHistory("vitals")}><CardContent className="p-3 flex justify-between"><div><p className="text-[11px] font-black">Vitals History</p><p className="text-[10px] text-slate-600 mt-1">{selected.vital?`BP ${selected.vital.systolic_bp}/${selected.vital.diastolic_bp}`:"No vitals"}</p></div><ArrowRight className="w-4 h-4 text-slate-400"/></CardContent></Card>
-                      <Card className="rounded-xl border hover:shadow-md cursor-pointer bg-white" onClick={()=>openHistory("prescription")}><CardContent className="p-3 flex justify-between"><div><p className="text-[11px] font-black">Current Medications</p><p className="text-[10px] text-slate-600 mt-1">{fullProfile?.prescriptions?.length? `${fullProfile.prescriptions[0]?.drug_name}`:"None"}</p></div><ArrowRight className="w-4 h-4 text-slate-400"/></CardContent></Card>
-                      <Card className="rounded-xl border hover:shadow-md cursor-pointer bg-white" onClick={()=>openHistory("all")}><CardContent className="p-3 flex justify-between"><div><p className="text-[11px] font-black">Allergies & Blood</p><p className="text-[10px] text-slate-600 mt-1">{selected.patient?.allergies||"No Allergies"} • {selected.patient?.blood_group||"—"}</p></div><ArrowRight className="w-4 h-4 text-slate-400"/></CardContent></Card>
-                      <Card className="rounded-xl border hover:shadow-md cursor-pointer bg-white" onClick={()=>openHistory("lab")}><CardContent className="p-3 flex justify-between"><div><p className="text-[11px] font-black">Recent Labs</p><p className="text-[10px] text-slate-600 mt-1">{fullProfile?.labs?.length? fullProfile.labs[0]?.test_name:"No labs"}</p></div><ArrowRight className="w-4 h-4 text-slate-400"/></CardContent></Card>
-                    </div>
-                  </div>
-                  <div className="p-4 grid grid-cols-5 gap-2 bg-white border-b">
-                    {(()=>{ const v=selected.vital; if(!v) return <div className="col-span-5 text-[11px]">No vitals - Add at triage</div>; return (<><div className="p-2 rounded bg-slate-50 border text-center"><p className="text-[9px] font-bold">TEMP</p><p className="font-black text-xs">{v.temperature_c||"—"}°C</p></div><div className="p-2 rounded bg-slate-50 border text-center"><p className="text-[9px] font-bold">BP</p><p className="font-black text-xs">{v.systolic_bp||"—"}/{v.diastolic_bp||"—"}</p></div><div className="p-2 rounded bg-slate-50 border text-center"><p className="text-[9px] font-bold">PULSE</p><p className="font-black text-xs">{v.pulse_bpm||"—"}</p></div><div className="p-2 rounded bg-slate-50 border text-center"><p className="text-[9px] font-bold">SPO2</p><p className="font-black text-xs">{v.spo2_percent||"—"}%</p></div><div className="p-2 rounded bg-slate-50 border text-center"><p className="text-[9px] font-bold">WT</p><p className="font-black text-xs">{v.weight_kg||"—"}kg</p></div></> )})()}
-                  </div>
                   <div className="p-3 flex flex-wrap gap-2 bg-gradient-to-r from-indigo-50 to-purple-50 border-b">
                     <Button size="sm" className={`rounded-full h-7 text-[11px] gap-1 ${listening?"bg-red-600 text-white":"bg-slate-900 text-white"}`} onClick={toggleVoice}>{listening?<><MicOff className="w-3 h-3"/> Stop</>:<><Mic className="w-3 h-3"/> Voice Fill</>}</Button>
                     <Button size="sm" variant="outline" className="rounded-full h-7 text-[11px] gap-1 bg-white" disabled={aiLoading} onClick={runAiSuggest}><Brain className="w-3 h-3"/> AI Assist</Button>
                   </div>
 
                   <div className="p-4 space-y-2 border-b bg-emerald-50/30 border-teal-200">
-                    <Label className="text-[11px] font-black flex items-center gap-1"><ClipboardList className="w-4 h-4"/> Diagnosis - WHO ICD-10 {icdLoading && <Loader2 className="w-3 h-3 animate-spin ml-2"/>}</Label>
+                    <Label className="text-[11px] font-black flex items-center gap-1"><ClipboardList className="w-4 h-4"/> Diagnosis - WHO ICD-10 (Standard API Only) {icdLoading && <Loader2 className="w-3 h-3 animate-spin ml-2"/>}</Label>
                     <div className="grid md:grid-cols-2 gap-2">
-                      <div className="relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={icdSearch} onChange={e=>searchICD(e.target.value)} placeholder="Search diagnosis e.g. Malaria B54, Hypertension I10" className="pl-7 h-8 text-xs rounded-lg bg-white border-teal-300"/></div>
-                      <div className="relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={diagCatalogSearch} onChange={e=>searchDiagCatalog(e.target.value)} placeholder="Search diagnosis e.g. Typhoid, Diabetes" className="pl-7 h-8 text-xs rounded-lg bg-white border-teal-300"/></div>
+                      <div className="relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={icdSearch} onChange={e=>searchICD(e.target.value)} placeholder="Search WHO ICD-10 e.g. Malaria B54, Typhoid A01" className="pl-7 h-8 text-xs rounded-lg bg-white border-teal-300"/></div>
+                      <div className="relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={diagCatalogSearch} onChange={e=>searchDiagCatalog(e.target.value)} placeholder="Search WHO ICD-10 e.g. Diabetes, Hypertension" className="pl-7 h-8 text-xs rounded-lg bg-white border-teal-300"/></div>
                     </div>
-                    {(icdResults.length>0||diagCatalogResults.length>0) && <div className="border-2 border-teal-200 rounded-lg max-h-[180px] overflow-auto bg-white shadow text-xs"><div className="p-1 bg-teal-50 text-[10px] font-bold text-teal-800">{icdResults.length+diagCatalogResults.length} results</div>{icdResults.map((icd:any)=><div key={icd.code} className="p-2 hover:bg-teal-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!diagnoses.find(d=>d.code===icd.code)) setDiagnoses([...diagnoses, icd]); setIcdSearch(""); setIcdResults([]); }}><span><b>{icd.code}</b> {icd.description}</span><Plus className="w-3 h-3"/></div>)}{diagCatalogResults.map((d:any,i)=><div key={i} className="p-2 hover:bg-emerald-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!diagnoses.find(x=>x.code===d.code)) setDiagnoses([...diagnoses, d]); setDiagCatalogSearch(""); setDiagCatalogResults([]); }}><span><b>{d.code}</b> {d.description}</span><Plus className="w-3 h-3 text-emerald-600"/></div>)}</div>}
-                    <div className="flex flex-wrap gap-1">{diagnoses.map((d,i)=><Badge key={i} className="bg-teal-600 text-white text-[10px] gap-1 pr-1">{d.code} {d.description} <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setDiagnoses(diagnoses.filter((_,idx)=>idx!==i))}><X className="w-2 h-2"/></Button></Badge>)}{diagnoses.length===0 && <span className="text-[11px] text-slate-400">Search WHO ICD-10 e.g. Malaria B54, Hypertension I10</span>}</div>
+                    {(icdResults.length>0||diagCatalogResults.length>0) && <div className="border-2 border-teal-200 rounded-lg max-h-[200px] overflow-auto bg-white shadow text-xs"><div className="p-1 bg-teal-50 text-[10px] font-bold text-teal-800">{icdResults.length+diagCatalogResults.length} WHO results - {icdLoading ? "Searching WHO..." : "Standard API"}</div>{icdResults.map((icd:any)=><div key={icd.code} className="p-2 hover:bg-teal-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!diagnoses.find(d=>d.code===icd.code)) setDiagnoses([...diagnoses, icd]); setIcdSearch(""); setIcdResults([]); }}><span><b>{icd.code}</b> {icd.description}</span><Plus className="w-3 h-3"/></div>)}{diagCatalogResults.map((d:any,i)=><div key={i} className="p-2 hover:bg-emerald-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!diagnoses.find(x=>x.code===d.code)) setDiagnoses([...diagnoses, d]); setDiagCatalogSearch(""); setDiagCatalogResults([]); }}><span><b>{d.code}</b> {d.description}</span><Plus className="w-3 h-3 text-emerald-600"/></div>)}</div>}
+                    {(icdSearch.length>1 || diagCatalogSearch.length>1) && icdResults.length===0 && diagCatalogResults.length===0 && !icdLoading && <div className="text-[11px] text-slate-500 p-2 border rounded bg-white">No WHO results for "{icdSearch || diagCatalogSearch}" - try "typhoid", "malaria", "diabetes"</div>}
+                    <div className="flex flex-wrap gap-1">{diagnoses.map((d,i)=><Badge key={i} className="bg-teal-600 text-white text-[10px] gap-1 pr-1">{d.code} {d.description} <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setDiagnoses(diagnoses.filter((_,idx)=>idx!==i))}><X className="w-2 h-2"/></Button></Badge>)}{diagnoses.length===0 && <span className="text-[11px] text-slate-400">Search WHO ICD-10 Standard API - e.g. Typhoid A01.0, Malaria B54</span>}</div>
                   </div>
 
                   <div className="p-0 border-y bg-white">
@@ -429,7 +420,6 @@ function DoctorBeautifulDashboard() {
                         <div className="rounded-xl border p-3 bg-white shadow-sm"><Label className="text-[10px] font-black uppercase flex items-center gap-1"><Activity className="w-3 h-3 text-blue-600"/> Physical Examination</Label><Textarea value={examText} onChange={e=>setExamText(e.target.value)} placeholder="O/E: Chest clear, Abd soft..." className="min-h-[110px] text-[11px] mt-2 bg-slate-50 rounded-lg" /><div className="grid grid-cols-3 gap-1 mt-2"><Input placeholder="BP" className="h-7 text-[10px]" defaultValue={selected?.vital?.systolic_bp ? `${selected.vital.systolic_bp}/${selected.vital.diastolic_bp}` : ""} /><Input placeholder="Temp" className="h-7 text-[10px]" defaultValue={selected?.vital?.temperature_c || ""} /><Input placeholder="Pulse" className="h-7 text-[10px]" defaultValue={selected?.vital?.pulse_bpm || ""} /></div></div>
                         <div className="rounded-xl border border-teal-200 p-3 bg-gradient-to-br from-teal-50 to-emerald-50 shadow-sm"><Label className="text-[10px] font-black uppercase flex items-center gap-1"><Stethoscope className="w-3 h-3 text-teal-700"/> Additional Diagnosis</Label><Textarea value={addDiagText} onChange={e=>setAddDiagText(e.target.value)} placeholder="Additional impression, differential..." className="min-h-[110px] text-[11px] mt-2 bg-white rounded-lg border-teal-200" /><div className="mt-2 flex flex-wrap gap-1">{diagnoses.map((d:any,i:number)=>(<Badge key={i} className="bg-teal-700 text-white text-[8px] rounded-full">{d.code}</Badge>))}</div></div>
                       </div>
-                      <div className="rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-3 shadow-sm"><div className="flex items-center gap-2 mb-2"><ClipboardCheck className="w-4 h-4 text-amber-600"/><Label className="text-[10px] font-black uppercase text-amber-900">Doctor's Plan & Follow-up</Label></div><div className="grid md:grid-cols-2 gap-3"><Input value={planText} onChange={e=>setPlanText(e.target.value)} placeholder="Admit / Observe / Discharge..." className="h-8 text-xs bg-white rounded-lg border-amber-200" /><Input value={followupText} onChange={e=>setFollowupText(e.target.value)} placeholder="Return in 3 days, rest, diet..." className="h-8 text-xs bg-white rounded-lg border-amber-200" /></div></div>
                     </div>
                   </div>
 
@@ -449,32 +439,32 @@ function DoctorBeautifulDashboard() {
                   </div>
 
                   <div className="grid md:grid-cols-2 gap-0 border-t">
-                    <div className="p-4 space-y-2 border-r"><Label className="text-xs font-black flex items-center gap-2"><FlaskConical className="w-4 h-4"/> Lab Tests</Label><div className="relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={labSearch} onChange={e=>searchLabs(e.target.value)} placeholder="Search labs" className="pl-7 h-8 text-xs bg-white rounded-lg"/></div>{labResults.length>0 && <div className="border rounded-lg max-h-[120px] overflow-auto bg-white shadow text-xs">{labResults.map((l:any,i:number)=><div key={i} className="p-2 hover:bg-amber-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!labs.find((x:any)=>x.name===l.name)){ setLabs([...labs, l]); } setLabSearch(""); setLabResults([]); }}><span>{l.name} • ₦{l.price}</span><Plus className="w-3 h-3"/></div>)}</div>}<div className="flex flex-wrap gap-1">{labs.map((l:any,i:number)=><Badge key={i} variant="outline" className="text-[11px] bg-amber-50 gap-1 pr-1">{l.name} ₦{l.price} <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setLabs(labs.filter((_,idx)=>idx!==i))}><X className="w-2 h-2"/></Button></Badge>)}</div></div>
-                    <div className="p-4 space-y-2"><Label className="text-xs font-black flex items-center gap-2"><ImageIcon className="w-4 h-4"/> Imaging / Radiology</Label><div className="relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={scanSearch} onChange={e=>searchScans(e.target.value)} placeholder="Search imaging" className="pl-7 h-8 text-xs bg-white rounded-lg"/></div>{scanResults.length>0 && <div className="border rounded-lg max-h-[120px] overflow-auto bg-white shadow text-xs">{scanResults.map((s:any,i:number)=><div key={i} className="p-2 hover:bg-purple-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!scans.find((x:any)=>x.name===s.name)){ setScans([...scans, s]); } setScanSearch(""); setScanResults([]); }}><span>{s.name} • ₦{s.price}</span><Plus className="w-3 h-3"/></div>)}</div>}<div className="flex flex-wrap gap-1">{scans.map((s:any,i:number)=><Badge key={i} variant="outline" className="text-[11px] bg-purple-50 gap-1 pr-1">{s.name} ₦{s.price} <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setScans(scans.filter((_,idx)=>idx!==i))}><X className="w-2 h-2"/></Button></Badge>)}</div></div>
+                    <div className="p-4 space-y-2 border-r"><Label className="text-xs font-black flex items-center gap-2"><FlaskConical className="w-4 h-4"/> Lab Tests</Label><div className="relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={labSearch} onChange={e=>searchLabs(e.target.value)} placeholder="Search labs" className="pl-7 h-8 text-xs bg-white rounded-lg"/></div>{labResults.length>0 && <div className="border rounded-lg max-h-[120px] overflow-auto bg-white shadow text-xs">{labResults.map((l:any,i:number)=><div key={i} className="p-2 hover:bg-amber-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!labs.find((x:any)=>x.name===l.name)){ setLabs([...labs, l]); } setLabSearch(""); setLabResults([]); }}><span>{l.name} • ₦{l.price}</span><Plus className="w-3 h-3"/></div>)}</div>}<div className="flex flex-wrap gap-1">{labs.map((l:any,i:number)=><Badge key={i} variant="outline" className="text-[10px] gap-1 pr-1">{l.name} ₦{l.price} <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setLabs(labs.filter((_,idx)=>idx!==i))}><X className="w-2 h-2"/></Button></Badge>)}</div></div>
+                    <div className="p-4 space-y-2"><Label className="text-xs font-black flex items-center gap-2"><Scan className="w-4 h-4"/> Scans & Imaging</Label><div className="relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={scanSearch} onChange={e=>searchScans(e.target.value)} placeholder="Search scans" className="pl-7 h-8 text-xs bg-white rounded-lg"/></div>{scanResults.length>0 && <div className="border rounded-lg max-h-[120px] overflow-auto bg-white shadow text-xs">{scanResults.map((s:any,i:number)=><div key={i} className="p-2 hover:bg-blue-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!scans.find((x:any)=>x.name===s.name)){ setScans([...scans, s]); } setScanSearch(""); setScanResults([]); }}><span>{s.name} • ₦{s.price}</span><Plus className="w-3 h-3"/></div>)}</div>}<div className="flex flex-wrap gap-1">{scans.map((s:any,i:number)=><Badge key={i} variant="outline" className="text-[10px] gap-1 pr-1">{s.name} ₦{s.price} <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setScans(scans.filter((_,idx)=>idx!==i))}><X className="w-2 h-2"/></Button></Badge>)}</div></div>
                   </div>
 
-                  <div className="p-4 border-t"><Label className="text-xs font-black">Additional Clinical Notes {diagnoses.length?`• ${diagnoses.map(d=>d.code).join(", ")}`:""}</Label><Textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="Extra notes..." className="min-h-[60px] text-xs mt-2"/></div>
+                  <div className="p-4 border-t">
+                    <Label className="text-[11px] font-black mb-2 block">Clinical Notes - WHO Standard Only</Label>
+                    <Textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="Additional clinical notes..." className="min-h-[80px] text-xs"/>
+                  </div>
 
-                  <div className="p-4 bg-slate-900 text-white flex flex-col md:flex-row gap-3 justify-between items-center sticky bottom-0">
-                    <div className="text-xs"><p className="font-black">Finish - {labs.length+scans.length+procedures.length>0 ? `Will go to Waiting for Review (${labs.length+scans.length+procedures.length} orders)` : "Will go to Pharmacy"} - Queue {analytics.queue} • Review {reviewQueue.length}</p><p className="text-slate-300 text-[11px]">Patient: {selected.patient?.full_name} • Dx: {diagnoses.map(d=>d.code).join(",")} {addDiagText ? `+ ${addDiagText}` : ""} • Drugs: {prescriptionRows.length}</p></div>
-                    <div className="flex gap-2"><Button variant="outline" className="rounded-full h-10 text-xs bg-white text-slate-900" onClick={handleBackToQueue}>Back to Queue</Button><Button disabled={saving} onClick={finishConsultation} className="rounded-full h-10 text-xs font-black px-6 bg-[#0f766e] hover:bg-teal-800 text-white">{saving?<><Loader2 className="w-4 h-4 mr-2 animate-spin"/> Finishing...</>:<><FileText className="w-4 h-4 mr-2"/> {labs.length+scans.length+procedures.length>0 ? "Finish → Waiting Review" : "Finish → Pharmacy"}</>}</Button></div>
+                  <div className="p-4 bg-slate-50 border-t flex justify-between items-center">
+                    <Button variant="outline" className="rounded-full h-9 text-xs" onClick={handleBackToQueue}>Back to Queue</Button>
+                    <Button disabled={saving} onClick={finishConsultation} className="rounded-full bg-[#0f766e] hover:bg-teal-800 text-white h-9 px-8 text-xs font-black">{saving?<><Loader2 className="w-4 h-4 mr-2 animate-spin"/> Saving...</>:<><CheckCircle className="w-4 h-4 mr-2"/> Finish Consultation</>}</Button>
                   </div>
                 </CardContent>
               </Card>
             )}
-
-            <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
-              <DialogContent className="rounded-2xl max-w-2xl max-h-[80vh] overflow-auto">
-                <DialogHeader><DialogTitle className="text-sm font-black">Past History - {historyType.replace("_"," ")} - {selected?.patient?.full_name}</DialogTitle></DialogHeader>
-                <div className="space-y-2 mt-2">
-                  <div className="flex gap-2 flex-wrap">{["all","vitals","prescription","lab","radiology","procedure","nurse_note","admission"].map(t=><Button key={t} size="sm" variant={historyType===t?"default":"outline"} className={`rounded-full h-7 text-[11px] ${historyType===t?"bg-[#0f766e]":""}`} onClick={()=>{ setHistoryType(t); openHistory(t); }}>{t.replace("_"," ")}</Button>)}</div>
-                  <div className="space-y-2 max-h-[400px] overflow-auto">{historyData.length===0 ? <div className="p-10 text-center text-sm text-slate-400 border-2 border-dashed rounded-xl">No {historyType} history yet</div> : historyData.map((h:any,i:number)=><Card key={i} className="rounded-xl border"><CardContent className="p-3"><div className="flex justify-between"><div><Badge className="text-[10px] bg-teal-600">{new Date(h.date).toLocaleDateString()} {new Date(h.date).toLocaleTimeString()}</Badge><span className="ml-2 text-xs font-bold">{h.title}</span><Badge variant="outline" className="ml-2 text-[9px]">{h.type}</Badge></div></div><p className="text-[11px] mt-2 whitespace-pre-wrap">{h.note}</p></CardContent></Card>)}</div>
-                </div>
-              </DialogContent>
-            </Dialog>
           </div>
         </div>
       </div>
+
+      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+        <DialogContent className="max-w-3xl max-h-[80vh] overflow-auto">
+          <DialogHeader><DialogTitle className="text-sm font-black">Patient History - {historyType}</DialogTitle></DialogHeader>
+          <div className="space-y-2 mt-2">{historyData.length===0?<p className="text-xs text-slate-400">No history</p>:historyData.map((h:any,i:number)=><div key={i} className="p-2 border rounded-lg bg-slate-50"><p className="text-[11px] font-bold">{h.title} - {new Date(h.date).toLocaleDateString()}</p><p className="text-[10px] text-slate-600 mt-1">{h.note}</p></div>)}</div>
+        </DialogContent>
+      </Dialog>
     </HospitalPortalShell>
   );
 }
