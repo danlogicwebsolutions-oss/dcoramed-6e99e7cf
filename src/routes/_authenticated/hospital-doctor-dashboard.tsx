@@ -44,6 +44,22 @@ function DoctorBeautifulDashboard() {
   const [analytics, setAnalytics]=useState({queue:0, todaySeen:0, totalSeen:0, diagnoses:0, prescriptions:0, labs:0, scans:0, procedures:0, privateQueue:0, hmoQueue:0, nhisQueue:0, avgWait:0, topDiagnosis:"-"});
   const [icdLoading, setIcdLoading]=useState(false);
 
+  // ===== NEW CLINICAL TABLE STATES =====
+  const [chiefComplaint, setChiefComplaint]=useState("");
+  const [duration, setDuration]=useState("");
+  const [severity, setSeverity]=useState("Moderate");
+  const [onset, setOnset]=useState("Acute");
+  const [symptoms, setSymptoms]=useState<string[]>([]);
+  const [historyText, setHistoryText]=useState("");
+  const [examText, setExamText]=useState("");
+  const [addDiagText, setAddDiagText]=useState("");
+  const [planText, setPlanText]=useState("");
+  const [followupText, setFollowupText]=useState("");
+
+  const toggleSymptom = (s:string) => {
+    setSymptoms(prev => prev.includes(s) ? prev.filter(x=>x!==s) : [...prev, s]);
+  };
+
   const load = useCallback(async () => {
     if (!hospitalId) { setLoading(false); return; }
     setLoading(true);
@@ -106,7 +122,6 @@ function DoctorBeautifulDashboard() {
   }, [hospitalId]);
   useEffect(()=>{ void load(); }, [load]);
 
-  // PROFESSIONAL TARIFF DISPLAY - No (Admin) text
   const getTariff = () => { 
     const hmo=(selected?.patient?.hmo_name?.trim()||""); 
     const isPrivate=!hmo || hmo.toLowerCase()==="private" || hmo==="" || selected?.patient?.patient_type==="private"; 
@@ -148,7 +163,6 @@ function DoctorBeautifulDashboard() {
     data.sort((a,b)=> new Date(b.date).getTime() - new Date(a.date).getTime()); setHistoryData(data); setHistoryOpen(true);
   };
 
-  // ===== CLEAN WHO ICD-10 SEARCH - Professional =====
   const searchICD = async (q:string) => { 
     setIcdSearch(q); 
     if(q.length<1){ setIcdResults([]); return; }
@@ -164,7 +178,6 @@ function DoctorBeautifulDashboard() {
         }))];
       }
     }catch(e){}
-    
     if(results.length===0){
       try{
         const {data}=await supabase.from("icd10_codes").select("code, description").or(`code.ilike.%${q}%,description.ilike.%${q}%`).limit(30);
@@ -230,19 +243,32 @@ function DoctorBeautifulDashboard() {
   const finishConsultation = async () => {
     if(!selected) return; 
     if(!rxSent && prescriptionRows.length>0){ toast.error("Send prescriptions first"); return; } 
-    if(diagnoses.length===0 && !note.trim()){ toast.error("Add diagnosis or notes"); return; } 
+    if(diagnoses.length===0 && !note.trim() && !chiefComplaint.trim()){ toast.error("Add diagnosis or notes"); return; } 
     setSaving(true);
     try{
       const patient=selected.patient; 
       const hmo=patient?.hmo_name||"Private"; 
       const isPrivate=!hmo||hmo.toLowerCase()==="private"; 
       const nextStage=isPrivate?"pharmacy":"nhis";
+
+      // Build full clinical note from new table
+      const fullClinicalNote = `
+CHIEF COMPLAINT: ${chiefComplaint || selected.chief_complaint}
+DURATION: ${duration} | ONSET: ${onset} | SEVERITY: ${severity}
+SYMPTOMS: ${symptoms.join(", ")}
+HISTORY: ${historyText}
+EXAMINATION: ${examText}
+ADDITIONAL DIAGNOSIS: ${addDiagText}
+PLAN: ${planText}
+FOLLOWUP: ${followupText}
+NOTES: ${note}
+`.trim();
       
       const {error: encError} = await supabase.from("hospital_encounters").update({ 
         stage:nextStage, 
         status:isPrivate?"awaiting_pharmacy_stock_check":"awaiting_nhis_vetting", 
-        doctor_notes:note, 
-        doctor_diagnoses:diagnoses.map((d:any)=>`${d.code} ${d.description}`).join(", "), 
+        doctor_notes: fullClinicalNote, 
+        doctor_diagnoses: diagnoses.map((d:any)=>`${d.code} ${d.description}`).join(", ") + (addDiagText ? ` | Add: ${addDiagText}` : ""), 
         updated_at:new Date().toISOString(), 
         patient_full_name:patient.full_name, 
         patient_mrn:patient.mrn||patient.hospital_file_number, 
@@ -268,6 +294,26 @@ function DoctorBeautifulDashboard() {
           if(error) console.log("diag insert non-blocking error:", error.message);
         }catch(e){ console.log("diag insert failed non-blocking", e); }
       }
+
+      // Save clinical table to hospital_clinical_notes as well
+      try{
+        await supabase.from("hospital_clinical_notes").insert({
+          encounter_id: selected.id,
+          hospital_id: hospitalId,
+          hospital_patient_id: selected.hospital_patient_id,
+          category: "doctor_assessment",
+          title: "Clinical Assessment",
+          note: fullClinicalNote,
+          chief_complaint: chiefComplaint,
+          history: historyText,
+          examination: examText,
+          additional_diagnosis: addDiagText,
+          plan: planText,
+          symptoms: symptoms.join(", "),
+          duration: duration,
+          severity: severity
+        } as any);
+      }catch(e){ console.log("clinical_notes save non-blocking", e); }
 
       if(labs.length||scans.length||procedures.length){
         try{
@@ -300,6 +346,7 @@ function DoctorBeautifulDashboard() {
       setProcedures([]); 
       setDiagnoses([]); 
       setNote(""); 
+      setChiefComplaint(""); setDuration(""); setSymptoms([]); setHistoryText(""); setExamText(""); setAddDiagText(""); setPlanText(""); setFollowupText("");
       setRxSent(false); 
       document.getElementById("queue-top")?.scrollIntoView({behavior:"smooth"}); 
       await load();
@@ -335,7 +382,7 @@ function DoctorBeautifulDashboard() {
         <Card id="queue-top" className="rounded-[22px] border-slate-200 shadow-xl">
           <CardHeader className="bg-slate-50 border-b flex flex-row justify-between py-3"><CardTitle className="text-sm font-black flex items-center gap-2"><Play className="w-4 h-4 fill-teal-600"/> Live Queue ({filteredQueue.length})</CardTitle><div className="relative"><Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search..." className="h-8 w-36 rounded-full pl-8 text-xs"/></div></CardHeader>
           <CardContent className="p-0 max-h-[400px] overflow-auto">
-            {filteredQueue.length===0?<div className="p-10 text-center text-sm text-slate-400">No patients</div>:<div className="divide-y">{filteredQueue.map((item:any)=>{ const name=item.patient?.full_name||"Patient"; const hmo=item.patient?.hmo_name||"Private"; const isPrivate=!hmo||hmo.toLowerCase()==="private"; return (<div key={item.id} className={`p-3 flex justify-between items-center hover:bg-teal-50/50 ${selected?.id===item.id?"bg-teal-50 border-l-4 border-l-teal-600":""}`}><div className="flex gap-2 items-center"><div className="h-9 w-9 rounded-xl overflow-hidden bg-teal-600 text-white grid place-items-center font-bold text-xs">{item.patient?.photo_url ? <img src={item.patient.photo_url} className="h-9 w-9 object-cover"/> : name.charAt(0)}</div><div><p className="text-xs font-black">{name} <Badge variant="outline" className="text-[9px] ml-1">{item.patient?.mrn||item.patient?.hospital_file_number} • {hmo}</Badge></p><p className="text-[10px] text-slate-500">{item.chief_complaint||"Consult"} • Blood {item.patient?.blood_group||"—"}</p></div></div><Button size="sm" className="rounded-full bg-[#0f766e] text-[10px] h-7" onClick={async()=>{ setSelected(item); setRxSent(false); setPrescriptionRows([]); setLabs([]); setScans([]); setProcedures([]); setDiagnoses([]); setNote(""); await loadFullProfile(item.patient); setTimeout(()=>document.getElementById("consultation-down")?.scrollIntoView({behavior:"smooth"}),100); }}><Eye className="w-3 h-3 mr-1"/> OPEN</Button></div>); })}</div>}
+            {filteredQueue.length===0?<div className="p-10 text-center text-sm text-slate-400">No patients</div>:<div className="divide-y">{filteredQueue.map((item:any)=>{ const name=item.patient?.full_name||"Patient"; const hmo=item.patient?.hmo_name||"Private"; const isPrivate=!hmo||hmo.toLowerCase()==="private"; return (<div key={item.id} className={`p-3 flex justify-between items-center hover:bg-teal-50/50 ${selected?.id===item.id?"bg-teal-50 border-l-4 border-l-teal-600":""}`}><div className="flex gap-2 items-center"><div className="h-9 w-9 rounded-xl overflow-hidden bg-teal-600 text-white grid place-items-center font-bold text-xs">{item.patient?.photo_url ? <img src={item.patient.photo_url} className="h-9 w-9 object-cover"/> : name.charAt(0)}</div><div><p className="text-xs font-black">{name} <Badge variant="outline" className="text-[9px] ml-1">{item.patient?.mrn||item.patient?.hospital_file_number} • {hmo}</Badge></p><p className="text-[10px] text-slate-500">{item.chief_complaint||"Consult"} • Blood {item.patient?.blood_group||"—"}</p></div></div><Button size="sm" className="rounded-full bg-[#0f766e] text-[10px] h-7" onClick={async()=>{ setSelected(item); setRxSent(false); setPrescriptionRows([]); setLabs([]); setScans([]); setProcedures([]); setDiagnoses([]); setNote(""); setChiefComplaint(item.chief_complaint||""); setDuration(""); setSymptoms([]); setHistoryText(""); setExamText(""); setAddDiagText(""); setPlanText(""); setFollowupText(""); await loadFullProfile(item.patient); setTimeout(()=>document.getElementById("consultation-down")?.scrollIntoView({behavior:"smooth"}),100); }}><Eye className="w-3 h-3 mr-1"/> OPEN</Button></div>); })}</div>}
           </CardContent>
         </Card>
 
@@ -379,6 +426,128 @@ function DoctorBeautifulDashboard() {
                 <div className="flex flex-wrap gap-1">{diagnoses.map((d,i)=><Badge key={i} className="bg-teal-600 text-white text-[10px] gap-1 pr-1">{d.code} {d.description} <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setDiagnoses(diagnoses.filter((_,idx)=>idx!==i))}><X className="w-2 h-2"/></Button></Badge>)}{diagnoses.length===0 && <span className="text-[11px] text-slate-400">Search WHO ICD-10 e.g. Malaria B54, Hypertension I10</span>}</div>
               </div>
 
+              {/* ===== NEW BEAUTIFUL CLINICAL TABLE - BETWEEN DIAGNOSIS AND PROCEDURE ===== */}
+              <div className="p-0 border-y bg-white">
+                <div className="bg-[#f8fafc] border-b px-4 py-3 flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <div className="h-8 w-8 rounded-xl bg-[#0f766e] text-white grid place-items-center shadow"><ClipboardList className="w-4 h-4"/></div>
+                    <div>
+                      <p className="text-[12px] font-black text-slate-800">Clinical Assessment & Patient Complaint</p>
+                      <p className="text-[10px] text-slate-500">Complete patient history and physical findings</p>
+                    </div>
+                  </div>
+                  <Badge className="bg-white border border-slate-200 text-slate-600 text-[10px] font-bold">SOAP NOTE</Badge>
+                </div>
+
+                <div className="p-4 space-y-4">
+                  {/* Row 1 */}
+                  <div className="grid md:grid-cols-12 gap-3">
+                    <div className="md:col-span-7">
+                      <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1"><FileText className="w-3 h-3"/> Chief Complaint *</Label>
+                      <Textarea 
+                        value={chiefComplaint} 
+                        onChange={e=>setChiefComplaint(e.target.value)}
+                        placeholder="e.g. Fever, headache and body weakness for 3 days..."
+                        className="min-h-[80px] text-[12px] mt-1 bg-slate-50 border-slate-200 rounded-xl focus:bg-white"
+                      />
+                    </div>
+                    <div className="md:col-span-5 grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label className="text-[10px] font-bold uppercase text-slate-600">Duration</Label>
+                        <Input value={duration} onChange={e=>setDuration(e.target.value)} placeholder="e.g. 3 days" className="h-9 text-xs rounded-lg bg-slate-50" />
+                        <Label className="text-[10px] font-bold uppercase text-slate-600">Onset</Label>
+                        <Select value={onset} onValueChange={setOnset}>
+                          <SelectTrigger className="h-8 text-xs rounded-lg bg-slate-50"><SelectValue/></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Acute">Acute</SelectItem>
+                            <SelectItem value="Chronic">Chronic</SelectItem>
+                            <SelectItem value="Recurrent">Recurrent</SelectItem>
+                            <SelectItem value="Sudden">Sudden</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-[10px] font-bold uppercase text-slate-600">Severity</Label>
+                        <Select value={severity} onValueChange={setSeverity}>
+                          <SelectTrigger className="h-9 text-xs rounded-lg bg-slate-50"><SelectValue/></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Mild">Mild</SelectItem>
+                            <SelectItem value="Moderate">Moderate</SelectItem>
+                            <SelectItem value="Severe">Severe</SelectItem>
+                            <SelectItem value="Critical">Critical</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <Label className="text-[10px] font-bold uppercase text-slate-600">Symptoms</Label>
+                        <div className="flex flex-wrap gap-1">
+                          {["Fever","Cough","Vomiting","Diarrhea","Chest pain","Headache","Fatigue","Dizziness"].map(s=>(
+                            <Badge key={s} variant="outline" onClick={()=>toggleSymptom(s)} className={`text-[9px] cursor-pointer px-2 py-0.5 rounded-full ${symptoms.includes(s) ? "bg-teal-600 text-white border-teal-600" : "hover:bg-slate-100"}`}>{s} {symptoms.includes(s) ? "✓" : "+"}</Badge>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Row 2: History | Examination | Additional Diagnosis */}
+                  <div className="grid md:grid-cols-3 gap-3">
+                    <div className="rounded-xl border border-slate-200 p-3 bg-slate-50/50 shadow-sm">
+                      <Label className="text-[10px] font-black uppercase flex items-center gap-1"><History className="w-3 h-3 text-teal-600"/> History & Symptoms Detail</Label>
+                      <Textarea value={historyText} onChange={e=>setHistoryText(e.target.value)} placeholder="HPI, Past medical history, Allergies, Social, Family history..." className="min-h-[110px] text-[11px] mt-2 bg-white rounded-lg" />
+                      <div className="flex gap-1 mt-2 flex-wrap">
+                        <Badge className="bg-teal-600 text-white text-[8px]">HTN</Badge>
+                        <Badge className="bg-emerald-600 text-white text-[8px]">DM</Badge>
+                        <Badge className="bg-slate-600 text-white text-[8px]">ASTHMA</Badge>
+                        <Badge variant="outline" className="text-[8px]">+ PMH</Badge>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 p-3 bg-white shadow-sm">
+                      <Label className="text-[10px] font-black uppercase flex items-center gap-1"><Activity className="w-3 h-3 text-blue-600"/> Physical Examination</Label>
+                      <Textarea value={examText} onChange={e=>setExamText(e.target.value)} placeholder="O/E: General, Chest clear, CVS S1S2, Abd soft non-tender, CNS intact..." className="min-h-[110px] text-[11px] mt-2 bg-slate-50 rounded-lg border-slate-200" />
+                      <div className="grid grid-cols-3 gap-1 mt-2">
+                        <Input placeholder="BP" className="h-7 text-[10px] rounded-lg" defaultValue={selected?.vital?.systolic_bp ? `${selected.vital.systolic_bp}/${selected.vital.diastolic_bp}` : ""} />
+                        <Input placeholder="Temp" className="h-7 text-[10px] rounded-lg" defaultValue={selected?.vital?.temperature_c || ""} />
+                        <Input placeholder="Pulse" className="h-7 text-[10px] rounded-lg" defaultValue={selected?.vital?.pulse_bpm || ""} />
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-teal-200 p-3 bg-gradient-to-br from-teal-50 to-emerald-50 shadow-sm">
+                      <Label className="text-[10px] font-black uppercase flex items-center gap-1"><Stethoscope className="w-3 h-3 text-teal-700"/> Additional Diagnosis / Impression</Label>
+                      <Textarea 
+                        value={addDiagText}
+                        onChange={e=>setAddDiagText(e.target.value)}
+                        placeholder="Additional clinical impression, differential diagnosis, comorbidities, complications..." 
+                        className="min-h-[110px] text-[11px] mt-2 bg-white rounded-lg border-teal-200" 
+                      />
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {diagnoses.map((d:any,i:number)=>(
+                          <Badge key={i} className="bg-teal-700 text-white text-[8px] rounded-full">{d.code}</Badge>
+                        ))}
+                        {diagnoses.length===0 && <span className="text-[9px] text-slate-500">WHO ICD-10 codes will show here automatically</span>}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Row 3: Plan */}
+                  <div className="rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-3 shadow-sm">
+                    <div className="flex items-center gap-2 mb-2">
+                      <ClipboardCheck className="w-4 h-4 text-amber-600"/>
+                      <Label className="text-[10px] font-black uppercase tracking-wider text-amber-900">Doctor's Plan, Treatment & Follow-up</Label>
+                    </div>
+                    <div className="grid md:grid-cols-2 gap-3">
+                      <div>
+                        <Label className="text-[9px] font-bold uppercase text-amber-800">Plan</Label>
+                        <Input value={planText} onChange={e=>setPlanText(e.target.value)} placeholder="Admit / Observe / Discharge / Refer / Surgery..." className="h-8 text-xs bg-white rounded-lg mt-1 border-amber-200" />
+                      </div>
+                      <div>
+                        <Label className="text-[9px] font-bold uppercase text-amber-800">Advice & Follow-up</Label>
+                        <Input value={followupText} onChange={e=>setFollowupText(e.target.value)} placeholder="Return in 3 days, bed rest, diet, avoid alcohol..." className="h-8 text-xs bg-white rounded-lg mt-1 border-amber-200" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              {/* ===== END NEW CLINICAL TABLE ===== */}
+
               <div className="p-4 space-y-2 border-b">
                 <Label className="text-[11px] font-black flex items-center gap-1"><Stethoscope className="w-4 h-4"/> Procedure</Label>
                 <div className="relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={procedureSearch} onChange={e=>searchProcedures(e.target.value)} placeholder="Search procedures" className="pl-7 h-8 text-xs rounded-lg bg-white border-blue-200"/></div>
@@ -399,10 +568,10 @@ function DoctorBeautifulDashboard() {
                 <div className="p-4 space-y-2"><Label className="text-xs font-black flex items-center gap-2"><ImageIcon className="w-4 h-4"/> Imaging / Radiology</Label><div className="relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={scanSearch} onChange={e=>searchScans(e.target.value)} placeholder="Search imaging" className="pl-7 h-8 text-xs bg-white rounded-lg"/></div>{scanResults.length>0 && <div className="border rounded-lg max-h-[120px] overflow-auto bg-white shadow text-xs">{scanResults.map((s:any,i:number)=><div key={i} className="p-2 hover:bg-purple-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!scans.find((x:any)=>x.name===s.name)){ setScans([...scans, s]); } setScanSearch(""); setScanResults([]); }}><span>{s.name} • ₦{s.price}</span><Plus className="w-3 h-3"/></div>)}</div>}<div className="flex flex-wrap gap-1">{scans.map((s:any,i:number)=><Badge key={i} variant="outline" className="text-[11px] bg-purple-50 gap-1 pr-1">{s.name} ₦{s.price} <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setScans(scans.filter((_,idx)=>idx!==i))}><X className="w-2 h-2"/></Button></Badge>)}</div></div>
               </div>
 
-              <div className="p-4 border-t"><Label className="text-xs font-black">Clinical Notes {diagnoses.length?`• ${diagnoses.map(d=>d.code).join(", ")}`:""}</Label><Textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="History, Examination, Plan..." className="min-h-[80px] text-xs mt-2"/></div>
+              <div className="p-4 border-t"><Label className="text-xs font-black">Additional Clinical Notes {diagnoses.length?`• ${diagnoses.map(d=>d.code).join(", ")}`:""}</Label><Textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="Extra notes..." className="min-h-[60px] text-xs mt-2"/></div>
 
               <div className="p-4 bg-slate-900 text-white flex flex-col md:flex-row gap-3 justify-between items-center">
-                <div className="text-xs"><p className="font-black">Finish Consultation - Queue {analytics.queue} • Today {analytics.todaySeen}</p><p className="text-slate-300 text-[11px]">Patient: {selected.patient?.full_name} • Dx: {diagnoses.map(d=>d.code).join(",")} • Drugs: {prescriptionRows.length} • Labs: {labs.length}</p></div>
+                <div className="text-xs"><p className="font-black">Finish Consultation - Queue {analytics.queue} • Today {analytics.todaySeen}</p><p className="text-slate-300 text-[11px]">Patient: {selected.patient?.full_name} • Dx: {diagnoses.map(d=>d.code).join(",")} {addDiagText ? `+ ${addDiagText}` : ""} • Drugs: {prescriptionRows.length} • Labs: {labs.length}</p></div>
                 <div className="flex gap-2"><Button variant="outline" className="rounded-full h-10 text-xs bg-white text-slate-900" onClick={()=>setSelected(null)}>Cancel</Button><Button disabled={saving} onClick={finishConsultation} className="rounded-full h-10 text-xs font-black px-6 bg-[#0f766e] hover:bg-teal-800 text-white">{saving?<><Loader2 className="w-4 h-4 mr-2 animate-spin"/> Finishing...</>:<><FileText className="w-4 h-4 mr-2"/> Finish Consultation</>}</Button></div>
               </div>
             </CardContent>
