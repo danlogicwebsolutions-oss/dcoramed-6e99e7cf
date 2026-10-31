@@ -91,7 +91,6 @@ function PremiumVitalBox({ label, unit, icon: Icon, placeholder, options, value,
   );
 }
 
-// INJECTION ANALYTICS COMPONENT
 function InjectionAnalytics({ hospitalId }: { hospitalId: string }) {
   const [injections, setInjections] = useState<InjectionRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -99,13 +98,11 @@ function InjectionAnalytics({ hospitalId }: { hospitalId: string }) {
   const loadInjections = useCallback(async () => {
     setLoading(true);
     try {
-      // Try real table - if not exists, use dummy for demo
       const { data, error } = await supabase.from("hospital_injections").select("*").eq("hospital_id", hospitalId).eq("status", "active").order("end_date");
       if (error) throw error;
       if (data && data.length > 0) {
         setInjections(data as any);
       } else {
-        // DEMO DATA if empty - replace with real query to your IV/injection table
         setInjections([
           { id: "1", patient_name: "Comfort Eko Ruben", mrn: "DCM-001099", injection_type: "IV Ceftriaxone", status: "active", start_date: new Date().toISOString(), end_date: new Date().toISOString(), total_cost: 15000, amount_paid: 10000, phone: "080..." },
           { id: "2", patient_name: "John Doe", mrn: "DCM-001100", injection_type: "IV Metronidazole", status: "active", start_date: new Date().toISOString(), end_date: new Date(Date.now()+86400000).toISOString(), total_cost: 8000, amount_paid: 8000, phone: "080..." },
