@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { ConsultationChat } from "@/components/hospital/consultation-chat";
 
 export const Route = createFileRoute("/_authenticated/hospital-doctor")({
   component: DoctorWorkspace,
@@ -190,6 +191,7 @@ function DoctorWorkspace() {
             <CardContent className="p-4 space-y-4">
               {!selected ? <p className="text-xs text-slate-400 py-10 text-center">Click Open Chart on a patient<br/>You have {queue.length} patients awaiting</p> : <>
                 <div className="bg-slate-50 rounded-xl p-3 text-xs space-y-1"><p><span className="font-bold">Patient:</span> {selected.patient?.full_name} • {selected.patient?.phone || "No phone"}</p><p><span className="font-bold">File:</span> {selected.patient?.hospital_file_number || selected.patient?.mrn}</p><p><span className="font-bold">Complaint:</span> {selected.chief_complaint || "—"}</p></div>
+                <ConsultationChat patientName={selected.patient?.full_name || "patient"} resetKey={selected.id} onEntry={(line) => setNote((prev) => (prev ? prev + "\n" : "") + line)} />
                 <div><label className="text-xs font-bold">Clinical Notes / Diagnosis / Plan</label><Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="History, examination, diagnosis, treatment plan..." className="min-h-[160px] mt-1 text-sm" /></div>
                 <div className="grid grid-cols-2 gap-2"><Button variant="outline" size="sm" className="text-xs" onClick={() => setNote(prev => prev + "\n- Prescribe: Paracetamol 500mg")}>+ Prescription</Button><Button variant="outline" size="sm" className="text-xs" onClick={() => setNote(prev => prev + "\n- Order: FBC")}>+ Lab Order</Button></div>
                 <Button onClick={saveConsultation} disabled={saving || !note.trim()} className="w-full bg-[#0f766e] rounded-xl font-bold"><FileText className="w-4 h-4 mr-2" />{saving ? "Saving..." : "Save & Send to Pharmacy"}</Button>
