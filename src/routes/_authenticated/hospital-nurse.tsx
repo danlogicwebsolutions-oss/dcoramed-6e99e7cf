@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { HeartPulse, Clock3, Users, ClipboardCheck, Activity, SendHorizontal, RefreshCw, ArrowLeft, Heart, Syringe, Wind, BedDouble, LayoutDashboard, LogOut } from "lucide-react";
+import { HeartPulse, Clock3, Users, ClipboardCheck, Activity, SendHorizontal, RefreshCw, ArrowLeft } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
 
@@ -63,7 +63,6 @@ function NurseStation() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [activeSide, setActiveSide] = useState("dashboard");
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
@@ -91,81 +90,37 @@ function NurseStation() {
     return () => { void supabase.removeChannel(ch); };
   }, [hospitalId, load]);
 
-  const pickPatient = (id: string) => { setSelectedId(id); setTab("dashboard"); setActiveSide("dashboard"); };
+  const pickPatient = (id: string) => { setSelectedId(id); setTab("triage"); };
   const selectedRow = rows.find(r => r.id === selectedId) || null;
 
-  // --- ONE SIDEBAR ONLY - 4 ITEMS AS YOU ASKED ---
-  const menu = [
-    { id: "dashboard", label: `Dashboard - Pending Work (${rows.length})`, icon: LayoutDashboard },
-    { id: "injection", label: "Injection & IV", icon: Syringe },
-    { id: "oxygen", label: "Oxygen", icon: Wind },
-    { id: "admissions", label: "Admissions", icon: BedDouble },
-  ];
-
   return (
-    <div className="flex min-h-screen bg-[#eef6f3] -m-6">
-      {/* SINGLE SIDEBAR - ONLY 4 ITEMS, NO HOSPITAL, NO DUPLICATE */}
-      <div className="w-[280px] bg-[#0f4c3f] text-white flex flex-col shrink-0">
-        <div className="p-4 border-b border-white/10">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-white rounded flex items-center justify-center text-[#0f4c3f] font-black text-xs">V</div>
-            <div className="leading-tight">
-              <div className="text-[13px] font-black truncate max-w-[170px]">VICAR SPECIALIST H...</div>
-              <div className="text-[10px] opacity-60">NURSE</div>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-3">
-          <div className="text-[11px] font-bold opacity-40 tracking-widest mb-3 px-3 uppercase">Current workspace</div>
-          <div className="space-y-1.5">
-            {menu.map(m => (
-              <button key={m.id} onClick={() => setActiveSide(m.id)}
-                className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm transition text-left ${activeSide===m.id ? "bg-white/20 text-white font-bold" : "text-white/80 hover:bg-white/10"}`}>
-                <m.icon size={18}/> {m.label}
-              </button>
-            ))}
-          </div>
-          <div className="px-3 py-4 text-[11px] opacity-40 mt-6">COMFORT EKO RUBEN<br/>DCM-001099</div>
-        </div>
-
-        <div className="p-3 border-t border-white/10">
-          <button className="flex items-center gap-2 text-sm opacity-70 hover:opacity-100"><LogOut size={16}/> Sign out</button>
-        </div>
+    <div className="space-y-6">
+      {/* MIDDLE SIDEBAR REMOVED - ONLY LEFT GLOBAL SIDEBAR WILL SHOW */}
+      <div className="bg-[#0f766e] text-white rounded-3xl p-6 flex justify-between gap-4">
+        <div><div className="text-teal-200 text-xs font-bold uppercase flex items-center gap-2"><Activity className="w-4 h-4"/>{hospitalName} • NURSING {selectedRow ? `• ${selectedRow.patient?.full_name}` : ""}</div>
+        <h1 className="text-2xl font-black">{selectedRow ? `Vitals: ${selectedRow.patient?.full_name}` : "Patient Triage & Vitals"}</h1>
+        <p className="text-teal-100 text-xs mt-1">{selectedRow ? `File: ${selectedRow.patient?.mrn || selectedRow.patient?.hospital_file_number} • Phone: ${selectedRow.patient?.phone || "—"} • ${selectedRow.chief_complaint || "No complaint"}` : "Click patient in pending work → open single vitals page with seeded options"}</p></div>
+        <Button onClick={load} variant="outline" className="bg-teal-800 text-white border-teal-600 text-xs font-bold gap-2"><RefreshCw className={`w-3.5 h-3.5 ${loading?'animate-spin':''}`}/>Refresh ({rows.length})</Button>
       </div>
 
-      {/* MAIN CONTENT */}
-      <div className="flex-1 overflow-auto p-6 space-y-6">
-        {activeSide === "dashboard" ? (
-          <>
-            <div className="bg-[#0f766e] text-white rounded-3xl p-6 flex justify-between gap-4">
-              <div><div className="text-teal-200 text-xs font-bold uppercase flex items-center gap-2"><Activity className="w-4 h-4"/>{hospitalName} • NURSING {selectedRow ? `• ${selectedRow.patient?.full_name}` : ""}</div>
-              <h1 className="text-2xl font-black">{selectedRow ? `Vitals: ${selectedRow.patient?.full_name}` : "Patient Triage & Vitals"}</h1>
-              <p className="text-teal-100 text-xs mt-1">{selectedRow ? `File: ${selectedRow.patient?.mrn || selectedRow.patient?.hospital_file_number} • Phone: ${selectedRow.patient?.phone || "—"} • ${selectedRow.chief_complaint || "No complaint"}` : "Click patient in pending work → open single vitals page with seeded options"}</p></div>
-              <Button onClick={load} variant="outline" className="bg-teal-800 text-white border-teal-600 text-xs font-bold gap-2"><RefreshCw className={`w-3.5 h-3.5 ${loading?'animate-spin':''}`}/>Refresh ({rows.length})</Button>
-            </div>
+      <Tabs value={tab} onValueChange={setTab} className="space-y-6">
+        <TabsList className="bg-white p-1.5 rounded-2xl border flex gap-1 h-auto"><TabsTrigger value="dashboard" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Dashboard - Pending Work ({rows.length})</TabsTrigger><TabsTrigger value="triage" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">{selectedRow ? `Vitals: ${selectedRow.patient?.full_name?.split(" ")[0]}` : "Triage"}</TabsTrigger></TabsList>
 
-            <Tabs value={tab} onValueChange={setTab} className="space-y-6">
-              <TabsList className="bg-white p-1.5 rounded-2xl border flex gap-1 h-auto"><TabsTrigger value="dashboard" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Dashboard - Pending Work ({rows.length})</TabsTrigger><TabsTrigger value="triage" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">{selectedRow ? `Vitals: ${selectedRow.patient?.full_name?.split(" ")[0]}` : "Triage"}</TabsTrigger></TabsList>
-              <TabsContent value="dashboard">
-                <DepartmentDashboard title="Nursing Triage" loading={loading} error={loadError} onRetry={() => void load()} metrics={[
-                  { label: "Awaiting Triage", count: rows.length, detail: "Open", icon: HeartPulse, onOpen: () => {} },
-                  { label: "Today", count: rows.filter((r) => new Date(r.created_at).toDateString() === new Date().toDateString()).length, detail: "Today", icon: Clock3, onOpen: () => {} },
-                  { label: "Patients Waiting", count: rows.length, detail: "Worklist", icon: Users, onOpen: () => {} },
-                  { label: "Complaints", count: rows.filter((r) => Boolean(r.chief_complaint)).length, detail: "With complaint", icon: ClipboardCheck, onOpen: () => {} },
-                ]} tasks={rows.map((r) => ({ id: r.id, title: `${r.patient?.full_name} · ${r.patient?.mrn || r.patient?.hospital_file_number}`, detail: r.chief_complaint ?? "Vitals pending", onOpen: () => pickPatient(r.id) }))} />
-                <Card className="mt-4 rounded-2xl"><CardHeader className="pb-2"><CardTitle className="text-sm font-black">Pending work - Click to open single patient</CardTitle></CardHeader><CardContent className="space-y-2">{rows.length===0?<p className="text-xs text-slate-400">No pending work</p>:rows.map(r=><div key={r.id} onClick={()=>pickPatient(r.id)} className="p-3 rounded-xl border hover:bg-teal-50 hover:border-teal-200 cursor-pointer flex justify-between"><div><p className="text-sm font-bold">{r.patient?.full_name} · {r.patient?.mrn || r.patient?.hospital_file_number}</p><p className="text-[11px] text-slate-500">{r.chief_complaint || "Vitals and triage pending"}</p></div><Badge className="bg-teal-600 text-white text-[10px] h-fit">OPEN</Badge></div>)}</CardContent></Card>
-              </TabsContent>
-              <TabsContent value="triage" className="space-y-4">
-                {selectedRow ? <><Button size="sm" variant="outline" className="rounded-full text-xs gap-2" onClick={()=>{ setSelectedId(null); setTab("dashboard"); }}><ArrowLeft className="w-3.5 h-3.5"/>Back to Pending Work ({rows.length})</Button><TriageCard key={selectedRow.id} row={selectedRow} hospitalId={hospitalId!} onDone={async()=>{ setSelectedId(null); setTab("dashboard"); await load(); }} /></> :
-                <Card className="rounded-2xl"><CardContent className="p-12 text-center"><p className="text-sm font-bold">No patient selected</p><p className="text-xs text-slate-400">Go to Dashboard → Pending work → Click patient</p><Button size="sm" className="mt-4 rounded-full bg-[#0f766e]" onClick={()=>setTab("dashboard")}>Go to Pending Work</Button></CardContent></Card>}
-              </TabsContent>
-            </Tabs>
-          </>
-        ) : (
-          <Card className="rounded-2xl"><CardContent className="p-16 text-center"><h3 className="font-black text-xl capitalize">{activeSide}</h3><p className="text-sm text-slate-500 mt-2">Module coming soon - {activeSide}</p><Button className="mt-6 bg-[#0f766e]" onClick={() => setActiveSide("dashboard")}>Back to Dashboard - Pending Work</Button></CardContent></Card>
-        )}
-      </div>
+        <TabsContent value="dashboard">
+          <DepartmentDashboard title="Nursing Triage" loading={loading} error={loadError} onRetry={() => void load()} metrics={[
+            { label: "Awaiting Triage", count: rows.length, detail: "Open", icon: HeartPulse, onOpen: () => {} },
+            { label: "Today", count: rows.filter((r) => new Date(r.created_at).toDateString() === new Date().toDateString()).length, detail: "Today", icon: Clock3, onOpen: () => {} },
+            { label: "Patients Waiting", count: rows.length, detail: "Worklist", icon: Users, onOpen: () => {} },
+            { label: "Complaints", count: rows.filter((r) => Boolean(r.chief_complaint)).length, detail: "With complaint", icon: ClipboardCheck, onOpen: () => {} },
+          ]} tasks={rows.map((r) => ({ id: r.id, title: `${r.patient?.full_name} · ${r.patient?.mrn || r.patient?.hospital_file_number}`, detail: r.chief_complaint ?? "Vitals pending", onOpen: () => pickPatient(r.id) }))} />
+          <Card className="mt-4 rounded-2xl"><CardHeader className="pb-2"><CardTitle className="text-sm font-black">Pending work - Click to open single patient</CardTitle></CardHeader><CardContent className="space-y-2">{rows.length===0?<p className="text-xs text-slate-400">No pending work</p>:rows.map(r=><div key={r.id} onClick={()=>pickPatient(r.id)} className="p-3 rounded-xl border hover:bg-teal-50 hover:border-teal-200 cursor-pointer flex justify-between"><div><p className="text-sm font-bold">{r.patient?.full_name} · {r.patient?.mrn || r.patient?.hospital_file_number}</p><p className="text-[11px] text-slate-500">{r.chief_complaint || "Vitals and triage pending"}</p></div><Badge className="bg-teal-600 text-white text-[10px] h-fit">OPEN</Badge></div>)}</CardContent></Card>
+        </TabsContent>
+
+        <TabsContent value="triage" className="space-y-4">
+          {selectedRow ? <><Button size="sm" variant="outline" className="rounded-full text-xs gap-2" onClick={()=>{ setSelectedId(null); setTab("dashboard"); }}><ArrowLeft className="w-3.5 h-3.5"/>Back to Pending Work ({rows.length})</Button><TriageCard key={selectedRow.id} row={selectedRow} hospitalId={hospitalId!} onDone={async()=>{ setSelectedId(null); setTab("dashboard"); await load(); }} /></> :
+          <Card className="rounded-2xl"><CardContent className="p-12 text-center"><p className="text-sm font-bold">No patient selected</p><p className="text-xs text-slate-400">Go to Dashboard → Pending work → Click patient</p><Button size="sm" className="mt-4 rounded-full bg-[#0f766e]" onClick={()=>setTab("dashboard")}>Go to Pending Work</Button></CardContent></Card>}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
