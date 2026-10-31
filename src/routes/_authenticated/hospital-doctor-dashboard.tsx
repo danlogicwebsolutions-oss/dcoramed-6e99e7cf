@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Stethoscope, FileText, Activity, Clock, Building2, RefreshCw, Search, Play, Eye, Pill, FlaskConical, Scan, Plus, Trash2, X, Mic, MicOff, Brain, PackageCheck, ClipboardList, ImageIcon, ClipboardCheck, Droplets, Syringe, Bed, History, Calendar, Heart, Baby, User, Phone, AlertTriangle, ArrowRight, LogOut, TrendingUp, Users, BarChart3, PieChart, Timer, CheckCircle, Award, LayoutDashboard, List, EyeIcon, Menu, ChevronDown, Beaker, HeartPulse, Receipt } from "lucide-react";
+import { Loader2, Stethoscope, FileText, Activity, Search, Play, Eye, Pill, FlaskConical, Scan, Plus, Trash2, X, Mic, MicOff, Brain, PackageCheck, ClipboardList, ImageIcon, ClipboardCheck, Bed, History, ArrowRight, Users, BarChart3, CheckCircle, Award, LayoutDashboard, EyeIcon, Menu, Building2 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -36,7 +36,6 @@ function DoctorBeautifulDashboard() {
   const [selected, setSelected] = useState<any>(null);
   const [view, setView] = useState<"queue" | "consult" | "review">("queue");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [serviceDropdown, setServiceDropdown] = useState(false);
   
   const [note, setNote] = useState(""); const [saving, setSaving]=useState(false); const [savingRx, setSavingRx]=useState(false);
   const [icdSearch, setIcdSearch]=useState(""); const [icdResults, setIcdResults]=useState<any[]>([]); const [diagnoses, setDiagnoses]=useState<any[]>([]);
@@ -51,7 +50,6 @@ function DoctorBeautifulDashboard() {
   const [analytics, setAnalytics]=useState({queue:0, todaySeen:0, totalSeen:0, diagnoses:0, prescriptions:0, labs:0, scans:0, procedures:0, privateQueue:0, hmoQueue:0, nhisQueue:0, avgWait:0, topDiagnosis:"-", review:0});
   const [icdLoading, setIcdLoading]=useState(false);
 
-  // Clinical Table States
   const [chiefComplaint, setChiefComplaint]=useState("");
   const [duration, setDuration]=useState("");
   const [severity, setSeverity]=useState("Moderate");
@@ -87,7 +85,6 @@ function DoctorBeautifulDashboard() {
       }
       setQueue(enriched);
 
-      // Load Waiting for Review (lab / scan / procedure pending results)
       try{
         const { data: reviewEnc } = await supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, created_at").eq("hospital_id", hospitalId).in("status", ["waiting_for_review","awaiting_lab_result","awaiting_scan_result","pending_review"]).order("created_at", {ascending:false}).limit(100);
         let reviewEnriched:any[]=[];
@@ -288,7 +285,6 @@ function DoctorBeautifulDashboard() {
       }
 
       toast.success(hasLabServices ? `Sent for ${labs.length+scans.length+procedures.length} services - Waiting for review` : `Consultation completed: ${patient.full_name}`);
-      // BACK TO QUEUE VIEW
       setSelected(null);
       setView("queue");
       setFullProfile(null); setPrescriptionRows([]); setLabs([]); setScans([]); setProcedures([]); setDiagnoses([]); setNote(""); setChiefComplaint(""); setDuration(""); setSymptoms([]); setHistoryText(""); setExamText(""); setAddDiagText(""); setPlanText(""); setFollowupText(""); setRxSent(false);
@@ -300,7 +296,6 @@ function DoctorBeautifulDashboard() {
   const filteredQueue=queue.filter((q:any)=> (q.patient?.full_name||"").toLowerCase().includes(search.toLowerCase()));
   const filteredReview=reviewQueue.filter((q:any)=> (q.patient?.full_name||"").toLowerCase().includes(search.toLowerCase()));
 
-  // ===== SIDEBAR COMPONENT =====
   const DoctorSidebar = () => (
     <div className={`fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-white transform transition-transform duration-300 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0 lg:static lg:w-60 flex flex-col`}>
       <div className="p-4 border-b border-slate-700 flex justify-between items-center">
@@ -308,26 +303,21 @@ function DoctorBeautifulDashboard() {
         <Button size="icon" variant="ghost" className="lg:hidden h-6 w-6" onClick={()=>setSidebarOpen(false)}><X className="w-4 h-4"/></Button>
       </div>
       <div className="flex-1 overflow-auto p-3 space-y-1">
-        <button onClick={()=>{ setView("queue"); setSelected(null); setSidebarOpen(false); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold ${view==="queue" && !selected ? "bg-teal-600 text-white" : "text-slate-300 hover:bg-slate-800"}`}><LayoutDashboard className="w-4 h-4"/> Dashboard & Queue <Badge className="ml-auto bg-white text-slate-900 text-[9px]">{analytics.queue}</Badge></button>
+        <button onClick={()=>{ setView("queue"); setSelected(null); setSidebarOpen(false); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold ${view==="queue" && !selected ? "bg-teal-600 text-white" : "text-slate-300 hover:bg-slate-800"}`}><BarChart3 className="w-4 h-4"/> Dashboard & Queue <Badge className="ml-auto bg-white text-slate-900 text-[9px]">{analytics.queue}</Badge></button>
         <button onClick={()=>{ setView("review"); setSelected(null); setSidebarOpen(false); load(); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold ${view==="review" ? "bg-amber-600 text-white" : "text-slate-300 hover:bg-slate-800"}`}><EyeIcon className="w-4 h-4"/> Waiting Review <Badge className="ml-auto bg-amber-400 text-slate-900 text-[9px]">{reviewQueue.length}</Badge></button>
         <button onClick={()=>{ setView("queue"); setSidebarOpen(false); }} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs text-slate-300 hover:bg-slate-800"><CheckCircle className="w-4 h-4"/> My Consultations <Badge className="ml-auto bg-slate-700 text-[9px]">{analytics.todaySeen}</Badge></button>
         
+        {/* SERVICES REMOVED AS REQUESTED - Only Wards remains */}
         <div className="pt-3 mt-3 border-t border-slate-700">
-          <button onClick={()=>setServiceDropdown(!serviceDropdown)} className="w-full flex items-center justify-between px-3 py-2 text-[11px] font-black uppercase tracking-wider text-slate-400 hover:text-white"><span className="flex items-center gap-2"><Building2 className="w-4 h-4"/> Services</span><ChevronDown className={`w-3 h-3 transition ${serviceDropdown ? "rotate-180" : ""}`}/></button>
-          {serviceDropdown && (
-            <div className="mt-1 space-y-1 pl-2">
-              <button onClick={()=>navigate({to:"/hospital-diagnostics" as any})} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800"><Beaker className="w-3.5 h-3.5"/> Lab Orders</button>
-              <button onClick={()=>navigate({to:"/hospital-diagnostics" as any, search:{type:"scan"} as any})} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800"><Scan className="w-3.5 h-3.5"/> Radiology</button>
-              <button onClick={()=>navigate({to:"/hospital-pharmacy" as any})} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800"><Pill className="w-3.5 h-3.5"/> Pharmacy</button>
-              <button onClick={()=>navigate({to:"/hospital-boarding" as any})} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800"><Bed className="w-3.5 h-3.5"/> Wards / Admissions</button>
-              <button onClick={()=>navigate({to:"/hospital-billing-dashboard" as any})} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800"><Receipt className="w-3.5 h-3.5"/> Billing</button>
-            </div>
-          )}
+          <div className="px-3 py-2 text-[11px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-2"><Building2 className="w-4 h-4"/> Admissions</div>
+          <div className="mt-1 space-y-1">
+            <button onClick={()=>{ navigate({to:"/hospital-boarding" as any}); setSidebarOpen(false); }} className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white"><Bed className="w-4 h-4"/> Wards / Admissions</button>
+          </div>
         </div>
 
         <div className="pt-3 mt-3 border-t border-slate-700 space-y-1">
           <button onClick={()=>setHistoryOpen(true)} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800"><History className="w-3.5 h-3.5"/> Patient History</button>
-          <button onClick={()=>load()} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800"><RefreshCw className="w-3.5 h-3.5"/> Refresh Queue</button>
+          <button onClick={()=>load()} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800"><BarChart3 className="w-3.5 h-3.5"/> Refresh Queue</button>
         </div>
       </div>
       <div className="p-3 border-t border-slate-700"><div className="bg-slate-800 rounded-xl p-3"><p className="text-[11px] font-bold">Doctor On Duty</p><p className="text-[10px] text-slate-400 mt-1">{ctx.hospital?.name || "Hospital"}</p><p className="text-[10px] text-teal-400 mt-1">{queue.length} in queue • {reviewQueue.length} review</p></div></div>
@@ -339,7 +329,6 @@ function DoctorBeautifulDashboard() {
       <div className="flex -m-4 lg:-m-6 min-h-[85vh]">
         <DoctorSidebar />
         <div className="flex-1 bg-[#fcfdf9] min-w-0">
-          {/* Mobile top bar */}
           <div className="lg:hidden flex items-center justify-between p-3 bg-white border-b sticky top-0 z-20">
             <Button size="icon" variant="ghost" onClick={()=>setSidebarOpen(true)}><Menu className="w-5 h-5"/></Button>
             <span className="font-black text-sm flex items-center gap-2"><Stethoscope className="w-4 h-4 text-teal-600"/> Doctor</span>
@@ -347,13 +336,12 @@ function DoctorBeautifulDashboard() {
           </div>
 
           <div className="p-4 lg:p-5 space-y-5">
-            {/* ANALYTICS - CLICKABLE */}
             {view!=="consult" && (
               <div className="rounded-[22px] p-[1.5px] bg-gradient-to-r from-teal-600 via-emerald-500 to-cyan-600 shadow-xl">
                 <div className="rounded-[20px] bg-gradient-to-br from-[#0f766e] via-[#115e59] to-[#0f766e] p-5 text-white">
                   <div className="flex flex-col md:flex-row justify-between gap-3">
                     <div><div className="text-teal-200 text-[11px] font-black uppercase flex items-center gap-2"><BarChart3 className="w-4 h-4"/> Doctor Analytics - Click to Filter</div><h1 className="text-[20px] font-black mt-1 flex items-center gap-2"><Stethoscope className="w-5 h-5 text-yellow-300"/> {view==="review" ? "Waiting for Review" : "Doctor Dashboard"}</h1><p className="text-teal-100 text-[11px] mt-1">Click cards to navigate • Queue and review management</p></div>
-                    <Button onClick={load} size="sm" className="rounded-full bg-white text-teal-800 font-black h-9 text-xs"><RefreshCw className="w-3 h-3 mr-1"/> Refresh</Button>
+                    <Button onClick={load} size="sm" className="rounded-full bg-white text-teal-800 font-black h-9 text-xs"><BarChart3 className="w-3 h-3 mr-1"/> Refresh</Button>
                   </div>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">
                     <div onClick={()=>{ setView("queue"); setSelected(null); }} className="rounded-2xl bg-white/10 backdrop-blur border border-white/20 p-4 cursor-pointer hover:bg-white/20 transition hover:scale-[1.02]"><div className="flex justify-between"><p className="text-[11px] text-teal-200 font-bold uppercase">Live Queue</p><Users className="w-4 h-4 text-yellow-300"/></div><p className="text-[32px] font-black mt-1">{analytics.queue}</p><p className="text-[11px] text-teal-100 mt-1">Click to view queue • Private {analytics.privateQueue}</p></div>
@@ -365,27 +353,24 @@ function DoctorBeautifulDashboard() {
               </div>
             )}
 
-            {/* QUEUE VIEW - ONLY QUEUE LIST */}
             {view==="queue" && !selected && (
               <Card id="queue-top" className="rounded-[22px] border-slate-200 shadow-xl">
                 <CardHeader className="bg-slate-50 border-b flex flex-row justify-between py-3"><CardTitle className="text-sm font-black flex items-center gap-2"><Play className="w-4 h-4 fill-teal-600"/> Live Queue ({filteredQueue.length}) - Click OPEN to consult</CardTitle><div className="relative"><Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search..." className="h-8 w-40 rounded-full pl-8 text-xs"/></div></CardHeader>
                 <CardContent className="p-0 max-h-[600px] overflow-auto">
-                  {filteredQueue.length===0?<div className="p-16 text-center"><Stethoscope className="w-10 h-10 mx-auto text-slate-300 mb-3"/><p className="text-sm text-slate-500 font-bold">No patients in queue</p><p className="text-xs text-slate-400 mt-1">Waiting for new consultations</p><Button size="sm" className="mt-4 rounded-full" onClick={load}><RefreshCw className="w-3 h-3 mr-1"/> Refresh</Button></div>:<div className="divide-y">{filteredQueue.map((item:any)=>{ const name=item.patient?.full_name||"Patient"; const hmo=item.patient?.hmo_name||"Private"; return (<div key={item.id} className="p-4 flex justify-between items-center hover:bg-teal-50/50 transition"><div className="flex gap-3 items-center"><div className="h-10 w-10 rounded-xl overflow-hidden bg-teal-600 text-white grid place-items-center font-bold text-xs">{item.patient?.photo_url ? <img src={item.patient.photo_url} className="h-10 w-10 object-cover"/> : name.charAt(0)}</div><div><p className="text-sm font-black flex items-center gap-2">{name} <Badge variant="outline" className="text-[9px]">{item.patient?.mrn||item.patient?.hospital_file_number} • {hmo}</Badge></p><p className="text-[11px] text-slate-500 mt-0.5">{item.chief_complaint||"Consult"} • Blood {item.patient?.blood_group||"—"} • {new Date(item.created_at).toLocaleTimeString()}</p></div></div><Button size="sm" className="rounded-full bg-[#0f766e] hover:bg-teal-800 text-[11px] h-8 px-5 font-black" onClick={()=>handleOpenPatient(item)}><Eye className="w-3.5 h-3.5 mr-1.5"/> OPEN</Button></div>); })}</div>}
+                  {filteredQueue.length===0?<div className="p-16 text-center"><Stethoscope className="w-10 h-10 mx-auto text-slate-300 mb-3"/><p className="text-sm text-slate-500 font-bold">No patients in queue</p><p className="text-xs text-slate-400 mt-1">Waiting for new consultations</p><Button size="sm" className="mt-4 rounded-full" onClick={load}>Refresh</Button></div>:<div className="divide-y">{filteredQueue.map((item:any)=>{ const name=item.patient?.full_name||"Patient"; const hmo=item.patient?.hmo_name||"Private"; return (<div key={item.id} className="p-4 flex justify-between items-center hover:bg-teal-50/50 transition"><div className="flex gap-3 items-center"><div className="h-10 w-10 rounded-xl overflow-hidden bg-teal-600 text-white grid place-items-center font-bold text-xs">{item.patient?.photo_url ? <img src={item.patient.photo_url} className="h-10 w-10 object-cover"/> : name.charAt(0)}</div><div><p className="text-sm font-black flex items-center gap-2">{name} <Badge variant="outline" className="text-[9px]">{item.patient?.mrn||item.patient?.hospital_file_number} • {hmo}</Badge></p><p className="text-[11px] text-slate-500 mt-0.5">{item.chief_complaint||"Consult"} • Blood {item.patient?.blood_group||"—"} • {new Date(item.created_at).toLocaleTimeString()}</p></div></div><Button size="sm" className="rounded-full bg-[#0f766e] hover:bg-teal-800 text-[11px] h-8 px-5 font-black" onClick={()=>handleOpenPatient(item)}><Eye className="w-3.5 h-3.5 mr-1.5"/> OPEN</Button></div>); })}</div>}
                 </CardContent>
               </Card>
             )}
 
-            {/* REVIEW VIEW - WAITING FOR REVIEW LIST */}
             {view==="review" && !selected && (
               <Card className="rounded-[22px] border-amber-200 shadow-xl">
                 <CardHeader className="bg-amber-50 border-b flex flex-row justify-between py-3"><CardTitle className="text-sm font-black flex items-center gap-2"><EyeIcon className="w-4 h-4 text-amber-600"/> Waiting for Review ({filteredReview.length}) - Labs & Scans Results</CardTitle><div className="flex gap-2"><div className="relative"><Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search..." className="h-8 w-40 rounded-full pl-8 text-xs"/></div><Button size="sm" variant="outline" className="rounded-full h-8 text-xs" onClick={()=>setView("queue")}>Back to Queue</Button></div></CardHeader>
                 <CardContent className="p-0 max-h-[600px] overflow-auto">
-                  {filteredReview.length===0?<div className="p-16 text-center"><Beaker className="w-10 h-10 mx-auto text-amber-300 mb-3"/><p className="text-sm text-slate-600 font-bold">No patients waiting for review</p><p className="text-xs text-slate-400 mt-1">Lab and imaging results will appear here</p></div>:<div className="divide-y">{filteredReview.map((item:any)=>{ const name=item.patient?.full_name||"Patient"; const hmo=item.patient?.hmo_name||"Private"; return (<div key={item.id} className="p-4 flex justify-between items-center hover:bg-amber-50/50 transition"><div className="flex gap-3 items-center"><div className="h-10 w-10 rounded-xl bg-amber-500 text-white grid place-items-center font-bold text-xs">{name.charAt(0)}</div><div><p className="text-sm font-black flex items-center gap-2">{name} <Badge className="bg-amber-100 text-amber-800 border-amber-200 text-[9px]">Waiting Review</Badge><Badge variant="outline" className="text-[9px]">{hmo}</Badge></p><p className="text-[11px] text-slate-500 mt-0.5">{item.chief_complaint||"Review lab results"} • {new Date(item.created_at).toLocaleDateString()} {new Date(item.created_at).toLocaleTimeString()}</p></div></div><Button size="sm" className="rounded-full bg-amber-600 hover:bg-amber-700 text-[11px] h-8 px-5 font-black" onClick={()=>handleOpenPatient(item)}><EyeIcon className="w-3.5 h-3.5 mr-1.5"/> REVIEW</Button></div>); })}</div>}
+                  {filteredReview.length===0?<div className="p-16 text-center"><ClipboardList className="w-10 h-10 mx-auto text-amber-300 mb-3"/><p className="text-sm text-slate-600 font-bold">No patients waiting for review</p><p className="text-xs text-slate-400 mt-1">Lab and imaging results will appear here</p></div>:<div className="divide-y">{filteredReview.map((item:any)=>{ const name=item.patient?.full_name||"Patient"; const hmo=item.patient?.hmo_name||"Private"; return (<div key={item.id} className="p-4 flex justify-between items-center hover:bg-amber-50/50 transition"><div className="flex gap-3 items-center"><div className="h-10 w-10 rounded-xl bg-amber-500 text-white grid place-items-center font-bold text-xs">{name.charAt(0)}</div><div><p className="text-sm font-black flex items-center gap-2">{name} <Badge className="bg-amber-100 text-amber-800 border-amber-200 text-[9px]">Waiting Review</Badge><Badge variant="outline" className="text-[9px]">{hmo}</Badge></p><p className="text-[11px] text-slate-500 mt-0.5">{item.chief_complaint||"Review lab results"} • {new Date(item.created_at).toLocaleDateString()} {new Date(item.created_at).toLocaleTimeString()}</p></div></div><Button size="sm" className="rounded-full bg-amber-600 hover:bg-amber-700 text-[11px] h-8 px-5 font-black" onClick={()=>handleOpenPatient(item)}><EyeIcon className="w-3.5 h-3.5 mr-1.5"/> REVIEW</Button></div>); })}</div>}
                 </CardContent>
               </Card>
             )}
 
-            {/* CONSULT VIEW - ONLY PATIENT PROFILE - FULL PAGE */}
             {view==="consult" && selected && (
               <Card id="consultation-down" className="rounded-[22px] border-teal-300 shadow-2xl bg-white border-2 overflow-hidden">
                 <CardHeader className="bg-gradient-to-r from-teal-50 to-emerald-50 border-b py-3 flex flex-row justify-between">
@@ -427,7 +412,6 @@ function DoctorBeautifulDashboard() {
                     <div className="flex flex-wrap gap-1">{diagnoses.map((d,i)=><Badge key={i} className="bg-teal-600 text-white text-[10px] gap-1 pr-1">{d.code} {d.description} <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setDiagnoses(diagnoses.filter((_,idx)=>idx!==i))}><X className="w-2 h-2"/></Button></Badge>)}{diagnoses.length===0 && <span className="text-[11px] text-slate-400">Search WHO ICD-10 e.g. Malaria B54, Hypertension I10</span>}</div>
                   </div>
 
-                  {/* CLINICAL TABLE */}
                   <div className="p-0 border-y bg-white">
                     <div className="bg-[#f8fafc] border-b px-4 py-3 flex justify-between items-center">
                       <div className="flex items-center gap-2"><div className="h-8 w-8 rounded-xl bg-[#0f766e] text-white grid place-items-center shadow"><ClipboardList className="w-4 h-4"/></div><div><p className="text-[12px] font-black text-slate-800">Clinical Assessment & Patient Complaint</p><p className="text-[10px] text-slate-500">Complete history and physical findings</p></div></div><Badge className="bg-white border text-slate-600 text-[10px]">SOAP NOTE</Badge>
