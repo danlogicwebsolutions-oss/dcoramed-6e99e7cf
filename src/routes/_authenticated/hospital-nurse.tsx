@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { HeartPulse, Clock3, Users, ClipboardCheck, Activity, SendHorizontal, RefreshCw, ArrowLeft, User, Phone, Calendar, Hash, FileText, Mars, Venus, ChevronDown, X, Check, Thermometer, Heart, Wind, Droplets } from "lucide-react";
+import { HeartPulse, Clock3, Users, ClipboardCheck, Activity, SendHorizontal, RefreshCw, ArrowLeft, User, Phone, Calendar, Hash, FileText, Mars, Venus, ChevronDown, X, Check, Thermometer, Heart, Wind, Droplets, Mic, MicOff, Sparkles, AlertCircle } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
 
@@ -25,118 +25,60 @@ type Row = {
   patient: { id?: string; mrn: string; full_name: string; gender: string | null; date_of_birth: string | null; phone?: string | null; hospital_file_number?: string } | null;
 };
 
-const VITAL_SEED: Record<string, { label: string; unit: string; icon: any; placeholder: string; options: string[] }> = {
-  temperature_c: { label: "Temperature (°C)", unit: "°C", icon: Thermometer, placeholder: "e.g. 37.2", options: ["36.0","36.5","37.0","37.2","37.5","38.0","38.5","39.0","39.5"] },
-  pulse_bpm: { label: "Pulse (bpm)", unit: "bpm", icon: Heart, placeholder: "e.g. 80", options: ["60","68","72","78","80","88","90","100","110","120"] },
-  respiratory_rate: { label: "Respiratory rate", unit: "/min", icon: Wind, placeholder: "e.g. 20", options: ["12","16","18","20","22","24","28","32"] },
-  systolic_bp: { label: "Systolic BP", unit: "mmHg", icon: HeartPulse, placeholder: "e.g. 120", options: ["90","100","110","120","130","140","150","160","180"] },
-  diastolic_bp: { label: "Diastolic BP", unit: "mmHg", icon: HeartPulse, placeholder: "e.g. 80", options: ["60","70","80","85","90","95","100","110"] },
-  spo2_percent: { label: "SpO₂ (%)", unit: "%", icon: Droplets, placeholder: "e.g. 98", options: ["92","94","95","96","97","98","99","100"] },
-  weight_kg: { label: "Weight (kg)", unit: "kg", icon: User, placeholder: "e.g. 70", options: ["3.2","10","25","45","55","65","70","80","90","100"] },
-  height_cm: { label: "Height (cm)", unit: "cm", icon: User, placeholder: "e.g. 165", options: ["50","90","150","160","165","170","175","180"] },
-  blood_glucose_mmol: { label: "Glucose (mmol/L)", unit: "mmol/L", icon: Droplets, placeholder: "e.g. 5.4", options: ["3.5","4.5","5.0","5.4","6.0","7.8","10.0","12.5"] },
-  pain_score: { label: "Pain score (0-10)", unit: "/10", icon: Activity, placeholder: "0-10", options: ["0","1","2","3","4","5","6","7","8","9","10"] },
-  muac_cm: { label: "MUAC (cm)", unit: "cm", icon: User, placeholder: "e.g. 23", options: ["11.5","12.5","13.5","22","23","24","26","28"] },
+const VITAL_SEED: Record<string, { label: string; unit: string; icon: any; placeholder: string; options: string[]; color: string; iconBg: string; border: string }> = {
+  temperature_c: { label: "Temperature (°C)", unit: "°C", icon: Thermometer, placeholder: "e.g. 37.2", options: ["36.0","36.5","37.0","37.2","37.5","38.0","38.5","39.0","39.5"], color: "bg-[#fff7ed]", iconBg: "bg-orange-100 text-orange-600", border: "border-orange-100" },
+  pulse_bpm: { label: "Pulse (BPM)", unit: "bpm", icon: Heart, placeholder: "e.g. 80", options: ["60","68","72","78","80","88","90","100","110","120"], color: "bg-[#fef2f2]", iconBg: "bg-red-100 text-red-600", border: "border-red-100" },
+  respiratory_rate: { label: "Respiratory rate", unit: "/min", icon: Wind, placeholder: "e.g. 20", options: ["12","16","18","20","22","24","28","32"], color: "bg-[#f0fdfa]", iconBg: "bg-teal-100 text-teal-600", border: "border-teal-100" },
+  systolic_bp: { label: "Systolic BP", unit: "mmHg", icon: HeartPulse, placeholder: "e.g. 120", options: ["90","100","110","120","130","140","150","160","180"], color: "bg-[#fdf4ff]", iconBg: "bg-fuchsia-100 text-fuchsia-600", border: "border-fuchsia-100" },
+  diastolic_bp: { label: "Diastolic BP", unit: "mmHg", icon: HeartPulse, placeholder: "e.g. 80", options: ["60","70","80","85","90","95","100","110"], color: "bg-[#f5f3ff]", iconBg: "bg-violet-100 text-violet-600", border: "border-violet-100" },
+  spo2_percent: { label: "SpO₂ (%)", unit: "%", icon: Droplets, placeholder: "e.g. 98", options: ["92","94","95","96","97","98","99","100"], color: "bg-[#ecfdf5]", iconBg: "bg-emerald-100 text-emerald-600", border: "border-emerald-100" },
+  weight_kg: { label: "Weight (kg)", unit: "kg", icon: User, placeholder: "e.g. 70", options: ["3.2","10","25","45","55","65","70","80","90","100"], color: "bg-[#eff6ff]", iconBg: "bg-blue-100 text-blue-600", border: "border-blue-100" },
+  height_cm: { label: "Height (cm)", unit: "cm", icon: User, placeholder: "e.g. 165", options: ["50","90","150","160","165","170","175","180"], color: "bg-[#f0f9ff]", iconBg: "bg-sky-100 text-sky-600", border: "border-sky-100" },
+  blood_glucose_mmol: { label: "Glucose (mmol/L)", unit: "mmol/L", icon: Droplets, placeholder: "e.g. 5.4", options: ["3.5","4.5","5.0","5.4","6.0","7.8","10.0","12.5"], color: "bg-[#fefce8]", iconBg: "bg-yellow-100 text-yellow-700", border: "border-yellow-100" },
+  pain_score: { label: "Pain score (0-10)", unit: "/10", icon: Activity, placeholder: "0-10", options: ["0","1","2","3","4","5","6","7","8","9","10"], color: "bg-[#fff1f2]", iconBg: "bg-rose-100 text-rose-600", border: "border-rose-100" },
+  muac_cm: { label: "MUAC (cm)", unit: "cm", icon: User, placeholder: "e.g. 23", options: ["11.5","12.5","13.5","22","23","24","26","28"], color: "bg-[#f7fee7]", iconBg: "bg-lime-100 text-lime-700", border: "border-lime-100" },
 };
 
-const TRIAGE_NOTES_SEED = [
-  "Patient alert, oriented, not in distress",
-  "Febrile, hydrated, anicteric",
-  "Pallor +, mild dehydration",
-  "Chest clear, S1 S2 heard",
-  "Abdomen soft, non-tender",
-  "No pedal edema, no lymphadenopathy",
-  "Known hypertensive / diabetic",
-  "History of fever + headache + weakness",
-  "Cough + catarrh, sore throat",
-  "Vomiting + diarrhea",
-];
+const TRIAGE_NOTES_SEED = ["Patient alert, oriented, not in distress","Febrile, hydrated, anicteric","Pallor +, mild dehydration","Chest clear, S1 S2 heard","Abdomen soft, non-tender","No pedal edema","Known hypertensive / diabetic","Fever + headache + weakness","Cough + catarrh, sore throat","Vomiting + diarrhea"];
 
-function calcAge(dob: string | null) {
-  if (!dob) return "—";
-  try {
-    const birth = new Date(dob);
-    const now = new Date();
-    let age = now.getFullYear() - birth.getFullYear();
-    const m = now.getMonth() - birth.getMonth();
-    if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
-    return `${age} yrs`;
-  } catch { return "—"; }
-}
-function formatDOB(dob: string | null) {
-  if (!dob) return "—";
-  try { return new Date(dob).toLocaleDateString(); } catch { return dob; }
-}
+function calcAge(dob: string | null) { if (!dob) return "—"; try { const birth = new Date(dob); const now = new Date(); let age = now.getFullYear() - birth.getFullYear(); const m = now.getMonth() - birth.getMonth(); if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--; return `${age} yrs`; } catch { return "—"; } }
+function formatDOB(dob: string | null) { if (!dob) return "—"; try { return new Date(dob).toLocaleDateString(); } catch { return dob; } }
 
-// PREMIUM VITAL BOX WITH DROPDOWN + DIRECT TYPING
-function PremiumVitalBox({ label, unit, icon: Icon, placeholder, options, value, onChange }: { label: string; unit: string; icon: any; placeholder: string; options: string[]; value: string; onChange: (v: string) => void }) {
+function PremiumVitalBox({ label, unit, icon: Icon, placeholder, options, value, onChange, color, iconBg, border, required }: any) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    const handle = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", handle); return () => document.removeEventListener("mousedown", handle);
   }, []);
-  const filtered = options.filter(o => o.toLowerCase().includes((value || "").toLowerCase()) || value === "");
-  
+  const isRequiredEmpty = required && !value;
   return (
-    <div ref={ref} className="relative group">
-      <div className={`bg-white rounded-[22px] border-[1.5px] p-4 shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_24px_rgba(15,118,110,0.08)] transition-all duration-300 ${open ? "border-teal-300 shadow-[0_8px_24px_rgba(15,118,110,0.12)] ring-4 ring-teal-50" : "border-slate-200/70"} ${value ? "bg-gradient-to-br from-white to-teal-50/40" : ""}`}>
-        <div className="flex items-center justify-between mb-3">
-          <Label className="text-[12px] font-black tracking-wide text-slate-700 flex items-center gap-2 uppercase">
-            <div className={`w-7 h-7 rounded-full flex items-center justify-center ${value ? "bg-[#0f766e] text-white" : "bg-slate-100 text-slate-600"} transition-colors`}><Icon size={13}/></div>
-            {label}
-          </Label>
-          {value && <button onClick={() => onChange("")} className="w-6 h-6 rounded-full bg-slate-100 hover:bg-red-50 hover:text-red-500 flex items-center justify-center transition"><X size={12}/></button>}
-        </div>
-        
-        <div onClick={() => setOpen(!open)} className={`relative flex items-center gap-2 bg-[#f8fafb] border rounded-2xl h-[48px] px-4 cursor-pointer transition-all ${open ? "bg-white border-teal-200" : "border-slate-100 hover:border-slate-200 hover:bg-white"}`}>
-          <input
-            value={value}
-            onChange={(e) => { onChange(e.target.value); if(!open) setOpen(true); }}
-            onFocus={() => setOpen(true)}
-            placeholder={placeholder}
-            className="flex-1 bg-transparent outline-none text-[15px] font-bold placeholder:font-medium placeholder:text-slate-400 text-slate-900"
-          />
-          <div className="flex items-center gap-2 shrink-0">
-            {value && <span className="text-[11px] font-black px-2 py-1 rounded-full bg-[#0f766e] text-white">{value}{unit}</span>}
-            <ChevronDown size={16} className={`text-slate-400 transition-transform duration-200 ${open ? "rotate-180 text-teal-600" : ""}`} />
+    <div ref={ref} className="relative">
+      <div className={`rounded-[16px] border-[1.2px] p-[10px] shadow-sm hover:shadow-md transition-all ${color} ${open ? "ring-2 ring-teal-100 border-teal-200" : border} ${isRequiredEmpty ? "!border-red-200 !bg-red-50/40" : ""} ${value ? "shadow-[0_2px_10px_rgba(0,0,0,0.04)]" : ""}`}>
+        <div className="flex items-center justify-between mb-[6px]">
+          <div className="flex items-center gap-1.5">
+            <div className={`w-5 h-5 rounded-full flex items-center justify-center ${iconBg}`}><Icon size={10}/></div>
+            <span className="text-[10px] font-black tracking-wide text-slate-700 uppercase">{label}</span>
+            {required && <span className="text-red-500 text-[10px]">*</span>}
           </div>
+          {value ? <button onClick={() => onChange("")} className="w-4 h-4 rounded-full bg-white border flex items-center justify-center"><X size={8}/></button> : isRequiredEmpty ? <AlertCircle size={10} className="text-red-400"/> : null}
         </div>
-
-        {value && (
-          <div className="mt-2 flex items-center gap-1.5 text-[10px] font-bold text-teal-700">
-            <Check size={12} className="bg-teal-100 rounded-full p-0.5"/> Selected: {value} {unit}
-          </div>
-        )}
+        <div onClick={() => setOpen(!open)} className="flex items-center bg-white rounded-full h-[36px] px-3 border border-slate-100 cursor-pointer hover:border-slate-200">
+          <input value={value} onChange={(e) => { onChange(e.target.value); if(!open) setOpen(true); }} onFocus={() => setOpen(true)} placeholder={placeholder} className="flex-1 bg-transparent outline-none text-[13px] font-bold placeholder:text-slate-400 placeholder:font-medium text-slate-800" />
+          <ChevronDown size={12} className={`text-slate-400 shrink-0 ml-1 transition ${open ? "rotate-180" : ""}`}/>
+        </div>
+        {value && <div className="mt-1 text-[9px] font-bold text-slate-600 flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-emerald-500"/>{value}{unit}</div>}
       </div>
-
       {open && (
-        <div className="absolute z-50 top-[105%] left-0 right-0 bg-white rounded-[20px] border border-slate-200 shadow-[0_16px_40px_rgba(0,0,0,0.12)] overflow-hidden animate-in fade-in slide-in-from-top-2">
-          <div className="p-2 max-h-[220px] overflow-y-auto custom-scrollbar">
-            <div className="text-[10px] font-black tracking-widest text-slate-400 px-3 py-1.5 uppercase">Quick select • or type above</div>
-            <div className="grid grid-cols-3 gap-1.5 p-1">
-              {filtered.map(opt => (
-                <button key={opt} onClick={() => { onChange(opt); setOpen(false); }}
-                  className={`text-[12px] font-bold px-3 py-2.5 rounded-xl border transition-all text-left flex items-center justify-between ${value === opt ? "bg-[#0f766e] text-white border-[#0f766e] shadow-md" : "bg-slate-50 hover:bg-white border-slate-100 hover:border-teal-200 hover:shadow-sm text-slate-700"}`}>
-                  <span>{opt}{unit}</span>
-                  {value === opt && <Check size={12}/>}
-                </button>
+        <div className="absolute z-50 top-[105%] left-0 right-0 bg-white rounded-[14px] border border-slate-200 shadow-[0_12px_30px_rgba(0,0,0,0.12)] overflow-hidden">
+          <div className="p-1.5 max-h-[160px] overflow-y-auto">
+            <div className="grid grid-cols-3 gap-1">
+              {options.map((opt: string) => (
+                <button key={opt} onClick={() => { onChange(opt); setOpen(false); }} className={`text-[11px] font-bold px-2 py-2 rounded-full border ${value===opt ? "bg-[#0f766e] text-white border-[#0f766e]" : "bg-slate-50 border-slate-100 hover:bg-white text-slate-700"}`}>{opt}{unit}</button>
               ))}
             </div>
-            {filtered.length === 0 && (
-              <div className="p-4 text-center">
-                <p className="text-xs text-slate-500">No match - keep typing <span className="font-black text-teal-700">{value}</span></p>
-                <p className="text-[10px] text-slate-400 mt-1">Press outside to use custom value</p>
-              </div>
-            )}
           </div>
-          <div className="bg-slate-50 px-3 py-2 flex justify-between items-center border-t">
-            <span className="text-[10px] text-slate-400 font-medium">Type directly or pick</span>
-            <button onClick={() => setOpen(false)} className="text-[11px] font-black text-teal-700 hover:text-teal-800">Done ✓</button>
-          </div>
+          <div className="bg-slate-50 px-2.5 py-1.5 flex justify-between border-t"><span className="text-[9px] text-slate-400">Type or pick</span><button onClick={()=>setOpen(false)} className="text-[10px] font-black text-teal-700">Done</button></div>
         </div>
       )}
     </div>
@@ -156,20 +98,12 @@ function NurseStation() {
   const load = useCallback(async () => {
     if (!hospitalId) return;
     setLoading(true);
-    const { data, error } = await supabase
-      .from("hospital_encounters")
-      .select("id, hospital_patient_id, chief_complaint, created_at, patient:hospital_patients(id, mrn, hospital_file_number, full_name, gender, date_of_birth, phone)")
-      .eq("hospital_id", hospitalId)
-      .eq("status", "open")
-      .eq("stage", "triage")
-      .order("created_at");
+    const { data, error } = await supabase.from("hospital_encounters").select("id, hospital_patient_id, chief_complaint, created_at, patient:hospital_patients(id, mrn, hospital_file_number, full_name, gender, date_of_birth, phone)").eq("hospital_id", hospitalId).eq("status", "open").eq("stage", "triage").order("created_at");
     setLoading(false);
     if (error) { setLoadError(error.message); return; }
     setLoadError(null);
     setRows((data ?? []) as unknown as Row[]);
-    if (selectedId && !(data as any)?.find((r: any) => r.id === selectedId)) {
-      setSelectedId(null); setTab("dashboard");
-    }
+    if (selectedId && !(data as any)?.find((r: any) => r.id === selectedId)) { setSelectedId(null); setTab("dashboard"); }
   }, [hospitalId, selectedId]);
 
   useEffect(() => { void load(); }, [load]);
@@ -183,16 +117,15 @@ function NurseStation() {
   const selectedRow = rows.find(r => r.id === selectedId) || null;
 
   return (
-    <div className="space-y-6">
-      <div className="bg-[#0f766e] text-white rounded-3xl p-6 flex justify-between gap-4">
-        <div><div className="text-teal-200 text-xs font-bold uppercase flex items-center gap-2"><Activity className="w-4 h-4"/>{hospitalName} • NURSING {selectedRow ? `• ${selectedRow.patient?.full_name}` : ""}</div>
-        <h1 className="text-2xl font-black">{selectedRow ? `Vitals: ${selectedRow.patient?.full_name}` : "Patient Triage & Vitals"}</h1>
-        <p className="text-teal-100 text-xs mt-1">{selectedRow ? `File: ${selectedRow.patient?.mrn || selectedRow.patient?.hospital_file_number} • ${selectedRow.patient?.phone || "—"} • ${selectedRow.chief_complaint || "No complaint"}` : "Click patient in pending work → open full profile + premium vitals"}</p></div>
-        <Button onClick={load} variant="outline" className="bg-teal-800 text-white border-teal-600 text-xs font-bold gap-2"><RefreshCw className={`w-3.5 h-3.5 ${loading?'animate-spin':''}`}/>Refresh ({rows.length})</Button>
+    <div className="space-y-4">
+      <div className="bg-[#0f766e] text-white rounded-2xl p-5 flex justify-between gap-4">
+        <div><div className="text-teal-200 text-[11px] font-bold uppercase flex items-center gap-2"><Activity className="w-4 h-4"/>{hospitalName} • NURSING {selectedRow ? `• ${selectedRow.patient?.full_name}` : ""}</div>
+        <h1 className="text-xl font-black">{selectedRow ? `Vitals: ${selectedRow.patient?.full_name}` : "Patient Triage & Vitals"}</h1></div>
+        <Button onClick={load} variant="outline" className="bg-teal-800 text-white border-teal-600 text-xs font-bold gap-2 h-8"><RefreshCw className={`w-3.5 h-3.5 ${loading?'animate-spin':''}`}/>Refresh ({rows.length})</Button>
       </div>
 
-      <Tabs value={tab} onValueChange={setTab} className="space-y-6">
-        <TabsList className="bg-white p-1.5 rounded-2xl border flex gap-1 h-auto"><TabsTrigger value="dashboard" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Dashboard - Pending Work ({rows.length})</TabsTrigger><TabsTrigger value="triage" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">{selectedRow ? `Vitals: ${selectedRow.patient?.full_name?.split(" ")[0]}` : "Triage"}</TabsTrigger></TabsList>
+      <Tabs value={tab} onValueChange={setTab} className="space-y-4">
+        <TabsList className="bg-white p-1 rounded-xl border flex gap-1 h-auto"><TabsTrigger value="dashboard" className="rounded-lg text-[11px] font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Dashboard - Pending ({rows.length})</TabsTrigger><TabsTrigger value="triage" className="rounded-lg text-[11px] font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">{selectedRow ? `Vitals: ${selectedRow.patient?.full_name?.split(" ")[0]}` : "Triage"}</TabsTrigger></TabsList>
 
         <TabsContent value="dashboard">
           <DepartmentDashboard title="Nursing Triage" loading={loading} error={loadError} onRetry={() => void load()} metrics={[
@@ -201,35 +134,17 @@ function NurseStation() {
             { label: "Patients Waiting", count: rows.length, detail: "Worklist", icon: Users, onOpen: () => {} },
             { label: "Complaints", count: rows.filter((r) => Boolean(r.chief_complaint)).length, detail: "With complaint", icon: ClipboardCheck, onOpen: () => {} },
           ]} tasks={rows.map((r) => ({ id: r.id, title: `${r.patient?.full_name} · ${r.patient?.mrn || r.patient?.hospital_file_number}`, detail: r.chief_complaint ?? "Vitals pending", onOpen: () => pickPatient(r.id) }))} />
-          <Card className="mt-4 rounded-2xl"><CardHeader className="pb-2"><CardTitle className="text-sm font-black">Pending work - Click to open full profile + vitals</CardTitle></CardHeader><CardContent className="space-y-2">{rows.length===0?<p className="text-xs text-slate-400">No pending work</p>:rows.map(r=><div key={r.id} onClick={()=>pickPatient(r.id)} className="p-3 rounded-xl border hover:bg-teal-50 hover:border-teal-200 cursor-pointer flex justify-between"><div><p className="text-sm font-bold">{r.patient?.full_name} · {r.patient?.mrn || r.patient?.hospital_file_number}</p><p className="text-[11px] text-slate-500">{r.patient?.gender || "—"} • {calcAge(r.patient?.date_of_birth || null)} • {r.patient?.phone || "No phone"} • {r.chief_complaint || "Vitals pending"}</p></div><Badge className="bg-teal-600 text-white text-[10px] h-fit">OPEN</Badge></div>)}</CardContent></Card>
+          <Card className="mt-3 rounded-xl"><CardHeader className="pb-2"><CardTitle className="text-xs font-black">Pending work - Click to open full profile</CardTitle></CardHeader><CardContent className="space-y-2">{rows.length===0?<p className="text-xs text-slate-400">No pending work</p>:rows.map(r=><div key={r.id} onClick={()=>pickPatient(r.id)} className="p-2.5 rounded-xl border hover:bg-teal-50 cursor-pointer flex justify-between"><div><p className="text-[13px] font-bold">{r.patient?.full_name} · {r.patient?.mrn || r.patient?.hospital_file_number}</p><p className="text-[10px] text-slate-500">{r.patient?.gender || "—"} • {calcAge(r.patient?.date_of_birth || null)} • {r.chief_complaint || "Vitals pending"}</p></div><Badge className="bg-teal-600 text-white text-[9px] h-fit">OPEN</Badge></div>)}</CardContent></Card>
         </TabsContent>
 
-        <TabsContent value="triage" className="space-y-4">
+        <TabsContent value="triage" className="space-y-3">
           {selectedRow ? (
             <>
-              <Button size="sm" variant="outline" className="rounded-full text-xs gap-2" onClick={()=>{ setSelectedId(null); setTab("dashboard"); }}><ArrowLeft className="w-3.5 h-3.5"/>Back to Pending Work ({rows.length})</Button>
-              
-              <Card className="rounded-[24px] border-2 border-slate-200 shadow-sm overflow-hidden">
-                <CardHeader className="bg-white border-b pb-4"><CardTitle className="text-base font-black flex items-center gap-2"><User className="h-5 w-5 text-[#0f766e]"/>Patient Full Profile</CardTitle></CardHeader>
-                <CardContent className="p-0">
-                  <div className="flex gap-4 p-5">
-                    <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-teal-100 to-teal-200 flex items-center justify-center text-teal-800 font-black text-2xl shrink-0 shadow-inner">{selectedRow.patient?.full_name?.charAt(0) || "P"}</div>
-                    <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-4">
-                      <div><p className="text-[11px] font-bold text-slate-400 uppercase flex items-center gap-1"><User size={12}/> Full Name</p><p className="text-sm font-black text-slate-900">{selectedRow.patient?.full_name || "—"}</p></div>
-                      <div><p className="text-[11px] font-bold text-slate-400 uppercase flex items-center gap-1"><Hash size={12}/> MRN / File No</p><p className="text-sm font-bold">{selectedRow.patient?.mrn || selectedRow.patient?.hospital_file_number || "—"}</p></div>
-                      <div><p className="text-[11px] font-bold text-slate-400 uppercase flex items-center gap-1">{selectedRow.patient?.gender?.toLowerCase() === 'female' ? <Venus size={12}/> : <Mars size={12}/>} Gender / Age</p><p className="text-sm font-bold capitalize">{selectedRow.patient?.gender || "—"} • {calcAge(selectedRow.patient?.date_of_birth || null)}</p><p className="text-[11px] text-slate-500">DOB: {formatDOB(selectedRow.patient?.date_of_birth || null)}</p></div>
-                      <div><p className="text-[11px] font-bold text-slate-400 uppercase flex items-center gap-1"><Phone size={12}/> Phone</p><p className="text-sm font-bold">{selectedRow.patient?.phone || "—"}</p></div>
-                      <div className="col-span-2 md:col-span-4 pt-2 border-t mt-2"><p className="text-[11px] font-bold text-slate-400 uppercase flex items-center gap-1"><FileText size={12}/> Chief Complaint</p><p className="text-sm font-medium text-slate-800 mt-1 bg-amber-50 border border-amber-100 rounded-xl p-3">{selectedRow.chief_complaint || "No complaint recorded"}</p></div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
+              <Button size="sm" variant="outline" className="rounded-full text-[11px] gap-2 h-7" onClick={()=>{ setSelectedId(null); setTab("dashboard"); }}><ArrowLeft className="w-3 h-3"/>Back ({rows.length})</Button>
+              <Card className="rounded-xl border"><CardContent className="p-3 flex gap-3"><div className="w-12 h-12 rounded-xl bg-teal-100 flex items-center justify-center font-black text-teal-800">{selectedRow.patient?.full_name?.charAt(0)}</div><div className="grid grid-cols-4 gap-3 flex-1 text-[11px]"><div><p className="text-[9px] font-bold text-slate-400 uppercase">Name</p><p className="font-black">{selectedRow.patient?.full_name}</p></div><div><p className="text-[9px] font-bold text-slate-400 uppercase">File</p><p className="font-bold">{selectedRow.patient?.mrn || selectedRow.patient?.hospital_file_number}</p></div><div><p className="text-[9px] font-bold text-slate-400 uppercase">Gender/Age</p><p className="font-bold">{selectedRow.patient?.gender} • {calcAge(selectedRow.patient?.date_of_birth || null)}</p></div><div><p className="text-[9px] font-bold text-slate-400 uppercase">Phone</p><p className="font-bold">{selectedRow.patient?.phone || "—"}</p></div><div className="col-span-4"><p className="text-[9px] font-bold text-slate-400 uppercase">Complaint</p><p className="bg-amber-50 border border-amber-100 rounded-lg p-2 mt-1 text-[12px]">{selectedRow.chief_complaint || "No complaint"}</p></div></div></CardContent></Card>
               <TriageCard key={selectedRow.id} row={selectedRow} hospitalId={hospitalId!} onDone={async()=>{ setSelectedId(null); setTab("dashboard"); await load(); }} />
             </>
-          ) : (
-            <Card className="rounded-2xl"><CardContent className="p-12 text-center"><p className="text-sm font-bold">No patient selected</p><p className="text-xs text-slate-400">Go to Dashboard → Click patient</p><Button size="sm" className="mt-4 rounded-full bg-[#0f766e]" onClick={()=>setTab("dashboard")}>Go to Pending Work</Button></CardContent></Card>
-          )}
+          ) : <Card className="rounded-xl"><CardContent className="p-8 text-center"><p className="text-xs font-bold">No patient selected</p><Button size="sm" className="mt-3 rounded-full bg-[#0f766e] h-7 text-[11px]" onClick={()=>setTab("dashboard")}>Go to Pending</Button></CardContent></Card>}
         </TabsContent>
       </Tabs>
     </div>
@@ -240,15 +155,50 @@ function TriageCard({ row, hospitalId, onDone }: { row: Row; hospitalId: string;
   const [values, setValues] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceText, setVoiceText] = useState("");
+
+  const startVoice = () => {
+    const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
+    if (!SpeechRecognition) { toast.error("Voice not supported in this browser"); return; }
+    const rec = new SpeechRecognition();
+    rec.lang = "en-US"; rec.interimResults = false; rec.continuous = false;
+    rec.onstart = () => { setListening(true); setVoiceText("Listening... say: temperature 37.2, pulse 80, BP 120 over 80"); };
+    rec.onend = () => setListening(false);
+    rec.onresult = (e: any) => {
+      const text = e.results[0][0].transcript.toLowerCase();
+      setVoiceText(`Heard: "${text}"`);
+      // AI parse
+      const newVals: Record<string,string> = { ...values };
+      const temp = text.match(/temp(?:erature)?\s*(\d+\.?\d*)/); if(temp) newVals["temperature_c"] = temp[1];
+      const pulse = text.match(/pulse\s*(\d+)/); if(pulse) newVals["pulse_bpm"] = pulse[1];
+      const rr = text.match(/(?:respiratory|breath|rate)\s*(\d+)/); if(rr) newVals["respiratory_rate"] = rr[1];
+      const bp = text.match(/(?:bp|blood pressure)?\s*(\d+)\s*(?:over|\/|\s)\s*(\d+)/); if(bp){ newVals["systolic_bp"]=bp[1]; newVals["diastolic_bp"]=bp[2]; }
+      const spo2 = text.match(/(?:spo2|oxygen|sp o2)\s*(\d+)/); if(spo2) newVals["spo2_percent"]=spo2[1];
+      const weight = text.match(/weight\s*(\d+\.?\d*)/); if(weight) newVals["weight_kg"]=weight[1];
+      const height = text.match(/height\s*(\d+)/); if(height) newVals["height_cm"]=height[1];
+      const glucose = text.match(/(?:glucose|sugar)\s*(\d+\.?\d*)/); if(glucose) newVals["blood_glucose_mmol"]=glucose[1];
+      const pain = text.match(/pain\s*(\d+)/); if(pain) newVals["pain_score"]=pain[1];
+      const muac = text.match(/muac\s*(\d+\.?\d*)/); if(muac) newVals["muac_cm"]=muac[1];
+      setValues(newVals);
+      toast.success(`AI filled: ${Object.keys(newVals).length} vitals from voice`);
+    };
+    rec.onerror = () => { setListening(false); toast.error("Voice error"); };
+    rec.start();
+  };
+
   async function save(advance: boolean) {
+    // REQUIRED VALIDATION
+    if (!values["temperature_c"] || !values["systolic_bp"] || !values["diastolic_bp"]) {
+      toast.error("❗ Temperature and BP (Systolic & Diastolic) are REQUIRED before sending");
+      return;
+    }
     setBusy(true);
     try {
       const payload: any = { hospital_id: hospitalId, encounter_id: row.id, notes: notes.trim() || null };
       for (const k in VITAL_SEED) {
         const raw = values[k];
-        if (raw !== undefined && raw !== "" && raw !== "-") {
-          const n = Number(raw); if (!isNaN(n)) payload[k] = n;
-        }
+        if (raw !== undefined && raw !== "" && raw !== "-") { const n = Number(raw); if (!isNaN(n)) payload[k] = n; }
       }
       const { error } = await supabase.from("hospital_vitals").insert(payload);
       if (error) throw error;
@@ -261,37 +211,37 @@ function TriageCard({ row, hospitalId, onDone }: { row: Row; hospitalId: string;
     } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
   }
 
+  const requiredMissing = !values["temperature_c"] || !values["systolic_bp"] || !values["diastolic_bp"];
+
   return (
-    <Card className="rounded-[28px] border-0 shadow-[0_12px_40px_rgba(0,0,0,0.06)] overflow-hidden bg-gradient-to-b from-white to-[#f8fdfc]">
-      <CardHeader className="bg-gradient-to-r from-[#0f766e] to-[#14a89a] text-white border-b-0 p-6 rounded-t-[28px]">
-        <div className="flex justify-between items-start">
-          <div>
-            <CardTitle className="text-[17px] font-black flex items-center gap-3"><div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center"><HeartPulse className="h-5 w-5"/></div>Premium Vitals Entry • {row.patient?.full_name}<Badge className="bg-white text-teal-800 text-[10px] ml-2 font-black">LIVE</Badge></CardTitle>
-            <p className="text-teal-100 text-xs mt-2 opacity-90">Click box to open dropdown • Type directly to override • Clean premium design</p>
-          </div>
-          <div className="text-right"><p className="text-[10px] uppercase tracking-widest opacity-70 font-bold">File</p><p className="text-sm font-black">{row.patient?.mrn || row.patient?.hospital_file_number}</p></div>
+    <Card className="rounded-[18px] border-0 shadow-[0_8px_30px_rgba(0,0,0,0.06)] overflow-hidden bg-white">
+      <CardHeader className="bg-gradient-to-r from-[#0f766e] to-[#14a89a] text-white p-4">
+        <div className="flex justify-between items-center">
+          <div><CardTitle className="text-[13px] font-black flex items-center gap-2"><Sparkles size={14}/>Premium Vitals • {row.patient?.full_name}</CardTitle><p className="text-[10px] opacity-80 mt-1">Colorful boxes • Click for dropdown • Type or use AI voice • Temp + BP required *</p></div>
+          <Button onClick={startVoice} size="sm" className={`rounded-full h-8 text-[11px] font-black gap-1.5 ${listening ? "bg-red-500 hover:bg-red-600 animate-pulse" : "bg-white text-teal-800 hover:bg-slate-100"}`}>{listening ? <><MicOff size={12}/>Stop</> : <><Mic size={12}/>AI Voice Fill</>}</Button>
         </div>
+        {voiceText && <div className="mt-2 bg-white/20 rounded-full px-3 py-1 text-[10px] font-medium">{voiceText}</div>}
       </CardHeader>
-      <CardContent className="p-7 space-y-7">
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <CardContent className="p-3.5 space-y-3 bg-[#fcfdfd]">
+        {requiredMissing && <div className="bg-red-50 border border-red-100 rounded-xl px-3 py-2 flex items-center gap-2 text-[11px] font-bold text-red-700"><AlertCircle size={12}/> Required: Temperature *, Systolic BP *, Diastolic BP * must be filled before sending</div>}
+        
+        <div className="grid gap-2.5 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {Object.entries(VITAL_SEED).map(([key, cfg]) => (
-            <PremiumVitalBox key={key} label={cfg.label} unit={cfg.unit} icon={cfg.icon} placeholder={cfg.placeholder} options={cfg.options} value={values[key] ?? ""} onChange={(v) => setValues({ ...values, [key]: v })} />
+            <PremiumVitalBox key={key} {...cfg} value={values[key] ?? ""} onChange={(v: string) => setValues({ ...values, [key]: v })} required={["temperature_c","systolic_bp","diastolic_bp"].includes(key)} />
           ))}
         </div>
 
-        <div className="bg-white rounded-[20px] border border-slate-200 p-5 shadow-sm">
-          <Label className="text-[12px] font-black uppercase tracking-wide text-slate-700">Triage Observations & Notes</Label>
-          <div className="flex flex-wrap gap-1.5 mt-3 mb-3">
-            {TRIAGE_NOTES_SEED.map(n => (
-              <button key={n} type="button" onClick={()=>setNotes(prev => prev ? `${prev} | ${n}` : n)} className="text-[11px] px-3 py-1.5 rounded-full border bg-amber-50/50 hover:bg-amber-100 border-amber-100 text-slate-700 transition font-medium">{n}</button>
-            ))}
+        <div className="bg-white rounded-xl border border-slate-100 p-3">
+          <Label className="text-[10px] font-black uppercase">Triage Notes</Label>
+          <div className="flex flex-wrap gap-1 mt-2 mb-2">
+            {TRIAGE_NOTES_SEED.map(n => <button key={n} onClick={()=>setNotes(p=>p?`${p} | ${n}`:n)} className="text-[10px] px-2.5 py-1 rounded-full bg-amber-50 border border-amber-100 hover:bg-amber-100">{n}</button>)}
           </div>
-          <Textarea rows={3} className="bg-[#f8fafb] text-sm rounded-2xl border-slate-100 focus:bg-white mt-2" placeholder="Enter clinical notes or observations... or click chips above" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <Textarea rows={2} className="bg-slate-50 text-[12px] rounded-xl" placeholder="Clinical notes..." value={notes} onChange={(e)=>setNotes(e.target.value)} />
         </div>
 
-        <div className="flex flex-wrap gap-3 pt-2">
-          <Button size="sm" variant="outline" className="rounded-2xl text-xs font-bold border-slate-200 h-12 px-6 bg-white hover:bg-slate-50" disabled={busy} onClick={() => save(false)}>Save Vitals Only</Button>
-          <Button size="sm" className="bg-gradient-to-r from-[#0f766e] to-[#14a89a] hover:from-teal-800 hover:to-teal-700 text-white rounded-2xl text-sm font-black shadow-[0_8px_20px_rgba(15,118,110,0.25)] h-12 px-8" disabled={busy} onClick={() => save(true)}><SendHorizontal className="w-4 h-4 mr-2"/>{busy ? "Sending..." : `Save & Send ${row.patient?.full_name?.split(" ")[0]} to Doctor →`}</Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" className="rounded-full text-[11px] h-9 flex-1" disabled={busy} onClick={()=>save(false)}>Save Only</Button>
+          <Button size="sm" className={`rounded-full text-[11px] font-black h-9 flex-[2] ${requiredMissing ? "bg-slate-300 cursor-not-allowed" : "bg-[#0f766e] hover:bg-teal-800 shadow-md"}`} disabled={busy || requiredMissing} onClick={()=>save(true)}><SendHorizontal className="w-3 h-3 mr-1"/>{requiredMissing ? "Fill Temp + BP to Send" : `Send ${row.patient?.full_name?.split(" ")[0]} to Doctor →`}</Button>
         </div>
       </CardContent>
     </Card>
