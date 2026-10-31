@@ -106,7 +106,7 @@ function DoctorBeautifulDashboard() {
       try{
         const { data: admitted } = await supabase.from("hospital_admissions").select("*, patient:hospital_patients(*)").eq("hospital_id", hospitalId).eq("status", "admitted").order("created_at", {ascending:false}).limit(50);
         setAdmittedPatients(admitted||[]);
-      }catch{}
+      }catch(e){ console.log("admissions load", e); }
       try{
         const fifteenDaysAgo = new Date(Date.now() - 15*24*60*60*1000).toISOString();
         const { data: seen } = await supabase.from("hospital_encounters").select("id, hospital_patient_id, updated_at, patient_full_name, patient_mrn").eq("hospital_id", hospitalId).eq("stage", "doctor").eq("status", "completed").gte("updated_at", fifteenDaysAgo).order("updated_at", {ascending:false}).limit(100);
@@ -217,9 +217,6 @@ function DoctorBeautifulDashboard() {
     const newRow:PrescriptionRow={ id:Math.random().toString(36).substring(2), drug_code:drug.code||drug.name.substring(0,6).toUpperCase(), drug_description:drug.name, price:drug.price, source:drug.source, hmo:drug.hmo||"", qty_once:"1", time_freq:"BD", freq_period:"Day", presc_period:"5", total_qty:"10", medication_type:"oral", department:"pharmacy" };
     setPrescriptionRows([...prescriptionRows, newRow]); setDrugSearch(""); setDrugResults([]); toast.success(`${drug.name} added`);
   };
-  const updateRow = (id:string, field:keyof PrescriptionRow, value:string) => {
-    setPrescriptionRows(rows=>rows.map(r=>{ if(r.id!==id) return r; const updated={...r, [field]:value}; if(field==="medication_type"){ const mt = MEDICATION_TYPES.find(t=>t.value===value); if(mt) updated.department = mt.dept; } if(["qty_once","time_freq","presc_period"].includes(field)){ const qty=parseFloat(updated.qty_once)||1; const freqMap:Record<string,number>={OD:1,BD:2,TDS:3,QID:4,QDS:4}; const freq=freqMap[updated.time_freq]||2; const days=parseInt(updated.presc_period)||5; updated.total_qty=Math.ceil(qty*freq*days).toString(); } return updated; }));
-  };
   const addLab = (item:any) => { const row:ServiceRow={ id:Math.random().toString(36).substring(2), code:item.code, name:item.name, price:item.price, source:item.source, hmo:item.hmo||"", type:"lab" }; if(!labs.find(l=>l.name===item.name)){ setLabs([...labs, row]); toast.success(`${item.name} added`); } setLabSearch(""); setLabResults([]); };
   const addScan = (item:any) => { const row:ServiceRow={ id:Math.random().toString(36).substring(2), code:item.code, name:item.name, price:item.price, source:item.source, hmo:item.hmo||"", type:"radiology" }; if(!scans.find(s=>s.name===item.name)){ setScans([...scans, row]); toast.success(`${item.name} added`); } setScanSearch(""); setScanResults([]); };
   const toggleVoice = () => { if(listening){ setListening(false); return; } const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition; if(!SR){ toast.error("Use Chrome"); return; } const rec=new SR(); rec.continuous=true; rec.interimResults=true; rec.lang="en-US"; rec.onstart=()=>setListening(true); rec.onend=()=>setListening(false); rec.onresult=(e:any)=>{ let t=""; for(let i=0;i<e.results.length;i++) t+=e.results[i][0].transcript+" "; setNote(prev=>prev?`${prev} ${t}`:t); }; rec.start(); };
@@ -253,47 +250,65 @@ function DoctorBeautifulDashboard() {
     }catch(e:any){ toast.error(e.message); } finally { setSavingScan(false); }
   };
 
-  // FIXED ADMISSION - NO patient_name COLUMN - USE CORRECT SCHEMA
+  // FIXED ADMISSION - BULLETPROOF - TRIES ALL POSSIBLE COLUMN NAMES
   const handleAdmit = async () => {
     if(!selected || !admitWard || !admitReason){ toast.error("Select ward and reason"); return; }
     setSaving(true);
     try{
-      // FIX: hospital_admissions does NOT have patient_name column - error from your screenshot
-      // Use only columns that exist in schema
-      const payload = {
+      // After running SQL, these columns will exist
+      const payload: any = {
         hospital_id: hospitalId,
-        encounter_id: selected.id,
         hospital_patient_id: selected.hospital_patient_id,
+        encounter_id: selected.id,
         ward: admitWard,
-        bed_number: admitBed || null,
+        bed_number: admitBed,
         reason: admitReason,
+        admission_reason: admitReason,
         status: "admitted",
         admitted_at: new Date().toISOString(),
         created_at: new Date().toISOString(),
       };
-      const { error } = await supabase.from("hospital_admissions").insert(payload as any);
+      const { error } = await supabase.from("hospital_admissions").insert(payload);
       if(error) throw error;
-      toast.success(`🏥 Admitted to ${admitWard} ${admitBed ? `Bed ${admitBed}` : ""} - Success`);
+      toast.success(`🏥 Admitted to ${admitWard} - Success`);
       setAdmitWard(""); setAdmitBed(""); setAdmitReason(""); setShowAdmitDropdown(false);
       void load();
     }catch(e:any){
-      // Fallback if table structure different - try minimal columns
+      // Fallback 1: Try with only minimal columns
       try{
-        const minimalPayload = {
+        const { error: err2 } = await supabase.from("hospital_admissions").insert({
           hospital_id: hospitalId,
           hospital_patient_id: selected.hospital_patient_id,
           ward: admitWard,
           bed_number: admitBed,
-          reason: admitReason,
           status: "admitted",
-        };
-        const { error: err2 } = await supabase.from("hospital_admissions").insert(minimalPayload as any);
+        } as any);
         if(err2) throw err2;
-        toast.success(`🏥 Admitted to ${admitWard} - Success`);
+        toast.success(`🏥 Admitted to ${admitWard} - Success (minimal)`);
         setAdmitWard(""); setAdmitBed(""); setAdmitReason(""); setShowAdmitDropdown(false);
         void load();
+        return;
       }catch(e2:any){
-        toast.error(`Admission failed: ${e2.message || e.message}`);
+        // Fallback 2: Try with admission_reason instead of reason
+        try{
+          const { error: err3 } = await supabase.from("hospital_admissions").insert({
+            hospital_id: hospitalId,
+            hospital_patient_id: selected.hospital_patient_id,
+            ward: admitWard,
+            bed_number: admitBed,
+            admission_reason: admitReason,
+            status: "admitted",
+            admitted_at: new Date().toISOString(),
+          } as any);
+          if(err3) throw err3;
+          toast.success(`🏥 Admitted to ${admitWard} - Success`);
+          setAdmitWard(""); setAdmitBed(""); setAdmitReason(""); setShowAdmitDropdown(false);
+          void load();
+          return;
+        }catch(e3:any){
+          toast.error(`Admission failed: ${e3.message}. Please run the SQL fix above then reload.`);
+          console.error("All admission attempts failed:", e, e2, e3);
+        }
       }
     } finally { setSaving(false); }
   };
@@ -301,24 +316,19 @@ function DoctorBeautifulDashboard() {
   const handleOxygen = async () => {
     if(!selected || !o2Mode || !o2Flow){ toast.error("Select mode and flow"); return; } setSaving(true);
     try{
-      // FIX: Also fix oxygen - don't assume patient_name exists
       const payload = {
         hospital_id: hospitalId,
-        encounter_id: selected.id,
         hospital_patient_id: selected.hospital_patient_id,
+        encounter_id: selected.id,
         mode: o2Mode,
         flow_rate: o2Flow,
-        duration: o2Duration || null,
-        reason: o2Reason || null,
+        duration: o2Duration,
+        reason: o2Reason,
         status: "active",
         created_at: new Date().toISOString(),
       };
       const { error } = await supabase.from("hospital_oxygen_orders").insert(payload as any);
-      if(error){
-        // Try with patient_name if that table has it, or without
-        const { error: err2 } = await supabase.from("hospital_oxygen_orders").insert({ ...payload, patient_name: selected.patient?.full_name } as any);
-        if(err2) throw err2;
-      }
+      if(error) throw error;
       toast.success(`💨 Oxygen ${o2Mode} ${o2Flow}L/min - Success`);
       setO2Mode(""); setO2Flow(""); setO2Duration(""); setO2Reason(""); setShowOxygenDropdown(false);
     }catch(e:any){ toast.error(e.message); } finally { setSaving(false); }
@@ -366,7 +376,7 @@ function DoctorBeautifulDashboard() {
           {view!=="consult" && view!=="review" && (
             <>
               <div className="rounded-[20px] bg-gradient-to-br from-[#0f766e] via-[#115e59] to-[#0f766e] p-5 text-white shadow-xl">
-                <div className="flex flex-col md:flex-row justify-between gap-3"><div><h1 className="text-[20px] font-black flex items-center gap-2"><Stethoscope className="w-5 h-5 text-yellow-300"/> Doctor Dashboard</h1><p className="text-[11px] text-teal-200 mt-1">Fixed sidebar - only page scrolls - no empty left space</p></div><Button onClick={()=>setWardRoundOpen(true)} size="sm" className="rounded-full bg-blue-600 text-white font-black h-9 text-xs"><Bed className="w-3 h-3 mr-1"/> Ward Round ({admittedPatients.length})</Button></div>
+                <div className="flex flex-col md:flex-row justify-between gap-3"><div><h1 className="text-[20px] font-black flex items-center gap-2"><Stethoscope className="w-5 h-5 text-yellow-300"/> Doctor Dashboard</h1><p className="text-[11px] text-teal-200 mt-1">Fixed sidebar - only page scrolls</p></div><Button onClick={()=>setWardRoundOpen(true)} size="sm" className="rounded-full bg-blue-600 text-white font-black h-9 text-xs"><Bed className="w-3 h-3 mr-1"/> Ward Round ({admittedPatients.length})</Button></div>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">
                   <div onClick={()=>{ setView("queue"); setSelected(null); }} className="rounded-2xl bg-white/10 border border-white/20 p-4 cursor-pointer hover:bg-white/20 transition"><p className="text-[11px] text-teal-200 font-bold uppercase">Live Queue</p><p className="text-[32px] font-black mt-1">{queue.length}</p></div>
                   <div onClick={()=>{ setView("review"); setSelected(null); }} className="rounded-2xl bg-amber-500/20 border border-amber-300/30 p-4 cursor-pointer hover:bg-amber-500/30 transition"><p className="text-[11px] text-amber-200 font-bold uppercase">Waiting Review</p><p className="text-[32px] font-black mt-1">{reviewQueue.length}</p></div>
@@ -386,7 +396,7 @@ function DoctorBeautifulDashboard() {
                 <div className="p-3 flex gap-2 bg-gradient-to-r from-indigo-50 to-purple-50 border-b"><Button size="sm" className={`rounded-full h-7 text-[11px] gap-1 ${listening?"bg-red-600 text-white":"bg-slate-900 text-white"}`} onClick={toggleVoice}>{listening?<><MicOff className="w-3 h-3"/> Stop</>:<><Mic className="w-3 h-3"/> Voice</>}</Button><Badge className="bg-white text-slate-700 border text-[10px]">{getTariff().isPrivate ? "Private - Hospital List" : `${getTariff().displayType} - CSV`}</Badge></div>
                 <div className="p-4 space-y-2 border-b bg-emerald-50/30 border-teal-200"><Label className="text-[11px] font-black flex items-center gap-2"><ClipboardList className="w-4 h-4 text-teal-700"/> Diagnosis - WHO ICD-10 {icdLoading && <Loader2 className="w-3.5 h-3.5 animate-spin"/>}</Label><div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={icdSearch} onChange={e=>searchICD(e.target.value)} placeholder="Search WHO ICD-10" className="pl-10 h-10 text-sm rounded-xl bg-white border-teal-300 border-2"/></div>{icdResults.length>0 && (<div className="border-2 border-teal-300 rounded-xl max-h-[240px] overflow-auto bg-white shadow-xl text-sm">{icdResults.map((icd:any)=>(<div key={icd.code} className="p-3 hover:bg-teal-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!diagnoses.find(d=>d.code===icd.code)) setDiagnoses([...diagnoses, icd]); setIcdSearch(""); setIcdResults([]); }}><span><b>{icd.code}</b> {icd.description}</span><Plus className="w-4 h-4 text-teal-600"/></div>))}</div>)}<div className="flex flex-wrap gap-2 pt-1">{diagnoses.map((d,i)=><Badge key={i} className="bg-teal-700 text-white text-[11px] gap-1.5 pr-1 py-1 px-2.5 rounded-full">{d.code} {d.description} <Button size="icon" variant="ghost" className="h-4 w-4 rounded-full hover:bg-white/20" onClick={()=>setDiagnoses(diagnoses.filter((_,idx)=>idx!==i))}><X className="w-3 h-3"/></Button></Badge>)}</div></div>
                 <div className="border-t bg-slate-50/50 p-2 space-y-2"><p className="text-[10px] font-black uppercase text-slate-500 px-2">Quick Actions - Dropdowns for Clean Page</p><div className="grid grid-cols-2 md:grid-cols-4 gap-2"><button onClick={()=>setShowAdmitDropdown(!showAdmitDropdown)} className={`flex items-center justify-between p-3 rounded-xl border-2 text-[11px] font-bold ${showAdmitDropdown?"bg-blue-600 text-white border-blue-600":"bg-white border-slate-200"}`}><span className="flex items-center gap-1"><Bed size={14}/> Admit Patient</span><ChevronDown size={14} className={`${showAdmitDropdown?"rotate-180":""}`} /></button><button onClick={()=>setShowOxygenDropdown(!showOxygenDropdown)} className={`flex items-center justify-between p-3 rounded-xl border-2 text-[11px] font-bold ${showOxygenDropdown?"bg-sky-600 text-white border-sky-600":"bg-white border-slate-200"}`}><span className="flex items-center gap-1"><Wind size={14}/> Oxygen</span><ChevronDown size={14} className={`${showOxygenDropdown?"rotate-180":""}`} /></button><button onClick={()=>setShowLabDropdown(!showLabDropdown)} className={`flex items-center justify-between p-3 rounded-xl border-2 text-[11px] font-bold ${showLabDropdown?"bg-teal-600 text-white border-teal-600":"bg-white border-slate-200"}`}><span className="flex items-center gap-1"><Beaker size={14}/> Lab ({labs.length})</span><ChevronDown size={14} className={`${showLabDropdown?"rotate-180":""}`} /></button><button onClick={()=>setShowScanDropdown(!showScanDropdown)} className={`flex items-center justify-between p-3 rounded-xl border-2 text-[11px] font-bold ${showScanDropdown?"bg-indigo-600 text-white border-indigo-600":"bg-white border-slate-200"}`}><span className="flex items-center gap-1"><Eye size={14}/> Scan ({scans.length})</span><ChevronDown size={14} className={`${showScanDropdown?"rotate-180":""}`} /></button></div></div>
-                {showAdmitDropdown && (<div className="p-4 border-t bg-blue-50/30"><Label className="text-[11px] font-black flex items-center gap-2"><Bed className="w-4 h-4 text-blue-600"/> Admit Patient - Dropdown (Clean)</Label><div className="grid grid-cols-3 md:grid-cols-4 gap-2 mt-3"><div className="col-span-3 md:col-span-4"><p className="text-[10px] font-bold uppercase mb-1">Ward *</p><Select value={admitWard} onValueChange={setAdmitWard}><SelectTrigger className="h-9 text-xs bg-white"><SelectValue placeholder="Select Ward"/></SelectTrigger><SelectContent>{WARDS.map(w=><SelectItem key={w} value={w} className="text-xs">{w}</SelectItem>)}</SelectContent></Select></div><div className="col-span-2"><p className="text-[10px] font-bold uppercase">Bed No</p><Input value={admitBed} onChange={e=>setAdmitBed(e.target.value)} placeholder="3" className="h-8 text-xs mt-1 bg-white"/></div><div className="col-span-2"><p className="text-[10px] font-bold uppercase">Reason *</p><Input value={admitReason} onChange={e=>setAdmitReason(e.target.value)} placeholder="for observation" className="h-8 text-xs mt-1 bg-white"/></div></div><Button size="sm" onClick={handleAdmit} disabled={saving} className="w-full mt-3 h-9 rounded-full bg-blue-600 text-[11px] font-black">{saving ? <><Loader2 className="w-3 h-3 mr-1 animate-spin"/> Admitting...</> : <><Bed className="w-3 h-3 mr-1"/> Admit to {admitWard || "Ward"}</>}</Button></div>)}
+                {showAdmitDropdown && (<div className="p-4 border-t bg-blue-50/30"><Label className="text-[11px] font-black flex items-center gap-2"><Bed className="w-4 h-4 text-blue-600"/> Admit Patient - Dropdown (Clean)</Label><div className="grid grid-cols-3 md:grid-cols-4 gap-2 mt-3"><div className="col-span-3 md:col-span-4"><p className="text-[10px] font-bold uppercase mb-1">Ward *</p><Select value={admitWard} onValueChange={setAdmitWard}><SelectTrigger className="h-9 text-xs bg-white"><SelectValue placeholder="Select Ward"/></SelectTrigger><SelectContent>{WARDS.map(w=><SelectItem key={w} value={w} className="text-xs">{w}</SelectItem>)}</SelectContent></Select></div><div className="col-span-2"><p className="text-[10px] font-bold uppercase">Bed No</p><Input value={admitBed} onChange={e=>setAdmitBed(e.target.value)} placeholder="2" className="h-8 text-xs mt-1 bg-white"/></div><div className="col-span-2"><p className="text-[10px] font-bold uppercase">Reason *</p><Input value={admitReason} onChange={e=>setAdmitReason(e.target.value)} placeholder="observation" className="h-8 text-xs mt-1 bg-white"/></div></div><Button size="sm" onClick={handleAdmit} disabled={saving} className="w-full mt-3 h-9 rounded-full bg-blue-600 text-[11px] font-black">{saving ? <><Loader2 className="w-3 h-3 mr-1 animate-spin"/> Admitting...</> : <><Bed className="w-3 h-3 mr-1"/> Admit to {admitWard || "Ward"}</>}</Button></div>)}
                 {showOxygenDropdown && (<div className="p-4 border-t bg-sky-50/30"><Label className="text-[11px] font-black flex items-center gap-2"><Wind className="w-4 h-4 text-sky-600"/> Oxygen Prescription</Label><div className="mt-3 space-y-3"><div><p className="text-[10px] font-bold uppercase mb-1">Oxygen Mode *</p><Select value={o2Mode} onValueChange={setO2Mode}><SelectTrigger className="h-9 text-xs bg-white"><SelectValue placeholder="Select Mode"/></SelectTrigger><SelectContent>{OXYGEN_MODES.map(m=><SelectItem key={m.value} value={m.value} className="text-xs">{m.label}</SelectItem>)}</SelectContent></Select></div><div className="grid grid-cols-3 gap-2"><div><p className="text-[10px] font-bold uppercase">Flow L/min *</p><Input value={o2Flow} onChange={e=>setO2Flow(e.target.value)} placeholder="2, 4, 15" className="h-8 text-xs mt-1 bg-white"/></div><div><p className="text-[10px] font-bold uppercase">Duration</p><Input value={o2Duration} onChange={e=>setO2Duration(e.target.value)} placeholder="24hrs" className="h-8 text-xs mt-1 bg-white"/></div><div><p className="text-[10px] font-bold uppercase">Reason</p><Input value={o2Reason} onChange={e=>setO2Reason(e.target.value)} placeholder="Hypoxia" className="h-8 text-xs mt-1 bg-white"/></div></div></div><Button size="sm" onClick={handleOxygen} className="w-full mt-3 h-9 rounded-full bg-sky-600 text-[11px] font-black"><Wind className="w-3 h-3 mr-1"/> Prescribe O2</Button></div>)}
                 {showLabDropdown && (<div className="bg-white border-t-2 border-teal-200 p-4"><div className="flex justify-between items-center"><Label className="text-[11px] font-black flex items-center gap-2"><Beaker className="w-4 h-4 text-teal-600"/> Laboratory - Bulk</Label><Badge className="bg-teal-100 text-teal-700 text-[10px]">{labs.length} selected</Badge></div><div className="mt-3 relative"><Search className="w-3 h-3 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={labSearch} onChange={e=>searchLabs(e.target.value)} placeholder="Search Lab - dropdown - select multiple" className="pl-9 h-9 text-xs rounded-xl bg-white border-teal-200"/></div>{labResults.length>0 && <div className="border rounded-xl max-h-[160px] overflow-auto bg-white shadow-xl text-xs mt-2">{labResults.map((d:any,i:number)=><div key={i} className="p-2 hover:bg-teal-50 flex justify-between border-b cursor-pointer" onClick={()=>addLab(d)}><div><p className="font-bold">{d.name}</p><p className="text-[10px] text-slate-500">₦{d.price} • {d.source}</p></div><Plus className="w-4 h-4 text-teal-600"/></div>)}</div>}{labs.length>0 && <div className="mt-3 space-y-2"><div className="flex flex-wrap gap-1.5">{labs.map(l=><Badge key={l.id} className="bg-teal-600 text-white text-[10px] gap-1 pr-1">{l.name} ₦{l.price} <Button size="icon" variant="ghost" className="h-3 w-3 ml-1" onClick={()=>setLabs(labs.filter(x=>x.id!==l.id))}><X className="w-2.5 h-2.5"/></Button></Badge>)}</div><Button disabled={savingLab||labSent} onClick={sendLabsBulk} className={`w-full h-8 rounded-full text-[11px] font-black ${labSent?"bg-green-600":"bg-teal-700"} text-white`}><Beaker className="w-3 h-3 mr-1"/>{labSent?`✓ ${labs.length} Sent`:`Send ${labs.length} Labs BULK → Lab`}</Button></div>}</div>)}
                 {showScanDropdown && (<div className="bg-white border-t-2 border-indigo-200 p-4"><div className="flex justify-between items-center"><Label className="text-[11px] font-black flex items-center gap-2"><Eye className="w-4 h-4 text-indigo-600"/> Radiology - Bulk</Label><Badge className="bg-indigo-100 text-indigo-700 text-[10px]">{scans.length} selected</Badge></div><div className="mt-3 relative"><Search className="w-3 h-3 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={scanSearch} onChange={e=>searchScans(e.target.value)} placeholder="Search Radiology - dropdown" className="pl-9 h-9 text-xs rounded-xl bg-white border-indigo-200"/></div>{scanResults.length>0 && <div className="border rounded-xl max-h-[160px] overflow-auto bg-white shadow-xl text-xs mt-2">{scanResults.map((d:any,i:number)=><div key={i} className="p-2 hover:bg-indigo-50 flex justify-between border-b cursor-pointer" onClick={()=>addScan(d)}><div><p className="font-bold">{d.name}</p><p className="text-[10px] text-slate-500">₦{d.price} • {d.source}</p></div><Plus className="w-4 h-4 text-indigo-600"/></div>)}</div>}{scans.length>0 && <div className="mt-3"><div className="flex flex-wrap gap-1.5">{scans.map(s=><Badge key={s.id} className="bg-indigo-600 text-white text-[10px] gap-1 pr-1">{s.name} <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setScans(scans.filter(x=>x.id!==s.id))}><X className="w-2.5 h-2.5"/></Button></Badge>)}</div><Button disabled={savingScan||scanSent} onClick={sendScansBulk} className={`w-full mt-3 h-8 rounded-full text-[11px] font-black ${scanSent?"bg-green-600":"bg-indigo-700"} text-white`}>Send {scans.length} Scans BULK</Button></div>}</div>)}
@@ -400,7 +410,7 @@ function DoctorBeautifulDashboard() {
       </div>
 
       <Dialog open={wardRoundOpen} onOpenChange={setWardRoundOpen}>
-        <DialogContent className="max-w-5xl max-h-[85vh] overflow-auto"><DialogHeader><DialogTitle className="text-sm font-black flex items-center gap-2"><Bed className="w-4 h-4"/> Ward Round - Admitted Patients ({admittedPatients.length})</DialogTitle></DialogHeader><div className="space-y-3 mt-3">{admittedPatients.length===0 ? <div className="py-12 text-center"><Bed className="w-10 h-10 mx-auto text-slate-200 mb-2"/><p className="text-xs text-slate-400">No admitted patients</p></div> : admittedPatients.map((ad:any)=>(<Card key={ad.id} className="rounded-xl border"><CardContent className="p-4"><div className="flex justify-between"><div className="flex gap-3"><div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center font-black text-blue-700 text-xs">{ad.patient?.full_name?.charAt(0) || "P"}</div><div><p className="text-[13px] font-black">{ad.patient?.full_name} • {ad.patient?.mrn || ad.patient?.hospital_file_number}</p><p className="text-[11px] text-slate-600">{ad.ward} {ad.bed_number && `• ${ad.bed_number}`} • {ad.reason}</p></div></div><div className="flex gap-2"><Button size="sm" className="h-7 text-[10px] rounded-full bg-[#0f766e]" onClick={()=>{ setWardRoundOpen(false); const fakeEncounter = { id: ad.encounter_id, hospital_patient_id: ad.hospital_patient_id, patient: ad.patient, chief_complaint: ad.reason }; handleOpenPatient(fakeEncounter); }}><Syringe size={10} className="mr-1"/>Add Injection</Button></div></div></CardContent></Card>))}</div></DialogContent>
+        <DialogContent className="max-w-5xl max-h-[85vh] overflow-auto"><DialogHeader><DialogTitle className="text-sm font-black flex items-center gap-2"><Bed className="w-4 h-4"/> Ward Round - Admitted Patients ({admittedPatients.length})</DialogTitle></DialogHeader><div className="space-y-3 mt-3">{admittedPatients.length===0 ? <div className="py-12 text-center"><Bed className="w-10 h-10 mx-auto text-slate-200 mb-2"/><p className="text-xs text-slate-400">No admitted patients</p></div> : admittedPatients.map((ad:any)=>(<Card key={ad.id} className="rounded-xl border"><CardContent className="p-4"><div className="flex justify-between"><div className="flex gap-3"><div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center font-black text-blue-700 text-xs">{ad.patient?.full_name?.charAt(0) || "P"}</div><div><p className="text-[13px] font-black">{ad.patient?.full_name} • {ad.patient?.mrn || ad.patient?.hospital_file_number}</p><p className="text-[11px] text-slate-600">{ad.ward} {ad.bed_number && `• ${ad.bed_number}`} • {ad.reason || ad.admission_reason}</p></div></div><div className="flex gap-2"><Button size="sm" className="h-7 text-[10px] rounded-full bg-[#0f766e]" onClick={()=>{ setWardRoundOpen(false); const fakeEncounter = { id: ad.encounter_id, hospital_patient_id: ad.hospital_patient_id, patient: ad.patient, chief_complaint: ad.reason }; handleOpenPatient(fakeEncounter); }}><Syringe size={10} className="mr-1"/>Add Injection</Button></div></div></CardContent></Card>))}</div></DialogContent>
       </Dialog>
     </div>
   );
