@@ -98,7 +98,7 @@ function InjectionAnalytics({ hospitalId }: { hospitalId: string }) {
   const loadInjections = useCallback(async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.from("hospital_injections").select("*").eq("hospital_id", hospitalId).eq("status", "active").order("end_date");
+      const { data, error } = await supabase.from("hospital_injections" as any).select("*").eq("hospital_id", hospitalId).eq("status", "active").order("end_date");
       if (error) throw error;
       if (data && data.length > 0) {
         setInjections(data as any);

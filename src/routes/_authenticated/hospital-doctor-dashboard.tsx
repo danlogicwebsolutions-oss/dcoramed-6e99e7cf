@@ -32,7 +32,10 @@ const O2_MODES = [
 function DoctorSinglePageOnly() {
   const ctx = useHospital();
   const hospitalId = ctx.hospital?.id;
-  const hospitalName = ctx.hospital?.name || "VICAR SPECIALIST HOSPITAL";
+  const hospitalName = ctx.hospital?.name || "Hospital";
+  const doctorName = ctx.profile?.full_name || "Doctor";
+  const doctorInitials = doctorName.split(" ").filter(Boolean).map((w: string) => w[0]).join("").slice(0, 2).toUpperCase() || "DR";
+  const handleSignOut = async () => { try { await supabase.auth.signOut(); } finally { window.location.href = "/auth"; } };
   const [loading, setLoading] = useState(true);
   const [queue, setQueue] = useState<any[]>([]);
   const [reviewQueue, setReviewQueue] = useState<any[]>([]);
@@ -323,8 +326,8 @@ function DoctorSinglePageOnly() {
         </div>
 
         <div className="pt-4 border-t border-white/10 mt-4">
-          <div className="px-3 py-2 text-[11px] text-white/60">Onuh moral</div>
-          <button className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-[13px] hover:bg-white/10"><LogOut size={14}/> Sign out</button>
+          <div className="px-3 py-2 text-[11px] text-white/60">{doctorName}</div>
+          <button onClick={() => void handleSignOut()} className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-[13px] hover:bg-white/10"><LogOut size={14}/> Sign out</button>
         </div>
       </div>
     </div>
@@ -349,15 +352,15 @@ function DoctorSinglePageOnly() {
         {view==="queue" && !selected && (
           <>
             <div className="bg-white rounded-[24px] p-6 shadow-sm border border-black/5 flex flex-col md:flex-row items-start md:items-center gap-6">
-              <div className="w-24 h-24 rounded-full bg-[#fdf6e3] grid place-items-center font-black text-[#0f3d2e] text-[14px] border">OM</div>
+              <div className="w-24 h-24 rounded-full bg-[#fdf6e3] grid place-items-center font-black text-[#0f3d2e] text-[14px] border">{doctorInitials}</div>
               <div className="flex-1">
-                <h1 className="text-[24px] font-black text-[#0f3d2e]">Dr. Onuh moral</h1>
-                <p className="text-[13px] text-slate-600 mt-1">Doctor · DCM-001100</p>
+                <h1 className="text-[24px] font-black text-[#0f3d2e]">Dr. {doctorName}</h1>
+                <p className="text-[13px] text-slate-600 mt-1">Doctor · {hospitalName}</p>
                 <p className="text-[12px] text-emerald-700 mt-1 flex items-center gap-1"><span className="w-2 h-2 bg-emerald-500 rounded-full"></span> Signed in · Hospital practice</p>
                 <div className="flex gap-2 mt-4 flex-wrap">
                   <div className="flex items-center gap-2 bg-white border rounded-full px-4 py-2 text-[12px] font-bold shadow-sm"><div className="w-6 h-6 rounded-full bg-amber-100 grid place-items-center"><Heart size={12} className="text-amber-600"/></div> {queue.length} Patients</div>
                   <div className="flex items-center gap-2 bg-white border rounded-full px-4 py-2 text-[12px] font-bold shadow-sm"><div className="w-6 h-6 rounded-full bg-teal-800 grid place-items-center"><Timer size={12} className="text-white"/></div> {queue.length} In queue</div>
-                  <div className="flex items-center gap-2 bg-white border rounded-full px-4 py-2 text-[12px] font-bold shadow-sm"><div className="w-6 h-6 rounded-full bg-amber-100 grid place-items-center"><ShieldCheck size={12} className="text-amber-600"/></div> DCM-001100</div>
+                  <div className="flex items-center gap-2 bg-white border rounded-full px-4 py-2 text-[12px] font-bold shadow-sm"><div className="w-6 h-6 rounded-full bg-amber-100 grid place-items-center"><ShieldCheck size={12} className="text-amber-600"/></div> Verified staff</div>
                 </div>
               </div>
               <div className="flex gap-2">

@@ -55,7 +55,7 @@ function DoctorWorkspace() {
       const encIds = encounters.map((e: any) => e.id);
 
       const [patientsRes, vitalsRes] = await Promise.all([
-        supabase.from("hospital_patients").select("id, full_name, mrn, hospital_file_number, phone, gender, date_of_birth").in("id", patientIds),
+        supabase.from("hospital_patients").select("id, full_name, mrn, phone, gender, date_of_birth").in("id", patientIds),
         supabase.from("hospital_vitals").select("*").in("encounter_id", encIds).order("created_at", { ascending: false }),
       ]);
 
