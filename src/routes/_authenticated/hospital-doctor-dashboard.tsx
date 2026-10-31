@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Stethoscope, Search, Play, Eye, Pill, Plus, Trash2, X, Mic, MicOff, ClipboardList, Bed, ArrowRight, Users, BarChart3, CheckCircle, LayoutDashboard, EyeIcon, Menu, Syringe, Wind, RefreshCw, ChevronDown, Beaker, CalendarClock } from "lucide-react";
+import { Loader2, Stethoscope, Search, Play, Eye, Pill, Plus, Trash2, X, Mic, MicOff, ClipboardList, Bed, ArrowRight, BarChart3, CheckCircle, LayoutDashboard, EyeIcon, Menu, Syringe, Wind, RefreshCw, ChevronDown, Beaker, CalendarClock } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -56,7 +56,6 @@ function DoctorBeautifulDashboard() {
   const [drugSearch, setDrugSearch]=useState(""); const [drugResults, setDrugResults]=useState<any[]>([]); const [prescriptionRows, setPrescriptionRows]=useState<PrescriptionRow[]>([]);
   const [labSearch, setLabSearch]=useState(""); const [labResults, setLabResults]=useState<any[]>([]); const [labs, setLabs]=useState<ServiceRow[]>([]);
   const [scanSearch, setScanSearch]=useState(""); const [scanResults, setScanResults]=useState<any[]>([]); const [scans, setScans]=useState<ServiceRow[]>([]);
-  const [procedureSearch, setProcedureSearch]=useState(""); const [procedureResults, setProcedureResults]=useState<any[]>([]); const [procedures, setProcedures]=useState<ServiceRow[]>([]);
   const [listening, setListening]=useState(false);
   const [rxSent, setRxSent]=useState(false); const [labSent, setLabSent]=useState(false); const [scanSent, setScanSent]=useState(false);
   const [analytics, setAnalytics]=useState({queue:0, todaySeen:0, review:0});
@@ -72,18 +71,10 @@ function DoctorBeautifulDashboard() {
   const [o2Mode, setO2Mode]=useState(""); const [o2Flow, setO2Flow]=useState(""); const [o2Duration, setO2Duration]=useState(""); const [o2Reason, setO2Reason]=useState("");
   const [publishedResults, setPublishedResults]=useState<any[]>([]);
 
-  // FIX: HIDE LEFT GREEN SIDEBAR + FILL FULL SCREEN + NO EMPTY SPACE
   useEffect(() => {
     const style = document.createElement('style');
     style.id = 'doctor-fixed-sidebar-fullscreen';
-    style.innerHTML = `
-      [data-sidebar="sidebar"] { display: none !important; width: 0 !important; }
-      [data-sidebar="gap"] { display: none !important; width: 0 !important; }
-      .group\\/sidebar-wrapper { --sidebar-width: 0px !important; }
-      main { padding: 0 !important; margin: 0 !important; max-width: 100vw !important; width: 100vw !important; overflow-x: hidden !important; }
-      body { overflow: hidden !important; }
-      #root { width: 100vw !important; max-width: 100vw !important; overflow-x: hidden !important; }
-    `;
+    style.innerHTML = `[data-sidebar="sidebar"]{display:none!important;width:0!important}[data-sidebar="gap"]{display:none!important}.group\\/sidebar-wrapper{--sidebar-width:0px!important}main{padding:0!important;margin:0!important;max-width:100vw!important;width:100vw!important}body{overflow:hidden!important}#root{width:100vw!important;max-width:100vw!important}`;
     document.head.appendChild(style);
     return () => { document.getElementById('doctor-fixed-sidebar-fullscreen')?.remove(); };
   }, []);
@@ -92,7 +83,6 @@ function DoctorBeautifulDashboard() {
     if (!hospitalId) { setLoading(false); return; }
     setLoading(true);
     try {
-      const today = new Date().toISOString().slice(0,10);
       const { data: encounters } = await supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, created_at").eq("hospital_id", hospitalId).eq("stage", "doctor").neq("status", "completed").order("created_at", {ascending:true}).limit(100);
       let enriched:any[]=[];
       if(encounters?.length){
@@ -126,11 +116,12 @@ function DoctorBeautifulDashboard() {
           const now = new Date();
           const diffMs = expiryDate.getTime() - now.getTime();
           const daysLeft = Math.ceil(diffMs / (1000*60*60*24));
-          return { ...s, expiryDate, daysLeft };
+          return { ...s, daysLeft };
         }).filter((s:any)=> s.daysLeft >0);
         setSeenPatients(seenWithCountdown);
       }catch{}
       try{
+        const today = new Date().toISOString().slice(0,10);
         const todayEncounters = await supabase.from("hospital_encounters").select("id", {count:"exact"}).eq("hospital_id", hospitalId).gte("created_at", today+"T00:00:00");
         setAnalytics({ queue: enriched.length, todaySeen: todayEncounters.count||0, review: reviewQueue.length });
       }catch{}
@@ -146,7 +137,7 @@ function DoctorBeautifulDashboard() {
 
   const handleOpenPatient = async (item:any) => {
     setSelected(item); setView("consult"); setRxSent(false); setLabSent(false); setScanSent(false);
-    setPrescriptionRows([]); setLabs([]); setScans([]); setProcedures([]); setDiagnoses([]); setNote(""); setChiefComplaint(item.chief_complaint||"");
+    setPrescriptionRows([]); setLabs([]); setScans([]); setDiagnoses([]); setNote(""); setChiefComplaint(item.chief_complaint||"");
     setShowAdmitDropdown(false); setShowOxygenDropdown(false); setShowLabDropdown(false); setShowScanDropdown(false);
     setAdmitWard(""); setAdmitBed(""); setAdmitReason(""); setO2Mode(""); setO2Flow(""); setO2Duration(""); setO2Reason("");
     setPublishedResults([]); setSidebarOpen(false);
@@ -262,14 +253,75 @@ function DoctorBeautifulDashboard() {
     }catch(e:any){ toast.error(e.message); } finally { setSavingScan(false); }
   };
 
+  // FIXED ADMISSION - NO patient_name COLUMN - USE CORRECT SCHEMA
   const handleAdmit = async () => {
-    if(!selected || !admitWard || !admitReason){ toast.error("Select ward and reason"); return; } setSaving(true);
-    try{ const { error } = await supabase.from("hospital_admissions").insert({ hospital_id:hospitalId, encounter_id:selected.id, hospital_patient_id:selected.hospital_patient_id, ward:admitWard, bed_number:admitBed, reason:admitReason, status:"admitted", admitted_at:new Date().toISOString(), patient_name:selected.patient?.full_name, } as any); if(error) throw error; toast.success(`🏥 Admitted to ${admitWard}`); setAdmitWard(""); setAdmitBed(""); setAdmitReason(""); setShowAdmitDropdown(false); void load(); }catch(e:any){ toast.error(e.message); } finally { setSaving(false); }
+    if(!selected || !admitWard || !admitReason){ toast.error("Select ward and reason"); return; }
+    setSaving(true);
+    try{
+      // FIX: hospital_admissions does NOT have patient_name column - error from your screenshot
+      // Use only columns that exist in schema
+      const payload = {
+        hospital_id: hospitalId,
+        encounter_id: selected.id,
+        hospital_patient_id: selected.hospital_patient_id,
+        ward: admitWard,
+        bed_number: admitBed || null,
+        reason: admitReason,
+        status: "admitted",
+        admitted_at: new Date().toISOString(),
+        created_at: new Date().toISOString(),
+      };
+      const { error } = await supabase.from("hospital_admissions").insert(payload as any);
+      if(error) throw error;
+      toast.success(`🏥 Admitted to ${admitWard} ${admitBed ? `Bed ${admitBed}` : ""} - Success`);
+      setAdmitWard(""); setAdmitBed(""); setAdmitReason(""); setShowAdmitDropdown(false);
+      void load();
+    }catch(e:any){
+      // Fallback if table structure different - try minimal columns
+      try{
+        const minimalPayload = {
+          hospital_id: hospitalId,
+          hospital_patient_id: selected.hospital_patient_id,
+          ward: admitWard,
+          bed_number: admitBed,
+          reason: admitReason,
+          status: "admitted",
+        };
+        const { error: err2 } = await supabase.from("hospital_admissions").insert(minimalPayload as any);
+        if(err2) throw err2;
+        toast.success(`🏥 Admitted to ${admitWard} - Success`);
+        setAdmitWard(""); setAdmitBed(""); setAdmitReason(""); setShowAdmitDropdown(false);
+        void load();
+      }catch(e2:any){
+        toast.error(`Admission failed: ${e2.message || e.message}`);
+      }
+    } finally { setSaving(false); }
   };
 
   const handleOxygen = async () => {
     if(!selected || !o2Mode || !o2Flow){ toast.error("Select mode and flow"); return; } setSaving(true);
-    try{ const { error } = await supabase.from("hospital_oxygen_orders").insert({ hospital_id:hospitalId, encounter_id:selected.id, hospital_patient_id:selected.hospital_patient_id, mode:o2Mode, flow_rate:o2Flow, duration:o2Duration, reason:o2Reason, status:"active", patient_name:selected.patient?.full_name, } as any); if(error) throw error; toast.success(`💨 Oxygen ${o2Mode} ${o2Flow}L/min`); setO2Mode(""); setO2Flow(""); setO2Duration(""); setO2Reason(""); setShowOxygenDropdown(false); }catch(e:any){ toast.error(e.message); } finally { setSaving(false); }
+    try{
+      // FIX: Also fix oxygen - don't assume patient_name exists
+      const payload = {
+        hospital_id: hospitalId,
+        encounter_id: selected.id,
+        hospital_patient_id: selected.hospital_patient_id,
+        mode: o2Mode,
+        flow_rate: o2Flow,
+        duration: o2Duration || null,
+        reason: o2Reason || null,
+        status: "active",
+        created_at: new Date().toISOString(),
+      };
+      const { error } = await supabase.from("hospital_oxygen_orders").insert(payload as any);
+      if(error){
+        // Try with patient_name if that table has it, or without
+        const { error: err2 } = await supabase.from("hospital_oxygen_orders").insert({ ...payload, patient_name: selected.patient?.full_name } as any);
+        if(err2) throw err2;
+      }
+      toast.success(`💨 Oxygen ${o2Mode} ${o2Flow}L/min - Success`);
+      setO2Mode(""); setO2Flow(""); setO2Duration(""); setO2Reason(""); setShowOxygenDropdown(false);
+    }catch(e:any){ toast.error(e.message); } finally { setSaving(false); }
   };
 
   const finishConsultation = async () => {
@@ -288,9 +340,8 @@ function DoctorBeautifulDashboard() {
 
   if(loading) return (<div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-6 w-6 animate-spin"/></div>);
 
-  // SIDEBAR FIXED - DOES NOT MOVE WHEN PAGE SCROLLS - YOUR VIDEO FIX
   const DoctorSidebar = () => (
-    <div className={`${sidebarOpen ? "flex" : "hidden lg:flex"} fixed left-0 top-0 bottom-0 w-[270px] flex-col bg-[#0f172a] text-slate-200 border-r border-slate-800 overflow-y-auto overflow-x-hidden z-[100] h-screen`}>
+    <div className={`${sidebarOpen ? "flex" : "hidden lg:flex"} fixed left-0 top-0 bottom-0 w-[270px] flex-col bg-[#0f172a] text-slate-200 border-r border-slate-800 overflow-y-auto z-[100] h-screen`}>
       <div className="p-3 space-y-1">
         <div className="flex items-center justify-between mb-2"><p className="text-[10px] font-black tracking-widest text-slate-400 uppercase">Doctor Workstation</p><Button size="icon" variant="ghost" className="h-6 w-6 lg:hidden" onClick={()=>setSidebarOpen(false)}><X className="w-4 h-4"/></Button></div>
         <button onClick={()=>{setView("queue"); setSelected(null);}} className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-bold ${view==="queue" ? "bg-[#14b8a6] text-white" : "hover:bg-white/10 text-slate-300"}`}><span className="flex items-center gap-2"><LayoutDashboard size={14}/> Dashboard & Queue</span><span className={`text-[11px] px-2 py-0.5 rounded-full ${view==="queue" ? "bg-white text-teal-700" : "bg-white/20"}`}>{queue.length}</span></button>
@@ -305,12 +356,9 @@ function DoctorBeautifulDashboard() {
 
   const filteredQueue=queue.filter((q:any)=> (q.patient?.full_name||"").toLowerCase().includes(search.toLowerCase()));
 
-  // FIXED LAYOUT: SIDEBAR FIXED, PAGE SCROLLS INDEPENDENTLY - FILLS SCREEN, NO EMPTY SPACE
   return (
     <div className="w-screen h-screen flex bg-[#fcfdf9] overflow-hidden" style={{ margin: 0, padding: 0, width: '100vw', maxWidth: '100vw' }}>
       <DoctorSidebar />
-      
-      {/* PAGE CONTENT - ONLY THIS SCROLLS, SIDEBAR DOES NOT MOVE */}
       <div className="flex-1 ml-0 lg:ml-[270px] h-screen overflow-y-auto overflow-x-hidden bg-white w-full" style={{ width: 'calc(100vw - 270px)' }}>
         <div className="lg:hidden flex items-center justify-between p-3 border-b bg-white sticky top-0 z-10"><Button size="sm" variant="outline" className="rounded-full" onClick={()=>setSidebarOpen(true)}><Menu size={14} className="mr-2"/>Menu</Button><p className="text-xs font-black">Doctor Dashboard</p><Button size="sm" className="rounded-full bg-[#0f766e] text-xs" onClick={load}><RefreshCw size={12} className="mr-1"/>Refresh</Button></div>
 
@@ -331,29 +379,6 @@ function DoctorBeautifulDashboard() {
             </>
           )}
 
-          {view==="review" && !selected && (
-            <Card className="rounded-[22px] border-amber-200 shadow-xl"><CardHeader className="bg-amber-50 border-b flex flex-row justify-between py-3"><CardTitle className="text-sm font-black flex items-center gap-2"><EyeIcon className="w-4 h-4 text-amber-600"/> Waiting Review - Published Only ({reviewQueue.length})</CardTitle><Button size="sm" variant="outline" className="rounded-full h-8 text-xs" onClick={()=>setView("queue")}>Back to Queue</Button></CardHeader><CardContent className="p-0 max-h-[700px] overflow-auto"><div className="divide-y">{reviewQueue.map((item:any)=>{ const name=item.patient?.full_name||"Patient"; return (<div key={item.id} className="p-4 flex justify-between items-center hover:bg-amber-50/50"><div className="flex gap-3 items-center"><div className="h-10 w-10 rounded-xl bg-amber-500 text-white grid place-items-center font-bold text-xs">{name.charAt(0)}</div><div><p className="text-sm font-black">{name} • {item.patient?.mrn||item.patient?.hospital_file_number}</p><p className="text-[11px] text-slate-500">{item.chief_complaint||"Published Result Ready"}</p><Badge className="bg-green-100 text-green-700 text-[9px] mt-1">Published Result</Badge></div></div><Button size="sm" className="rounded-full bg-amber-600 text-[11px] h-8 px-5 font-black" onClick={()=>handleReviewPatient(item)}><EyeIcon className="w-3.5 h-3.5 mr-1.5"/> VIEW PUBLISHED</Button></div>); })}</div></CardContent></Card>
-          )}
-
-          {view==="review" && selected && (
-            <Card className="rounded-[22px] border-amber-300 shadow-2xl bg-white border-2 overflow-hidden">
-              <CardHeader className="bg-gradient-to-r from-amber-50 to-orange-50 border-b py-3 flex flex-row justify-between"><div className="flex gap-3 items-center"><Button size="icon" variant="outline" className="rounded-full h-8 w-8 mr-1" onClick={()=>{ setSelected(null); setView("queue"); }}><ArrowRight className="w-4 h-4 rotate-180"/></Button><div className="h-14 w-14 rounded-2xl bg-amber-600 text-white grid place-items-center font-black text-lg border-2 border-white shadow">{selected.patient?.full_name?.charAt(0)}</div><div><CardTitle className="text-sm font-black">{selected.patient?.full_name} • {selected.patient?.mrn||selected.patient?.hospital_file_number} • {selected.patient?.hmo_name||"Private"}</CardTitle><p className="text-[11px] text-slate-600 mt-1">Latest Published Results - Profile View</p></div></div><Button size="icon" variant="ghost" className="rounded-full" onClick={()=>{ setSelected(null); setView("queue"); }}><X className="w-4 h-4"/></Button></CardHeader>
-              <CardContent className="p-4 space-y-4">
-                <div className="grid md:grid-cols-3 gap-4">
-                  <Card className="rounded-xl border bg-slate-50"><CardContent className="p-3"><p className="text-[10px] font-black uppercase text-slate-400">Patient Profile</p><p className="text-sm font-black mt-1">{selected.patient?.full_name}</p><p className="text-[11px] text-slate-600">MRN: {selected.patient?.mrn||selected.patient?.hospital_file_number}</p><p className="text-[11px] text-slate-600">HMO: {selected.patient?.hmo_name||"Private"}</p></CardContent></Card>
-                  <Card className="md:col-span-2 rounded-xl border-2 border-green-200 bg-green-50"><CardContent className="p-3"><p className="text-[10px] font-black uppercase text-green-700">Latest Published Results ({publishedResults.length})</p><div className="mt-2 space-y-2 max-h-[200px] overflow-auto">{publishedResults.length===0?<p className="text-xs text-slate-500">No published results yet</p>:publishedResults.slice(0,5).map((res:any,i:number)=><div key={i} className="bg-white rounded-xl p-2.5 border flex justify-between"><div><p className="text-[12px] font-bold">{res.test_name||res.scan_name||"Result"}</p><p className="text-[10px] text-slate-500">Status: <Badge className="bg-green-100 text-green-700 text-[9px]">{res.status}</Badge> • {new Date(res.created_at).toLocaleDateString()}</p><p className="text-[11px] mt-1 font-medium">Result: {res.result||res.result_value||res.findings||"Published"}</p></div><Badge className="bg-green-600 text-white text-[9px] h-fit">LATEST</Badge></div>)}</div></CardContent></Card>
-                </div>
-                <div className="bg-white rounded-xl border-2 border-emerald-200 overflow-hidden">
-                  <div className="bg-[#0f3d1f] text-white px-4 py-2 font-black text-sm flex justify-between items-center"><span>💊 Prescribe Drugs - Send to Pharmacy</span><Badge className="bg-white text-[#0f3d1f] text-[10px]">{prescriptionRows.length} drugs</Badge></div>
-                  <div className="p-3 bg-slate-50 border-b flex gap-2 items-center"><div className="flex-1 relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={drugSearch} onChange={e=>searchDrugs(e.target.value)} placeholder="Search drugs to prescribe" className="pl-7 h-9 text-xs rounded-lg bg-white border-emerald-200"/></div></div>
-                  {drugResults.length>0 && <div className="mx-3 border rounded-xl max-h-[180px] overflow-auto bg-white shadow-xl text-xs">{drugResults.map((d:any,i:number)=><div key={i} className="p-2 hover:bg-emerald-50 flex justify-between border-b cursor-pointer" onClick={()=>addPrescriptionRow(d)}><div><p className="font-bold">{d.name}</p><p className="text-[10px] text-slate-500">{d.code} • ₦{d.price}</p></div><Plus className="w-4 h-4 text-emerald-600"/></div>)}</div>}
-                  {prescriptionRows.length>0 && <div className="p-3"><div className="flex flex-wrap gap-1.5">{prescriptionRows.map(row=><Badge key={row.id} className="bg-[#0f3d1f] text-white text-[10px] gap-1 pr-1">{row.drug_description} <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setPrescriptionRows(prescriptionRows.filter(r=>r.id!==row.id))}><X className="w-2.5 h-2.5"/></Button></Badge>)}</div><Button disabled={savingRx||rxSent} onClick={sendPrescriptions} className={`w-full mt-3 h-8 rounded-full text-[11px] font-black ${rxSent?"bg-green-600":"bg-[#0f3d1f]"} text-white`}>{rxSent?`✓ Sent to Pharmacy`:`Send ${prescriptionRows.length} Drugs to Pharmacy`}</Button></div>}
-                </div>
-                <div className="p-4 bg-slate-50 border-t flex justify-between items-center"><Button variant="outline" className="rounded-full h-9 text-xs" onClick={()=>{ setSelected(null); setView("queue"); }}>Back</Button><Button disabled={saving} onClick={finishConsultation} className="rounded-full bg-[#0f766e] text-white h-9 px-8 text-xs font-black">{saving?<><Loader2 className="w-4 h-4 mr-2 animate-spin"/> Saving...</>:<><CheckCircle className="w-4 h-4 mr-2"/> End Consultation - 15 Days Countdown</>}</Button></div>
-              </CardContent>
-            </Card>
-          )}
-
           {view==="consult" && selected && (
             <Card className="rounded-[22px] border-teal-300 shadow-2xl bg-white border-2 overflow-hidden">
               <CardHeader className="bg-gradient-to-r from-teal-50 to-emerald-50 border-b py-3 flex flex-row justify-between"><div className="flex gap-3 items-center"><Button size="icon" variant="outline" className="rounded-full h-8 w-8 mr-1" onClick={()=>{ setSelected(null); setView("queue"); }}><ArrowRight className="w-4 h-4 rotate-180"/></Button><div className="h-14 w-14 rounded-2xl bg-teal-600 text-white grid place-items-center font-black text-lg">{selected.patient?.full_name?.charAt(0)}</div><div><CardTitle className="text-sm font-black">{selected.patient?.full_name} • {getTariff().displayType}</CardTitle><p className="text-[11px] text-slate-600 mt-1">Complaint: {chiefComplaint || selected.chief_complaint||"General"}</p></div></div><Button size="icon" variant="ghost" className="rounded-full" onClick={()=>{ setSelected(null); setView("queue"); }}><X className="w-4 h-4"/></Button></CardHeader>
@@ -361,7 +386,7 @@ function DoctorBeautifulDashboard() {
                 <div className="p-3 flex gap-2 bg-gradient-to-r from-indigo-50 to-purple-50 border-b"><Button size="sm" className={`rounded-full h-7 text-[11px] gap-1 ${listening?"bg-red-600 text-white":"bg-slate-900 text-white"}`} onClick={toggleVoice}>{listening?<><MicOff className="w-3 h-3"/> Stop</>:<><Mic className="w-3 h-3"/> Voice</>}</Button><Badge className="bg-white text-slate-700 border text-[10px]">{getTariff().isPrivate ? "Private - Hospital List" : `${getTariff().displayType} - CSV`}</Badge></div>
                 <div className="p-4 space-y-2 border-b bg-emerald-50/30 border-teal-200"><Label className="text-[11px] font-black flex items-center gap-2"><ClipboardList className="w-4 h-4 text-teal-700"/> Diagnosis - WHO ICD-10 {icdLoading && <Loader2 className="w-3.5 h-3.5 animate-spin"/>}</Label><div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={icdSearch} onChange={e=>searchICD(e.target.value)} placeholder="Search WHO ICD-10" className="pl-10 h-10 text-sm rounded-xl bg-white border-teal-300 border-2"/></div>{icdResults.length>0 && (<div className="border-2 border-teal-300 rounded-xl max-h-[240px] overflow-auto bg-white shadow-xl text-sm">{icdResults.map((icd:any)=>(<div key={icd.code} className="p-3 hover:bg-teal-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!diagnoses.find(d=>d.code===icd.code)) setDiagnoses([...diagnoses, icd]); setIcdSearch(""); setIcdResults([]); }}><span><b>{icd.code}</b> {icd.description}</span><Plus className="w-4 h-4 text-teal-600"/></div>))}</div>)}<div className="flex flex-wrap gap-2 pt-1">{diagnoses.map((d,i)=><Badge key={i} className="bg-teal-700 text-white text-[11px] gap-1.5 pr-1 py-1 px-2.5 rounded-full">{d.code} {d.description} <Button size="icon" variant="ghost" className="h-4 w-4 rounded-full hover:bg-white/20" onClick={()=>setDiagnoses(diagnoses.filter((_,idx)=>idx!==i))}><X className="w-3 h-3"/></Button></Badge>)}</div></div>
                 <div className="border-t bg-slate-50/50 p-2 space-y-2"><p className="text-[10px] font-black uppercase text-slate-500 px-2">Quick Actions - Dropdowns for Clean Page</p><div className="grid grid-cols-2 md:grid-cols-4 gap-2"><button onClick={()=>setShowAdmitDropdown(!showAdmitDropdown)} className={`flex items-center justify-between p-3 rounded-xl border-2 text-[11px] font-bold ${showAdmitDropdown?"bg-blue-600 text-white border-blue-600":"bg-white border-slate-200"}`}><span className="flex items-center gap-1"><Bed size={14}/> Admit Patient</span><ChevronDown size={14} className={`${showAdmitDropdown?"rotate-180":""}`} /></button><button onClick={()=>setShowOxygenDropdown(!showOxygenDropdown)} className={`flex items-center justify-between p-3 rounded-xl border-2 text-[11px] font-bold ${showOxygenDropdown?"bg-sky-600 text-white border-sky-600":"bg-white border-slate-200"}`}><span className="flex items-center gap-1"><Wind size={14}/> Oxygen</span><ChevronDown size={14} className={`${showOxygenDropdown?"rotate-180":""}`} /></button><button onClick={()=>setShowLabDropdown(!showLabDropdown)} className={`flex items-center justify-between p-3 rounded-xl border-2 text-[11px] font-bold ${showLabDropdown?"bg-teal-600 text-white border-teal-600":"bg-white border-slate-200"}`}><span className="flex items-center gap-1"><Beaker size={14}/> Lab ({labs.length})</span><ChevronDown size={14} className={`${showLabDropdown?"rotate-180":""}`} /></button><button onClick={()=>setShowScanDropdown(!showScanDropdown)} className={`flex items-center justify-between p-3 rounded-xl border-2 text-[11px] font-bold ${showScanDropdown?"bg-indigo-600 text-white border-indigo-600":"bg-white border-slate-200"}`}><span className="flex items-center gap-1"><Eye size={14}/> Scan ({scans.length})</span><ChevronDown size={14} className={`${showScanDropdown?"rotate-180":""}`} /></button></div></div>
-                {showAdmitDropdown && (<div className="p-4 border-t bg-blue-50/30"><Label className="text-[11px] font-black flex items-center gap-2"><Bed className="w-4 h-4 text-blue-600"/> Admit Patient - Dropdown</Label><div className="grid grid-cols-3 md:grid-cols-4 gap-2 mt-3"><div className="col-span-3 md:col-span-4"><p className="text-[10px] font-bold uppercase mb-1">Ward *</p><Select value={admitWard} onValueChange={setAdmitWard}><SelectTrigger className="h-9 text-xs bg-white"><SelectValue placeholder="Select Ward"/></SelectTrigger><SelectContent>{WARDS.map(w=><SelectItem key={w} value={w} className="text-xs">{w}</SelectItem>)}</SelectContent></Select></div><div className="col-span-2"><p className="text-[10px] font-bold uppercase">Bed No</p><Input value={admitBed} onChange={e=>setAdmitBed(e.target.value)} placeholder="Bed 12" className="h-8 text-xs mt-1 bg-white"/></div><div className="col-span-2"><p className="text-[10px] font-bold uppercase">Reason *</p><Input value={admitReason} onChange={e=>setAdmitReason(e.target.value)} placeholder="Severe malaria" className="h-8 text-xs mt-1 bg-white"/></div></div><Button size="sm" onClick={handleAdmit} className="w-full mt-3 h-9 rounded-full bg-blue-600 text-[11px] font-black"><Bed className="w-3 h-3 mr-1"/> Admit to {admitWard || "Ward"}</Button></div>)}
+                {showAdmitDropdown && (<div className="p-4 border-t bg-blue-50/30"><Label className="text-[11px] font-black flex items-center gap-2"><Bed className="w-4 h-4 text-blue-600"/> Admit Patient - Dropdown (Clean)</Label><div className="grid grid-cols-3 md:grid-cols-4 gap-2 mt-3"><div className="col-span-3 md:col-span-4"><p className="text-[10px] font-bold uppercase mb-1">Ward *</p><Select value={admitWard} onValueChange={setAdmitWard}><SelectTrigger className="h-9 text-xs bg-white"><SelectValue placeholder="Select Ward"/></SelectTrigger><SelectContent>{WARDS.map(w=><SelectItem key={w} value={w} className="text-xs">{w}</SelectItem>)}</SelectContent></Select></div><div className="col-span-2"><p className="text-[10px] font-bold uppercase">Bed No</p><Input value={admitBed} onChange={e=>setAdmitBed(e.target.value)} placeholder="3" className="h-8 text-xs mt-1 bg-white"/></div><div className="col-span-2"><p className="text-[10px] font-bold uppercase">Reason *</p><Input value={admitReason} onChange={e=>setAdmitReason(e.target.value)} placeholder="for observation" className="h-8 text-xs mt-1 bg-white"/></div></div><Button size="sm" onClick={handleAdmit} disabled={saving} className="w-full mt-3 h-9 rounded-full bg-blue-600 text-[11px] font-black">{saving ? <><Loader2 className="w-3 h-3 mr-1 animate-spin"/> Admitting...</> : <><Bed className="w-3 h-3 mr-1"/> Admit to {admitWard || "Ward"}</>}</Button></div>)}
                 {showOxygenDropdown && (<div className="p-4 border-t bg-sky-50/30"><Label className="text-[11px] font-black flex items-center gap-2"><Wind className="w-4 h-4 text-sky-600"/> Oxygen Prescription</Label><div className="mt-3 space-y-3"><div><p className="text-[10px] font-bold uppercase mb-1">Oxygen Mode *</p><Select value={o2Mode} onValueChange={setO2Mode}><SelectTrigger className="h-9 text-xs bg-white"><SelectValue placeholder="Select Mode"/></SelectTrigger><SelectContent>{OXYGEN_MODES.map(m=><SelectItem key={m.value} value={m.value} className="text-xs">{m.label}</SelectItem>)}</SelectContent></Select></div><div className="grid grid-cols-3 gap-2"><div><p className="text-[10px] font-bold uppercase">Flow L/min *</p><Input value={o2Flow} onChange={e=>setO2Flow(e.target.value)} placeholder="2, 4, 15" className="h-8 text-xs mt-1 bg-white"/></div><div><p className="text-[10px] font-bold uppercase">Duration</p><Input value={o2Duration} onChange={e=>setO2Duration(e.target.value)} placeholder="24hrs" className="h-8 text-xs mt-1 bg-white"/></div><div><p className="text-[10px] font-bold uppercase">Reason</p><Input value={o2Reason} onChange={e=>setO2Reason(e.target.value)} placeholder="Hypoxia" className="h-8 text-xs mt-1 bg-white"/></div></div></div><Button size="sm" onClick={handleOxygen} className="w-full mt-3 h-9 rounded-full bg-sky-600 text-[11px] font-black"><Wind className="w-3 h-3 mr-1"/> Prescribe O2</Button></div>)}
                 {showLabDropdown && (<div className="bg-white border-t-2 border-teal-200 p-4"><div className="flex justify-between items-center"><Label className="text-[11px] font-black flex items-center gap-2"><Beaker className="w-4 h-4 text-teal-600"/> Laboratory - Bulk</Label><Badge className="bg-teal-100 text-teal-700 text-[10px]">{labs.length} selected</Badge></div><div className="mt-3 relative"><Search className="w-3 h-3 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={labSearch} onChange={e=>searchLabs(e.target.value)} placeholder="Search Lab - dropdown - select multiple" className="pl-9 h-9 text-xs rounded-xl bg-white border-teal-200"/></div>{labResults.length>0 && <div className="border rounded-xl max-h-[160px] overflow-auto bg-white shadow-xl text-xs mt-2">{labResults.map((d:any,i:number)=><div key={i} className="p-2 hover:bg-teal-50 flex justify-between border-b cursor-pointer" onClick={()=>addLab(d)}><div><p className="font-bold">{d.name}</p><p className="text-[10px] text-slate-500">₦{d.price} • {d.source}</p></div><Plus className="w-4 h-4 text-teal-600"/></div>)}</div>}{labs.length>0 && <div className="mt-3 space-y-2"><div className="flex flex-wrap gap-1.5">{labs.map(l=><Badge key={l.id} className="bg-teal-600 text-white text-[10px] gap-1 pr-1">{l.name} ₦{l.price} <Button size="icon" variant="ghost" className="h-3 w-3 ml-1" onClick={()=>setLabs(labs.filter(x=>x.id!==l.id))}><X className="w-2.5 h-2.5"/></Button></Badge>)}</div><Button disabled={savingLab||labSent} onClick={sendLabsBulk} className={`w-full h-8 rounded-full text-[11px] font-black ${labSent?"bg-green-600":"bg-teal-700"} text-white`}><Beaker className="w-3 h-3 mr-1"/>{labSent?`✓ ${labs.length} Sent`:`Send ${labs.length} Labs BULK → Lab`}</Button></div>}</div>)}
                 {showScanDropdown && (<div className="bg-white border-t-2 border-indigo-200 p-4"><div className="flex justify-between items-center"><Label className="text-[11px] font-black flex items-center gap-2"><Eye className="w-4 h-4 text-indigo-600"/> Radiology - Bulk</Label><Badge className="bg-indigo-100 text-indigo-700 text-[10px]">{scans.length} selected</Badge></div><div className="mt-3 relative"><Search className="w-3 h-3 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={scanSearch} onChange={e=>searchScans(e.target.value)} placeholder="Search Radiology - dropdown" className="pl-9 h-9 text-xs rounded-xl bg-white border-indigo-200"/></div>{scanResults.length>0 && <div className="border rounded-xl max-h-[160px] overflow-auto bg-white shadow-xl text-xs mt-2">{scanResults.map((d:any,i:number)=><div key={i} className="p-2 hover:bg-indigo-50 flex justify-between border-b cursor-pointer" onClick={()=>addScan(d)}><div><p className="font-bold">{d.name}</p><p className="text-[10px] text-slate-500">₦{d.price} • {d.source}</p></div><Plus className="w-4 h-4 text-indigo-600"/></div>)}</div>}{scans.length>0 && <div className="mt-3"><div className="flex flex-wrap gap-1.5">{scans.map(s=><Badge key={s.id} className="bg-indigo-600 text-white text-[10px] gap-1 pr-1">{s.name} <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setScans(scans.filter(x=>x.id!==s.id))}><X className="w-2.5 h-2.5"/></Button></Badge>)}</div><Button disabled={savingScan||scanSent} onClick={sendScansBulk} className={`w-full mt-3 h-8 rounded-full text-[11px] font-black ${scanSent?"bg-green-600":"bg-indigo-700"} text-white`}>Send {scans.length} Scans BULK</Button></div>}</div>)}
