@@ -57,3 +57,7 @@
 - [x] HMS P6: accounting expenses, profit/loss, HMO receivables
 
 - [ ] Externally added hospital pages (lab, radiology, payroll, HMO tariffs, billing dashboard, modules, patient portal, ICU, IT) query fields/tables the database lacks; type checks suppressed — realign each with the real data layout.
+
+## Done 2026-10-31
+- hospital-doctor.tsx + hospital-doctor-dashboard.tsx: real doctor name/initials from profile, working Sign out, removed missing hospital_file_number from patient query; build clean.
+- Fixed build errors: app-sidebar jobRole cast, hospital-nurse hospital_injections cast, hospital-reception hospital_services cast + mrn-only patient insert select.

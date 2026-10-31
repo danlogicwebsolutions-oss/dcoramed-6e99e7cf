@@ -236,7 +236,7 @@ export function AppSidebar() {
   if (isHospital && key === "nurse") key = "hospital_nurse";
   if (isHospital && (hospital.jobRole === "nhis_front_desk" || hospital.jobRole === "nhis_billing_officer")) key = "hospital_nhis";
   // Force doctor workstation for hospital_doctor job role
-  if (hospital.jobRole === "hospital_doctor" || hospital.jobRole === "doctor") key = "hospital_doctor";
+  if ((hospital.jobRole as string) === "hospital_doctor" || hospital.jobRole === "doctor") key = "hospital_doctor";
   
   const allowedItem = () => true;
   const groups = MENUS[key].map(group => ({ ...group, items: group.items.filter(allowedItem).map(item => ({ ...item, options: item.options?.filter(allowedItem) })) })).filter(group => group.items.length > 0);
