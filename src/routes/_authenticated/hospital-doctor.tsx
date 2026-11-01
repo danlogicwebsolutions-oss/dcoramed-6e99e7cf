@@ -424,6 +424,11 @@ function DoctorWorkstation() {
                         <input key={f} value={rxForm[f] ?? ""} onChange={(e) => setRxForm({ ...rxForm, [f]: e.target.value })} placeholder={f[0].toUpperCase() + f.slice(1)}
                           type={f === "quantity" ? "number" : "text"} className={`rounded-md border border-border bg-background px-2 py-1.5 ${f === "medication" ? "col-span-2" : ""}`} />
                       ))}
+                      <select aria-label="Medication type" value={rxForm.route ?? "oral"} onChange={(e) => setRxForm({ ...rxForm, route: e.target.value })} className="rounded-md border border-border bg-background px-2 py-1.5">
+                        <option value="oral">Drugs (oral)</option>
+                        <option value="iv">IV injection</option>
+                        <option value="infusion">Infusion</option>
+                      </select>
                       <div className="flex gap-2">
                         <button onClick={() => setRxForm(null)} className="flex-1 rounded-md border border-border py-1.5">Cancel</button>
                         <button disabled={busy} onClick={() => addPrescription(rxForm)} className="flex-1 rounded-md bg-primary py-1.5 font-semibold text-primary-foreground">Add</button>
