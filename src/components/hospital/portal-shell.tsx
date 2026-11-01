@@ -74,12 +74,9 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
               You are not registered as staff of any hospital yet. A hospital administrator
               must invite you, or you can set up your hospital from the hospital hub.
             </p>
-            {/* HOSPITAL HUB REMOVED FOR ALL STAFF EXCEPT ADMIN */}
-            {jobRole === "hospital_admin" && (
-              <Button asChild>
-                <Link to="/hospital">Go to hospital hub</Link>
-              </Button>
-            )}
+            <Button asChild>
+              <Link to="/hospital">Go to hospital hub</Link>
+            </Button>
           </CardContent>
         </Card>
       </div>
@@ -87,10 +84,6 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
   }
 
   const permitted = jobRole === "hospital_admin" || (jobRole !== null && allowed.includes(jobRole));
-  // HIDE HOSPITAL HUB FOR: nurse, reception, doctor, lab, radiology and all variants
-  const hideHubRoles = ["nurse", "hospital_nurse", "nursing", "reception", "receptionist", "hospital_reception", "doctor", "hospital_doctor", "lab", "hospital_lab", "lab_technician", "radiology", "hospital_radiology", "radiologist"];
-  const shouldHideHub = jobRole ? hideHubRoles.includes(jobRole as string) : true;
-  const showHubButton = jobRole === "hospital_admin" && !shouldHideHub;
 
   return (
     <div className={`mx-auto max-w-7xl px-4 py-8 sm:px-6 ${referenceLayout ? `reference-workspace reference-${referenceLayout}` : ""}`}>
@@ -131,12 +124,9 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
         <div className="flex flex-wrap items-center gap-2">
           {jobRole === "hospital_admin" && <LocalServerStatus key={serverKey} hospitalId={hospital.id} />}
           {jobRole ? <Badge variant="secondary">{JOB_ROLE_LABEL[jobRole]}</Badge> : null}
-          {/* HOSPITAL HUB BUTTON - ONLY FOR ADMIN, HIDDEN FOR RECEPTION, DOCTOR, LAB, RADIOLOGY, NURSE */}
-          {showHubButton && (
-            <Button asChild variant="outline" size="sm">
-              <Link to="/hospital">Hospital hub</Link>
-            </Button>
-          )}
+          <Button asChild variant="outline" size="sm">
+            <Link to="/hospital">Hospital hub</Link>
+          </Button>
         </div>
       </header>
 

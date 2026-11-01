@@ -42,9 +42,9 @@ type Ctx = {
 // FIXED: ALL EXISTING ROUTE - /dashboard ONLY - NO 404
 export const ROLE_HOME: Record<AppRole, string> = {
   platform_admin: "/dashboard",
-  hospital_admin: "/dashboard",
+  hospital_admin: "/dashboard", // VICAR OWNER vicarclinic@gmail.com
   hospital_staff: "/dashboard",
-  nhis_front_desk: "/dashboard",
+  nhis_front_desk: "/dashboard", // FAITH OJO faithojoameh@icloud.com STAFF OF VICAR
   pharmacy_admin: "/dashboard",
   lab_admin: "/dashboard",
   radiology_admin: "/dashboard",
@@ -166,9 +166,9 @@ export const ROLE_LABEL: Record<AppRole, string> = {
   patient: "Patient",
   doctor: "Doctor",
   nurse: "Nurse",
-  hospital_admin: "Hospital Admin",
+  hospital_admin: "Hospital Admin (VICAR OWNER - vicarclinic@gmail.com)",
   hospital_staff: "Hospital Staff",
-  nhis_front_desk: "NHIS Front Desk",
+  nhis_front_desk: "NHIS Front Desk (VICAR Staff - Faith Ojo)",
   pharmacy_admin: "Pharmacy Admin",
   lab_admin: "Lab Admin",
   radiology_admin: "Radiology",

@@ -1,155 +1,276 @@
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import {
-  Activity,
-  BedDouble,
-  Building2,
-  CheckCircle2,
-  EyeIcon,
-  FileText,
-  History,
-  LayoutDashboard,
-  LogOut,
-  Monitor,
-  Palette,
-  ShieldCheck,
-  UserCog,
-  Users,
-  Wrench,
-} from "lucide-react";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
+  Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
+  SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter, useSidebar,
 } from "@/components/ui/sidebar";
-import { useAuth } from "@/hooks/use-auth";
+import logo from "@/assets/dcoramed-logo.png";
+import { BookOpen, LayoutDashboard, CalendarDays, Users, FlaskConical, Pill, ShieldCheck,
+  Settings, LogOut, FileText, Wallet, MessageSquare, ClipboardList, Package,
+  CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse, BadgeCheck, Inbox, ShieldAlert,
+  ScrollText, Activity, BellRing, Rocket, ChevronDown, Droplets, Wrench, Bed, Ambulance, BarChart3, Server, HardDrive, Video, Snowflake, ChefHat, Shirt, Microscope, Scissors,
+  Star, ShieldQuestion, Boxes, Calculator, Syringe, Wind, Globe2, BedDouble, } from "lucide-react";
+import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
+import { useHospitalAccount } from "@/hooks/use-hospital-account";
+import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { useWorkspaceNavigation } from "@/components/workspace-navigation";
+import { useHospital } from "@/hooks/use-hospital";
 
-export const appSidebar = {
-  hospital_admin: [
-    {
-      label: "Hospital Admin",
-      items: [
-        { title: "Hospital Hub", to: "/hospital", icon: Building2 },
-        { title: "Staff & Departments", to: "/hospital-admin", icon: Users },
-        { title: "System Status", to: "/system-status", icon: Monitor },
-        { title: "IT & Biomedical", to: "/hospital-it", icon: Wrench },
-        { title: "Biomedical", to: "/hospital-biomedical", icon: Activity },
-        { title: "Audit Logs", to: "/audit-logs", icon: FileText },
-        { title: "Access Logs", to: "/access-logs", icon: FileText },
-        { title: "Portal Branding", to: "/hospital-branding", icon: Palette },
-      ],
-    },
+type Item = { title: string; to: string; search?: { tab: string }; icon?: React.ComponentType<{ className?: string }>; isDropdown?: boolean; options?: Item[] };
+type Group = { label: string; items: Item[] };
+
+const MENUS: Record<string, Group[]> = {
+  patient: [
+    { label: "Care", items: [
+      { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "Book a Consultation", to: "/book-consult", icon: CalendarDays },
+      { title: "My Appointments", to: "/appointments", icon: CalendarDays },
+      { title: "My Medical Records", to: "/records", icon: FileText },
+      { title: "My Hospital Care", to: "/hospital-care", icon: Building2 },
+      { title: "My Prescriptions", to: "/prescriptions", icon: Pill },
+      { title: "My Lab Orders", to: "/lab-orders", icon: FlaskConical },
+    ]},
+    { label: "Billing", items: [
+      { title: "My Wallet", to: "/my-wallet", icon: Wallet },
+      { title: "Payments & Receipts", to: "/payments", icon: Receipt },
+      { title: "HMO Claims", to: "/hmo-claims", icon: FileText },
+      { title: "Download Records", to: "/download-records", icon: Download },
+    ]},
+  ],
+  doctor: [
+    { label: "Practice", items: [
+      { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "Booking Inbox", to: "/booking-inbox", icon: Inbox },
+      { title: "My Appointments", to: "/appointments", icon: CalendarDays },
+      { title: "My Patients", to: "/patients", icon: Users },
+    ]},
+    { label: "Business", items: [
+      { title: "Earnings & Payouts", to: "/earnings", icon: Wallet },
+      { title: "Messages", to: "/messages", icon: MessageSquare },
+    ]},
+  ],
+  nurse: [
+    { label: "Care", items: [
+      { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
+      { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
+      { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
+      { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
+    ]},
+  ],
+  hmo: [
+    { label: "Health plan", items: [
+      { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "HMO Claims", to: "/hmo-claims", icon: FileText },
+      { title: "Payments & Receipts", to: "/payments", icon: Receipt },
+    ]},
+  ],
+  hospital: [
+    { label: "Hospital Core - 26 Modules OPEN", items: [
+      { title: "Workflow Hub", to: "/hospital", icon: Building2 },
+      { title: "Hospital Modules", to: "/hospital-modules", icon: Boxes },
+      { title: "IT Dashboard", to: "/hospital-it-dashboard", icon: Server },
+      { title: "Hospital Admin", to: "/hospital-admin", icon: ShieldCheck },
+      { title: "Reception & Billing", to: "/hospital-reception", icon: ClipboardList },
+      { title: "Doctor Workstation", to: "/hospital-doctor-dashboard", icon: Stethoscope },
+      { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
+      { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
+      { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
+      { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
+      { title: "Blood Bank ISBT", to: "/hospital-blood-bank", icon: Droplets },
+      { title: "Laboratory", to: "/hospital-lab", icon: FlaskConical },
+      { title: "Radiology PACS", to: "/hospital-radiology", icon: Activity },
+      { title: "Wards 87 Beds", to: "/hospital-wards", icon: BedDouble },
+      { title: "ICU Command", to: "/hospital-icu", icon: HeartPulse },
+      { title: "Surgical OT WHO", to: "/hospital-surgical-ot", icon: Scissors },
+      { title: "Equipment", to: "/hospital-equipment", icon: Wrench },
+      { title: "Pharmacy", to: "/hospital-pharmacy", icon: Pill },
+      { title: "Pharmacy POS", to: "/hospital-pos", icon: Pill },
+      { title: "Inventory", to: "/hospital-inventory", icon: Boxes },
+      { title: "Telemedicine", to: "/hospital-telemedicine", icon: Video },
+      { title: "CSSD Sterile", to: "/hospital-cssd", icon: Snowflake },
+      { title: "Kitchen Diet", to: "/hospital-kitchen", icon: ChefHat },
+      { title: "Laundry Linen", to: "/hospital-laundry", icon: Shirt },
+      { title: "Biomedical Calib", to: "/hospital-biomedical", icon: Wrench },
+      { title: "Doctor Portal", to: "/hospital-doctor-portal", icon: Stethoscope },
+      { title: "Nurse Station", to: "/hospital-nurse-station", icon: HeartPulse },
+      { title: "Patient App", to: "/hospital-patient-app", icon: Users },
+      { title: "Ambulance GPS", to: "/hospital-ambulance", icon: Ambulance },
+      { title: "Payroll PAYE", to: "/hospital-payroll", icon: Wallet },
+      { title: "Analytics BI", to: "/hospital-analytics", icon: BarChart3 },
+      { title: "Wholesale Emzor", to: "/hospital-wholesale", icon: Package },
+      { title: "Billing HMO/NHIS", to: "/hospital-billing-hmo", icon: Receipt },
+      { title: "Billing Bulk HMO", to: "/hospital-billing-bulk", icon: Receipt },
+      { title: "NHIS Desk", to: "/hospital-billing", search: { tab: "nhis" }, icon: Calculator },
+      { title: "Drug Store", to: "/hospital-inventory", icon: Boxes },
+      { title: "Accounts & Finance", to: "/hospital-accounts", icon: Calculator },
+      { title: "Billing Dashboard", to: "/hospital-billing-dashboard", icon: LayoutDashboard },
+      { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
+    ]},
+    { label: "Hospital settings", items: [
+      { title: "Portal Branding", to: "/hospital-branding", icon: Building2 },
+      { title: "Messages", to: "/messages", icon: MessageSquare },
+    ]},
+  ],
+  hospital_desk: [
+    { label: "Front desk", items: [
+      { title: "Reception Dashboard", to: "/hospital-reception", icon: LayoutDashboard },
+      { title: "Cashier", to: "/hospital-billing", icon: Calculator },
+      { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
+      { title: "NHIS Vetting", to: "/hospital-billing-dashboard", icon: Calculator, isDropdown: true, options: [
+        { title: "Vetting Dashboard", to: "/hospital-billing-dashboard" },
+        { title: "Vetting Queue", to: "/hospital-billing" },
+        { title: "Rejected Claims", to: "/hospital-billing/rejected" },
+        { title: "Pending Review", to: "/hospital-billing/pending" },
+      ]},
+      { title: "Blood Bank", to: "/hospital-blood-bank", icon: Droplets },
+      { title: "Lab", to: "/hospital-lab", icon: FlaskConical },
+      { title: "Radiology", to: "/hospital-radiology", icon: Activity },
+      { title: "Wards", to: "/hospital-wards", icon: BedDouble },
+      { title: "ICU", to: "/hospital-icu", icon: HeartPulse },
+      { title: "Pharmacy", to: "/hospital-pharmacy", icon: Pill },
+    ]},
+  ],
+  hospital_nhis: [
+    { label: "NHIS / HMO", items: [
+      { title: "NHIS Front Desk", to: "/hospital-reception", icon: ClipboardList },
+      { title: "NHIS Billing", to: "/hospital-billing", search: { tab: "nhis" }, icon: Calculator },
+      { title: "Billing Bulk", to: "/hospital-billing-bulk", icon: Receipt },
+      { title: "Billing HMO", to: "/hospital-billing-hmo", icon: Receipt },
+      { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
+    ]},
   ],
   hospital_doctor: [
-    {
-      label: "Doctor Menu",
-      items: [
-        {
-          title: "Dashboard & Queue",
-          to: "/hospital-doctor-dashboard",
-          search: { view: "queue" },
-          icon: LayoutDashboard,
-        },
-        {
-          title: "Waiting Review",
-          to: "/hospital-doctor-dashboard",
-          search: { view: "review" },
-          icon: EyeIcon,
-        },
-        {
-          title: "Ward Round - Admitted",
-          to: "/hospital-doctor-dashboard",
-          search: { view: "ward-round" },
-          icon: BedDouble,
-        },
-        {
-          title: "My Consultations",
-          to: "/hospital-doctor-dashboard",
-          search: { view: "my-consultations" },
-          icon: CheckCircle2,
-        },
-        {
-          title: "Admissions",
-          to: "/hospital-doctor-dashboard",
-          search: { view: "admissions" },
-          icon: Building2,
-        },
-        {
-          title: "Wards / Admissions",
-          to: "/hospital-doctor-dashboard",
-          search: { view: "wards" },
-          icon: BedDouble,
-        },
-        {
-          title: "Patient History",
-          to: "/hospital-doctor-dashboard",
-          search: { view: "history" },
-          icon: History,
-        },
-      ],
-    },
+    { label: "Hospital", items: [
+      { title: "Doctor Dashboard", to: "/hospital-doctor-dashboard", icon: LayoutDashboard },
+      { title: "Doctor Workstation", to: "/hospital-doctor", icon: Stethoscope },
+      { title: "Admissions", to: "/hospital-admissions", icon: BedDouble },
+      { title: "Wards", to: "/hospital-wards", icon: BedDouble },
+      { title: "ICU", to: "/hospital-icu", icon: HeartPulse },
+      { title: "Blood Bank", to: "/hospital-blood-bank", icon: Droplets },
+      { title: "Lab", to: "/hospital-lab", icon: FlaskConical },
+      { title: "Radiology", to: "/hospital-radiology", icon: Activity },
+      { title: "Surgical OT", to: "/hospital-surgical-ot", icon: Scissors },
+      { title: "Equipment", to: "/hospital-equipment", icon: Wrench },
+    ]},
+  ],
+  hospital_nurse: [
+    { label: "Hospital", items: [
+      { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
+      { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
+      { title: "Oxygen", to: "/hospital-oxygen", icon: Wind },
+      { title: "Admissions", to: "/hospital-admissions", icon: BedDouble },
+      { title: "Wards", to: "/hospital-wards", icon: BedDouble },
+      { title: "ICU", to: "/hospital-icu", icon: HeartPulse },
+      { title: "Blood Bank", to: "/hospital-blood-bank", icon: Droplets },
+      { title: "Lab", to: "/hospital-lab", icon: FlaskConical },
+    ]},
+  ],
+  facility: [
+    { label: "Fulfilment", items: [
+      { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "New Prescriptions", to: "/pharmacy/new", icon: ClipboardList },
+      { title: "Pending Orders", to: "/pharmacy/pending", icon: Package },
+      { title: "Completed Orders", to: "/pharmacy/completed", icon: CheckCircle2 },
+    ]},
+  ],
+  lab: [
+    { label: "Diagnostics", items: [
+      { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "Lab Order Queue", to: "/lab-orders", icon: FlaskConical },
+    ]},
+  ],
+  admin: [
+    { label: "Administration", items: [
+      { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "Master Control Panel", to: "/admin-hospitals", icon: Globe2 },
+      { title: "Verification Queue", to: "/admin-verification", icon: BadgeCheck },
+      { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
+    ]},
   ],
 };
 
-export function AppSidebar() {
-  const location = useLocation();
-  const { signOut, primaryRole } = useAuth();
+function menuKeyFor(role: AppRole | null): keyof typeof MENUS {
+  if (role === "platform_admin") return "admin";
+  if (role === "doctor") return "doctor";
+  if (role === "nurse") return "nurse";
+  if (role === "hmo_admin") return "hmo";
+  if (role === "lab_admin") return "lab";
+  if (role === "hospital_admin") return "hospital";
+  if (role === "hospital_staff") return "hospital_desk";
+  if (role === "pharmacy_admin") return "facility";
+  return "patient";
+}
 
-  const roleMenu =
-    primaryRole === "hospital_admin" || primaryRole === "platform_admin"
-      ? appSidebar.hospital_admin
-      : primaryRole === "doctor"
-        ? appSidebar.hospital_doctor
-        : [];
+const ROLE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
+  patient: HeartPulse, doctor: Stethoscope, facility: Building2, lab: FlaskConical, admin: ShieldCheck,
+  hospital: Building2, hospital_desk: ClipboardList, nurse: HeartPulse, hmo: ShieldCheck,
+  hospital_doctor: Stethoscope, hospital_nurse: HeartPulse, hospital_nhis: ClipboardList,
+};
+
+function MenuItemWithDropdown({ item, active, collapsed, pathname }: { item: Item; active: boolean; collapsed: boolean; pathname: string }) {
+  const [expanded, setExpanded] = useState(active);
+  if (item.isDropdown) return <SidebarMenuItem>
+    <SidebarMenuButton onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent">
+      {item.icon && <item.icon className="h-4 w-4" />}<span>{item.title}</span><ChevronDown className={`ml-auto h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
+    </SidebarMenuButton>
+    {expanded && !collapsed && <SidebarMenu className="ml-3 border-l border-sidebar-border pl-2">{item.options?.map((option) => <MenuItemWithDropdown key={option.title} item={option} active={pathname === option.to} collapsed={false} pathname={pathname} />)}</SidebarMenu>}
+  </SidebarMenuItem>;
+  const content = <>{item.icon && <item.icon className="h-4 w-4 shrink-0" />}<span className="whitespace-normal">{item.title}</span></>;
+  return <SidebarMenuItem><SidebarMenuButton asChild isActive={active} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground">{item.search ? <Link to="/hospital-billing" search={{ tab: item.search.tab }} className="flex gap-3 px-3">{content}</Link> : <Link to={item.to} className="flex gap-3 px-3">{content}</Link>}</SidebarMenuButton></SidebarMenuItem>;
+}
+
+export function AppSidebar() {
+  const { state } = useSidebar();
+  const workspaceNavigation = useWorkspaceNavigation();
+  const collapsed = state === "collapsed";
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { primaryRole, profile, user, signOut } = useAuth();
+  const { isHospital } = useHospitalAccount();
+  const hospital = useHospital();
+
+  let key = menuKeyFor(primaryRole);
+  if (isHospital && key === "doctor") key = "hospital_doctor";
+  if (isHospital && key === "nurse") key = "hospital_nurse";
+  if (isHospital && (hospital.jobRole === "nhis_front_desk" || hospital.jobRole === "nhis_billing_officer")) key = "hospital_nhis";
+  
+  const allowedItem = () => true;
+  const groups = MENUS[key].map(group => ({ ...group, items: group.items.filter(allowedItem).map(item => ({ ...item, options: item.options?.filter(allowedItem) })) })).filter(group => group.items.length > 0);
+  const RoleIcon = ROLE_ICON[key];
 
   return (
-    <Sidebar side="left" variant="sidebar" collapsible="offcanvas" className="border-r bg-sidebar">
-      <SidebarContent className="bg-sidebar">
-        {roleMenu.map((group: any) => (
-          <SidebarGroup key={group.label}>
-            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {group.items.map((item: any) => {
-                  const Icon = item.icon;
-                  const isActive =
-                    location.pathname === item.to ||
-                    location.pathname.startsWith(`${item.to}/`) ||
-                    (item.search &&
-                      (location.search as Record<string, string | undefined>)?.view ===
-                        item.search.view);
-
-                  return (
-                    <SidebarMenuItem key={item.title}>
-                      <SidebarMenuButton asChild isActive={isActive} tooltip={item.title}>
-                        <Link to={item.to} search={item.search}>
-                          {Icon ? <Icon className="h-4 w-4" /> : null}
-                          <span>{item.title}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+    <Sidebar collapsible="icon" className="border-r border-sidebar-border/40">
+      <SidebarHeader className="border-b border-sidebar-border/30 pb-3">
+        <Link to={isHospital ? "/hospital" : "/dashboard"} className="flex items-center gap-3 px-2 py-2.5">
+          <div className="relative shrink-0 rounded-lg bg-sidebar-accent/60 p-1.5 backdrop-blur-sm">
+            <img src={logo} alt="" className="relative h-7 w-7" />
+          </div>
+          {!collapsed && (
+            <div className="leading-tight min-w-0">
+              <div className="font-bold text-sidebar-foreground text-sm tracking-wide truncate">{hospital.hospital?.name?.toUpperCase() || "VICAR SPECIALIST HOSPITAL"}</div>
+              <div className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-sidebar-foreground/80">
+                <RoleIcon className="h-3 w-3" />
+                {primaryRole ? ROLE_LABEL[primaryRole] : "Account"}
+              </div>
+            </div>
+          )}
+        </Link>
+      </SidebarHeader>
+      <SidebarContent className="gap-1 py-2">
+        {groups.map((group) => <SidebarGroup key={group.label} className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2"><MenuItemWithDropdown item={{ title: group.label, to: "", icon: ROLE_ICON[key], isDropdown: true, options: group.items }} active={group.items.some((item) => pathname === item.to)} collapsed={collapsed} pathname={pathname} /></SidebarMenu></SidebarGroupContent></SidebarGroup>)}
+        <div ref={workspaceNavigation?.setTarget} className="group-data-[collapsible=icon]:hidden" />
       </SidebarContent>
-
-      <div className="mt-auto border-t border-sidebar-border/60 p-2">
-        <button
-          type="button"
-          onClick={() => void signOut()}
-          className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 hover:text-red-700"
-        >
+      <SidebarFooter className="border-t border-sidebar-border/30 pt-2 pb-3">
+        {!collapsed && user && (
+          <div className="px-3 pb-2 text-[11px] text-sidebar-foreground/70 truncate">
+            {profile?.full_name ?? user.email}
+          </div>
+        )}
+        <Button variant="ghost" size="sm" onClick={signOut} className="justify-start h-9 px-3 mx-2">
           <LogOut className="h-4 w-4" />
-          <span>Logout</span>
-        </button>
-      </div>
+          {!collapsed && <span className="ml-2 text-[13px]">Sign out</span>}
+        </Button>
+      </SidebarFooter>
     </Sidebar>
   );
 }

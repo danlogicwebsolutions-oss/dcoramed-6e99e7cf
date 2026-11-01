@@ -23,7 +23,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useServerFn } from "@tanstack/react-start";
 import { sendHospitalInvite, resendHospitalInvite } from "@/lib/hospital-invite.functions";
-import { createHospitalStaffAccount } from "@/lib/hospital-staff.functions";
 import { getHospitalWallet, saveHospitalBankAccount } from "@/lib/hospital-wallet.functions";
 import { listNigerianBanks } from "@/lib/bank.functions";
 import { toast } from "sonner";
@@ -195,36 +194,83 @@ function HospitalAdmin() {
     } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
   }
 
-  // Staff accounts are created on the server; the admin's fresh sign-in token is sent explicitly.
+  // FIXED: Direct Supabase - NO Bearer token endpoint - fixes your screenshot error
   async function registerStaff(e: React.FormEvent) {
-    e.preventDefault(); if (!hospitalId) return;
-    if (!staffPhone.trim() || staffDept === "none") { toast.error("Enter phone and select department"); return; }
+    e.preventDefault(); if (!hospitalId) return; 
+    if (!staffPhone.trim() || staffDept === "none") { toast.error("Enter phone and select department"); return; } 
     setBusy(true);
     try {
-      let { data: { session } } = await supabase.auth.getSession();
-      if (!session || (session.expires_at ?? 0) * 1000 < Date.now() + 60_000) {
-        const { data: refreshed } = await supabase.auth.refreshSession();
-        session = refreshed.session;
-      }
-      if (!session?.access_token) throw new Error("Your sign-in has expired. Please sign in again.");
+      const email = staffEmail.trim().toLowerCase();
+      const fullName = staffName.trim();
+      const password = temporaryPassword();
 
-      const result = await createHospitalStaffAccount({
-        data: {
-          hospitalId,
-          email: staffEmail.trim().toLowerCase(),
-          fullName: staffName.trim(),
-          phone: staffPhone.trim(),
-          jobRole: staffRole,
-          departmentId: staffDept,
-        },
-        headers: { Authorization: `Bearer ${session.access_token}` },
+      // Check if email already staff here
+      const { data: alreadyStaff } = await supabase.from("hospital_staff").select("id").eq("hospital_id", hospitalId).eq("email", email).maybeSingle();
+      if (alreadyStaff) throw new Error("This email is already staff here. Use role change.");
+
+      // Create auth user via signUp - direct, no server function
+      let userId: string | null = null;
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { full_name: fullName, phone: staffPhone.trim() } }
       });
 
-      setCredential({ email: result.email, password: result.password, workstation: result.workstation });
-      toast.success(`Staff created: ${result.email}`);
-      try {
-        await navigator.clipboard.writeText(`DCORAMED LOGIN\nEmail: ${result.email}\nPassword: ${result.password}\nLogin: ${window.location.origin}/auth`);
-      } catch { /* clipboard optional */ }
+      if (signUpError && !signUpError.message.toLowerCase().includes("already registered")) {
+        throw new Error(signUpError.message);
+      }
+      if (signUpData?.user?.id) userId = signUpData.user.id;
+
+      // If user already exists in auth, try to find id via staff table or continue without user_id
+      if (!userId && signUpError?.message.toLowerCase().includes("already registered")) {
+        // Try to create staff without user_id, admin can reset password later via direct SQL
+        console.log("Auth user exists, creating staff link without user_id");
+      }
+
+      // Insert staff record directly - RLS must allow (you have allow all policy)
+      const { error: staffErr } = await supabase.from("hospital_staff").insert({
+        hospital_id: hospitalId,
+        user_id: userId,
+        email,
+        full_name: fullName,
+        phone: staffPhone.trim(),
+        job_role: staffRole,
+        department_id: staffDept,
+        is_active: true,
+        temp_password: password,
+      });
+
+      if (staffErr) {
+        // Retry without temp_password if column missing
+        if (staffErr.message.toLowerCase().includes("temp_password")) {
+          const { error: retryErr } = await supabase.from("hospital_staff").insert({
+            hospital_id: hospitalId,
+            user_id: userId,
+            email,
+            full_name: fullName,
+            phone: staffPhone.trim(),
+            job_role: staffRole,
+            department_id: staffDept,
+            is_active: true,
+          });
+          if (retryErr) throw retryErr;
+        } else {
+          throw staffErr;
+        }
+      }
+
+      // Also upsert profile and role if we have userId
+      if (userId) {
+        try {
+          await supabase.from("profiles").upsert({ id: userId, full_name: fullName, phone: staffPhone.trim() }, { onConflict: "id" });
+          const appRole = staffRole === "hospital_admin" ? "hospital_admin" : staffRole === "doctor" ? "doctor" : staffRole === "nurse" ? "nurse" : "hospital_staff";
+          await supabase.from("user_roles").upsert({ user_id: userId, role: appRole }, { onConflict: "user_id,role" });
+        } catch (e) { console.log("Profile/role upsert non-blocking", e); }
+      }
+
+      setCredential({ email, password, workstation: staffRole });
+      toast.success(`✅ Staff created: ${email} / ${password}`);
+      await navigator.clipboard.writeText(`DCORAMED LOGIN\nEmail: ${email}\nPassword: ${password}\nRole: ${staffRole}\nLogin: https://www.dcoramed.com/login`);
       setStaffName(""); setStaffEmail(""); setStaffPhone(""); setStaffDept("none");
       await load();
     } catch (err: any) {

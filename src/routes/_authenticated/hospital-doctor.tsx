@@ -32,6 +32,7 @@ function DoctorWorkspace() {
     if (!hospitalId) { setLoading(false); return; }
     setLoading(true);
     try {
+      // PRIMARY: stage=doctor and status=open - this is your 9 rows
       const { data: encounters, error } = await supabase
         .from("hospital_encounters")
         .select("*")
@@ -54,7 +55,7 @@ function DoctorWorkspace() {
       const encIds = encounters.map((e: any) => e.id);
 
       const [patientsRes, vitalsRes] = await Promise.all([
-        supabase.from("hospital_patients").select("id, full_name, mrn, phone, gender, date_of_birth").in("id", patientIds),
+        supabase.from("hospital_patients").select("id, full_name, mrn, hospital_file_number, phone, gender, date_of_birth").in("id", patientIds),
         supabase.from("hospital_vitals").select("*").in("encounter_id", encIds).order("created_at", { ascending: false }),
       ]);
 
@@ -98,6 +99,7 @@ function DoctorWorkspace() {
     if (!selected || !note.trim()) { toast.error("Enter notes"); return; }
     setSaving(true);
     try {
+      // Try consultation_notes table
       const { error } = await supabase.from("hospital_consultation_notes").insert({
         encounter_id: selected.id,
         hospital_id: hospitalId,
@@ -136,8 +138,6 @@ function DoctorWorkspace() {
     return name.includes(search.toLowerCase()) || fileNo.includes(search.toLowerCase());
   });
 
-  const v = selected?.vital || selected?.vitals?.[0];
-
   if (loading) {
     return (
       <HospitalPortalShell ctx={ctx} title="Doctor Workstation" description="Loading queue..." allowed={["doctor", "hospital_admin", "hospital_doctor"]}>
@@ -147,114 +147,58 @@ function DoctorWorkspace() {
   }
 
   return (
-    <HospitalPortalShell ctx={ctx} title="Doctor Workstation" description={`Welcome Dr. ${ctx.profile?.full_name || "Doctor"} • ${ctx.hospital?.name || "Hospital"} • ${queue.length} awaiting`} allowed={["doctor", "hospital_admin", "hospital_doctor"]}>
+    <HospitalPortalShell ctx={ctx} title="Doctor Workstation" description={`Welcome Dr. ${ctx.profile?.full_name || "Doctor"} • ${ctx.hospital?.name || "Hospital"} • ${queue.length} awaiting`} allowed={["doctor", "hospital_admin", "hospital_doctor", "hospital_admin"]}>
       <div className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-3">
-          <Card className="rounded-2xl border-blue-200 bg-gradient-to-br from-blue-100 to-indigo-200"><CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-black text-slate-800">Pending</CardTitle><Stethoscope className="h-4 w-4 text-blue-700" /></CardHeader><CardContent className="text-3xl font-black text-slate-800">{queue.length}</CardContent></Card>
-          <Card className="rounded-2xl border-emerald-200 bg-gradient-to-br from-emerald-100 to-teal-200"><CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-black text-slate-800">Reviewed</CardTitle><CheckCircle className="h-4 w-4 text-emerald-700" /></CardHeader><CardContent className="text-3xl font-black text-slate-800">{stats.completed}</CardContent></Card>
-          <Card className="rounded-2xl border-violet-200 bg-gradient-to-br from-violet-100 to-purple-200"><CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-black text-slate-800">Today</CardTitle><Users className="h-4 w-4 text-violet-700" /></CardHeader><CardContent className="text-3xl font-black text-slate-800">{stats.today}</CardContent></Card>
+          <Card className="rounded-2xl border-blue-200 bg-gradient-to-br from-blue-100 to-indigo-200"><CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-xs uppercase text-blue-800">In Queue</CardTitle><Users className="w-4 h-4 text-blue-700" /></CardHeader><CardContent><p className="text-3xl font-black text-blue-900">{stats.pending}</p><p className="text-xs text-blue-700">Awaiting consultation</p></CardContent></Card>
+          <Card className="rounded-2xl border-emerald-200 bg-gradient-to-br from-emerald-100 to-teal-200"><CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-xs uppercase text-emerald-800">Today</CardTitle><Activity className="w-4 h-4 text-emerald-700" /></CardHeader><CardContent><p className="text-3xl font-black text-emerald-900">{stats.today}</p><p className="text-xs text-emerald-700">Total assigned</p></CardContent></Card>
+          <Card className="rounded-2xl border-violet-200 bg-gradient-to-br from-violet-100 to-purple-200"><CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-xs uppercase text-violet-800">Completed</CardTitle><CheckCircle className="w-4 h-4 text-violet-700" /></CardHeader><CardContent><p className="text-3xl font-black text-violet-900">{stats.completed}</p><p className="text-xs text-violet-700">Done</p></CardContent></Card>
         </div>
 
         <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-6">
           <Card className="rounded-2xl border-slate-200">
-            <CardHeader className="border-b flex flex-row items-center justify-between"><CardTitle className="text-sm font-black flex items-center gap-2"><Stethoscope className="w-4 h-4" /> Awaiting Consultation ({queue.length})</CardTitle><Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search file or name..." className="h-8 w-52 text-xs" /></CardHeader>
+            <CardHeader className="border-b flex flex-row items-center justify-between"><CardTitle className="text-sm font-black flex items-center gap-2"><Stethoscope className="w-4 h-4" /> Awaiting Consultation ({filtered.length})</CardTitle><div className="flex gap-2"><Input placeholder="Search file or name..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 w-48 text-xs rounded-full" /><Button size="sm" variant="outline" onClick={() => void loadQueue()}>Refresh</Button></div></CardHeader>
             <CardContent className="p-0">
               {filtered.length === 0 ? (
-                <div className="p-10 text-center"><AlertCircle className="w-8 h-8 mx-auto text-slate-300 mb-2" /><p className="text-sm font-bold">No patients in doctor queue</p><p className="text-xs text-slate-500">Please wait for the next patient</p></div>
+                <div className="p-10 text-center"><AlertCircle className="w-8 h-8 mx-auto text-slate-300 mb-2" /><p className="text-sm font-bold">No patients in doctor queue</p><p className="text-xs text-slate-400">Your SQL shows 9 in doctor_queue - check if hospital_id matches</p><p className="text-[11px] mt-2 font-mono bg-slate-50 p-2 rounded">hospital_id: {hospitalId?.slice(0,8)}...</p></div>
               ) : filtered.map((p) => {
-                const patient = p.patient || {};
-                const name = patient.full_name || "Unknown";
-                const chartId = patient.hospital_file_number || patient.mrn || p.hospital_patient_id || "--";
-                return (
-                  <div key={p.id} className={`p-4 border-b last:border-0 flex justify-between items-start ${selected?.id === p.id ? "bg-blue-50 border-l-4 border-l-blue-500" : "hover:bg-slate-50"}`}>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-bold text-sm truncate">{name} <Badge variant="outline" className="ml-2 text-[10px]">{chartId}</Badge></p>
-                      <p className="text-[11px] text-slate-500 truncate">{p.chief_complaint || "No complaint"} • {new Date(p.created_at).toLocaleTimeString()} • <Badge className="text-[10px] bg-slate-200 text-slate-700">doctor</Badge></p>
-                      {p.vital && (
-                        <div className="flex gap-1.5 mt-2 flex-wrap">
-                          {(p.vital.systolic_bp || p.vital.systolic) && <span className="text-[11px] bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">{p.vital.systolic_bp || p.vital.systolic}/{p.vital.diastolic_bp || p.vital.diastolic} mmHg</span>}
-                          {(p.vital.pulse_bpm || p.vital.pulse) && <span className="text-[11px] bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-full">{p.vital.pulse_bpm || p.vital.pulse} bpm</span>}
-                          {(p.vital.temperature_c || p.vital.temperature) && <span className="text-[11px] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">{p.vital.temperature_c || p.vital.temperature}°C</span>}
-                          {(p.vital.spo2_percent || p.vital.spo2) && <span className="text-[11px] bg-cyan-50 border border-cyan-200 px-2 py-0.5 rounded-full">{p.vital.spo2_percent || p.vital.spo2}% SpO2</span>}
-                        </div>
-                      )}
+                  const v = p.vital || p.vitals?.[0];
+                  return (
+                    <div key={p.id} className={`p-4 border-b last:border-0 flex justify-between items-start ${selected?.id === p.id ? "bg-blue-50 border-l-4 border-l-blue-500" : "hover:bg-slate-50"}`}>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-sm truncate">{p.patient?.full_name || "Unknown"} <Badge variant="outline" className="ml-2 text-[10px]">{p.patient?.hospital_file_number || p.patient?.mrn || p.id.slice(0,6)}</Badge></p>
+                        <p className="text-[11px] text-slate-500 truncate">{p.chief_complaint || "No complaint"} • {new Date(p.created_at).toLocaleTimeString()} • <Badge className="text-[10px] h-4">{p.stage}</Badge></p>
+                        {v && (
+                          <div className="flex gap-1.5 mt-2 flex-wrap">
+                            {(v.systolic_bp || v.systolic) && <span className="text-[11px] bg-red-50 border border-red-200 px-2 py-0.5 rounded-full flex items-center gap-1"><Heart className="w-3 h-3" /> {v.systolic_bp || v.systolic}/{v.diastolic_bp || v.diastolic}</span>}
+                            {(v.pulse_bpm || v.pulse) && <span className="text-[11px] bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-full">{v.pulse_bpm || v.pulse} bpm</span>}
+                            {(v.temperature_c || v.temperature) && <span className="text-[11px] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full flex items-center gap-1"><Thermometer className="w-3 h-3" /> {v.temperature_c || v.temperature}°C</span>}
+                            {(v.spo2_percent || v.spo2) && <span className="text-[11px] bg-cyan-50 border border-cyan-200 px-2 py-0.5 rounded-full">{v.spo2_percent || v.spo2}% SpO2</span>}
+                            {v.weight_kg && <span className="text-[11px] bg-slate-50 border px-2 py-0.5 rounded-full">{v.weight_kg}kg</span>}
+                          </div>
+                        )}
+                      </div>
+                      <Button size="sm" onClick={() => { setSelected(p); setMsg(""); }} className="rounded-full bg-[#0f766e] text-xs ml-3 shrink-0">Open Chart</Button>
                     </div>
-                    <Button size="sm" onClick={() => { setSelected(p); setMsg(""); }} className="rounded-full bg-[#0f766e] text-xs ml-3 shrink-0">Open Chart</Button>
-                  </div>
-                );
-              })}
+                  );
+                })}
             </CardContent>
           </Card>
 
-          <div className="space-y-4">
-            {!selected ? (
-              <Card className="rounded-2xl border-slate-200">
-                <CardContent className="p-6 text-center text-sm text-slate-500">
-                  Click <span className="font-bold text-slate-700">Open Chart</span> to load the patient chart.
-                </CardContent>
-              </Card>
-            ) : (
-              <Card className="overflow-hidden rounded-2xl border-2 border-teal-200 bg-white shadow-xl">
-                <CardHeader className="flex flex-row items-center justify-between border-b bg-teal-50 py-3">
-                  <div>
-                    <p className="text-[12px] uppercase tracking-wide text-[#0f3d2e]/60">Charting</p>
-                    <h3 className="text-[18px] font-black text-[#0f3d2e]">{selected.patient?.full_name || "Patient"} • {selected.patient?.hospital_file_number || selected.patient?.mrn || selected.hospital_patient_id}</h3>
-                  </div>
-                  <Button variant="outline" className="rounded-full bg-white" onClick={() => setSelected(null)}>Back</Button>
-                </CardHeader>
-
-                <CardContent className="space-y-5 p-4">
-                  <div className="rounded-xl border border-teal-100 bg-teal-50 p-3">
-                    <p className="text-[12px] font-black text-[#0f3d2e]">Vitals from Nurse Triage:</p>
-                    <p className="mt-1 text-[12px] text-slate-700">
-                      Temp: {v?.temperature_c ?? v?.temperature ?? "--"}°C | BP: {v?.systolic_bp ?? v?.systolic ?? "--"}/{v?.diastolic_bp ?? v?.diastolic ?? "--"} | Pulse: {v?.pulse_bpm ?? v?.pulse ?? "--"} | SpO2: {v?.spo2_percent ?? v?.spo2 ?? "--"}% | Weight: {v?.weight_kg ?? "--"} kg
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                    <p className="text-[12px] font-black text-[#0f3d2e]">Patient:</p>
-                    <div className="mt-2 grid gap-2 sm:grid-cols-2 text-[12px] text-slate-700">
-                      <div><span className="font-bold">Name:</span> {selected.patient?.full_name || "N/A"}</div>
-                      <div><span className="font-bold">Phone:</span> {selected.patient?.phone || "N/A"}</div>
-                      <div><span className="font-bold">File:</span> {selected.patient?.hospital_file_number || selected.patient?.mrn || "N/A"}</div>
-                      <div><span className="font-bold">HMO:</span> {selected.patient?.hmo_name || "Private"}</div>
-                      <div><span className="font-bold">Complaint:</span> {selected.chief_complaint || "—"}</div>
-                      <div><span className="font-bold">Hospital:</span> {ctx.hospital?.name || "Hospital"}</div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-[11px] font-black text-[#0f3d2e]">Clinical Notes / Diagnosis / Plan</label>
-                    <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="History, examination, assessment, plan..." className="min-h-[140px]" />
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" className="text-xs" onClick={() => setNote((prev) => prev + "\n- Prescribe: Paracetamol 500mg")}>+ Prescription</Button>
-                    <Button variant="outline" size="sm" className="text-xs" onClick={() => setNote((prev) => prev + "\n- Investigations: FBC, CMP")}>+ Investigation</Button>
-                    <Button variant="outline" size="sm" className="text-xs" onClick={() => setNote((prev) => prev + "\n- Follow up in 1 week")}>+ Follow-up</Button>
-                  </div>
-
-                  <div className="rounded-xl border border-slate-200 bg-white p-3">
-                    <div className="mb-2 flex items-center gap-2 text-[12px] font-black text-[#0f3d2e]"><FileText className="h-4 w-4" /> Clinical summary</div>
-                    <p className="text-[12px] text-slate-600">{note.trim() || "No chart notes yet. Start by documenting the patient assessment and plan."}</p>
-                  </div>
-
-                  <div className="flex gap-2 pt-2">
-                    <Button onClick={saveConsultation} disabled={saving || !note.trim()} className="flex-1 bg-[#0f766e] font-bold rounded-xl">
-                      {saving ? "Saving..." : "Save Consultation"}
-                    </Button>
-                    <Button variant="outline" className="rounded-xl" onClick={() => setNote("")}>Clear</Button>
-                  </div>
-
-                  {msg && <p className="text-xs text-center p-2 rounded-xl bg-emerald-50 text-emerald-700">{msg}</p>}
-                </CardContent>
-              </Card>
-            )}
-          </div>
+          <Card className="rounded-2xl border-slate-200">
+            <CardHeader className="border-b"><CardTitle className="text-sm font-black">{selected ? `Charting: ${selected.patient?.full_name} • ${selected.patient?.hospital_file_number || selected.patient?.mrn}` : "Select patient to chart"}</CardTitle>{selected?.vital && <div className="mt-2 text-xs bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl"><p className="font-bold text-emerald-900">Vitals from Nurse Triage:</p><p className="mt-1 text-slate-700">Temp: {selected.vital.temperature_c || selected.vital.temperature}°C | BP: {selected.vital.systolic_bp || selected.vital.systolic}/{selected.vital.diastolic_bp || selected.vital.diastolic} | Pulse: {selected.vital.pulse_bpm || selected.vital.pulse} | SpO2: {selected.vital.spo2_percent || selected.vital.spo2}% | Wt: {selected.vital.weight_kg}kg | Pain: {selected.vital.pain_score}/10</p>{selected.vital.notes && <p className="mt-1 italic">Notes: {selected.vital.notes}</p>}</div>}</CardHeader>
+            <CardContent className="p-4 space-y-4">
+              {!selected ? <p className="text-xs text-slate-400 py-10 text-center">Click Open Chart on a patient<br/>You have {queue.length} patients awaiting</p> : <>
+                <div className="bg-slate-50 rounded-xl p-3 text-xs space-y-1"><p><span className="font-bold">Patient:</span> {selected.patient?.full_name} • {selected.patient?.phone || "No phone"}</p><p><span className="font-bold">File:</span> {selected.patient?.hospital_file_number || selected.patient?.mrn}</p><p><span className="font-bold">Complaint:</span> {selected.chief_complaint || "—"}</p></div>
+                <div><label className="text-xs font-bold">Clinical Notes / Diagnosis / Plan</label><Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="History, examination, diagnosis, treatment plan..." className="min-h-[160px] mt-1 text-sm" /></div>
+                <div className="grid grid-cols-2 gap-2"><Button variant="outline" size="sm" className="text-xs" onClick={() => setNote(prev => prev + "\n- Prescribe: Paracetamol 500mg")}>+ Prescription</Button><Button variant="outline" size="sm" className="text-xs" onClick={() => setNote(prev => prev + "\n- Order: FBC")}>+ Lab Order</Button></div>
+                <Button onClick={saveConsultation} disabled={saving || !note.trim()} className="w-full bg-[#0f766e] rounded-xl font-bold"><FileText className="w-4 h-4 mr-2" />{saving ? "Saving..." : "Save & Send to Pharmacy"}</Button>
+                {msg && <p className="text-xs text-center p-2 rounded-xl bg-emerald-50 text-emerald-700">{msg}</p>}
+              </>}
+            </CardContent>
+          </Card>
         </div>
       </div>
     </HospitalPortalShell>
   );
 }
-
-export default DoctorWorkspace;
