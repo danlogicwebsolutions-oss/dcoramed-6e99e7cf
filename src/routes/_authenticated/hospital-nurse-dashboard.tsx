@@ -200,7 +200,7 @@ function NurseDashboard() {
               <div className="space-y-1">
                 {[
                   { label: "Dashboard", icon: LayoutGrid, go: () => window.scrollTo({ top: 0, behavior: "smooth" }), active: true },
-                  { label: "Patients", icon: Users, go: () => navigate({ to: "/hospital-admissions" }) },
+                  { label: "Patients", icon: Users, go: () => navigate({ to: "/hospital-patients" }) },
                   { label: "Triage", icon: Flag, go: () => navigate({ to: "/hospital-nurse" }) },
                   { label: "Vitals Entry", icon: HeartPulse, go: () => document.getElementById("vitals-form")?.scrollIntoView({ behavior: "smooth" }) },
                   { label: "Medications", icon: Pill, go: () => navigate({ to: "/hospital-injections" }) },
@@ -236,17 +236,17 @@ function NurseDashboard() {
           <div className="space-y-5">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[
-                { label: "Patients Under Care", value: openCount, sub: `+${admittedToday} admitted today`, cls: "bg-vivid-teal", icon: UserRound },
-                { label: "Pending Vitals", value: triage.length, sub: "In triage", cls: "bg-vivid-amber", icon: HeartPulse },
-                { label: "Meds Due", value: meds.length, sub: meds[0] ? `Next: ${meds[0].medication}` : "None pending", cls: "bg-vivid-violet", icon: Syringe },
-                { label: "Critical Alerts", value: critical, sub: "High priority", cls: "bg-vivid-rose", icon: AlertTriangle },
+                { label: "Patients Under Care", value: openCount, sub: `+${admittedToday} admitted today`, cls: "bg-vivid-teal", icon: UserRound, to: "/hospital-patients" },
+                { label: "Pending Vitals", value: triage.length, sub: "In triage", cls: "bg-vivid-amber", icon: HeartPulse, to: "/hospital-nurse" },
+                { label: "Meds Due", value: meds.length, sub: meds[0] ? `Next: ${meds[0].medication}` : "None pending", cls: "bg-vivid-violet", icon: Syringe, to: "/hospital-injections" },
+                { label: "Critical Alerts", value: critical, sub: "High priority", cls: "bg-vivid-rose", icon: AlertTriangle, to: "/hospital-nurse" },
               ].map((m) => (
-                <div key={m.label} className={`relative overflow-hidden rounded-2xl p-4 shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl ${m.cls}`}>
+                <Link key={m.label} to={m.to as "/hospital-nurse"} className={`relative block overflow-hidden rounded-2xl p-4 shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl ${m.cls}`}>
                   <m.icon className="absolute -right-2 -top-2 h-14 w-14 opacity-20" />
                   <div className="text-xs font-semibold opacity-90">{m.label}</div>
                   <div className="text-3xl font-extrabold">{m.value}</div>
                   <div className="mt-1 flex items-center gap-1 truncate text-[11px] opacity-90"><m.icon className="h-3 w-3 shrink-0" />{m.sub}</div>
-                </div>
+                </Link>
               ))}
             </div>
 

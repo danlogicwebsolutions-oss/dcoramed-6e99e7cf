@@ -22,6 +22,7 @@ export const HOSPITAL_STATIONS: Record<string, string[]> = {
   // Clinical - 11 modules
   "/hospital-nurse": ["nurse", "hospital_admin"],
   "/hospital-nurse-dashboard": ["nurse", "hospital_admin"],
+  "/hospital-patients": ["nurse", "doctor", "receptionist", "hospital_admin"],
   "/hospital-injections": ["nurse", "hospital_admin"],
   "/hospital-doctor": ["doctor", "hospital_admin"],
   "/hospital-doctor-dashboard": ["doctor", "hospital_admin"],
