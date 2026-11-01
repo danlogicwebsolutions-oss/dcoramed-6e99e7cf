@@ -45,12 +45,8 @@ function Dashboard() {
         <div>
           <h1 className="text-2xl font-semibold text-primary">Welcome, {name}</h1>
           <p className="text-sm text-muted-foreground">
-            {primaryRole === 'hospital_admin' ? 'VICAR SPECIALIST HOSPITAL - Owner: vicarclinic@gmail.com' : 
-             primaryRole === 'nhis_front_desk' ? 'VICAR SPECIALIST HOSPITAL - Staff: Faith Ojo (NHIS Desk)' :
-             'Your role-tailored workspace - 39 Modules Linked to Admin.'}
+            Your role-tailored workspace.
           </p>
-          {primaryRole === 'nhis_front_desk' && <Badge className="mt-2 bg-blue-600">STAFF OF VICAR - efbdcd21-ff60-4364-ac4f-2a38b2e49ada</Badge>}
-          {primaryRole === 'hospital_admin' && <Badge className="mt-2 bg-amber-500">OWNER - vicarclinic@gmail.com</Badge>}
         </div>
         <div className="flex flex-wrap gap-1.5">
           {roles.length === 0 && <Badge variant="outline">No role assigned</Badge>}
