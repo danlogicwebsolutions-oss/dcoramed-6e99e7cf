@@ -453,7 +453,7 @@ function DoctorWorkstation() {
                               items={DOSE_AMOUNTS.map((a) => ({ value: a, label: `${a} ${rxForm.doseUnit ?? "mg"}` }))}
                             />
                             <Select value={rxForm.doseUnit ?? "mg"} onValueChange={(v) => setRxForm({ ...rxForm, doseUnit: v })}>
-                              <SelectTrigger aria-label="Dose unit" className="w-28 shrink-0"><SelectValue placeholder="Unit" /></SelectTrigger>
+                              <SelectTrigger aria-label="Dose unit" className="w-24 shrink-0"><SelectValue placeholder="Unit" /></SelectTrigger>
                               <SelectContent>{DOSE_UNITS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
                             </Select>
                           </div>
