@@ -162,7 +162,7 @@ function NurseDashboard() {
   return (
     <div className="min-h-screen bg-muted p-3 sm:p-6">
       <div className="mx-auto max-w-[1400px] overflow-hidden rounded-3xl bg-background shadow-xl">
-        <header className="flex flex-wrap items-center gap-4 bg-gradient-to-r from-primary to-primary-bright px-5 py-5 text-primary-foreground sm:px-8">
+        <header className="flex flex-wrap items-center gap-4 bg-primary px-5 py-5 text-primary-foreground sm:px-8">
           <div className="flex items-center gap-3">
             {logoUrl
               ? <img src={logoUrl} alt={ctx.hospital?.name ?? "Hospital logo"} className="h-12 w-12 rounded-lg bg-card object-contain p-1" />
@@ -275,7 +275,7 @@ function NurseDashboard() {
                 })}
               </div>
 
-              <div className="mt-5 border-t border-border pt-4">
+              <div id="vitals-form" className="mt-5 border-t border-border pt-4">
                 <h3 className="text-lg font-bold">Vitals Entry Form</h3>
                 <p className="mb-3 text-xs text-muted-foreground">Record latest patient vitals</p>
                 <div className="grid grid-cols-[1fr_1.3fr] items-center gap-x-4 gap-y-2 text-sm">
@@ -296,10 +296,9 @@ function NurseDashboard() {
                 </div>
                 <label className="mt-3 block text-sm">Notes</label>
                 <textarea rows={2} className={field} placeholder="Enter notes, symptoms, observations..." value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-                <div className="mt-3 grid grid-cols-3 gap-2">
+                <div className="mt-3 grid grid-cols-[1fr_1.4fr] gap-2">
                   <button onClick={() => setForm({ ...EMPTY })} className="rounded-lg bg-muted py-2.5 text-sm font-semibold">Clear</button>
-                  <button disabled={busy} onClick={() => void submitVitals(false)} className="rounded-lg border border-primary py-2.5 text-sm font-semibold text-primary disabled:opacity-60">Save Vitals</button>
-                  <button disabled={busy} onClick={() => void submitVitals(true)} className="flex items-center justify-center gap-1 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"><SendHorizontal className="h-4 w-4" />Send to Doctor</button>
+                  <button disabled={busy} onClick={() => void submitVitals(true)} className="flex items-center justify-center gap-1 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"><SendHorizontal className="h-4 w-4" />Submit Vitals</button>
                 </div>
               </div>
             </div>
@@ -363,7 +362,7 @@ function NurseDashboard() {
               <div className="text-xs text-muted-foreground">HR Trend — Last 4h</div>
             </section>
 
-            <section>
+            <section id="nurse-tasks">
               <h2 className="text-lg font-bold">Upcoming Tasks</h2>
               <div className="mt-2 space-y-2">
                 {triage.length === 0 && meds.length === 0 && <p className="text-sm text-muted-foreground">No pending tasks.</p>}
