@@ -33,13 +33,14 @@ export const Route = createFileRoute("/_authenticated/hospital-pharmacy")({
 type Encounter = {
   id: string;
   stage: string;
+  hospital_patient_id?: string | null;
   patient: { mrn: string; full_name: string; nhis_id: string | null; hmo_name: string | null; hmo_provider: string | null } | null;
 };
 type Rx = {
   batch_number: string | null; pharmacy_vetted_at: string | null; pharmacy_note: string | null;
   id: string; encounter_id: string; medication: string; dosage: string | null; frequency: string | null;
   duration: string | null; quantity: number | null; instructions: string | null; status: string; unit_price_kobo: number | null;
-  release_status: string; amount_due_kobo: number; amount_paid_kobo: number; payer_type: string; copay_percent: number; preauth_code: string | null;
+  release_status: string; amount_due_kobo: number; amount_paid_kobo: number; payer_type: string; copay_percent: number; preauth_code: string | null; route?: string | null;
 };
 
 function PharmacyStation() {
@@ -58,7 +59,7 @@ function PharmacyStation() {
     if (!hospitalId) return;
     const { data, error } = await supabase
       .from("hospital_prescriptions")
-      .select("id, encounter_id, medication, dosage, frequency, duration, quantity, instructions, status, unit_price_kobo, release_status, amount_due_kobo, amount_paid_kobo, payer_type, copay_percent, preauth_code, batch_number, pharmacy_vetted_at, pharmacy_note")
+      .select("id, encounter_id, medication, dosage, frequency, duration, quantity, instructions, status, unit_price_kobo, release_status, amount_due_kobo, amount_paid_kobo, payer_type, copay_percent, preauth_code, batch_number, pharmacy_vetted_at, pharmacy_note, route")
       .eq("hospital_id", hospitalId)
       .order("created_at", { ascending: false });
     if (error) { setLoading(false); setLoadError("Could not load prescriptions."); toast.error("Could not load prescriptions. Please retry."); return; }
@@ -66,7 +67,7 @@ function PharmacyStation() {
     const ids = [...new Set(prescriptions.map((p) => p.encounter_id))];
     if (!ids.length) { setRows([]); setScripts([]); setLoading(false); setLoadError(null); return; }
     const { data: enc, error: encounterError } = await supabase.from("hospital_encounters")
-      .select("id, stage, patient:hospital_patients(mrn, full_name, nhis_id, hmo_name, hmo_provider)").eq("hospital_id", hospitalId)
+      .select("id, stage, hospital_patient_id, patient:hospital_patients(mrn, full_name, nhis_id, hmo_name, hmo_provider)").eq("hospital_id", hospitalId)
       .in("id", ids).order("created_at", { ascending: false });
     if (encounterError) { setLoading(false); setLoadError("Could not load prescription visits."); toast.error("Could not load prescription visits. Please retry."); return; }
     setRows((enc ?? []) as unknown as Encounter[]);
@@ -218,7 +219,7 @@ function PharmacyStation() {
                   {items.map((i) => (
                     <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-3 text-sm">
                       <div>
-                        <p className="font-medium">{i.medication} {i.dosage ?? ""}</p>
+                        <p className="font-medium">{i.medication} {i.dosage ?? ""} {i.route && i.route !== "oral" ? <Badge variant="outline" className="ml-1 uppercase">{i.route}</Badge> : null}</p>
                         <p className="text-xs text-muted-foreground">
                           {[i.frequency, i.duration, i.quantity ? `Qty ${i.quantity}` : null, i.instructions].filter(Boolean).join(" · ")}
                         </p>
@@ -264,7 +265,7 @@ function PharmacyStation() {
                     </div>
                   );
                 })()}
-                <Button size="sm" disabled={busy !== null || !allDone || e.stage !== "pharmacy"} variant={allDone ? "default" : "outline"} onClick={() => finishVisit(e.id, (e as { hospital_patient_id?: string }).hospital_patient_id)}>
+                <Button size="sm" disabled={busy !== null || !allDone || e.stage !== "pharmacy"} variant={allDone ? "default" : "outline"} onClick={() => finishVisit(e.id, e.hospital_patient_id)}>
                   Finish visit
                 </Button>
               </CardContent>
