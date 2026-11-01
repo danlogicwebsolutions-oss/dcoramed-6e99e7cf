@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useHospital, JOB_ROLES, JOB_ROLE_LABEL, STAGE_LABEL, type JobRole, type Stage } from "@/hooks/use-hospital";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
 import { ServicePriceEditor } from "@/components/hospital/service-price-editor";
+import { PrivateTariffEditor } from "@/components/hospital/private-tariff-editor";
 import { MedicalCatalogEditor } from "@/components/hospital/medical-catalog-editor";
 import { NhisPriceEditor } from "@/components/hospital/nhis-price-editor";
 import { HospitalBrandingSettings } from "@/components/hospital/hospital-branding-settings";
@@ -338,7 +339,7 @@ function HospitalAdmin() {
         </div>
       )}
 
-      {hospitalId && (<>{section === "catalog" && <MedicalCatalogEditor hospitalId={hospitalId} />}{section === "prices" && <ServicePriceEditor hospitalId={hospitalId} />}{section === "tariffs" && <NhisPriceEditor hospitalId={hospitalId} />}{section === "settings" && <div className="space-y-6"><HospitalBrandingSettings ctx={ctx} /><ServerUrlSettings hospitalId={hospitalId} /></div>}{section === "broadcasts" && <BroadcastManager hospitalId={hospitalId} />}{section === "ai" && <HospitalAiCredits hospitalId={hospitalId} />}</>)}
+      {hospitalId && (<>{section === "catalog" && <MedicalCatalogEditor hospitalId={hospitalId} />}{section === "prices" && <div className="space-y-6"><ServicePriceEditor hospitalId={hospitalId} /><PrivateTariffEditor hospitalId={hospitalId} /></div>}{section === "tariffs" && <NhisPriceEditor hospitalId={hospitalId} />}{section === "settings" && <div className="space-y-6"><HospitalBrandingSettings ctx={ctx} /><ServerUrlSettings hospitalId={hospitalId} /></div>}{section === "broadcasts" && <BroadcastManager hospitalId={hospitalId} />}{section === "ai" && <HospitalAiCredits hospitalId={hospitalId} />}</>)}
 
       {section === "overview" && invoiceStats.pendingKobo > 0 ? <p className="mb-6 text-sm text-muted-foreground">{naira(invoiceStats.pendingKobo)} outstanding across {invoiceStats.pending} bills.</p> : null}
 
