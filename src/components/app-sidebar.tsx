@@ -147,11 +147,6 @@ const MENUS: Record<string, Group[]> = {
       { title: "Admissions", to: "/hospital-admissions", icon: BedDouble },
       { title: "Wards", to: "/hospital-wards", icon: BedDouble },
       { title: "ICU", to: "/hospital-icu", icon: HeartPulse },
-      { title: "Blood Bank", to: "/hospital-blood-bank", icon: Droplets },
-      { title: "Lab", to: "/hospital-lab", icon: FlaskConical },
-      { title: "Radiology", to: "/hospital-radiology", icon: Activity },
-      { title: "Surgical OT", to: "/hospital-surgical-ot", icon: Scissors },
-      { title: "Equipment", to: "/hospital-equipment", icon: Wrench },
     ]},
   ],
   hospital_nurse: [
