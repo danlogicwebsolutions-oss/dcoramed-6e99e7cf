@@ -1,7 +1,8 @@
 // @ts-nocheck
 import { createFileRoute } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
-import { useSupabaseAuth } from "@/hooks/use-supabase-auth"
+import { useHospital } from "@/hooks/use-hospital"
+import { useNavigate } from "@tanstack/react-router"
 import { supabase } from "@/integrations/supabase/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -16,23 +17,25 @@ export const Route = createFileRoute("/_authenticated/hospital-telemedicine")({
   component: HospitalTelemedicinePage,
 })
 
-const HARDCODED_HOSPITAL_ID = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
 
 function HospitalTelemedicinePage() {
-  const { user } = useSupabaseAuth()
+  const ctx = useHospital()
+  const hospitalId = ctx.hospital?.id
+  const navigate = useNavigate()
   const [bookings, setBookings] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [serviceToCheck, setServiceToCheck] = useState("")
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null)
 
   useEffect(() => {
-    loadBookings()
-  }, [])
+    if (hospitalId) loadBookings()
+    else if (!ctx.loading) setLoading(false)
+  }, [hospitalId, ctx.loading])
 
   async function loadBookings() {
     setLoading(true)
     try {
-      const data = await getHospitalOnlineConsultations({ data: { hospitalId: HARDCODED_HOSPITAL_ID } })
+      const data = await getHospitalOnlineConsultations({ data: { hospitalId } })
       setBookings(data || [])
     } catch (err: any) {
       console.error(err)
@@ -45,7 +48,7 @@ function HospitalTelemedicinePage() {
   async function handleComplete(bookingId: string) {
     try {
       toast.loading("Completing consultation...")
-      await completeOnlineConsultation({ data: { encounterId: bookingId } })
+      await completeOnlineConsultation({ data: { bookingId } })
       toast.dismiss()
       toast.success("Consultation completed")
       setBookings(prev => prev.filter(b => b.id !== bookingId))
@@ -104,6 +107,7 @@ function HospitalTelemedicinePage() {
                     <CardTitle className="text-base font-black">{booking.patientName}</CardTitle>
                     <p className="text-xs text-slate-500 mt-1 flex items-center gap-1"><Clock className="w-3 h-3" /> {new Date(booking.scheduledAt).toLocaleString()}</p>
                     <p className="text-xs text-slate-600 mt-1 bg-slate-50 p-2 rounded-xl">{booking.symptoms || "No symptoms provided"}</p>
+                    <p className="text-xs text-slate-700 mt-1">Fee: ₦{((booking.feeKobo ?? 0) / 100).toLocaleString("en-NG")}{booking.hospitalShareKobo != null ? ` · Hospital share: ₦${(booking.hospitalShareKobo / 100).toLocaleString("en-NG")}` : ""}</p>
                   </div>
                   <div className="flex flex-col gap-1 items-end">
                     <HmoListBadge patientHmo={booking.patientHmo} hmoCoveredServices={booking.hmoCoveredServices} />
@@ -143,13 +147,13 @@ function HospitalTelemedicinePage() {
                 </div>
 
                 <div className="flex gap-2">
-                  <Button
-                    onClick={() => window.open(`/consult/${booking.id}`, '_blank')}
+                  {booking.status === "awaiting_doctor" && <Button
+                    onClick={() => navigate({ to: "/consult/$bookingId", params: { bookingId: booking.id } })}
                     variant="outline"
                     className="flex-1 rounded-xl text-xs font-bold"
                   >
-                    <Video className="w-4 h-4 mr-1" /> Join Video
-                  </Button>
+                    <Video className="w-4 h-4 mr-1" /> Join Video Call
+                  </Button>}
                   <Button
                     onClick={() => handleComplete(booking.id)}
                     className="flex-1 bg-[#0f766e] hover:bg-[#0f766e]/90 text-white rounded-xl text-xs font-black"
