@@ -27,6 +27,7 @@ export const Route = createFileRoute("/_authenticated/hospital-admissions")({
 });
 
 type Row = {
+  encounter_id?: string | null;
   id: string;
   ward_name: string;
   bed_number: string;
@@ -44,6 +45,7 @@ function days(from: string, to?: string | null) {
 
 function AdmissionsPage() {
   const ctx = useHospital();
+  const navigate = useNavigate();
   const hospitalId = ctx.hospital?.id ?? null;
   const [rows, setRows] = useState<Row[]>([]);
   const [q, setQ] = useState("");
