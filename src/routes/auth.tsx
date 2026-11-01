@@ -50,7 +50,7 @@ const PORTALS: Portal[] = [
 const SAFE_WORKSTATION: Record<string, string> = {
   hospital_admin: "/dashboard",
   doctor: "/dashboard",
-  nurse: "/dashboard",
+  nurse: "/hospital-nurse-dashboard",
   front_desk: "/dashboard",
   receptionist: "/dashboard",
   records: "/dashboard",
@@ -87,7 +87,6 @@ const BAD_ROUTES = [
   "/hospital-billing-dashboard",
   "/hospital-accounts-dashboard",
   "/hospital-it-dashboard",
-  "/hospital-nurse-dashboard",
   "/hospital-diagnostics-dashboard",
   "/hospital-radiology-dashboard",
   "/hospital-pharmacy-dashboard",
