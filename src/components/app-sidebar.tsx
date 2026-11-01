@@ -142,8 +142,8 @@ const MENUS: Record<string, Group[]> = {
   ],
   hospital_doctor: [
     { label: "Hospital", items: [
-      { title: "Doctor Dashboard", to: "/hospital-doctor-dashboard", icon: LayoutDashboard },
-      { title: "Doctor Workstation", to: "/hospital-doctor", icon: Stethoscope },
+      { title: "Doctor Dashboard", to: "/hospital-doctor", icon: LayoutDashboard },
+      { title: "Doctor Workstation", to: "/hospital-doctor-dashboard", icon: Stethoscope },
       { title: "Admissions", to: "/hospital-admissions", icon: BedDouble },
       { title: "Wards", to: "/hospital-wards", icon: BedDouble },
       { title: "ICU", to: "/hospital-icu", icon: HeartPulse },

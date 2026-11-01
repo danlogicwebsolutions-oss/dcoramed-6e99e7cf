@@ -15,9 +15,9 @@ import { useHospitalLogo } from "@/hooks/use-hospital-logo";
 export const Route = createFileRoute("/_authenticated/hospital-doctor")({
   head: () => ({
     meta: [
-      { title: "Doctor Workstation — D-Coramed" },
+      { title: "Doctor Dashboard" },
       { name: "description", content: "Doctor dashboard with patient queue, vitals, labs, prescriptions and analytics." },
-      { property: "og:title", content: "Doctor Workstation — D-Coramed" },
+      { property: "og:title", content: "Doctor Dashboard" },
       { property: "og:description", content: "Doctor dashboard with patient queue, vitals, labs, prescriptions and analytics." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -79,7 +79,7 @@ function DoctorWorkstation() {
     try {
       const since = new Date(Date.now() - 30 * 86400000).toISOString();
       const [staffRes, queueRes, histRes] = await Promise.all([
-        db.from("hospital_staff").select("id, full_name, job_role, license_number, department_id, created_at")
+        db.from("hospital_staff").select("id, full_name, job_role, license_number, staff_code, department_id, created_at")
           .eq("hospital_id", hospitalId).eq("user_id", user.id).maybeSingle(),
         db.from("hospital_encounters").select("id, created_at, chief_complaint, stage, status, hospital_patient_id, encounter_number, assigned_doctor_staff_id")
           .eq("hospital_id", hospitalId).in("stage", ["doctor", "review"]).eq("status", "open")
@@ -278,8 +278,7 @@ function DoctorWorkstation() {
             {logoUrl
               ? <img src={logoUrl} alt={ctx.hospital?.name ?? "Hospital logo"} className="h-11 w-11 rounded-lg bg-card object-contain p-1" />
               : <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary-foreground/15"><Stethoscope className="h-6 w-6 text-accent" /></div>}
-            <span className="text-2xl font-semibold tracking-wide text-accent sm:text-3xl">D-CORAMED</span>
-            <span className="hidden text-xs font-medium uppercase tracking-[0.2em] text-primary-foreground/80 md:inline">{ctx.hospital?.name || "Hospital System"}</span>
+            <span className="text-xl font-semibold uppercase tracking-wide text-accent sm:text-2xl">{ctx.hospital?.name || "Hospital"}</span>
           </div>
           <div className="ml-auto flex flex-1 flex-wrap items-center justify-end gap-3">
             <label className="flex min-w-[200px] max-w-sm flex-1 items-center gap-2 rounded-lg bg-accent/70 px-3 py-2 text-accent-foreground">
@@ -304,7 +303,7 @@ function DoctorWorkstation() {
               <span className="absolute left-0 top-0 rounded-br-xl bg-primary px-4 py-1 text-xs font-bold uppercase tracking-wide text-primary-foreground">Doctor Profile</span>
               <div className="mx-auto mt-4 flex h-32 w-32 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-bright text-4xl font-bold text-primary-foreground ring-4 ring-accent/40">{initials(doctorName)}</div>
               <h2 className="mt-4 text-2xl font-semibold text-primary">Dr. {doctorName.replace(/^dr\.?\s*/i, "")}</h2>
-              <p className="text-sm text-muted-foreground">{department || "General Medicine"} • License #{staff?.license_number || "—"}</p>
+              <p className="text-sm text-muted-foreground">{department || "General Medicine"} • Staff No. {staff?.staff_code || "—"}</p>
               <div className="mt-4 grid grid-cols-3 divide-x divide-border text-left">
                 <Stat icon={<Stethoscope className="h-6 w-6" />} label="Years:" value={`${years}${years ? "+" : ""}`} />
                 <Stat icon={<ClipboardList className="h-6 w-6" />} label="Cases:" value={casesCount.toLocaleString()} />
