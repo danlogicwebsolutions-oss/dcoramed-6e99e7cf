@@ -182,19 +182,33 @@ function InjectionDesk() {
               <Table>
                 <TableHeader><TableRow className="bg-muted/20"><TableHead>Patient</TableHead><TableHead>Injection</TableHead><TableHead>Dose & route</TableHead><TableHead>Start date</TableHead><TableHead>Last given</TableHead><TableHead>Prescribed by</TableHead><TableHead>Payment</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {pending.filter(match).map((r) => {
-                    const given = doses.filter((d) => d.prescription_id === r.id);
-                    const pay = payLabel(r);
+                  {Object.values(pending.filter(match).reduce<Record<string, InjectionRx[]>>((g, r) => {
+                    const k = r.encounter?.patient?.mrn ?? r.encounter?.patient?.full_name ?? r.id;
+                    (g[k] ??= []).push(r); return g;
+                  }, {})).map((group) => {
+                    const p = group[0].encounter?.patient;
+                    const due = group.reduce((s, r) => s + owing(r), 0);
                     return (
-                      <TableRow key={r.id} className="hover:bg-primary/5">
-                        <TableCell><PatientCell name={r.encounter?.patient?.full_name} mrn={r.encounter?.patient?.mrn} /></TableCell>
-                        <TableCell><p className="font-medium text-foreground">{r.medication}</p><p className="text-xs text-muted-foreground">{r.frequency}</p></TableCell>
-                        <TableCell><p>{r.dosage}</p><Badge variant="outline" className="mt-1 rounded-full text-[10px]">{ROUTE_LABEL[r.route] ?? r.route}</Badge></TableCell>
-                        <TableCell className="whitespace-nowrap text-sm">{r.start_date ? fmtDate(r.start_date) : "—"}</TableCell>
-                        <TableCell className="whitespace-nowrap text-sm">{given[0] ? <><p>{fmtDate(given[0].administered_at)}</p><p className="text-xs text-muted-foreground">{fmtTime(given[0].administered_at)} · {given.length} dose(s)</p></> : <span className="text-muted-foreground">Not yet</span>}</TableCell>
-                        <TableCell className="text-sm">Dr. {doctorOf(r)}</TableCell>
-                        <TableCell><Badge variant={pay.tone} className="rounded-full">{pay.text}</Badge>{owing(r) > 0 ? <p className="mt-1 text-xs font-semibold text-destructive">{naira(owing(r))}</p> : null}</TableCell>
-                        <TableCell className="text-right"><Button size="sm" className="rounded-xl" onClick={() => setActive(r)}><Syringe className="mr-1 h-4 w-4" />Administer</Button></TableCell>
+                      <TableRow key={group[0].id} className="align-top hover:bg-primary/5">
+                        <TableCell><PatientCell name={p?.full_name} mrn={p?.mrn} /><Badge variant="secondary" className="mt-2 rounded-full">{group.length} prescription(s)</Badge></TableCell>
+                        <TableCell colSpan={5} className="p-0">
+                          <div className="divide-y">
+                            {group.map((r) => {
+                              const given = doses.filter((d) => d.prescription_id === r.id);
+                              return (
+                                <div key={r.id} className="grid grid-cols-5 items-center gap-3 px-4 py-2 text-sm">
+                                  <div><p className="font-medium text-foreground">{r.medication}</p><p className="text-xs text-muted-foreground">{r.frequency}</p></div>
+                                  <div><p>{r.dosage}</p><Badge variant="outline" className="mt-1 rounded-full text-[10px]">{ROUTE_LABEL[r.route] ?? r.route}</Badge></div>
+                                  <div className="whitespace-nowrap">{r.start_date ? fmtDate(r.start_date) : "—"}</div>
+                                  <div className="whitespace-nowrap">{given[0] ? <>{fmtDate(given[0].administered_at)} <span className="text-xs text-muted-foreground">{fmtTime(given[0].administered_at)} · {given.length}</span></> : <span className="text-muted-foreground">Not yet</span>}</div>
+                                  <div className="flex items-center justify-between gap-2"><span>Dr. {doctorOf(r)}</span><Button size="sm" variant="outline" className="rounded-xl" onClick={() => setActive(r)}><Syringe className="mr-1 h-4 w-4" />Give</Button></div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </TableCell>
+                        <TableCell>{due > 0 ? <><Badge variant="destructive" className="rounded-full">Owing</Badge><p className="mt-1 text-xs font-semibold text-destructive">{naira(due)}</p></> : <Badge className="rounded-full">Cleared</Badge>}</TableCell>
+                        <TableCell className="text-right text-xs text-muted-foreground">{group.length} drug(s)</TableCell>
                       </TableRow>
                     );
                   })}
