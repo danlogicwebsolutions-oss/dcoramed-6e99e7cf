@@ -1,12 +1,20 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import {
+  Activity,
   BedDouble,
   Building2,
   CheckCircle2,
   EyeIcon,
+  FileText,
   History,
   LayoutDashboard,
   LogOut,
+  Monitor,
+  Palette,
+  ShieldCheck,
+  UserCog,
+  Users,
+  Wrench,
 } from "lucide-react";
 import {
   Sidebar,
@@ -21,6 +29,21 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 
 export const appSidebar = {
+  hospital_admin: [
+    {
+      label: "Hospital Admin",
+      items: [
+        { title: "Hospital Hub", to: "/hospital", icon: Building2 },
+        { title: "Staff & Departments", to: "/hospital-admin", icon: Users },
+        { title: "System Status", to: "/system-status", icon: Monitor },
+        { title: "IT & Biomedical", to: "/hospital-it", icon: Wrench },
+        { title: "Biomedical", to: "/hospital-biomedical", icon: Activity },
+        { title: "Audit Logs", to: "/audit-logs", icon: FileText },
+        { title: "Access Logs", to: "/access-logs", icon: FileText },
+        { title: "Portal Branding", to: "/hospital-branding", icon: Palette },
+      ],
+    },
+  ],
   hospital_doctor: [
     {
       label: "Doctor Menu",
@@ -74,12 +97,19 @@ export const appSidebar = {
 
 export function AppSidebar() {
   const location = useLocation();
-  const { signOut } = useAuth();
+  const { signOut, primaryRole } = useAuth();
+
+  const roleMenu =
+    primaryRole === "hospital_admin" || primaryRole === "platform_admin"
+      ? appSidebar.hospital_admin
+      : primaryRole === "doctor"
+        ? appSidebar.hospital_doctor
+        : [];
 
   return (
     <Sidebar side="left" variant="sidebar" collapsible="offcanvas" className="border-r bg-sidebar">
       <SidebarContent className="bg-sidebar">
-        {appSidebar.hospital_doctor.map((group: any) => (
+        {roleMenu.map((group: any) => (
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
