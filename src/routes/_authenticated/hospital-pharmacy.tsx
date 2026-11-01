@@ -48,7 +48,20 @@ function PharmacyStation() {
   const hospitalId = ctx.hospital?.id ?? null;
   const [rows, setRows] = useState<Encounter[]>([]);
   const [scripts, setScripts] = useState<Rx[]>([]);
-  const [prices, setPrices] = useState<Record<string, string>>({});
+  const [tariff, setTariff] = useState<Map<string, number>>(new Map());
+  useEffect(() => {
+    if (!hospitalId) return;
+    void Promise.all([
+      supabase.from("hospital_service_prices").select("name, amount_kobo").eq("hospital_id", hospitalId).eq("is_active", true),
+      supabase.from("hospital_drugs").select("name, unit_price_kobo").eq("hospital_id", hospitalId).eq("is_active", true),
+    ]).then(([sp, dr]) => {
+      const m = new Map<string, number>();
+      for (const d of dr.data ?? []) if (d.unit_price_kobo != null) m.set(d.name.trim().toLowerCase(), d.unit_price_kobo);
+      for (const p of sp.data ?? []) m.set(p.name.trim().toLowerCase(), p.amount_kobo);
+      setTariff(m);
+    });
+  }, [hospitalId]);
+  const tariffOf = (rx: { medication: string }) => tariff.get(rx.medication.trim().toLowerCase()) ?? null;
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setTab] = useState("dashboard");
   const [loading, setLoading] = useState(true);
@@ -110,16 +123,9 @@ function PharmacyStation() {
 
   async function billRx(item: Rx) {
     if (!hospitalId) return;
-    let kobo = prices[item.id] ? Math.round(Number(prices[item.id]) * 100) : NaN;
-    if (!Number.isFinite(kobo)) {
-      const { data: drug } = await supabase.from("hospital_drugs").select("unit_price_kobo, stock_on_hand")
-        .eq("hospital_id", hospitalId).eq("is_active", true).ilike("name", item.medication.trim()).maybeSingle();
-      if (drug && (drug.stock_on_hand ?? 0) < (item.quantity ?? 1)) toast.warning("Stock is lower than the quantity prescribed");
-      kobo = drug?.unit_price_kobo ?? NaN;
-    }
-    if (!Number.isFinite(kobo)) { toast.error("Enter a unit price (not found in the drug store)"); return; }
+    if (tariffOf(item) == null) { toast.error(`No price for ${item.medication} in the hospital tariff. Ask the hospital admin to add it.`); return; }
     setBusy(item.id);
-    const { error } = await supabase.rpc("hms_bill_prescription", { _rx_id: item.id, _unit_price_kobo: kobo });
+    const { error } = await supabase.rpc("hms_bill_prescription", { _rx_id: item.id, _unit_price_kobo: 0 });
     setBusy(null);
     if (error) { toast.error(error.message); return; }
     toast.success("Bill sent to the cashier");
@@ -131,23 +137,14 @@ function PharmacyStation() {
     if (!hospitalId) return;
     const pending = scripts.filter((s) => s.encounter_id === encounterId && s.release_status === "awaiting_bill" && !needsPharmacyVetting(s) && !["dispensed", "requires_doctor_review", "rejected_nhis"].includes(s.status));
     if (!pending.length) return;
-    const { data: drugs } = await supabase.from("hospital_drugs").select("name, unit_price_kobo, stock_on_hand")
-      .eq("hospital_id", hospitalId).eq("is_active", true);
-    const byName = new Map((drugs ?? []).map((d) => [d.name.trim().toLowerCase(), d]));
     const priced: { rx: Rx; kobo: number }[] = [];
     const missing: string[] = [];
-    for (const rx of pending) {
-      const typed = prices[rx.id] ? Math.round(Number(prices[rx.id]) * 100) : NaN;
-      const d = byName.get(rx.medication.trim().toLowerCase());
-      const kobo = Number.isFinite(typed) ? typed : (d?.unit_price_kobo ?? NaN);
-      if (!Number.isFinite(kobo)) missing.push(rx.medication); else priced.push({ rx, kobo });
-      if (d && (d.stock_on_hand ?? 0) < (rx.quantity ?? 1)) toast.warning(`Low stock: ${rx.medication}`);
-    }
-    if (missing.length) { toast.error(`Enter a unit price for: ${missing.join(", ")}`); return; }
+    for (const rx of pending) { const k = tariffOf(rx); if (k == null) missing.push(rx.medication); else priced.push({ rx, kobo: k }); }
+    if (missing.length) { toast.error(`Not in the hospital tariff (ask admin to add): ${missing.join(", ")}`); return; }
     setBusy(encounterId);
     let total = 0;
     for (const { rx, kobo } of priced) {
-      const { error } = await supabase.rpc("hms_bill_prescription", { _rx_id: rx.id, _unit_price_kobo: kobo });
+      const { error } = await supabase.rpc("hms_bill_prescription", { _rx_id: rx.id, _unit_price_kobo: 0 });
       if (error) { setBusy(null); toast.error(`${rx.medication}: ${error.message}`); await load(); return; }
       total += kobo * (rx.quantity && rx.quantity > 0 ? rx.quantity : 1);
     }
@@ -223,7 +220,7 @@ function PharmacyStation() {
                         <p className="text-xs text-muted-foreground">
                           {[i.frequency, i.duration, i.quantity ? `Qty ${i.quantity}` : null, i.instructions].filter(Boolean).join(" · ")}
                         </p>
-                        <p className="text-xs text-muted-foreground">Unit ₦{((i.unit_price_kobo ?? 0) / 100).toLocaleString()} · Amount ₦{(((i.unit_price_kobo ?? 0) * (i.quantity ?? 1)) / 100).toLocaleString()}</p>
+                        <p className="text-xs text-muted-foreground">Unit ₦{((i.unit_price_kobo ?? tariffOf(i) ?? 0) / 100).toLocaleString()} · Amount ₦{(((i.unit_price_kobo ?? tariffOf(i) ?? 0) * (i.quantity ?? 1)) / 100).toLocaleString()}</p>
                       </div>
                       {needsPharmacyVetting(i) ? <Badge variant="outline">Needs pharmacy availability check</Badge> : ["requires_doctor_review", "rejected_nhis"].includes(i.status) ? <Badge variant="destructive">{i.pharmacy_note || i.status.replaceAll("_", " ")}</Badge> : i.status === "dispensed" ? (
                         <Badge variant="secondary">Dispensed</Badge>
@@ -236,8 +233,7 @@ function PharmacyStation() {
                       ) : i.release_status === "awaiting_bill" ? (
                         <div className="flex items-center gap-2">
                           {i.payer_type === "hmo" ? <Badge variant="outline">HMO co-pay {i.copay_percent}%{i.preauth_code ? ` · ${i.preauth_code}` : ""}</Badge> : null}
-                          <Input className="w-28" inputMode="decimal" placeholder="Unit ₦" value={prices[i.id] ?? ""}
-                            onChange={(ev) => setPrices({ ...prices, [i.id]: ev.target.value })} />
+                          <Badge variant="outline">{tariffOf(i) == null ? "Not in tariff" : `Tariff ₦${((tariffOf(i) ?? 0) / 100).toLocaleString()}`}</Badge>
                           <Button size="sm" variant="secondary" disabled={busy === i.id} onClick={() => billRx(i)}>Prepare bill</Button>
                         </div>
                       ) : (
@@ -255,7 +251,7 @@ function PharmacyStation() {
                   const toBill = items.filter((i) => i.release_status === "awaiting_bill" && !needsPharmacyVetting(i) && !["dispensed", "requires_doctor_review", "rejected_nhis"].includes(i.status));
                   if (!toBill.length) return null;
                   const est = toBill.reduce((t, i) => {
-                    const typed = prices[i.id] ? Number(prices[i.id]) * 100 : (i.unit_price_kobo ?? 0);
+                    const typed = tariffOf(i) ?? 0;
                     return t + (Number.isFinite(typed) ? typed : 0) * (i.quantity && i.quantity > 0 ? i.quantity : 1);
                   }, 0);
                   return (

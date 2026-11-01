@@ -330,6 +330,13 @@
       "when": 1793554877227,
       "tag": "0046_private_tariff_pricing",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1793555231967,
+      "tag": "0047_admin_tariff_drug_billing",
+      "breakpoints": true
     }
   ]
 }

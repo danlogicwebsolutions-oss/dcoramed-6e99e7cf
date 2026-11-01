@@ -141,7 +141,6 @@ export function QuickLabRequest({ hospitalId, encounterId, userId, onSent }: { h
             {matches.map((m) => (
               <button key={m.id} onClick={() => { setPicked([...picked, m]); setQ(""); }} className="flex w-full items-center justify-between px-2 py-1.5 text-left text-xs hover:bg-muted">
                 <span><Plus className="mr-1 inline h-3 w-3" />{m.name} <span className="text-muted-foreground">({m.kind === "lab" ? "Lab" : "Scan"})</span></span>
-                <b>₦{m.price.toLocaleString()}</b>
               </button>
             ))}
           </div>
@@ -149,18 +148,16 @@ export function QuickLabRequest({ hospitalId, encounterId, userId, onSent }: { h
       </div>
       <div className="mt-3 overflow-hidden rounded-lg border border-border">
         <table className="w-full text-xs">
-          <thead className="bg-muted/60 text-left"><tr><th className="p-2">Test</th><th className="p-2">Dept</th><th className="p-2 text-right">Price</th><th className="p-2" /></tr></thead>
+          <thead className="bg-muted/60 text-left"><tr><th className="p-2">Test</th><th className="p-2">Dept</th><th className="p-2" /></tr></thead>
           <tbody>
-            {picked.length === 0 && <tr><td colSpan={4} className="p-3 text-center text-muted-foreground">No tests added</td></tr>}
+            {picked.length === 0 && <tr><td colSpan={3} className="p-3 text-center text-muted-foreground">No tests added</td></tr>}
             {picked.map((p) => (
               <tr key={p.id} className="border-t border-border">
                 <td className="p-2 font-medium">{p.name}</td><td className="p-2">{p.kind === "lab" ? "Laboratory" : "Radiology"}</td>
-                <td className="p-2 text-right">₦{p.price.toLocaleString()}</td>
                 <td className="p-2 text-right"><button onClick={() => setPicked(picked.filter((x) => x.id !== p.id))} aria-label={`Remove ${p.name}`}><Trash2 className="h-3.5 w-3.5" /></button></td>
               </tr>
             ))}
           </tbody>
-          {picked.length > 0 && <tfoot><tr className="border-t border-border bg-muted/40 font-semibold"><td className="p-2" colSpan={2}>Total</td><td className="p-2 text-right">₦{total.toLocaleString()}</td><td /></tr></tfoot>}
         </table>
       </div>
       <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Clinical notes for the lab (optional)" className="mt-2 w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm" />
