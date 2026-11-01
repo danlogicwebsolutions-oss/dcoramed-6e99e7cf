@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  Stethoscope, CalendarDays, ShieldCheck, Pill, FlaskConical, FileText, Users, Building2, ClipboardList, Sparkles, Wrench, Activity, Monitor, HeartPulse, Baby, Scissors, Droplets, Utensils, Package, UserCog, Paintbrush, Scan, Truck, BarChart3, Microscope, Shirt, Factory, Video, Store, BedDouble
+  Stethoscope, CalendarDays, ShieldCheck, Pill, FlaskConical, FileText, Users, Building2, ClipboardList, Sparkles, Wrench, Activity, Monitor, HeartPulse, Baby, Scissors, Droplets, Utensils, Package, UserCog, Paintbrush, Scan, Truck, BarChart3, Microscope, Shirt, Factory, Video, Store, BedDouble, Loader2
 } from "lucide-react";
 import { PayoutReadiness } from "@/components/payout-readiness";
 import { ProfileCompleteness } from "@/components/profile-completeness";
