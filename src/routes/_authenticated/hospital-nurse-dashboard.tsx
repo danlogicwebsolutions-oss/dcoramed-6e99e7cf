@@ -1,8 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle, Bell, BedDouble, CheckSquare, Clock, HeartPulse, Loader2, Plus, RefreshCw,
-  Search, SendHorizontal, Stethoscope, Syringe, UserRound, X,
+  AlertTriangle, Bell, BedDouble, CheckSquare, Clock, FileText, Flag, Heart, HeartPulse, LayoutGrid, ListChecks, Loader2, Pill, Plus, RefreshCw,
+  Search, SendHorizontal, Stethoscope, Syringe, UserRound, Users, X,
 } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { toast } from "sonner";
@@ -194,18 +194,22 @@ function NurseDashboard() {
           {/* Left: shift card + shortcuts */}
           <div className="space-y-5">
             <div className={`${card} p-5`}>
-              <div className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Workstations</div>
+              <div className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">Navigation</div>
               <div className="space-y-1">
                 {[
-                  { label: "Triage / Vitals Workstation", to: "/hospital-nurse", icon: HeartPulse },
-                  { label: "Injection & IV", to: "/hospital-injections", icon: Syringe },
-                  { label: "Admissions", to: "/hospital-admissions", icon: BedDouble },
-                  { label: "Wards", to: "/hospital-wards", icon: BedDouble },
-                  { label: "ICU", to: "/hospital-icu", icon: Stethoscope },
+                  { label: "Dashboard", icon: LayoutGrid, go: () => window.scrollTo({ top: 0, behavior: "smooth" }), active: true },
+                  { label: "Patients", icon: Users, go: () => navigate({ to: "/hospital-admissions" as any }) },
+                  { label: "Triage", icon: Flag, go: () => navigate({ to: "/hospital-nurse" as any }) },
+                  { label: "Vitals Entry", icon: HeartPulse, go: () => document.getElementById("vitals-form")?.scrollIntoView({ behavior: "smooth" }) },
+                  { label: "Medications", icon: Pill, go: () => navigate({ to: "/hospital-injections" as any }) },
+                  { label: "Ward Management", icon: BedDouble, go: () => navigate({ to: "/hospital-wards" as any }) },
+                  { label: "Patient Monitoring", icon: Heart, go: () => navigate({ to: "/hospital-icu" as any }) },
+                  { label: "Tasks", icon: ListChecks, go: () => document.getElementById("nurse-tasks")?.scrollIntoView({ behavior: "smooth" }) },
+                  { label: "Reports", icon: FileText, go: () => navigate({ to: "/hospital-nurse" as any }) },
                 ].map((l) => (
-                  <Link key={l.to} to={l.to as any} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground hover:bg-primary hover:text-primary-foreground">
-                    <l.icon className="h-4 w-4" />{l.label}
-                  </Link>
+                  <button key={l.label} onClick={l.go} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium ${l.active ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}>
+                    <l.icon className="h-5 w-5" />{l.label}
+                  </button>
                 ))}
               </div>
             </div>
