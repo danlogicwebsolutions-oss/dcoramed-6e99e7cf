@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Stethoscope, FileText, Activity, Search, Play, Eye, Pill, FlaskConical, Scan, Plus, Trash2, X, Mic, MicOff, Brain, PackageCheck, ClipboardList, ImageIcon, ClipboardCheck, Bed, History, ArrowRight, Users, BarChart3, CheckCircle, Award, LayoutDashboard, EyeIcon, Menu, Building2 } from "lucide-react";
+import { Loader2, Stethoscope, FileText, Activity, Search, Play, Eye, Pill, FlaskConical, Scan, Plus, Trash2, X, Mic, MicOff, Brain, PackageCheck, ClipboardList, ImageIcon, ClipboardCheck, History, ArrowRight, Users, BarChart3, CheckCircle, Award, LayoutDashboard, EyeIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -28,14 +28,12 @@ const QTY_ONCE_OPTIONS=["0.5","1","2","1 tab","2 tabs","5ml","10ml"];
 function DoctorBeautifulDashboard() {
   const ctx = useHospital();
   const hospitalId = ctx.hospital?.id;
-  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [queue, setQueue] = useState<any[]>([]);
   const [reviewQueue, setReviewQueue] = useState<any[]>([]);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<any>(null);
   const [view, setView] = useState<"queue" | "consult" | "review">("queue");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   
   const [note, setNote] = useState(""); const [saving, setSaving]=useState(false); const [savingRx, setSavingRx]=useState(false);
   const [icdSearch, setIcdSearch]=useState(""); const [icdResults, setIcdResults]=useState<any[]>([]); const [diagnoses, setDiagnoses]=useState<any[]>([]);
@@ -45,7 +43,7 @@ function DoctorBeautifulDashboard() {
   const [procedureSearch, setProcedureSearch]=useState(""); const [procedureResults, setProcedureResults]=useState<any[]>([]); const [procedures, setProcedures]=useState<any[]>([]);
   const [listening, setListening]=useState(false); const [aiLoading, setAiLoading]=useState(false);
   const [rxSent, setRxSent]=useState(false);
-  const [fullProfile, setFullProfile]=useState<any>(null); const [historyOpen, setHistoryOpen]=useState(false); const [historyType, setHistoryType]=useState("all"); const [historyData, setHistoryData]=useState<any[]>([]);
+  const [fullProfile, setFullProfile]=useState<any>(null);
   const [analytics, setAnalytics]=useState({queue:0, todaySeen:0, totalSeen:0, diagnoses:0, prescriptions:0, labs:0, scans:0, procedures:0, privateQueue:0, hmoQueue:0, nhisQueue:0, avgWait:0, topDiagnosis:"-", review:0});
   const [icdLoading, setIcdLoading]=useState(false);
 
@@ -178,19 +176,6 @@ function DoctorBeautifulDashboard() {
       setFullProfile({patient: patientFull, vitals, encounters, prescriptions: pres, labs, notes, admissions});
     }catch{}
   };
-  const openHistory = async (type:string) => {
-    if(!fullProfile) return; setHistoryType(type);
-    let data:any[]=[];
-    if(type==="all") data=[...fullProfile.encounters.map((e:any)=>({date:e.created_at, title:`${e.stage} ${e.status}`, note:e.chief_complaint||e.doctor_notes||e.doctor_diagnoses, type:"encounter"})), ...fullProfile.notes.map((n:any)=>({date:n.created_at, title:n.title||n.category, note:n.note||n.content, type:n.category})), ...fullProfile.prescriptions.map((p:any)=>({date:p.created_at, title:p.drug_name, note:`${p.dosage} ${p.frequency} Qty ${p.quantity} ₦${p.price}`, type:"prescription"})), ...fullProfile.labs.map((l:any)=>({date:l.created_at, title:l.test_name, note:`${l.order_type} ₦${l.price}`, type:l.order_type})), ...fullProfile.vitals.map((v:any)=>({date:v.created_at, title:`Vitals BP ${v.systolic_bp}/${v.diastolic_bp}`, note:`Temp ${v.temperature_c} Pulse ${v.pulse_bpm}`, type:"vitals"}))];
-    else if(type==="vitals") data=fullProfile.vitals.map((v:any)=>({date:v.created_at, title:`Vitals`, note:`BP ${v.systolic_bp}/${v.diastolic_bp} Temp ${v.temperature_c} Pulse ${v.pulse_bpm}`, type:"vitals"}));
-    else if(type==="prescription") data=fullProfile.prescriptions.map((p:any)=>({date:p.created_at, title:p.drug_name, note:`${p.dosage} ${p.frequency} Qty ${p.quantity} ₦${p.price}`, type:"prescription"}));
-    else if(type==="lab") data=fullProfile.labs.filter((l:any)=>l.order_type==="lab").map((l:any)=>({date:l.created_at, title:l.test_name, note:`Lab ₦${l.price}`, type:"lab"}));
-    else if(type==="radiology") data=fullProfile.labs.filter((l:any)=>l.order_type==="scan").map((l:any)=>({date:l.created_at, title:l.test_name, note:`Scan ₦${l.price}`, type:"radiology"}));
-    else if(type==="procedure") data=fullProfile.labs.filter((l:any)=>l.order_type==="procedure").map((l:any)=>({date:l.created_at, title:l.test_name, note:`Procedure ₦${l.price}`, type:"procedure"}));
-    else if(type==="nurse_note") data=fullProfile.notes.map((n:any)=>({date:n.created_at, title:n.title||"Nurse Note", note:n.note||n.content, type:"nurse_note"}));
-    else data=fullProfile.notes.filter((n:any)=>n.category===type).map((n:any)=>({date:n.created_at, title:n.title||type, note:n.note||n.content, type}));
-    data.sort((a,b)=> new Date(b.date).getTime() - new Date(a.date).getTime()); setHistoryData(data); setHistoryOpen(true);
-  };
 
   // ===== WHO ICD-10 ONLY - ONE BOX - NO LOCAL FALLBACK =====
   const searchICD = async (q:string) => { 
@@ -283,30 +268,6 @@ function DoctorBeautifulDashboard() {
   const filteredQueue=queue.filter((q:any)=> (q.patient?.full_name||"").toLowerCase().includes(search.toLowerCase()));
   const filteredReview=reviewQueue.filter((q:any)=> (q.patient?.full_name||"").toLowerCase().includes(search.toLowerCase()));
 
-  const DoctorSidebar = () => (
-    <div className={`fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 text-white transform transition-transform duration-300 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0 lg:static lg:w-60 flex flex-col`}>
-      <div className="p-4 border-b border-slate-700 flex justify-between items-center">
-        <div className="flex items-center gap-2"><Stethoscope className="w-5 h-5 text-teal-400"/><span className="font-black text-sm">Doctor Portal</span></div>
-        <Button size="icon" variant="ghost" className="lg:hidden h-6 w-6" onClick={()=>setSidebarOpen(false)}><X className="w-4 h-4"/></Button>
-      </div>
-      <div className="flex-1 overflow-auto p-3 space-y-1">
-        <button onClick={()=>{ setView("queue"); setSelected(null); setSidebarOpen(false); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold ${view==="queue" && !selected ? "bg-teal-600 text-white" : "text-slate-300 hover:bg-slate-800"}`}><BarChart3 className="w-4 h-4"/> Dashboard & Queue <Badge className="ml-auto bg-white text-slate-900 text-[9px]">{analytics.queue}</Badge></button>
-        <button onClick={()=>{ setView("review"); setSelected(null); setSidebarOpen(false); load(); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold ${view==="review" ? "bg-amber-600 text-white" : "text-slate-300 hover:bg-slate-800"}`}><EyeIcon className="w-4 h-4"/> Waiting Review <Badge className="ml-auto bg-amber-400 text-slate-900 text-[9px]">{reviewQueue.length}</Badge></button>
-        <button onClick={()=>{ setView("queue"); setSidebarOpen(false); }} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs text-slate-300 hover:bg-slate-800"><CheckCircle className="w-4 h-4"/> My Consultations <Badge className="ml-auto bg-slate-700 text-[9px]">{analytics.todaySeen}</Badge></button>
-        <div className="pt-3 mt-3 border-t border-slate-700">
-          <div className="px-3 py-2 text-[11px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-2"><Building2 className="w-4 h-4"/> Admissions</div>
-          <div className="mt-1 space-y-1">
-            <button onClick={()=>{ navigate({to:"/hospital-boarding" as any}); setSidebarOpen(false); }} className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white"><Bed className="w-4 h-4"/> Wards / Admissions</button>
-          </div>
-        </div>
-        <div className="pt-3 mt-3 border-t border-slate-700 space-y-1">
-          <button onClick={()=>setHistoryOpen(true)} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800"><History className="w-3.5 h-3.5"/> Patient History</button>
-          <button onClick={()=>load()} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800"><BarChart3 className="w-3.5 h-3.5"/> Refresh Queue</button>
-        </div>
-      </div>
-      <div className="p-3 border-t border-slate-700"><div className="bg-slate-800 rounded-xl p-3"><p className="text-[11px] font-bold">Doctor On Duty</p><p className="text-[10px] text-slate-400 mt-1">{ctx.hospital?.name || "Hospital"}</p><p className="text-[10px] text-teal-400 mt-1">{queue.length} in queue • {reviewQueue.length} review</p></div></div>
-    </div>
-  );
 
   return (
     <HospitalPortalShell ctx={ctx} title="Doctor Dashboard" description="Clinical consultations and patient care" allowed={["hospital_admin","hospital_it","doctor","hospital_doctor"]}>
