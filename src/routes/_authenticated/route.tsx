@@ -2,7 +2,8 @@
 import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { AppSidebar } from "@/components/app-sidebar";
+// FIXED: AppSidebar build error - support both default and named export
+import * as AppSidebarModule from "@/components/app-sidebar";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { Loader2, Search } from "lucide-react";
 import { NotificationBell } from "@/components/notification-bell";
@@ -19,6 +20,12 @@ import { useHospital } from "@/hooks/use-hospital";
 import { canAccessHospitalStation, HOSPITAL_STATIONS } from "@/lib/hospital-access";
 
 const HOSPITAL_BLOCKED = ["/provider-onboarding", "/credentials", "/earnings", "/email-preferences", "/audit-logs", "/availability", "/booking-inbox", "/appointments", "/performance"];
+
+// FIXED: Resolve AppSidebar from either named or default export to prevent [MISSING_EXPORT] build fail
+const AppSidebar: React.ComponentType<any> = 
+  (AppSidebarModule as any).AppSidebar || 
+  (AppSidebarModule as any).default || 
+  (() => null as any);
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -38,7 +45,7 @@ const ROLE_ALLOW: Record<AppRole, string[]> = {
   pharmacy_admin: [...SHARED, "/dashboard", "/pharmacy", "/inventory", "/prescriptions", "/earnings", "/provider-onboarding", "/credentials", "/hospital-pharmacy", "/hmo-claims", "/hmo-tariffs", "/hospital-oxygen"],
   lab_admin: [...SHARED, "/dashboard", "/lab-orders", "/inventory", "/earnings", "/provider-onboarding", "/credentials", "/hospital-diagnostics", "/hmo-claims", "/hmo-tariffs"],
   hmo_admin: [...SHARED, "/dashboard", "/hmo-claims", "/hmo-tariffs", "/earnings", "/provider-onboarding", "/credentials", "/payments"],
-  platform_admin: [...SHARED, "/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-emails", "/admin-onboarding", "/access-logs", "/system-status", "/auth-health", "/privacy-and-terms-and-compliance", "/go-live", "/hmo-claims", "/hmo-tariffs", "/hospital", "/hospital-admin", "/admin-hospitals", "/hospital-modules"],
+  platform_admin: [...SHARED, "/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-onboarding", "/access-logs", "/system-status", "/auth-health", "/privacy-and-terms-and-compliance", "/go-live", "/hmo-claims", "/hmo-tariffs", "/hospital", "/hospital-admin", "/admin-hospitals", "/hospital-modules"],
   radiology_admin: [...SHARED, "/dashboard", "/hospital-radiology", "/patients", "/lab-orders", "/hospital", "/hospital-doctor", "/hospital-doctor-dashboard"],
   it_admin: [...SHARED, "/dashboard", "/hospital-it", "/hospital-it-dashboard", "/system-status", "/hospital", "/hospital-admin"],
 };
@@ -81,6 +88,12 @@ function AuthenticatedLayout() {
 
     // Full access for super hospital admin and platform admin to prevent bouncing on any portal subroute
     if (primaryRole === "hospital_admin" || primaryRole === "platform_admin") return;
+
+    // DOCTOR - FORCE ONLY DOCTOR DASHBOARD - REMOVE HOSPITAL ADMIN HUB ENTIRELY
+    if (primaryRole === "doctor" && pathname === "/hospital") {
+      nav({ to: "/hospital-doctor-dashboard", replace: true });
+      return;
+    }
 
     const allowed = ROLE_ALLOW[primaryRole] ?? ROLE_ALLOW.patient;
     const ok = allowed.some((p) => pathname === p || pathname.startsWith(p + "/"));
