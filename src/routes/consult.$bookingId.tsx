@@ -18,6 +18,7 @@ import { logMedicalAccess } from "@/lib/access-log.functions";
 import { ErxPad } from "@/components/erx-pad";
 import { getConsultSessionState } from "@/lib/consult-session.functions";
 import { BookingVitals } from "@/components/booking-vitals";
+import { completeOnlineConsultation } from "@/lib/hospital-online-consultations.functions";
 
 export const Route = createFileRoute("/consult/$bookingId")({
   head: () => ({
@@ -39,6 +40,18 @@ function Consult() {
   const notify = useServerFn(sendBookingReminder);
   const logAccess = useServerFn(logMedicalAccess);
   const getSessionState = useServerFn(getConsultSessionState);
+  const completeConsult = useServerFn(completeOnlineConsultation);
+  const [completing, setCompleting] = useState(false);
+  async function finishConsultation() {
+    setCompleting(true);
+    try {
+      await completeConsult({ data: { bookingId } });
+      setBooking((b: any) => (b ? { ...b, status: "completed" } : b));
+      toast.success("Consultation marked as completed");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not complete consultation");
+    } finally { setCompleting(false); }
+  }
   const [booking, setBooking] = useState<any>(null);
   const [provider, setProvider] = useState<any>(null);
   const [patient, setPatient] = useState<any>(null);
@@ -285,6 +298,19 @@ function Consult() {
             />
           )}
         </div>
+
+        {booking?.consultation_mode === "online" && user?.id && provider?.user_id === user.id && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
+            <p className="text-sm text-muted-foreground">
+              {booking.status === "completed" ? "This consultation is marked as completed." : "When the call is over, mark this consultation as completed."}
+            </p>
+            {booking.status !== "completed" && (
+              <Button onClick={() => void finishConsultation()} disabled={completing}>
+                {completing ? "Completing…" : "End & complete consultation"}
+              </Button>
+            )}
+          </div>
+        )}
 
         <ConsultChat bookingId={bookingId} />
 
