@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,6 +27,7 @@ export const Route = createFileRoute("/_authenticated/hospital-admissions")({
 });
 
 type Row = {
+  encounter_id?: string | null;
   id: string;
   ward_name: string;
   bed_number: string;
@@ -44,6 +45,7 @@ function days(from: string, to?: string | null) {
 
 function AdmissionsPage() {
   const ctx = useHospital();
+  const navigate = useNavigate();
   const hospitalId = ctx.hospital?.id ?? null;
   const [rows, setRows] = useState<Row[]>([]);
   const [q, setQ] = useState("");
@@ -53,7 +55,7 @@ function AdmissionsPage() {
     if (!hospitalId) return;
     const { data } = await supabase
       .from("hospital_admissions")
-      .select("id, ward_name, bed_number, admission_reason, attending_doctor, status, admitted_at, discharged_at, patient:hospital_patients(mrn, full_name)")
+      .select("id, encounter_id, ward_name, bed_number, admission_reason, attending_doctor, status, admitted_at, discharged_at, patient:hospital_patients(mrn, full_name)")
       .eq("hospital_id", hospitalId)
       .order("admitted_at", { ascending: false })
       .limit(500);
@@ -97,6 +99,12 @@ function AdmissionsPage() {
     if (!s) return list;
     return list.filter((r) => `${r.patient?.full_name} ${r.patient?.mrn} ${r.ward_name} ${r.bed_number}`.toLowerCase().includes(s));
   };
+
+  async function continueCare(encounterId: string) {
+    const { error } = await supabase.from("hospital_encounters").update({ stage: "doctor", status: "open" } as never).eq("id", encounterId);
+    if (error) { toast.error(error.message); return; }
+    void navigate({ to: "/hospital-doctor" });
+  }
 
   async function setStatus(id: string, status: AdmissionStatus) {
     const { error } = await supabase
@@ -147,6 +155,7 @@ function AdmissionsPage() {
             {showActions ? (
               <div className="flex gap-1">
                 {r.status === "observation" ? <Button size="sm" variant="outline" onClick={() => void setStatus(r.id, "admitted")}>Admit</Button> : null}
+                {r.encounter_id ? <Button size="sm" onClick={() => void continueCare(r.encounter_id!)}>Prescribe / order labs</Button> : null}
                 <Button size="sm" variant="outline" onClick={() => void setStatus(r.id, "discharged")}>Discharge</Button>
               </div>
             ) : null}
