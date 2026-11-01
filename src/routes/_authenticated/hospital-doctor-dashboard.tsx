@@ -102,16 +102,6 @@ const MED_TYPES = [
   { value: "nebulization", label: "Nebulization", dept: "oxygen" },
 ];
 
-const MENU_ITEMS = [
-  { key: "queue", label: "Dashboard & Queue", icon: ClipboardList },
-  { key: "review", label: "Waiting Review", icon: CheckCircle2 },
-  { key: "ward-round", label: "Ward Round - Admitted", icon: Bed },
-  { key: "my-consultations", label: "My Consultations", icon: Timer },
-  { key: "admissions", label: "Admissions", icon: Building2 },
-  { key: "wards", label: "Wards / Admissions", icon: Users },
-  { key: "history", label: "Patient History", icon: History },
-] as const;
-
 const isPrivatePatient = (patient?: any) => {
   const hmoValue = (patient?.hmo_name ?? "").toString().trim();
   return (
@@ -1137,21 +1127,6 @@ function DoctorSinglePageOnly() {
     </div>
   );
 
-  const BackButton = () => (
-    <Button
-      size="sm"
-      variant="outline"
-      className="h-9 rounded-full bg-white text-[12px] font-bold"
-      onClick={() => {
-        setView("queue");
-        setSelected(null);
-      }}
-    >
-      <ArrowLeft size={14} className="mr-2" />
-      Back to Dashboard
-    </Button>
-  );
-
   const renderDashboard = () => (
     <div className="min-h-screen bg-[#ddd4c6] p-3 text-[#0f3d2e]">
       <header className="flex items-center justify-between rounded-[12px] bg-[#0f3d2e] px-4 py-2 text-white shadow-sm">
@@ -1179,40 +1154,8 @@ function DoctorSinglePageOnly() {
         </div>
       </header>
 
-      <div className="mt-4 flex min-h-[calc(100vh-86px)] overflow-hidden rounded-[12px] border border-[#0f3d2e]/10 bg-[#f3efe6] shadow-sm">
-        <aside className="w-[260px] shrink-0 bg-[#0d4a42] p-3 text-white">
-          <div className="mb-4 flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f0d86d] text-sm font-black text-[#0f3d2e]">Dr</div>
-            <div>
-              <p className="text-[15px] font-black">Doctor Workstation</p>
-              <p className="text-[10px] uppercase tracking-wide text-white/70">{hospitalName}</p>
-            </div>
-          </div>
-
-          <nav className="space-y-2">
-            {MENU_ITEMS.map(({ key, label, icon: Icon }) => {
-              const active = view === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => {
-                    setView(key as ViewType);
-                    setSelected(null);
-                  }}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-[14px] font-semibold transition ${
-                    active ? "bg-[#f8d86d] text-[#0f3d2e] shadow-sm" : "bg-transparent text-white/80 hover:bg-white/5"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
-
-        <main className="flex-1 bg-[#f3efe6] p-4 lg:p-5">
+      <div className="mt-4 min-h-[calc(100vh-86px)] overflow-hidden rounded-[12px] border border-[#0f3d2e]/10 bg-[#f3efe6] shadow-sm">
+        <main className="h-full w-full bg-[#f3efe6] p-4 lg:p-5">
           {loading ? (
             renderLoadingCard()
           ) : (
@@ -1343,7 +1286,18 @@ function DoctorSinglePageOnly() {
 
               {view === "consult" && selected && (
                 <div className="space-y-4">
-                  <BackButton />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-9 rounded-full bg-white text-[12px] font-bold"
+                    onClick={() => {
+                      setView("queue");
+                      setSelected(null);
+                    }}
+                  >
+                    <ArrowLeft size={14} className="mr-2" />
+                    Back to Dashboard
+                  </Button>
                   {patientLoading ? (
                     <div className="rounded-[20px] border border-[#0f3d2e]/10 bg-white p-4 shadow-sm">
                       <div className="flex items-center gap-3">
@@ -1434,7 +1388,18 @@ function DoctorSinglePageOnly() {
 
               {view === "review" && (
                 <div className="space-y-3">
-                  <BackButton />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-9 rounded-full bg-white text-[12px] font-bold"
+                    onClick={() => {
+                      setView("queue");
+                      setSelected(null);
+                    }}
+                  >
+                    <ArrowLeft size={14} className="mr-2" />
+                    Back to Dashboard
+                  </Button>
                   {selected ? (
                     <Card className="overflow-hidden rounded-[24px] border-2 border-amber-200 bg-white shadow-xl">
                       <CardHeader className="flex flex-row items-center justify-between border-b bg-amber-50 py-3"><div className="flex items-center gap-3"><Button size="icon" variant="outline" className="rounded-full bg-white" onClick={() => setSelected(null)}><ArrowLeft size={14} /></Button><div><p className="text-[12px] uppercase tracking-wide text-[#0f3d2e]/60">Review</p><h3 className="text-[18px] font-black text-[#0f3d2e]">{selectedPatient?.full_name || "Patient"}</h3></div></div><Badge className="bg-amber-300 text-black">Pending</Badge></CardHeader>
@@ -1449,15 +1414,15 @@ function DoctorSinglePageOnly() {
                 </div>
               )}
 
-              {view === "ward-round" && <div className="space-y-3"><BackButton /><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2 text-[16px] font-black text-[#0f3d2e]"><Bed size={16} />Ward Round - Admitted</CardTitle></CardHeader><CardContent>{admittedPatients.length === 0 ? <p className="text-xs text-slate-400">No admitted patients</p> : admittedPatients.map((p: any) => <div key={p.id} className="mb-2 rounded-xl border p-3"><div className="font-black text-[#0f3d2e]">{p.patient?.full_name || "Patient"}</div><div className="text-[11px] text-slate-500">Ward: {p.ward} · Bed: {p.bed_number || "N/A"}</div></div>)}</CardContent></Card></div>}
+              {view === "ward-round" && <div className="space-y-3"><Button size="sm" variant="outline" className="h-9 rounded-full bg-white text-[12px] font-bold" onClick={() => { setView("queue"); setSelected(null); }}><ArrowLeft size={14} className="mr-2" />Back to Dashboard</Button><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2 text-[16px] font-black text-[#0f3d2e]"><Bed size={16} />Ward Round - Admitted</CardTitle></CardHeader><CardContent>{admittedPatients.length === 0 ? <p className="text-xs text-slate-400">No admitted patients</p> : admittedPatients.map((p: any) => <div key={p.id} className="mb-2 rounded-xl border p-3"><div className="font-black text-[#0f3d2e]">{p.patient?.full_name || "Patient"}</div><div className="text-[11px] text-slate-500">Ward: {p.ward} · Bed: {p.bed_number || "N/A"}</div></div>)}</CardContent></Card></div>}
 
-              {view === "my-consultations" && <div className="space-y-3"><BackButton /><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2 text-[16px] font-black text-[#0f3d2e]"><Timer size={16} />My Consultations</CardTitle></CardHeader><CardContent>{seenPatients.length === 0 ? <p className="text-xs text-slate-400">No completed consultations</p> : seenPatients.map((p: any) => <div key={p.id} className="mb-2 rounded-xl border p-3"><div className="font-black text-[#0f3d2e]">{p.patient_full_name || "Patient"}</div><div className="text-[11px] text-slate-500">Completed · {p.daysLeft} day(s) left in follow-up</div></div>)}</CardContent></Card></div>}
+              {view === "my-consultations" && <div className="space-y-3"><Button size="sm" variant="outline" className="h-9 rounded-full bg-white text-[12px] font-bold" onClick={() => { setView("queue"); setSelected(null); }}><ArrowLeft size={14} className="mr-2" />Back to Dashboard</Button><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2 text-[16px] font-black text-[#0f3d2e]"><Timer size={16} />My Consultations</CardTitle></CardHeader><CardContent>{seenPatients.length === 0 ? <p className="text-xs text-slate-400">No completed consultations</p> : seenPatients.map((p: any) => <div key={p.id} className="mb-2 rounded-xl border p-3"><div className="font-black text-[#0f3d2e]">{p.patient_full_name || "Patient"}</div><div className="text-[11px] text-slate-500">Completed · {p.daysLeft} day(s) left in follow-up</div></div>)}</CardContent></Card></div>}
 
-              {view === "admissions" && <div className="space-y-3"><BackButton /><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2 text-[16px] font-black text-[#0f3d2e]"><Building2 size={16} />Admissions</CardTitle></CardHeader><CardContent>{admittedPatients.length === 0 ? <p className="text-xs text-slate-400">No admissions</p> : admittedPatients.map((p: any) => <div key={p.id} className="mb-2 rounded-xl border p-3"><div className="font-black text-[#0f3d2e]">{p.patient?.full_name || "Patient"}</div><div className="text-[11px] text-slate-500">{p.ward} · {p.reason}</div></div>)}</CardContent></Card></div>}
+              {view === "admissions" && <div className="space-y-3"><Button size="sm" variant="outline" className="h-9 rounded-full bg-white text-[12px] font-bold" onClick={() => { setView("queue"); setSelected(null); }}><ArrowLeft size={14} className="mr-2" />Back to Dashboard</Button><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2 text-[16px] font-black text-[#0f3d2e]"><Building2 size={16} />Admissions</CardTitle></CardHeader><CardContent>{admittedPatients.length === 0 ? <p className="text-xs text-slate-400">No admissions</p> : admittedPatients.map((p: any) => <div key={p.id} className="mb-2 rounded-xl border p-3"><div className="font-black text-[#0f3d2e]">{p.patient?.full_name || "Patient"}</div><div className="text-[11px] text-slate-500">{p.ward} · {p.reason}</div></div>)}</CardContent></Card></div>}
 
-              {view === "wards" && <div className="space-y-3"><BackButton /><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="text-[16px] font-black text-[#0f3d2e]">Wards / Admissions</CardTitle></CardHeader><CardContent>{WARDS.map((ward: string) => <div key={ward} className="mb-2 rounded-xl border p-3"><span className="font-black text-[#0f3d2e]">{ward}</span></div>)}</CardContent></Card></div>}
+              {view === "wards" && <div className="space-y-3"><Button size="sm" variant="outline" className="h-9 rounded-full bg-white text-[12px] font-bold" onClick={() => { setView("queue"); setSelected(null); }}><ArrowLeft size={14} className="mr-2" />Back to Dashboard</Button><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="text-[16px] font-black text-[#0f3d2e]">Wards / Admissions</CardTitle></CardHeader><CardContent>{WARDS.map((ward: string) => <div key={ward} className="mb-2 rounded-xl border p-3"><span className="font-black text-[#0f3d2e]">{ward}</span></div>)}</CardContent></Card></div>}
 
-              {view === "history" && <div className="space-y-3"><BackButton /><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2 text-[16px] font-black text-[#0f3d2e]"><History size={16} />Patient History</CardTitle></CardHeader><CardContent>{selected ? <div className="space-y-3 text-[12px] text-slate-700"><div className="rounded-xl border bg-[#fdf6e3] p-3"><p className="text-[10px] uppercase text-slate-500">Patient</p><p className="mt-1 font-black text-[#0f3d2e]">{safeText(selectedPatient?.full_name, "N/A")}</p></div><div className="rounded-xl border bg-[#fdf6e3] p-3"><p className="text-[10px] uppercase text-slate-500">Recent notes</p><p className="mt-1 text-slate-600">{safeText(selected?.chief_complaint || selected?.doctor_notes || "No notes available", "No notes available")}</p></div></div> : <p className="text-xs text-slate-400">No patient history yet.</p>}</CardContent></Card></div>}
+              {view === "history" && <div className="space-y-3"><Button size="sm" variant="outline" className="h-9 rounded-full bg-white text-[12px] font-bold" onClick={() => { setView("queue"); setSelected(null); }}><ArrowLeft size={14} className="mr-2" />Back to Dashboard</Button><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2 text-[16px] font-black text-[#0f3d2e]"><History size={16} />Patient History</CardTitle></CardHeader><CardContent>{selected ? <div className="space-y-3 text-[12px] text-slate-700"><div className="rounded-xl border bg-[#fdf6e3] p-3"><p className="text-[10px] uppercase text-slate-500">Patient</p><p className="mt-1 font-black text-[#0f3d2e]">{safeText(selectedPatient?.full_name, "N/A")}</p></div><div className="rounded-xl border bg-[#fdf6e3] p-3"><p className="text-[10px] uppercase text-slate-500">Recent notes</p><p className="mt-1 text-slate-600">{safeText(selected?.chief_complaint || selected?.doctor_notes || "No notes available", "No notes available")}</p></div></div> : <p className="text-xs text-slate-400">No patient history yet.</p>}</CardContent></Card></div>}
             </>
           )}
         </main>
@@ -1468,3 +1433,4 @@ function DoctorSinglePageOnly() {
   return renderDashboard();
 }
 
+export default DoctorSinglePageOnly;
