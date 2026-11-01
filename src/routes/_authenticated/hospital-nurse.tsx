@@ -57,7 +57,7 @@ function NurseStation() {
   const ctx = useHospital();
   const { user } = useAuth();
   const hospitalId = ctx.hospital?.id ?? null;
-  const hospitalName = ctx.hospital?.name ?? "D-CoRaMed Hospital";
+  const hospitalName = ctx.hospital?.name ?? "Hospital";
   const [rows, setRows] = useState<Row[]>([]);
   const [tab, setTab] = useState("dashboard");
   const [loading, setLoading] = useState(true);
@@ -147,7 +147,6 @@ function NurseStation() {
                 <button onClick={() => setActiveSide("oxygen")} className="w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-[13px] text-white/70 hover:bg-white/10"><Wind size={14}/> Oxygen</button>
                 <button onClick={() => setActiveSide("admissions")} className="w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-[13px] text-white/70 hover:bg-white/10"><BedDouble size={14}/> Admissions</button>
               </div>
-              <div className="px-3 py-2 text-[11px] opacity-40 mt-2">COMFORT EKO RUBEN<br/>DCM-001099</div>
             </div>
           </div>
         </div>

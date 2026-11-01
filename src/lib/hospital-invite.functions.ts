@@ -88,7 +88,7 @@ const APP_ROLE_FOR_JOB: Record<string, string> = {
 const WORKSTATION_FOR_JOB: Record<string, string> = {
   hospital_admin: "/hospital",
   doctor: "/hospital-doctor",
-  nurse: "/hospital-nurse",
+  nurse: "/hospital-nurse-dashboard",
   pharmacist: "/hospital-pharmacy",
   lab_scientist: "/hospital-diagnostics",
   radiographer: "/hospital-diagnostics",

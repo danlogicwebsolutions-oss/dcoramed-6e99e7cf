@@ -52,7 +52,8 @@ const MENUS: Record<string, Group[]> = {
   nurse: [
     { label: "Care", items: [
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
-      { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
+      { title: "Nurse Dashboard", to: "/hospital-nurse-dashboard", icon: LayoutDashboard },
+      { title: "Nurse Workstation", to: "/hospital-nurse", icon: HeartPulse },
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
       { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
@@ -74,7 +75,8 @@ const MENUS: Record<string, Group[]> = {
       { title: "Reception & Billing", to: "/hospital-reception", icon: ClipboardList },
       { title: "Doctor Workstation", to: "/hospital-doctor-dashboard", icon: Stethoscope },
       { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
-      { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
+      { title: "Nurse Dashboard", to: "/hospital-nurse-dashboard", icon: LayoutDashboard },
+      { title: "Nurse Workstation", to: "/hospital-nurse", icon: HeartPulse },
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
       { title: "Blood Bank ISBT", to: "/hospital-blood-bank", icon: Droplets },
@@ -151,7 +153,8 @@ const MENUS: Record<string, Group[]> = {
   ],
   hospital_nurse: [
     { label: "Hospital", items: [
-      { title: "Triage / Vitals", to: "/hospital-nurse", icon: HeartPulse },
+      { title: "Nurse Dashboard", to: "/hospital-nurse-dashboard", icon: LayoutDashboard },
+      { title: "Nurse Workstation", to: "/hospital-nurse", icon: HeartPulse },
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Oxygen", to: "/hospital-oxygen", icon: Wind },
       { title: "Admissions", to: "/hospital-admissions", icon: BedDouble },
