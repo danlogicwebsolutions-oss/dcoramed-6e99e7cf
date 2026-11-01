@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  Stethoscope, CalendarDays, ShieldCheck, Pill, FlaskConical, FileText, Users, Building2, ClipboardList, Sparkles, Wrench, Activity, Monitor, HeartPulse, Baby, Scissors, Droplets, Utensils, Package, UserCog, Paintbrush, Scan, Truck, BarChart3, Microscope, Shirt, Factory, Video, Store, BedDouble
+  Stethoscope, CalendarDays, ShieldCheck, Pill, FlaskConical, FileText, Users, Building2, ClipboardList, Sparkles, Wrench, Activity, Monitor, HeartPulse, Baby, Scissors, Droplets, Utensils, Package, UserCog, Paintbrush, Scan, Truck, BarChart3, Microscope, Shirt, Factory, Video, Store, BedDouble, Loader2
 } from "lucide-react";
 import { PayoutReadiness } from "@/components/payout-readiness";
 import { ProfileCompleteness } from "@/components/profile-completeness";
@@ -26,8 +26,19 @@ function Dashboard() {
   const { profile, user, roles, primaryRole } = useAuth();
   const { loading: hLoading, isHospital } = useHospitalAccount();
   const hospital = useHospital();
+  const nav = useNavigate();
   const name = profile?.full_name ?? user?.email ?? "there";
   const independent = !hLoading && !isHospital;
+  // Nurses work from their own dashboard, so the shared card page is not their home.
+  const nurseHome = isHospital && primaryRole === "nurse";
+  useEffect(() => {
+    if (nurseHome) void nav({ to: "/hospital-nurse-dashboard", replace: true });
+  }, [nurseHome, nav]);
+  if (nurseHome) return (
+    <div className="flex min-h-[50vh] items-center justify-center">
+      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+    </div>
+  );
 
   if (primaryRole === "doctor" && !hLoading && (!isHospital || !hospital.loading)) return (
     <div className="reference-workspace mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-8">

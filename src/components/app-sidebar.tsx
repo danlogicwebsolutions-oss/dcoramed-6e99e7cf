@@ -51,7 +51,7 @@ const MENUS: Record<string, Group[]> = {
   ],
   nurse: [
     { label: "Care", items: [
-      { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "Nurse Dashboard", to: "/hospital-nurse-dashboard", icon: LayoutDashboard },
       { title: "Nurse Dashboard", to: "/hospital-nurse-dashboard", icon: LayoutDashboard },
       { title: "Nurse Workstation", to: "/hospital-nurse", icon: HeartPulse },
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },

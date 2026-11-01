@@ -11,4 +11,6 @@ describe("hospital station isolation", () => {
   it("keeps the hospital admin hub away from doctors", () => expect(canAccessHospitalStation("/hospital", "hospital-a", "doctor")).toBe(false));
   it("keeps the hospital admin hub away from front desk staff", () => expect(canAccessHospitalStation("/hospital", "hospital-a", "receptionist")).toBe(false));
   it("keeps the admin hub rule from locking doctors out of their own station", () => expect(canAccessHospitalStation("/hospital-doctor", "hospital-a", "doctor")).toBe(true));
+  it("gives nurses their own dashboard station", () => expect(canAccessHospitalStation("/hospital-nurse-dashboard", "hospital-a", "nurse")).toBe(true));
+  it("keeps the nurse dashboard away from other stations", () => expect(canAccessHospitalStation("/hospital-nurse-dashboard", "hospital-a", "receptionist")).toBe(false));
 });
