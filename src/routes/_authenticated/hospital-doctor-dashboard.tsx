@@ -3,6 +3,7 @@ import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-route
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital";
+import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +36,7 @@ import {
   Timer,
   X,
   Users,
+  LogOut,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -129,6 +131,7 @@ const safeText = (value: any, fallback = "N/A") => {
 
 function DoctorSinglePageOnly() {
   const ctx = useHospital();
+  const { signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const hospitalId = ctx.hospital?.id;
@@ -1059,9 +1062,17 @@ function DoctorSinglePageOnly() {
     [queue, search]
   );
 
-  const queueSummary = useMemo(
-    () => ({ totalPatients: queue.length, waitingReview: reviewQueue.length }),
-    [queue.length, reviewQueue.length]
+  const analyticsCards = useMemo(
+    () => [
+      { key: "queue" as const, label: "Queue", count: queue.length, color: "bg-emerald-100 text-emerald-900 border-emerald-200", icon: "Q" },
+      { key: "review" as const, label: "Review", count: reviewQueue.length, color: "bg-amber-100 text-amber-900 border-amber-200", icon: "R" },
+      { key: "ward-round" as const, label: "Ward Round", count: admittedPatients.length, color: "bg-sky-100 text-sky-900 border-sky-200", icon: "W" },
+      { key: "my-consultations" as const, label: "Consultations", count: seenPatients.length, color: "bg-violet-100 text-violet-900 border-violet-200", icon: "C" },
+      { key: "admissions" as const, label: "Admissions", count: admittedPatients.length, color: "bg-rose-100 text-rose-900 border-rose-200", icon: "A" },
+      { key: "wards" as const, label: "Wards", count: admittedPatients.length, color: "bg-cyan-100 text-cyan-900 border-cyan-200", icon: "P" },
+      { key: "history" as const, label: "History", count: seenPatients.length, color: "bg-indigo-100 text-indigo-900 border-indigo-200", icon: "H" },
+    ],
+    [queue.length, reviewQueue.length, admittedPatients.length, seenPatients.length]
   );
 
   const formatTime = (dateStr: string) => {
@@ -1096,37 +1107,61 @@ function DoctorSinglePageOnly() {
           </CardHeader>
           <CardContent className="space-y-3 text-[12px] text-slate-700">
             <div className="grid gap-3 sm:grid-cols-2">
-              <div><span className="block text-[10px] uppercase tracking-wide text-slate-500">Full name</span><span className="font-bold text-[#0f3d2e]">{safeText(selectedPatient?.full_name, "N/A")}</span></div>
-              <div><span className="block text-[10px] uppercase tracking-wide text-slate-500">MRN</span><span className="font-bold text-[#0f3d2e]">{safeText(selectedPatient?.mrn || selectedPatient?.hospital_patient_id, "N/A")}</span></div>
-              <div><span className="block text-[10px] uppercase tracking-wide text-slate-500">Phone</span><span className="font-bold text-[#0f3d2e]">{safeText(selectedPatient?.phone, "N/A")}</span></div>
-              <div><span className="block text-[10px] uppercase tracking-wide text-slate-500">Gender</span><span className="font-bold text-[#0f3d2e]">{safeText(selectedPatient?.gender, "N/A")}</span></div>
-              <div><span className="block text-[10px] uppercase tracking-wide text-slate-500">DOB</span><span className="font-bold text-[#0f3d2e]">{safeText(selectedPatient?.date_of_birth, "N/A")}</span></div>
-              <div><span className="block text-[10px] uppercase tracking-wide text-slate-500">HMO</span><span className="font-bold text-[#0f3d2e]">{safeText(selectedPatient?.hmo_name || selectedPatient?.hmo, "N/A")}</span></div>
-              <div><span className="block text-[10px] uppercase tracking-wide text-slate-500">Patient type</span><span className="font-bold text-[#0f3d2e]">{safeText(selectedPatient?.patient_type, "N/A")}</span></div>
-              <div><span className="block text-[10px] uppercase tracking-wide text-slate-500">Hospital</span><span className="font-bold text-[#0f3d2e]">{safeText(hospitalName, "N/A")}</span></div>
+              <div className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-emerald-100 p-3">
+                <span className="block text-[10px] uppercase tracking-wide text-emerald-700">Full name</span>
+                <span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.full_name, "N/A")}</span>
+              </div>
+              <div className="rounded-xl border border-teal-200 bg-gradient-to-br from-teal-50 to-teal-100 p-3">
+                <span className="block text-[10px] uppercase tracking-wide text-teal-700">MRN</span>
+                <span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.mrn || selectedPatient?.hospital_patient_id, "N/A")}</span>
+              </div>
+              <div className="rounded-xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-cyan-100 p-3">
+                <span className="block text-[10px] uppercase tracking-wide text-cyan-700">Phone</span>
+                <span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.phone, "N/A")}</span>
+              </div>
+              <div className="rounded-xl border border-violet-200 bg-gradient-to-br from-violet-50 to-violet-100 p-3">
+                <span className="block text-[10px] uppercase tracking-wide text-violet-700">Gender</span>
+                <span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.gender, "N/A")}</span>
+              </div>
+              <div className="rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-amber-100 p-3">
+                <span className="block text-[10px] uppercase tracking-wide text-amber-700">DOB</span>
+                <span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.date_of_birth, "N/A")}</span>
+              </div>
+              <div className="rounded-xl border border-rose-200 bg-gradient-to-br from-rose-50 to-rose-100 p-3">
+                <span className="block text-[10px] uppercase tracking-wide text-rose-700">HMO</span>
+                <span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.hmo_name || selectedPatient?.hmo, "N/A")}</span>
+              </div>
+              <div className="rounded-xl border border-sky-200 bg-gradient-to-br from-sky-50 to-sky-100 p-3">
+                <span className="block text-[10px] uppercase tracking-wide text-sky-700">Patient type</span>
+                <span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.patient_type, "N/A")}</span>
+              </div>
+              <div className="rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-indigo-100 p-3">
+                <span className="block text-[10px] uppercase tracking-wide text-indigo-700">Hospital</span>
+                <span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(hospitalName, "N/A")}</span>
+              </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="rounded-[24px] border border-emerald-200 bg-emerald-50/50">
+        <Card className="rounded-[24px] border border-emerald-200 bg-gradient-to-br from-emerald-50 via-emerald-100 to-white">
           <CardHeader className="pb-3">
             <CardTitle className="text-[16px] font-black text-[#0f3d2e]">Quick profile</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-[12px]">
-            <div className="rounded-xl bg-white p-3">
-              <p className="text-[10px] uppercase text-slate-500">Active complaint</p>
+            <div className="rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-yellow-50 p-3">
+              <p className="text-[10px] uppercase text-amber-800">Active complaint</p>
               <p className="mt-1 font-bold text-[#0f3d2e]">{safeText(selected?.chief_complaint, "No complaint recorded")}</p>
             </div>
-            <div className="rounded-xl bg-white p-3">
-              <p className="text-[10px] uppercase text-slate-500">Recent diagnosis</p>
+            <div className="rounded-xl border border-teal-200 bg-gradient-to-br from-teal-50 to-cyan-50 p-3">
+              <p className="text-[10px] uppercase text-teal-800">Recent diagnosis</p>
               <p className="mt-1 font-bold text-[#0f3d2e]">
                 {(selectedProfileData?.diagnoses || []).length
                   ? (selectedProfileData?.diagnoses || []).slice(0, 2).map((item: any) => item.description || item.icd10_code).join(", ")
                   : "No diagnosis yet"}
               </p>
             </div>
-            <div className="rounded-xl bg-white p-3">
-              <p className="text-[10px] uppercase text-slate-500">Latest vitals</p>
+            <div className="rounded-xl border border-violet-200 bg-gradient-to-br from-violet-50 to-fuchsia-50 p-3">
+              <p className="text-[10px] uppercase text-violet-800">Latest vitals</p>
               <p className="mt-1 font-bold text-[#0f3d2e]">
                 {(selectedProfileData?.vitals || []).length
                   ? `${safeText((selectedProfileData?.vitals || [])[0]?.pulse_bpm || (selectedProfileData?.vitals || [])[0]?.pulse, "N/A")} bpm · ${safeText((selectedProfileData?.vitals || [])[0]?.oxygen_saturation, "N/A")} %`
@@ -1144,7 +1179,7 @@ function DoctorSinglePageOnly() {
         <CardContent className="space-y-3 text-[12px] text-slate-700">
           {(selectedProfileData?.encounters || []).length ? (
             (selectedProfileData?.encounters || []).slice(0, 5).map((encounter: any) => (
-              <div key={encounter.id} className="rounded-xl border border-slate-200 p-3">
+              <div key={encounter.id} className="rounded-xl border border-slate-200 bg-gradient-to-r from-slate-50 to-white p-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-bold text-[#0f3d2e]">{safeText(encounter.chief_complaint, "Chief complaint not available")}</p>
                   <Badge className="bg-[#0f3d2e] text-white text-[10px]">{safeText(encounter.status, "open")}</Badge>
@@ -1184,6 +1219,16 @@ function DoctorSinglePageOnly() {
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#f5d76e] text-[9px] font-black text-[#0f3d2e]">5</span>
             <span>Onuh moral</span>
           </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="rounded-full border-white/20 bg-white/5 text-white hover:bg-white/10"
+            onClick={() => void signOut()}
+          >
+            <LogOut className="mr-1 h-3.5 w-3.5" />
+            Logout
+          </Button>
         </div>
       </header>
 
@@ -1193,6 +1238,23 @@ function DoctorSinglePageOnly() {
             renderLoadingCard()
           ) : (
             <>
+              <div className="mb-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                {analyticsCards.map((card) => (
+                  <button
+                    key={card.key}
+                    type="button"
+                    onClick={() => changeView(card.key)}
+                    className={`rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-sm ${card.color} ${view === card.key ? "ring-2 ring-[#0f3d2e]/25" : ""}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-black uppercase tracking-[0.12em]">{card.label}</span>
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/60 text-[12px] font-black">{card.icon}</span>
+                    </div>
+                    <div className="mt-3 text-[28px] font-black leading-none">{card.count}</div>
+                  </button>
+                ))}
+              </div>
+
               {view === "queue" && !selected && (
                 <>
                   <div className="rounded-[24px] border border-[#0f3d2e]/10 bg-[#f7f3ea] p-6 shadow-sm">
@@ -1220,11 +1282,11 @@ function DoctorSinglePageOnly() {
                     <div className="mt-6 flex flex-wrap gap-3">
                       <div className="flex items-center gap-2 rounded-full border bg-white px-4 py-2 text-[12px] font-bold text-[#0f3d2e] shadow-sm">
                         <div className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-100"><Stethoscope className="h-3.5 w-3.5 text-amber-700" /></div>
-                        {queueSummary.totalPatients} Patients
+                        {queue.length} Patients
                       </div>
                       <div className="flex items-center gap-2 rounded-full border bg-white px-4 py-2 text-[12px] font-bold text-[#0f3d2e] shadow-sm">
                         <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0f3d2e]"><CheckCircle2 className="h-3.5 w-3.5 text-white" /></div>
-                        {queueSummary.totalPatients} in queue
+                        {queue.length} in queue
                       </div>
                       <div className="flex items-center gap-2 rounded-full border bg-white px-4 py-2 text-[12px] font-bold text-[#0f3d2e] shadow-sm">
                         <div className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-100"><ShieldCheck className="h-3.5 w-3.5 text-amber-700" /></div>
@@ -1309,7 +1371,7 @@ function DoctorSinglePageOnly() {
                       <Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm">
                         <CardContent className="p-4">
                           <p className="text-[11px] font-black uppercase text-[#0f3d2e]/60">Waiting Review - Published Only</p>
-                          <div className="mt-2 text-[28px] font-black text-[#0f3d2e]">{queueSummary.waitingReview}</div>
+                          <div className="mt-2 text-[28px] font-black text-[#0f3d2e]">{reviewQueue.length}</div>
                         </CardContent>
                       </Card>
                     </div>
@@ -1369,14 +1431,14 @@ function DoctorSinglePageOnly() {
                           <div className="rounded-[20px] border border-[#0f3d2e]/10 bg-[#f8faf8] p-4">
                             <div className="mb-3 flex items-center gap-2 text-[12px] font-black text-[#0f3d2e]"><Users className="h-4 w-4" /> Full patient profile</div>
                             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                              <div className="rounded-xl border bg-white p-3"><span className="block text-[10px] uppercase text-slate-500">Full name</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.full_name, "N/A")}</span></div>
-                              <div className="rounded-xl border bg-white p-3"><span className="block text-[10px] uppercase text-slate-500">MRN</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.mrn || selectedPatient?.hospital_patient_id, "N/A")}</span></div>
-                              <div className="rounded-xl border bg-white p-3"><span className="block text-[10px] uppercase text-slate-500">Phone</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.phone, "N/A")}</span></div>
-                              <div className="rounded-xl border bg-white p-3"><span className="block text-[10px] uppercase text-slate-500">Gender</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.gender, "N/A")}</span></div>
-                              <div className="rounded-xl border bg-white p-3"><span className="block text-[10px] uppercase text-slate-500">DOB</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.date_of_birth, "N/A")}</span></div>
-                              <div className="rounded-xl border bg-white p-3"><span className="block text-[10px] uppercase text-slate-500">HMO / Insurance</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.hmo_name || selectedPatient?.hmo, "N/A")}</span></div>
-                              <div className="rounded-xl border bg-white p-3"><span className="block text-[10px] uppercase text-slate-500">Patient type</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.patient_type, "N/A")}</span></div>
-                              <div className="rounded-xl border bg-white p-3"><span className="block text-[10px] uppercase text-slate-500">Registration date</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.created_at, "N/A")}</span></div>
+                              <div className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-emerald-100 p-3"><span className="block text-[10px] uppercase text-emerald-700">Full name</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.full_name, "N/A")}</span></div>
+                              <div className="rounded-xl border border-teal-200 bg-gradient-to-br from-teal-50 to-teal-100 p-3"><span className="block text-[10px] uppercase text-teal-700">MRN</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.mrn || selectedPatient?.hospital_patient_id, "N/A")}</span></div>
+                              <div className="rounded-xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-cyan-100 p-3"><span className="block text-[10px] uppercase text-cyan-700">Phone</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.phone, "N/A")}</span></div>
+                              <div className="rounded-xl border border-violet-200 bg-gradient-to-br from-violet-50 to-violet-100 p-3"><span className="block text-[10px] uppercase text-violet-700">Gender</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.gender, "N/A")}</span></div>
+                              <div className="rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-amber-100 p-3"><span className="block text-[10px] uppercase text-amber-700">DOB</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.date_of_birth, "N/A")}</span></div>
+                              <div className="rounded-xl border border-rose-200 bg-gradient-to-br from-rose-50 to-rose-100 p-3"><span className="block text-[10px] uppercase text-rose-700">HMO / Insurance</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.hmo_name || selectedPatient?.hmo, "N/A")}</span></div>
+                              <div className="rounded-xl border border-sky-200 bg-gradient-to-br from-sky-50 to-sky-100 p-3"><span className="block text-[10px] uppercase text-sky-700">Patient type</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.patient_type, "N/A")}</span></div>
+                              <div className="rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-indigo-100 p-3"><span className="block text-[10px] uppercase text-indigo-700">Registration date</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.created_at, "N/A")}</span></div>
                             </div>
                           </div>
 
