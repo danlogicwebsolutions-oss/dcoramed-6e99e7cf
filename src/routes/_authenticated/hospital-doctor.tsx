@@ -442,11 +442,11 @@ function DoctorWorkstation() {
                       <div className="grid gap-3">
                         <div>
                           <label className="mb-1 block text-xs font-medium text-muted-foreground">Dosage</label>
-                          <div className="flex min-w-0 gap-1">
+                          <div className="flex min-w-0 gap-2">
                             <SelectOrCustom
                               ariaLabel="Dose amount"
                               inputMode="decimal"
-                              placeholder="Select dose"
+                              placeholder="Dose"
                               className="min-w-0 flex-1"
                               value={rxForm.doseValue ?? ""}
                               onChange={(v) => setRxForm({ ...rxForm, doseValue: v.replace(/[^\d.]/g, "") })}
