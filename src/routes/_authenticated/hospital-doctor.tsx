@@ -439,21 +439,21 @@ function DoctorWorkstation() {
                         />
                         {rxForm.generic && <p className="mt-1 text-[11px] text-muted-foreground">{rxForm.generic}</p>}
                       </div>
-                      <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid gap-3">
                         <div>
                           <label className="mb-1 block text-xs font-medium text-muted-foreground">Dosage</label>
-                          <div className="flex min-w-0 gap-1">
+                          <div className="flex min-w-0 gap-2">
                             <SelectOrCustom
                               ariaLabel="Dose amount"
                               inputMode="decimal"
-                              placeholder="Select dose"
+                              placeholder="Dose"
                               className="min-w-0 flex-1"
                               value={rxForm.doseValue ?? ""}
                               onChange={(v) => setRxForm({ ...rxForm, doseValue: v.replace(/[^\d.]/g, "") })}
                               items={DOSE_AMOUNTS.map((a) => ({ value: a, label: `${a} ${rxForm.doseUnit ?? "mg"}` }))}
                             />
                             <Select value={rxForm.doseUnit ?? "mg"} onValueChange={(v) => setRxForm({ ...rxForm, doseUnit: v })}>
-                              <SelectTrigger aria-label="Dose unit" className="w-28 shrink-0"><SelectValue placeholder="Unit" /></SelectTrigger>
+                              <SelectTrigger aria-label="Dose unit" className="w-24 shrink-0"><SelectValue placeholder="Unit" /></SelectTrigger>
                               <SelectContent>{DOSE_UNITS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
                             </Select>
                           </div>
@@ -489,7 +489,7 @@ function DoctorWorkstation() {
                             items={QUANTITY_OPTIONS.map((q) => ({ value: q, label: `${q} unit(s)` }))}
                           />
                         </div>
-                        <div className="sm:col-span-2">
+                        <div>
                           <label className="mb-1 block text-xs font-medium text-muted-foreground">Medication type</label>
                           <Select value={rxForm.route ?? "oral"} onValueChange={(v) => setRxForm({ ...rxForm, route: v })}>
                             <SelectTrigger aria-label="Medication type"><SelectValue placeholder="Select type" /></SelectTrigger>
