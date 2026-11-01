@@ -165,6 +165,12 @@ function DoctorWorkstation() {
     else { setNoteId(res.data.id); toast.success("Draft saved"); }
   };
 
+  /** Joins the dose amount + unit dropdowns into the single dosage text the chart stores. */
+  const buildRxItem = (form: Any): Any => {
+    const dose = [String(form.doseValue ?? "").trim(), String(form.doseUnit ?? "").trim()].filter(Boolean).join(" ");
+    return { ...form, dosage: form.dosage || dose || null };
+  };
+
   const addPrescription = async (item: Any) => {
     if (!selected || !hospitalId || !user) return toast.error("Select a patient first");
     if (!item.medication?.trim()) return toast.error("Enter the medicine name");
