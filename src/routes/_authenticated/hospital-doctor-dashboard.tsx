@@ -133,7 +133,7 @@ function DoctorSinglePageOnly() {
 
   // ADDED: HOSPITAL STAFF NUMBER NOT D-CORAMED - APPLIES TO ALL HOSPITAL STAFF
   const [hospitalStaffNo, setHospitalStaffNo] = useState(
-    () => (ctx.profile as any)?.staff_number || (ctx.profile as any)?.employee_id || (ctx.profile as any)?.profile_number || "DCM-001100"
+    () => ""
   );
   const [hospitalRoleLabel, setHospitalRoleLabel] = useState(
     () => ((ctx as any).jobRole || (ctx.profile as any)?.job_role || "Doctor").toString().toUpperCase()
@@ -145,12 +145,12 @@ function DoctorSinglePageOnly() {
       try {
         const { data } = await supabase
           .from("hospital_staff")
-          .select("staff_number, employee_id, staff_id, job_role, role")
+          .select("staff_code, staff_number, job_role, role")
           .eq("user_id", ctx.profile.id)
           .eq("hospital_id", hospitalId)
           .maybeSingle();
         if (data) {
-          const no = (data as any).staff_number || (data as any).employee_id || (data as any).staff_id;
+          const no = (data as any).staff_code || (data as any).staff_number;
           if (no) setHospitalStaffNo(String(no));
           const r = (data as any).job_role || (data as any).role;
           if (r) setHospitalRoleLabel(String(r).toUpperCase());
@@ -442,7 +442,7 @@ function DoctorSinglePageOnly() {
                       </div>
                       <div className="flex items-center gap-2 rounded-full border bg-white px-4 py-2 text-[12px] font-bold text-[#0f3d2e] shadow-sm">
                         <div className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-100"><ShieldCheck className="h-3.5 w-3.5 text-amber-700" /></div>
-                        {hospitalStaffNo || "DCM-001100"}
+                        {hospitalStaffNo || "Hospital staff"}
                       </div>
                     </div>
                   </div>
