@@ -309,7 +309,7 @@ function DoctorWorkstation() {
                 <Stat icon={<ClipboardList className="h-6 w-6" />} label="Cases:" value={casesCount.toLocaleString()} />
                 <Stat icon={<FileText className="h-6 w-6 text-accent" />} label="Today:" value={<span className="flex items-center gap-1">{queue.length}<Star className="h-4 w-4 fill-accent text-accent" /></span>} />
               </div>
-              <Link to="/credentials" className="mt-5 inline-block rounded-full bg-primary px-10 py-2 font-semibold text-primary-foreground hover:bg-primary-bright">View Profile</Link>
+              <Link to="/my-profile" className="mt-5 inline-block rounded-full bg-primary px-10 py-2 font-semibold text-primary-foreground hover:bg-primary-bright">View Profile</Link>
             </section>
 
             <section className={`${card} p-5`}>

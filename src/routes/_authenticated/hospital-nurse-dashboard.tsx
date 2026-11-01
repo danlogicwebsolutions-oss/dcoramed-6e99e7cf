@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useHospital } from "@/hooks/use-hospital";
+import { useMyAvatar } from "@/hooks/use-my-avatar";
 import { useHospitalLogo } from "@/hooks/use-hospital-logo";
 
 export const Route = createFileRoute("/_authenticated/hospital-nurse-dashboard")({
@@ -48,6 +49,7 @@ const EMPTY = { patient: "", temperature_c: "", pulse_bpm: "", bp: "", spo2_perc
 
 function NurseDashboard() {
   const ctx = useHospital();
+  const { url: avatarUrl } = useMyAvatar();
   const { user } = useAuth();
   const navigate = useNavigate();
   const hospitalId = ctx.hospital?.id ?? null;
@@ -215,7 +217,7 @@ function NurseDashboard() {
             </div>
             <div className="rounded-2xl bg-vivid-teal p-5 shadow-lg">
               <div className="flex items-center gap-3">
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-accent text-lg font-bold text-accent-foreground ring-4 ring-white/30">{initials(nurseName)}</div>
+                <Link to="/my-profile" aria-label="Change profile photo">{avatarUrl ? <img src={avatarUrl} alt="" className="h-14 w-14 rounded-full object-cover ring-4 ring-white/30" /> : <div className="flex h-14 w-14 items-center justify-center rounded-full bg-accent text-lg font-bold text-accent-foreground ring-4 ring-white/30">{initials(nurseName)}</div>}</Link>
                 <div>
                   <div className="text-xs opacity-80">My Shift</div>
                   <div className="font-semibold">{nurseName}</div>
@@ -226,7 +228,7 @@ function NurseDashboard() {
                 <span className="rounded-md bg-white/20 px-2 py-1">Staff No: {staff?.staff_code || "—"}</span>
                 <span className="rounded-md bg-white/20 px-2 py-1">Dept: {department || "Nursing"}</span>
               </div>
-              <Link to="/credentials" className="mt-4 block rounded-lg bg-accent py-2 text-center text-sm font-semibold text-accent-foreground hover:opacity-90">View Profile</Link>
+              <Link to="/my-profile" className="mt-4 block rounded-lg bg-accent py-2 text-center text-sm font-semibold text-accent-foreground hover:opacity-90">View Profile</Link>
             </div>
           </div>
 
