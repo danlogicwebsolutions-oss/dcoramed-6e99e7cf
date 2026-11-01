@@ -204,7 +204,7 @@ function AuthenticatedLayout() {
                 </p>
               </div>
             ) : (
-              hospitalStation && hospitalContext.loading ? <div className="p-8"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div> : hospitalStation && !stationAllowed && pathname !== "/hospital" ? (
+              hospitalStation && hospitalContext.loading ? <div className="p-8"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div> : hospitalStation && !stationAllowed ? (
                 <div role="alert" className="p-8"><h1 className="text-xl font-semibold">Hospital access required</h1><p className="mt-2 text-muted-foreground">Your active hospital role does not permit this station.</p></div>
               ) : <Outlet />
             )}

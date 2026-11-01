@@ -71,7 +71,6 @@ export function canAccessHospitalStation(path: string, hospitalId: string | null
     role === "admin"
   ) return true;
   
-  if (path === "/hospital") return true;
   
   // If no role yet (loading), allow if hospitalId exists - prevents red flash
   if (!role) return !!hospitalId;

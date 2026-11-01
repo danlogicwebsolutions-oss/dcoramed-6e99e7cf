@@ -123,7 +123,7 @@ function HospitalCards({ role }: { role: AppRole | null }) {
       staffCards = allModules.filter(m => ["/hospital-nurse", "/hospital-wards", "/hospital-care"].includes(m.to));
     } else if (role === "nhis_front_desk" || (role as string) === "receptionist" || (role as string) === "front_desk") {
       // FAITH OJO - NHIS Staff of VICAR
-      staffCards = allModules.filter(m => ["/hospital", "/hospital-reception", "/hospital-billing", "/hospital-analytics", "/hospital-admissions"].includes(m.to));
+      staffCards = allModules.filter(m => ["/hospital-reception", "/hospital-billing", "/hospital-analytics", "/hospital-admissions"].includes(m.to));
     } else {
       // Generic staff - billing, reception, etc
       staffCards = allModules.filter(m => ["/hospital", "/hospital-reception", "/hospital-billing"].includes(m.to));
