@@ -16,7 +16,7 @@ export const HOSPITAL_MODULES = [
   { id: "pharmacy", name: "Pharmacy", group: "Finance & supplies", to: "/hospital-pharmacy" },
   { id: "billing", name: "Billing & NHIS vetting", group: "Finance & supplies", to: "/hospital-billing" },
   { id: "inventory", name: "Drug store & inventory", group: "Finance & supplies", to: "/hospital-inventory" },
-  { id: "analytics", name: "Dashboard & queue analytics", group: "Finance & supplies", to: null },
+  { id: "analytics", name: "Accounts & analytics", group: "Finance & supplies", to: "/hospital-accounts" },
   { id: "pos", name: "Retail pharmacy POS", group: "Finance & supplies", to: null },
   { id: "wholesale", name: "Pharmacy wholesale", group: "Finance & supplies", to: null },
   { id: "payroll", name: "Payroll", group: "People & operations", to: null },
