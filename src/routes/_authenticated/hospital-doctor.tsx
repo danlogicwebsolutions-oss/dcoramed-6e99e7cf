@@ -446,7 +446,7 @@ function DoctorWorkstation() {
                             <SelectOrCustom
                               ariaLabel="Dose amount"
                               inputMode="decimal"
-                              placeholder="Select dose"
+                              placeholder="Dose"
                               className="min-w-0 flex-1"
                               value={rxForm.doseValue ?? ""}
                               onChange={(v) => setRxForm({ ...rxForm, doseValue: v.replace(/[^\d.]/g, "") })}
@@ -462,7 +462,7 @@ function DoctorWorkstation() {
                           <label className="mb-1 block text-xs font-medium text-muted-foreground">Frequency</label>
                           <SelectOrCustom
                             ariaLabel="Frequency"
-                            placeholder="Select frequency"
+                            placeholder="Select"
                             value={rxForm.frequency ?? ""}
                             onChange={(v) => setRxForm({ ...rxForm, frequency: v })}
                             items={FREQUENCIES.map((f) => ({ value: f, label: f }))}
@@ -472,7 +472,7 @@ function DoctorWorkstation() {
                           <label className="mb-1 block text-xs font-medium text-muted-foreground">Duration</label>
                           <SelectOrCustom
                             ariaLabel="Duration"
-                            placeholder="Select duration"
+                            placeholder="Select"
                             value={rxForm.duration ?? ""}
                             onChange={(v) => setRxForm({ ...rxForm, duration: v })}
                             items={DURATIONS.map((d) => ({ value: d, label: d }))}
@@ -483,7 +483,7 @@ function DoctorWorkstation() {
                           <SelectOrCustom
                             ariaLabel="Quantity"
                             inputMode="numeric"
-                            placeholder="Select quantity"
+                            placeholder="Select"
                             value={rxForm.quantity ?? ""}
                             onChange={(v) => setRxForm({ ...rxForm, quantity: v.replace(/[^\d]/g, "") })}
                             items={QUANTITY_OPTIONS.map((q) => ({ value: q, label: `${q} unit(s)` }))}
