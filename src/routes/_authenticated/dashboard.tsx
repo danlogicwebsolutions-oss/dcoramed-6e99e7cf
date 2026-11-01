@@ -240,7 +240,7 @@ function getCardsForRole(role: AppRole | null) {
   switch (role) {
     case "platform_admin": return [{ title: "Vetting queue", desc: "Approve credentials.", to: "/admin", cta: "Open queue", icon: ShieldCheck }];
     case "hospital_admin": return [{ title: "Hospital workflow hub - VICAR OWNER", desc: "All 39 modules - vicarclinic@gmail.com", to: "/hospital", cta: "Open hub", icon: Building2 }];
-    case "nhis_front_desk" as any: return [{ title: "NHIS Front Desk - VICAR Staff", desc: "Faith Ojo - Staff of vicarclinic@gmail.com", to: "/hospital", cta: "Open hub", icon: ClipboardList }];
+    case "nhis_front_desk" as any: return [{ title: "NHIS Front Desk - VICAR Staff", desc: "Faith Ojo - Staff of vicarclinic@gmail.com", to: "/hospital-reception", cta: "Open front desk", icon: ClipboardList }];
     default: return [{ title: "Book a consult", desc: "Speak to provider.", to: "/booking", cta: "Book now", icon: CalendarDays }];
   }
 }
