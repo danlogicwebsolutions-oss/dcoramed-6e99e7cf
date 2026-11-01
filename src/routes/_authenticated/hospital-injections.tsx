@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useHospital } from "@/hooks/use-hospital";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { AlertTriangle, Syringe } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, ClipboardCheck, Clock, RefreshCw, Search, Syringe, UserRound, Wallet } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/hospital-injections")({
   head: () => ({
@@ -92,90 +92,179 @@ function useInjections(hospitalId: string | null) {
   return { rows, doses, names, load };
 }
 
+const fmtDate = (s: string) => new Date(s).toLocaleDateString("en-NG", { day: "2-digit", month: "short", year: "numeric" });
+const fmtTime = (s: string) => new Date(s).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" });
+const initials = (n?: string | null) => (n ?? "P").split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]?.toUpperCase()).join("");
+
+function Kpi({ icon: Icon, label, value, sub, tone }: { icon: typeof Syringe; label: string; value: string | number; sub: string; tone: "primary" | "destructive" | "accent" | "success" }) {
+  const ring = { primary: "bg-primary/10 text-primary", destructive: "bg-destructive/10 text-destructive", accent: "bg-accent/30 text-accent-foreground", success: "bg-primary/15 text-primary" }[tone];
+  return (
+    <div className="group relative overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
+      <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-primary/5 transition group-hover:scale-125" />
+      <div className={`mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl ${ring}`}><Icon className="h-5 w-5" /></div>
+      <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="mt-1 text-3xl font-bold tracking-tight text-foreground">{value}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{sub}</p>
+    </div>
+  );
+}
+
+function PatientCell({ name, mrn }: { name?: string | null; mrn?: string | null }) {
+  return (
+    <div className="flex items-center gap-3">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary/70 text-xs font-bold text-primary-foreground">{initials(name)}</div>
+      <div className="min-w-0"><p className="truncate font-semibold text-foreground">{name ?? "Patient"}</p><p className="text-xs text-muted-foreground">{mrn ?? "—"}</p></div>
+    </div>
+  );
+}
+
 function InjectionDesk() {
   const ctx = useHospital();
   const hospitalId = ctx.hospital?.id ?? null;
   const { rows, doses, names, load } = useInjections(hospitalId);
+  const [q, setQ] = useState("");
+  const [active, setActive] = useState<InjectionRx | null>(null);
+  const match = (r?: InjectionRx) => !q.trim() || `${r?.encounter?.patient?.full_name} ${r?.encounter?.patient?.mrn} ${r?.medication}`.toLowerCase().includes(q.toLowerCase());
+  const doctorOf = (r?: InjectionRx) => (r?.prescribed_by ? names[r.prescribed_by] ?? "Doctor" : "—");
   const pending = rows.filter((r) => r.injection_status === "pending");
   const done = rows.filter((r) => r.injection_status === "completed");
-  const owingRows = pending.filter((r) => owing(r) > 0);
+  const owingRows = rows.filter((r) => owing(r) > 0);
   const totalOwing = owingRows.reduce((s, r) => s + owing(r), 0);
+  const today = new Date().toDateString();
+  const givenToday = doses.filter((d) => new Date(d.administered_at).toDateString() === today).length;
+  const routeMix = useMemo(() => {
+    const m: Record<string, number> = {};
+    pending.forEach((r) => { const k = ROUTE_LABEL[r.route] ?? r.route ?? "Other"; m[k] = (m[k] ?? 0) + 1; });
+    return Object.entries(m);
+  }, [pending]);
 
   return (
     <HospitalPortalShell ctx={ctx} title="Injection & IV administration" description="Every injection a doctor prescribes lands here. Check payment, give the dose, and log it." allowed={["nurse", "doctor"]} module="injection_portal">
-      {owingRows.length ? (
-        <div role="alert" className="mb-4 flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-          <div><p className="font-semibold text-destructive">{owingRows.length} patient(s) owing — {naira(totalOwing)} outstanding</p>
-          <p className="text-muted-foreground">Confirm payment with the cashier before giving these doses.</p></div>
+      <div className="space-y-6">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Kpi icon={Syringe} label="Pending doses" value={pending.length} sub="Waiting to be given" tone="primary" />
+          <Kpi icon={CheckCircle2} label="Given today" value={givenToday} sub={`${doses.length} doses logged in total`} tone="success" />
+          <Kpi icon={Wallet} label="Patients owing" value={owingRows.length} sub={`${naira(totalOwing)} outstanding`} tone="destructive" />
+          <Kpi icon={ClipboardCheck} label="Completed regimens" value={done.length} sub="Courses fully given" tone="accent" />
         </div>
-      ) : null}
-      <Tabs defaultValue="pending">
-        <TabsList>
-          <TabsTrigger value="pending">Pending ({pending.length})</TabsTrigger>
-          <TabsTrigger value="owing">Patients owing ({owingRows.length})</TabsTrigger>
-          <TabsTrigger value="history">Administered / completed ({done.length})</TabsTrigger>
-        </TabsList>
-        <TabsContent value="pending" className="space-y-3">
-          {pending.length === 0 ? <Card><CardContent className="p-6 text-sm text-muted-foreground">No injections waiting.</CardContent></Card> : null}
-          {pending.map((r) => (
-            <PendingCard key={r.id} row={r} doctor={r.prescribed_by ? names[r.prescribed_by] ?? "Doctor" : "—"} hospitalId={hospitalId!} given={doses.filter((d) => d.prescription_id === r.id)} onDone={load} />
-          ))}
-        </TabsContent>
-        <TabsContent value="owing">
-          <Card><CardContent className="p-0">
-            <Table>
-              <TableHeader><TableRow><TableHead>Patient</TableHead><TableHead>Folder #</TableHead><TableHead>Injection</TableHead><TableHead>Billed</TableHead><TableHead>Paid</TableHead><TableHead>Owing</TableHead></TableRow></TableHeader>
-              <TableBody>
-                {owingRows.map((r) => (
-                  <TableRow key={r.id}>
-                    <TableCell>{r.encounter?.patient?.full_name}</TableCell><TableCell>{r.encounter?.patient?.mrn}</TableCell>
-                    <TableCell>{r.medication}</TableCell><TableCell>{naira(r.amount_due_kobo)}</TableCell><TableCell>{naira(r.amount_paid_kobo)}</TableCell>
-                    <TableCell className="font-semibold text-destructive">{naira(owing(r))}</TableCell>
-                  </TableRow>
-                ))}
-                {owingRows.length === 0 ? <TableRow><TableCell colSpan={6} className="text-muted-foreground">Nobody owing.</TableCell></TableRow> : null}
-              </TableBody>
-            </Table>
-          </CardContent></Card>
-        </TabsContent>
-        <TabsContent value="history">
-          <Card><CardContent className="p-0">
-            <Table>
-              <TableHeader><TableRow><TableHead>Date & time</TableHead><TableHead>Patient</TableHead><TableHead>Injection</TableHead><TableHead>Dose</TableHead><TableHead>Nurse</TableHead><TableHead>Doctor</TableHead><TableHead>Notes</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
-              <TableBody>
-                {doses.map((d) => {
-                  const r = rows.find((x) => x.id === d.prescription_id);
-                  return (
-                    <TableRow key={d.id}>
-                      <TableCell className="whitespace-nowrap">{new Date(d.administered_at).toLocaleString("en-NG")}</TableCell>
-                      <TableCell>{r?.encounter?.patient?.full_name} <span className="text-xs text-muted-foreground">{r?.encounter?.patient?.mrn}</span></TableCell>
-                      <TableCell>{r?.medication} <span className="text-xs text-muted-foreground">{ROUTE_LABEL[r?.route ?? ""]}</span></TableCell>
-                      <TableCell>{d.dose}</TableCell><TableCell>{d.nurse_name}</TableCell><TableCell>{d.prescriber_name}</TableCell>
-                      <TableCell className="max-w-[16rem] text-xs">{d.notes}</TableCell>
-                      <TableCell><Badge variant={r?.injection_status === "completed" ? "default" : "outline"}>{r?.injection_status === "completed" ? "Completed" : "In progress"}</Badge></TableCell>
+
+        {routeMix.length ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card px-4 py-3 text-sm shadow-sm">
+            <Activity className="h-4 w-4 text-primary" /><span className="font-medium text-foreground">Pending by route:</span>
+            {routeMix.map(([k, v]) => <Badge key={k} variant="secondary" className="rounded-full">{k} · {v}</Badge>)}
+          </div>
+        ) : null}
+
+        {owingRows.length ? (
+          <div role="alert" className="flex items-start gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+            <div><p className="font-semibold text-destructive">{owingRows.length} patient(s) owing — {naira(totalOwing)} outstanding</p>
+              <p className="text-muted-foreground">Confirm payment with the cashier before giving these doses.</p></div>
+          </div>
+        ) : null}
+
+        <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+          <Tabs defaultValue="pending">
+            <div className="flex flex-col gap-3 border-b bg-muted/30 p-4 md:flex-row md:items-center md:justify-between">
+              <TabsList className="h-auto flex-wrap rounded-xl">
+                <TabsTrigger value="pending" className="rounded-lg">Pending ({pending.length})</TabsTrigger>
+                <TabsTrigger value="owing" className="rounded-lg">Patients owing ({owingRows.length})</TabsTrigger>
+                <TabsTrigger value="history" className="rounded-lg">Administration log ({doses.length})</TabsTrigger>
+              </TabsList>
+              <div className="flex gap-2">
+                <div className="relative"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search patient, folder, drug" className="w-64 rounded-xl pl-9" /></div>
+                <Button variant="outline" size="icon" className="rounded-xl" onClick={() => void load()} aria-label="Refresh"><RefreshCw className="h-4 w-4" /></Button>
+              </div>
+            </div>
+
+            <TabsContent value="pending" className="m-0">
+              <Table>
+                <TableHeader><TableRow className="bg-muted/20"><TableHead>Patient</TableHead><TableHead>Injection</TableHead><TableHead>Dose & route</TableHead><TableHead>Start date</TableHead><TableHead>Last given</TableHead><TableHead>Prescribed by</TableHead><TableHead>Payment</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {pending.filter(match).map((r) => {
+                    const given = doses.filter((d) => d.prescription_id === r.id);
+                    const pay = payLabel(r);
+                    return (
+                      <TableRow key={r.id} className="hover:bg-primary/5">
+                        <TableCell><PatientCell name={r.encounter?.patient?.full_name} mrn={r.encounter?.patient?.mrn} /></TableCell>
+                        <TableCell><p className="font-medium text-foreground">{r.medication}</p><p className="text-xs text-muted-foreground">{r.frequency}</p></TableCell>
+                        <TableCell><p>{r.dosage}</p><Badge variant="outline" className="mt-1 rounded-full text-[10px]">{ROUTE_LABEL[r.route] ?? r.route}</Badge></TableCell>
+                        <TableCell className="whitespace-nowrap text-sm">{r.start_date ? fmtDate(r.start_date) : "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap text-sm">{given[0] ? <><p>{fmtDate(given[0].administered_at)}</p><p className="text-xs text-muted-foreground">{fmtTime(given[0].administered_at)} · {given.length} dose(s)</p></> : <span className="text-muted-foreground">Not yet</span>}</TableCell>
+                        <TableCell className="text-sm">Dr. {doctorOf(r)}</TableCell>
+                        <TableCell><Badge variant={pay.tone} className="rounded-full">{pay.text}</Badge>{owing(r) > 0 ? <p className="mt-1 text-xs font-semibold text-destructive">{naira(owing(r))}</p> : null}</TableCell>
+                        <TableCell className="text-right"><Button size="sm" className="rounded-xl" onClick={() => setActive(r)}><Syringe className="mr-1 h-4 w-4" />Administer</Button></TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  {pending.filter(match).length === 0 ? <EmptyRow cols={8} text="No injections waiting." /> : null}
+                </TableBody>
+              </Table>
+            </TabsContent>
+
+            <TabsContent value="owing" className="m-0">
+              <Table>
+                <TableHeader><TableRow className="bg-muted/20"><TableHead>Patient</TableHead><TableHead>Injection</TableHead><TableHead>Prescribed by</TableHead><TableHead>Billed</TableHead><TableHead>Paid</TableHead><TableHead>Owing</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {owingRows.filter(match).map((r) => (
+                    <TableRow key={r.id} className="hover:bg-destructive/5">
+                      <TableCell><PatientCell name={r.encounter?.patient?.full_name} mrn={r.encounter?.patient?.mrn} /></TableCell>
+                      <TableCell>{r.medication}</TableCell><TableCell>Dr. {doctorOf(r)}</TableCell>
+                      <TableCell>{naira(r.amount_due_kobo)}</TableCell><TableCell>{naira(r.amount_paid_kobo)}</TableCell>
+                      <TableCell className="font-bold text-destructive">{naira(owing(r))}</TableCell>
+                      <TableCell><Badge variant="destructive" className="rounded-full">{payLabel(r).text}</Badge></TableCell>
                     </TableRow>
-                  );
-                })}
-                {doses.length === 0 ? <TableRow><TableCell colSpan={8} className="text-muted-foreground">No doses logged yet.</TableCell></TableRow> : null}
-              </TableBody>
-            </Table>
-          </CardContent></Card>
-        </TabsContent>
-      </Tabs>
+                  ))}
+                  {owingRows.filter(match).length === 0 ? <EmptyRow cols={7} text="Nobody owing." /> : null}
+                </TableBody>
+              </Table>
+            </TabsContent>
+
+            <TabsContent value="history" className="m-0">
+              <Table>
+                <TableHeader><TableRow className="bg-muted/20"><TableHead>Date</TableHead><TableHead>Time</TableHead><TableHead>Patient</TableHead><TableHead>Injection</TableHead><TableHead>Dose</TableHead><TableHead>Administered by</TableHead><TableHead>Prescribed by</TableHead><TableHead>Payment</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {doses.filter((d) => match(rows.find((x) => x.id === d.prescription_id))).map((d) => {
+                    const r = rows.find((x) => x.id === d.prescription_id);
+                    return (
+                      <TableRow key={d.id} className="hover:bg-primary/5">
+                        <TableCell className="whitespace-nowrap">{fmtDate(d.administered_at)}</TableCell>
+                        <TableCell className="whitespace-nowrap"><span className="inline-flex items-center gap-1"><Clock className="h-3 w-3 text-muted-foreground" />{fmtTime(d.administered_at)}</span></TableCell>
+                        <TableCell><PatientCell name={r?.encounter?.patient?.full_name} mrn={r?.encounter?.patient?.mrn} /></TableCell>
+                        <TableCell>{r?.medication} <span className="text-xs text-muted-foreground">{ROUTE_LABEL[r?.route ?? ""]}</span></TableCell>
+                        <TableCell>{d.dose}</TableCell>
+                        <TableCell><span className="inline-flex items-center gap-1 font-medium"><UserRound className="h-3 w-3 text-primary" />{d.nurse_name ?? "—"}</span></TableCell>
+                        <TableCell>{d.prescriber_name ? `Dr. ${d.prescriber_name}` : "—"}</TableCell>
+                        <TableCell>{r ? (owing(r) > 0 ? <span className="text-xs font-semibold text-destructive">Owes {naira(owing(r))}</span> : <Badge variant="secondary" className="rounded-full">{payLabel(r).text}</Badge>) : "—"}</TableCell>
+                        <TableCell><Badge variant={r?.injection_status === "completed" ? "default" : "outline"} className="rounded-full">{r?.injection_status === "completed" ? "Completed" : "In progress"}</Badge></TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  {doses.length === 0 ? <EmptyRow cols={9} text="No doses logged yet." /> : null}
+                </TableBody>
+              </Table>
+            </TabsContent>
+          </Tabs>
+        </div>
+      </div>
+      {active && hospitalId ? <AdministerDialog row={active} doctor={doctorOf(active)} hospitalId={hospitalId} given={doses.filter((d) => d.prescription_id === active.id)} onClose={() => setActive(null)} onDone={load} /> : null}
     </HospitalPortalShell>
   );
 }
 
-function PendingCard({ row, doctor, hospitalId, given, onDone }: { row: InjectionRx; doctor: string; hospitalId: string; given: InjectionDose[]; onDone: () => Promise<void> }) {
+function EmptyRow({ cols, text }: { cols: number; text: string }) {
+  return <TableRow><TableCell colSpan={cols} className="py-12 text-center text-muted-foreground"><Syringe className="mx-auto mb-2 h-8 w-8 opacity-30" />{text}</TableCell></TableRow>;
+}
+
+function AdministerDialog({ row, doctor, hospitalId, given, onClose, onDone }: { row: InjectionRx; doctor: string; hospitalId: string; given: InjectionDose[]; onClose: () => void; onDone: () => Promise<void> }) {
   const { user, profile } = useAuth();
-  const [open, setOpen] = useState(false);
   const [dose, setDose] = useState(row.dosage);
   const [notes, setNotes] = useState("");
   const [finish, setFinish] = useState(false);
   const [busy, setBusy] = useState(false);
   const pay = payLabel(row);
-  const nurseName = useMemo(() => profile?.full_name ?? user?.email ?? "Nurse", [profile, user]);
+  const nurseName = profile?.full_name ?? user?.email ?? "Nurse";
 
   async function administer() {
     if (!dose.trim()) { toast.error("Enter the dose given"); return; }
@@ -190,44 +279,34 @@ function PendingCard({ row, doctor, hospitalId, given, onDone }: { row: Injectio
       const { error: e2 } = await supabase.rpc("hms_complete_injection", { _rx_id: row.id });
       if (e2) { setBusy(false); toast.error(e2.message); return; }
     }
-    setBusy(false); setOpen(false); setNotes(""); setFinish(false);
+    setBusy(false);
     toast.success(finish ? "Dose logged — regimen completed" : "Dose logged");
+    onClose();
     await onDone();
   }
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-          <Syringe className="h-4 w-4 text-primary" />
-          {row.encounter?.patient?.full_name ?? "Patient"} <span className="text-sm font-normal text-muted-foreground">· {row.encounter?.patient?.mrn}</span>
-          <Badge variant={pay.tone}>{pay.text}</Badge>
-          {owing(row) > 0 ? <span className="text-sm text-destructive">Owing {naira(owing(row))}</span> : null}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
-          <p><span className="text-muted-foreground">Drug:</span> {row.medication}</p>
-          <p><span className="text-muted-foreground">Dosage:</span> {row.dosage}</p>
-          <p><span className="text-muted-foreground">Route:</span> {ROUTE_LABEL[row.route] ?? row.route}</p>
-          <p><span className="text-muted-foreground">Frequency:</span> {row.frequency}</p>
-          <p><span className="text-muted-foreground">Doctor:</span> {doctor}</p>
-          <p><span className="text-muted-foreground">Start:</span> {row.start_date ?? "—"}</p>
-          <p><span className="text-muted-foreground">Scheduled end:</span> {row.end_date ?? "—"}</p>
-          <p><span className="text-muted-foreground">Doses given:</span> {given.length}</p>
-        </div>
-        {open ? (
-          <div className="space-y-2 rounded-lg border p-3">
-            <p className="text-xs text-muted-foreground">Nurse: <b>{nurseName}</b> · Time: now</p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <div className="space-y-1"><Label htmlFor={`d-${row.id}`}>Dose given</Label><Input id={`d-${row.id}`} value={dose} onChange={(e) => setDose(e.target.value)} /></div>
-            </div>
-            <div className="space-y-1"><Label htmlFor={`n-${row.id}`}>Notes</Label><Textarea id={`n-${row.id}`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={finish} onChange={(e) => setFinish(e.target.checked)} /> This is the last dose — mark regimen completed</label>
-            <div className="flex gap-2"><Button size="sm" disabled={busy} onClick={administer}>Save dose</Button><Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button></div>
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-lg rounded-2xl">
+        <DialogHeader><DialogTitle className="flex items-center gap-2"><Syringe className="h-5 w-5 text-primary" />Administer {row.medication}</DialogTitle></DialogHeader>
+        <div className="space-y-4 text-sm">
+          <div className="rounded-xl bg-muted/40 p-3"><PatientCell name={row.encounter?.patient?.full_name} mrn={row.encounter?.patient?.mrn} /></div>
+          <div className="grid grid-cols-2 gap-2">
+            <p><span className="text-muted-foreground">Prescribed:</span> {row.dosage}</p>
+            <p><span className="text-muted-foreground">Route:</span> {ROUTE_LABEL[row.route] ?? row.route}</p>
+            <p><span className="text-muted-foreground">Frequency:</span> {row.frequency}</p>
+            <p><span className="text-muted-foreground">Doctor:</span> Dr. {doctor}</p>
+            <p><span className="text-muted-foreground">Doses given:</span> {given.length}</p>
+            <p><span className="text-muted-foreground">Payment:</span> <Badge variant={pay.tone} className="rounded-full">{pay.text}</Badge></p>
           </div>
-        ) : <Button size="sm" onClick={() => setOpen(true)}>Administer dose</Button>}
-      </CardContent>
-    </Card>
+          {owing(row) > 0 ? <p className="rounded-lg bg-destructive/10 p-2 text-destructive">Patient owes {naira(owing(row))}</p> : null}
+          <p className="text-xs text-muted-foreground">Administered by <b>{nurseName}</b> · {new Date().toLocaleString("en-NG")}</p>
+          <div className="space-y-1"><Label htmlFor="dose-given">Dose given</Label><Input id="dose-given" value={dose} onChange={(e) => setDose(e.target.value)} /></div>
+          <div className="space-y-1"><Label htmlFor="dose-notes">Notes</Label><Textarea id="dose-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Site, reaction, observations…" /></div>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={finish} onChange={(e) => setFinish(e.target.checked)} /> Last dose — mark regimen completed</label>
+        </div>
+        <DialogFooter><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={busy} onClick={administer}>{busy ? "Saving…" : "Save dose"}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
