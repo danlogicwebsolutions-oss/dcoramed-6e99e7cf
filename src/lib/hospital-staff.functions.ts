@@ -4,8 +4,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 // Only an active hospital administrator (or the hospital owner) may manage that hospital's staff.
 async function assertHospitalAdmin(supabase: any, userId: string, hospitalId: string) {
-  const { data: rows } = await supabase.from("hospital_staff").select("id").eq("hospital_id", hospitalId).eq("user_id", userId).eq("job_role", "hospital_admin").eq("is_active", true).limit(1);
-  if (rows?.length) return;
+  const { data: rows } = await supabase.from("hospital_staff").select("id").eq("hospital_id", hospitalId).eq("user_id", userId).eq("job_role", "hospital_admin").eq("is_active", true).maybeSingle();
+  if (rows) return;
   const { data: owned } = await supabase.from("hospitals").select("id").eq("id", hospitalId).eq("owner_user_id", userId).maybeSingle();
   if (owned) return;
   throw new Error("Only this hospital's administrator can manage staff.");
