@@ -136,27 +136,17 @@ const MENUS: Record<string, Group[]> = {
       { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
     ]},
   ],
-  // ===== UPDATED DOCTOR WORKSTATION - DROPDOWN WITH YOUR 7 ITEMS =====
   hospital_doctor: [
-    { 
-      label: "Doctor Workstation", 
+    {
+      label: "Doctor Workstation",
       items: [
-        { 
-          title: "Doctor Workstation", 
-          to: "/hospital-doctor-dashboard", 
-          icon: Stethoscope, 
-          isDropdown: true, 
-          options: [
-            { title: "Dashboard & Queue", to: "/hospital-doctor-dashboard", icon: LayoutDashboard },
-            { title: "Waiting Review", to: "/hospital-doctor-dashboard", icon: EyeIcon },
-            { title: "Ward Round - Admitted", to: "/hospital-admissions", icon: BedDouble },
-            { title: "My Consultations", to: "/hospital-doctor-dashboard", icon: CheckCircle2 },
-            { title: "Admissions", to: "/hospital-admissions", icon: Building2 },
-            { title: "Wards / Admissions", to: "/hospital-boarding", icon: BedDouble },
-            { title: "Patient History", to: "/hospital-doctor-dashboard", icon: History },
-            { title: "Refresh Queue", to: "/hospital-doctor-dashboard", icon: RefreshCw },
-          ]
-        },
+        { title: "Dashboard & Queue", to: "/hospital-doctor-dashboard", icon: LayoutDashboard },
+        { title: "Waiting Review", to: "/hospital-doctor-dashboard", icon: EyeIcon },
+        { title: "Ward Round - Admitted", to: "/hospital-doctor-dashboard", icon: BedDouble },
+        { title: "My Consultations", to: "/hospital-doctor-dashboard", icon: CheckCircle2 },
+        { title: "Admissions", to: "/hospital-admissions", icon: Building2 },
+        { title: "Wards / Admissions", to: "/hospital-admissions", icon: BedDouble },
+        { title: "Patient History", to: "/hospital-doctor-dashboard", icon: History },
       ]
     },
   ],
@@ -216,10 +206,12 @@ function MenuItemWithDropdown({ item, active, collapsed, pathname }: { item: Ite
     <SidebarMenuButton onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent">
       {item.icon && <item.icon className="h-4 w-4" />}<span>{item.title}</span><ChevronDown className={`ml-auto h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
     </SidebarMenuButton>
-    {expanded && !collapsed && <SidebarMenu className="ml-3 border-l border-sidebar-border pl-2">{item.options?.map((option) => <MenuItemWithDropdown key={option.title} item={option} active={pathname === option.to} collapsed={false} pathname={pathname} />)}</SidebarMenu>}
+    {expanded && !collapsed && <SidebarMenu className="ml-3 border-l border-sidebar-border pl-2">{item.options?.map((option) => <MenuItemWithDropdown key={option.title} item={option} active={pathname === option.to} collapsed={collapsed} pathname={pathname} />)}</SidebarMenu>}
   </SidebarMenuItem>;
   const content = <>{item.icon && <item.icon className="h-4 w-4 shrink-0" />}<span className="whitespace-normal">{item.title}</span></>;
-  return <SidebarMenuItem><SidebarMenuButton asChild isActive={active} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground">{item.search ? <Link to="/hospital-billing" search={{ tab: item.search.tab }} className="flex gap-3 px-3">{content}</Link> : <Link to={item.to} className="flex gap-3 px-3">{content}</Link>}</SidebarMenuButton></SidebarMenuItem>;
+  return <SidebarMenuItem><SidebarMenuButton asChild isActive={active} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent">
+    <Link to={item.to} search={item.search} className="flex items-center gap-2 w-full">{content}</Link>
+  </SidebarMenuButton></SidebarMenuItem>;
 }
 
 export function AppSidebar() {
@@ -235,9 +227,8 @@ export function AppSidebar() {
   if (isHospital && key === "doctor") key = "hospital_doctor";
   if (isHospital && key === "nurse") key = "hospital_nurse";
   if (isHospital && (hospital.jobRole === "nhis_front_desk" || hospital.jobRole === "nhis_billing_officer")) key = "hospital_nhis";
-  // Force doctor workstation for hospital_doctor job role
   if ((hospital.jobRole as string) === "hospital_doctor" || hospital.jobRole === "doctor") key = "hospital_doctor";
-  
+
   const allowedItem = () => true;
   const groups = MENUS[key].map(group => ({ ...group, items: group.items.filter(allowedItem).map(item => ({ ...item, options: item.options?.filter(allowedItem) })) })).filter(group => group.items.length > 0);
   const RoleIcon = ROLE_ICON[key];
@@ -261,7 +252,7 @@ export function AppSidebar() {
         </Link>
       </SidebarHeader>
       <SidebarContent className="gap-1 py-2">
-        {groups.map((group) => <SidebarGroup key={group.label} className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2"><MenuItemWithDropdown item={{ title: group.label, to: "", icon: ROLE_ICON[key], isDropdown: true, options: group.items }} active={group.items.some((item) => pathname === item.to)} collapsed={collapsed} pathname={pathname} /></SidebarMenu></SidebarGroupContent></SidebarGroup>)}
+        {groups.map((group) => <SidebarGroup key={group.label} className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{group.items.map((item) => <MenuItemWithDropdown key={item.title} item={item} active={pathname === item.to || pathname.startsWith(`${item.to}/`)} collapsed={collapsed} pathname={pathname} />)}</SidebarMenu></SidebarGroupContent></SidebarGroup>)}
         <div ref={workspaceNavigation?.setTarget} className="group-data-[collapsible=icon]:hidden" />
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border/30 pt-2 pb-3">
