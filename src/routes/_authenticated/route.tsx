@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 // Shared routes accessible across all signed-in sessions
-const SHARED = ["/profile", "/email-preferences", "/disputes", "/audit-logs", "/messages", "/hospital-join", "/workflow-guide"];
+const SHARED = ["/my-profile", "/profile", "/email-preferences", "/disputes", "/audit-logs", "/messages", "/hospital-join", "/workflow-guide"];
 
 // Strict role → allowed URL prefixes.
 const ROLE_ALLOW: Record<AppRole, string[]> = {
