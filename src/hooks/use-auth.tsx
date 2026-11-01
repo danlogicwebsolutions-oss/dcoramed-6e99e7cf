@@ -42,9 +42,9 @@ type Ctx = {
 // FIXED: ALL EXISTING ROUTE - /dashboard ONLY - NO 404
 export const ROLE_HOME: Record<AppRole, string> = {
   platform_admin: "/dashboard",
-  hospital_admin: "/dashboard", // VICAR OWNER vicarclinic@gmail.com
+  hospital_admin: "/dashboard",
   hospital_staff: "/dashboard",
-  nhis_front_desk: "/dashboard", // FAITH OJO faithojoameh@icloud.com STAFF OF VICAR
+  nhis_front_desk: "/dashboard",
   pharmacy_admin: "/dashboard",
   lab_admin: "/dashboard",
   radiology_admin: "/dashboard",
