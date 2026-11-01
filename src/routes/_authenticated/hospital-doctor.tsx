@@ -108,7 +108,8 @@ function DoctorWorkstation() {
       const rows: Any[] = enc.map((e) => ({ ...e, patient: byId.get(e.hospital_patient_id) ?? null }));
       setQueue(rows);
       setHistory(histRes.data ?? []);
-      setSelectedId((cur) => (cur && rows.some((r) => r.id === cur) ? cur : rows[0]?.id ?? null));
+      const firstId: string | null = (rows[0] as Any | undefined)?.id ?? null;
+      setSelectedId((cur) => (cur && rows.some((r: Any) => r.id === cur) ? cur : firstId));
     } catch (e: any) {
       toast.error(e.message ?? "Could not load the doctor queue");
     } finally {
