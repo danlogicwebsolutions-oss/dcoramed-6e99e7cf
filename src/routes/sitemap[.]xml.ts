@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 
-const BASE_URL = "https://www.dcoramed.com";
+const DEFAULT_BASE_URL = "https://www.dcoramed.com";
+const KNOWN_HOSTS = ["dcoramed.lovable.app", "www.dcoramed.com", "dcoramed.com"];
 
 interface SitemapEntry {
   path: string;
@@ -29,7 +30,9 @@ const entries: SitemapEntry[] = [
 export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }) => {
+        const host = new URL(request.url).host;
+        const BASE_URL = KNOWN_HOSTS.includes(host) ? `https://${host}` : DEFAULT_BASE_URL;
         const urls = entries.map((e) =>
           [
             `  <url>`,
