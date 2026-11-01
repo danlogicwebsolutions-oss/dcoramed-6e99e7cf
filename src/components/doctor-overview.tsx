@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Activity, ArrowRight, CalendarDays, Heart, MessageSquare, ShieldCheck, Stethoscope, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useHospital } from "@/hooks/use-hospital";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -12,6 +13,8 @@ type Vital = { recorded_at: string; pulse_bpm: number | null; spo2_percent: numb
 
 export function DoctorOverview({ hospitalId, onSelectVisit }: { hospitalId?: string | null; onSelectVisit?: (id: string) => void }) {
   const { user, profile } = useAuth();
+  const hospitalCtx = useHospital();
+  const staffNo = hospitalId ? hospitalCtx.staffNumber : profile?.profile_number ?? null;
   const [visits, setVisits] = useState<Visit[]>([]);
   const [selected, setSelected] = useState("");
   const [vitals, setVitals] = useState<Vital[]>([]);
