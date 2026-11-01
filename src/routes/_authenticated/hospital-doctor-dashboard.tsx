@@ -310,14 +310,8 @@ function DoctorBeautifulDashboard() {
 
   return (
     <HospitalPortalShell ctx={ctx} title="Doctor Dashboard" description="Clinical consultations and patient care" allowed={["hospital_admin","hospital_it","doctor","hospital_doctor"]}>
-      <div className="flex -m-4 lg:-m-6 min-h-[85vh]">
-        <DoctorSidebar />
-        <div className="flex-1 bg-[#fcfdf9] min-w-0">
-          <div className="lg:hidden flex items-center justify-between p-3 bg-white border-b sticky top-0 z-20">
-            <Button size="icon" variant="ghost" onClick={()=>setSidebarOpen(true)}><Menu className="w-5 h-5"/></Button>
-            <span className="font-black text-sm flex items-center gap-2"><Stethoscope className="w-4 h-4 text-teal-600"/> Doctor</span>
-            <Badge className="bg-teal-600 text-white text-[10px]">{view==="queue" ? `${analytics.queue} queue` : view==="review" ? `${reviewQueue.length} review` : "Consult"}</Badge>
-          </div>
+      <div className="min-h-[70vh]">
+        <div className="bg-[#fcfdf9] min-w-0 rounded-[26px]">
           <div className="p-4 lg:p-5 space-y-5">
             {view!=="consult" && (
               <div className="rounded-[22px] p-[1.5px] bg-gradient-to-r from-teal-600 via-emerald-500 to-cyan-600 shadow-xl">
@@ -461,12 +455,6 @@ function DoctorBeautifulDashboard() {
         </div>
       </div>
 
-      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
-        <DialogContent className="max-w-3xl max-h-[80vh] overflow-auto">
-          <DialogHeader><DialogTitle className="text-sm font-black">Patient History - {historyType}</DialogTitle></DialogHeader>
-          <div className="space-y-2 mt-2">{historyData.length===0?<p className="text-xs text-slate-400">No history</p>:historyData.map((h:any,i:number)=><div key={i} className="p-2 border rounded-lg bg-slate-50"><p className="text-[11px] font-bold">{h.title} - {new Date(h.date).toLocaleDateString()}</p><p className="text-[10px] text-slate-600 mt-1">{h.note}</p></div>)}</div>
-        </DialogContent>
-      </Dialog>
     </HospitalPortalShell>
   );
 }
