@@ -1,8 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle, Bell, BedDouble, CheckSquare, Clock, HeartPulse, Loader2, Plus, RefreshCw,
-  Search, SendHorizontal, Stethoscope, Syringe, UserRound, X,
+  AlertTriangle, Bell, BedDouble, CheckSquare, Clock, FileText, Flag, Heart, HeartPulse, LayoutGrid, ListChecks, Loader2, Pill, Plus, RefreshCw,
+  Search, SendHorizontal, Stethoscope, Syringe, UserRound, Users, X,
 } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { toast } from "sonner";
@@ -162,7 +162,7 @@ function NurseDashboard() {
   return (
     <div className="min-h-screen bg-muted p-3 sm:p-6">
       <div className="mx-auto max-w-[1400px] overflow-hidden rounded-3xl bg-background shadow-xl">
-        <header className="flex flex-wrap items-center gap-4 bg-gradient-to-r from-primary to-primary-bright px-5 py-5 text-primary-foreground sm:px-8">
+        <header className="flex flex-wrap items-center gap-4 bg-primary px-5 py-5 text-primary-foreground sm:px-8">
           <div className="flex items-center gap-3">
             {logoUrl
               ? <img src={logoUrl} alt={ctx.hospital?.name ?? "Hospital logo"} className="h-12 w-12 rounded-lg bg-card object-contain p-1" />
@@ -194,18 +194,22 @@ function NurseDashboard() {
           {/* Left: shift card + shortcuts */}
           <div className="space-y-5">
             <div className={`${card} p-5`}>
-              <div className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Workstations</div>
+              <div className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">Navigation</div>
               <div className="space-y-1">
                 {[
-                  { label: "Triage / Vitals Workstation", to: "/hospital-nurse", icon: HeartPulse },
-                  { label: "Injection & IV", to: "/hospital-injections", icon: Syringe },
-                  { label: "Admissions", to: "/hospital-admissions", icon: BedDouble },
-                  { label: "Wards", to: "/hospital-wards", icon: BedDouble },
-                  { label: "ICU", to: "/hospital-icu", icon: Stethoscope },
+                  { label: "Dashboard", icon: LayoutGrid, go: () => window.scrollTo({ top: 0, behavior: "smooth" }), active: true },
+                  { label: "Patients", icon: Users, go: () => navigate({ to: "/hospital-admissions" as any }) },
+                  { label: "Triage", icon: Flag, go: () => navigate({ to: "/hospital-nurse" as any }) },
+                  { label: "Vitals Entry", icon: HeartPulse, go: () => document.getElementById("vitals-form")?.scrollIntoView({ behavior: "smooth" }) },
+                  { label: "Medications", icon: Pill, go: () => navigate({ to: "/hospital-injections" as any }) },
+                  { label: "Ward Management", icon: BedDouble, go: () => navigate({ to: "/hospital-wards" as any }) },
+                  { label: "Patient Monitoring", icon: Heart, go: () => navigate({ to: "/hospital-icu" as any }) },
+                  { label: "Tasks", icon: ListChecks, go: () => document.getElementById("nurse-tasks")?.scrollIntoView({ behavior: "smooth" }) },
+                  { label: "Reports", icon: FileText, go: () => navigate({ to: "/hospital-nurse" as any }) },
                 ].map((l) => (
-                  <Link key={l.to} to={l.to as any} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground hover:bg-primary hover:text-primary-foreground">
-                    <l.icon className="h-4 w-4" />{l.label}
-                  </Link>
+                  <button key={l.label} onClick={l.go} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium ${l.active ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}>
+                    <l.icon className="h-5 w-5" />{l.label}
+                  </button>
                 ))}
               </div>
             </div>
@@ -271,7 +275,7 @@ function NurseDashboard() {
                 })}
               </div>
 
-              <div className="mt-5 border-t border-border pt-4">
+              <div id="vitals-form" className="mt-5 border-t border-border pt-4">
                 <h3 className="text-lg font-bold">Vitals Entry Form</h3>
                 <p className="mb-3 text-xs text-muted-foreground">Record latest patient vitals</p>
                 <div className="grid grid-cols-[1fr_1.3fr] items-center gap-x-4 gap-y-2 text-sm">
@@ -292,10 +296,9 @@ function NurseDashboard() {
                 </div>
                 <label className="mt-3 block text-sm">Notes</label>
                 <textarea rows={2} className={field} placeholder="Enter notes, symptoms, observations..." value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-                <div className="mt-3 grid grid-cols-3 gap-2">
+                <div className="mt-3 grid grid-cols-[1fr_1.4fr] gap-2">
                   <button onClick={() => setForm({ ...EMPTY })} className="rounded-lg bg-muted py-2.5 text-sm font-semibold">Clear</button>
-                  <button disabled={busy} onClick={() => void submitVitals(false)} className="rounded-lg border border-primary py-2.5 text-sm font-semibold text-primary disabled:opacity-60">Save Vitals</button>
-                  <button disabled={busy} onClick={() => void submitVitals(true)} className="flex items-center justify-center gap-1 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"><SendHorizontal className="h-4 w-4" />Send to Doctor</button>
+                  <button disabled={busy} onClick={() => void submitVitals(true)} className="flex items-center justify-center gap-1 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"><SendHorizontal className="h-4 w-4" />Submit Vitals</button>
                 </div>
               </div>
             </div>
@@ -359,7 +362,7 @@ function NurseDashboard() {
               <div className="text-xs text-muted-foreground">HR Trend — Last 4h</div>
             </section>
 
-            <section>
+            <section id="nurse-tasks">
               <h2 className="text-lg font-bold">Upcoming Tasks</h2>
               <div className="mt-2 space-y-2">
                 {triage.length === 0 && meds.length === 0 && <p className="text-sm text-muted-foreground">No pending tasks.</p>}
