@@ -18,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/hospital-patients")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>) => ({ patient: typeof s.patient === "string" ? s.patient : undefined, tab: s.tab === "results" ? "results" as const : undefined }),
+  validateSearch: (s: Record<string, unknown>): { patient?: string; tab?: "results" } => ({ patient: typeof s.patient === "string" ? s.patient : undefined, tab: s.tab === "results" ? "results" : undefined }),
   component: HospitalPatients,
 });
 

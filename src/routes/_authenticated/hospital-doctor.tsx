@@ -415,6 +415,8 @@ function DoctorWorkstation() {
                     <QA onClick={() => setRxForm({ route: "oral" })}><Plus className="h-4 w-4 rounded-full bg-accent" />New Prescription</QA>
                     <QA onClick={interactionCheck}><ShieldCheck className="h-4 w-4" />Drug Interaction Check</QA>
                     <QA onClick={sendToPharmacy} disabled={busy}><Send className="h-4 w-4" />Send to Pharmacy</QA>
+                    <QA onClick={() => document.getElementById("doctor-diagnosis")?.scrollIntoView({ behavior: "smooth", block: "center" })}><FileText className="h-4 w-4" />Diagnosis (ICD-10)</QA>
+                    <QA onClick={() => document.getElementById("quick-lab")?.scrollIntoView({ behavior: "smooth", block: "center" })}><FlaskConical className="h-4 w-4" />Lab Request</QA>
                   </div>
                   {rxForm && (
                     <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-border p-3 text-sm">
