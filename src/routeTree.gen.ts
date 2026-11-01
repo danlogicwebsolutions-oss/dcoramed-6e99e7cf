@@ -95,6 +95,7 @@ import { Route as AuthenticatedHospitalWholesaleRouteImport } from './routes/_au
 import { Route as AuthenticatedInventoryRouteImport } from './routes/_authenticated/inventory'
 import { Route as AuthenticatedLabOrdersRouteImport } from './routes/_authenticated/lab-orders'
 import { Route as AuthenticatedMessagesRouteImport } from './routes/_authenticated/messages'
+import { Route as AuthenticatedMyProfileRouteImport } from './routes/_authenticated/my-profile'
 import { Route as AuthenticatedMyWalletRouteImport } from './routes/_authenticated/my-wallet'
 import { Route as AuthenticatedPatientsRouteImport } from './routes/_authenticated/patients'
 import { Route as AuthenticatedPaymentStatusRouteImport } from './routes/_authenticated/payment-status'
@@ -611,6 +612,11 @@ const AuthenticatedMessagesRoute = AuthenticatedMessagesRouteImport.update({
   path: '/messages',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMyProfileRoute = AuthenticatedMyProfileRouteImport.update({
+  id: '/my-profile',
+  path: '/my-profile',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedMyWalletRoute = AuthenticatedMyWalletRouteImport.update({
   id: '/my-wallet',
   path: '/my-wallet',
@@ -900,6 +906,7 @@ export interface FileRoutesByFullPath {
   '/inventory': typeof AuthenticatedInventoryRoute
   '/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/messages': typeof AuthenticatedMessagesRoute
+  '/my-profile': typeof AuthenticatedMyProfileRoute
   '/my-wallet': typeof AuthenticatedMyWalletRoute
   '/patients': typeof AuthenticatedPatientsRoute
   '/payment-status': typeof AuthenticatedPaymentStatusRoute
@@ -1023,6 +1030,7 @@ export interface FileRoutesByTo {
   '/inventory': typeof AuthenticatedInventoryRoute
   '/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/messages': typeof AuthenticatedMessagesRoute
+  '/my-profile': typeof AuthenticatedMyProfileRoute
   '/my-wallet': typeof AuthenticatedMyWalletRoute
   '/patients': typeof AuthenticatedPatientsRoute
   '/payment-status': typeof AuthenticatedPaymentStatusRoute
@@ -1148,6 +1156,7 @@ export interface FileRoutesById {
   '/_authenticated/inventory': typeof AuthenticatedInventoryRoute
   '/_authenticated/lab-orders': typeof AuthenticatedLabOrdersRoute
   '/_authenticated/messages': typeof AuthenticatedMessagesRoute
+  '/_authenticated/my-profile': typeof AuthenticatedMyProfileRoute
   '/_authenticated/my-wallet': typeof AuthenticatedMyWalletRoute
   '/_authenticated/patients': typeof AuthenticatedPatientsRoute
   '/_authenticated/payment-status': typeof AuthenticatedPaymentStatusRoute
@@ -1273,6 +1282,7 @@ export interface FileRouteTypes {
     | '/inventory'
     | '/lab-orders'
     | '/messages'
+    | '/my-profile'
     | '/my-wallet'
     | '/patients'
     | '/payment-status'
@@ -1396,6 +1406,7 @@ export interface FileRouteTypes {
     | '/inventory'
     | '/lab-orders'
     | '/messages'
+    | '/my-profile'
     | '/my-wallet'
     | '/patients'
     | '/payment-status'
@@ -1520,6 +1531,7 @@ export interface FileRouteTypes {
     | '/_authenticated/inventory'
     | '/_authenticated/lab-orders'
     | '/_authenticated/messages'
+    | '/_authenticated/my-profile'
     | '/_authenticated/my-wallet'
     | '/_authenticated/patients'
     | '/_authenticated/payment-status'
@@ -2204,6 +2216,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMessagesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/my-profile': {
+      id: '/_authenticated/my-profile'
+      path: '/my-profile'
+      fullPath: '/my-profile'
+      preLoaderRoute: typeof AuthenticatedMyProfileRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/my-wallet': {
       id: '/_authenticated/my-wallet'
       path: '/my-wallet'
@@ -2570,6 +2589,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedInventoryRoute: typeof AuthenticatedInventoryRoute
   AuthenticatedLabOrdersRoute: typeof AuthenticatedLabOrdersRoute
   AuthenticatedMessagesRoute: typeof AuthenticatedMessagesRoute
+  AuthenticatedMyProfileRoute: typeof AuthenticatedMyProfileRoute
   AuthenticatedMyWalletRoute: typeof AuthenticatedMyWalletRoute
   AuthenticatedPatientsRoute: typeof AuthenticatedPatientsRoute
   AuthenticatedPaymentStatusRoute: typeof AuthenticatedPaymentStatusRoute
@@ -2655,6 +2675,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedInventoryRoute: AuthenticatedInventoryRoute,
   AuthenticatedLabOrdersRoute: AuthenticatedLabOrdersRoute,
   AuthenticatedMessagesRoute: AuthenticatedMessagesRoute,
+  AuthenticatedMyProfileRoute: AuthenticatedMyProfileRoute,
   AuthenticatedMyWalletRoute: AuthenticatedMyWalletRoute,
   AuthenticatedPatientsRoute: AuthenticatedPatientsRoute,
   AuthenticatedPaymentStatusRoute: AuthenticatedPaymentStatusRoute,
