@@ -419,19 +419,80 @@ function DoctorWorkstation() {
                     <QA onClick={() => document.getElementById("quick-lab")?.scrollIntoView({ behavior: "smooth", block: "center" })}><FlaskConical className="h-4 w-4" />Lab Request</QA>
                   </div>
                   {rxForm && (
-                    <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-border p-3 text-sm">
-                      {(["medication", "dosage", "frequency", "duration", "quantity"] as const).map((f) => (
-                        <input key={f} value={rxForm[f] ?? ""} onChange={(e) => setRxForm({ ...rxForm, [f]: e.target.value })} placeholder={f[0].toUpperCase() + f.slice(1)}
-                          type={f === "quantity" ? "number" : "text"} className={`rounded-md border border-border bg-background px-2 py-1.5 ${f === "medication" ? "col-span-2" : ""}`} />
-                      ))}
-                      <select aria-label="Medication type" value={rxForm.route ?? "oral"} onChange={(e) => setRxForm({ ...rxForm, route: e.target.value })} className="rounded-md border border-border bg-background px-2 py-1.5">
-                        <option value="oral">Drugs (oral)</option>
-                        <option value="iv">IV injection</option>
-                        <option value="infusion">Infusion</option>
-                      </select>
+                    <div className="mt-3 space-y-3 rounded-lg border border-border p-3 text-sm">
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-muted-foreground">Medication</label>
+                        <MedicationSearch
+                          value={rxForm.medication ?? ""}
+                          onSelect={(m) => setRxForm({ ...rxForm, medication: m.drugName, generic: m.genericName })}
+                        />
+                        {rxForm.generic && <p className="mt-1 text-[11px] text-muted-foreground">{rxForm.generic}</p>}
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">Dosage</label>
+                          <div className="flex min-w-0 gap-1">
+                            <SelectOrCustom
+                              ariaLabel="Dose amount"
+                              inputMode="decimal"
+                              placeholder="Select dose"
+                              className="min-w-0 flex-1"
+                              value={rxForm.doseValue ?? ""}
+                              onChange={(v) => setRxForm({ ...rxForm, doseValue: v.replace(/[^\d.]/g, "") })}
+                              items={DOSE_AMOUNTS.map((a) => ({ value: a, label: `${a} ${rxForm.doseUnit ?? "mg"}` }))}
+                            />
+                            <Select value={rxForm.doseUnit ?? "mg"} onValueChange={(v) => setRxForm({ ...rxForm, doseUnit: v })}>
+                              <SelectTrigger aria-label="Dose unit" className="w-28 shrink-0"><SelectValue placeholder="Unit" /></SelectTrigger>
+                              <SelectContent>{DOSE_UNITS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">Frequency</label>
+                          <SelectOrCustom
+                            ariaLabel="Frequency"
+                            placeholder="Select frequency"
+                            value={rxForm.frequency ?? ""}
+                            onChange={(v) => setRxForm({ ...rxForm, frequency: v })}
+                            items={FREQUENCIES.map((f) => ({ value: f, label: f }))}
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">Duration</label>
+                          <SelectOrCustom
+                            ariaLabel="Duration"
+                            placeholder="Select duration"
+                            value={rxForm.duration ?? ""}
+                            onChange={(v) => setRxForm({ ...rxForm, duration: v })}
+                            items={DURATIONS.map((d) => ({ value: d, label: d }))}
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">Quantity</label>
+                          <SelectOrCustom
+                            ariaLabel="Quantity"
+                            inputMode="numeric"
+                            placeholder="Select quantity"
+                            value={rxForm.quantity ?? ""}
+                            onChange={(v) => setRxForm({ ...rxForm, quantity: v.replace(/[^\d]/g, "") })}
+                            items={QUANTITY_OPTIONS.map((q) => ({ value: q, label: `${q} unit(s)` }))}
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">Medication type</label>
+                          <Select value={rxForm.route ?? "oral"} onValueChange={(v) => setRxForm({ ...rxForm, route: v })}>
+                            <SelectTrigger aria-label="Medication type"><SelectValue placeholder="Select type" /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="oral">Drugs (oral)</SelectItem>
+                              <SelectItem value="iv">IV injection</SelectItem>
+                              <SelectItem value="infusion">Infusion</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
                       <div className="flex gap-2">
                         <button onClick={() => setRxForm(null)} className="flex-1 rounded-md border border-border py-1.5">Cancel</button>
-                        <button disabled={busy} onClick={() => addPrescription(rxForm)} className="flex-1 rounded-md bg-primary py-1.5 font-semibold text-primary-foreground">Add</button>
+                        <button disabled={busy} onClick={() => addPrescription(buildRxItem(rxForm))} className="flex-1 rounded-md bg-primary py-1.5 font-semibold text-primary-foreground">Add</button>
                       </div>
                     </div>
                   )}
