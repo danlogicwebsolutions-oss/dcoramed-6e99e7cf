@@ -91,6 +91,7 @@ export type HospitalContext = {
   hospital: HospitalRow | null;
   jobRole: JobRole | null;
   staffId: string | null;
+  staffNumber: string | null;
   isOwner: boolean;
   refresh: () => Promise<void>;
 };
@@ -103,12 +104,14 @@ export function useHospital(): HospitalContext {
   const [jobRole, setJobRole] = useState<JobRole | null>(null);
   const [staffId, setStaffId] = useState<string | null>(null);
   const [isOwner, setIsOwner] = useState(false);
+  const [staffNumber, setStaffNumber] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     if (!userId) {
       setHospital(null);
       setJobRole(null);
       setStaffId(null);
+      setStaffNumber(null);
       setIsOwner(false);
       setLoading(false);
       return;
@@ -120,7 +123,7 @@ export function useHospital(): HospitalContext {
       let staff: any = null;
       const { data: staffData, error: staffErr } = await supabase
         .from("hospital_staff")
-        .select("id, hospital_id, job_role, role")
+        .select("id, hospital_id, job_role, role, staff_code, staff_number")
         .eq("user_id", userId)
         .eq("is_active", true)
         .order("created_at", { ascending: false })
@@ -141,6 +144,7 @@ export function useHospital(): HospitalContext {
         hospitalIdToUse = staff.hospital_id;
         roleToUse = (staff.job_role || staff.role || "hospital_admin") as JobRole;
         setStaffId(staff.id);
+        setStaffNumber(staff.staff_code || staff.staff_number || null);
       } else {
         // 2. OWNER BYPASS - Fixes "No hospital linked" for vicarclinic@gmail.com
         const { data: owned, error: ownedErr } = await supabase
@@ -219,7 +223,7 @@ export function useHospital(): HospitalContext {
     void refresh();
   }, [authLoading, refresh]);
 
-  return { loading: loading || authLoading, hospital, jobRole, staffId, isOwner, refresh };
+  return { loading: loading || authLoading, hospital, jobRole, staffId, staffNumber, isOwner, refresh };
 }
 
 export function canDo(jobRole: JobRole | null, allowed: JobRole[]): boolean {

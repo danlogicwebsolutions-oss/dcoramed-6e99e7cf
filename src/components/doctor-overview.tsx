@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Activity, ArrowRight, CalendarDays, Heart, MessageSquare, ShieldCheck, Stethoscope, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useHospital } from "@/hooks/use-hospital";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -12,6 +13,8 @@ type Vital = { recorded_at: string; pulse_bpm: number | null; spo2_percent: numb
 
 export function DoctorOverview({ hospitalId, onSelectVisit }: { hospitalId?: string | null; onSelectVisit?: (id: string) => void }) {
   const { user, profile } = useAuth();
+  const hospitalCtx = useHospital();
+  const staffNo = hospitalId ? hospitalCtx.staffNumber : profile?.profile_number ?? null;
   const [visits, setVisits] = useState<Visit[]>([]);
   const [selected, setSelected] = useState("");
   const [vitals, setVitals] = useState<Vital[]>([]);
@@ -85,14 +88,14 @@ export function DoctorOverview({ hospitalId, onSelectVisit }: { hospitalId?: str
           <ProfileAvatar path={profile?.avatar_url} name={name} className="h-28 w-28 text-3xl sm:h-36 sm:w-36" />
           <div className="min-w-0">
             <h2 className="break-words text-2xl font-bold text-primary sm:text-3xl">{doctorName}</h2>
-            <p className="mt-2 text-sm sm:text-base">{specialty}{license ? ` · License: ${license}` : profile?.profile_number ? ` · ${profile.profile_number}` : ""}</p>
+            <p className="mt-2 text-sm sm:text-base">{specialty}{license ? ` · License: ${license}` : staffNo ? ` · ${staffNo}` : ""}</p>
             <p className="mt-3 flex items-center gap-2 text-sm font-medium text-primary"><span className="h-2.5 w-2.5 rounded-full bg-chart-3" /> Signed in · {hospitalId ? "Hospital practice" : "Independent practice"}</p>
           </div>
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <span className="doctor-profile-chip"><span className="bg-accent text-accent-foreground"><Heart /></span><strong>{patientCount ?? "—"}</strong> Patients</span>
           <span className="doctor-profile-chip"><span className="bg-primary text-primary-foreground"><CalendarDays /></span><strong>{visits.length}</strong> {hospitalId ? "In queue" : "Today"}</span>
-          <span className="doctor-profile-chip"><span className="bg-accent text-accent-foreground"><ShieldCheck /></span>{profile?.profile_number ?? "Clinical workspace"}</span>
+          <span className="doctor-profile-chip"><span className="bg-accent text-accent-foreground"><ShieldCheck /></span>{staffNo ?? "Clinical workspace"}</span>
           <Button asChild className="bg-accent text-accent-foreground hover:bg-accent/80 sm:ml-auto"><Link to="/profile">View full profile</Link></Button>
           <Button asChild variant="outline"><Link to="/messages"><MessageSquare /> Messages</Link></Button>
         </div>

@@ -199,8 +199,8 @@ function AuthenticatedLayout() {
                 </AccountPhotoDialog>
                 <div className="hidden lg:block leading-tight">
                   <div className="text-xs font-medium truncate max-w-[140px]">{profile?.full_name ?? user?.email}</div>
-                  {profile?.profile_number && (
-                    <div className="text-[10px] text-sidebar-foreground/60">{profile.profile_number}</div>
+                  {(hospitalContext.hospital ? hospitalContext.staffNumber : profile?.profile_number) && (
+                    <div className="text-[10px] text-sidebar-foreground/60">{hospitalContext.hospital ? hospitalContext.staffNumber : profile?.profile_number}</div>
                   )}
                 </div>
               </div>
