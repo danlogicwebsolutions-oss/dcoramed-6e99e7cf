@@ -61,7 +61,7 @@ export const WORKSTATION_FOR_JOB: Record<string, string> = {
   hmo_officer: "/hospital-nhis-dashboard",
   it_staff: "/hospital-admin-dashboard",
   nurse: "/hospital-doctor-dashboard",
-  doctor: "/hospital-doctor-dashboard",
+  doctor: "/hospital-doctor",
   lab_scientist: "/hospital-doctor-dashboard",
   radiographer: "/hospital-doctor-dashboard",
   pharmacist: "/hospital-billing",
