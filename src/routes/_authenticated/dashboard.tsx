@@ -126,7 +126,7 @@ function HospitalCards({ role }: { role: AppRole | null }) {
       staffCards = allModules.filter(m => ["/hospital-reception", "/hospital-billing", "/hospital-analytics", "/hospital-admissions"].includes(m.to));
     } else {
       // Generic staff - billing, reception, etc
-      staffCards = allModules.filter(m => ["/hospital", "/hospital-reception", "/hospital-billing"].includes(m.to));
+      staffCards = allModules.filter(m => ["/hospital-reception", "/hospital-billing"].includes(m.to));
     }
 
     return (
