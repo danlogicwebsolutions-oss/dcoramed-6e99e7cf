@@ -12,6 +12,11 @@ import { useAuth } from "@/hooks/use-auth";
 import { useHospital } from "@/hooks/use-hospital";
 import { useHospitalLogo } from "@/hooks/use-hospital-logo";
 import { DoctorDiagnosisPanel, QuickLabRequest } from "@/components/hospital/doctor-dashboard-panels";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SelectOrCustom } from "@/components/select-or-custom";
+import {
+  DOSE_AMOUNTS, DOSE_UNITS, DURATIONS, FREQUENCIES, MedicationSearch, QUANTITY_OPTIONS,
+} from "@/components/clinical-search";
 
 export const Route = createFileRoute("/_authenticated/hospital-doctor")({
   head: () => ({
@@ -418,7 +423,7 @@ function DoctorWorkstation() {
                   <div className="mt-3 flex flex-wrap gap-2">
                     <QA onClick={renewRx} disabled={busy}><RefreshCw className="h-4 w-4" />Renew Rx</QA>
                     <QA onClick={() => selected ? navigate({ to: "/hospital-patients", search: { patient: selected.hospital_patient_id, tab: undefined } }) : toast.error("Select a patient first")}><History className="h-4 w-4" />History</QA>
-                    <QA onClick={() => setRxForm({ route: "oral" })}><Plus className="h-4 w-4 rounded-full bg-accent" />New Prescription</QA>
+                    <QA onClick={() => setRxForm({ route: "oral", doseUnit: "mg" })}><Plus className="h-4 w-4 rounded-full bg-accent" />New Prescription</QA>
                     <QA onClick={interactionCheck}><ShieldCheck className="h-4 w-4" />Drug Interaction Check</QA>
                     <QA onClick={sendToPharmacy} disabled={busy}><Send className="h-4 w-4" />Send to Pharmacy</QA>
                     <QA onClick={() => document.getElementById("doctor-diagnosis")?.scrollIntoView({ behavior: "smooth", block: "center" })}><FileText className="h-4 w-4" />Diagnosis (ICD-10)</QA>
