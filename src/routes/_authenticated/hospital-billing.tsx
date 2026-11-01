@@ -436,6 +436,7 @@ function BillingDesk() {
                         <div className="flex justify-between items-center border-b border-slate-100 pb-3"><p className="font-extrabold text-slate-900 text-sm">{names[enc] ?? "Patient"}</p><Badge className="bg-[#0f766e] text-white font-black text-xs px-3 py-1">Due: {naira(total)}</Badge></div>
                         <ul className="divide-y divide-slate-100 bg-slate-50 rounded-xl border border-slate-200">
                           {list.map((i) => { const sg = suggest(i); return (<li key={i.id} className="flex justify-between px-4 py-2.5 text-xs"><span>{i.label} {sg.isHmoPrice && <span className="text-purple-600 font-bold">[{sg.tariffHmo} {naira(sg.tariff)}]</span>}</span><strong>{naira(i.amount_due_kobo - i.amount_paid_kobo)}</strong></li>) })}
+                          <li className="flex justify-between bg-white px-4 py-3 text-sm font-black text-slate-900"><span>Total ({list.length} items)</span><span>{naira(total)}</span></li>
                         </ul>
                         <div className="flex flex-wrap gap-2 pt-1 items-center">
                           <select className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold" value={input[key]?.method ?? "cash"} onChange={(e) => set(key, "method", e.target.value)}><option value="cash">Cash</option><option value="transfer">Transfer</option><option value="pos">POS</option><option value="wallet">Wallet</option></select>
