@@ -57,7 +57,7 @@ function NurseStation() {
   const ctx = useHospital();
   const { user } = useAuth();
   const hospitalId = ctx.hospital?.id ?? null;
-  const hospitalName = ctx.hospital?.name ?? "D-CoRaMed Hospital";
+  const hospitalName = ctx.hospital?.name ?? "Hospital";
   const [rows, setRows] = useState<Row[]>([]);
   const [tab, setTab] = useState("dashboard");
   const [loading, setLoading] = useState(true);
