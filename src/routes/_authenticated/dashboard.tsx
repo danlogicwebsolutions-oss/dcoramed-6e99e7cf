@@ -26,8 +26,19 @@ function Dashboard() {
   const { profile, user, roles, primaryRole } = useAuth();
   const { loading: hLoading, isHospital } = useHospitalAccount();
   const hospital = useHospital();
+  const nav = useNavigate();
   const name = profile?.full_name ?? user?.email ?? "there";
   const independent = !hLoading && !isHospital;
+  // Nurses work from their own dashboard, so the shared card page is not their home.
+  const nurseHome = isHospital && primaryRole === "nurse";
+  useEffect(() => {
+    if (nurseHome) void nav({ to: "/hospital-nurse-dashboard", replace: true });
+  }, [nurseHome, nav]);
+  if (nurseHome) return (
+    <div className="flex min-h-[50vh] items-center justify-center">
+      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+    </div>
+  );
 
   if (primaryRole === "doctor" && !hLoading && (!isHospital || !hospital.loading)) return (
     <div className="reference-workspace mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-8">
