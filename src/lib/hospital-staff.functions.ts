@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-// REMOVED requireSupabaseAuth - fixes "This endpoint requires a valid Bearer token" when offline
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const JOB_ROLE_LABELS: Record<string, string> = {
   hospital_admin: "Hospital administrator",
@@ -76,8 +76,8 @@ async function getOrCreateDepartment(supabaseAdmin: any, hospitalId: string, req
     const { data: existing } = await supabaseAdmin.from("hospital_departments").select("id, hospital_id, name").eq("hospital_id", hospitalId).limit(1).maybeSingle();
     if (existing) return existing;
     try {
-      const { data: created, error } = await supabaseAdmin.from("hospital_departments").insert({ hospital_id: hospitalId, name: "General", code: "GEN", is_active: true }).select("id, hospital_id, name").single();
-      if (!error && created) return created;
+      const { data: created, error } = await supabaseAdmin.from("hospital_departments").insert({ hospital_id: hospitalId, name: "General", code: "GEN", is_active: true }).select("id, hospital_id, name");
+      if (!error && created) return created[0] ?? null;
     } catch {}
     try {
       const { data: minimal } = await supabaseAdmin.from("hospital_departments").insert({ hospital_id: hospitalId, name: "General" }).select("id, hospital_id, name").single();
@@ -91,6 +91,7 @@ async function getOrCreateDepartment(supabaseAdmin: any, hospitalId: string, req
 }
 
 export const createHospitalStaffAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data) =>
     z.object({
       hospitalId: z.string().uuid(),
@@ -101,13 +102,25 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
       departmentId: z.string().uuid().optional().nullable(),
     }).parse(data),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    
-    // FIXED: No Bearer token check - just ensure hospital exists
-    const { data: hospital } = await supabaseAdmin.from("hospitals").select("id").eq("id", data.hospitalId).maybeSingle();
+
+    const { data: hospital } = await supabaseAdmin.from("hospitals").select("id, owner_user_id").eq("id", data.hospitalId).maybeSingle();
     if (!hospital) throw new Error("Hospital not found.");
-    
+
+    const isOwner = hospital.owner_user_id === context.userId;
+    if (!isOwner) {
+      const { data: adminRow } = await context.supabase
+        .from("hospital_staff")
+        .select("id")
+        .eq("hospital_id", data.hospitalId)
+        .eq("user_id", context.userId)
+        .eq("job_role", "hospital_admin")
+        .eq("is_active", true)
+        .maybeSingle();
+      if (!adminRow) throw new Error("Only the hospital admin can register staff.");
+    }
+
     const department = await getOrCreateDepartment(supabaseAdmin, data.hospitalId, data.departmentId || undefined);
 
     const email = data.email.trim().toLowerCase();
