@@ -8,4 +8,7 @@ describe("hospital station isolation", () => {
   it("allows a billing officer their own station", () => expect(canAccessHospitalStation("/hospital-billing", "hospital-a", "billing_officer")).toBe(true));
   it("allows NHIS front desk to forward approved insurance requests", () => expect(canAccessHospitalStation("/hospital-billing", "hospital-a", "nhis_front_desk")).toBe(true));
   it("keeps NHIS front desk out of private pharmacy workflows", () => expect(canAccessHospitalStation("/hospital-pharmacy", "hospital-a", "nhis_front_desk")).toBe(false));
+  it("keeps the hospital admin hub away from doctors", () => expect(canAccessHospitalStation("/hospital", "hospital-a", "doctor")).toBe(false));
+  it("keeps the hospital admin hub away from front desk staff", () => expect(canAccessHospitalStation("/hospital", "hospital-a", "receptionist")).toBe(false));
+  it("keeps the admin hub rule from locking doctors out of their own station", () => expect(canAccessHospitalStation("/hospital-doctor", "hospital-a", "doctor")).toBe(true));
 });

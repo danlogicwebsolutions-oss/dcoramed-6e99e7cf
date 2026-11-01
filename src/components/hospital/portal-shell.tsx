@@ -124,9 +124,9 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
         <div className="flex flex-wrap items-center gap-2">
           {jobRole === "hospital_admin" && <LocalServerStatus key={serverKey} hospitalId={hospital.id} />}
           {jobRole ? <Badge variant="secondary">{JOB_ROLE_LABEL[jobRole]}</Badge> : null}
-          <Button asChild variant="outline" size="sm">
+          {jobRole === "hospital_admin" && <Button asChild variant="outline" size="sm">
             <Link to="/hospital">Hospital hub</Link>
-          </Button>
+          </Button>}
         </div>
       </header>
 

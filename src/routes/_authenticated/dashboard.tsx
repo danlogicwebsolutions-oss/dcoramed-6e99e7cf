@@ -123,10 +123,10 @@ function HospitalCards({ role }: { role: AppRole | null }) {
       staffCards = allModules.filter(m => ["/hospital-nurse", "/hospital-wards", "/hospital-care"].includes(m.to));
     } else if (role === "nhis_front_desk" || (role as string) === "receptionist" || (role as string) === "front_desk") {
       // FAITH OJO - NHIS Staff of VICAR
-      staffCards = allModules.filter(m => ["/hospital", "/hospital-reception", "/hospital-billing", "/hospital-analytics", "/hospital-admissions"].includes(m.to));
+      staffCards = allModules.filter(m => ["/hospital-reception", "/hospital-billing", "/hospital-analytics", "/hospital-admissions"].includes(m.to));
     } else {
       // Generic staff - billing, reception, etc
-      staffCards = allModules.filter(m => ["/hospital", "/hospital-reception", "/hospital-billing"].includes(m.to));
+      staffCards = allModules.filter(m => ["/hospital-reception", "/hospital-billing"].includes(m.to));
     }
 
     return (
@@ -240,7 +240,7 @@ function getCardsForRole(role: AppRole | null) {
   switch (role) {
     case "platform_admin": return [{ title: "Vetting queue", desc: "Approve credentials.", to: "/admin", cta: "Open queue", icon: ShieldCheck }];
     case "hospital_admin": return [{ title: "Hospital workflow hub - VICAR OWNER", desc: "All 39 modules - vicarclinic@gmail.com", to: "/hospital", cta: "Open hub", icon: Building2 }];
-    case "nhis_front_desk" as any: return [{ title: "NHIS Front Desk - VICAR Staff", desc: "Faith Ojo - Staff of vicarclinic@gmail.com", to: "/hospital", cta: "Open hub", icon: ClipboardList }];
+    case "nhis_front_desk" as any: return [{ title: "NHIS Front Desk - VICAR Staff", desc: "Faith Ojo - Staff of vicarclinic@gmail.com", to: "/hospital-reception", cta: "Open front desk", icon: ClipboardList }];
     default: return [{ title: "Book a consult", desc: "Speak to provider.", to: "/booking", cta: "Book now", icon: CalendarDays }];
   }
 }

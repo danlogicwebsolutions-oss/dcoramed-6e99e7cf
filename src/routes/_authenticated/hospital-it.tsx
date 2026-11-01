@@ -172,7 +172,6 @@ function HospitalIT() {
             <Card>
               <CardHeader><CardTitle className="text-base">Quick Links</CardTitle></CardHeader>
               <CardContent className="grid gap-2">
-                <Link to="/hospital" className="text-sm p-2 border rounded hover:bg-muted">Workflow Hub → /hospital</Link>
                 <Link to="/hospital-admin" className="text-sm p-2 border rounded hover:bg-muted">Staff Admin → /hospital-admin</Link>
               </CardContent>
             </Card>

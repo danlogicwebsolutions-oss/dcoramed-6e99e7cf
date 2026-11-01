@@ -9,6 +9,7 @@ export const HOSPITAL_ROLE_ALIASES: Record<string, string> = {
 
 export const HOSPITAL_STATIONS: Record<string, string[]> = {
   // Core
+  "/hospital": ["hospital_admin"],
   "/hospital-reception": ["receptionist", "records_officer", "nhis_front_desk", "hospital_admin"],
   "/hospital-admin": ["hospital_admin"],
   "/hospital-branding": ["hospital_admin"],
@@ -71,7 +72,6 @@ export function canAccessHospitalStation(path: string, hospitalId: string | null
     role === "admin"
   ) return true;
   
-  if (path === "/hospital") return true;
   
   // If no role yet (loading), allow if hospitalId exists - prevents red flash
   if (!role) return !!hospitalId;
