@@ -208,25 +208,25 @@ function NurseDashboard() {
                   { label: "Reports", icon: FileText, go: () => navigate({ to: "/hospital-injections" }) },
                 ].map((l) => (
                   <button key={l.label} onClick={l.go} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium ${l.active ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}>
-                    <l.icon className="h-5 w-5" />{l.label}
+                    <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${l.active ? "bg-white/20" : ["bg-vivid-teal","bg-vivid-amber","bg-vivid-violet","bg-vivid-rose","bg-vivid-sky"][l.label.length % 5]}`}><l.icon className="h-4 w-4" /></span>{l.label}
                   </button>
                 ))}
               </div>
             </div>
-            <div className={`${card} bg-muted/40 p-5`}>
+            <div className="rounded-2xl bg-vivid-teal p-5 shadow-lg">
               <div className="flex items-center gap-3">
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-lg font-bold text-primary-foreground">{initials(nurseName)}</div>
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-accent text-lg font-bold text-accent-foreground ring-4 ring-white/30">{initials(nurseName)}</div>
                 <div>
-                  <div className="text-xs text-muted-foreground">My Shift</div>
+                  <div className="text-xs opacity-80">My Shift</div>
                   <div className="font-semibold">{nurseName}</div>
-                  <div className="text-xs text-muted-foreground">{department || "Nursing"}</div>
+                  <div className="text-xs opacity-80">{department || "Nursing"}</div>
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                <span className="rounded-md bg-card px-2 py-1">Staff No: {staff?.staff_code || "—"}</span>
-                <span className="rounded-md bg-card px-2 py-1">Dept: {department || "Nursing"}</span>
+                <span className="rounded-md bg-white/20 px-2 py-1">Staff No: {staff?.staff_code || "—"}</span>
+                <span className="rounded-md bg-white/20 px-2 py-1">Dept: {department || "Nursing"}</span>
               </div>
-              <Link to="/credentials" className="mt-4 block rounded-lg border border-primary py-2 text-center text-sm font-semibold text-primary hover:bg-primary hover:text-primary-foreground">View Profile</Link>
+              <Link to="/credentials" className="mt-4 block rounded-lg bg-accent py-2 text-center text-sm font-semibold text-accent-foreground hover:opacity-90">View Profile</Link>
             </div>
           </div>
 
@@ -234,15 +234,16 @@ function NurseDashboard() {
           <div className="space-y-5">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[
-                { label: "Patients Under Care", value: openCount, sub: `+${admittedToday} admitted today`, cls: "text-foreground", icon: UserRound },
-                { label: "Pending Vitals", value: triage.length, sub: "In triage", cls: "text-accent-foreground", icon: HeartPulse },
-                { label: "Meds Due", value: meds.length, sub: meds[0] ? `Next: ${meds[0].medication}` : "None pending", cls: "text-foreground", icon: Syringe },
-                { label: "Critical Alerts", value: critical, sub: "High priority", cls: "text-destructive", icon: AlertTriangle },
+                { label: "Patients Under Care", value: openCount, sub: `+${admittedToday} admitted today`, cls: "bg-vivid-teal", icon: UserRound },
+                { label: "Pending Vitals", value: triage.length, sub: "In triage", cls: "bg-vivid-amber", icon: HeartPulse },
+                { label: "Meds Due", value: meds.length, sub: meds[0] ? `Next: ${meds[0].medication}` : "None pending", cls: "bg-vivid-violet", icon: Syringe },
+                { label: "Critical Alerts", value: critical, sub: "High priority", cls: "bg-vivid-rose", icon: AlertTriangle },
               ].map((m) => (
-                <div key={m.label} className={`${card} p-4`}>
-                  <div className="text-xs text-muted-foreground">{m.label}</div>
-                  <div className={`text-3xl font-bold ${m.cls}`}>{m.value}</div>
-                  <div className="mt-1 flex items-center gap-1 truncate text-[11px] text-muted-foreground"><m.icon className="h-3 w-3 shrink-0" />{m.sub}</div>
+                <div key={m.label} className={`relative overflow-hidden rounded-2xl p-4 shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl ${m.cls}`}>
+                  <m.icon className="absolute -right-2 -top-2 h-14 w-14 opacity-20" />
+                  <div className="text-xs font-semibold opacity-90">{m.label}</div>
+                  <div className="text-3xl font-extrabold">{m.value}</div>
+                  <div className="mt-1 flex items-center gap-1 truncate text-[11px] opacity-90"><m.icon className="h-3 w-3 shrink-0" />{m.sub}</div>
                 </div>
               ))}
             </div>
@@ -250,7 +251,7 @@ function NurseDashboard() {
             <div id="triage-queue" className={`${card} p-5`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-lg font-bold">Triage Queue</h2>
+                  <h2 className="flex items-center gap-2 text-lg font-bold"><span className="h-6 w-1.5 rounded-full bg-vivid-rose" />Triage Queue</h2>
                   <p className="text-xs text-muted-foreground">Updated {hhmm(updatedAt.toISOString())}</p>
                 </div>
                 <div className="flex gap-2">
@@ -275,7 +276,7 @@ function NurseDashboard() {
               </div>
 
               <div id="vitals-form" className="mt-5 border-t border-border pt-4">
-                <h3 className="text-lg font-bold">Vitals Entry Form</h3>
+                <h3 className="flex items-center gap-2 text-lg font-bold"><span className="h-6 w-1.5 rounded-full bg-vivid-sky" />Vitals Entry Form</h3>
                 <p className="mb-3 text-xs text-muted-foreground">Record latest patient vitals</p>
                 <div className="grid grid-cols-[1fr_1.3fr] items-center gap-x-4 gap-y-2 text-sm">
                   <label>Patient</label>
@@ -306,10 +307,10 @@ function NurseDashboard() {
           {/* Right */}
           <div className={`${card} space-y-6 p-5`}>
             <section>
-              <h2 className="text-lg font-bold">Ward Management</h2>
+              <h2 className="flex items-center gap-2 text-lg font-bold"><span className="h-6 w-1.5 rounded-full bg-vivid-teal" />Ward Management</h2>
               <p className="text-xs text-muted-foreground">Occupancy Overview</p>
               <div className="mt-3 flex justify-between text-sm font-semibold"><span>Total Occupancy</span><span>{occupancy.used}/{occupancy.total} Beds • {occupancy.pct}%</span></div>
-              <div className="mt-1 h-2 rounded-full bg-muted"><div className="h-2 rounded-full bg-primary" style={{ width: `${occupancy.pct}%` }} /></div>
+              <div className="mt-1 h-2.5 rounded-full bg-muted"><div className="h-2.5 rounded-full bg-vivid-teal" style={{ width: `${occupancy.pct}%` }} /></div>
               <div className="mt-3 space-y-2">
                 {wards.length === 0 && <p className="text-sm text-muted-foreground">No wards set up yet.</p>}
                 {wards.map((w) => {
@@ -326,7 +327,7 @@ function NurseDashboard() {
             </section>
 
             <section>
-              <h2 className="text-lg font-bold">Medication Administration</h2>
+              <h2 className="flex items-center gap-2 text-lg font-bold"><span className="h-6 w-1.5 rounded-full bg-vivid-violet" />Medication Administration</h2>
               <p className="text-xs text-muted-foreground">Upcoming & Due Medications</p>
               <div className="mt-3 space-y-3">
                 {meds.length === 0 && <p className="text-sm text-muted-foreground">No injections or IV medicines due.</p>}
@@ -344,7 +345,7 @@ function NurseDashboard() {
             </section>
 
             <section>
-              <h2 className="text-lg font-bold">Patient Monitoring</h2>
+              <h2 className="flex items-center gap-2 text-lg font-bold"><span className="h-6 w-1.5 rounded-full bg-vivid-sky" />Patient Monitoring</h2>
               <p className="text-xs text-primary">Latest recorded vitals • last 4 hours</p>
               <div className="mt-2 grid grid-cols-3 text-sm">
                 <div><div className="text-xs text-muted-foreground">Heart Rate</div><div className="font-semibold">{latest?.pulse_bpm ?? "—"} bpm</div></div>
@@ -362,7 +363,7 @@ function NurseDashboard() {
             </section>
 
             <section id="nurse-tasks">
-              <h2 className="text-lg font-bold">Upcoming Tasks</h2>
+              <h2 className="flex items-center gap-2 text-lg font-bold"><span className="h-6 w-1.5 rounded-full bg-vivid-amber" />Upcoming Tasks</h2>
               <div className="mt-2 space-y-2">
                 {triage.length === 0 && meds.length === 0 && <p className="text-sm text-muted-foreground">No pending tasks.</p>}
                 {triage.slice(0, 3).map((r) => (
