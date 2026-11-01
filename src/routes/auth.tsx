@@ -93,6 +93,7 @@ const BAD_ROUTES = [
   "/hospital-pharmacy-dashboard",
   "/hospital-lab-dashboard",
   "/hospital-doctor-dashboard",
+  "/hospital-doctor",
 ];
 
 function safeHome(role: string, fallback: string) {
