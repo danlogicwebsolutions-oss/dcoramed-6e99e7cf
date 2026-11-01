@@ -198,14 +198,14 @@ function NurseDashboard() {
               <div className="space-y-1">
                 {[
                   { label: "Dashboard", icon: LayoutGrid, go: () => window.scrollTo({ top: 0, behavior: "smooth" }), active: true },
-                  { label: "Patients", icon: Users, go: () => navigate({ to: "/hospital-admissions" as any }) },
-                  { label: "Triage", icon: Flag, go: () => navigate({ to: "/hospital-nurse" as any }) },
+                  { label: "Patients", icon: Users, go: () => navigate({ to: "/hospital-admissions" }) },
+                  { label: "Triage", icon: Flag, go: () => navigate({ to: "/hospital-nurse" }) },
                   { label: "Vitals Entry", icon: HeartPulse, go: () => document.getElementById("vitals-form")?.scrollIntoView({ behavior: "smooth" }) },
-                  { label: "Medications", icon: Pill, go: () => navigate({ to: "/hospital-injections" as any }) },
-                  { label: "Ward Management", icon: BedDouble, go: () => navigate({ to: "/hospital-wards" as any }) },
-                  { label: "Patient Monitoring", icon: Heart, go: () => navigate({ to: "/hospital-icu" as any }) },
+                  { label: "Medications", icon: Pill, go: () => navigate({ to: "/hospital-injections" }) },
+                  { label: "Ward Management", icon: BedDouble, go: () => navigate({ to: "/hospital-wards" }) },
+                  { label: "Patient Monitoring", icon: Heart, go: () => navigate({ to: "/hospital-icu" }) },
                   { label: "Tasks", icon: ListChecks, go: () => document.getElementById("nurse-tasks")?.scrollIntoView({ behavior: "smooth" }) },
-                  { label: "Reports", icon: FileText, go: () => navigate({ to: "/hospital-nurse" as any }) },
+                  { label: "Reports", icon: FileText, go: () => navigate({ to: "/hospital-injections" }) },
                 ].map((l) => (
                   <button key={l.label} onClick={l.go} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium ${l.active ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}>
                     <l.icon className="h-5 w-5" />{l.label}
@@ -255,7 +255,6 @@ function NurseDashboard() {
                 </div>
                 <div className="flex gap-2">
                   <button onClick={() => void load()} className="rounded-lg border border-border p-2 hover:bg-muted" aria-label="Refresh"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /></button>
-                  <Link to="/hospital-reception" className="flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground"><Plus className="h-4 w-4" />Add Patient</Link>
                 </div>
               </div>
               <div className="mt-3 divide-y divide-border">
