@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useHospital } from "@/hooks/use-hospital";
 import { useHospitalLogo } from "@/hooks/use-hospital-logo";
+import { DoctorDiagnosisPanel, QuickLabRequest } from "@/components/hospital/doctor-dashboard-panels";
 
 export const Route = createFileRoute("/_authenticated/hospital-doctor")({
   head: () => ({
@@ -403,14 +404,14 @@ function DoctorWorkstation() {
                       );
                     })}
                   </div>
-                  <Link to="/hospital-diagnostics" className="mt-4 block rounded-full bg-primary py-2 text-center font-semibold text-primary-foreground hover:bg-primary-bright">View Full Labs →</Link>
+                  <Link to="/hospital-patients" search={{ patient: selected?.hospital_patient_id ?? undefined, tab: "results" }} className="mt-4 block rounded-full bg-primary py-2 text-center font-semibold text-primary-foreground hover:bg-primary-bright">View Full Labs →</Link>
                 </section>
 
                 <section className={`${card} p-5`}>
                   <h3 className="flex items-center gap-3 text-lg font-semibold uppercase tracking-wide"><Pill className="h-6 w-6" />Prescription Quick Actions</h3>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <QA onClick={renewRx} disabled={busy}><RefreshCw className="h-4 w-4" />Renew Rx</QA>
-                    <QA onClick={() => navigate({ to: "/hospital-pharmacy" })}><History className="h-4 w-4" />History</QA>
+                    <QA onClick={() => selected ? navigate({ to: "/hospital-patients", search: { patient: selected.hospital_patient_id, tab: undefined } }) : toast.error("Select a patient first")}><History className="h-4 w-4" />History</QA>
                     <QA onClick={() => setRxForm({ route: "oral" })}><Plus className="h-4 w-4 rounded-full bg-accent" />New Prescription</QA>
                     <QA onClick={interactionCheck}><ShieldCheck className="h-4 w-4" />Drug Interaction Check</QA>
                     <QA onClick={sendToPharmacy} disabled={busy}><Send className="h-4 w-4" />Send to Pharmacy</QA>
@@ -428,9 +429,11 @@ function DoctorWorkstation() {
                     </div>
                   )}
                   <div className="mt-3 rounded-lg border border-border bg-background/70 px-3 py-2 text-sm">
-                    {rx[0] ? <>Active Prescription: <b>{rx[0].medication} {rx[0].dosage ?? ""}</b> <span className="text-xs text-muted-foreground">{rx[0].quantity ? `${rx[0].quantity} units` : ""} | {rx[0].frequency ?? ""}</span>{rx.length > 1 && <span className="text-xs text-muted-foreground"> +{rx.length - 1} more</span>}</> : <span className="text-muted-foreground">No active prescription for this visit</span>}
+                    {rx.length > 1 ? <div className="space-y-0.5">{rx.map((r) => <p key={r.id}><b>{r.medication}</b> {r.dosage ?? ""} <span className="text-xs text-muted-foreground">{r.frequency ?? ""} {r.quantity ? `· ${r.quantity} units` : ""}</span></p>)}</div> : rx[0] ? <>Active Prescription: <b>{rx[0].medication} {rx[0].dosage ?? ""}</b> <span className="text-xs text-muted-foreground">{rx[0].quantity ? `${rx[0].quantity} units` : ""} | {rx[0].frequency ?? ""}</span>{rx.length > 1 && <span className="text-xs text-muted-foreground"> +{rx.length - 1} more</span>}</> : <span className="text-muted-foreground">No active prescription for this visit</span>}
                   </div>
+                  <DoctorDiagnosisPanel hospitalId={hospitalId} encounterId={selected?.id ?? null} userId={user?.id ?? null} />
                 </section>
+                <QuickLabRequest hospitalId={hospitalId} encounterId={selected?.id ?? null} userId={user?.id ?? null} payer={null} onSent={() => void loadSelected()} />
               </div>
             </div>
 

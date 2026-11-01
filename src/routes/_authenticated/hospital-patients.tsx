@@ -18,6 +18,7 @@ export const Route = createFileRoute("/_authenticated/hospital-patients")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>) => ({ patient: typeof s.patient === "string" ? s.patient : undefined, tab: s.tab === "results" ? "results" as const : undefined }),
   component: HospitalPatients,
 });
 
@@ -27,6 +28,7 @@ type Patient = {
   payer_type: string | null; hmo_name: string | null; nhis_id: string | null; created_at: string;
 };
 type Visit = { id: string; encounter_number: string | null; stage: string | null; status: string | null; chief_complaint: string | null; created_at: string };
+type Result = { id: string; order_kind: string; tests: string[] | null; status: string; release_status: string; result_notes: string | null; result_path: string | null; result_uploaded_at: string | null; doctor_review_note: string | null; reviewed_at: string | null; created_at: string };
 type Vital = { recorded_at: string; temperature_c: number | null; pulse_bpm: number | null; systolic_bp: number | null; diastolic_bp: number | null; spo2_percent: number | null; weight_kg: number | null };
 
 const age = (d: string | null) => (d ? Math.floor((Date.now() - new Date(d).getTime()) / 31557600000) : null);
@@ -40,6 +42,16 @@ function HospitalPatients() {
   const [sel, setSel] = useState<Patient | null>(null);
   const [visits, setVisits] = useState<Visit[]>([]);
   const [vitals, setVitals] = useState<Vital[]>([]);
+  const [results, setResults] = useState<Result[]>([]);
+  const search = Route.useSearch();
+  useEffect(() => {
+    if (search.patient && rows.length && sel?.id !== search.patient) {
+      const m = rows.find((r) => r.id === search.patient); if (m) setSel(m);
+    }
+  }, [search.patient, rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (search.tab === "results" && results.length) document.getElementById("patient-results")?.scrollIntoView({ behavior: "smooth" });
+  }, [search.tab, results.length]);
 
   useEffect(() => {
     if (!hid) return;
@@ -60,7 +72,11 @@ function HospitalPatients() {
         const { data: vt } = await supabase.from("hospital_vitals").select("recorded_at, temperature_c, pulse_bpm, systolic_bp, diastolic_bp, spo2_percent, weight_kg")
           .eq("hospital_id", hid).in("encounter_id", list.map((x) => x.id)).order("recorded_at", { ascending: false }).limit(10);
         setVitals((vt ?? []) as Vital[]);
-      } else setVitals([]);
+        const { data: rs } = await supabase.from("hospital_diagnostic_orders")
+          .select("id, order_kind, tests, status, release_status, result_notes, result_path, result_uploaded_at, doctor_review_note, reviewed_at, created_at")
+          .eq("hospital_id", hid).in("encounter_id", list.map((x) => x.id)).order("created_at", { ascending: false });
+        setResults((rs ?? []) as Result[]);
+      } else { setVitals([]); setResults([]); }
     })();
   }, [hid, sel]);
 
@@ -110,6 +126,28 @@ function HospitalPatients() {
                     <span>BP {v.systolic_bp ?? "—"}/{v.diastolic_bp ?? "—"}</span><span>SpO₂ {v.spo2_percent ?? "—"}%</span><span>Wt {v.weight_kg ?? "—"}kg</span>
                   </div>
                 )) : <p className="text-sm text-muted-foreground">No vitals recorded yet.</p>}
+              </section>
+              <section id="patient-results">
+                <h3 className="mb-2 font-bold">Lab & scan results</h3>
+                {results.length ? (
+                  <div className="overflow-x-auto rounded-lg border">
+                    <table className="w-full text-xs">
+                      <thead className="bg-muted/60 text-left"><tr><th className="p-2">Requested</th><th className="p-2">Test</th><th className="p-2">Status</th><th className="p-2">Result</th><th className="p-2">Result date</th></tr></thead>
+                      <tbody>{results.map((r) => {
+                        const ready = !!r.result_uploaded_at;
+                        return (
+                          <tr key={r.id} className="border-t align-top">
+                            <td className="p-2 whitespace-nowrap">{fmt(r.created_at)}</td>
+                            <td className="p-2"><span className="font-medium">{(r.tests ?? []).join(", ") || r.order_kind}</span><span className="block text-muted-foreground capitalize">{r.order_kind}</span></td>
+                            <td className="p-2"><Badge variant={ready ? "default" : "outline"} className="rounded-full capitalize">{ready ? (r.reviewed_at ? "reviewed" : "published") : r.release_status !== "released" ? r.release_status.replace(/_/g, " ") : r.status.replace(/_/g, " ")}</Badge></td>
+                            <td className="p-2">{r.result_notes || (ready ? "See attached result" : "Awaiting result")}{r.doctor_review_note ? <span className="block text-muted-foreground">Doctor: {r.doctor_review_note}</span> : null}</td>
+                            <td className="p-2 whitespace-nowrap">{r.result_uploaded_at ? fmt(r.result_uploaded_at) : "—"}</td>
+                          </tr>
+                        );
+                      })}</tbody>
+                    </table>
+                  </div>
+                ) : <p className="text-sm text-muted-foreground">No lab or scan requests yet.</p>}
               </section>
               <section>
                 <h3 className="mb-2 font-bold">Visits</h3>
