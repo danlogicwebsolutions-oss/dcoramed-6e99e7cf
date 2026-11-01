@@ -1,0 +1,129 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useHospital } from "@/hooks/use-hospital";
+import { HospitalPortalShell } from "@/components/hospital/portal-shell";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Search, UserRound } from "lucide-react";
+
+export const Route = createFileRoute("/_authenticated/hospital-patients")({
+  head: () => ({
+    meta: [
+      { title: "Hospital Patients — Patient list & profiles" },
+      { name: "description", content: "Search the hospital's patient list and open a patient's profile, visits and latest vitals." },
+      { property: "og:title", content: "Hospital Patients — Patient list & profiles" },
+      { property: "og:description", content: "Select a patient to view their profile." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: HospitalPatients,
+});
+
+type Patient = {
+  id: string; mrn: string | null; full_name: string; phone: string | null; gender: string | null; date_of_birth: string | null;
+  blood_group: string | null; allergies: string | null; address: string | null; next_of_kin_name: string | null; next_of_kin_phone: string | null;
+  payer_type: string | null; hmo_name: string | null; nhis_id: string | null; created_at: string;
+};
+type Visit = { id: string; encounter_number: string | null; stage: string | null; status: string | null; chief_complaint: string | null; created_at: string };
+type Vital = { recorded_at: string; temperature_c: number | null; pulse_bpm: number | null; systolic_bp: number | null; diastolic_bp: number | null; spo2_percent: number | null; weight_kg: number | null };
+
+const age = (d: string | null) => (d ? Math.floor((Date.now() - new Date(d).getTime()) / 31557600000) : null);
+const fmt = (s: string) => new Date(s).toLocaleString("en-NG", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+function HospitalPatients() {
+  const ctx = useHospital();
+  const hid = ctx.hospital?.id ?? null;
+  const [rows, setRows] = useState<Patient[]>([]);
+  const [q, setQ] = useState("");
+  const [sel, setSel] = useState<Patient | null>(null);
+  const [visits, setVisits] = useState<Visit[]>([]);
+  const [vitals, setVitals] = useState<Vital[]>([]);
+
+  useEffect(() => {
+    if (!hid) return;
+    void supabase.from("hospital_patients")
+      .select("id, mrn, full_name, phone, gender, date_of_birth, blood_group, allergies, address, next_of_kin_name, next_of_kin_phone, payer_type, hmo_name, nhis_id, created_at")
+      .eq("hospital_id", hid).order("created_at", { ascending: false }).limit(1000)
+      .then(({ data }) => setRows((data ?? []) as Patient[]));
+  }, [hid]);
+
+  useEffect(() => {
+    if (!hid || !sel) return;
+    void (async () => {
+      const { data: v } = await supabase.from("hospital_encounters").select("id, encounter_number, stage, status, chief_complaint, created_at")
+        .eq("hospital_id", hid).eq("hospital_patient_id", sel.id).order("created_at", { ascending: false }).limit(20);
+      const list = (v ?? []) as Visit[];
+      setVisits(list);
+      if (list.length) {
+        const { data: vt } = await supabase.from("hospital_vitals").select("recorded_at, temperature_c, pulse_bpm, systolic_bp, diastolic_bp, spo2_percent, weight_kg")
+          .eq("hospital_id", hid).in("encounter_id", list.map((x) => x.id)).order("recorded_at", { ascending: false }).limit(10);
+        setVitals((vt ?? []) as Vital[]);
+      } else setVitals([]);
+    })();
+  }, [hid, sel]);
+
+  const shown = useMemo(() => rows.filter((r) => !q.trim() || `${r.full_name} ${r.mrn} ${r.phone}`.toLowerCase().includes(q.toLowerCase())), [rows, q]);
+
+  return (
+    <HospitalPortalShell ctx={ctx} title="Patients" description="Your hospital's patient list. Select a patient to see their profile." allowed={["nurse", "doctor", "receptionist"]}>
+      <div className="grid gap-5 lg:grid-cols-[1fr_1.3fr]">
+        <div className="rounded-2xl border bg-card shadow-sm">
+          <div className="border-b p-4">
+            <div className="relative"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${rows.length} patients by name, folder no. or phone`} className="pl-9" /></div>
+          </div>
+          <div className="max-h-[70vh] divide-y overflow-y-auto">
+            {shown.map((p) => (
+              <button key={p.id} onClick={() => setSel(p)} className={`flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted ${sel?.id === p.id ? "bg-primary/10" : ""}`}>
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-vivid-teal text-sm font-bold">{p.full_name.slice(0, 2).toUpperCase()}</div>
+                <div className="min-w-0 flex-1"><p className="truncate font-semibold">{p.full_name}</p><p className="text-xs text-muted-foreground">{p.mrn ?? "—"} · {p.phone ?? "no phone"}</p></div>
+                <Badge variant="outline" className="rounded-full text-[10px] uppercase">{p.payer_type ?? "private"}</Badge>
+              </button>
+            ))}
+            {shown.length === 0 ? <p className="p-6 text-center text-sm text-muted-foreground">No patients found.</p> : null}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border bg-card p-5 shadow-sm">
+          {!sel ? (
+            <div className="flex h-full min-h-64 flex-col items-center justify-center text-center text-sm text-muted-foreground"><UserRound className="mb-2 h-10 w-10 text-primary" />Select a patient to view their profile.</div>
+          ) : (
+            <div className="space-y-5">
+              <div className="flex items-center gap-4 rounded-2xl bg-vivid-teal p-5">
+                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent text-xl font-bold text-accent-foreground">{sel.full_name.slice(0, 2).toUpperCase()}</div>
+                <div><h2 className="text-xl font-bold">{sel.full_name}</h2><p className="text-sm opacity-90">Folder {sel.mrn ?? "—"} · {sel.gender ?? "—"}{age(sel.date_of_birth) !== null ? ` · ${age(sel.date_of_birth)} yrs` : ""}</p></div>
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                {[["Phone", sel.phone], ["Blood group", sel.blood_group], ["Allergies", sel.allergies], ["Payment", sel.hmo_name ? `${sel.payer_type} · ${sel.hmo_name}` : sel.payer_type],
+                  ["NHIS ID", sel.nhis_id], ["Address", sel.address], ["Next of kin", sel.next_of_kin_name], ["Next of kin phone", sel.next_of_kin_phone], ["Registered", fmt(sel.created_at)]].map(([k, v]) => (
+                  <div key={k} className="rounded-xl bg-muted/50 p-3"><p className="text-xs text-muted-foreground">{k}</p><p className="font-medium">{v || "—"}</p></div>
+                ))}
+              </div>
+              <section>
+                <h3 className="mb-2 font-bold">Latest vitals</h3>
+                {vitals.length ? vitals.slice(0, 5).map((v, i) => (
+                  <div key={i} className="mb-1 flex flex-wrap gap-3 rounded-lg border px-3 py-2 text-xs">
+                    <span className="font-semibold">{fmt(v.recorded_at)}</span>
+                    <span>Temp {v.temperature_c ?? "—"}°C</span><span>HR {v.pulse_bpm ?? "—"}</span>
+                    <span>BP {v.systolic_bp ?? "—"}/{v.diastolic_bp ?? "—"}</span><span>SpO₂ {v.spo2_percent ?? "—"}%</span><span>Wt {v.weight_kg ?? "—"}kg</span>
+                  </div>
+                )) : <p className="text-sm text-muted-foreground">No vitals recorded yet.</p>}
+              </section>
+              <section>
+                <h3 className="mb-2 font-bold">Visits</h3>
+                {visits.length ? visits.map((v) => (
+                  <div key={v.id} className="mb-1 flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
+                    <div><p className="font-medium">{v.chief_complaint || "Visit"} <span className="text-xs text-muted-foreground">{v.encounter_number}</span></p><p className="text-xs text-muted-foreground">{fmt(v.created_at)}</p></div>
+                    <Badge variant="secondary" className="rounded-full capitalize">{(v.stage ?? v.status ?? "").replace(/_/g, " ")}</Badge>
+                  </div>
+                )) : <p className="text-sm text-muted-foreground">No visits yet.</p>}
+              </section>
+            </div>
+          )}
+        </div>
+      </div>
+    </HospitalPortalShell>
+  );
+}
