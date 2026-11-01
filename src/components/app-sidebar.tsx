@@ -255,7 +255,7 @@ export function AppSidebar() {
         </Link>
       </SidebarHeader>
       <SidebarContent className="gap-1 py-2">
-        {groups.map((group) => <SidebarGroup key={group.label} className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2"><MenuItemWithDropdown item={{ title: group.label, to: "", icon: ROLE_ICON[key], isDropdown: true, options: group.items }} active={group.items.some((item) => pathname === item.to)} collapsed={collapsed} pathname={pathname} /></SidebarMenu></SidebarGroupContent></SidebarGroup>)}
+        {key === "hospital_doctor" ? <SidebarGroup className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => <MenuItemWithDropdown key={item.title} item={item} active={pathname === item.to} collapsed={collapsed} pathname={pathname} />)}</SidebarMenu></SidebarGroupContent></SidebarGroup> : groups.map((group) => <SidebarGroup key={group.label} className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2"><MenuItemWithDropdown item={{ title: group.label, to: "", icon: ROLE_ICON[key], isDropdown: true, options: group.items }} active={group.items.some((item) => pathname === item.to)} collapsed={collapsed} pathname={pathname} /></SidebarMenu></SidebarGroupContent></SidebarGroup>)}
         <div ref={workspaceNavigation?.setTarget} className="group-data-[collapsible=icon]:hidden" />
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border/30 pt-2 pb-3">
