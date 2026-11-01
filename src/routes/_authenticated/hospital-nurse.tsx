@@ -1,7 +1,100 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { useHospital } from "@/hooks/use-hospital";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import { HeartPulse, Clock3, Users, ClipboardCheck, Activity, SendHorizontal, RefreshCw, ArrowLeft } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
+
+export const Route = createFileRoute("/_authenticated/hospital-nurse")({
+  component: NurseStation,
+});
+
+type Row = {
+  id: string;
+  chief_complaint: string | null;
+  created_at: string;
+  hospital_patient_id?: string;
+  patient: { id?: string; mrn: string; full_name: string; gender: string | null; date_of_birth: string | null; phone?: string | null; hospital_file_number?: string } | null;
+};
+
+const VITAL_SEED: Record<string, { label: string; unit: string; options: string[]; placeholder: string }> = {
+  temperature_c: { label: "Temperature (°C)", unit: "°C", placeholder: "e.g. 37.2", options: ["36.0","36.5","37.0","37.2","37.5","38.0","38.5","39.0","39.5"] },
+  pulse_bpm: { label: "Pulse (bpm)", unit: "bpm", placeholder: "e.g. 80", options: ["60","68","72","78","80","88","90","100","110","120"] },
+  respiratory_rate: { label: "Respiratory rate", unit: "/min", placeholder: "e.g. 20", options: ["12","16","18","20","22","24","28","32"] },
+  systolic_bp: { label: "Systolic BP", unit: "mmHg", placeholder: "e.g. 120", options: ["90","100","110","120","130","140","150","160","180"] },
+  diastolic_bp: { label: "Diastolic BP", unit: "mmHg", placeholder: "e.g. 80", options: ["60","70","80","85","90","95","100","110"] },
+  spo2_percent: { label: "SpO₂ (%)", unit: "%", placeholder: "e.g. 98", options: ["92","94","95","96","97","98","99","100"] },
+  weight_kg: { label: "Weight (kg)", unit: "kg", placeholder: "e.g. 70", options: ["3.2","10","25","45","55","65","70","80","90","100"] },
+  height_cm: { label: "Height (cm)", unit: "cm", placeholder: "e.g. 165", options: ["50","90","150","160","165","170","175","180"] },
+  blood_glucose_mmol: { label: "Glucose (mmol/L)", unit: "mmol/L", placeholder: "e.g. 5.4", options: ["3.5","4.5","5.0","5.4","6.0","7.8","10.0","12.5"] },
+  pain_score: { label: "Pain score (0-10)", unit: "/10", placeholder: "0-10", options: ["0","1","2","3","4","5","6","7","8","9","10"] },
+  muac_cm: { label: "MUAC (cm)", unit: "cm", placeholder: "e.g. 23", options: ["11.5","12.5","13.5","22","23","24","26","28"] },
+};
+
+const TRIAGE_NOTES_SEED = [
+  "Patient alert, oriented, not in distress",
+  "Febrile, hydrated, anicteric",
+  "Pallor +, mild dehydration",
+  "Chest clear, S1 S2 heard",
+  "Abdomen soft, non-tender",
+  "No pedal edema, no lymphadenopathy",
+  "Known hypertensive / diabetic",
+  "History of fever + headache + weakness",
+  "Cough + catarrh, sore throat",
+  "Vomiting + diarrhea",
+];
+
+function NurseStation() {
+  const ctx = useHospital();
+  const { user } = useAuth();
+  const hospitalId = ctx.hospital?.id ?? null;
+  const hospitalName = ctx.hospital?.name ?? "Hospital";
+  const [rows, setRows] = useState<Row[]>([]);
+  const [tab, setTab] = useState("dashboard");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!hospitalId) return;
+    setLoading(true);
+    const { data, error } = await supabase
+      .from("hospital_encounters")
+      .select("id, hospital_patient_id, chief_complaint, created_at, patient:hospital_patients(id, mrn, hospital_file_number, full_name, gender, date_of_birth, phone)")
+      .eq("hospital_id", hospitalId)
+      .eq("status", "open")
+      .eq("stage", "triage")
+      .order("created_at");
+    setLoading(false);
+    if (error) { setLoadError(error.message); return; }
+    setLoadError(null);
+    setRows((data ?? []) as unknown as Row[]);
+    if (selectedId && !(data as any)?.find((r: any) => r.id === selectedId)) {
+      setSelectedId(null); setTab("dashboard");
+    }
+  }, [hospitalId, selectedId]);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!hospitalId) return;
+    const ch = supabase.channel(`nurse-${hospitalId}`).on("postgres_changes", { event: "*", schema: "public", table: "hospital_encounters", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).subscribe();
+    return () => { void supabase.removeChannel(ch); };
+  }, [hospitalId, load]);
+
+  const pickPatient = (id: string) => { setSelectedId(id); setTab("triage"); };
+  const selectedRow = rows.find(r => r.id === selectedId) || null;
 
   return (
     <div className="min-h-screen bg-[#eef6f3]">
-      {/* MAIN CONTENT - YOUR ORIGINAL TRIAGE LOGIC KEPT 100% */}
       <div className="flex-1 overflow-auto">
         <div className="p-6 space-y-6">
           <div className="bg-[#0f766e] text-white rounded-3xl p-6 flex justify-between gap-4">
