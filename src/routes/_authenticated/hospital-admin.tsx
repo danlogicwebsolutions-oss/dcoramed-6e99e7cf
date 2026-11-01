@@ -23,6 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useServerFn } from "@tanstack/react-start";
 import { sendHospitalInvite, resendHospitalInvite } from "@/lib/hospital-invite.functions";
+import { createHospitalStaffAccount, resetHospitalStaffPassword } from "@/lib/hospital-staff.functions";
 import { getHospitalWallet, saveHospitalBankAccount } from "@/lib/hospital-wallet.functions";
 import { listNigerianBanks } from "@/lib/bank.functions";
 import { toast } from "sonner";
@@ -87,7 +88,9 @@ function HospitalAdmin() {
   const ctx = useHospital();
   const hospitalId = ctx.hospital?.id ?? null;
 
-  const [section, setSection] = useState("overview");
+  const [section, setSection] = useState("team");
+  const createStaffAccount = useServerFn(createHospitalStaffAccount);
+  const resetStaffPassword = useServerFn(resetHospitalStaffPassword);
   const [depts, setDepts] = useState<Dept[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
@@ -194,109 +197,28 @@ function HospitalAdmin() {
     } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
   }
 
-  // FIXED: Direct Supabase - NO Bearer token endpoint - fixes your screenshot error
   async function registerStaff(e: React.FormEvent) {
-    e.preventDefault(); if (!hospitalId) return; 
-    if (!staffPhone.trim() || staffDept === "none") { toast.error("Enter phone and select department"); return; } 
+    e.preventDefault(); if (!hospitalId) return;
+    if (!staffPhone.trim() || staffDept === "none") { toast.error("Enter phone and select department"); return; }
     setBusy(true);
     try {
-      const email = staffEmail.trim().toLowerCase();
-      const fullName = staffName.trim();
-      const password = temporaryPassword();
-
-      // Check if email already staff here
-      const { data: alreadyStaff } = await supabase.from("hospital_staff").select("id").eq("hospital_id", hospitalId).eq("email", email).maybeSingle();
-      if (alreadyStaff) throw new Error("This email is already staff here. Use role change.");
-
-      // Create auth user via signUp - direct, no server function
-      let userId: string | null = null;
-      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { data: { full_name: fullName, phone: staffPhone.trim() } }
-      });
-
-      if (signUpError && !signUpError.message.toLowerCase().includes("already registered")) {
-        throw new Error(signUpError.message);
-      }
-      if (signUpData?.user?.id) userId = signUpData.user.id;
-
-      // If user already exists in auth, try to find id via staff table or continue without user_id
-      if (!userId && signUpError?.message.toLowerCase().includes("already registered")) {
-        // Try to create staff without user_id, admin can reset password later via direct SQL
-        console.log("Auth user exists, creating staff link without user_id");
-      }
-
-      // Insert staff record directly - RLS must allow (you have allow all policy)
-      const { error: staffErr } = await supabase.from("hospital_staff").insert({
-        hospital_id: hospitalId,
-        user_id: userId,
-        email,
-        full_name: fullName,
-        phone: staffPhone.trim(),
-        job_role: staffRole,
-        department_id: staffDept,
-        is_active: true,
-        temp_password: password,
-      });
-
-      if (staffErr) {
-        // Retry without temp_password if column missing
-        if (staffErr.message.toLowerCase().includes("temp_password")) {
-          const { error: retryErr } = await supabase.from("hospital_staff").insert({
-            hospital_id: hospitalId,
-            user_id: userId,
-            email,
-            full_name: fullName,
-            phone: staffPhone.trim(),
-            job_role: staffRole,
-            department_id: staffDept,
-            is_active: true,
-          });
-          if (retryErr) throw retryErr;
-        } else {
-          throw staffErr;
-        }
-      }
-
-      // Also upsert profile and role if we have userId
-      if (userId) {
-        try {
-          await supabase.from("profiles").upsert({ id: userId, full_name: fullName, phone: staffPhone.trim() }, { onConflict: "id" });
-          const appRole = staffRole === "hospital_admin" ? "hospital_admin" : staffRole === "doctor" ? "doctor" : staffRole === "nurse" ? "nurse" : "hospital_staff";
-          await supabase.from("user_roles").upsert({ user_id: userId, role: appRole }, { onConflict: "user_id,role" });
-        } catch (e) { console.log("Profile/role upsert non-blocking", e); }
-      }
-
-      setCredential({ email, password, workstation: staffRole });
-      toast.success(`✅ Staff created: ${email} / ${password}`);
-      await navigator.clipboard.writeText(`DCORAMED LOGIN\nEmail: ${email}\nPassword: ${password}\nRole: ${staffRole}\nLogin: https://www.dcoramed.com/login`);
+      const res = await createStaffAccount({ data: { hospitalId, email: staffEmail.trim().toLowerCase(), fullName: staffName.trim(), phone: staffPhone.trim(), jobRole: staffRole, departmentId: staffDept } });
+      setCredential({ email: res.email, password: res.password, workstation: res.workstation });
+      toast.success(`Staff created: ${res.email}`);
       setStaffName(""); setStaffEmail(""); setStaffPhone(""); setStaffDept("none");
       await load();
-    } catch (err: any) {
-      console.error(err);
-      toast.error(err.message || "Could not create staff");
-    } finally { setBusy(false); }
+    } catch (err: any) { toast.error(err?.message || "Could not create staff"); } finally { setBusy(false); }
   }
 
-  // FIXED: Direct Supabase reset - no Bearer token endpoint
   async function resetPassword(row: Staff) {
+    if (!newPassword || newPassword.length < 12) { toast.error("Use at least 12 characters"); return; }
     setBusy(true);
     try {
-      if (!newPassword || newPassword.length < 8) { toast.error("Min 8 chars"); setBusy(false); return; }
-      // Update temp_password in table so admin can see
-      await supabase.from("hospital_staff").update({ temp_password: newPassword } as any).eq("id", row.id);
-      
-      // Try to update auth password directly - if RLS allows service role via client, else need admin
-      // For now, update via supabase.auth.updateUser if current user is the staff, otherwise just save temp_password and tell admin to use SQL or recreate
-      // Best effort: if staff has user_id, try admin update via RPC or direct - we will try via auth.admin if available (needs service key in client - won't work)
-      // So we save temp_password and show it - admin can share it and staff can use forgot password flow
-      setCredential({ email: row.email, password: newPassword, workstation: row.job_role });
+      const res = await resetStaffPassword({ data: { staffId: row.id, password: newPassword } });
+      setCredential({ email: res.email, password: res.password, workstation: res.workstation });
       setResetTarget(null); setNewPassword("");
-      toast.success(`New password saved: ${newPassword} - Share with staff. Staff should use this to login, or use Forgot Password if auth update fails.`);
-      await navigator.clipboard.writeText(`Email: ${row.email}\nNew Password: ${newPassword}\nLogin: https://www.dcoramed.com/login`);
-      await load();
-    } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
+      toast.success("Password reset. Share the new login with the staff member.");
+    } catch (err: any) { toast.error(err?.message || "Could not reset password"); } finally { setBusy(false); }
   }
 
   async function updateRole(row: Staff, jobRole: JobRole) { 
@@ -439,7 +361,7 @@ function HospitalAdmin() {
 
       {section === "payroll" && (<div className="space-y-6"><Card className="border-amber-300 bg-amber-50"><CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="w-5 h-5"/> Payroll PAYE - Hospital Admin Only</CardTitle></CardHeader><CardContent className="text-sm"><p>Payroll is isolated as its own module.</p><Button asChild className="mt-3 bg-amber-500 hover:bg-amber-600 text-black"><a href="/hospital-payroll">Open Payroll Dashboard →</a></Button></CardContent></Card></div>)}
 
-      <Dialog open={!!resetTarget} onOpenChange={(open) => { if (!busy && !open) { setResetTarget(null); setNewPassword(""); } }}><DialogContent onInteractOutside={(e) => { if (busy) e.preventDefault(); }}><DialogHeader><DialogTitle>Reset password for {resetTarget?.full_name}</DialogTitle></DialogHeader><form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (resetTarget) void resetPassword(resetTarget); }}><Label htmlFor="staff-reset-password">New password</Label><Input id="staff-reset-password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={busy} placeholder="Min 8 chars" /><Button type="submit" disabled={busy || newPassword.length < 8}><KeyRound className="h-4 w-4" />{busy ? "Saving…" : "Reset & Show Login"}</Button></form></DialogContent></Dialog>
+      <Dialog open={!!resetTarget} onOpenChange={(open) => { if (!busy && !open) { setResetTarget(null); setNewPassword(""); } }}><DialogContent onInteractOutside={(e) => { if (busy) e.preventDefault(); }}><DialogHeader><DialogTitle>Reset password for {resetTarget?.full_name}</DialogTitle></DialogHeader><form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (resetTarget) void resetPassword(resetTarget); }}><Label htmlFor="staff-reset-password">New password</Label><Input id="staff-reset-password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={busy} placeholder="Min 12 characters" /><Button type="submit" disabled={busy || newPassword.length < 12}><KeyRound className="h-4 w-4" />{busy ? "Saving…" : "Reset & Show Login"}</Button></form></DialogContent></Dialog>
     </HospitalPortalShell>
   );
 }

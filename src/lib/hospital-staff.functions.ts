@@ -1,6 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-// REMOVED requireSupabaseAuth - fixes "This endpoint requires a valid Bearer token" when offline
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+// Only an active hospital administrator (or the hospital owner) may manage that hospital's staff.
+async function assertHospitalAdmin(supabase: any, userId: string, hospitalId: string) {
+  const { data: rows } = await supabase.from("hospital_staff").select("id").eq("hospital_id", hospitalId).eq("user_id", userId).eq("job_role", "hospital_admin").eq("is_active", true).maybeSingle();
+  if (rows) return;
+  const { data: owned } = await supabase.from("hospitals").select("id").eq("id", hospitalId).eq("owner_user_id", userId).maybeSingle();
+  if (owned) return;
+  throw new Error("Only this hospital's administrator can manage staff.");
+}
 
 const JOB_ROLE_LABELS: Record<string, string> = {
   hospital_admin: "Hospital administrator",
@@ -91,6 +100,7 @@ async function getOrCreateDepartment(supabaseAdmin: any, hospitalId: string, req
 }
 
 export const createHospitalStaffAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data) =>
     z.object({
       hospitalId: z.string().uuid(),
@@ -101,10 +111,10 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
       departmentId: z.string().uuid().optional().nullable(),
     }).parse(data),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     
-    // FIXED: No Bearer token check - just ensure hospital exists
+    await assertHospitalAdmin(context.supabase, context.userId, data.hospitalId);
     const { data: hospital } = await supabaseAdmin.from("hospitals").select("id").eq("id", data.hospitalId).maybeSingle();
     if (!hospital) throw new Error("Hospital not found.");
     
@@ -162,22 +172,27 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
   });
 
 export const resetHospitalStaffPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({ staffId: z.string().uuid(), password: z.string().min(12).max(128).optional() }).parse(data))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: staff } = await supabaseAdmin.from("hospital_staff").select("id, hospital_id, user_id, email, job_role").eq("id", data.staffId).maybeSingle();
-    if (!staff?.user_id) throw new Error("Staff has no account yet.");
+    if (!staff) throw new Error("Staff not found.");
+    await assertHospitalAdmin(context.supabase, context.userId, staff.hospital_id);
+    if (!staff.user_id) throw new Error("Staff has no account yet.");
     const password = data.password ?? temporaryPassword();
     await supabaseAdmin.auth.admin.updateUserById(staff.user_id, { password });
     return { ok: true, email: staff.email, password, workstation: WORKSTATION_FOR_JOB[staff.job_role] ?? "/hospital-admin-dashboard" };
   });
 
 export const changeHospitalStaffRole = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({ staffId: z.string().uuid(), jobRole: z.enum(JOB_ROLE_VALUES), departmentId: z.string().uuid().nullable().optional() }).parse(data))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: staff } = await supabaseAdmin.from("hospital_staff").select("id, user_id").eq("id", data.staffId).maybeSingle();
+    const { data: staff } = await supabaseAdmin.from("hospital_staff").select("id, hospital_id, user_id").eq("id", data.staffId).maybeSingle();
     if (!staff) throw new Error("Staff not found.");
+    await assertHospitalAdmin(context.supabase, context.userId, staff.hospital_id);
     await supabaseAdmin.from("hospital_staff").update({ job_role: data.jobRole as never, ...(data.departmentId !== undefined ? { department_id: data.departmentId } : {}) }).eq("id", staff.id);
     if (staff.user_id) {
       await supabaseAdmin.from("user_roles").upsert({ user_id: staff.user_id, role: (APP_ROLE_FOR_JOB[data.jobRole] ?? "hospital_staff") as never }, { onConflict: "user_id,role" });
@@ -186,11 +201,13 @@ export const changeHospitalStaffRole = createServerFn({ method: "POST" })
   });
 
 export const addHospitalStaffRole = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({ staffId: z.string().uuid(), jobRole: z.enum(JOB_ROLE_VALUES) }).parse(data))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: staff } = await supabaseAdmin.from("hospital_staff").select("id, hospital_id, user_id, department_id, full_name, email").eq("id", data.staffId).maybeSingle();
     if (!staff) throw new Error("Staff not found.");
+    await assertHospitalAdmin(context.supabase, context.userId, staff.hospital_id);
     await supabaseAdmin.from("hospital_staff").insert({ hospital_id: staff.hospital_id, user_id: staff.user_id, department_id: staff.department_id, job_role: data.jobRole as never, full_name: staff.full_name, email: staff.email, is_active: true });
     if (staff.user_id) {
       await supabaseAdmin.from("user_roles").upsert({ user_id: staff.user_id, role: (APP_ROLE_FOR_JOB[data.jobRole] ?? "hospital_staff") as never }, { onConflict: "user_id,role" });
@@ -199,9 +216,13 @@ export const addHospitalStaffRole = createServerFn({ method: "POST" })
   });
 
 export const removeHospitalStaffRole = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({ staffId: z.string().uuid() }).parse(data))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("hospital_staff").delete().eq("id", data.staffId);
+    const { data: staff } = await supabaseAdmin.from("hospital_staff").select("id, hospital_id").eq("id", data.staffId).maybeSingle();
+    if (!staff) throw new Error("Staff not found.");
+    await assertHospitalAdmin(context.supabase, context.userId, staff.hospital_id);
+    await supabaseAdmin.from("hospital_staff").delete().eq("id", staff.id);
     return { ok: true };
   });

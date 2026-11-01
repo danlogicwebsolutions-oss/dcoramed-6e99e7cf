@@ -36,7 +36,7 @@ type Patient = {
   gender: string | null; 
   date_of_birth: string | null; 
   payer_type?: string; 
-  hospital_file_number: string; 
+  hospital_file_number?: string | null; 
   mrn?: string; 
   hmo_provider?: string | null;
   hmo_name?: string | null;
@@ -85,7 +85,7 @@ function Reception() {
     const encounterQuery = supabase.from("hospital_encounters").select("*").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false });
     const invoiceQuery = supabase.from("hospital_invoices").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false });
     const priceQuery1 = supabase.from("hospital_service_prices").select("*").eq("hospital_id", hospitalId);
-    const priceQuery2 = supabase.from("hospital_services").select("*").eq("hospital_id", hospitalId);
+    const priceQuery2 = (supabase as any).from("hospital_services").select("*").eq("hospital_id", hospitalId);
 
     const [p, e, i, sp1, sp2] = await Promise.all([patientQuery, encounterQuery, invoiceQuery, priceQuery1, priceQuery2]);
     setLoading(false);
@@ -93,7 +93,7 @@ function Reception() {
     if (e.error) { setLoadError(`Encounters: ${e.error.message}`); return; }
     if (i.error) { setLoadError(`Invoices: ${i.error.message}`); return; }
     setLoadError(null);
-    let filteredPatients = (p.data ?? []) as Patient[];
+    let filteredPatients = (p.data ?? []) as unknown as Patient[];
     let filteredEncounters = (e.data ?? []) as Encounter[];
     if (insuranceOnly) {
       filteredPatients = filteredPatients.filter(p => ["nhis","hmo"].includes((p.payer_type || "").toLowerCase()));
@@ -182,10 +182,10 @@ function Reception() {
         hmo_name: form.payer !== "private" ? form.hmo.trim() || null : null, hmo_provider: form.payer !== "private" ? form.hmo.trim() || null : null,
         hmo_enrollee_id: form.payer !== "private" ? form.enrollee.trim() || null : null, hmo_plan_type: form.payer !== "private" ? form.plan || null : null,
         hmo_employer: form.payer !== "private" ? form.employer.trim() || null : null, hmo_principal_name: form.payer !== "private" ? form.full_name.trim() : null, created_by: user?.id ?? null
-      }).select("id, hospital_file_number, mrn").maybeSingle();
+      }).select("id, mrn").maybeSingle();
       if (error) { setBusy(false); toast.error(error.message); return; }
       principalId = data?.id ?? "";
-      if (data?.id) toast.success(`Principal ${data?.hospital_file_number || data?.mrn} registered`);
+      if (data?.id) toast.success(`Principal ${data?.mrn} registered`);
     }
     if (principalId && dependants.length > 0) {
       for (const dep of dependants) {
