@@ -37,6 +37,14 @@ import {
   X,
   Users,
   LogOut,
+  LayoutDashboard,
+  FileText,
+  Bell,
+  MessageSquare,
+  BedDouble,
+  UserCog,
+  Clock3,
+  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -117,11 +125,7 @@ const MED_TYPES = [
 
 const isPrivatePatient = (patient?: any) => {
   const hmoValue = (patient?.hmo_name ?? "").toString().trim();
-  return (
-    !hmoValue ||
-    hmoValue.toLowerCase() === "private" ||
-    patient?.patient_type === "private"
-  );
+  return !hmoValue || hmoValue.toLowerCase() === "private" || patient?.patient_type === "private";
 };
 
 const safeText = (value: any, fallback = "N/A") => {
@@ -136,7 +140,7 @@ function DoctorSinglePageOnly() {
   const navigate = useNavigate();
   const hospitalId = ctx.hospital?.id;
   const hospitalName = ctx.hospital?.name || "VICAR SPECIALIST HOSPITAL";
-  const doctorName = ctx.profile?.full_name || "Doctor";
+  const doctorName = ctx.profile?.full_name || "Onuh moral";
   const doctorInitials =
     doctorName
       .split(" ")
@@ -144,7 +148,7 @@ function DoctorSinglePageOnly() {
       .map((w: string) => w[0])
       .join("")
       .slice(0, 2)
-      .toUpperCase() || "DR";
+      .toUpperCase() || "OM";
 
   const [loading, setLoading] = useState(true);
   const [patientLoading, setPatientLoading] = useState(false);
@@ -249,30 +253,10 @@ function DoctorSinglePageOnly() {
     try {
       const [{ data: patient }, { data: encounters }, { data: vitals }, { data: diagnosesList }, { data: admissions }] = await Promise.all([
         supabase.from("hospital_patients").select("*").eq("id", patientId).maybeSingle(),
-        supabase
-          .from("hospital_encounters")
-          .select("*")
-          .eq("hospital_patient_id", patientId)
-          .order("created_at", { ascending: false })
-          .limit(10),
-        supabase
-          .from("hospital_vitals")
-          .select("*")
-          .eq("hospital_patient_id", patientId)
-          .order("created_at", { ascending: false })
-          .limit(20),
-        supabase
-          .from("hospital_diagnoses")
-          .select("*")
-          .eq("hospital_patient_id", patientId)
-          .order("created_at", { ascending: false })
-          .limit(20),
-        supabase
-          .from("hospital_admissions")
-          .select("*")
-          .eq("hospital_patient_id", patientId)
-          .order("created_at", { ascending: false })
-          .limit(10),
+        supabase.from("hospital_encounters").select("*").eq("hospital_patient_id", patientId).order("created_at", { ascending: false }).limit(10),
+        supabase.from("hospital_vitals").select("*").eq("hospital_patient_id", patientId).order("created_at", { ascending: false }).limit(20),
+        supabase.from("hospital_diagnoses").select("*").eq("hospital_patient_id", patientId).order("created_at", { ascending: false }).limit(20),
+        supabase.from("hospital_admissions").select("*").eq("hospital_patient_id", patientId).order("created_at", { ascending: false }).limit(10),
       ]);
 
       return {
@@ -281,9 +265,7 @@ function DoctorSinglePageOnly() {
         vitals: vitals || [],
         diagnoses: diagnosesList || [],
         admissions: admissions || [],
-        activeEncounter: encounterId
-          ? (encounters || []).find((item: any) => item.id === encounterId) || null
-          : (encounters || [])[0] || null,
+        activeEncounter: encounterId ? (encounters || []).find((item: any) => item.id === encounterId) || null : (encounters || [])[0] || null,
       };
     } catch (error) {
       console.error("Failed to load patient profile:", error);
@@ -299,13 +281,7 @@ function DoctorSinglePageOnly() {
     return {
       hmo,
       isPrivate: privatePatient,
-      displayType: privatePatient
-        ? "Private"
-        : hmo
-            .replace(/\(Admin\)/gi, "")
-            .replace(/HMO Tariff CSV/gi, "")
-            .replace(/Tariff CSV/gi, "")
-            .trim() || "HMO",
+      displayType: privatePatient ? "Private" : hmo.replace(/\(Admin\)/gi, "").replace(/HMO Tariff CSV/gi, "").replace(/Tariff CSV/gi, "").trim() || "HMO",
     };
   }, [selected]);
 
@@ -317,25 +293,11 @@ function DoctorSinglePageOnly() {
 
     try {
       const [{ data: labRes }, { data: scanRes }] = await Promise.all([
-        supabase
-          .from("hospital_lab_orders")
-          .select("*")
-          .eq("hospital_patient_id", hospitalPatientId)
-          .in("status", ["published", "completed", "ready", "verified"])
-          .limit(10),
-        supabase
-          .from("hospital_radiology_orders")
-          .select("*")
-          .eq("hospital_patient_id", hospitalPatientId)
-          .in("status", ["published", "completed", "ready", "verified"])
-          .limit(10),
+        supabase.from("hospital_lab_orders").select("*").eq("hospital_patient_id", hospitalPatientId).in("status", ["published", "completed", "ready", "verified"]).limit(10),
+        supabase.from("hospital_radiology_orders").select("*").eq("hospital_patient_id", hospitalPatientId).in("status", ["published", "completed", "ready", "verified"]).limit(10),
       ]);
 
-      const results = [...(labRes || []), ...(scanRes || [])].sort(
-        (a: any, b: any) =>
-          new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
-      );
-
+      const results = [...(labRes || []), ...(scanRes || [])].sort((a: any, b: any) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
       setPublishedResults(results);
     } catch (error) {
       console.error("Failed to load published results:", error);
@@ -364,11 +326,7 @@ function DoctorSinglePageOnly() {
       let enriched: any[] = [];
       if (encounters?.length) {
         const pIds = [...new Set(encounters.map((e: any) => e.hospital_patient_id))].filter(Boolean);
-        const { data: patients } = await supabase
-          .from("hospital_patients")
-          .select("*")
-          .in("id", pIds);
-
+        const { data: patients } = await supabase.from("hospital_patients").select("*").in("id", pIds);
         const byP = new Map((patients || []).map((p: any) => [p.id, p]));
         enriched = encounters.map((e: any) => ({ ...e, patient: byP.get(e.hospital_patient_id) }));
       }
@@ -385,11 +343,7 @@ function DoctorSinglePageOnly() {
 
         if (reviewEnc?.length) {
           const pIds = [...new Set(reviewEnc.map((e: any) => e.hospital_patient_id))].filter(Boolean);
-          const { data: reviewPatients } = await supabase
-            .from("hospital_patients")
-            .select("*")
-            .in("id", pIds);
-
+          const { data: reviewPatients } = await supabase.from("hospital_patients").select("*").in("id", pIds);
           const byP = new Map((reviewPatients || []).map((p: any) => [p.id, p]));
           setReviewQueue(reviewEnc.map((e: any) => ({ ...e, patient: byP.get(e.hospital_patient_id) })));
         } else {
@@ -427,14 +381,10 @@ function DoctorSinglePageOnly() {
           .order("updated_at", { ascending: false })
           .limit(25);
 
-        const withCountdown = (seen || [])
-          .map((s: any) => {
-            const daysLeft = Math.ceil(
-              (new Date(s.updated_at).getTime() + 15 * 86400000 - Date.now()) / 86400000
-            );
-            return { ...s, daysLeft };
-          })
-          .filter((s: any) => s.daysLeft > 0);
+        const withCountdown = (seen || []).map((s: any) => {
+          const daysLeft = Math.ceil((new Date(s.updated_at).getTime() + 15 * 86400000 - Date.now()) / 86400000);
+          return { ...s, daysLeft };
+        }).filter((s: any) => s.daysLeft > 0);
 
         setSeenPatients(withCountdown);
       } catch (error) {
@@ -508,9 +458,7 @@ function DoctorSinglePageOnly() {
 
     setIcdLoading(true);
     try {
-      const { data } = await supabase.functions.invoke("who-icd-search", {
-        body: { query: q, limit: 30 },
-      });
+      const { data } = await supabase.functions.invoke("who-icd-search", { body: { query: q, limit: 30 } });
 
       if (data?.results?.length) {
         const mapped = data.results
@@ -543,12 +491,7 @@ function DoctorSinglePageOnly() {
     let results: any[] = [];
     try {
       if (!isPrivate && hmo) {
-        const { data } = await supabase
-          .from("hmo_tariffs")
-          .select("service_name, price, hmo")
-          .ilike("hmo", `%${hmo}%`)
-          .ilike("service_name", `%${q}%`)
-          .limit(30);
+        const { data } = await supabase.from("hmo_tariffs").select("service_name, price, hmo").ilike("hmo", `%${hmo}%`).ilike("service_name", `%${q}%`).limit(30);
 
         if (data?.length) {
           results = data.map((d: any) => ({
@@ -559,11 +502,7 @@ function DoctorSinglePageOnly() {
           }));
         }
       } else {
-        const { data } = await supabase
-          .from("hospital_drug_catalog")
-          .select("name, selling_price, price, code")
-          .ilike("name", `%${q}%`)
-          .limit(25);
+        const { data } = await supabase.from("hospital_drug_catalog").select("name, selling_price, price, code").ilike("name", `%${q}%`).limit(25);
 
         if (data?.length) {
           results = data.map((d: any) => ({
@@ -592,12 +531,7 @@ function DoctorSinglePageOnly() {
     let results: any[] = [];
     try {
       if (!isPrivate && hmo) {
-        const { data } = await supabase
-          .from("hmo_tariffs")
-          .select("service_name, price, hmo")
-          .ilike("hmo", `%${hmo}%`)
-          .ilike("service_name", `%${q}%`)
-          .limit(30);
+        const { data } = await supabase.from("hmo_tariffs").select("service_name, price, hmo").ilike("hmo", `%${hmo}%`).ilike("service_name", `%${q}%`).limit(30);
 
         if (data?.length) {
           results = data.map((d: any) => ({
@@ -608,11 +542,7 @@ function DoctorSinglePageOnly() {
           }));
         }
       } else {
-        const { data } = await supabase
-          .from("hospital_lab_tests")
-          .select("name, price, code")
-          .ilike("name", `%${q}%`)
-          .limit(25);
+        const { data } = await supabase.from("hospital_lab_tests").select("name, price, code").ilike("name", `%${q}%`).limit(25);
 
         if (data?.length) {
           results = data.map((d: any) => ({
@@ -641,12 +571,7 @@ function DoctorSinglePageOnly() {
     let results: any[] = [];
     try {
       if (!isPrivate && hmo) {
-        const { data } = await supabase
-          .from("hmo_tariffs")
-          .select("service_name, price, hmo")
-          .ilike("hmo", `%${hmo}%`)
-          .ilike("service_name", `%${q}%`)
-          .limit(30);
+        const { data } = await supabase.from("hmo_tariffs").select("service_name, price, hmo").ilike("hmo", `%${hmo}%`).ilike("service_name", `%${q}%`).limit(30);
 
         if (data?.length) {
           results = data.map((d: any) => ({
@@ -657,11 +582,7 @@ function DoctorSinglePageOnly() {
           }));
         }
       } else {
-        const { data } = await supabase
-          .from("hospital_radiology_services")
-          .select("name, price, code")
-          .ilike("name", `%${q}%`)
-          .limit(25);
+        const { data } = await supabase.from("hospital_radiology_services").select("name, price, code").ilike("name", `%${q}%`).limit(25);
 
         if (data?.length) {
           results = data.map((d: any) => ({
@@ -746,8 +667,7 @@ function DoctorSinglePageOnly() {
       return;
     }
 
-    const SpeechCtor =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const SpeechCtor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     if (!SpeechCtor) {
       toast.error("Speech recognition is not available in this browser.");
@@ -936,14 +856,7 @@ function DoctorSinglePageOnly() {
       ]);
     } finally {
       try {
-        await supabase
-          .from("hospital_encounters")
-          .update({
-            stage: "admitted",
-            status: "admitted",
-            ward: admitWard,
-          } as any)
-          .eq("id", selected.id);
+        await supabase.from("hospital_encounters").update({ stage: "admitted", status: "admitted", ward: admitWard } as any).eq("id", selected.id);
       } catch (error) {
         console.error("Failed to update encounter after admission:", error);
       }
@@ -1006,26 +919,17 @@ function DoctorSinglePageOnly() {
       const hasLab = labs.length > 0 || scans.length > 0;
 
       const nextStage = hasLab ? "lab" : privatePatient ? "pharmacy" : "nhis";
-      const nextStatus = hasLab
-        ? "waiting_for_review"
-        : privatePatient
-          ? "awaiting_pharmacy_stock_check"
-          : "awaiting_nhis_vetting";
+      const nextStatus = hasLab ? "waiting_for_review" : privatePatient ? "awaiting_pharmacy_stock_check" : "awaiting_nhis_vetting";
 
-      const noteFull = `CC: ${selected.chief_complaint} | NOTES: ${note} | LABS: ${labs
-        .map((l) => l.name)
-        .join(", ")} | SCANS: ${scans.map((s) => s.name).join(", ")}`.trim();
+      const noteFull = `CC: ${selected.chief_complaint} | NOTES: ${note} | LABS: ${labs.map((l) => l.name).join(", ")} | SCANS: ${scans.map((s) => s.name).join(", ")}`.trim();
 
-      const { error } = await supabase
-        .from("hospital_encounters")
-        .update({
-          stage: nextStage,
-          status: nextStatus,
-          doctor_notes: noteFull,
-          doctor_diagnoses: diagnoses.map((d: any) => `${d.code} ${d.description}`).join(", "),
-          hmo_name: hmo,
-        } as any)
-        .eq("id", selected.id);
+      const { error } = await supabase.from("hospital_encounters").update({
+        stage: nextStage,
+        status: nextStatus,
+        doctor_notes: noteFull,
+        doctor_diagnoses: diagnoses.map((d: any) => `${d.code} ${d.description}`).join(", "),
+        hmo_name: hmo,
+      } as any).eq("id", selected.id);
 
       if (error) throw error;
 
@@ -1059,7 +963,7 @@ function DoctorSinglePageOnly() {
 
   const filteredQueue = useMemo(
     () => queue.filter((q: any) => (q.patient?.full_name || "").toLowerCase().includes(search.toLowerCase())),
-    [queue, search]
+    [queue, search],
   );
 
   const analyticsCards = useMemo(
@@ -1072,7 +976,7 @@ function DoctorSinglePageOnly() {
       { key: "wards" as const, label: "Wards", count: admittedPatients.length, color: "bg-cyan-100 text-cyan-900 border-cyan-200", icon: "P" },
       { key: "history" as const, label: "History", count: seenPatients.length, color: "bg-indigo-100 text-indigo-900 border-indigo-200", icon: "H" },
     ],
-    [queue.length, reviewQueue.length, admittedPatients.length, seenPatients.length]
+    [queue.length, reviewQueue.length, admittedPatients.length, seenPatients.length],
   );
 
   const formatTime = (dateStr: string) => {
@@ -1154,19 +1058,11 @@ function DoctorSinglePageOnly() {
             </div>
             <div className="rounded-xl border border-teal-200 bg-gradient-to-br from-teal-50 to-cyan-50 p-3">
               <p className="text-[10px] uppercase text-teal-800">Recent diagnosis</p>
-              <p className="mt-1 font-bold text-[#0f3d2e]">
-                {(selectedProfileData?.diagnoses || []).length
-                  ? (selectedProfileData?.diagnoses || []).slice(0, 2).map((item: any) => item.description || item.icd10_code).join(", ")
-                  : "No diagnosis yet"}
-              </p>
+              <p className="mt-1 font-bold text-[#0f3d2e]">{(selectedProfileData?.diagnoses || []).length ? (selectedProfileData?.diagnoses || []).slice(0, 2).map((item: any) => item.description || item.icd10_code).join(", ") : "No diagnosis yet"}</p>
             </div>
             <div className="rounded-xl border border-violet-200 bg-gradient-to-br from-violet-50 to-fuchsia-50 p-3">
               <p className="text-[10px] uppercase text-violet-800">Latest vitals</p>
-              <p className="mt-1 font-bold text-[#0f3d2e]">
-                {(selectedProfileData?.vitals || []).length
-                  ? `${safeText((selectedProfileData?.vitals || [])[0]?.pulse_bpm || (selectedProfileData?.vitals || [])[0]?.pulse, "N/A")} bpm · ${safeText((selectedProfileData?.vitals || [])[0]?.oxygen_saturation, "N/A")} %`
-                  : "No vitals available"}
-              </p>
+              <p className="mt-1 font-bold text-[#0f3d2e]">{(selectedProfileData?.vitals || []).length ? `${safeText((selectedProfileData?.vitals || [])[0]?.pulse_bpm || (selectedProfileData?.vitals || [])[0]?.pulse, "N/A")} bpm · ${safeText((selectedProfileData?.vitals || [])[0]?.spo2_percent || (selectedProfileData?.vitals || [])[0]?.spo2, "N/A")}% SpO₂` : "No vitals available"}</p>
             </div>
           </CardContent>
         </Card>
@@ -1209,60 +1105,85 @@ function DoctorSinglePageOnly() {
         <div className="flex items-center gap-3">
           <div className="hidden w-[260px] items-center gap-2 rounded-md border border-white/10 bg-white/5 px-2 py-1 md:flex">
             <Search className="h-3.5 w-3.5 text-white/70" />
-            <input
-              aria-label="Search patients, orders, claims"
-              placeholder="Search patients, orders, claims…"
-              className="w-full bg-transparent text-[11px] text-white placeholder:text-white/60 outline-none"
-            />
+            <input aria-label="Search patients, orders, claims" placeholder="Search patients, orders, claims…" className="w-full bg-transparent text-[11px] text-white placeholder:text-white/60 outline-none" />
           </div>
           <div className="flex items-center gap-2 rounded-full bg-[#1a5c4c] px-2 py-1 text-[11px] font-medium text-white/90">
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#f5d76e] text-[9px] font-black text-[#0f3d2e]">5</span>
-            <span>Onuh moral</span>
+            <span>{doctorName}</span>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="rounded-full border-white/20 bg-white/5 text-white hover:bg-white/10"
-            onClick={() => void signOut()}
-          >
+          <Button type="button" size="sm" variant="outline" className="rounded-full border-white/20 bg-white/5 text-white hover:bg-white/10" onClick={() => void signOut()}>
             <LogOut className="mr-1 h-3.5 w-3.5" />
             Logout
           </Button>
         </div>
       </header>
 
-      <div className="mt-4 min-h-[calc(100vh-86px)] overflow-hidden rounded-[12px] border border-[#0f3d2e]/10 bg-[#f3efe6] shadow-sm">
-        <main className="h-full w-full bg-[#f3efe6] p-4 lg:p-5">
+      <div className="mt-4 flex min-h-[calc(100vh-86px)] overflow-hidden rounded-[12px] border border-[#0f3d2e]/10 bg-[#f3efe6] shadow-sm">
+        <aside className="w-[240px] bg-[#0f3d2e] p-4 text-white">
+          <div className="mb-6 flex items-center gap-3 px-1 pt-1">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-[11px] font-black">D</div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-black uppercase tracking-[0.14em] text-white/80">D-CORAMED</div>
+              <div className="text-[10px] text-white/60">Doctor</div>
+            </div>
+          </div>
+
+          <nav className="space-y-1">
+            {[
+              { label: "Doctor Workstation", active: true, icon: Stethoscope },
+              { label: "Dashboard & Queue", active: false, icon: LayoutDashboard },
+              { label: "Waiting Review", active: false, icon: Eye },
+              { label: "Ward Round - Admitted", active: false, icon: BedDouble },
+              { label: "My Consultations", active: false, icon: CheckCircle2 },
+              { label: "Admissions", active: false, icon: Building2 },
+              { label: "Wards / Admissions", active: false, icon: Bed },
+              { label: "Patient History", active: false, icon: History },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-[14px] font-medium transition ${item.active ? "bg-white/8 text-white" : "text-white/80 hover:bg-white/5"}`}
+                  onClick={() => {
+                    if (item.label === "Dashboard & Queue") changeView("queue");
+                    if (item.label === "Waiting Review") changeView("review");
+                    if (item.label === "Ward Round - Admitted") changeView("ward-round");
+                    if (item.label === "My Consultations") changeView("my-consultations");
+                    if (item.label === "Admissions") changeView("admissions");
+                    if (item.label === "Wards / Admissions") changeView("wards");
+                    if (item.label === "Patient History") changeView("history");
+                  }}
+                >
+                  <Icon className="h-4 w-4" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="mt-6 border-t border-white/10 pt-4">
+            <div className="flex items-center gap-3 rounded-md px-2 py-2 text-sm text-white/80 hover:bg-white/5">
+              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#f5d76e] text-[10px] font-black text-[#0f3d2e]">OM</div>
+              <div className="min-w-0">
+                <div className="truncate text-[13px] font-medium">Onuh moral</div>
+                <div className="truncate text-[10px] text-white/60">DCM-001100</div>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <main className="flex-1 bg-[#f3efe6] p-4 lg:p-5">
           {loading ? (
             renderLoadingCard()
           ) : (
             <>
-              <div className="mb-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                {analyticsCards.map((card) => (
-                  <button
-                    key={card.key}
-                    type="button"
-                    onClick={() => changeView(card.key)}
-                    className={`rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-sm ${card.color} ${view === card.key ? "ring-2 ring-[#0f3d2e]/25" : ""}`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-black uppercase tracking-[0.12em]">{card.label}</span>
-                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/60 text-[12px] font-black">{card.icon}</span>
-                    </div>
-                    <div className="mt-3 text-[28px] font-black leading-none">{card.count}</div>
-                  </button>
-                ))}
-              </div>
-
               {view === "queue" && !selected && (
                 <>
                   <div className="rounded-[24px] border border-[#0f3d2e]/10 bg-[#f7f3ea] p-6 shadow-sm">
                     <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
                       <div className="flex items-center gap-5">
-                        <div className="flex h-24 w-24 items-center justify-center rounded-full border border-[#0f3d2e]/10 bg-[#e8e3db] text-[18px] font-black text-[#0f3d2e]">
-                          {doctorInitials}
-                        </div>
+                        <div className="flex h-24 w-24 items-center justify-center rounded-full border border-[#0f3d2e]/10 bg-[#e8e3db] text-[18px] font-black text-[#0f3d2e]">{doctorInitials}</div>
                         <div>
                           <h1 className="text-[28px] font-black text-[#0f3d2e]">Dr. {doctorName}</h1>
                           <p className="text-[13px] text-slate-600">Doctor · {hospitalName}</p>
@@ -1304,7 +1225,7 @@ function DoctorSinglePageOnly() {
                       <CardContent className="space-y-4">
                         <div className="relative">
                           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search patients..." className="h-10 rounded-full bg-[#f8f8f8] pl-9" />
+                          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search patient..." className="h-10 rounded-full bg-[#f8f8f8] pl-9" />
                         </div>
 
                         <div className="space-y-5 border-l-2 border-dashed border-amber-200/60 pl-4">
@@ -1326,10 +1247,7 @@ function DoctorSinglePageOnly() {
                                       <div className="mt-1 text-[11px] text-slate-500">Consultation · Waiting</div>
                                     </div>
 
-                                    <Button size="sm" className="h-7 shrink-0 rounded-full bg-[#0f3d2e] text-[11px] font-bold" onClick={() => void openPatient(item)} disabled={patientLoading}>
-                                      <Eye className="mr-1 h-3 w-3" />
-                                      OPEN
-                                    </Button>
+                                    <Button size="sm" className="h-7 shrink-0 rounded-full bg-[#0f3d2e] text-[11px] font-bold" onClick={() => void openPatient(item)} disabled={patientLoading}>Open Chart</Button>
                                   </div>
                                 </div>
                               );
@@ -1351,20 +1269,27 @@ function DoctorSinglePageOnly() {
                         </CardHeader>
 
                         <CardContent className="space-y-3">
+                          <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
+                            <select className="w-full bg-transparent text-[12px] font-medium text-[#0f3d2e] outline-none">
+                              <option>Amaka John</option>
+                              <option>ANTHONY AYANWU</option>
+                            </select>
+                          </div>
                           <div className="grid grid-cols-3 gap-2">
                             <div className="rounded-xl border bg-white p-3">
                               <p className="flex items-center gap-1 text-[11px] text-slate-600"><Heart size={12} /> Heart rate</p>
-                              <p className="mt-2 text-[12px] font-black text-[#0f3d2e]">— bpm</p>
+                              <p className="mt-2 text-[12px] font-black text-[#0f3d2e]">76 bpm</p>
                             </div>
                             <div className="rounded-xl border bg-white p-3">
                               <p className="flex items-center gap-1 text-[11px] text-slate-600"><Activity size={12} /> Blood oxygen</p>
-                              <p className="mt-2 text-[12px] font-black text-[#0f3d2e]">— %</p>
+                              <p className="mt-2 text-[12px] font-black text-[#0f3d2e]">96%</p>
                             </div>
                             <div className="rounded-xl border bg-white p-3">
                               <p className="flex items-center gap-1 text-[11px] text-slate-600"><Stethoscope size={12} /> Blood pressure</p>
-                              <p className="mt-2 text-[12px] font-black text-[#0f3d2e]">120/80</p>
+                              <p className="mt-2 text-[12px] font-black text-[#0f3d2e]">120/80 mmHg</p>
                             </div>
                           </div>
+                          <p className="text-[11px] text-slate-500">Recorded 10/21/2026</p>
                         </CardContent>
                       </Card>
 
@@ -1381,15 +1306,7 @@ function DoctorSinglePageOnly() {
 
               {view === "consult" && selected && (
                 <div className="space-y-4">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-9 rounded-full bg-white text-[12px] font-bold"
-                    onClick={() => {
-                      changeView("queue");
-                      setSelected(null);
-                    }}
-                  >
+                  <Button size="sm" variant="outline" className="h-9 rounded-full bg-white text-[12px] font-bold" onClick={() => { changeView("queue"); setSelected(null); }}>
                     <ArrowLeft size={14} className="mr-2" />
                     Back to Dashboard
                   </Button>
@@ -1431,14 +1348,14 @@ function DoctorSinglePageOnly() {
                           <div className="rounded-[20px] border border-[#0f3d2e]/10 bg-[#f8faf8] p-4">
                             <div className="mb-3 flex items-center gap-2 text-[12px] font-black text-[#0f3d2e]"><Users className="h-4 w-4" /> Full patient profile</div>
                             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                              <div className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-emerald-100 p-3"><span className="block text-[10px] uppercase text-emerald-700">Full name</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.full_name, "N/A")}</span></div>
+                              <div className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-emerald-100 p-3"><span className="block text-[10px] uppercase text-emerald-700">Patient</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.full_name, "N/A")}</span></div>
                               <div className="rounded-xl border border-teal-200 bg-gradient-to-br from-teal-50 to-teal-100 p-3"><span className="block text-[10px] uppercase text-teal-700">MRN</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.mrn || selectedPatient?.hospital_patient_id, "N/A")}</span></div>
                               <div className="rounded-xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-cyan-100 p-3"><span className="block text-[10px] uppercase text-cyan-700">Phone</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.phone, "N/A")}</span></div>
                               <div className="rounded-xl border border-violet-200 bg-gradient-to-br from-violet-50 to-violet-100 p-3"><span className="block text-[10px] uppercase text-violet-700">Gender</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.gender, "N/A")}</span></div>
                               <div className="rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-amber-100 p-3"><span className="block text-[10px] uppercase text-amber-700">DOB</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.date_of_birth, "N/A")}</span></div>
-                              <div className="rounded-xl border border-rose-200 bg-gradient-to-br from-rose-50 to-rose-100 p-3"><span className="block text-[10px] uppercase text-rose-700">HMO / Insurance</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.hmo_name || selectedPatient?.hmo, "N/A")}</span></div>
-                              <div className="rounded-xl border border-sky-200 bg-gradient-to-br from-sky-50 to-sky-100 p-3"><span className="block text-[10px] uppercase text-sky-700">Patient type</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.patient_type, "N/A")}</span></div>
-                              <div className="rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-indigo-100 p-3"><span className="block text-[10px] uppercase text-indigo-700">Registration date</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.created_at, "N/A")}</span></div>
+                              <div className="rounded-xl border border-rose-200 bg-gradient-to-br from-rose-50 to-rose-100 p-3"><span className="block text-[10px] uppercase text-rose-700">HMO / payer</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.hmo_name || selectedPatient?.hmo, "Private")}</span></div>
+                              <div className="rounded-xl border border-sky-200 bg-gradient-to-br from-sky-50 to-sky-100 p-3"><span className="block text-[10px] uppercase text-sky-700">Type</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(selectedPatient?.patient_type, "N/A")}</span></div>
+                              <div className="rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-indigo-100 p-3"><span className="block text-[10px] uppercase text-indigo-700">Hospital</span><span className="mt-1 block font-bold text-[#0f3d2e]">{safeText(hospitalName, "N/A")}</span></div>
                             </div>
                           </div>
 
@@ -1456,24 +1373,94 @@ function DoctorSinglePageOnly() {
                                 </button>
                               ))}
                             </div>
-                            {diagnoses.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{diagnoses.map((d: any) => <Badge key={`${d.code}-${d.description}`} variant="outline" className="rounded-full bg-[#f5f9f7] text-[#0f3d2e]">{d.code}</Badge>)}</div>}
+                            {diagnoses.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{diagnoses.map((d: any) => <Badge key={`${d.code}-${d.description}`} variant="outline" className="rounded-full bg-white text-[10px]">{d.code}</Badge>)}</div>}
                           </div>
 
-                          {showAdmit && <div className="rounded-[20px] border border-blue-100 bg-blue-50/30 p-4"><Label className="text-[11px] font-black">Admit Patient</Label><div className="mt-3 grid gap-2 md:grid-cols-2"><Input value={admitWard} onChange={(e) => setAdmitWard(e.target.value)} placeholder="Ward" /><Input value={admitBed} onChange={(e) => setAdmitBed(e.target.value)} placeholder="Bed no" /><Input value={admitReason} onChange={(e) => setAdmitReason(e.target.value)} className="md:col-span-2" placeholder="Reason for admission" /></div><div className="mt-3 flex gap-2"><Button size="sm" onClick={handleAdmit} disabled={saving}>Save</Button><Button size="sm" variant="outline" onClick={() => setShowAdmit(false)}>Cancel</Button></div></div>}
-                          {showO2 && <div className="rounded-[20px] border border-sky-100 bg-sky-50/30 p-4"><Label className="text-[11px] font-black">Oxygen Prescription</Label><div className="mt-3 grid gap-2 md:grid-cols-2"><Select value={o2Mode} onValueChange={setO2Mode}><SelectTrigger className="w-full"><SelectValue placeholder="Mode" /></SelectTrigger><SelectContent>{O2_MODES.map((m) => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}</SelectContent></Select> <Input value={o2Flow} onChange={(e) => setO2Flow(e.target.value)} placeholder="Flow L/min" /><Input value={o2Duration} onChange={(e) => setO2Duration(e.target.value)} placeholder="Duration" /><Input value={o2Reason} onChange={(e) => setO2Reason(e.target.value)} className="md:col-span-2" placeholder="Reason" /></div><div className="mt-3 flex gap-2"><Button size="sm" onClick={handleOxygen} disabled={saving}>Save</Button><Button size="sm" variant="outline" onClick={() => setShowO2(false)}>Cancel</Button></div></div>}
-                          {showLab && <div className="rounded-[20px] border border-[#0f3d2e]/10 bg-white p-4"><div className="flex items-center justify-between"><Label className="text-[11px] font-black">Lab Orders</Label><Button size="sm" variant="outline" onClick={() => setShowLab(false)}>Close</Button></div><div className="mt-3 flex gap-2"><Input value={labSearch} onChange={(e) => searchLabs(e.target.value)} placeholder="Search lab test..." className="h-9" /><Button size="sm" variant="outline" onClick={sendLabsBulk}>Send</Button></div><div className="mt-3 max-h-32 overflow-auto rounded-xl border bg-slate-50 p-2 space-y-1">{labResults.length === 0 ? <span className="text-[11px] text-slate-400">No labs found</span> : labResults.map((d: any) => <button key={`${d.code}-${d.name}`} className="w-full rounded-lg p-2 text-left text-[11px] hover:bg-white" onClick={() => addLab(d)}>{d.name}</button>)}</div></div>}
-                          {showScan && <div className="rounded-[20px] border border-indigo-100 bg-white p-4"><div className="flex items-center justify-between"><Label className="text-[11px] font-black">Scan Orders</Label><Button size="sm" variant="outline" onClick={() => setShowScan(false)}>Close</Button></div><div className="mt-3 flex gap-2"><Input value={scanSearch} onChange={(e) => searchScans(e.target.value)} placeholder="Search scan..." className="h-9" /><Button size="sm" variant="outline" onClick={sendScansBulk}>Send</Button></div><div className="mt-3 max-h-32 overflow-auto rounded-xl border bg-slate-50 p-2 space-y-1">{scanResults.length === 0 ? <span className="text-[11px] text-slate-400">No scans found</span> : scanResults.map((d: any) => <button key={`${d.code}-${d.name}`} className="w-full rounded-lg p-2 text-left text-[11px] hover:bg-white" onClick={() => addScan(d)}>{d.name}</button>)}</div></div>}
+                          {showAdmit && (
+                            <div className="rounded-[20px] border border-blue-100 bg-blue-50/30 p-4">
+                              <Label className="text-[11px] font-black">Admit Patient</Label>
+                              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                                <Select value={admitWard} onValueChange={setAdmitWard}>
+                                  <SelectTrigger className="w-full"><SelectValue placeholder="Ward" /></SelectTrigger>
+                                  <SelectContent>
+                                    {WARDS.map((ward) => <SelectItem key={ward} value={ward}>{ward}</SelectItem>)}
+                                  </SelectContent>
+                                </Select>
+                                <Input value={admitBed} onChange={(e) => setAdmitBed(e.target.value)} placeholder="Bed number" />
+                              </div>
+                              <Textarea value={admitReason} onChange={(e) => setAdmitReason(e.target.value)} placeholder="Admission reason" className="mt-3 min-h-[80px]" />
+                              <div className="mt-3 flex gap-2">
+                                <Button onClick={handleAdmit} disabled={saving} className="bg-[#0f3d2e]">Confirm Admission</Button>
+                                <Button variant="outline" onClick={() => setShowAdmit(false)}>Cancel</Button>
+                              </div>
+                            </div>
+                          )}
+
+                          {showO2 && (
+                            <div className="rounded-[20px] border border-sky-100 bg-sky-50/30 p-4">
+                              <Label className="text-[11px] font-black">Oxygen Prescription</Label>
+                              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                                <Select value={o2Mode} onValueChange={setO2Mode}>
+                                  <SelectTrigger className="w-full"><SelectValue placeholder="Mode" /></SelectTrigger>
+                                  <SelectContent>{O2_MODES.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+                                </Select>
+                                <Input value={o2Flow} onChange={(e) => setO2Flow(e.target.value)} placeholder="Flow rate L/min" />
+                              </div>
+                              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                                <Input value={o2Duration} onChange={(e) => setO2Duration(e.target.value)} placeholder="Duration" />
+                                <Input value={o2Reason} onChange={(e) => setO2Reason(e.target.value)} placeholder="Reason" />
+                              </div>
+                              <div className="mt-3 flex gap-2">
+                                <Button onClick={handleOxygen} disabled={saving} className="bg-sky-700">Send Oxygen Order</Button>
+                                <Button variant="outline" onClick={() => setShowO2(false)}>Cancel</Button>
+                              </div>
+                            </div>
+                          )}
+
+                          {showLab && (
+                            <div className="rounded-[20px] border border-[#0f3d2e]/10 bg-white p-4">
+                              <div className="flex items-center justify-between">
+                                <Label className="text-[11px] font-black">Lab Orders</Label>
+                                <Button variant="outline" size="sm" onClick={() => setShowLab(false)}>Close</Button>
+                              </div>
+                              <div className="mt-3 flex gap-2"><Input value={labSearch} onChange={(e) => searchLabs(e.target.value)} placeholder="Search lab test..." className="h-9" /></div>
+                              <div className="mt-3 max-h-28 overflow-auto rounded-xl border bg-slate-50 p-2 space-y-1">
+                                {labResults.length === 0 ? <span className="text-[11px] text-slate-400">No lab tests found</span> : labResults.map((item: any) => <button key={`${item.code}-${item.name}`} className="w-full rounded-lg p-2 text-left text-[11px] hover:bg-white" onClick={() => addLab(item)}>{item.name}</button>)}
+                              </div>
+                              {labs.length > 0 && <div className="mt-3 space-y-2">{labs.map((lab) => <div key={lab.id} className="flex justify-between border rounded-lg p-2 text-[11px]"><span>{lab.name}</span><span>₦{lab.price}</span></div>)}</div>}
+                              <div className="mt-3 flex gap-2">
+                                <Button onClick={sendLabsBulk} disabled={savingLab || !labs.length} className="bg-[#0f3d2e]">Send labs</Button>
+                              </div>
+                            </div>
+                          )}
+
+                          {showScan && (
+                            <div className="rounded-[20px] border border-indigo-100 bg-white p-4">
+                              <div className="flex items-center justify-between">
+                                <Label className="text-[11px] font-black">Radiology / Scan Orders</Label>
+                                <Button variant="outline" size="sm" onClick={() => setShowScan(false)}>Close</Button>
+                              </div>
+                              <div className="mt-3 flex gap-2"><Input value={scanSearch} onChange={(e) => searchScans(e.target.value)} placeholder="Search scan..." className="h-9" /></div>
+                              <div className="mt-3 max-h-28 overflow-auto rounded-xl border bg-slate-50 p-2 space-y-1">
+                                {scanResults.length === 0 ? <span className="text-[11px] text-slate-400">No scans found</span> : scanResults.map((item: any) => <button key={`${item.code}-${item.name}`} className="w-full rounded-lg p-2 text-left text-[11px] hover:bg-white" onClick={() => addScan(item)}>{item.name}</button>)}
+                              </div>
+                              {scans.length > 0 && <div className="mt-3 space-y-2">{scans.map((scan) => <div key={scan.id} className="flex justify-between border rounded-lg p-2 text-[11px]"><span>{scan.name}</span><span>₦{scan.price}</span></div>)}</div>}
+                              <div className="mt-3 flex gap-2">
+                                <Button onClick={sendScansBulk} disabled={savingScan || !scans.length} className="bg-indigo-700">Send scans</Button>
+                              </div>
+                            </div>
+                          )}
 
                           <div className="overflow-hidden rounded-[20px] border border-[#0f3d2e]/10 bg-white">
-                            <div className="flex items-center justify-between bg-[#0f3d2e] px-4 py-2 text-[11px] font-black text-white"><span>💊 Drugs Prescribed</span><span>{prescriptionRows.length} items</span></div>
-                            {prescriptionRows.length === 0 ? <div className="p-4 text-[11px] text-slate-400">No drugs added yet</div> : <div className="space-y-2 p-3">{prescriptionRows.map((row) => <div key={row.id} className="rounded-lg border p-2 text-[11px]"><div className="flex items-center justify-between"><span className="font-bold text-[#0f3d2e]">{row.drug_description}</span><span className="text-slate-400">{row.drug_code}</span></div><div className="mt-1 text-slate-500">{row.qty_once} · {row.time_freq} · {row.presc_period}</div></div>)}</div>}
-                            <div className="p-3"><div className="mb-2 flex gap-2"><Input value={drugSearch} onChange={(e) => searchDrugs(e.target.value)} placeholder="Search drug..." className="h-9" /><Button variant="outline" size="sm" onClick={() => setDrugResults([])}>Clear</Button></div>{drugResults.length === 0 ? <span className="text-[11px] text-slate-400">No drugs found</span> : <div className="max-h-32 overflow-auto rounded-xl border bg-slate-50 p-2 space-y-1">{drugResults.map((d: any) => <button key={`${d.code}-${d.name}`} className="w-full rounded-lg p-2 text-left text-[11px] hover:bg-white" onClick={() => addDrug(d)}>{d.name}</button>)}</div>}</div>
-                            <div className="p-3"><Button disabled={savingRx || rxSent} onClick={sendPrescriptions} className={`h-8 w-full rounded-full text-[11px] font-black ${rxSent ? "bg-green-600 hover:bg-green-600" : "bg-[#0f3d2e] hover:bg-[#0f3d2e]"}`}>{rxSent ? "Sent to Pharmacy" : savingRx ? "Sending..." : "Send to Pharmacy"}</Button></div>
+                            <div className="flex items-center justify-between bg-[#0f3d2e] px-4 py-2 text-[11px] font-black text-white"><span>💊 Drugs Prescribed</span><span>{prescriptionRows.length}</span></div>
+                            {prescriptionRows.length === 0 ? <div className="p-4 text-[11px] text-slate-400">No drugs added yet</div> : <div className="space-y-2 p-3">{prescriptionRows.map((row) => <div key={row.id} className="rounded-lg border bg-slate-50 p-2 text-[11px]"><div className="flex justify-between"><span className="font-bold">{row.drug_description}</span><span>₦{row.price}</span></div><div className="mt-1 text-slate-500">{row.qty_once} · {row.time_freq} · {row.presc_period}</div></div>)}</div>}
+                            <div className="p-3"><div className="mb-2 flex gap-2"><Input value={drugSearch} onChange={(e) => searchDrugs(e.target.value)} placeholder="Search drug..." className="h-9" /><Button variant="outline" size="sm" onClick={() => setPrescriptionRows([])}>Clear</Button></div><div className="max-h-28 overflow-auto rounded-xl border bg-slate-50 p-2 space-y-1">{drugResults.length === 0 ? <span className="text-[11px] text-slate-400">No drugs found</span> : drugResults.map((item: any) => <button key={`${item.code}-${item.name}`} className="w-full rounded-lg p-2 text-left text-[11px] hover:bg-white" onClick={() => addDrug(item)}>{item.name}</button>)}</div></div>
+                            <div className="p-3"><Button disabled={savingRx || rxSent} onClick={sendPrescriptions} className={`h-8 w-full rounded-full text-[11px] font-black ${rxSent ? "bg-green-600" : "bg-[#0f3d2e]"}`}>{savingRx ? "Sending..." : rxSent ? "Sent to Pharmacy" : "Send prescriptions"}</Button></div>
                           </div>
 
-                          <div className="rounded-[20px] border border-[#0f3d2e]/10 bg-white p-4"><Label className="mb-2 block text-[11px] font-black">Clinical Notes</Label><Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add assessment and plan..." className="min-h-[120px]" /></div>
+                          <div className="rounded-[20px] border border-[#0f3d2e]/10 bg-white p-4"><Label className="mb-2 block text-[11px] font-black">Clinical Notes</Label><Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Record assessment, plan, investigations..." className="min-h-[120px]" /></div>
 
-                          <div className="flex items-center justify-between border-t bg-[#fdf6e3] p-3"><Button variant="outline" className="h-8 rounded-full bg-white text-xs" onClick={() => { setSelected(null); changeView("queue"); }}>Cancel</Button><Button className="h-8 rounded-full bg-[#0f3d2e] px-5 text-xs font-black" onClick={finishConsultation} disabled={saving}>{saving ? "Saving..." : "Finish consultation"}</Button></div>
+                          <div className="flex items-center justify-between border-t bg-[#fdf6e3] p-3"><Button variant="outline" className="h-8 rounded-full bg-white text-xs" onClick={() => { setNote(""); setDiagnoses([]); setPrescriptionRows([]); setLabs([]); setScans([]); }}>Reset</Button><Button onClick={finishConsultation} className="h-8 rounded-full bg-[#0f3d2e] text-xs font-black" disabled={saving}>{saving ? "Saving..." : "Finish consultation"}</Button></div>
                         </div>
                       </CardContent>
                     </Card>
@@ -1483,41 +1470,33 @@ function DoctorSinglePageOnly() {
 
               {view === "review" && (
                 <div className="space-y-3">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-9 rounded-full bg-white text-[12px] font-bold"
-                    onClick={() => {
-                      setSelected(null);
-                      changeView("queue");
-                    }}
-                  >
+                  <Button size="sm" variant="outline" className="h-9 rounded-full bg-white text-[12px] font-bold" onClick={() => { setSelected(null); changeView("queue"); }}>
                     <ArrowLeft size={14} className="mr-2" />
                     Back to Dashboard
                   </Button>
                   {selected ? (
                     <Card className="overflow-hidden rounded-[24px] border-2 border-amber-200 bg-white shadow-xl">
-                      <CardHeader className="flex flex-row items-center justify-between border-b bg-amber-50 py-3"><div className="flex items-center gap-3"><Button size="icon" variant="outline" className="rounded-full bg-white" onClick={() => { setSelected(null); changeView("queue"); }}><ArrowLeft size={14} /></Button><div><p className="text-[12px] uppercase tracking-wide text-[#0f3d2e]/60">Review queue</p><h3 className="text-[18px] font-black text-[#0f3d2e]">{selectedPatient?.full_name || "Patient"}</h3></div></div><Badge className="bg-amber-400 text-black">Review needed</Badge></CardHeader>
-                      <CardContent className="space-y-4 bg-[#fdf6e3]/30 p-4">{renderConsultDetails()}<div className="flex justify-between rounded-xl border bg-white p-4"><Button variant="outline" className="rounded-full" onClick={() => { setSelected(null); changeView("queue"); }}>Close</Button><Button className="rounded-full bg-[#0f3d2e]" onClick={finishConsultation}>Mark reviewed</Button></div></CardContent>
+                      <CardHeader className="flex flex-row items-center justify-between border-b bg-amber-50 py-3"><div className="flex items-center gap-3"><Button size="icon" variant="outline" className="rounded-full bg-white" onClick={() => { setSelected(null); changeView("queue"); }}><ArrowLeft size={14} /></Button><div><p className="text-[12px] uppercase tracking-wide text-[#0f3d2e]/60">Review</p><h3 className="text-[18px] font-black text-[#0f3d2e]">{selectedPatient?.full_name || "Patient"}</h3></div></div><Badge className="bg-amber-500 text-white">Waiting review</Badge></CardHeader>
+                      <CardContent className="space-y-4 bg-[#fdf6e3]/30 p-4">{renderConsultDetails()}<div className="flex justify-between rounded-xl border bg-white p-4"><Button variant="outline" className="rounded-full">Mark reviewed</Button><Button className="rounded-full bg-[#0f3d2e]">Approve</Button></div></CardContent>
                     </Card>
                   ) : (
                     <Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm">
-                      <CardHeader className="flex items-center justify-between"><CardTitle className="text-[16px] font-black text-[#0f3d2e]">Waiting Review</CardTitle><Badge className="bg-amber-200 text-amber-900">{reviewQueue.length}</Badge></CardHeader>
-                      <CardContent className="space-y-3">{reviewQueue.length === 0 ? <p className="text-xs text-slate-400">No review items</p> : reviewQueue.map((item: any) => <button key={item.id} onClick={() => void reviewPatient(item)} className="w-full rounded-xl border p-3 text-left hover:bg-slate-50"><div className="flex items-center justify-between"><span className="font-black text-[#0f3d2e]">{item.patient?.full_name || "Patient"}</span><Badge className="bg-amber-300 text-black">{item.status}</Badge></div><div className="mt-1 text-[11px] text-slate-500">{item.chief_complaint || "No chief complaint"}</div></button>)}</CardContent>
+                      <CardHeader className="flex items-center justify-between"><CardTitle className="text-[16px] font-black text-[#0f3d2e]">Waiting Review</CardTitle><Badge className="bg-amber-500 text-white">{reviewQueue.length}</Badge></CardHeader>
+                      <CardContent className="space-y-3">{reviewQueue.length === 0 ? <p className="text-xs text-slate-400">No review items</p> : reviewQueue.map((item: any) => <button key={item.id} className="flex w-full items-center justify-between rounded-xl border p-3 text-left hover:bg-slate-50" onClick={() => void reviewPatient(item)}><div><p className="font-bold text-[#0f3d2e]">{item.patient?.full_name || "Unknown patient"}</p><p className="text-[11px] text-slate-500">{item.chief_complaint || "No complaint"}</p></div><span className="text-[11px] text-slate-500">{new Date(item.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span></button>)}</CardContent>
                     </Card>
                   )}
                 </div>
               )}
 
-              {view === "ward-round" && <div className="space-y-3"><Button size="sm" variant="outline" className="h-9 rounded-full bg-white text-[12px] font-bold" onClick={() => { setSelected(null); changeView("queue"); }}><ArrowLeft size={14} className="mr-2" />Back to Dashboard</Button><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2 text-[16px] font-black text-[#0f3d2e]"><Bed size={16} />Ward Round - Admitted</CardTitle></CardHeader><CardContent>{admittedPatients.length === 0 ? <p className="text-xs text-slate-400">No admitted patients</p> : admittedPatients.map((p: any) => <div key={p.id} className="mb-2 rounded-xl border p-3"><div className="font-black text-[#0f3d2e]">{p.patient?.full_name || "Patient"}</div><div className="text-[11px] text-slate-500">Ward: {p.ward} · Bed: {p.bed_number || "N/A"}</div></div>)}</CardContent></Card></div>}
+              {view === "ward-round" && <div className="space-y-3"><Button size="sm" variant="outline" className="h-9 rounded-full bg-white text-[12px] font-bold" onClick={() => { setSelected(null); changeView("queue"); }}><ArrowLeft size={14} className="mr-2" />Back to Dashboard</Button><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="text-[16px] font-black text-[#0f3d2e]">Ward Round - Admitted</CardTitle></CardHeader><CardContent>{admittedPatients.length ? <div className="space-y-2">{admittedPatients.map((p: any) => <div key={p.id} className="rounded-xl border p-3"><p className="font-bold text-[#0f3d2e]">{p.patient?.full_name || "Admitted patient"}</p><p className="text-[11px] text-slate-500">{p.ward || "Ward"} • {p.bed_number || "Bed"}</p></div>)}</div> : <p className="text-xs text-slate-400">No admitted patients</p>}</CardContent></Card></div>}
 
-              {view === "my-consultations" && <div className="space-y-3"><Button size="sm" variant="outline" className="h-9 rounded-full bg-white text-[12px] font-bold" onClick={() => { setSelected(null); changeView("queue"); }}><ArrowLeft size={14} className="mr-2" />Back to Dashboard</Button><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2 text-[16px] font-black text-[#0f3d2e]"><Timer size={16} />My Consultations</CardTitle></CardHeader><CardContent>{seenPatients.length === 0 ? <p className="text-xs text-slate-400">No completed consultations</p> : seenPatients.map((p: any) => <div key={p.id} className="mb-2 rounded-xl border p-3"><div className="font-black text-[#0f3d2e]">{p.patient_full_name || "Patient"}</div><div className="text-[11px] text-slate-500">Completed · {p.daysLeft} day(s) left in follow-up</div></div>)}</CardContent></Card></div>}
+              {view === "my-consultations" && <div className="space-y-3"><Button size="sm" variant="outline" className="h-9 rounded-full bg-white text-[12px] font-bold" onClick={() => { setSelected(null); changeView("queue"); }}><ArrowLeft size={14} className="mr-2" />Back to Dashboard</Button><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="text-[16px] font-black text-[#0f3d2e]">My Consultations</CardTitle></CardHeader><CardContent>{seenPatients.length ? <div className="space-y-2">{seenPatients.map((p: any) => <div key={p.id} className="rounded-xl border p-3"><p className="font-bold text-[#0f3d2e]">{p.patient_full_name || "Seen patient"}</p><p className="text-[11px] text-slate-500">{p.daysLeft} days left</p></div>)}</div> : <p className="text-xs text-slate-400">No recent consultations</p>}</CardContent></Card></div>}
 
-              {view === "admissions" && <div className="space-y-3"><Button size="sm" variant="outline" className="h-9 rounded-full bg-white text-[12px] font-bold" onClick={() => { setSelected(null); changeView("queue"); }}><ArrowLeft size={14} className="mr-2" />Back to Dashboard</Button><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2 text-[16px] font-black text-[#0f3d2e]"><Building2 size={16} />Admissions</CardTitle></CardHeader><CardContent><p className="text-xs text-slate-500">Admissions overview is available in the hospital admissions module.</p></CardContent></Card></div>}
+              {view === "admissions" && <div className="space-y-3"><Button size="sm" variant="outline" className="h-9 rounded-full bg-white text-[12px] font-bold" onClick={() => { setSelected(null); changeView("queue"); }}><ArrowLeft size={14} className="mr-2" />Back to Dashboard</Button><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="text-[16px] font-black text-[#0f3d2e]">Admissions</CardTitle></CardHeader><CardContent>{admittedPatients.length ? <div className="space-y-2">{admittedPatients.map((p: any) => <div key={p.id} className="rounded-xl border p-3"><p className="font-bold text-[#0f3d2e]">{p.patient?.full_name || "Admitted patient"}</p><p className="text-[11px] text-slate-500">{p.reason || "Admission"}</p></div>)}</div> : <p className="text-xs text-slate-400">No admissions</p>}</CardContent></Card></div>}
 
-              {view === "wards" && <div className="space-y-3"><Button size="sm" variant="outline" className="h-9 rounded-full bg-white text-[12px] font-bold" onClick={() => { setSelected(null); changeView("queue"); }}><ArrowLeft size={14} className="mr-2" />Back to Dashboard</Button><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2 text-[16px] font-black text-[#0f3d2e]"><Bed size={16} />Wards / Admissions</CardTitle></CardHeader><CardContent><p className="text-xs text-slate-500">Ward occupancy and admission activity appear here.</p></CardContent></Card></div>}
+              {view === "wards" && <div className="space-y-3"><Button size="sm" variant="outline" className="h-9 rounded-full bg-white text-[12px] font-bold" onClick={() => { setSelected(null); changeView("queue"); }}><ArrowLeft size={14} className="mr-2" />Back to Dashboard</Button><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="text-[16px] font-black text-[#0f3d2e]">Wards / Admissions</CardTitle></CardHeader><CardContent><div className="grid gap-3 md:grid-cols-3">{WARDS.map((ward) => <div key={ward} className="rounded-xl border p-3"><p className="font-bold text-[#0f3d2e]">{ward}</p><p className="text-[11px] text-slate-500">{admittedPatients.filter((p: any) => p.ward === ward).length} patient(s)</p></div>)}</div></CardContent></Card></div>}
 
-              {view === "history" && <div className="space-y-3"><Button size="sm" variant="outline" className="h-9 rounded-full bg-white text-[12px] font-bold" onClick={() => { setSelected(null); changeView("queue"); }}><ArrowLeft size={14} className="mr-2" />Back to Dashboard</Button><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="flex items-center gap-2 text-[16px] font-black text-[#0f3d2e]"><History size={16} />Patient History</CardTitle></CardHeader><CardContent><p className="text-xs text-slate-500">Select a patient from the queue or review panel to open their history.</p></CardContent></Card></div>}
+              {view === "history" && <div className="space-y-3"><Button size="sm" variant="outline" className="h-9 rounded-full bg-white text-[12px] font-bold" onClick={() => { setSelected(null); changeView("queue"); }}><ArrowLeft size={14} className="mr-2" />Back to Dashboard</Button><Card className="rounded-[24px] border border-[#0f3d2e]/10 bg-white shadow-sm"><CardHeader><CardTitle className="text-[16px] font-black text-[#0f3d2e]">Patient History</CardTitle></CardHeader><CardContent>{seenPatients.length ? <div className="space-y-2">{seenPatients.map((p: any) => <div key={p.id} className="rounded-xl border p-3"><p className="font-bold text-[#0f3d2e]">{p.patient_full_name || "Patient"}</p><p className="text-[11px] text-slate-500">Last updated {new Date(p.updated_at).toLocaleDateString()}</p></div>)}</div> : <p className="text-xs text-slate-400">No patient history</p>}</CardContent></Card></div>}
             </>
           )}
         </main>
