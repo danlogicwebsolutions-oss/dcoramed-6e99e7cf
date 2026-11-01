@@ -59,7 +59,7 @@ function WardsPage() {
   const used = wards.reduce((s, w) => s + (w.occupied_beds ?? 0), 0);
 
   return (
-    <HospitalPortalShell ctx={ctx} title="Bed management" description={isAdmin ? "Set up your wards and bed numbers. Doctors and nurses see the remaining beds here." : "Remaining bed spaces per ward — choose where to admit a patient."} allowed={["doctor", "nurse"]} module="wards_dashboard">
+    <HospitalPortalShell ctx={ctx} title="Bed management" description={isAdmin ? "Set up your wards and bed numbers. Doctors and nurses see the remaining beds here." : "Remaining bed spaces per ward — choose where to admit a patient."} allowed={["doctor", "nurse"]}>
       <div className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-3">
           {[["Total beds", total], ["Occupied", used], ["Available", total - used]].map(([l, v]) => (
