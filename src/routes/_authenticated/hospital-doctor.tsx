@@ -105,7 +105,7 @@ function DoctorWorkstation() {
         ? await db.from("hospital_patients").select("id, full_name, mrn, gender, date_of_birth, allergies").in("id", ids)
         : { data: [] };
       const byId = new Map((pts ?? []).map((p: Any) => [p.id, p]));
-      const rows = enc.map((e) => ({ ...e, patient: byId.get(e.hospital_patient_id) ?? null }));
+      const rows: Any[] = enc.map((e) => ({ ...e, patient: byId.get(e.hospital_patient_id) ?? null }));
       setQueue(rows);
       setHistory(histRes.data ?? []);
       setSelectedId((cur) => (cur && rows.some((r) => r.id === cur) ? cur : rows[0]?.id ?? null));
