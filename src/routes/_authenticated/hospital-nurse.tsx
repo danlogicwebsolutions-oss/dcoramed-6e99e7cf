@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { HeartPulse, Clock3, Users, ClipboardCheck, Activity, SendHorizontal, RefreshCw, ArrowLeft, Heart, Syringe, Wind, BedDouble, Building2, Droplets, FlaskConical, LayoutDashboard, LogOut } from "lucide-react";
+import { HeartPulse, Clock3, Users, ClipboardCheck, Activity, SendHorizontal, RefreshCw, ArrowLeft } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
 
@@ -63,7 +63,6 @@ function NurseStation() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [activeSide, setActiveSide] = useState("triage");
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
@@ -94,69 +93,8 @@ function NurseStation() {
   const pickPatient = (id: string) => { setSelectedId(id); setTab("triage"); };
   const selectedRow = rows.find(r => r.id === selectedId) || null;
 
-  // --- SIDEBAR UPDATED AS YOU ASKED ---
-  // REMOVED: Hospital + dropdown
-  // ADDED: Injection & IV, Oxygen, Admissions under Current workspace
-  const mainMenu = [
-    { id: "triage", label: "Triage / Vitals", icon: Heart, active: true },
-    { id: "injection", label: "Injection & IV", icon: Syringe },
-    { id: "oxygen", label: "Oxygen", icon: Wind },
-    { id: "admissions", label: "Admissions", icon: BedDouble },
-    { id: "wards", label: "Wards", icon: Building2 },
-    { id: "icu", label: "ICU", icon: HeartPulse },
-    { id: "bloodbank", label: "Blood Bank", icon: Droplets },
-    { id: "lab", label: "Lab", icon: FlaskConical },
-  ];
-
   return (
-    <div className="flex min-h-screen bg-[#eef6f3]">
-      {/* LEFT SIDEBAR - NO HOSPITAL DROPDOWN */}
-      <div className="w-[260px] bg-[#0f4c3f] text-white flex flex-col shrink-0">
-        <div className="p-4 border-b border-white/10">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-white rounded flex items-center justify-center text-[#0f4c3f] font-bold text-xs">V</div>
-            <div className="leading-tight">
-              <div className="text-[13px] font-black truncate max-w-[170px]">VICAR SPECIALIST H...</div>
-              <div className="text-[10px] opacity-60">NURSE</div>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-3 space-y-6">
-          {/* MAIN MENU - NO HOSPITAL HEADER */}
-          <div className="space-y-1">
-            {mainMenu.map(m => (
-              <button key={m.id} onClick={() => { setActiveSide(m.id); if(m.id==="triage") setTab("dashboard"); }} 
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition ${activeSide===m.id ? "bg-white/20 text-white font-bold" : "text-white/80 hover:bg-white/10"}`}>
-                <m.icon size={18} /> {m.label}
-              </button>
-            ))}
-          </div>
-
-          {/* CURRENT WORKSPACE - NOW HAS Injection, Oxygen, Admissions */}
-          <div className="border-t border-white/10 pt-4">
-            <div className="px-3 mb-2 flex items-center justify-between">
-              <span className="text-[11px] font-bold opacity-50 uppercase tracking-wider">Current workspace</span>
-            </div>
-            <div className="space-y-1">
-              <button onClick={() => setTab("dashboard")} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm bg-white/10 text-white">
-                <LayoutDashboard size={16}/> Dashboard - Pending Work ({rows.length})
-              </button>
-              <div className="pl-2 space-y-1 mt-2 border-l border-white/10 ml-3">
-                <button onClick={() => setActiveSide("injection")} className="w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-[13px] text-white/70 hover:bg-white/10"><Syringe size={14}/> Injection & IV</button>
-                <button onClick={() => setActiveSide("oxygen")} className="w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-[13px] text-white/70 hover:bg-white/10"><Wind size={14}/> Oxygen</button>
-                <button onClick={() => setActiveSide("admissions")} className="w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-[13px] text-white/70 hover:bg-white/10"><BedDouble size={14}/> Admissions</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="p-3 border-t border-white/10">
-          <button className="flex items-center gap-2 text-sm opacity-70 hover:opacity-100"><LogOut size={16}/> Sign out</button>
-        </div>
-      </div>
-
-      {/* MAIN CONTENT - YOUR ORIGINAL TRIAGE LOGIC KEPT 100% */}
+    <div className="min-h-screen bg-[#eef6f3]">
       <div className="flex-1 overflow-auto">
         <div className="p-6 space-y-6">
           <div className="bg-[#0f766e] text-white rounded-3xl p-6 flex justify-between gap-4">
