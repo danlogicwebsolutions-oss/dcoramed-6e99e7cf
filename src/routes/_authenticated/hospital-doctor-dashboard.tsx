@@ -209,7 +209,18 @@ function DoctorBeautifulDashboard() {
     const term=q.trim();
     const catPat:Record<string,string[]>={drug:["drug","pharm","medic"],lab:["lab"],scan:["radio","imag","scan","x-ray","xray"],procedure:["proced","surg"]};
     let out:any[]=[];
+    const low=term.toLowerCase();
     if(!isPrivate && hmo){
+      try{
+        const key=(hmo.replace(/hmo/gi,"").trim()||hmo);
+        let qb=(supabase as any).from("hmo_tariffs").select("code,name,category,price,hmo").eq("hospital_id",hospitalId).ilike("hmo",`%${key}%`).order("name").limit(1000);
+        if(term) qb=qb.or(`name.ilike.%${term}%,code.ilike.%${term}%`);
+        const {data}=await qb;
+        const rows=(data||[]).filter((d:any)=>{const c=(d.category||"").toLowerCase(); return !c || catPat[kind].some(x=>c.includes(x));});
+        out=rows.slice(0,60).map((d:any)=>({name:d.name, code:d.code, price:Number(d.price||0), source:`${d.hmo} tariff`, hmo:d.hmo}));
+      }catch(e){ console.error(e); }
+    }
+    if(!isPrivate && hmo && out.length===0){
       try{
         const key=hmo.replace(/hmo/gi,"").trim()||hmo;
         const {data:hm}=await supabase.from("hmos").select("id,name").ilike("name", `%${key}%`).limit(5);
@@ -232,10 +243,10 @@ function DoctorBeautifulDashboard() {
           out=(data||[]).map((d:any)=>({name:[d.name,d.strength].filter(Boolean).join(" "), code:d.code||d.name.substring(0,6).toUpperCase(), price:Math.round((d.unit_price_kobo||0)/100), source:isPrivate?"Hospital tariff":`Hospital list (no ${hmo} price)`}));
         } else {
           const cat={lab:"LAB",scan:"IMAGING",procedure:"PROCEDURE"}[kind];
-          let qb=supabase.from("hospital_catalog_items").select("custom_name,custom_code,price").eq("hospital_id",hospitalId).eq("category",cat).eq("is_active",true).order("custom_name").limit(40);
-          if(term) qb=qb.ilike("custom_name",`%${term}%`);
-          const {data}=await qb;
-          out=(data||[]).map((d:any)=>({name:d.custom_name, code:d.custom_code, price:Number(d.price||0), source:isPrivate?"Hospital tariff":`Hospital list (no ${hmo} price)`}));
+          const {data}=await (supabase as any).from("hospital_catalog_items").select("custom_name,custom_code,price,master_medical_items(name,code)").eq("hospital_id",hospitalId).eq("category",cat).eq("is_active",true).limit(500);
+          out=(data||[]).map((d:any)=>({name:d.custom_name||d.master_medical_items?.name||"", code:d.custom_code||d.master_medical_items?.code||"", price:Number(d.price||0), source:isPrivate?"Hospital tariff":`Hospital list (no ${hmo} price)`}))
+            .filter((d:any)=>d.name && (!low || d.name.toLowerCase().includes(low) || String(d.code).toLowerCase().includes(low)))
+            .sort((a:any,b:any)=>a.name.localeCompare(b.name)).slice(0,60);
         }
       }catch(e){ console.error(e); }
     }
