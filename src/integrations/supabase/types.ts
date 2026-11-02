@@ -1810,6 +1810,39 @@ export type Database = {
           },
         ]
       }
+      hmo_tariffs: {
+        Row: {
+          category: string | null
+          code: string
+          created_at: string
+          hmo: string
+          hospital_id: string
+          id: string
+          name: string
+          price: number
+        }
+        Insert: {
+          category?: string | null
+          code: string
+          created_at?: string
+          hmo: string
+          hospital_id: string
+          id?: string
+          name: string
+          price?: number
+        }
+        Update: {
+          category?: string | null
+          code?: string
+          created_at?: string
+          hmo?: string
+          hospital_id?: string
+          id?: string
+          name?: string
+          price?: number
+        }
+        Relationships: []
+      }
       hmo_visits: {
         Row: {
           auth_code: string | null
