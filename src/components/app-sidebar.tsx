@@ -51,12 +51,7 @@ const MENUS: Record<string, Group[]> = {
   ],
   nurse: [
     { label: "Care", items: [
-      { title: "Nurse Dashboard", to: "/hospital-nurse-dashboard", icon: LayoutDashboard },
-      { title: "Nurse Dashboard", to: "/hospital-nurse-dashboard", icon: LayoutDashboard },
-      { title: "Nurse Workstation", to: "/hospital-nurse", icon: HeartPulse },
-      { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
-      { title: "Oxygen Therapy", to: "/hospital-oxygen", icon: Wind },
-      { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
+      { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
     ]},
   ],
   hmo: [
@@ -239,7 +234,7 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border/40">
       <SidebarHeader className="border-b border-sidebar-border/30 pb-3">
-        <Link to={isHospital ? "/hospital" : "/dashboard"} className="flex items-center gap-3 px-2 py-2.5">
+        <Link to={isHospital && hospital.jobRole === "hospital_admin" ? "/hospital" : "/dashboard"} className="flex items-center gap-3 px-2 py-2.5">
           <div className="relative shrink-0 rounded-lg bg-sidebar-accent/60 p-1.5 backdrop-blur-sm">
             <img src={logo} alt="" className="relative h-7 w-7" />
           </div>
