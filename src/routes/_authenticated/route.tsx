@@ -46,7 +46,7 @@ const ROLE_ALLOW: Record<AppRole, string[]> = {
 const ROLE_LANDING: Record<AppRole, string> = {
   patient: "/dashboard",
   doctor: "/dashboard",
-  nurse: "/hospital-nurse-dashboard",
+  nurse: "/dashboard",
   hospital_admin: "/hospital",
   hospital_staff: "/hospital-reception",
   pharmacy_admin: "/pharmacy",
