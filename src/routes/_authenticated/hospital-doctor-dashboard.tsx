@@ -396,7 +396,7 @@ function DoctorBeautifulDashboard() {
                 </CardHeader>
                 <CardContent className="p-0 space-y-0">
                   {/* ===== PREMIUM ATTACHED LAB & SCAN RESULTS - ONLY UI ADDITION ===== */}
-                  {fullProfile && (fullProfile.diagnosticOrders || fullProfile.labResults || fullProfile.labs) && (
+                  {fullProfile?.diagnosticOrders && (
                     <div className="p-4 bg-[#f3efe6] border-b border-[#0f3d2e]/10">
                       <div className="rounded-[16px] border border-[#0f3d2e]/15 bg-white shadow-sm overflow-hidden">
                         <div className="bg-gradient-to-r from-[#0f3d2e] to-[#0f766e] p-4 text-white flex justify-between items-center">
