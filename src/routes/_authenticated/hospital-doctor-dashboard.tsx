@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
@@ -61,6 +61,15 @@ function DoctorBeautifulDashboard() {
   const toggleSymptom = (s:string) => {
     setSymptoms(prev => prev.includes(s) ? prev.filter(x=>x!==s) : [...prev, s]);
   };
+
+  // ===== PREMIUM ATTACHED RESULTS MEMO - ONLY UI INTEGRATION =====
+  const attachedResults = useMemo(() => {
+    if (!fullProfile?.labs) return { labs: [], scans: [] };
+    const all = fullProfile.labs as any[];
+    const labsOnly = all.filter((o:any) => (o.order_kind === 'lab' || o.order_type === 'lab' || o.tests) && o.order_kind !== 'radiology');
+    const scansOnly = all.filter((o:any) => o.order_kind === 'radiology' || o.order_type === 'scan');
+    return { labs: labsOnly, scans: scansOnly, all };
+  }, [fullProfile]);
 
   const load = useCallback(async () => {
     if (!hospitalId) { setLoading(false); return; }
@@ -322,7 +331,6 @@ function DoctorBeautifulDashboard() {
   const filteredQueue=queue.filter((q:any)=> (q.patient?.full_name||"").toLowerCase().includes(search.toLowerCase()));
   const filteredReview=reviewQueue.filter((q:any)=> (q.patient?.full_name||"").toLowerCase().includes(search.toLowerCase()));
 
-
   return (
     <HospitalPortalShell ctx={ctx} title="Doctor Dashboard" description="Clinical consultations and patient care" allowed={["hospital_admin","hospital_it","doctor","hospital_doctor"]}>
       <div className="min-h-[70vh]">
@@ -377,6 +385,45 @@ function DoctorBeautifulDashboard() {
                   <Button size="icon" variant="ghost" className="rounded-full" onClick={handleBackToQueue}><X className="w-4 h-4"/></Button>
                 </CardHeader>
                 <CardContent className="p-0 space-y-0">
+                  {/* ===== PREMIUM ATTACHED LAB & SCAN RESULTS - ONLY UI ADDITION ===== */}
+                  {fullProfile?.labs && fullProfile.labs.length > 0 && (
+                    <div className="p-4 bg-[#f3efe6] border-b border-[#0f3d2e]/10">
+                      <div className="rounded-[16px] border border-[#0f3d2e]/15 bg-white shadow-sm overflow-hidden">
+                        <div className="bg-gradient-to-r from-[#0f3d2e] to-[#0f766e] p-4 text-white flex justify-between items-center">
+                          <div className="flex items-center gap-2">
+                            <div className="h-8 w-8 rounded-xl bg-white/20 grid place-items-center"><ClipboardCheck className="w-5 h-5"/></div>
+                            <div>
+                              <p className="text-[13px] font-black">📋 Attached Lab & Scan Results for Final Consultation</p>
+                              <p className="text-[11px] text-teal-100">All sent results automatically linked to reviewed profile</p>
+                            </div>
+                          </div>
+                          <Badge className="bg-white text-[#0f3d2e] font-black text-[11px] rounded-full px-3">{attachedResults.all.length} RESULTS</Badge>
+                        </div>
+                        <div className="p-4 grid md:grid-cols-2 gap-3 max-h-[320px] overflow-auto">
+                          {attachedResults.all.map((order:any, idx:number) => (
+                            <div key={idx} className="rounded-xl border border-slate-200 bg-[#fcfdf9] p-3 shadow-sm hover:shadow-md transition">
+                              <div className="flex justify-between items-start">
+                                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${order.order_kind==='radiology' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700'}`}>
+                                  {order.order_kind==='radiology' ? '🩻 SCAN' : '🧪 LAB'} • {order.status?.toUpperCase()}
+                                </span>
+                                <span className="text-[10px] text-slate-500">{new Date(order.created_at).toLocaleDateString()} {new Date(order.created_at).toLocaleTimeString()}</span>
+                              </div>
+                              <p className="text-[12px] font-bold text-[#0f3d2e] mt-2">{order.tests?.join(', ') || order.test_name || 'Test'}</p>
+                              {order.result && <div className="mt-2 text-[11px] bg-white border rounded-lg p-2"><span className="text-slate-500">Result:</span> <span className="font-semibold">{typeof order.result === 'string' ? order.result : JSON.stringify(order.result)}</span></div>}
+                              {order.notes && <p className="text-[11px] mt-1 text-slate-600 italic">{order.notes}</p>}
+                              {order.image_url && <img src={order.image_url} alt="scan" className="mt-2 rounded-lg w-full h-24 object-cover border"/>}
+                              {order.status === 'completed' && <div className="mt-2 flex items-center gap-1 text-[10px] font-bold text-green-700"><CheckCircle className="w-3 h-3"/> Result Ready for Treatment</div>}
+                            </div>
+                          ))}
+                        </div>
+                        <div className="bg-[#0f3d2e] text-white p-3 flex justify-between items-center text-[11px]">
+                          <span className="font-medium">✅ {attachedResults.labs.length} Lab • {attachedResults.scans.length} Scan attached — Ready for final treatment plan</span>
+                          <span className="text-teal-200 text-[10px]">Auto-synced from Lab/Radiology</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="p-3 flex flex-wrap gap-2 bg-gradient-to-r from-indigo-50 to-purple-50 border-b">
                     <Button size="sm" className={`rounded-full h-7 text-[11px] gap-1 ${listening?"bg-red-600 text-white":"bg-slate-900 text-white"}`} onClick={toggleVoice}>{listening?<><MicOff className="w-3 h-3"/> Stop</>:<><Mic className="w-3 h-3"/> Voice Fill</>}</Button>
                     <Button size="sm" variant="outline" className="rounded-full h-7 text-[11px] gap-1 bg-white" disabled={aiLoading} onClick={runAiSuggest}><Brain className="w-3 h-3"/> AI Assist</Button>
