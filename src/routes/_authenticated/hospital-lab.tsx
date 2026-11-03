@@ -157,7 +157,7 @@ function HospitalLab() {
       const { error: updateError } = await supabase
         .from("hospital_diagnostic_orders")
         .update({
-          status: 'completed', result: resultData || result || resultText || formData?.result || formData?.notes || 'Result uploaded', completed_at: new Date().toISOString(), updated_at: new Date().toISOString(), result: resultData || result || resultText,
+          status: 'completed', result: resultData || resultText || 'Result uploaded', results: resultData || resultText || 'Result uploaded',
           result_notes: report,
           result_uploaded_at: new Date().toISOString(),
           result_path: uploadedUrl,
