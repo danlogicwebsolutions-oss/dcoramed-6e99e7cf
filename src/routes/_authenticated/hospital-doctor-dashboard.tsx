@@ -62,13 +62,17 @@ function DoctorBeautifulDashboard() {
     setSymptoms(prev => prev.includes(s) ? prev.filter(x=>x!==s) : [...prev, s]);
   };
 
-  // ===== PREMIUM ATTACHED RESULTS MEMO - ONLY UI INTEGRATION =====
+  // ===== PREMIUM ATTACHED RESULTS MEMO - FIXED TO USE ALL TABLES =====
   const attachedResults = useMemo(() => {
-    if (!fullProfile?.labs) return { labs: [], scans: [] };
-    const all = fullProfile.labs as any[];
-    const labsOnly = all.filter((o:any) => (o.order_kind === 'lab' || o.order_type === 'lab' || o.tests) && o.order_kind !== 'radiology');
-    const scansOnly = all.filter((o:any) => o.order_kind === 'radiology' || o.order_type === 'scan');
-    return { labs: labsOnly, scans: scansOnly, all };
+    if (!fullProfile) return { labs: [], scans: [], all: [] };
+    const diag = fullProfile.diagnosticOrders || fullProfile.labs || [];
+    const labRes = fullProfile.labResults || [];
+    const scanRes = fullProfile.scanResults || [];
+    const scanOrd = fullProfile.scanOrders || [];
+    const all = [...diag, ...labRes, ...scanRes, ...scanOrd];
+    const labsOnly = all.filter((o:any) => o.order_kind === 'lab' || o.order_type === 'lab' || o.tests || o.lab_name || o.test_name);
+    const scansOnly = all.filter((o:any) => o.order_kind === 'radiology' || o.order_type === 'scan' || o.scan_type || o.image_url);
+    return { labs: labsOnly.length ? labsOnly : diag, scans: scansOnly, all: all.length ? all : diag };
   }, [fullProfile]);
 
   const load = useCallback(async () => {
@@ -392,7 +396,7 @@ function DoctorBeautifulDashboard() {
                 </CardHeader>
                 <CardContent className="p-0 space-y-0">
                   {/* ===== PREMIUM ATTACHED LAB & SCAN RESULTS - ONLY UI ADDITION ===== */}
-                  {fullProfile && (
+                  {fullProfile && (fullProfile.diagnosticOrders || fullProfile.labResults || fullProfile.labs) && (
                     <div className="p-4 bg-[#f3efe6] border-b border-[#0f3d2e]/10">
                       <div className="rounded-[16px] border border-[#0f3d2e]/15 bg-white shadow-sm overflow-hidden">
                         <div className="bg-gradient-to-r from-[#0f3d2e] to-[#0f766e] p-4 text-white flex justify-between items-center">
