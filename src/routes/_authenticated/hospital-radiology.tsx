@@ -87,22 +87,9 @@ function HospitalRadiology() {
     
     const { data, error } = await supabase
       .from("hospital_diagnostic_orders")
-      .select(`
-        id,
-        hospital_id,
-        hospital_patient_id,
-        encounter_id,
-        order_kind,
-        test_name,
-        status,
-        clinical_notes,
-        results,
-        result_image_url,
-        created_at,
-        patient:hospital_patients(full_name, mrn, gender, date_of_birth, phone)
-      `)
+      .select(`id, hospital_id, encounter_id, order_kind, tests, status, clinical_notes, result_notes, result_path, created_at, encounter:hospital_encounters(hospital_patient_id, patient:hospital_patients(full_name, mrn, gender, date_of_birth, phone))`)
       .eq("hospital_id", hospitalId)
-      .or("order_kind.eq.radiology,order_kind.eq.imaging,test_name.ilike.%scan%,test_name.ilike.%x-ray%,test_name.ilike.%mri%,test_name.ilike.%ct%,test_name.ilike.%ultrasound%")
+      .eq("order_kind", "radiology")
       .order("created_at", { ascending: false });
 
     setLoading(false);
@@ -110,7 +97,7 @@ function HospitalRadiology() {
       toast.error("Could not load radiology orders.");
       return;
     }
-    setOrders((data ?? []) as DiagnosticOrder[]);
+    setOrders(((data ?? []) as any[]).map((o) => ({ ...o, hospital_patient_id: o.encounter?.hospital_patient_id, patient: o.encounter?.patient, test_name: (o.tests ?? []).join(", "), results: o.result_notes, result_image_url: o.result_path })) as DiagnosticOrder[]);
   }, [hospitalId]);
 
   useEffect(() => {
@@ -157,9 +144,9 @@ function HospitalRadiology() {
         .from("hospital_diagnostic_orders")
         .update({
           status: "completed",
-          results: formattedReport,
-          result_image_url: uploadedUrl,
-          completed_by: user?.id ?? null,
+          result_notes: formattedReport, result_uploaded_at: new Date().toISOString(),
+          result_path: uploadedUrl,
+          handled_by: user?.id ?? null,
           updated_at: new Date().toISOString(),
         })
         .eq("id", selectedOrder.id)
