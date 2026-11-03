@@ -173,17 +173,23 @@ function DoctorBeautifulDashboard() {
   const loadFullProfile = async (patient:any) => {
     try{
       const pid=patient.id;
-      const [patientFull, vitals, encounters, pres, labs, notes, admissions] = await Promise.all([
+      const [patientFull, vitals, encounters, pres, diagnosticOrders, notes, admissions, labResults, scanResults, labOrders, scanOrders] = await Promise.all([
         supabase.from("hospital_patients").select("*").eq("id", pid).single().then(r=>r.data||patient).catch(()=>patient),
         supabase.from("hospital_vitals").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(20).then(r=>r.data||[]).catch(()=>[]),
         supabase.from("hospital_encounters").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(50).then(r=>r.data||[]).catch(()=>[]),
         supabase.from("hospital_prescriptions").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(50).then(r=>r.data||[]).catch(()=>[]),
-        supabase.from("hospital_diagnostic_orders").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(50).then(r=>r.data||[]).catch(()=>[]),
+        supabase.from("hospital_diagnostic_orders").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(100).then(r=>r.data||[]).catch(()=>[]),
         supabase.from("hospital_clinical_notes").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(100).then(r=>r.data||[]).catch(()=>[]),
         supabase.from("hospital_admissions").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(20).then(r=>r.data||[]).catch(()=>[]),
+        supabase.from("hospital_lab_results").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(100).then(r=>r.data||[]).catch(()=>[]),
+        supabase.from("hospital_scan_results").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(100).then(r=>r.data||[]).catch(()=>[]),
+        supabase.from("hospital_lab_orders").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(100).then(r=>r.data||[]).catch(()=>[]),
+        supabase.from("hospital_radiology_orders").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(100).then(r=>r.data||[]).catch(()=>[]),
       ]);
-      setFullProfile({patient: patientFull, vitals, encounters, prescriptions: pres, labs, notes, admissions});
-    }catch{}
+      const allLabs = [...(diagnosticOrders||[]), ...(labResults||[]), ...(labOrders||[])];
+      console.log("DEBUG ATTACHED RESULTS:", { pid, diagnosticOrders, labResults, scanResults, allLabs });
+      setFullProfile({patient: patientFull, vitals, encounters, prescriptions: pres, labs: allLabs, diagnosticOrders, labResults, scanResults, scanOrders: [...(scanResults||[]), ...(scanOrders||[])], notes, admissions});
+    }catch(e){ console.error("loadFullProfile failed", e); }
   };
 
   // ===== WHO ICD-10 ONLY - ONE BOX - NO LOCAL FALLBACK =====
@@ -386,7 +392,7 @@ function DoctorBeautifulDashboard() {
                 </CardHeader>
                 <CardContent className="p-0 space-y-0">
                   {/* ===== PREMIUM ATTACHED LAB & SCAN RESULTS - ONLY UI ADDITION ===== */}
-                  {fullProfile?.labs && fullProfile.labs.length > 0 && (
+                  {fullProfile && (
                     <div className="p-4 bg-[#f3efe6] border-b border-[#0f3d2e]/10">
                       <div className="rounded-[16px] border border-[#0f3d2e]/15 bg-white shadow-sm overflow-hidden">
                         <div className="bg-gradient-to-r from-[#0f3d2e] to-[#0f766e] p-4 text-white flex justify-between items-center">
