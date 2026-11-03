@@ -290,7 +290,12 @@ function DoctorBeautifulDashboard() {
   const sendDiagnostics = async (kind:"lab"|"radiology", items:any[]) => {
     if(!selected || items.length===0) return false;
     const { data: authData } = await supabase.auth.getUser();
-    const { error } = await supabase.from("hospital_diagnostic_orders").insert({ hospital_id: hospitalId, encounter_id: selected.id, order_kind: kind, tests: items.map((i:any)=>i.name), status: "requested", ordered_by: authData.user?.id ?? null } as any);
+    const { error } = await supabase.from("hospital_diagnostic_orders").insert({
+        insurance_type: patientInsuranceType || selectedPatient?.insurance_type || 'Private',
+        // will auto-trigger requires_approval
+      } as any); 
+      // OLD INSERT BELOW - will be replaced
+      // .from("hospital_diagnostic_orders").insert({ hospital_id: hospitalId, encounter_id: selected.id, order_kind: kind, tests: items.map((i:any)=>i.name), status: "requested", ordered_by: authData.user?.id ?? null } as any);
     if(error) throw error;
     return true;
   };

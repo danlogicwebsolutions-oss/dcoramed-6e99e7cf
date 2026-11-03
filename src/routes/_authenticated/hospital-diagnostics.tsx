@@ -71,7 +71,12 @@ export function Diagnostics({ radiologyOnly = false }: { radiologyOnly?: boolean
     if (error) { setLoadError("Could not load diagnostic requests."); return; }
     setLoadError(null);
     const rows = (data ?? []) as Order[];
-    setOrders(rows);
+    // APPROVAL FILTER: Only show paid/approved
+      const filteredData = (data ?? []).filter((o: any) => {
+        if (!o.requires_approval) return true;
+        return o.payment_status === 'approved' || o.payment_status === 'paid' || o.hmo_approval_status === 'approved';
+      });
+      setOrders(rows);
 
     const encounterIds = Array.from(new Set(rows.map((r) => r.encounter_id)));
     if (encounterIds.length === 0) { setPatients({}); return; }

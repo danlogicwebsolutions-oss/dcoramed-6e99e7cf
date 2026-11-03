@@ -94,10 +94,16 @@ function HospitalLab() {
       .select("id, hospital_id, encounter_id, order_kind, tests, status, clinical_notes, result_notes, result_path, created_at, encounter:hospital_encounters(hospital_patient_id, patient:hospital_patients(full_name, mrn, gender, date_of_birth, phone))")
       .eq("hospital_id", hospitalId)
       .eq("order_kind", "lab")
+      .or("requires_approval.eq.false,payment_status.eq.approved,payment_status.eq.paid,hmo_approval_status.eq.approved,and(requires_approval.eq.false)")
       .order("created_at", { ascending: false });
     setLoading(false);
     if (error) { toast.error("Could not load laboratory orders."); return; }
-    setOrders(((data ?? []) as any[]).map((order) => ({
+    // APPROVAL FILTER: Only show paid/approved or non-HMO orders
+      const filteredData = (data ?? []).filter((o: any) => {
+        if (!o.requires_approval) return true;
+        return o.payment_status === 'approved' || o.payment_status === 'paid' || o.hmo_approval_status === 'approved';
+      });
+      setOrders((filteredData as any[]).map((order) => ({
       ...order,
       hospital_patient_id: order.encounter?.hospital_patient_id,
       patient: order.encounter?.patient,
