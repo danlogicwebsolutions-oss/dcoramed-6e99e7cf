@@ -94,14 +94,15 @@ function HospitalLab() {
       .select("id, hospital_id, encounter_id, order_kind, tests, status, clinical_notes, result_notes, result_path, created_at, encounter:hospital_encounters(hospital_patient_id, patient:hospital_patients(full_name, mrn, gender, date_of_birth, phone))")
       .eq("hospital_id", hospitalId)
       .eq("order_kind", "lab")
-      .or("requires_approval.eq.false,payment_status.eq.approved,payment_status.eq.paid,hmo_approval_status.eq.approved,and(requires_approval.eq.false)")
       .order("created_at", { ascending: false });
     setLoading(false);
     if (error) { toast.error("Could not load laboratory orders."); return; }
-    // APPROVAL FILTER: Only show paid/approved or non-HMO orders
+    // APPROVAL FILTER: HMO/NHIS must be paid/approved
       const filteredData = (data ?? []).filter((o: any) => {
-        if (!o.requires_approval) return true;
-        return o.payment_status === 'approved' || o.payment_status === 'paid' || o.hmo_approval_status === 'approved';
+        if (o.requires_approval === true) {
+          return o.payment_status === 'approved' || o.payment_status === 'paid' || o.hmo_approval_status === 'approved';
+        }
+        return true;
       });
       setOrders((filteredData as any[]).map((order) => ({
       ...order,
