@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Stethoscope, FileText, Activity, Search, Play, Eye, Pill, FlaskConical, Scan, Plus, Trash2, X, Mic, MicOff, Brain, PackageCheck, ClipboardList, ImageIcon, ClipboardCheck, History, ArrowRight, Users, BarChart3, CheckCircle, Award, LayoutDashboard, EyeIcon } from "lucide-react";
+import { Loader2, Stethoscope, FileText, Activity, Search, Play, Eye, Pill, FlaskConical, Scan, Plus, Trash2, X, Mic, MicOff, Brain, PackageCheck, ClipboardList, ImageIcon, ClipboardCheck, History, ArrowRight, Users, BarChart3, CheckCircle, Award, LayoutDashboard, EyeIcon, Send } from "lucide-react";
 import { toast } from "sonner";
 
 const MED_TYPE_OPTIONS: [string,string][] = [["oral","Oral tablet/capsule"],["syrup","Oral syrup/suspension"],["iv","IV injection"],["im","IM injection"],["sc","Subcutaneous (SC)"],["id","Intradermal (ID)"],["infusion","IV infusion/drip"],["sublingual","Sublingual"],["topical","Topical cream/ointment"],["inhalation","Inhaler/Nebuliser"],["eye","Eye drops"],["ear","Ear drops"],["nasal","Nasal spray/drops"],["rectal","Rectal/Suppository"],["vaginal","Vaginal pessary"],["transdermal","Transdermal patch"]];
