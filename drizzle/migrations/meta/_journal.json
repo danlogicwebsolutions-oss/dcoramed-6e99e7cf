@@ -344,6 +344,13 @@
       "when": 1793642874026,
       "tag": "0048_hmo_tariffs_upload_table",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1793681893509,
+      "tag": "0049_hospital_module_flags",
+      "breakpoints": true
     }
   ]
 }
