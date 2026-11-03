@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { findTest, type Analyte } from "@/lib/lab-catalog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -9,50 +9,80 @@ const FLAGS = ["Not flagged", "High", "Low", "Abnormal", "Critical", "Indetermin
 
 type ResultRow = { value: string; flag: (typeof FLAGS)[number] };
 type ResultState = Record<string, ResultRow>;
+type TestBlock = { test: string; analytes: Analyte[] };
 
 function rowKey(test: string, analyte: string) {
   return `${test}::${analyte}`;
 }
 
-function toReport(blocks: Array<{ test: string; analytes: Analyte[] }>, values: ResultState) {
+function parseInitialReport(blocks: TestBlock[], report: string): ResultState {
+  const parsed: ResultState = {};
+  for (const line of report.split(/\r?\n/)) {
+    const cells = line.split("|").map((cell) => cell.trim());
+    if (cells.length < 3 || !line.trim().startsWith("|") || cells[1] === "Parameter" || cells[1].startsWith("---")) continue;
+    const analyteName = cells[1];
+    const analyte = blocks.flatMap((block) => block.analytes.map((item) => ({ test: block.test, item })))
+      .find(({ item }) => item.name === analyteName);
+    if (!analyte) continue;
+    const key = rowKey(analyte.test, analyteName);
+    let value = cells[2] ?? "";
+    if (analyte.item.unit && value.endsWith(` ${analyte.item.unit}`)) {
+      value = value.slice(0, -analyte.item.unit.length).trim();
+    }
+    const flagCell = cells[4] ?? "";
+    const flagMatch = flagCell.match(/Flag:\s*(.+)/i);
+    const candidate = flagMatch?.[1]?.trim() ?? "Not flagged";
+    const flag = FLAGS.includes(candidate as (typeof FLAGS)[number]) ? candidate as ResultRow["flag"] : "Not flagged";
+    parsed[key] = { value, flag };
+  }
+  return parsed;
+}
+
+function toReport(blocks: TestBlock[], values: ResultState) {
   return blocks.map(({ test, analytes }) => {
     const rows = analytes.map((analyte) => {
       const result = values[rowKey(test, analyte.name)] ?? { value: "", flag: "Not flagged" as const };
       const unit = analyte.unit ? ` ${analyte.unit}` : "";
-      const reference = analyte.range ? ` | Reference: ${analyte.range}${unit}` : "";
-      const flag = result.flag !== "Not flagged" ? ` | Flag: ${result.flag}` : "";
-      return `| ${analyte.name} | ${result.value.trim()}${unit}${reference}${flag} |`;
+      const reference = analyte.range ? `Reference: ${analyte.range}${unit}` : "Not specified";
+      const flag = result.flag !== "Not flagged" ? result.flag : "Not flagged";
+      return `| ${analyte.name} | ${result.value.trim()}${unit} | ${reference} | ${flag} |`;
     });
     return `${test}\n| Parameter | Result | Reference interval | Flag |\n| --- | --- | --- | --- |\n${rows.join("\n")}`;
   }).join("\n\n");
 }
 
-/** Structured, catalogue-driven result table. Flags are chosen by lab staff, never inferred. */
+function isComplete(blocks: TestBlock[], values: ResultState) {
+  return blocks.length > 0 && blocks.every((block) => block.analytes.every((analyte) =>
+    Boolean(values[rowKey(block.test, analyte.name)]?.value.trim()),
+  ));
+}
+
+/** Structured, catalogue-driven result table. Flags are selected by lab staff, never inferred. */
 export function HospitalLabResults({
   tests,
+  initialReport = "",
   onChange,
 }: {
   tests: string[];
+  initialReport?: string;
   onChange: (report: string, complete: boolean) => void;
 }) {
-  const [values, setValues] = useState<ResultState>({});
   const blocks = useMemo(() => tests.map((label) => {
     const found = findTest(label);
     return { test: found?.name ?? label, analytes: found?.analytes?.length ? found.analytes : [{ name: label }] };
   }), [tests]);
+  const [values, setValues] = useState<ResultState>(() => parseInitialReport(blocks, initialReport));
+
+  useEffect(() => {
+    onChange(toReport(blocks, values), isComplete(blocks, values));
+  }, [blocks, onChange, values]);
 
   function update(test: string, analyte: Analyte, patch: Partial<ResultRow>) {
     const key = rowKey(test, analyte.name);
-    const next = {
-      ...values,
-      [key]: { value: values[key]?.value ?? "", flag: values[key]?.flag ?? "Not flagged", ...patch },
-    } as ResultState;
-    setValues(next);
-    const complete = blocks.length > 0 && blocks.every((block) => block.analytes.every((item) => {
-      const value = next[rowKey(block.test, item.name)]?.value.trim();
-      return Boolean(value);
+    setValues((current) => ({
+      ...current,
+      [key]: { value: current[key]?.value ?? "", flag: current[key]?.flag ?? "Not flagged", ...patch },
     }));
-    onChange(toReport(blocks, next), complete);
   }
 
   if (!blocks.length) {
