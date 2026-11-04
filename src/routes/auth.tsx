@@ -46,7 +46,6 @@ const PORTALS: Portal[] = [
   { key: "lab", title: "Laboratory Login", blurb: "Receive lab orders", icon: FlaskConical, tone: "from-indigo-500 to-indigo-700", defaultRole: "lab_admin" },
 ];
 
-// FIXED: ALL EXISTING ROUTES - /dashboard EXISTS, NO 404
 const SAFE_WORKSTATION: Record<string, string> = {
   hospital_admin: "/dashboard",
   doctor: "/dashboard",
@@ -83,16 +82,6 @@ const BAD_ROUTES = [
   "/lab-dashboard",
   "/pharmacy-dashboard",
   "/hmo-dashboard",
-  "/hospital-reception-dashboard",
-  "/hospital-billing-dashboard",
-  "/hospital-accounts-dashboard",
-  "/hospital-it-dashboard",
-  "/hospital-diagnostics-dashboard",
-  "/hospital-radiology-dashboard",
-  "/hospital-pharmacy-dashboard",
-  "/hospital-lab-dashboard",
-  "/hospital-doctor-dashboard",
-  "/hospital-doctor",
 ];
 
 function safeHome(role: string, fallback: string) {
@@ -116,9 +105,16 @@ function AuthPage() {
   const [mode, setMode] = useState("signin");
 
   useEffect(() => {
+    const customSession = localStorage.getItem("hospital_staff_session");
+    if (customSession) {
+      try {
+        const staff = JSON.parse(customSession);
+        nav({ to: "/dashboard" as any, replace: true });
+        return;
+      } catch {}
+    }
     if (loading || !session) return;
     if (hospital.loading) return;
-
     if (hospital.hospital && hospital.jobRole && primaryRole !== "platform_admin") {
       const job = (hospital.jobRole as string).toLowerCase();
       const rawTarget = SAFE_WORKSTATION[job] ?? SAFE_WORKSTATION[hospital.jobRole as string] ?? (WORKSTATION_FOR_JOB as any)[hospital.jobRole] ?? "/dashboard";
@@ -127,9 +123,7 @@ function AuthPage() {
       nav({ to: safeTarget as any, replace: true });
       return;
     }
-
     if (roles.length === 0) return;
-
     const dest = safeHome(primaryRole ?? "", "/dashboard");
     nav({ to: dest as any, replace: true });
   }, [loading, session, roles, primaryRole, nav, hospital.loading, hospital.hospital, hospital.jobRole]);
@@ -153,13 +147,55 @@ function AuthPage() {
 
 function SignInForm() {
   const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [showPassword, setShowPassword] = useState(false); const [busy, setBusy] = useState(false); const [googleBusy, setGoogleBusy] = useState(false);
-  async function submit(e: React.FormEvent) { e.preventDefault(); setBusy(true); const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password }); setBusy(false); if (error) return toast.error(friendlyAuthError(error.message)); toast.success("Welcome back."); }
+  const nav = useNavigate();
+
+  async function submit(e: React.FormEvent) { 
+    e.preventDefault(); 
+    setBusy(true); 
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanPass = password.trim();
+
+    // 1. Try Supabase Auth first (for normal users / super admin)
+    const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password: cleanPass }); 
+    if (!error) {
+      setBusy(false);
+      toast.success("Welcome back."); 
+      return;
+    }
+
+    // 2. NO AUTH - Try hospital_staff table direct login
+    try {
+      const { data, error: rpcError } = await supabase.rpc("check_hospital_staff_login", {
+        p_email: cleanEmail,
+        p_password: cleanPass,
+      });
+
+      if (rpcError) throw rpcError;
+
+      if (data && data.length > 0) {
+        const staff = data[0];
+        localStorage.setItem("hospital_staff_session", JSON.stringify(staff));
+        localStorage.setItem("hospital_staff_email", staff.email);
+        localStorage.setItem("hospital_id", staff.hospital_id);
+        toast.success(`Welcome ${staff.full_name} - ${staff.job_role}`);
+        nav({ to: "/dashboard" as any, replace: true });
+        window.location.href = "/dashboard";
+        return;
+      }
+    } catch (err: any) {
+      // fall through
+    }
+
+    setBusy(false); 
+    return toast.error(friendlyAuthError(error.message)); 
+  }
+
   async function google() { setGoogleBusy(true); const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin }); if (result.error) { setGoogleBusy(false); toast.error(friendlyAuthError(result.error.message)); return; } if (result.redirected) return; toast.success("Signed in with Google."); }
   return (
     <form onSubmit={submit} className="space-y-4 mt-5">
-      <div className="space-y-1.5"><Label>Email</Label><div className="login-input-wrap"><Mail aria-hidden="true" /><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div></div>
-      <div className="space-y-1.5"><Label>Password</Label><div className="login-input-wrap"><LockKeyhole aria-hidden="true" /><Input type={showPassword ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)} /><Button type="button" variant="ghost" size="icon" onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff /> : <Eye />}</Button></div></div>
-      <Button type="submit" className="w-full" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}Login</Button>
+      <div className="space-y-1.5"><Label>Email</Label><div className="login-input-wrap"><Mail aria-hidden="true" /><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="staff@hospital.com" /></div></div>
+      <div className="space-y-1.5"><Label>Password</Label><div className="login-input-wrap"><LockKeyhole aria-hidden="true" /><Input type={showPassword ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Temp password from admin" /><Button type="button" variant="ghost" size="icon" onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff /> : <Eye />}</Button></div><p className="text-[11px] text-muted-foreground">Hospital staff: Use password given by your admin</p></div>
+      <Button type="submit" className="w-full" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Login</Button>
       <div className="grid grid-cols-2 gap-3"><Button type="button" variant="outline" onClick={google} disabled={googleBusy}>{googleBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <span>G</span>}Google</Button><Button type="button" variant="outline" disabled><Apple className="h-4 w-4" />Apple</Button></div>
     </form>
   );
