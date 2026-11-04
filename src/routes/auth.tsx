@@ -41,15 +41,15 @@ function AuthPage() {
   const [mode, setMode] = useState("signin");
   const hasRedirected = useRef(false);
 
-  // If already logged in via our session token, immediately push to dashboard
+  // If already logged in, route directly to dashboard
   useEffect(() => {
     if (hasRedirected.current) return;
     const customSession = localStorage.getItem("hospital_staff_session");
     if (customSession) {
       hasRedirected.current = true;
-      nav({ to: "/dashboard", replace: true });
+      window.location.href = "/dashboard";
     }
-  }, [nav]);
+  }, []);
 
   return (
     <main className="min-h-screen flex bg-white">
@@ -111,9 +111,8 @@ function AuthPage() {
   );
 }
 
-// STABLE LOGIN FORM WITH INSTANT ROUTING
+// LOGIN FORM WITH INSTANT BROWSER REDIRECT TO DASHBOARD
 function SignInForm({ portalKey }: { portalKey: string }) {
-  const nav = useNavigate();
   const [email, setEmail] = useState(""); 
   const [password, setPassword] = useState(""); 
   const [showPassword, setShowPassword] = useState(false); 
@@ -137,11 +136,12 @@ function SignInForm({ portalKey }: { portalKey: string }) {
     localStorage.setItem("hospital_staff_session", JSON.stringify(staff));
     localStorage.setItem("hospital_staff_email", cleanEmail);
 
-    toast.success("Welcome back.");
-    setBusy(false);
+    toast.success("Welcome back. Redirecting...");
     
-    // Direct routing to dashboard
-    nav({ to: "/dashboard", replace: true });
+    // Direct hard redirect to dashboard
+    setTimeout(() => {
+      window.location.href = "/dashboard";
+    }, 100);
   }
 
   async function google() { 
@@ -178,7 +178,6 @@ function SignInForm({ portalKey }: { portalKey: string }) {
 }
 
 function SignUpForm({ defaultRole }: { defaultRole: AppRole; }) {
-  const nav = useNavigate();
   const [fullName, setFullName] = useState(""); 
   const [email, setEmail] = useState(""); 
   const [phone, setPhone] = useState(""); 
@@ -191,9 +190,11 @@ function SignUpForm({ defaultRole }: { defaultRole: AppRole; }) {
     setBusy(true); 
     const staff = { id: "guest-user-id", email: email || "user@dcoramed.com", full_name: fullName || "New User", role: role, hospital_id: "hospital-1" };
     localStorage.setItem("hospital_staff_session", JSON.stringify(staff));
-    toast.success(`${ROLE_LABEL[role] || "Account"} created`); 
-    setBusy(false);
-    nav({ to: "/dashboard", replace: true });
+    toast.success(`${ROLE_LABEL[role] || "Account"} created. Redirecting...`); 
+    
+    setTimeout(() => {
+      window.location.href = "/dashboard";
+    }, 100);
   }
 
   return (
