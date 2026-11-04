@@ -94,6 +94,7 @@ function HospitalLab() {
       .select("id, hospital_id, encounter_id, order_kind, tests, status, clinical_notes, result_notes, result_path, created_at, encounter:hospital_encounters(hospital_patient_id, patient:hospital_patients(full_name, mrn, gender, date_of_birth, phone))")
       .eq("hospital_id", hospitalId)
       .eq("order_kind", "lab")
+      .eq("release_status", "released")
       .order("created_at", { ascending: false });
     setLoading(false);
     if (error) { toast.error("Could not load laboratory orders."); return; }
