@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, ROLE_LABEL, homeForRole, type AppRole } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Loader2, Building2, FlaskConical, Pill, Users } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import logo from "@/assets/dcoramed-logo.png";
 import { lovable } from "@/integrations/lovable";
 import { friendlyAuthError } from "@/lib/auth-errors";
@@ -57,23 +57,42 @@ function AuthPage() {
   const hospital = useHospital();
   const [portal, setPortal] = useState<Portal>(PORTALS[0]);
   const [mode, setMode] = useState("signin");
+  const hasRedirected = useRef(false);
 
+  // FIXED: Run only once, prevent infinite loop that caused Page Unresponsive
   useEffect(() => {
+    if (hasRedirected.current) return;
+    
+    // Check custom staff session ONCE on mount
     const customSession = localStorage.getItem("hospital_staff_session");
-    if (customSession) { nav({ to: "/dashboard" as any, replace: true }); return; }
-    if (loading || !session) return;
-    if (hospital.loading) return;
+    if (customSession) {
+      hasRedirected.current = true;
+      window.location.href = "/dashboard";
+      return;
+    }
+
+    if (loading || hospital.loading) return;
+    if (!session) return;
+    if (roles.length === 0) return;
+    if (hasRedirected.current) return;
+
+    // Only redirect if we actually have a role and haven't redirected before
     if (hospital.hospital && hospital.jobRole && primaryRole !== "platform_admin") {
+      hasRedirected.current = true;
       const job = (hospital.jobRole as string).toLowerCase();
       const rawTarget = SAFE_WORKSTATION[job] ?? SAFE_WORKSTATION[hospital.jobRole as string] ?? (WORKSTATION_FOR_JOB as any)[hospital.jobRole] ?? "/dashboard";
       const safeTarget = BAD_ROUTES.includes(rawTarget) ? "/dashboard" : rawTarget;
       toast.success(`Welcome ${JOB_ROLE_LABEL[hospital.jobRole] ?? hospital.jobRole} at ${hospital.hospital.name}`);
-      nav({ to: safeTarget as any, replace: true }); return;
+      nav({ to: safeTarget as any, replace: true });
+      return;
     }
-    if (roles.length === 0) return;
-    const dest = safeHome(primaryRole ?? "", "/dashboard");
-    nav({ to: dest as any, replace: true });
-  }, [loading, session, roles, primaryRole, nav, hospital.loading, hospital.hospital, hospital.jobRole]);
+
+    if (primaryRole) {
+      hasRedirected.current = true;
+      const dest = safeHome(primaryRole ?? "", "/dashboard");
+      nav({ to: dest as any, replace: true });
+    }
+  }, [loading, hospital.loading]); // FIXED: Only depend on loading flags, not changing objects
 
   return (
     <main className="min-h-screen flex bg-white">
@@ -104,7 +123,6 @@ function SignInForm() {
   const [showPassword, setShowPassword] = useState(false); 
   const [busy, setBusy] = useState(false); 
   const [googleBusy, setGoogleBusy] = useState(false);
-  const nav = useNavigate();
 
   async function submit(e: React.FormEvent) { 
     e.preventDefault(); 
@@ -114,22 +132,24 @@ function SignInForm() {
 
     // 1. Try Supabase Auth first
     const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password: cleanPass }); 
-    if (!error) { setBusy(false); toast.success("Welcome back."); return; }
+    if (!error) { 
+      toast.success("Welcome back.");
+      window.location.href = "/dashboard";
+      return; 
+    }
 
-    // 2. NO AUTH - Try hospital_staff table direct login (YOUR 5 STAFF WILL WORK HERE)
+    // 2. NO AUTH - Try hospital_staff table direct login
     try {
-      const { data, error: rpcError } = await supabase.rpc("check_hospital_staff_login", {
+      const { data } = await supabase.rpc("check_hospital_staff_login", {
         p_email: cleanEmail,
         p_password: cleanPass,
       });
-      if (rpcError) throw rpcError;
       if (data && data.length > 0) {
         const staff = data[0];
         localStorage.setItem("hospital_staff_session", JSON.stringify(staff));
         localStorage.setItem("hospital_staff_email", staff.email);
         localStorage.setItem("hospital_id", staff.hospital_id);
         toast.success(`Welcome ${staff.full_name}`);
-        setBusy(false);
         window.location.href = "/dashboard";
         return;
       }
@@ -157,7 +177,7 @@ function SignInForm() {
         <Label htmlFor="login-password">Password</Label>
         <div className="relative">
           <Input id="login-password" type={showPassword ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Temp password from admin" className="h-12 text-base pr-12" autoComplete="current-password" />
-          <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm">{showPassword ? "Hide" : "Show"}</button>
+          <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm font-bold">{showPassword ? "Hide" : "Show"}</button>
         </div>
         <p className="text-[11px] text-slate-500">Hospital staff: Use password given by your admin</p>
       </div>
