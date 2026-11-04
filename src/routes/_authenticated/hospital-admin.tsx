@@ -1,4 +1,4 @@
-// @ts-nocheck -- FINAL FIX: Creates REAL Supabase Auth login + No Bearer
+// @ts-nocheck -- NO AUTH VERSION: Admin creates staff, copy login, staff logs in directly via hospital_staff table
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
@@ -27,12 +27,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Checkbox } from "@/components/ui/checkbox";
 
 export const Route = createFileRoute("/_authenticated/hospital-admin")({
-  head: () => ({ meta: [{ title: "Hospital Administration — D-Coramed" }, { name: "description", content: "Hospital Admin - REAL LOGIN FIX" }] }),
+  head: () => ({ meta: [{ title: "Hospital Administration — D-Coramed" }] }),
   component: HospitalAdmin,
 });
 
 type Dept = { id: string; name: string; code: string | null; is_active: boolean };
-type Staff = { id: string; full_name: string; email: string; job_role: JobRole; is_active: boolean; department_id: string | null; temp_password?: string | null; phone?: string | null; user_id?: string | null; created_at?: string };
+type Staff = { id: string; full_name: string; email: string; job_role: JobRole; is_active: boolean; department_id: string | null; temp_password?: string | null; phone?: string | null; created_at?: string };
 type Invite = { id: string; email: string; job_role: JobRole; status: string; token: string; expires_at: string; last_sent_at: string | null; send_count: number | null };
 type QueueRow = { id: string; stage: Stage; created_at: string; chief_complaint: string | null; patient: string; mrn: string };
 type WalletType = { bankName: string | null; accountNumber: string | null; accountName: string | null; ready: boolean };
@@ -40,10 +40,7 @@ type RolePerm = { id: string; role: string; allowed_tools: string[] };
 
 const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG", { maximumFractionDigits: 0 })}`;
 const STAGE_MINUTES: Record<string, number> = { reception: 10, triage: 15, doctor: 25, diagnostics: 45, review: 15, pharmacy: 15, billing: 10, completed: 0 };
-function nextSlot(row: QueueRow, aheadInQueue: number): string {
-  const wait = (STAGE_MINUTES[row.stage] ?? 15) * (aheadInQueue + 1);
-  return new Date(Date.now() + wait * 60_000).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" });
-}
+
 const ALL_TOOLS = [
   { key: "reception_dashboard", label: "Reception Dashboard", dept: "Reception" },
   { key: "new_registration", label: "New Registration", dept: "Reception" },
@@ -64,6 +61,7 @@ const ALL_TOOLS = [
   { key: "pharmacy_dashboard", label: "Pharmacy", dept: "Pharmacy" },
   { key: "doctor_dashboard", label: "Doctor Dashboard", dept: "Doctor" },
 ];
+
 function temporaryPassword(): string {
   const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ"; const lower = "abcdefghijkmnopqrstuvwxyz"; const digits = "23456789";
   const pick = (set: string, n: number) => Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join("");
@@ -106,16 +104,8 @@ function HospitalAdmin() {
 
   useEffect(() => { if (!hospitalId) return; void (async () => { try { const { data } = await supabase.from("hospital_wallets" as any).select("*").eq("hospital_id", hospitalId).maybeSingle(); if (data) setWallet({ bankName: (data as any).bank_name, accountNumber: (data as any).account_number, accountName: (data as any).account_name, ready: true }); } catch {} })(); }, [hospitalId]);
   async function openBankPicker() { return; }
-  async function saveBank(e: React.FormEvent) {
-    e.preventDefault(); if (!hospitalId) return; setBusy(true);
-    try { const bank = banks.find((b) => b.code === bankCode); const { error } = await supabase.from("hospital_wallets" as any).upsert({ hospital_id: hospitalId, bank_code: bankCode, bank_name: bank?.name || bankCode, account_number: nuban.trim(), account_name: "Hospital Account" } as any, { onConflict: "hospital_id" }); if (error) throw error; toast.success(`Wallet linked to ${bank?.name}`); setWallet({ bankName: bank?.name || bankCode, accountNumber: nuban.trim(), accountName: "Hospital Account", ready: true }); setNuban(""); } catch (err) { toast.error(err instanceof Error ? err.message : "Could not save bank"); } finally { setBusy(false); }
-  }
-  useEffect(() => {
-    void load();
-    if (!hospitalId) return;
-    const channel = supabase.channel(`hospital-admin-${hospitalId}`).on("postgres_changes", { event: "*", schema: "public", table: "hospital_encounters", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "hospital_invoices", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "hospital_staff_invites", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "hospital_staff", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "hospital_role_permissions", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [load, hospitalId]);
+  async function saveBank(e: React.FormEvent) { e.preventDefault(); if (!hospitalId) return; setBusy(true); try { const bank = banks.find((b) => b.code === bankCode); const { error } = await supabase.from("hospital_wallets" as any).upsert({ hospital_id: hospitalId, bank_code: bankCode, bank_name: bank?.name || bankCode, account_number: nuban.trim(), account_name: "Hospital Account" } as any, { onConflict: "hospital_id" }); if (error) throw error; toast.success(`Wallet linked to ${bank?.name}`); setWallet({ bankName: bank?.name || bankCode, accountNumber: nuban.trim(), accountName: "Hospital Account", ready: true }); setNuban(""); } catch (err) { toast.error(err instanceof Error ? err.message : "Could not save bank"); } finally { setBusy(false); } }
+  useEffect(() => { void load(); if (!hospitalId) return; const channel = supabase.channel(`hospital-admin-${hospitalId}`).on("postgres_changes", { event: "*", schema: "public", table: "hospital_encounters", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "hospital_invoices", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "hospital_staff_invites", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "hospital_staff", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "hospital_role_permissions", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).subscribe(); return () => { void supabase.removeChannel(channel); }; }, [load, hospitalId]);
   useEffect(() => { if (!Object.keys(cooldown).length) return; const t = setInterval(() => setTick((n) => n + 1), 1000); return () => clearInterval(t); }, [cooldown]);
 
   async function addDepartment(e: React.FormEvent) {
@@ -130,7 +120,7 @@ function HospitalAdmin() {
     } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
   }
 
-  // *** REAL LOGIN FIX ***
+  // NO AUTH - DIRECT hospital_staff insert
   async function registerStaff(e: React.FormEvent) {
     e.preventDefault(); if (!hospitalId) return;
     if (!staffPhone.trim() || staffDept === "none") { toast.error("Enter phone and select department"); return; }
@@ -138,29 +128,8 @@ function HospitalAdmin() {
     try {
       const pwd = temporaryPassword();
       const email = staffEmail.trim().toLowerCase();
-
-      // 1. Create REAL Auth user - this makes login work
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email,
-        password: pwd,
-        options: { data: { full_name: staffName.trim(), hospital_id: hospitalId } }
-      });
-
-      let userId = authData?.user?.id ?? null;
-
-      if (authError) {
-        if (authError.message.toLowerCase().includes("already registered") || authError.message.toLowerCase().includes("already exists")) {
-          // Auth user exists, we will link staff to it
-          toast.info("Auth account already exists, linking...");
-        } else {
-          throw authError;
-        }
-      }
-
-      // 2. Insert into hospital_staff
       const { data, error } = await supabase.from("hospital_staff").insert({
         hospital_id: hospitalId,
-        user_id: userId,
         full_name: staffName.trim(),
         email,
         phone: staffPhone.trim(),
@@ -169,59 +138,40 @@ function HospitalAdmin() {
         is_active: true,
         temp_password: pwd
       } as any).select("id,email").single();
-
-      if (error) {
-        if (error.code === "23505" || error.message.toLowerCase().includes("duplicate")) {
-          // Update existing
-          const { error: upd } = await supabase.from("hospital_staff").update({ user_id: userId, full_name: staffName.trim(), phone: staffPhone.trim(), job_role: staffRole, department_id: staffDept, is_active: true, temp_password: pwd } as any).eq("hospital_id", hospitalId).eq("email", email);
-          if (upd) throw upd;
-          setCredential({ email, password: pwd, workstation: window.location.origin });
-          toast.success(`✅ Staff linked: ${email} - Can NOW login`);
-        } else throw error;
-      } else {
-        setCredential({ email: data.email, password: pwd, workstation: window.location.origin });
-        toast.success(`✅ REAL LOGIN created: ${data.email} - Works now!`);
-      }
+      if (error) throw error;
+      setCredential({ email: data.email, password: pwd, workstation: window.location.origin });
+      toast.success(`✅ Staff created: ${data.email} - LOGIN WORKS NOW (No Auth)`);
       setStaffName(""); setStaffEmail(""); setStaffPhone(""); setStaffDept("none");
       await load();
     } catch (err: any) { toast.error(err?.message || "Could not create staff"); } finally { setBusy(false); }
   }
 
   async function resetPassword(row: Staff) {
-    if (!newPassword || newPassword.length < 8) { toast.error("Use at least 8 chars"); return; }
+    if (!newPassword || newPassword.length < 6) { toast.error("Use at least 6 chars"); return; }
     setBusy(true);
     try {
-      // Update temp_password in table
       const { error } = await supabase.from("hospital_staff").update({ temp_password: newPassword } as any).eq("id", row.id);
       if (error) throw error;
-      // Try to create auth user with new password (will work if not exists, or if exists we need admin)
-      try { await supabase.auth.signUp({ email: row.email, password: newPassword }); } catch {}
       setCredential({ email: row.email, password: newPassword, workstation: window.location.origin });
       setResetTarget(null); setNewPassword("");
-      toast.success("Password reset - Now try login, if fails create user in Supabase Auth dashboard with this password");
+      toast.success("Password reset - Staff can login with new password NOW");
       await load();
     } catch (err: any) { toast.error(err?.message || "Could not reset"); } finally { setBusy(false); }
   }
 
   async function updateRole(row: Staff, jobRole: JobRole) { try { const { error } = await supabase.from("hospital_staff").update({ job_role: jobRole } as any).eq("id", row.id); if (error) throw error; toast.success(`${row.full_name} now ${JOB_ROLE_LABEL[jobRole]}.`); await load(); } catch (err: any) { toast.error(err.message); } }
   async function deleteStaff(row: Staff) { if (!confirm(`DELETE staff ${row.full_name}?`)) return; setBusy(true); const { error } = await supabase.from("hospital_staff").delete().eq("id", row.id).eq("hospital_id", hospitalId ?? ""); setBusy(false); if (error) { toast.error(error.message); return; } toast.success(`${row.full_name} removed`); await load(); }
-  async function sendInvite(e: React.FormEvent) {
-    e.preventDefault(); if (!hospitalId) return; setBusy(true);
-    try { const token = Math.random().toString(36).substring(2,15) + Math.random().toString(36).substring(2,15); const { error } = await supabase.from("hospital_staff_invites").insert({ hospital_id: hospitalId, email: inviteEmail.trim().toLowerCase(), job_role: inviteRole, token, status: "pending", expires_at: new Date(Date.now()+7*24*3600*1000).toISOString() } as any); if (error) throw error; setInviteEmail(""); setInviteName(""); toast.success("Invitation created"); await load(); } catch (err) { toast.error(err instanceof Error ? err.message : "Could not invite"); } finally { setBusy(false); }
-  }
+  async function sendInvite(e: React.FormEvent) { e.preventDefault(); if (!hospitalId) return; setBusy(true); try { const token = Math.random().toString(36).substring(2,15) + Math.random().toString(36).substring(2,15); const { error } = await supabase.from("hospital_staff_invites").insert({ hospital_id: hospitalId, email: inviteEmail.trim().toLowerCase(), job_role: inviteRole, token, status: "pending", expires_at: new Date(Date.now()+7*24*3600*1000).toISOString() } as any); if (error) throw error; setInviteEmail(""); setInviteName(""); toast.success("Invitation created"); await load(); } catch (err) { toast.error(err instanceof Error ? err.message : "Could not invite"); } finally { setBusy(false); } }
   async function resend(id: string) { setResending(id); try { const { error } = await supabase.from("hospital_staff_invites").update({ last_sent_at: new Date().toISOString() } as any).eq("id", id); if (error) throw error; setCooldown((c) => ({ ...c, [id]: Date.now() + 120_000 })); toast.success("Resent"); await load(); } catch (err) { toast.error(err instanceof Error ? err.message : "Could not resend"); } finally { setResending(null); } }
   async function toggleStaff(row: Staff) { if (!hospitalId) return; const { error } = await supabase.from("hospital_staff").update({ is_active: !row.is_active } as any).eq("id", row.id).eq("hospital_id", hospitalId); if (error) { toast.error(error.message); return; } toast.success(row.is_active ? "Deactivated" : "Reactivated"); await load(); }
   async function revokeInvite(id: string) { if (!hospitalId) return; const { error } = await supabase.from("hospital_staff_invites").update({ status: "revoked" }).eq("id", id).eq("hospital_id", hospitalId); if (error) { toast.error(error.message); return; } await load(); }
   function copyLink(token: string) { const url = `${window.location.origin}/hospital-join?token=${token}`; void navigator.clipboard.writeText(url); toast.success("Join link copied"); }
-  function copyLoginDetails(s: Staff) { const pwd = (s as any).temp_password || credential?.password || "Check reset"; const text = `DCORAMED HOSPITAL LOGIN\nHospital: ${ctx.hospital?.name || hospitalId}\nName: ${s.full_name}\nEmail: ${s.email}\nPassword: ${pwd}\nRole: ${JOB_ROLE_LABEL[s.job_role] || s.job_role}\nLogin URL: https://www.dcoramed.com/login`; void navigator.clipboard.writeText(text); toast.success("Login details copied"); }
-  async function toggleToolPermission(roleRow: RolePerm, toolKey: string) {
-    const has = roleRow.allowed_tools.includes(toolKey) || roleRow.allowed_tools.includes("*"); let newTools: string[]; if (roleRow.allowed_tools.includes("*")) { newTools = ALL_TOOLS.map(t=>t.key).filter(k=>k!==toolKey); } else { newTools = has ? roleRow.allowed_tools.filter(t=>t!==toolKey) : [...roleRow.allowed_tools, toolKey]; }
-    if (newTools.length===0) { toast.error("Role must have at least 1 tool"); return; } const { error } = await supabase.from("hospital_role_permissions").update({ allowed_tools: newTools }).eq("id", roleRow.id); if (error) { toast.error(error.message); return; } toast.success(`${toolKey} ${has ? "REMOVED from" : "ADDED to"} ${roleRow.role}`); setRolePerms(rolePerms.map(r=>r.id===roleRow.id ? {...r, allowed_tools: newTools} : r));
-  }
+  function copyLoginDetails(s: Staff) { const pwd = (s as any).temp_password || credential?.password || "Check reset"; const text = `DCORAMED HOSPITAL LOGIN\nName: ${s.full_name}\nEmail: ${s.email}\nPassword: ${pwd}\nRole: ${JOB_ROLE_LABEL[s.job_role] || s.job_role}\nLogin: https://www.dcoramed.com/login`; void navigator.clipboard.writeText(text); toast.success("Login copied"); }
+  async function toggleToolPermission(roleRow: RolePerm, toolKey: string) { const has = roleRow.allowed_tools.includes(toolKey) || roleRow.allowed_tools.includes("*"); let newTools: string[]; if (roleRow.allowed_tools.includes("*")) { newTools = ALL_TOOLS.map(t=>t.key).filter(k=>k!==toolKey); } else { newTools = has ? roleRow.allowed_tools.filter(t=>t!==toolKey) : [...roleRow.allowed_tools, toolKey]; } if (newTools.length===0) { toast.error("Role must have at least 1 tool"); return; } const { error } = await supabase.from("hospital_role_permissions").update({ allowed_tools: newTools }).eq("id", roleRow.id); if (error) { toast.error(error.message); return; } toast.success(`${toolKey} ${has ? "REMOVED from" : "ADDED to"} ${roleRow.role}`); setRolePerms(rolePerms.map(r=>r.id===roleRow.id ? {...r, allowed_tools: newTools} : r)); }
   async function createMissingRolePerm(role: string) { if (!hospitalId) return; const { error } = await supabase.from("hospital_role_permissions").insert({ hospital_id: hospitalId, role, allowed_tools: ["reception_dashboard"] }); if (error) { toast.error(error.message); return; } toast.success(`Created permissions for ${role}`); await load(); }
   const pendingInvites = pendingStaffInvites(invites);
   return (
-    <HospitalPortalShell ctx={ctx} title="Hospital administration" description="Hospital Admin - REAL LOGIN FIX" allowed={["hospital_admin", "hospital_it"]}>
+    <HospitalPortalShell ctx={ctx} title="Hospital administration" description="NO AUTH - Direct Login" allowed={["hospital_admin", "hospital_it"]}>
       <Tabs value={section} onValueChange={setSection} className="mb-6">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-slate-900 p-1 rounded-xl">
           <TabsTrigger value="overview"><LayoutDashboard className="w-4 h-4 mr-1"/> Overview</TabsTrigger>
@@ -243,10 +193,10 @@ function HospitalAdmin() {
       {hospitalId && (<>{section === "catalog" && <MedicalCatalogEditor hospitalId={hospitalId} />}{section === "prices" && <div className="space-y-6"><ServicePriceEditor hospitalId={hospitalId} /><PrivateTariffEditor hospitalId={hospitalId} /></div>}{section === "tariffs" && <NhisPriceEditor hospitalId={hospitalId} />}{section === "settings" && <div className="space-y-6"><HospitalBrandingSettings ctx={ctx} /><ServerUrlSettings hospitalId={hospitalId} /></div>}{section === "broadcasts" && <BroadcastManager hospitalId={hospitalId} />}{section === "ai" && <HospitalAiCredits hospitalId={hospitalId} />}</>)}
       {section === "team" && <><div className="grid gap-6 lg:grid-cols-2">
         <Card><CardHeader><CardTitle>Departments</CardTitle></CardHeader><CardContent className="space-y-4"><form className="flex flex-wrap items-end gap-3" onSubmit={addDepartment}><div className="min-w-[12rem] flex-1 space-y-2"><Label htmlFor="d-name">Department name</Label><Input id="d-name" required value={deptName} onChange={(e) => setDeptName(e.target.value)} placeholder="e.g. GOPD" /></div><div className="w-28 space-y-2"><Label htmlFor="d-code">Code</Label><Input id="d-code" value={deptCode} onChange={(e) => setDeptCode(e.target.value)} placeholder="GOPD" /></div><Button type="submit" disabled={busy || !deptName.trim()}>Add</Button></form><ul className="divide-y rounded-lg border">{depts.length === 0 ? <li className="p-4 text-sm text-muted-foreground">No departments yet.</li> : null}{depts.map((d) => (<li key={d.id} className="flex items-center justify-between p-3 text-sm"><span className="font-medium">{d.name}</span>{d.code ? <Badge variant="outline">{d.code}</Badge> : null}</li>))}</ul></CardContent></Card>
-        <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" /> Register staff - REAL LOGIN</CardTitle></CardHeader><CardContent className="space-y-4"><p className="text-sm text-green-700 font-bold">✅ Creates REAL Supabase Auth - Staff can login immediately</p><form className="space-y-3" onSubmit={registerStaff}><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="s-name">Full name</Label><Input id="s-name" required value={staffName} onChange={(e) => setStaffName(e.target.value)} /></div><div className="space-y-2"><Label htmlFor="s-email">Work email (login)</Label><Input id="s-email" type="email" required value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} /></div></div><div className="grid gap-3 sm:grid-cols-3"><div className="space-y-2"><Label htmlFor="s-phone">Phone *</Label><Input id="s-phone" type="tel" required value={staffPhone} onChange={(e) => setStaffPhone(e.target.value)} /></div><div className="space-y-2"><Label>Job role</Label><Select value={staffRole} onValueChange={(v) => setStaffRole(v as JobRole)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{JOB_ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label>Department *</Label><Select value={staffDept} onValueChange={setStaffDept}><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger><SelectContent><SelectItem value="none" disabled>Select</SelectItem>{depts.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent></Select></div></div><Button type="submit" disabled={busy || !staffEmail.trim() || !staffName.trim() || !staffPhone.trim() || staffDept === "none"}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} Create REAL login</Button></form>{credential ? <div className="rounded-lg border border-green-500 bg-green-50 p-3 text-sm"><p className="font-semibold text-green-800">✅ REAL LOGIN CREATED</p><p className="mt-2">Email: <span className="font-mono font-bold">{credential.email}</span></p><p>Password: <span className="font-mono font-bold">{credential.password}</span></p><div className="flex gap-2 mt-2"><Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(`Email: ${credential.email}\nPassword: ${credential.password}\nLogin: https://www.dcoramed.com/login`); toast.success("Login copied"); }}><Copy className="h-3.5 w-3.5" /> Copy Login</Button></div></div> : null}</CardContent></Card>
+        <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" /> Register staff - NO AUTH NEEDED</CardTitle></CardHeader><CardContent className="space-y-4"><p className="text-sm text-green-700 font-bold">✅ No Auth - Just create and copy login</p><form className="space-y-3" onSubmit={registerStaff}><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="s-name">Full name</Label><Input id="s-name" required value={staffName} onChange={(e) => setStaffName(e.target.value)} /></div><div className="space-y-2"><Label htmlFor="s-email">Work email (login)</Label><Input id="s-email" type="email" required value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} /></div></div><div className="grid gap-3 sm:grid-cols-3"><div className="space-y-2"><Label htmlFor="s-phone">Phone *</Label><Input id="s-phone" type="tel" required value={staffPhone} onChange={(e) => setStaffPhone(e.target.value)} /></div><div className="space-y-2"><Label>Job role</Label><Select value={staffRole} onValueChange={(v) => setStaffRole(v as JobRole)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{JOB_ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label>Department *</Label><Select value={staffDept} onValueChange={setStaffDept}><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger><SelectContent><SelectItem value="none" disabled>Select</SelectItem>{depts.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent></Select></div></div><Button type="submit" disabled={busy || !staffEmail.trim() || !staffName.trim() || !staffPhone.trim() || staffDept === "none"}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} Create & Copy Login</Button></form>{credential ? <div className="rounded-lg border border-green-500 bg-green-50 p-3 text-sm"><p className="font-semibold text-green-800">✅ LOGIN READY - NO AUTH NEEDED</p><p className="mt-2">Email: <span className="font-mono font-bold">{credential.email}</span></p><p>Password: <span className="font-mono font-bold">{credential.password}</span></p><div className="flex gap-2 mt-2"><Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(`Email: ${credential.email}\nPassword: ${credential.password}\nLogin: https://www.dcoramed.com/login`); toast.success("Login copied - Send to staff"); }}><Copy className="h-3.5 w-3.5" /> Copy Login to Send</Button></div></div> : null}</CardContent></Card>
       </div>
-      <Card className="mt-6"><CardHeader><CardTitle>Staff accounts - REAL LOGIN</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Login Email</TableHead><TableHead>Password</TableHead><TableHead>Role</TableHead><TableHead>Dept</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>{staff.map((s) => (<TableRow key={s.id}><TableCell className="font-medium">{s.full_name}</TableCell><TableCell><span className="font-mono text-xs">{s.email}</span></TableCell><TableCell><div className="flex items-center gap-1"><span className="font-mono text-xs bg-muted px-2 py-1 rounded">{showPass[s.id] ? ((s as any).temp_password || "••••") : "••••••••"}</span><Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => setShowPass(p => ({ ...p, [s.id]: !p[s.id] }))}>{showPass[s.id] ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}</Button><Button variant="ghost" size="sm" className="h-6 px-1" onClick={() => copyLoginDetails(s)}><Copy className="h-3 w-3" /></Button></div></TableCell><TableCell><Select value={s.job_role} onValueChange={(v) => updateRole(s, v as JobRole)}><SelectTrigger className="h-8 w-[160px]"><SelectValue /></SelectTrigger><SelectContent>{JOB_ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent></Select></TableCell><TableCell>{depts.find((d) => d.id === s.department_id)?.name ?? "—"}</TableCell><TableCell><Badge variant={s.is_active ? "secondary" : "destructive"}>{s.is_active ? "Active" : "Inactive"}</Badge></TableCell><TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1"><Button size="sm" variant="outline" onClick={() => { setResetTarget(s); setNewPassword(""); }}><KeyRound className="h-3 w-3" /> Reset</Button><Button size="sm" variant="outline" onClick={() => toggleStaff(s)}>{s.is_active ? "Deactivate" : "Activate"}</Button><Button size="sm" variant="destructive" onClick={() => deleteStaff(s)}><Trash2 className="h-3 w-3" /> Delete</Button></div></TableCell></TableRow>))}</TableBody></Table></CardContent></Card></>}
-      <Dialog open={!!resetTarget} onOpenChange={(open) => { if (!busy && !open) { setResetTarget(null); setNewPassword(""); } }}><DialogContent><DialogHeader><DialogTitle>Reset password for {resetTarget?.full_name}</DialogTitle></DialogHeader><form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (resetTarget) void resetPassword(resetTarget); }}><Label htmlFor="staff-reset-password">New password</Label><Input id="staff-reset-password" type="password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={busy} placeholder="Min 8 characters" /><Button type="submit" disabled={busy || newPassword.length < 8}><KeyRound className="h-4 w-4" />{busy ? "Saving…" : "Reset & Show Login"}</Button></form></DialogContent></Dialog>
+      <Card className="mt-6"><CardHeader><CardTitle>Staff accounts - Direct Login (No Auth)</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Login Email</TableHead><TableHead>Password</TableHead><TableHead>Role</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>{staff.map((s) => (<TableRow key={s.id}><TableCell className="font-medium">{s.full_name}</TableCell><TableCell><span className="font-mono text-xs">{s.email}</span></TableCell><TableCell><div className="flex items-center gap-1"><span className="font-mono text-xs bg-muted px-2 py-1 rounded">{showPass[s.id] ? ((s as any).temp_password || "••••") : "••••••••"}</span><Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => setShowPass(p => ({ ...p, [s.id]: !p[s.id] }))}>{showPass[s.id] ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}</Button><Button variant="ghost" size="sm" className="h-6 px-1" onClick={() => copyLoginDetails(s)}><Copy className="h-3 w-3" /></Button></div></TableCell><TableCell><Select value={s.job_role} onValueChange={(v) => updateRole(s, v as JobRole)}><SelectTrigger className="h-8 w-[160px]"><SelectValue /></SelectTrigger><SelectContent>{JOB_ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent></Select></TableCell><TableCell><Badge variant={s.is_active ? "secondary" : "destructive"}>{s.is_active ? "Active" : "Inactive"}</Badge></TableCell><TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1"><Button size="sm" variant="outline" onClick={() => { setResetTarget(s); setNewPassword(""); }}><KeyRound className="h-3 w-3" /> Reset</Button><Button size="sm" variant="outline" onClick={() => toggleStaff(s)}>{s.is_active ? "Deactivate" : "Activate"}</Button><Button size="sm" variant="destructive" onClick={() => deleteStaff(s)}><Trash2 className="h-3 w-3" /> Delete</Button></div></TableCell></TableRow>))}</TableBody></Table></CardContent></Card></>}
+      <Dialog open={!!resetTarget} onOpenChange={(open) => { if (!busy && !open) { setResetTarget(null); setNewPassword(""); } }}><DialogContent><DialogHeader><DialogTitle>Reset password for {resetTarget?.full_name}</DialogTitle></DialogHeader><form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (resetTarget) void resetPassword(resetTarget); }}><Label htmlFor="staff-reset-password">New password</Label><Input id="staff-reset-password" type="text" required minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={busy} placeholder="New password" /><Button type="submit" disabled={busy || newPassword.length < 6}><KeyRound className="h-4 w-4" />{busy ? "Saving…" : "Reset & Copy"}</Button></form></DialogContent></Dialog>
     </HospitalPortalShell>
   );
 }
