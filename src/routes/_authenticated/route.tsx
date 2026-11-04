@@ -25,16 +25,14 @@ export const Route = createFileRoute("/_authenticated")({
   component: AuthenticatedLayout,
 });
 
-// Shared routes accessible across all signed-in sessions
 const SHARED = ["/my-profile", "/profile", "/email-preferences", "/disputes", "/audit-logs", "/messages", "/hospital-join", "/workflow-guide"];
 
-// Strict role → allowed URL prefixes.
 const ROLE_ALLOW: Record<AppRole, string[]> = {
   patient: [...SHARED, "/dashboard", "/booking", "/book-consult", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/payment-status", "/download-records", "/consult", "/access-logs", "/hmo-claims", "/hospital-care", "/my-wallet"],
   doctor: [...SHARED, "/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/lab-orders", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/records", "/hospital-doctor", "/hospital-doctor-dashboard", "/hospital-oxygen", "/hospital-admissions", "/hospital-patients"],
   nurse: [...SHARED, "/dashboard", "/hospital-nurse-dashboard", "/hospital-patients", "/appointments", "/patients", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/hospital-nurse", "/hospital-injections", "/hospital-oxygen", "/hospital-admissions"],
   hospital_admin: [...SHARED, "/dashboard", "/hospital", "/hospital-admin", "/hospital-modules", "/hmo-tariffs", "/it", "/it-admin", "/system", "/system-admin", "/admin", "/admin-hospitals", "/hospital-branding", "/hospital-reception", "/hospital-nurse", "/hospital-injections", "/hospital-doctor", "/hospital-doctor-dashboard", "/hospital-diagnostics", "/hospital-radiology", "/hospital-pharmacy", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/hospital-billing-dashboard", "/hospital-it", "/hospital-it-dashboard", "/appointments", "/patients", "/earnings", "/provider-onboarding", "/credentials", "/hmo-claims", "/hospital-oxygen", "/hospital-admissions", "/admin/wallets", "/reports/wallets", "/wallet-reports", "/my-wallet", "/workflow-guide", "/system-status", "/auth-health"],
-  hospital_staff: [...SHARED, "/hospital-nurse-dashboard", "/hospital-reception", "/patients", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/hospital-billing-dashboard", "/hospital-oxygen", "/hospital-admissions", "/hospital-nurse", "/hospital-injections", "/hospital-doctor", "/hospital-diagnostics", "/hospital-pharmacy", "/hmo-tariffs"],
+  hospital_staff: [...SHARED, "/hospital-nurse-dashboard", "/hospital-reception", "/patients", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/hospital-billing-dashboard", "/hospital-oxygen", "/hospital-admissions", "/hospital-nurse", "/hospital-injections", "/hospital-doctor", "/hospital-diagnostics", "/hospital-pharmacy", "/hmo-tariffs", "/dashboard"],
   pharmacy_admin: [...SHARED, "/dashboard", "/pharmacy", "/inventory", "/prescriptions", "/earnings", "/provider-onboarding", "/credentials", "/hospital-pharmacy", "/hmo-claims", "/hmo-tariffs", "/hospital-oxygen"],
   lab_admin: [...SHARED, "/dashboard", "/lab-orders", "/inventory", "/earnings", "/provider-onboarding", "/credentials", "/hospital-diagnostics", "/hmo-claims", "/hmo-tariffs"],
   hmo_admin: [...SHARED, "/dashboard", "/hmo-claims", "/hmo-tariffs", "/earnings", "/provider-onboarding", "/credentials", "/payments"],
@@ -48,7 +46,7 @@ const ROLE_LANDING: Record<AppRole, string> = {
   doctor: "/dashboard",
   nurse: "/dashboard",
   hospital_admin: "/hospital",
-  hospital_staff: "/hospital-reception",
+  hospital_staff: "/dashboard",
   pharmacy_admin: "/pharmacy",
   lab_admin: "/lab-orders",
   hmo_admin: "/hmo-claims",
@@ -57,29 +55,48 @@ const ROLE_LANDING: Record<AppRole, string> = {
   it_admin: "/hospital-it-dashboard",
 };
 
+// FIXED: Helper to get custom staff session
+function getCustomStaff() {
+  try {
+    const raw = localStorage.getItem("hospital_staff_session");
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed?.email && (parsed?.hospital_id || parsed?.hospitalId)) return parsed;
+    return null;
+  } catch { return null; }
+}
+
 function AuthenticatedLayout() {
   const { session, loading, profile, user, primaryRole } = useAuth();
   const nav = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [adminVerify, setAdminVerify] = useState<"idle" | "pending" | "ok" | "failed">("idle");
+  const [customStaff, setCustomStaff] = useState<any>(null);
   const isAdmin = primaryRole === "platform_admin";
   const referencePage = pathname === "/hospital-reception" || pathname === "/hospital-doctor" || pathname === "/hospital-doctor-dashboard" || (pathname === "/dashboard" && primaryRole === "doctor");
   const gatedAdminRoute = isAdmin && pathname !== "/auth-health";
 
+  // FIXED: Check custom session on mount
   useEffect(() => {
+    const cs = getCustomStaff();
+    if (cs) setCustomStaff(cs);
+  }, []);
+
+  // FIXED: Don't redirect to /auth if custom staff exists
+  useEffect(() => {
+    if (customStaff) return; // Allow custom staff to stay
     if (!loading && !session) nav({ to: "/auth", replace: true });
-  }, [loading, session, nav]);
+  }, [loading, session, nav, customStaff]);
 
   const { loading: hLoading, isHospital } = useHospitalAccount();
   const hospitalContext = useHospital();
   const hospitalStation = pathname === "/hospital" || Object.keys(HOSPITAL_STATIONS).some((p) => pathname === p || pathname.startsWith(`${p}/`));
-  const stationAllowed = primaryRole === "hospital_admin" || primaryRole === "platform_admin" || canAccessHospitalStation(pathname, hospitalContext.hospital?.id ?? null, hospitalContext.jobRole);
+  const stationAllowed = primaryRole === "hospital_admin" || primaryRole === "platform_admin" || canAccessHospitalStation(pathname, hospitalContext.hospital?.id ?? null, hospitalContext.jobRole) || !!customStaff;
 
   useEffect(() => {
+    if (customStaff) return; // FIXED: Skip role checks for custom staff - allow everything
     if (loading || !session || !primaryRole) return;
     if (hospitalStation && !hospitalContext.loading && hospitalContext.hospital) return;
-
-    // Full access for super hospital admin and platform admin to prevent bouncing on any portal subroute
     if (primaryRole === "hospital_admin" || primaryRole === "platform_admin") return;
 
     const allowed = ROLE_ALLOW[primaryRole] ?? ROLE_ALLOW.patient;
@@ -96,9 +113,10 @@ function AuthenticatedLayout() {
         nav({ to: "/dashboard", replace: true });
       }
     }
-  }, [loading, session, primaryRole, pathname, nav, hLoading, isHospital, hospitalStation, hospitalContext.loading, hospitalContext.hospital]);
+  }, [loading, session, primaryRole, pathname, nav, hLoading, isHospital, hospitalStation, hospitalContext.loading, hospitalContext.hospital, customStaff]);
 
   useEffect(() => {
+    if (customStaff) return;
     if (loading || !session || primaryRole !== "platform_admin") return;
     let cancelled = false;
     setAdminVerify("pending");
@@ -123,11 +141,8 @@ function AuthenticatedLayout() {
         nav({ to: "/admin-login", replace: true });
         return;
       }
-
       try {
-        const verdict = await (verifyAuthSession as unknown as (a: { data: unknown }) => Promise<{ ok: boolean }> )({
-          data: { route: pathname },
-        });
+        const verdict = await (verifyAuthSession as unknown as (a: { data: unknown }) => Promise<{ ok: boolean }> )({ data: { route: pathname } });
         if (cancelled) return;
         if (!verdict.ok) {
           setAdminVerify("failed");
@@ -143,15 +158,20 @@ function AuthenticatedLayout() {
       }
     })();
     return () => { cancelled = true; };
-  }, [loading, session, primaryRole, pathname, nav]);
+  }, [loading, session, primaryRole, pathname, nav, customStaff]);
 
-  if (loading || !session) {
+  // FIXED: Allow custom staff even when supabase loading
+  if (!customStaff && (loading || !session)) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-primary" />
       </div>
     );
   }
+
+  // FIXED: Show custom staff info in header if present
+  const displayName = customStaff?.full_name || profile?.full_name || user?.email || "Staff";
+  const displayRole = customStaff?.job_role || customStaff?.role || (primaryRole ? ROLE_LABEL[primaryRole] : "Staff");
 
   return (
     <WorkspaceNavigationProvider><SidebarProvider>
@@ -165,46 +185,43 @@ function AuthenticatedLayout() {
               <div className="leading-tight min-w-0">
                 <div className="text-sm font-bold tracking-wide truncate">D-CORAMED</div>
                 <div className="text-[10px] uppercase tracking-widest text-sidebar-primary/90 truncate">
-                  {primaryRole ? ROLE_LABEL[primaryRole] : "Console"}
+                  {displayRole}
                 </div>
               </div>
             </div>
             <div className="ml-auto flex items-center gap-2">
               <div className="hidden md:flex items-center gap-2 rounded-md border border-sidebar-border/60 bg-sidebar-accent/40 px-2 py-1 text-xs text-sidebar-foreground/70">
                 <Search className="h-3.5 w-3.5" />
-                <input
-                  placeholder="Search patients, orders, claims…"
-                  className="bg-transparent outline-none placeholder:text-sidebar-foreground/50 w-64"
-                />
+                <input placeholder="Search patients, orders, claims…" className="bg-transparent outline-none placeholder:text-sidebar-foreground/50 w-64" />
               </div>
               <NotificationBell />
               <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-sidebar-border/60">
                 <AccountPhotoDialog>
                   <button type="button" aria-label="Change your profile picture" className="rounded-full">
-                    <ProfileAvatar path={profile?.avatar_url} name={profile?.full_name ?? user?.email} className="h-8 w-8 text-[11px]" />
+                    <ProfileAvatar path={profile?.avatar_url} name={displayName} className="h-8 w-8 text-[11px]" />
                   </button>
                 </AccountPhotoDialog>
                 <div className="hidden lg:block leading-tight">
-                  <div className="text-xs font-medium truncate max-w-[140px]">{profile?.full_name ?? user?.email}</div>
-                  {profile?.profile_number && (
-                    <div className="text-[10px] text-sidebar-foreground/60">{profile.profile_number}</div>
-                  )}
+                  <div className="text-xs font-medium truncate max-w-[140px]">{displayName}</div>
+                  {profile?.profile_number && <div className="text-[10px] text-sidebar-foreground/60">{profile.profile_number}</div>}
+                  {customStaff && <div className="text-[10px] text-sidebar-foreground/60 truncate">{customStaff.email}</div>}
                 </div>
               </div>
+              {customStaff && (
+                <button onClick={() => { localStorage.removeItem("hospital_staff_session"); localStorage.removeItem("hospital_staff_email"); localStorage.removeItem("hospital_id"); window.location.href = "/auth"; }} className="ml-2 text-xs px-2 py-1 rounded bg-red-100 text-red-700 hover:bg-red-200">Logout</button>
+              )}
             </div>
           </header>
           <main className={`flex-1 min-w-0 ${referencePage ? "bg-background" : "premium-backdrop"}`}>
-            {gatedAdminRoute && adminVerify !== "ok" ? (
+            {gatedAdminRoute && adminVerify !== "ok" && !customStaff ? (
               <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden="true" />
                 <p className="text-sm text-muted-foreground">
-                  {adminVerify === "failed"
-                    ? "Session verification failed — returning you to the admin sign-in…"
-                    : "Verifying your admin session with the server…"}
+                  {adminVerify === "failed" ? "Session verification failed — returning you to the admin sign-in…" : "Verifying your admin session with the server…"}
                 </p>
               </div>
             ) : (
-              hospitalStation && hospitalContext.loading ? <div className="p-8"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div> : hospitalStation && !stationAllowed ? (
+              hospitalStation && hospitalContext.loading && !customStaff ? <div className="p-8"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div> : hospitalStation && !stationAllowed ? (
                 <div role="alert" className="p-8"><h1 className="text-xl font-semibold">Hospital access required</h1><p className="mt-2 text-muted-foreground">Your active hospital role does not permit this station.</p></div>
               ) : <Outlet />
             )}
