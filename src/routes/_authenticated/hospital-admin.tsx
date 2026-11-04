@@ -39,7 +39,6 @@ type WalletType = { bankName: string | null; accountNumber: string | null; accou
 type RolePerm = { id: string; role: string; allowed_tools: string[] };
 
 const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG", { maximumFractionDigits: 0 })}`;
-const STAGE_MINUTES: Record<string, number> = { reception: 10, triage: 15, doctor: 25, diagnostics: 45, review: 15, pharmacy: 15, billing: 10, completed: 0 };
 
 const ALL_TOOLS = [
   { key: "reception_dashboard", label: "Reception Dashboard", dept: "Reception" },
@@ -120,7 +119,7 @@ function HospitalAdmin() {
     } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
   }
 
-  // NO AUTH - DIRECT hospital_staff insert
+  // NO AUTH - DIRECT INSERT
   async function registerStaff(e: React.FormEvent) {
     e.preventDefault(); if (!hospitalId) return;
     if (!staffPhone.trim() || staffDept === "none") { toast.error("Enter phone and select department"); return; }
