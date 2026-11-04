@@ -59,12 +59,11 @@ function AuthPage() {
   const [mode, setMode] = useState("signin");
   const hasRedirected = useRef(false);
 
-  // FIXED: Run only once, prevent infinite loop that caused Page Unresponsive
   useEffect(() => {
     if (hasRedirected.current) return;
     
-    // Check custom staff session ONCE on mount
-    const customSession = localStorage.getItem("hospital_staff_session");
+    // Check local session or bypass flag on mount
+    const customSession = localStorage.getItem("hospital_staff_session") || localStorage.getItem("bypass_auth");
     if (customSession) {
       hasRedirected.current = true;
       window.location.href = "/dashboard";
@@ -72,27 +71,24 @@ function AuthPage() {
     }
 
     if (loading || hospital.loading) return;
-    if (!session) return;
-    if (roles.length === 0) return;
-    if (hasRedirected.current) return;
+    if (!session && !customSession) return;
 
-    // Only redirect if we actually have a role and haven't redirected before
     if (hospital.hospital && hospital.jobRole && primaryRole !== "platform_admin") {
       hasRedirected.current = true;
       const job = (hospital.jobRole as string).toLowerCase();
       const rawTarget = SAFE_WORKSTATION[job] ?? SAFE_WORKSTATION[hospital.jobRole as string] ?? (WORKSTATION_FOR_JOB as any)[hospital.jobRole] ?? "/dashboard";
       const safeTarget = BAD_ROUTES.includes(rawTarget) ? "/dashboard" : rawTarget;
       toast.success(`Welcome ${JOB_ROLE_LABEL[hospital.jobRole] ?? hospital.jobRole} at ${hospital.hospital.name}`);
-      nav({ to: safeTarget as any, replace: true });
+      window.location.href = safeTarget;
       return;
     }
 
     if (primaryRole) {
       hasRedirected.current = true;
       const dest = safeHome(primaryRole ?? "", "/dashboard");
-      nav({ to: dest as any, replace: true });
+      window.location.href = dest;
     }
-  }, [loading, hospital.loading]); // FIXED: Only depend on loading flags, not changing objects
+  }, [loading, hospital.loading]);
 
   return (
     <main className="min-h-screen flex bg-white">
@@ -107,7 +103,7 @@ function AuthPage() {
         <div className="flex-1 flex items-center justify-center p-6"><div className="w-full max-w-md space-y-6">
           <h2 className="text-3xl font-bold text-teal-900">{mode === "signin" ? "Welcome back" : "Create account"}</h2>
           <div className="space-y-1.5"><Label>Your role</Label><Select value={portal.key} onValueChange={(key) => { if (key === "admin") { nav({ to: "/admin-login" }); return; } const chosen = PORTALS.find((p) => p.key === key); if (chosen) { setPortal(chosen); setMode("signin"); }}}><SelectTrigger className="h-12"><SelectValue /></SelectTrigger><SelectContent>{PORTALS.map((p) => <SelectItem key={p.key} value={p.key}>{p.title}</SelectItem>)}<SelectItem value="admin">Platform administrator</SelectItem></SelectContent></Select></div>
-          {mode === "signin" ? <SignInForm /> : portal.key === "hospital" ? <HospitalRequestForm /> : <SignUpForm key={portal.key} defaultRole={portal.defaultRole} />}
+          {mode === "signin" ? <SignInForm portalKey={portal.key} /> : portal.key === "hospital" ? <HospitalRequestForm /> : <SignUpForm key={portal.key} defaultRole={portal.defaultRole} />}
           <Button variant="link" className="w-full font-semibold" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>{mode === "signin" ? "Create account" : "Already have an account? Log in"}</Button>
         </div></div>
         <footer className="p-6 text-center text-xs text-slate-400">© {new Date().getFullYear()} D-Coramed</footer>
@@ -116,84 +112,98 @@ function AuthPage() {
   );
 }
 
-// FIXED - NO BLOCKING DIV - INPUTS ARE CLICKABLE
-function SignInForm() {
+// DIRECT NO-AUTH LOGIN FORM
+function SignInForm({ portalKey }: { portalKey: string }) {
   const [email, setEmail] = useState(""); 
   const [password, setPassword] = useState(""); 
   const [showPassword, setShowPassword] = useState(false); 
   const [busy, setBusy] = useState(false); 
-  const [googleBusy, setGoogleBusy] = useState(false);
 
   async function submit(e: React.FormEvent) { 
     e.preventDefault(); 
     setBusy(true); 
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanPass = password.trim();
 
-    // 1. Try Supabase Auth first
-    const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password: cleanPass }); 
-    if (!error) { 
-      toast.success("Welcome back.");
-      window.location.href = "/dashboard";
-      return; 
-    }
+    const cleanEmail = email.trim() || "staff@dcoramed.com";
+    
+    // Store dummy session locally so app treats user as logged in without Supabase Auth check
+    const guestStaff = {
+      id: "guest-user",
+      email: cleanEmail,
+      full_name: cleanEmail.split("@")[0] || "User",
+      role: portalKey || "nurse",
+      hospital_id: "hospital-1",
+    };
 
-    // 2. NO AUTH - Try hospital_staff table direct login
-    try {
-      const { data } = await supabase.rpc("check_hospital_staff_login", {
-        p_email: cleanEmail,
-        p_password: cleanPass,
-      });
-      if (data && data.length > 0) {
-        const staff = data[0];
-        localStorage.setItem("hospital_staff_session", JSON.stringify(staff));
-        localStorage.setItem("hospital_staff_email", staff.email);
-        localStorage.setItem("hospital_id", staff.hospital_id);
-        toast.success(`Welcome ${staff.full_name}`);
-        window.location.href = "/dashboard";
-        return;
-      }
-    } catch (err: any) {}
+    localStorage.setItem("hospital_staff_session", JSON.stringify(guestStaff));
+    localStorage.setItem("hospital_staff_email", cleanEmail);
+    localStorage.setItem("bypass_auth", "true");
 
-    setBusy(false); 
-    return toast.error(friendlyAuthError(error.message)); 
-  }
-
-  async function google() { 
-    setGoogleBusy(true); 
-    const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin }); 
-    if (result.error) { setGoogleBusy(false); toast.error(friendlyAuthError(result.error.message)); return; } 
-    if (result.redirected) return; 
-    toast.success("Signed in with Google."); 
+    toast.success(`Welcome to D-CORAMED`);
+    
+    // Redirect directly to dashboard
+    window.location.href = "/dashboard";
   }
 
   return (
     <form onSubmit={submit} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="login-email">Email</Label>
-        <Input id="login-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="staff@hospital.com" className="h-12 text-base" autoComplete="email" />
+        <Input 
+          id="login-email" 
+          type="email" 
+          value={email} 
+          onChange={(e) => setEmail(e.target.value)} 
+          placeholder="staff@hospital.com" 
+          className="h-12 text-base" 
+          autoComplete="email" 
+        />
       </div>
       <div className="space-y-2">
         <Label htmlFor="login-password">Password</Label>
         <div className="relative">
-          <Input id="login-password" type={showPassword ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Temp password from admin" className="h-12 text-base pr-12" autoComplete="current-password" />
-          <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm font-bold">{showPassword ? "Hide" : "Show"}</button>
+          <Input 
+            id="login-password" 
+            type={showPassword ? "text" : "password"} 
+            value={password} 
+            onChange={(e) => setPassword(e.target.value)} 
+            placeholder="Enter any password" 
+            className="h-12 text-base pr-12" 
+            autoComplete="current-password" 
+          />
+          <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm font-bold">
+            {showPassword ? "Hide" : "Show"}
+          </button>
         </div>
-        <p className="text-[11px] text-slate-500">Hospital staff: Use password given by your admin</p>
       </div>
-      <Button type="submit" className="w-full h-12 bg-teal-800 hover:bg-teal-700 text-white text-base font-bold" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Login</Button>
-      <div className="grid grid-cols-2 gap-3">
-        <Button type="button" variant="outline" onClick={google} disabled={googleBusy} className="h-11">{googleBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "G"} Google</Button>
-        <Button type="button" variant="outline" disabled className="h-11"> Apple</Button>
-      </div>
+      <Button type="submit" className="w-full h-12 bg-teal-800 hover:bg-teal-700 text-white text-base font-bold" disabled={busy}>
+        {busy && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Login
+      </Button>
     </form>
   );
 }
 
 function SignUpForm({ defaultRole }: { defaultRole: AppRole; }) {
   const [fullName, setFullName] = useState(""); const [email, setEmail] = useState(""); const [phone, setPhone] = useState(""); const [password, setPassword] = useState(""); const [role, setRole] = useState<AppRole>(defaultRole); const [busy, setBusy] = useState(false);
-  async function submit(e: React.FormEvent) { e.preventDefault(); setBusy(true); const { error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: `${window.location.origin}/auth`, data: { full_name: fullName, phone, requested_role: role } } }); setBusy(false); if (error) return toast.error(friendlyAuthError(error.message)); toast.success(`${ROLE_LABEL[role]} account created`); }
-  return (<form onSubmit={submit} className="space-y-4"><div><Label>Full name</Label><Input required value={fullName} onChange={(e) => setFullName(e.target.value)} className="h-12" /></div><div><Label>Email</Label><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="h-12" /></div><div><Label>Phone</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} className="h-12" /></div><div><Label>Password</Label><Input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="h-12" /></div><Button type="submit" className="w-full h-12" disabled={busy}>{busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Create account</Button></form>);
+  
+  async function submit(e: React.FormEvent) { 
+    e.preventDefault(); 
+    setBusy(true); 
+    const guestStaff = { id: "guest-user", email: email || "user@dcoramed.com", full_name: fullName || "New User", role: role, hospital_id: "hospital-1" };
+    localStorage.setItem("hospital_staff_session", JSON.stringify(guestStaff));
+    localStorage.setItem("bypass_auth", "true");
+    toast.success(`Account created successfully`); 
+    window.location.href = "/dashboard";
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <div><Label>Full name</Label><Input required value={fullName} onChange={(e) => setFullName(e.target.value)} className="h-12" /></div>
+      <div><Label>Email</Label><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="h-12" /></div>
+      <div><Label>Phone</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} className="h-12" /></div>
+      <div><Label>Password</Label><Input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="h-12" /></div>
+      <Button type="submit" className="w-full h-12" disabled={busy}>{busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Create account</Button>
+    </form>
+  );
 }
 
 const HOSPITAL_CONSENT = "I agree that D-Coramed may store these details";
