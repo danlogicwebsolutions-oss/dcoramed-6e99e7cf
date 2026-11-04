@@ -35,44 +35,25 @@ const PORTALS: Portal[] = [
   { key: "lab", title: "Laboratory", defaultRole: "lab_admin" },
 ];
 
-const SAFE_WORKSTATION: Record<string, string> = {
-  hospital_admin: "/dashboard", doctor: "/dashboard", nurse: "/dashboard",
-  front_desk: "/dashboard", receptionist: "/dashboard", records: "/dashboard",
-  cashier: "/dashboard", billing: "/dashboard", nhis_billing_officer: "/dashboard",
-  lab: "/dashboard", lab_scientist: "/dashboard", pharmacy: "/dashboard", pharmacist: "/dashboard",
-};
-
-const BAD_ROUTES = ["/hospital-admin-dashboard","/hospital-dashboard","/lab-dashboard","/pharmacy-dashboard","/hmo-dashboard"];
-
-function safeHome(role: string, fallback: string) {
-  const key = role?.toLowerCase() || "";
-  if (SAFE_WORKSTATION[key]) return SAFE_WORKSTATION[key];
-  if (SAFE_WORKSTATION[role]) return SAFE_WORKSTATION[role];
-  try { const h = homeForRole(role as any); if (!h || BAD_ROUTES.includes(h)) return fallback; return h; } catch { return fallback; }
-}
-
 function AuthPage() {
   const nav = useNavigate();
-  const { session, loading, roles, primaryRole } = useAuth();
-  const hospital = useHospital();
   const [portal, setPortal] = useState<Portal>(PORTALS[0]);
   const [mode, setMode] = useState("signin");
   const hasRedirected = useRef(false);
 
-  // FIXED: Prevent blinking/infinite reload loop while honoring custom sessions
+  // If already logged in via our session token, immediately push to dashboard
   useEffect(() => {
     if (hasRedirected.current) return;
-    
     const customSession = localStorage.getItem("hospital_staff_session");
     if (customSession) {
       hasRedirected.current = true;
-      return;
+      nav({ to: "/dashboard", replace: true });
     }
-  }, []);
+  }, [nav]);
 
   return (
     <main className="min-h-screen flex bg-white">
-      {/* Restored Original Photo Banner on the Left */}
+      {/* Left Photo Banner */}
       <section className="hidden md:flex w-[45%] relative bg-teal-800 text-white p-8 flex-col justify-between overflow-hidden">
         <img src="/login-team.jpg" alt="team" className="absolute inset-0 w-full h-full object-cover opacity-60" />
         <div className="absolute inset-0 bg-teal-900/70" />
@@ -116,7 +97,7 @@ function AuthPage() {
               </Select>
             </div>
 
-            {mode === "signin" ? <SignInForm /> : portal.key === "hospital" ? <HospitalRequestForm /> : <SignUpForm key={portal.key} defaultRole={portal.defaultRole} />}
+            {mode === "signin" ? <SignInForm portalKey={portal.key} /> : portal.key === "hospital" ? <HospitalRequestForm /> : <SignUpForm key={portal.key} defaultRole={portal.defaultRole} />}
             
             <Button variant="link" className="w-full font-semibold" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>
               {mode === "signin" ? "Create account" : "Already have an account? Log in"}
@@ -130,8 +111,9 @@ function AuthPage() {
   );
 }
 
-// STABLE NO-AUTH LOGIN FORM (Routes directly to dashboard)
-function SignInForm() {
+// STABLE LOGIN FORM WITH INSTANT ROUTING
+function SignInForm({ portalKey }: { portalKey: string }) {
+  const nav = useNavigate();
   const [email, setEmail] = useState(""); 
   const [password, setPassword] = useState(""); 
   const [showPassword, setShowPassword] = useState(false); 
@@ -144,12 +126,11 @@ function SignInForm() {
 
     const cleanEmail = email.trim() || "staff@dcoramed.com";
     
-    // Set guest session locally to bypass auth requirements and route to dashboard
     const staff = {
       id: "guest-user-id",
       email: cleanEmail,
       full_name: cleanEmail.split("@")[0] || "Staff User",
-      role: "nurse",
+      role: portalKey || "nurse",
       hospital_id: "hospital-1"
     };
 
@@ -157,10 +138,10 @@ function SignInForm() {
     localStorage.setItem("hospital_staff_email", cleanEmail);
 
     toast.success("Welcome back.");
+    setBusy(false);
     
-    setTimeout(() => {
-      window.location.href = "/dashboard";
-    }, 150);
+    // Direct routing to dashboard
+    nav({ to: "/dashboard", replace: true });
   }
 
   async function google() { 
@@ -197,11 +178,12 @@ function SignInForm() {
 }
 
 function SignUpForm({ defaultRole }: { defaultRole: AppRole; }) {
+  const nav = useNavigate();
   const [fullName, setFullName] = useState(""); 
   const [email, setEmail] = useState(""); 
   const [phone, setPhone] = useState(""); 
   const [password, setPassword] = useState(""); 
-  const [role, setRole] = useState<AppRole>(defaultRole); 
+  const [role] = useState<AppRole>(defaultRole); 
   const [busy, setBusy] = useState(false);
 
   async function submit(e: React.FormEvent) { 
@@ -210,9 +192,8 @@ function SignUpForm({ defaultRole }: { defaultRole: AppRole; }) {
     const staff = { id: "guest-user-id", email: email || "user@dcoramed.com", full_name: fullName || "New User", role: role, hospital_id: "hospital-1" };
     localStorage.setItem("hospital_staff_session", JSON.stringify(staff));
     toast.success(`${ROLE_LABEL[role] || "Account"} created`); 
-    setTimeout(() => {
-      window.location.href = "/dashboard";
-    }, 150);
+    setBusy(false);
+    nav({ to: "/dashboard", replace: true });
   }
 
   return (
