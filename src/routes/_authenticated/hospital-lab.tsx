@@ -53,7 +53,6 @@ function reportSections(report: string | null) {
     const parameters = parameterIndex >= 0 ? beforeRemarks.slice(parameterIndex + PARAMETER_SECTION.length).trim() : beforeRemarks.trim();
     return { parameters, remarks: report.slice(remarksIndex + REMARKS_SECTION.length).trim() };
   }
-  // Read reports created by the original free-text form as well.
   const legacyParameters = "PARAMETER VALUES:";
   const legacyRemarks = "PATHOLOGIST REMARKS / INTERPRETATION:";
   const legacyRemarksIndex = report.indexOf(legacyRemarks);
@@ -98,7 +97,6 @@ function HospitalLab() {
       .order("created_at", { ascending: false });
     setLoading(false);
     if (error) { toast.error("Could not load laboratory orders."); return; }
-    // APPROVAL FILTER: HMO/NHIS must be paid/approved
       const filteredData = (data ?? []).filter((o: any) => {
         if (o.requires_approval === true) {
           return o.payment_status === 'approved' || o.payment_status === 'paid' || o.hmo_approval_status === 'approved';
@@ -146,36 +144,27 @@ function HospitalLab() {
       toast.error("Enter the pathologist remarks and clinical interpretation.");
       return;
     }
-
     setUploading(true);
     let uploadedUrl = selectedOrder.result_image_url;
     try {
       if (reportFile) {
         const extension = reportFile.name.split(".").pop() || "file";
         const fileName = `lab-${hospitalId}/${selectedOrder.id}-${Date.now()}.${extension}`;
-        const { error: uploadError } = await supabase.storage
-          .from("hospital-diagnostics")
-          .upload(fileName, reportFile, { upsert: true });
+        const { error: uploadError } = await supabase.storage.from("hospital-diagnostics").upload(fileName, reportFile, { upsert: true });
         if (uploadError) throw uploadError;
         const { data } = supabase.storage.from("hospital-diagnostics").getPublicUrl(fileName);
         uploadedUrl = data.publicUrl;
       }
-
       const report = `${PARAMETER_SECTION}\n${labValues.trim()}\n\n${REMARKS_SECTION}\n${pathologistRemarks.trim()}`;
-      const { error: updateError } = await supabase
-        .from("hospital_diagnostic_orders")
-        .update({
+      const { error: updateError } = await supabase.from("hospital_diagnostic_orders").update({
           status: 'completed',
           result_notes: report,
           result_path: uploadedUrl,
           result_uploaded_at: new Date().toISOString(),
           handled_by: user?.id ?? null,
           updated_at: new Date().toISOString(),
-        })
-        .eq("id", selectedOrder.id)
-        .eq("hospital_id", hospitalId);
+        }).eq("id", selectedOrder.id).eq("hospital_id", hospitalId);
       if (updateError) throw updateError;
-
       toast.success(editingCompleted ? "Corrected laboratory report saved and resent." : "Laboratory results successfully recorded and published.");
       setSelectedOrder(null);
       setEditingCompleted(false);
@@ -195,7 +184,6 @@ function HospitalLab() {
   });
 
   return (
-      {/* @ts-expect-error legacy role props */}
     <HospitalPortalShell module="private_emr" ctx={ctx} title="Laboratory & Pathology Suite" referenceLayout="laboratory" description="Manage laboratory requisitions, capture structured parameter results, attach reports, and publish findings." allowed={["lab_scientist", "pathologist", "hospital_admin", "hospital_it", "doctor", "nurse"]}>
       <div className="space-y-6">
         <section className="flex flex-col justify-between gap-4 rounded-3xl border border-teal-800 bg-[#0f766e] p-6 text-white md:flex-row md:items-center">
@@ -206,13 +194,11 @@ function HospitalLab() {
           </div>
           <Button onClick={() => void loadLabOrders()} variant="outline" className="gap-2 border-teal-600 bg-teal-800 text-xs font-bold text-white hover:bg-teal-900"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />Refresh queue</Button>
         </section>
-
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <MetricCard title="Pending lab tests" value={pendingOrders.length} icon={<Clock className="h-6 w-6" />} tone="amber" />
           <MetricCard title="Completed results" value={completedOrders.length} icon={<FileCheck className="h-6 w-6" />} tone="teal" />
           <MetricCard title="Total requisitions" value={orders.length} icon={<FlaskConical className="h-6 w-6" />} tone="blue" />
         </div>
-
         <Tabs value={tab} onValueChange={setTab} className="space-y-5">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <TabsList className="h-auto rounded-2xl border bg-white p-1.5">
@@ -225,7 +211,6 @@ function HospitalLab() {
           <TabsContent value="completed" className="mt-0"><OrderList orders={visibleOrders} onOpen={openOrder} loading={loading} /></TabsContent>
         </Tabs>
       </div>
-
       <Dialog open={Boolean(selectedOrder)} onOpenChange={(open) => { if (!open) closeEditor(); }}>
         <DialogContent className="max-h-[92vh] max-w-6xl overflow-y-auto rounded-2xl">
           <DialogHeader>
