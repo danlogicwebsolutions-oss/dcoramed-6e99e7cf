@@ -76,7 +76,7 @@ function HmoUnavailableAlerts({ hospitalId }: { hospitalId: string }) {
     setBusy(alert.id)
     try {
       toast.loading(`Adding ${alert.service_name} to ${alert.hmo_name}...`)
-      const { error } = await supabase.from("hospital_hmo_tariffs").insert({
+      const { error } = await (supabase as any).from("hmo_tariffs").insert({
         hospital_id: hospitalId,
         hmo: alert.hmo_name,
         code: alert.service_code || alert.service_name.substring(0, 25).toUpperCase().replace(/\s+/g, '_'),
@@ -207,7 +207,7 @@ function BillingDesk() {
     setPatients(patData ?? []);
 
     const list: Item[] = [
-      ...(dx ?? []).map((d: any) => ({ kind: "diagnostic" as const, id: d.id, encounter_id: d.encounter_id, label: `${d.order_kind === "radiology" ? "Radiology" : "Lab"}: ${d.tests.join(", ")}`, release_status: d.release_status, amount_due_kobo: d.amount_due_kobo, amount_paid_kobo: d.amount_paid_kobo, price_kobo: d.amount_kobo / 100_kobo ?? 0, payer_type: d.payer_type })),
+      ...(dx ?? []).map((d: any) => ({ kind: "diagnostic" as const, id: d.id, encounter_id: d.encounter_id, label: `${d.order_kind === "radiology" ? "Radiology" : "Lab"}: ${d.tests.join(", ")}`, release_status: d.release_status, amount_due_kobo: d.amount_due_kobo, amount_paid_kobo: d.amount_paid_kobo, price_kobo: d.price_kobo ?? d.amount_due_kobo ?? 0, payer_type: d.payer_type })),
       ...(rx ?? []).map((r: any) => ({ kind: "rx" as const, id: r.id, encounter_id: r.encounter_id, label: `Pharmacy: ${r.medication}${r.quantity ? ` x ${r.quantity}` : ""}`, release_status: r.release_status, amount_due_kobo: r.amount_due_kobo, amount_paid_kobo: r.amount_paid_kobo, price_kobo: (r.unit_price_kobo ?? 0) * (r.quantity ?? 1), payer_type: r.payer_type })),
       ...((ox ?? []) as any[]).map((o: any) => ({ kind: "oxygen" as const, id: o.id, encounter_id: o.encounter_id ?? `pt-${o.hospital_patient_id}`, label: `Oxygen: ${o.hours ?? 0} h`, release_status: "awaiting_payment", amount_due_kobo: o.amount_due_kobo ?? 0, amount_paid_kobo: o.amount_paid_kobo ?? 0, price_kobo: o.total_kobo ?? 0, payer_type: Number(o.copay_percent) > 0 ? "hmo" : "private" })),
     ];
@@ -230,7 +230,7 @@ function BillingDesk() {
     const [{ data: hl }, { data: tl }, { data: newTl }, { count: pendingCount }] = await Promise.all([
       (supabase as any).from("hospital_hmos").select("id, name, default_copay_percent").eq("hospital_id", hospitalId),
       (supabase as any).from("hospital_hmo_tariffs").select("hmo_id, item_name, amount_kobo").eq("hospital_id", hospitalId),
-      (supabase as any).from("hospital_hmo_tariffs").select("hmo, code, name, price, category").eq("hospital_id", hospitalId),
+      (supabase as any).from("hmo_tariffs").select("hmo, code, name, price, category").eq("hospital_id", hospitalId),
       (supabase as any).from("hmo_unavailable_service_requests").select("id", { count: 'exact', head: true }).eq("hospital_id", hospitalId).eq("status", "pending"),
     ]);
     setHmoCfg(hl ?? []); setTariffs(tl ?? []);
@@ -255,13 +255,13 @@ function BillingDesk() {
     const matchedNew = newHmoTariffs.filter(t => t.hmo.toUpperCase() === hmoNameUpper && (t.name.toLowerCase().includes(cleanLabel) || cleanLabel.includes(t.name.toLowerCase()) || t.code.toLowerCase() === cleanLabel));
     if (matchedNew.length > 0) {
       const best = matchedNew[0];
-      return { pct: 10, tariff: Math.round(best.amount_kobo / 100 * 100), tariffName: best.name, tariffHmo: best.hmo, isHmoPrice: true };
+      return { pct: 10, tariff: Math.round(Number(best.price) * 100), tariffName: best.name, tariffHmo: best.hmo, isHmoPrice: true };
     }
     const h = hmoCfg.find((x) => x.name.toLowerCase() === hmoNameRaw.toLowerCase() || x.name.toUpperCase() === hmoNameUpper);
     const name = cleanLabel;
     const t = h ? tariffs.filter((x) => x.hmo_id === h.id && name.includes(x.item_name.toLowerCase())).reduce((s, x) => s + x.amount_kobo, 0) : 0;
     if (t > 0) return { pct: h?.default_copay_percent ?? 10, tariff: t, tariffName: "HMO Tariff", tariffHmo: h?.name, isHmoPrice: true };
-    return { pct: 0, tariff: i.amount_kobo / 100_kobo, tariffName: "Private", tariffHmo: "", isHmoPrice: false };
+    return { pct: 0, tariff: i.price_kobo ?? 0, tariffName: "Private", tariffHmo: "", isHmoPrice: false };
   }
 
   async function vet(i: Item) {
@@ -355,7 +355,7 @@ function BillingDesk() {
           </div>
           <div className="flex gap-1">
             <Badge variant="outline" className="bg-teal-50 text-teal-800 border-teal-200 font-bold text-[10px]">{i.payer_type.toUpperCase()}</Badge>
-            {sg.isHmoPrice ? <Badge className="bg-purple-600 text-white font-bold text-[10px]">{sg.tariffHmo} PRICE: {naira(sg.tariff)}</Badge> : <Badge className="bg-slate-100 text-slate-600 text-[10px]">PRIVATE: {naira(i.amount_kobo / 100_kobo)}</Badge>}
+            {sg.isHmoPrice ? <Badge className="bg-purple-600 text-white font-bold text-[10px]">{sg.tariffHmo} PRICE: {naira(sg.tariff)}</Badge> : <Badge className="bg-slate-100 text-slate-600 text-[10px]">PRIVATE: {naira(i.price_kobo ?? 0)}</Badge>}
           </div>
         </div>
         {body}
@@ -421,7 +421,7 @@ function BillingDesk() {
                 { label: "Doctor Alerts", count: unavailableCount, detail: "Services not in tariff", icon: AlertTriangle, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: "doctor-alerts" } as any }) },
                 { label: "Wallets", count: patients.length, detail: "Patient Accounts", icon: Wallet, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: "wallets" } as any }) },
                 { label: "Payment", count: cashier.length, detail: "HMO price applied", icon: Receipt, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: insuranceOnly ? "daily-visits" : "cashier" } as any }) },
-              ]} tasks={items.slice(0, 6).map((i) => ({ id: `${i.kind}-${i.id}`, title: `${names[i.encounter_id] ?? "Patient"} - ${i.label} - ${suggest(i).isHmoPrice ? suggest(i).tariffHmo + " " + naira(suggest(i).tariff) : naira(i.amount_kobo / 100_kobo)}`, detail: `${i.payer_type.toUpperCase()} - ${i.release_status.replaceAll("_", " ")}`, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: i.release_status === "vetted" ? "approved" : i.release_status === "awaiting_vetting" ? i.kind === "rx" ? "nhis-drugs" : "vetting" : insuranceOnly ? "daily-visits" : "cashier" } as any }) }))} />
+              ]} tasks={items.slice(0, 6).map((i) => ({ id: `${i.kind}-${i.id}`, title: `${names[i.encounter_id] ?? "Patient"} - ${i.label} - ${suggest(i).isHmoPrice ? suggest(i).tariffHmo + " " + naira(suggest(i).tariff) : naira(i.price_kobo ?? 0)}`, detail: `${i.payer_type.toUpperCase()} - ${i.release_status.replaceAll("_", " ")}`, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: i.release_status === "vetted" ? "approved" : i.release_status === "awaiting_vetting" ? i.kind === "rx" ? "nhis-drugs" : "vetting" : insuranceOnly ? "daily-visits" : "cashier" } as any }) }))} />
           </TabsContent>
 
           {!insuranceOnly && (
