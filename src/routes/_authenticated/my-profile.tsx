@@ -30,11 +30,38 @@ function MyProfile() {
   const { url, busy, upload } = useMyAvatar();
   const input = useRef<HTMLInputElement>(null);
   const name = (user?.user_metadata?.full_name as string | undefined) ?? user?.email ?? "Staff";
+  const [currentPass, setCurrentPass] = useState("");
+  const [newPass, setNewPass] = useState("");
+  const [confirmPass, setConfirmPass] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   const onFile = async (f?: File) => {
     if (!f) return;
     try { await upload(f); toast.success("Profile photo updated"); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Upload failed"); }
+  };
+
+  const changePassword = async () => {
+    if (!currentPass || !newPass) return toast.error("Enter both current and new password");
+    if (newPass.length < 6) return toast.error("Password must be at least 6 characters");
+    if (newPass !== confirmPass) return toast.error("Passwords do not match");
+    
+    setChangingPassword(true);
+    setPasswordError(null);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPass });
+      if (error) return toast.error(error.message ?? "Failed to change password");
+      toast.success("Password changed successfully!");
+      setCurrentPass("");
+      setNewPass("");
+      setConfirmPass("");
+      setChangingPassword(false);
+    } catch (e: any) {
+      setPasswordError(e instanceof Error ? e.message : "Failed to change password");
+      toast.error(setPasswordError);
+      setChangingPassword(false);
+    }
   };
 
   return (
@@ -54,6 +81,33 @@ function MyProfile() {
         <Button disabled={busy} onClick={() => input.current?.click()} className="mt-6 w-full bg-accent text-accent-foreground hover:bg-accent/90">
           {url ? "Change profile photo" : "Upload profile photo"}
         </Button>
+      </div>
+
+      {/* Password Change Section */}
+      <div className="mx-auto mt-8 max-w-md rounded-2xl bg-white border border-slate-200 shadow-sm p-6">
+        <div className="flex items-center gap-2 mb-4">
+          <Lock className="h-4 w-4 text-slate-500" />
+          <h2 className="text-sm font-bold">Change Password</h2>
+        </div>
+        {passwordError && <div className="bg-red-50 border border-red-200 rounded-md p-3 mb-4"><p className="text-sm text-red-800">{passwordError}</p></div>}
+        <div className="space-y-4">
+          <div>
+            <Label>Current Password</Label>
+            <Input type="password" required value={currentPass} onChange={(e) => setCurrentPass(e.target.value)} placeholder="Enter your current password" className="mt-1" />
+          </div>
+          <div>
+            <Label>New Password</Label>
+            <Input type="password" required value={newPass} onChange={(e) => setNewPass(e.target.value)} placeholder="Enter new password (min. 6 chars)" className="mt-1" />
+          </div>
+          <div>
+            <Label>Confirm New Password</Label>
+            <Input type="password" required value={confirmPass} onChange={(e) => setConfirmPass(e.target.value)} placeholder="Confirm new password" className="mt-1" />
+          </div>
+          <Button disabled={busy || changingPassword} onClick={() => void changePassword()} className="w-full mt-2">
+            {changingPassword ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Key className="h-4 w-4 mr-2" />}
+            {changingPassword ? "Saving..." : "Update Password"}
+          </Button>
+        </div>
       </div>
     </div>
   );
