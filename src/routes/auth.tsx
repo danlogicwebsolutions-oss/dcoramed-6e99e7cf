@@ -29,8 +29,6 @@ const PORTALS: Portal[] = [
   { key: "it", title: "IT Support" },
 ];
 
-<<<<<<< HEAD
-=======
 // FIXED: ALL EXISTING ROUTES - /dashboard EXISTS, NO 404
 const SAFE_WORKSTATION: Record<string, string> = {
   hospital_admin: "/dashboard",
@@ -92,7 +90,6 @@ function safeHome(role: string, fallback: string) {
   }
 }
 
->>>>>>> 7bf721a (fix(auth): correct role-based routing, restore lab imports, and add password change)
 function AuthPage() {
   const nav = useNavigate();
   const [portal, setPortal] = useState<Portal>(PORTALS[0]);
