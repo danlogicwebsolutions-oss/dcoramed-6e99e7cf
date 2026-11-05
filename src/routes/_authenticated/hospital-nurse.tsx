@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { HeartPulse, Clock3, Users, ClipboardCheck, Activity, SendHorizontal, RefreshCw, ArrowLeft } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
+import StaffSessionBanner from "@/components/StaffSessionBanner";
 
 export const Route = createFileRoute("/_authenticated/hospital-nurse")({
   component: NurseStation,
@@ -95,6 +96,7 @@ function NurseStation() {
 
   return (
     <div className="min-h-screen bg-[#eef6f3]">
+      <StaffSessionBanner />
       <div className="flex-1 overflow-auto">
         <div className="p-6 space-y-6">
           <div className="bg-[#0f766e] text-white rounded-3xl p-6 flex justify-between gap-4">

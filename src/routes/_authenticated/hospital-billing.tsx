@@ -16,6 +16,7 @@ import { NHISDailyVisitList } from "@/components/billing/NHISDailyVisitList";
 import { InsuranceDrugApproval } from "@/components/hospital/insurance-drug-approval";
 import { canSeeHospitalPayer, isInsuranceDesk } from "@/lib/hospital-payer-access";
 import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
+import StaffSessionBanner from "@/components/StaffSessionBanner";
 import { 
   ClipboardCheck, Pill, CheckCircle2, Receipt, ShieldCheck, 
   RefreshCw, Wallet, PlusCircle, Search, CreditCard, Users,
@@ -108,6 +109,7 @@ function HmoUnavailableAlerts({ hospitalId }: { hospitalId: string }) {
   if (alerts.length === 0) {
     return (
       <Card className="rounded-2xl border-dashed border-slate-200">
+      <StaffSessionBanner />
         <CardContent className="p-8 text-center">
           <CheckCircle2 className="w-10 h-10 mx-auto text-emerald-500 mb-2" />
           <p className="font-black text-sm">No pending unavailable alerts</p>

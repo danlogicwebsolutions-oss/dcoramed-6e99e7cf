@@ -14,6 +14,7 @@ import { useHospitalLogo } from "@/hooks/use-hospital-logo";
 import { DoctorDiagnosisPanel, QuickLabRequest } from "@/components/hospital/doctor-dashboard-panels";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SelectOrCustom } from "@/components/select-or-custom";
+import StaffSessionBanner from "@/components/StaffSessionBanner";
 import {
   DOSE_AMOUNTS, DOSE_UNITS, DURATIONS, FREQUENCIES, MedicationSearch, QUANTITY_OPTIONS,
 } from "@/components/clinical-search";
@@ -283,6 +284,7 @@ function DoctorWorkstation() {
 
   return (
     <div className="min-h-screen bg-muted p-3 sm:p-6">
+      <StaffSessionBanner />
       <div className="mx-auto max-w-[1400px] overflow-hidden rounded-3xl bg-background shadow-xl">
         {/* Header */}
         <header className="flex flex-wrap items-center gap-4 bg-gradient-to-r from-primary to-primary-bright px-5 py-4 text-primary-foreground sm:px-8">

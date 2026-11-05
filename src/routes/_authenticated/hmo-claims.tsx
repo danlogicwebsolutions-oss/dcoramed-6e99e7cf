@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
 import { FileText, CheckCircle2, XCircle } from "lucide-react";
+import StaffSessionBanner from "@/components/StaffSessionBanner";
 
 export const Route = createFileRoute("/_authenticated/hmo-claims")({
   head: () => ({ meta: [{ title: "HMO Claims — D-Coramed" }] }),
@@ -64,6 +65,7 @@ function HMOClaims() {
 
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-6">
+      <StaffSessionBanner />
       <h1 className="text-2xl font-bold text-primary flex items-center gap-2"><FileText className="h-6 w-6" /> HMO Claims</h1>
 
       {!isHMO && (

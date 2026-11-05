@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { HospitalLabResults } from "@/components/lab/hospital-lab-results";
 import { toast } from "sonner";
 import { Building2, CheckCircle2, Clock, ExternalLink, FileCheck, FlaskConical, Loader2, Pencil, RefreshCw, Search, Send, TestTube2 } from "lucide-react";
+import StaffSessionBanner from "@/components/StaffSessionBanner";
 
 export const Route = createFileRoute("/_authenticated/hospital-lab")({
   head: () => ({ meta: [
@@ -185,6 +186,7 @@ function HospitalLab() {
 
   return (
     <HospitalPortalShell module="private_emr" ctx={ctx} title="Laboratory & Pathology Suite" referenceLayout="laboratory" description="Manage laboratory requisitions, capture structured parameter results, attach reports, and publish findings." allowed={["lab_scientist", "pathologist", "hospital_admin", "hospital_it", "doctor", "nurse"]}>
+      <StaffSessionBanner />
       <div className="space-y-6">
         <section className="flex flex-col justify-between gap-4 rounded-3xl border border-teal-800 bg-[#0f766e] p-6 text-white md:flex-row md:items-center">
           <div>

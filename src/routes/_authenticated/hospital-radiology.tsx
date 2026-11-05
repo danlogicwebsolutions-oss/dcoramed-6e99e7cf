@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import StaffSessionBanner from "@/components/StaffSessionBanner";
 import { 
   Building2, 
   RefreshCw, 
@@ -191,6 +192,7 @@ function HospitalRadiology() {
       description="Manage imaging requests, upload scan results & DICOM files, and issue diagnostic reports."
       allowed={["radiologist", "radiology_technician", "hospital_admin", "hospital_it", "doctor"]}
     >
+      <StaffSessionBanner />
       <div className="space-y-6">
         {/* Banner Card */}
         <div className="bg-[#0f766e] text-white rounded-3xl p-6 shadow-sm border border-teal-800 flex flex-col md:flex-row md:items-center justify-between gap-4">

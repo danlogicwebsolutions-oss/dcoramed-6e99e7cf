@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Calculator, Download, TrendingUp, Wallet, AlertTriangle } from "lucide-react";
+import StaffSessionBanner from "@/components/StaffSessionBanner";
 
 export const Route = createFileRoute("/_authenticated/hospital-accounts")({
   head: () => ({
@@ -146,6 +147,7 @@ function HospitalAccounts() {
       allowed={["accountant", "cashier", "billing_officer", "nhis_billing_officer"]}
       module="accounting_suite"
     >
+      <StaffSessionBanner />
       <div className="mb-6 flex flex-wrap items-end gap-3">
         <div>
           <label className="text-xs text-muted-foreground" htmlFor="acc-from">From</label>

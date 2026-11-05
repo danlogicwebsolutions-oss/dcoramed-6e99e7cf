@@ -25,6 +25,7 @@ import { toast } from "sonner";
 import { Loader2, Copy, Mail, Wallet, Users, Clock, MailQuestion, ReceiptText, Banknote, UserPlus, KeyRound, ShieldCheck, LayoutDashboard, Eye, EyeOff, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
+import StaffSessionBanner from "@/components/StaffSessionBanner";
 
 export const Route = createFileRoute("/_authenticated/hospital-admin")({
   head: () => ({ meta: [{ title: "Hospital Administration — D-Coramed" }] }),
@@ -171,6 +172,7 @@ function HospitalAdmin() {
   const pendingInvites = pendingStaffInvites(invites);
   return (
     <HospitalPortalShell ctx={ctx} title="Hospital administration" description="NO AUTH - Direct Login" allowed={["hospital_admin", "hospital_it"]}>
+      <StaffSessionBanner />
       <Tabs value={section} onValueChange={setSection} className="mb-6">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-slate-900 p-1 rounded-xl">
           <TabsTrigger value="overview"><LayoutDashboard className="w-4 h-4 mr-1"/> Overview</TabsTrigger>

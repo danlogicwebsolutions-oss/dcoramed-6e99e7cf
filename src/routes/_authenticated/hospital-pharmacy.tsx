@@ -15,6 +15,7 @@ import { needsPharmacyVetting, canDispensePrescription } from "@/lib/pharmacy-wo
 import { PharmacyVettingDialog } from "@/components/hospital/pharmacy-vetting-dialog";
 import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
 import { ClipboardCheck, Clock3, CheckCircle2, Users } from "lucide-react";
+import StaffSessionBanner from "@/components/StaffSessionBanner";
 
 export const Route = createFileRoute("/_authenticated/hospital-pharmacy")({
   head: () => ({
@@ -177,6 +178,7 @@ function PharmacyStation() {
       description="Check availability, send private patients to billing and NHIS/HMO patients to vetting, then dispense and finish the visit."
       allowed={["pharmacist"]}
     >
+      <StaffSessionBanner />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="dashboard">Dashboard</TabsTrigger>
