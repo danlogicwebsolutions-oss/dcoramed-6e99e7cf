@@ -1,11 +1,13 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Camera, ArrowLeft, Loader2 } from "lucide-react";
+import { Camera, ArrowLeft, Loader2, Lock, Key } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useHospital } from "@/hooks/use-hospital";
 import { useMyAvatar } from "@/hooks/use-my-avatar";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 export const Route = createFileRoute("/_authenticated/my-profile")({
   head: () => ({

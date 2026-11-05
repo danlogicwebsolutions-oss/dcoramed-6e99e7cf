@@ -52,7 +52,7 @@ export const HOSPITAL_STATIONS: Record<string, string[]> = {
 
   // Finance - 5 modules
   "/hospital-billing": ["cashier", "billing_officer", "nhis_billing_officer", "nhis_front_desk", "hospital_admin"],
-  "/hospital-billing-dashboard": ["cashier", "billing_officer", "nhis_billing_officer", "hospital_admin"],
+  "/hospital-billing-dashboard": ["cashier", "billing_officer", "nhis_billing_officer", "nhis_front_desk", "hospital_admin"],
   "/hospital-accounts": ["accountant", "hospital_admin"],
   "/hospital-wholesale": ["pharmacist", "accountant", "hospital_admin"],
   "/hospital-payroll": ["accountant", "hospital_admin"],

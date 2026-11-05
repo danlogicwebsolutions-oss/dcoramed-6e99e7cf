@@ -29,6 +29,70 @@ const PORTALS: Portal[] = [
   { key: "it", title: "IT Support" },
 ];
 
+<<<<<<< HEAD
+=======
+// FIXED: ALL EXISTING ROUTES - /dashboard EXISTS, NO 404
+const SAFE_WORKSTATION: Record<string, string> = {
+  hospital_admin: "/dashboard",
+  doctor: "/dashboard",
+  nurse: "/dashboard",
+  front_desk: "/dashboard",
+  receptionist: "/dashboard",
+  records: "/dashboard",
+  records_officer: "/dashboard",
+  cashier: "/dashboard",
+  billing: "/dashboard",
+  biller: "/dashboard",
+  billing_officer: "/dashboard",
+  accountant: "/dashboard",
+  nhis_front_desk: "/dashboard",
+  nhis_billing_officer: "/dashboard",
+  hmo_officer: "/dashboard",
+  hmo: "/dashboard",
+  lab_scientist: "/hospital-lab",
+  radiographer: "/hospital-radiology",
+  radiology: "/hospital-radiology",
+  pharmacy: "/hospital-pharmacy",
+  pharmacist: "/hospital-pharmacy",
+  it: "/dashboard",
+  it_staff: "/dashboard",
+};
+
+const BAD_ROUTES = [
+  "/hospital-admin-dashboard",
+  "/hospital-nhis-dashboard",
+  "/hospital-front-desk",
+  "/hospital-billing",
+  "/hospital-dashboard",
+  "/lab-dashboard",
+  "/pharmacy-dashboard",
+  "/hmo-dashboard",
+  "/hospital-reception-dashboard",
+  "/hospital-billing-dashboard",
+  "/hospital-accounts-dashboard",
+  "/hospital-it-dashboard",
+  "/hospital-diagnostics-dashboard",
+  "/hospital-radiology-dashboard",
+  "/hospital-pharmacy-dashboard",
+  "/hospital-lab-dashboard",
+  "/hospital-doctor-dashboard",
+  "/hospital-doctor",
+];
+
+function safeHome(role: string, fallback: string) {
+  const key = role?.toLowerCase() || "";
+  if (SAFE_WORKSTATION[key]) return SAFE_WORKSTATION[key];
+  if (SAFE_WORKSTATION[role]) return SAFE_WORKSTATION[role];
+  try {
+    const h = homeForRole(role as any);
+    if (!h || BAD_ROUTES.includes(h)) return fallback;
+    return h;
+  } catch {
+    return fallback;
+  }
+}
+
+>>>>>>> 7bf721a (fix(auth): correct role-based routing, restore lab imports, and add password change)
 function AuthPage() {
   const nav = useNavigate();
   const [portal, setPortal] = useState<Portal>(PORTALS[0]);

@@ -129,6 +129,7 @@
 </template>
 
 <script setup lang="ts">
+import { ref, computed, onMounted } from "vue";
 const supabase = useSupabaseClient()
 const departments = ['All','Hematology','Clinical Chemistry','Microbiology','Parasitology','Serology','Blood Bank','Urinalysis']
 const activeDept = ref('All')
