@@ -31,29 +31,33 @@ const PORTALS: Portal[] = [
 
 // FIXED: ALL EXISTING ROUTES - /dashboard EXISTS, NO 404
 const SAFE_WORKSTATION: Record<string, string> = {
-  hospital_admin: "/dashboard",
-  doctor: "/dashboard",
-  nurse: "/dashboard",
-  front_desk: "/dashboard",
-  receptionist: "/dashboard",
-  records: "/dashboard",
-  records_officer: "/dashboard",
-  cashier: "/dashboard",
-  billing: "/dashboard",
-  biller: "/dashboard",
-  billing_officer: "/dashboard",
-  accountant: "/dashboard",
-  nhis_front_desk: "/dashboard",
-  nhis_billing_officer: "/dashboard",
-  hmo_officer: "/dashboard",
-  hmo: "/dashboard",
+  patient: "/dashboard",
+  hospital_admin: "/hospital-admin",
+  admin: "/hospital-admin",
+  doctor: "/hospital-doctor",
+  nurse: "/hospital-nurse",
+  front_desk: "/hospital-reception",
+  receptionist: "/hospital-reception",
+  records: "/records",
+  records_officer: "/records",
+  cashier: "/hospital-billing",
+  billing: "/hospital-billing",
+  biller: "/hospital-billing",
+  billing_officer: "/hospital-billing",
+  accountant: "/hospital-accounts",
+  nhis_front_desk: "/hmo-claims",
+  nhis_billing_officer: "/hmo-claims",
+  hmo_officer: "/hmo-claims",
+  hmo: "/hmo-claims",
   lab_scientist: "/hospital-lab",
+  lab: "/hospital-lab",
   radiographer: "/hospital-radiology",
   radiology: "/hospital-radiology",
   pharmacy: "/hospital-pharmacy",
   pharmacist: "/hospital-pharmacy",
-  it: "/dashboard",
-  it_staff: "/dashboard",
+  it: "/hospital-it",
+  it_staff: "/hospital-it",
+  hospital: "/hospital-admin",
 };
 
 const BAD_ROUTES = [
@@ -103,7 +107,8 @@ function AuthPage() {
       const customSession = localStorage.getItem("hospital_staff_session");
       if (customSession) {
         hasRedirected.current = true;
-        window.location.href = "/dashboard";
+        const s = JSON.parse(customSession);
+        window.location.href = safeHome(s.job_role || s.role || "patient", "/dashboard");
       }
     } catch {}
   }, []);
@@ -186,7 +191,7 @@ function SignInForm({ portalKey }: { portalKey: string }) {
       const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password: cleanPass });
       if (!error) {
         toast.success("Welcome back");
-        setTimeout(() => window.location.href = "/dashboard", 300);
+        setTimeout(() => window.location.href = safeHome(portalKey, "/dashboard"), 300);
         return;
       }
 
@@ -203,7 +208,7 @@ function SignInForm({ portalKey }: { portalKey: string }) {
           localStorage.setItem("hospital_staff_email", staff.email);
           localStorage.setItem("hospital_id", staff.hospital_id);
           toast.success(`Welcome ${staff.full_name}`);
-          setTimeout(() => window.location.href = "/dashboard", 300);
+          setTimeout(() => window.location.href = safeHome(staff.job_role || staff.role || portalKey, "/dashboard"), 300);
           return;
         }
       } catch (rpcErr) {
@@ -224,7 +229,7 @@ function SignInForm({ portalKey }: { portalKey: string }) {
         localStorage.setItem("hospital_staff_session", JSON.stringify(staff));
         localStorage.setItem("hospital_staff_email", cleanEmail);
         toast.success("Welcome back. Redirecting...");
-        setTimeout(() => window.location.href = "/dashboard", 300);
+        setTimeout(() => window.location.href = safeHome(portalKey, "/dashboard"), 300);
         return;
       }
 
@@ -269,7 +274,7 @@ function SignUpForm() {
     const staff = { id: `user-${Date.now()}`, email: email || "user@dcoramed.com", full_name: fullName || "New User", job_role: "hospital_admin", hospital_id: "demo-hospital" };
     localStorage.setItem("hospital_staff_session", JSON.stringify(staff));
     toast.success("Account created. Redirecting..."); 
-    setTimeout(() => window.location.href = "/dashboard", 300);
+    setTimeout(() => window.location.href = safeHome("hospital_admin", "/dashboard"), 300);
   }
 
   return (
