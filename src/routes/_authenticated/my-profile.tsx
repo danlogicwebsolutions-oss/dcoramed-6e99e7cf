@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Camera, ArrowLeft, Loader2, Lock, Key } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital";
 import { useMyAvatar } from "@/hooks/use-my-avatar";
 import { Button } from "@/components/ui/button";
@@ -50,7 +51,7 @@ function MyProfile() {
     setChangingPassword(true);
     setPasswordError(null);
     try {
-      const { error } = await supabase.auth.updateUser({ password: newPass });
+      const { error } = await supabase.auth.updateUser({ password: newPass, current_password: currentPass } as any);
       if (error) return toast.error(error.message ?? "Failed to change password");
       toast.success("Password changed successfully!");
       setCurrentPass("");
@@ -58,8 +59,9 @@ function MyProfile() {
       setConfirmPass("");
       setChangingPassword(false);
     } catch (e: any) {
-      setPasswordError(e instanceof Error ? e.message : "Failed to change password");
-      toast.error(setPasswordError);
+      const msg = e instanceof Error ? e.message : "Failed to change password";
+      setPasswordError(msg);
+      toast.error(msg);
       setChangingPassword(false);
     }
   };
