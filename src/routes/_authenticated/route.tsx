@@ -46,16 +46,37 @@ const ROLE_ALLOW: Record<AppRole, string[]> = {
 const ROLE_LANDING: Record<AppRole, string> = {
   patient: "/dashboard",
   doctor: "/hospital-doctor",
-  nurse: "/dashboard",
+  nurse: "/hospital-nurse-dashboard",
   hospital_admin: "/hospital",
   hospital_staff: "/hospital-reception",
-  pharmacy_admin: "/pharmacy",
-  lab_admin: "/lab-orders",
+  pharmacy_admin: "/hospital-pharmacy",
+  lab_admin: "/hospital-lab",
   hmo_admin: "/hmo-claims",
   platform_admin: "/admin",
   radiology_admin: "/hospital-radiology",
   it_admin: "/hospital-it-dashboard",
 };
+// Job-role landing - wins over ROLE_LANDING for hospital staff.
+// Because cashier / receptionist / records are ALL hospital_staff in user_roles,
+// we must land by hospital_staff.job_role, not by AppRole.
+const HOSPITAL_JOB_LANDING: Record<string, string> = {
+  hospital_admin: "/hospital-admin",
+  receptionist: "/hospital-reception",
+  cashier: "/hospital-billing",
+  records_officer: "/hospital-reception",
+  accountant: "/hospital-accounts",
+  nhis_front_desk: "/hospital-billing",
+  billing_officer: "/hospital-billing",
+  nhis_billing_officer: "/hospital-billing",
+  hmo_officer: "/hospital-billing",
+  it_staff: "/hospital-it",
+  nurse: "/hospital-nurse-dashboard",
+  doctor: "/hospital-doctor",
+  lab_scientist: "/hospital-lab",
+  radiographer: "/hospital-radiology",
+  pharmacist: "/hospital-pharmacy",
+};
+
 
 function AuthenticatedLayout() {
   const { session, loading, profile, user, primaryRole } = useAuth();
@@ -86,7 +107,8 @@ function AuthenticatedLayout() {
     const ok = allowed.some((p) => pathname === p || pathname.startsWith(p + "/"));
     if (!ok) {
       toast.error("Unauthorized route access redirected.");
-      nav({ to: ROLE_LANDING[primaryRole] ?? "/dashboard", replace: true });
+      const jobLanding = (hospitalContext as any)?.jobRole ? HOSPITAL_JOB_LANDING[(hospitalContext as any).jobRole] : undefined;
+      nav({ to: jobLanding ?? ROLE_LANDING[primaryRole] ?? "/dashboard", replace: true });
       return;
     }
     if (!hLoading && isHospital && primaryRole !== "platform_admin") {
