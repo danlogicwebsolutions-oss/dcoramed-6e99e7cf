@@ -125,6 +125,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ([
       "platform_admin",
       "hospital_admin",
+      "doctor",
+      "nurse",
       "nhis_front_desk",
       "hospital_staff",
       "pharmacy_admin",
@@ -132,8 +134,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       "radiology_admin",
       "it_admin",
       "hmo_admin",
-      "doctor",
-      "nurse",
       "patient",
     ] as AppRole[]).find((r) => roles.includes(r)) ?? null;
 
