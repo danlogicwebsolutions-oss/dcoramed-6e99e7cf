@@ -1,23 +1,24 @@
-// Server-side Supabase client - Cloudflare Workers safe
+// Server-side Supabase client - no cloudflare:workers import (Vite-safe)
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 
-// @ts-ignore - Cloudflare Workers runtime
-import { env as cfEnv } from 'cloudflare:workers';
-
 const getEnvValue = (key: string): string | undefined => {
   try {
-    // 1. Cloudflare Workers env (production) - this is where your secrets are
     // @ts-ignore
-    if (typeof cfEnv !== 'undefined' && cfEnv && (cfEnv as any)[key]) {
-      return (cfEnv as any)[key];
+    if (typeof process !== 'undefined' && process.env && (process.env as any)[key]) {
+      return (process.env as any)[key];
     }
   } catch {}
   try {
-    // 2. Local dev fallback
-    // @ts-ignore
-    if (typeof process !== 'undefined' && process.env && process.env[key]) {
-      return process.env[key];
+    // @ts-ignore - Vite build-time env (Workers Builds -> Variables)
+    if (typeof import.meta !== 'undefined' && (import.meta as any).env && (import.meta as any).env[key]) {
+      return (import.meta as any).env[key];
+    }
+  } catch {}
+  try {
+    // @ts-ignore - Cloudflare runtime global if present
+    if (typeof globalThis !== 'undefined' && (globalThis as any).env && (globalThis as any).env[key]) {
+      return (globalThis as any).env[key];
     }
   } catch {}
   return undefined;
@@ -28,13 +29,13 @@ const SUPABASE_URL =
   getEnvValue('VITE_SUPABASE_URL') ||
   "https://prchsvhvcjfhkfcpincq.supabase.co";
 
-// NEVER fallback to publishable / anon key - admin must use secret key
+// NEVER fallback to publishable / anon key
 const SUPABASE_SECRET_KEY =
   getEnvValue('SUPABASE_SECRET_KEY') ||
   getEnvValue('SUPABASE_SERVICE_ROLE_KEY');
 
 if (!SUPABASE_SECRET_KEY) {
-  throw new Error('Missing SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY in Cloudflare Runtime variables and secrets');
+  throw new Error('Missing SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY');
 }
 
 export const supabaseAdmin = createClient<Database>(
