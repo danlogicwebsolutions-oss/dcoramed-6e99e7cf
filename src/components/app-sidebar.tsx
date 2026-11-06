@@ -131,9 +131,8 @@ const MENUS: Record<string, Group[]> = {
   hospital_nhis: [
     { label: "NHIS / HMO", items: [
       { title: "NHIS Front Desk", to: "/hospital-reception", icon: ClipboardList },
-      { title: "NHIS Billing", to: "/hospital-billing", search: { tab: "nhis" }, icon: Calculator },
-      { title: "Billing Bulk", to: "/hospital-billing-bulk", icon: Receipt },
-      { title: "Billing HMO", to: "/hospital-billing-hmo", icon: Receipt },
+      { title: "NHIS & HMO Vetting", to: "/hospital-billing", icon: Calculator },
+      { title: "Pending Vetting", to: "/hospital-billing/pending", icon: Receipt },
       { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
     ]},
   ],

@@ -121,8 +121,7 @@ function AuthPage() {
 
     if (hospital.hospital && hospital.jobRole && primaryRole !== "platform_admin") {
       const job = (hospital.jobRole as string).toLowerCase();
-      const rawTarget = SAFE_WORKSTATION[job] ?? SAFE_WORKSTATION[hospital.jobRole as string] ?? (WORKSTATION_FOR_JOB as any)[hospital.jobRole] ?? "/dashboard";
-      const safeTarget = BAD_ROUTES.includes(rawTarget) ? "/dashboard" : rawTarget;
+      const safeTarget = (WORKSTATION_FOR_JOB as any)[hospital.jobRole as string] ?? (WORKSTATION_FOR_JOB as any)[job] ?? "/dashboard";
       toast.success(`Welcome ${JOB_ROLE_LABEL[hospital.jobRole] ?? hospital.jobRole} at ${hospital.hospital.name}`);
       nav({ to: safeTarget as any, replace: true });
       return;
