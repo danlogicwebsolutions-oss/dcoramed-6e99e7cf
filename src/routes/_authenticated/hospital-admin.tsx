@@ -203,9 +203,22 @@ function HospitalAdmin() {
     if (!staffPhone.trim() || staffDept === "none") { toast.error("Enter phone and select department"); return; }
     setBusy(true);
     try {
-      const res = await createStaffAccount({ data: { hospitalId, email: staffEmail.trim().toLowerCase(), fullName: staffName.trim(), phone: staffPhone.trim(), jobRole: staffRole, departmentId: staffDept } });
-      setCredential({ email: res.email, password: res.password, workstation: res.workstation });
-      toast.success(`Staff created: ${res.email}`);
+      const pwd = temporaryPassword();
+      const email = staffEmail.trim().toLowerCase();
+      const staffSession = JSON.parse(localStorage.getItem("hospital_staff_session") || "{}");
+      const { data, error } = await supabase.rpc("create_hospital_staff", {
+        p_admin_staff_id: staffSession.id,
+        p_hospital_id: hospitalId,
+        p_full_name: staffName.trim(),
+        p_email: email,
+        p_phone: staffPhone.trim(),
+        p_job_role: staffRole,
+        p_department_id: staffDept === "none" ? null : staffDept,
+        p_password: pwd,
+      } as any);
+      if (error) throw error;
+      setCredential({ email: (data as any)?.email || email, password: pwd, workstation: window.location.origin });
+      toast.success(`✅ Staff created: ${email}`);
       setStaffName(""); setStaffEmail(""); setStaffPhone(""); setStaffDept("none");
       await load();
     } catch (err: any) { toast.error(err?.message || "Could not create staff"); } finally { setBusy(false); }
