@@ -371,7 +371,7 @@ function BillingDesk() {
       title={insuranceOnly ? "NHIS / HMO Billing & Wallets" : "Cashier, Wallets & NHIS Vetting"}
       description={`Pay-before-release cashier. ${newHmoTariffs.length} HMO tariffs loaded. ${unavailableCount} alerts pending.`}
       allowed={[
-        "hospital_receptionist",
+        "receptionist",
         "receptionist", 
         "front_desk",
         "hospital_staff",

@@ -111,7 +111,7 @@ function HospitalAdmin() {
   const [staffName, setStaffName] = useState("");
   const [staffEmail, setStaffEmail] = useState("");
   const [staffPhone, setStaffPhone] = useState("");
-  const [staffRole, setStaffRole] = useState<JobRole>("hospital_receptionist");
+  const [staffRole, setStaffRole] = useState<JobRole>("receptionist");
   const [staffDept, setStaffDept] = useState<string>("none");
   const [credential, setCredential] = useState<{ email: string; password: string; workstation: string } | null>(null);
   const [resetTarget, setResetTarget] = useState<Staff | null>(null);
@@ -120,7 +120,7 @@ function HospitalAdmin() {
 
   const [inviteName, setInviteName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState<JobRole>("hospital_receptionist");
+  const [inviteRole, setInviteRole] = useState<JobRole>("receptionist");
   const [inviteDept, setInviteDept] = useState<string>("none");
 
   const load = useCallback(async () => {
