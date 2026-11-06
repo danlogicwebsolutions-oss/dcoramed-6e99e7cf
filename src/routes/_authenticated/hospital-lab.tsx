@@ -185,7 +185,7 @@ function HospitalLab() {
   });
 
   return (
-    <HospitalPortalShell module="private_emr" ctx={ctx} title="Laboratory & Pathology Suite" referenceLayout="laboratory" description="Manage laboratory requisitions, capture structured parameter results, attach reports, and publish findings." allowed={["lab_scientist", "pathologist", "hospital_admin", "hospital_it", "doctor", "nurse"]}>
+    <HospitalPortalShell module="private_emr" ctx={ctx} title="Laboratory & Pathology Suite" description="Manage laboratory requisitions, capture structured parameter results, attach reports, and publish findings." allowed={["lab_scientist", "hospital_admin", "doctor", "nurse"]}>
       <StaffSessionBanner />
       <div className="space-y-6">
         <section className="flex flex-col justify-between gap-4 rounded-3xl border border-teal-800 bg-[#0f766e] p-6 text-white md:flex-row md:items-center">
