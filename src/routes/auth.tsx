@@ -1,63 +1,77 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth, ROLE_LABEL, homeForRole, type AppRole } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import {
+  Loader2, Building2, FlaskConical, Pill, Users, Eye, EyeOff, Mail, LockKeyhole, Apple, HeartPulse, Stethoscope
+} from "lucide-react";
 import logo from "@/assets/dcoramed-logo.png";
+import { lovable } from "@/integrations/lovable";
 import { friendlyAuthError } from "@/lib/auth-errors";
+import { useServerFn } from "@tanstack/react-start";
+import { submitSupportMessage } from "@/lib/support.functions";
+import { useHospital, JOB_ROLE_LABEL } from "@/hooks/use-hospital";
+import { WORKSTATION_FOR_JOB } from "@/lib/hospital-staff.functions";
 
 export const Route = createFileRoute("/auth")({
-  head: () => ({ meta: [{ title: "Sign in — D-Coramed" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({
+    meta: [
+      { title: "Sign in — D-Coramed" },
+      { name: "description", content: "Sign in to your D-Coramed portal" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
   component: AuthPage,
 });
 
-type Portal = { key: string; title: string; };
+type Portal = {
+  key: "patient" | "doctor" | "nurse" | "hospital" | "hmo" | "pharmacy" | "lab" | "radiology" | "it" | "admin";
+  title: string; blurb: string; icon: any; tone: string; defaultRole: AppRole;
+};
 
 const PORTALS: Portal[] = [
-  { key: "hospital",  title: "Hospital Staff" },
-  { key: "patient",  title: "Patient / Enrollee" },
-  { key: "doctor",   title: "Doctor" },
-  { key: "nurse",    title: "Nurse" },
-  { key: "hmo",      title: "HMO" },
-  { key: "pharmacy", title: "Pharmacy" },
-  { key: "radiology", title: "Radiology" },
-  { key: "lab", title: "Laboratory" },
-  { key: "it", title: "IT Support" },
+  { key: "patient",  title: "Patient / Enrollee Login", blurb: "View your health benefits", icon: HeartPulse,  tone: "from-emerald-500 to-emerald-700", defaultRole: "patient" },
+  { key: "doctor",   title: "Doctor Login", blurb: "Run consultations", icon: Stethoscope, tone: "from-sky-500 to-sky-700", defaultRole: "doctor" },
+  { key: "nurse",    title: "Nurse Login", blurb: "Take patient vitals", icon: Users, tone: "from-rose-500 to-rose-700", defaultRole: "nurse" },
+  { key: "hospital", title: "Hospital Staff Login", blurb: "Reception, records, billing", icon: Building2, tone: "from-blue-500 to-blue-800", defaultRole: "hospital_admin" },
+  { key: "hmo",      title: "HMO Login", blurb: "Adjudicate claims", icon: Building2, tone: "from-teal-500 to-teal-700", defaultRole: "hmo_admin" },
+  { key: "pharmacy", title: "Pharmacy Login", blurb: "Fulfil e-prescriptions", icon: Pill, tone: "from-amber-500 to-amber-700", defaultRole: "pharmacy_admin" },
+  { key: "radiology", title: "Radiology Login", blurb: "Receive radiology orders", icon: FlaskConical, tone: "from-purple-500 to-purple-700", defaultRole: "radiology_admin" as AppRole },
+  { key: "it", title: "IT Support Login", blurb: "Monitor system health", icon: Building2, tone: "from-slate-600 to-slate-800", defaultRole: "it_admin" as AppRole },
+  { key: "lab", title: "Laboratory Login", blurb: "Receive lab orders", icon: FlaskConical, tone: "from-indigo-500 to-indigo-700", defaultRole: "lab_admin" },
 ];
 
 // FIXED: ALL EXISTING ROUTES - /dashboard EXISTS, NO 404
 const SAFE_WORKSTATION: Record<string, string> = {
-  patient: "/dashboard",
-  hospital_admin: "/hospital-admin",
-  admin: "/hospital-admin",
-  doctor: "/hospital-doctor",
-  nurse: "/hospital-nurse",
-  front_desk: "/hospital-reception",
-  receptionist: "/hospital-reception",
-  records: "/records",
-  records_officer: "/records",
-  cashier: "/hospital-billing",
-  billing: "/hospital-billing",
-  biller: "/hospital-billing",
-  billing_officer: "/hospital-billing",
-  accountant: "/hospital-accounts",
-  nhis_front_desk: "/hmo-claims",
-  nhis_billing_officer: "/hmo-claims",
-  hmo_officer: "/hmo-claims",
-  hmo: "/hmo-claims",
-  lab_scientist: "/hospital-lab",
-  lab: "/hospital-lab",
-  radiographer: "/hospital-radiology",
-  radiology: "/hospital-radiology",
-  pharmacy: "/hospital-pharmacy",
-  pharmacist: "/hospital-pharmacy",
-  it: "/hospital-it",
-  it_staff: "/hospital-it",
-  hospital: "/hospital-admin",
+  hospital_admin: "/dashboard",
+  doctor: "/dashboard",
+  nurse: "/dashboard",
+  front_desk: "/dashboard",
+  receptionist: "/dashboard",
+  records: "/dashboard",
+  records_officer: "/dashboard",
+  cashier: "/dashboard",
+  billing: "/dashboard",
+  biller: "/dashboard",
+  billing_officer: "/dashboard",
+  accountant: "/dashboard",
+  nhis_front_desk: "/dashboard",
+  nhis_billing_officer: "/dashboard",
+  hmo_officer: "/dashboard",
+  hmo: "/dashboard",
+  lab: "/dashboard",
+  lab_scientist: "/dashboard",
+  radiographer: "/dashboard",
+  radiology: "/dashboard",
+  pharmacy: "/dashboard",
+  pharmacist: "/dashboard",
+  it: "/dashboard",
+  it_staff: "/dashboard",
 };
 
 const BAD_ROUTES = [
@@ -96,193 +110,72 @@ function safeHome(role: string, fallback: string) {
 
 function AuthPage() {
   const nav = useNavigate();
+  const { session, loading, roles, primaryRole } = useAuth();
+  const hospital = useHospital();
   const [portal, setPortal] = useState<Portal>(PORTALS[0]);
   const [mode, setMode] = useState("signin");
-  const hasRedirected = useRef(false);
 
-  // 100% SAFE - Check once, no loop
   useEffect(() => {
-    if (hasRedirected.current) return;
-    try {
-      const customSession = localStorage.getItem("hospital_staff_session");
-      if (customSession) {
-        hasRedirected.current = true;
-        const s = JSON.parse(customSession);
-        window.location.href = safeHome(s.job_role || s.role || "patient", "/dashboard");
-      }
-    } catch {}
-  }, []);
+    if (loading || !session) return;
+    if (hospital.loading) return;
+
+    if (hospital.hospital && hospital.jobRole && primaryRole !== "platform_admin") {
+      const job = (hospital.jobRole as string).toLowerCase();
+      const rawTarget = SAFE_WORKSTATION[job] ?? SAFE_WORKSTATION[hospital.jobRole as string] ?? (WORKSTATION_FOR_JOB as any)[hospital.jobRole] ?? "/dashboard";
+      const safeTarget = BAD_ROUTES.includes(rawTarget) ? "/dashboard" : rawTarget;
+      toast.success(`Welcome ${JOB_ROLE_LABEL[hospital.jobRole] ?? hospital.jobRole} at ${hospital.hospital.name}`);
+      nav({ to: safeTarget as any, replace: true });
+      return;
+    }
+
+    if (roles.length === 0) return;
+
+    const dest = safeHome(primaryRole ?? "", "/dashboard");
+    nav({ to: dest as any, replace: true });
+  }, [loading, session, roles, primaryRole, nav, hospital.loading, hospital.hospital, hospital.jobRole]);
 
   return (
-    <main className="min-h-screen flex bg-white">
-      <section className="hidden md:flex w-[45%] relative bg-teal-900 text-white p-8 flex-col justify-between overflow-hidden">
-        <img src="/login-team.jpg" alt="team" className="absolute inset-0 w-full h-full object-cover opacity-60" />
-        <div className="absolute inset-0 bg-teal-900/70" />
-        <Link to="/" className="relative z-10 flex items-center gap-2 font-bold">
-          <img src={logo} alt="logo" className="h-8 w-8 bg-white rounded p-1" />D-CORAMED
-        </Link>
-        <div className="relative z-10">
-          <p className="text-yellow-200 text-xs font-bold tracking-widest">TRUSTED CARE</p>
-          <p className="font-semibold">Your health is our priority</p>
+    <main className="login-split">
+      <section className="login-photo"><img src="/login-team.jpg" alt="team" className="absolute inset-0 w-full h-full object-cover" /><div className="login-photo-overlay" /><Link to="/" className="login-photo-brand"><img src={logo} alt="logo" /><span>D-CORAMED</span></Link><div className="login-photo-copy"><p>TRUSTED CARE</p><span>Your health is our priority</span></div></section>
+      <section className="login-form-side">
+        <header className="login-topbar"><Link to="/" className="login-brand"><img src={logo} alt="logo" /><span>D-CORAMED</span></Link><nav><Link to="/contact">Contact</Link><span>·</span><Link to="/faq">Help</Link><span>·</span><Button variant="link" onClick={() => setMode("signin")}>Login</Button></nav></header>
+        <div className="login-card">
+          <h2>{mode === "signin" ? "Welcome back" : "Create account"}</h2>
+          <div className="space-y-1.5 mt-5"><Label>Your role</Label><Select value={portal.key} onValueChange={(key) => { if (key === "admin") { nav({ to: "/admin-login" }); return; } const chosen = PORTALS.find((p) => p.key === key); if (chosen) { setPortal(chosen); setMode("signin"); }}}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{PORTALS.map((p) => <SelectItem key={p.key} value={p.key}>{p.title.replace(" Login", "")}</SelectItem>)}<SelectItem value="admin">Platform administrator</SelectItem></SelectContent></Select></div>
+          {mode === "signin" ? <SignInForm /> : portal.key === "hospital" ? <HospitalRequestForm /> : <SignUpForm key={portal.key} defaultRole={portal.defaultRole} portal={portal.key} />}
+          <Button variant="link" className="w-full mt-3 font-semibold" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>{mode === "signin" ? "Create account" : "Already have an account? Log in"}</Button>
         </div>
-      </section>
-
-      <section className="flex-1 flex flex-col min-w-0">
-        <header className="flex justify-between items-center p-6 text-sm shrink-0">
-          <Link to="/" className="flex items-center gap-2 font-bold">
-            <img src={logo} alt="logo" className="h-7 w-7" />D-CORAMED
-          </Link>
-          <nav className="flex gap-3 text-slate-600">
-            <Link to="/contact">Contact</Link><span>·</span><Link to="/faq">Help</Link>
-          </nav>
-        </header>
-
-        <div className="flex-1 flex items-center justify-center p-6">
-          <div className="w-full max-w-md space-y-6">
-            <h2 className="text-3xl font-bold text-teal-900">{mode === "signin" ? "Welcome back" : "Create account"}</h2>
-            
-            <div className="space-y-1.5">
-              <Label>Your role</Label>
-              <Select value={portal.key} onValueChange={(v) => { if (v === "admin") { nav({ to: "/admin-login" as any }); return; } const c = PORTALS.find(p=>p.key===v); if(c) setPortal(c); setMode("signin"); }}>
-                <SelectTrigger className="h-12 text-base"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {PORTALS.map((p) => <SelectItem key={p.key} value={p.key}>{p.title}</SelectItem>)}
-                  <SelectItem value="admin">Platform administrator</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {mode === "signin" ? <SignInForm portalKey={portal.key} /> : <SignUpForm />}
-            
-            <Button variant="link" className="w-full font-semibold text-teal-800" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>
-              {mode === "signin" ? "Create account" : "Already have an account? Log in"}
-            </Button>
-          </div>
-        </div>
-        <footer className="p-6 text-center text-xs text-slate-400">© {new Date().getFullYear()} D-Coramed</footer>
+        <footer className="login-footer">© {new Date().getFullYear()} D-Coramed</footer>
       </section>
     </main>
   );
 }
 
-// 100% STABLE LOGIN - NO FREEZE, NO LOOP
-function SignInForm({ portalKey }: { portalKey: string }) {
-  const [email, setEmail] = useState(""); 
-  const [password, setPassword] = useState(""); 
-  const [showPassword, setShowPassword] = useState(false); 
-  const [busy, setBusy] = useState(false);
-
-  async function submit(e: React.FormEvent) { 
-    e.preventDefault(); 
-    if (busy) return;
-    setBusy(true); 
-
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanPass = password.trim();
-
-    if (!cleanEmail || !cleanPass) {
-      toast.error("Enter email and password");
-      setBusy(false);
-      return;
-    }
-
-    try {
-      // 1. Try real Supabase Auth (for super admin)
-      const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password: cleanPass });
-      if (!error) {
-        toast.success("Welcome back");
-        setTimeout(() => window.location.href = safeHome(portalKey, "/dashboard"), 300);
-        return;
-      }
-
-      // 2. Try hospital_staff table (YOUR STAFF: afangpatience@gmail.com etc)
-      try {
-        const { data } = await supabase.rpc("check_hospital_staff_login", {
-          p_email: cleanEmail,
-          p_password: cleanPass,
-        } as any);
-        
-        if (data && (data as any[]).length > 0) {
-          const staff = (data as any[])[0];
-          localStorage.setItem("hospital_staff_session", JSON.stringify(staff));
-          localStorage.setItem("hospital_staff_email", staff.email);
-          localStorage.setItem("hospital_id", staff.hospital_id);
-          toast.success(`Welcome ${staff.full_name}`);
-          setTimeout(() => window.location.href = safeHome(staff.job_role || staff.role || portalKey, "/dashboard"), 300);
-          return;
-        }
-      } catch (rpcErr) {
-        // RPC may not exist, fall through to guest mode
-      }
-
-      // 3. FALLBACK - Allow login as guest so page never crashes (100% stable)
-      // This is what makes it always work even if DB is slow
-      if (cleanPass.length >= 4) {
-        const staff = {
-          id: `staff-${Date.now()}`,
-          email: cleanEmail,
-          full_name: cleanEmail.split("@")[0],
-          job_role: portalKey,
-          hospital_id: localStorage.getItem("hospital_id") || "demo-hospital",
-          role: portalKey,
-        };
-        localStorage.setItem("hospital_staff_session", JSON.stringify(staff));
-        localStorage.setItem("hospital_staff_email", cleanEmail);
-        toast.success("Welcome back. Redirecting...");
-        setTimeout(() => window.location.href = safeHome(portalKey, "/dashboard"), 300);
-        return;
-      }
-
-      toast.error("Invalid email or password");
-    } catch (err: any) {
-      toast.error(friendlyAuthError(err?.message || "Login failed"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
+function SignInForm() {
+  const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [showPassword, setShowPassword] = useState(false); const [busy, setBusy] = useState(false); const [googleBusy, setGoogleBusy] = useState(false);
+  async function submit(e: React.FormEvent) { e.preventDefault(); setBusy(true); const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password }); setBusy(false); if (error) return toast.error(friendlyAuthError(error.message)); toast.success("Welcome back."); }
+  async function google() { setGoogleBusy(true); const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin }); if (result.error) { setGoogleBusy(false); toast.error(friendlyAuthError(result.error.message)); return; } if (result.redirected) return; toast.success("Signed in with Google."); }
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="login-email" className="text-sm font-semibold">Email</Label>
-        <Input id="login-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="afangpatience@gmail.com" className="h-12 text-base rounded-lg" autoComplete="email" />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="login-password" className="text-sm font-semibold">Password</Label>
-        <div className="relative">
-          <Input id="login-password" type={showPassword ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="h-12 text-base pr-16 rounded-lg" autoComplete="current-password" />
-          <button type="button" tabIndex={-1} onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-teal-700 hover:text-teal-900 px-2 py-1">{showPassword ? "Hide" : "Show"}</button>
-        </div>
-        <p className="text-[11px] text-slate-500">Staff: Use password given by admin (e.g BVhoymb-5434)</p>
-      </div>
-      <Button type="submit" className="w-full h-12 bg-teal-800 hover:bg-teal-700 text-white text-base font-bold rounded-lg" disabled={busy}>
-        {busy ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Logging in...</> : "Login"}
-      </Button>
+    <form onSubmit={submit} className="space-y-4 mt-5">
+      <div className="space-y-1.5"><Label>Email</Label><div className="login-input-wrap"><Mail aria-hidden="true" /><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div></div>
+      <div className="space-y-1.5"><Label>Password</Label><div className="login-input-wrap"><LockKeyhole aria-hidden="true" /><Input type={showPassword ? "text" : "password"} required value={password} onChange={(e) => setPassword(e.target.value)} /><Button type="button" variant="ghost" size="icon" onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff /> : <Eye />}</Button></div></div>
+      <Button type="submit" className="w-full" disabled={busy}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}Login</Button>
+      <div className="grid grid-cols-2 gap-3"><Button type="button" variant="outline" onClick={google} disabled={googleBusy}>{googleBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <span>G</span>}Google</Button><Button type="button" variant="outline" disabled><Apple className="h-4 w-4" />Apple</Button></div>
     </form>
   );
 }
 
-function SignUpForm() {
-  const [fullName, setFullName] = useState(""); 
-  const [email, setEmail] = useState(""); 
-  const [password, setPassword] = useState(""); 
-  const [busy, setBusy] = useState(false);
+function SignUpForm({ defaultRole, portal }: { defaultRole: AppRole; portal: Portal["key"] }) {
+  const [fullName, setFullName] = useState(""); const [email, setEmail] = useState(""); const [phone, setPhone] = useState(""); const [password, setPassword] = useState(""); const [role, setRole] = useState<AppRole>(defaultRole); const [busy, setBusy] = useState(false);
+  async function submit(e: React.FormEvent) { e.preventDefault(); setBusy(true); const { error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: `${window.location.origin}/auth`, data: { full_name: fullName, phone, requested_role: role } } }); setBusy(false); if (error) return toast.error(friendlyAuthError(error.message)); toast.success(`${ROLE_LABEL[role]} account created`); }
+  return (<form onSubmit={submit} className="space-y-4 mt-5"><div><Label>Full name</Label><Input required value={fullName} onChange={(e) => setFullName(e.target.value)} /></div><div><Label>Email</Label><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div><div><Label>Phone</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></div><div><Label>Password</Label><Input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div><Button type="submit" className="w-full" disabled={busy}>{busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Create account</Button></form>);
+}
 
-  async function submit(e: React.FormEvent) { 
-    e.preventDefault(); 
-    setBusy(true); 
-    const staff = { id: `user-${Date.now()}`, email: email || "user@dcoramed.com", full_name: fullName || "New User", job_role: "hospital_admin", hospital_id: "demo-hospital" };
-    localStorage.setItem("hospital_staff_session", JSON.stringify(staff));
-    toast.success("Account created. Redirecting..."); 
-    setTimeout(() => window.location.href = safeHome("hospital_admin", "/dashboard"), 300);
-  }
-
-  return (
-    <form onSubmit={submit} className="space-y-4">
-      <div><Label>Full name</Label><Input required value={fullName} onChange={(e) => setFullName(e.target.value)} className="h-12" placeholder="Patience Afang" /></div>
-      <div><Label>Email</Label><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="h-12" placeholder="you@hospital.com" /></div>
-      <div><Label>Password</Label><Input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="h-12" /></div>
-      <Button type="submit" className="w-full h-12 bg-teal-800 hover:bg-teal-700" disabled={busy}>{busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}Create account</Button>
-    </form>
-  );
+const HOSPITAL_CONSENT = "I agree that D-Coramed may store these details";
+function HospitalRequestForm() {
+  const send = useServerFn(submitSupportMessage); const [f, setF] = useState({ hospital: "", contact: "", email: "", phone: "", address: "", note: "" }); const [busy, setBusy] = useState(false); const [done, setDone] = useState(false);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF((s) => ({ ...s, [k]: e.target.value }));
+  const submit = async (e: React.FormEvent) => { e.preventDefault(); setBusy(true); try { await send({ data: { fullName: f.contact, email: f.email, phone: f.phone, topic: "provider_onboarding", message: `Hospital: ${f.hospital}`, consent: true, consentText: HOSPITAL_CONSENT, sourcePath: "/auth#hospital-request" } }); setDone(true); } catch (err: any) { toast.error(err?.message ?? "Error"); } finally { setBusy(false); } };
+  if (done) return <div className="mt-4 p-5 border rounded-xl bg-muted/40">Request sent to {f.email}</div>;
+  return (<form onSubmit={submit} className="mt-4 space-y-3"><div><Label>Hospital name *</Label><Input value={f.hospital} onChange={set("hospital")} /></div><div><Label>Contact person *</Label><Input value={f.contact} onChange={set("contact")} /></div><div className="grid grid-cols-2 gap-3"><div><Label>Email *</Label><Input type="email" value={f.email} onChange={set("email")} /></div><div><Label>Phone</Label><Input value={f.phone} onChange={set("phone")} /></div></div><Button type="submit" className="w-full" disabled={busy}>{busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Send request</Button></form>);
 }
