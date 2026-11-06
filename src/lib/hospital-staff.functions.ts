@@ -50,21 +50,21 @@ const APP_ROLE_FOR_JOB: Record<string, string> = {
 };
 
 export const WORKSTATION_FOR_JOB: Record<string, string> = {
-  hospital_admin: "/hospital-admin-dashboard",
-  receptionist: "/hospital-front-desk",
+  hospital_admin: "/hospital-admin",
+  receptionist: "/hospital-reception",
   cashier: "/hospital-billing",
-  records_officer: "/hospital-front-desk",
-  accountant: "/hospital-billing",
-  nhis_front_desk: "/hospital-nhis-dashboard",
+  records_officer: "/hospital-reception",
+  accountant: "/hospital-accounts",
+  nhis_front_desk: "/hospital-billing",
   billing_officer: "/hospital-billing",
-  nhis_billing_officer: "/hospital-nhis-dashboard",
-  hmo_officer: "/hospital-nhis-dashboard",
-  it_staff: "/hospital-admin-dashboard",
+  nhis_billing_officer: "/hospital-billing",
+  hmo_officer: "/hospital-billing",
+  it_staff: "/hospital-it",
   nurse: "/hospital-nurse-dashboard",
   doctor: "/hospital-doctor",
-  lab_scientist: "/hospital-doctor-dashboard",
-  radiographer: "/hospital-doctor-dashboard",
-  pharmacist: "/hospital-billing",
+  lab_scientist: "/hospital-lab",
+  radiographer: "/hospital-radiology",
+  pharmacist: "/hospital-pharmacy",
 };
 
 function temporaryPassword(): string {
