@@ -1,3 +1,5 @@
+import { createHospitalStaffAccount } from "@/lib/hospital-staff.functions";
+import { useServerFn } from "@tanstack/react-start";
 // @ts-nocheck -- schema drift from externally added code; see roadmap
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from "react";
@@ -59,6 +61,7 @@ function HospitalHRMSPremium() {
     role: string;
   } | null>(null);
   const [copied, setCopied] = useState(false);
+  const createStaffAccount = useServerFn(createHospitalStaffAccount);
 
   const [sForm, setSForm] = useState({
     full_name: "", 
@@ -116,20 +119,38 @@ function HospitalHRMSPremium() {
     setLoadingAction(true);
 
     try {
-      const tempPass = "Pass@" + Math.floor(Math.random() * 90000 + 10000);
-      const payload = { 
-        ...sForm, 
+      // REAL ACCOUNT: create Supabase Auth user first - otherwise login will always fail
+      const ROLE_MAP: Record<string, string> = {
+        Doctor: "doctor", Nurse: "nurse", Pharmacist: "pharmacist",
+        "Lab Scientist": "lab_scientist", Radiographer: "radiographer",
+        Receptionist: "receptionist", Cashier: "cashier",
+        "Records Officer": "records_officer", Accountant: "accountant",
+        "NHIS Front Desk": "nhis_front_desk", "Billing Officer": "billing_officer",
+        "NHIS Billing Officer": "nhis_billing_officer", "IT Staff": "it_staff",
+        "HMO Officer": "hmo_officer", Consultant: "doctor",
+      };
+      const jobRole = (ROLE_MAP[sForm.role] ?? "receptionist") as any;
+      const created: any = await createStaffAccount({
+        hospitalId,
+        email: sForm.email.trim().toLowerCase(),
+        fullName: sForm.full_name,
+        phone: sForm.phone || "0000000000",
+        jobRole,
+        departmentId: null,
+      });
+      const tempPass = created.password as string;
+      const payload = {
+        ...sForm,
         hospital_id: hospitalId,
         department: sForm.department || 'Clinical'
       };
+      const { data, error } = await supabase.from("hr_staff").insert(payload).select().single();
+      if (error) console.warn("hr_staff insert failed (auth user already created):", error.message);
 
-      const { data, error } = await supabase.from("hr_staff").insert(payload).select().single(); 
-      if (error) throw error;
-
-      setStaff([data || payload, ...staff]); 
+      setStaff([data || payload, ...staff]);
       setShowStaff(false);
 
-      // Trigger credentials popup
+      // Trigger credentials popup - now with REAL password
       setCreatedStaffCreds({
         full_name: sForm.full_name,
         email: sForm.email,
