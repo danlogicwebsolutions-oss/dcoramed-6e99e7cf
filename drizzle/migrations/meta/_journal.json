@@ -351,6 +351,13 @@
       "when": 1793681893509,
       "tag": "0049_hospital_module_flags",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1793932374369,
+      "tag": "0050_nhis_front_desk_can_vet",
+      "breakpoints": true
     }
   ]
 }
