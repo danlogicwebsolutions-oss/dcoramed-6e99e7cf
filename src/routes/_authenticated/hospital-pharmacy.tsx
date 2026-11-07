@@ -96,7 +96,26 @@ function PharmacyStation() {
       .on("postgres_changes", { event: "*", schema: "public", table: "hospital_prescriptions", filter: `hospital_id=eq.${hospitalId}` }, () => void load())
       .subscribe();
     const timer = setInterval(() => void load(), 30000);
-    return () => { clearInterval(timer); void supabase.removeChannel(channel); };
+  
+  // PHARMACY -> NHIS: Check store, set available + cost, send to NHIS Vetting
+  const sendToNhis = async (rx:any) => {
+    const avail = prompt(`PHARMACY CHECK - ${rx.medication}\n\nHow many are AVAILABLE in store? (ordered: ${rx.quantity||1})`, String(rx.quantity||1));
+    if (avail===null) return;
+    const cost = prompt(`Cost price for ${rx.medication} ?\nEnter cost in Naira (e.g. 2500). This is what NHIS will see.`, "");
+    if (cost===null) return;
+    const note = prompt(`Note for NHIS (optional) - e.g. Available, in stock, alternative available:`, "Available in store");
+    const { error } = await supabase.from("hospital_prescriptions").update({
+      release_status: "awaiting_nhis_vetting",
+      pharmacy_vetted_at: new Date().toISOString(),
+      pharmacy_note: `Pharmacy checked: Available ${avail}/${rx.quantity||1} in store. Cost: N${cost}. ${note||""}`,
+      unit_price_kobo: cost ? Math.round(Number(cost)*100) : rx.unit_price_kobo,
+    } as never).eq("id", rx.id);
+    if (error) { alert(error.message); return; }
+    alert(`✓ Sent to NHIS Vetting - ${rx.medication} (Available ${avail}, Cost N${cost})\nNHIS Desk can now Approve / Reject it.`);
+    window.location.reload();
+  };
+
+  return () => { clearInterval(timer); void supabase.removeChannel(channel); };
   }, [hospitalId, load]);
   const visibleScripts = scripts.filter((rx) => tab === "new" ? needsPharmacyVetting(rx) : tab === "paid" ? isPaidPrescription(rx) : !needsPharmacyVetting(rx) && !isPaidPrescription(rx));
   const visibleRows = rows.filter((row) => visibleScripts.some((rx) => rx.encounter_id === row.id));
@@ -224,12 +243,10 @@ function PharmacyStation() {
                         </p>
                         <p className="text-xs text-muted-foreground">Unit ₦{((i.unit_price_kobo ?? tariffOf(i) ?? 0) / 100).toLocaleString()} · Amount ₦{(((i.unit_price_kobo ?? tariffOf(i) ?? 0) * (i.quantity ?? 1)) / 100).toLocaleString()}</p>
                       </div>
-                      {needsPharmacyVetting(i) ? <Badge variant="outline">Needs pharmacy availability check</Badge> : ["requires_doctor_review", "rejected_nhis"].includes(i.status) ? <Badge variant="destructive">{i.pharmacy_note || i.status.replaceAll("_", " ")}</Badge> : i.status === "dispensed" ? (
+                      {needsPharmacyVetting(i) ? (<div className="flex flex-col gap-1"><Badge variant="outline">Needs pharmacy availability check</Badge><button onClick={()=>sendToNhis(i)} className="bg-[#0f4c4a] text-white px-3 py-1.5 rounded-lg text-xs font-bold">✓ CHECK STORE & SEND TO NHIS →</button><span className="text-[10px] text-gray-500">Set available + cost, then NHIS can approve</span></div>) : ["requires_doctor_review", "rejected_nhis"].includes(i.status) ? <Badge variant="destructive">{i.pharmacy_note || i.status.replaceAll("_", " ")}</Badge> : i.status === "dispensed" ? (
                         <Badge variant="secondary">Dispensed</Badge>
-                      ) : i.release_status === "awaiting_vetting" ? (
-                        <Badge variant="outline">Waiting for NHIS vetting</Badge>
-                      ) : i.release_status === "vetted" ? (
-                        <Badge variant="outline">Approved by NHIS · waiting for billing officer / front desk</Badge>
+                      ) : i.release_status === "awaiting_vetting" ? (<div className="flex flex-col gap-1"><Badge className="bg-amber-100 text-amber-800">⏳ Awaiting Pharmacy Check - Check store first</Badge><button onClick={()=>sendToNhis(i)} className="bg-[#0f4c4a] text-white px-3 py-1.5 rounded-lg text-xs font-bold">✓ CHECK STORE & SEND TO NHIS →</button><span className="text-[10px] text-gray-500">Pharmacy sets available + cost, then NHIS can approve</span></div>) : i.release_status === "vetted" ? (
+                        <Badge variant="outline">✓ Approved by NHIS · Ready to DISPENSE</Badge>
                       ) : i.release_status === "awaiting_payment" ? (
                         <Badge variant="outline">At cashier · ₦{(i.amount_due_kobo / 100).toLocaleString()}</Badge>
                       ) : i.release_status === "awaiting_bill" ? (
