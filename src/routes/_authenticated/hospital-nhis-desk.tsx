@@ -9,7 +9,8 @@ function NhisDesk(){
   const navigate=useNavigate();
   const ctx = useHospital();
   const hospitalId = ctx.hospital?.id ?? null;
-  const [tab,setTab]=useState("vetting");
+  const [tab,setTab]=useState("dashboard");
+  useEffect(()=>{ if(tab==="vetting") navigate({to:"/hospital-nhis-vetting"}); },[tab]);
   const [rx,setRx]=useState<any[]>([]); const [encMap,setEncMap]=useState<Record<string,any>>({}); const [diag,setDiag]=useState<any[]>([]); const [patMap,setPatMap]=useState<Record<string,any>>({});
   const [loading,setLoading]=useState(true); const [busy,setBusy]=useState<string|null>(null); const [filterDept,setFilterDept]=useState("ALL");
 
@@ -66,9 +67,9 @@ function NhisDesk(){
               <div className="flex gap-2 items-start"><button disabled={busy===r.id} onClick={()=>r._kind==="PHARMACY"?approveRx(r):approveDiag(r)} className="bg-green-600 text-white px-3 py-1.5 rounded-lg font-bold">✓ Approve → Billing</button><button disabled={busy===r.id} onClick={()=>r._kind==="PHARMACY"?rejectRx(r):rejectDiag(r)} className="bg-red-600 text-white px-3 py-1.5 rounded-lg font-bold">✕ Reject</button></div>
             </div>); })}
         </>)}
-        {tab==="dashboard" && (<><div className="font-bold">NHIS Desk Dashboard</div><p className="text-xs text-gray-500 mt-1">Pending: {pendingAll.length} • Pharmacy: {counts.PHARMACY} • Lab: {counts.LAB} • Radiology: {counts.RADIOLOGY}. Approve in Vetting tab.</p><button onClick={()=>setTab("vetting")} className="mt-3 bg-[#0f4c4a] text-white px-4 py-2 rounded-lg text-xs font-bold">Open Vetting Queue →</button></>)}
+        {tab==="dashboard" && (<><div className="font-bold">NHIS Desk Dashboard</div><p className="text-xs text-gray-500 mt-1">Pending: {pendingAll.length} • Pharmacy: {counts.PHARMACY} • Lab: {counts.LAB} • Radiology: {counts.RADIOLOGY}. Approve in Vetting tab.</p><button onClick={()=>navigate({to:"/hospital-nhis-vetting"})} className="mt-3 bg-[#0f4c4a] text-white px-4 py-2 rounded-lg text-xs font-bold">Open Vetting Queue →</button></>)}
         {tab==="eligibility" && (<><div className="font-bold">✅ Eligibility</div><p className="text-xs text-gray-500 mt-1">Patient HMO comes from hospital_patients.hmo_name / nhis_id in the vetting rows above.</p></>)}
-        {tab==="preauth" && (<><div className="font-bold">📝 Pre-Authorization</div><p className="text-xs text-gray-500 mt-1">Pre-auth is the same vetting gate, before service. Approve here = pre-auth approved.</p><button onClick={()=>setTab("vetting")} className="mt-2 bg-[#0f4c4a] text-white px-4 py-2 rounded-lg text-xs font-bold">Go to Vetting →</button></>)}
+        {tab==="preauth" && (<><div className="font-bold">📝 Pre-Authorization</div><p className="text-xs text-gray-500 mt-1">Pre-auth is the same vetting gate, before service. Approve here = pre-auth approved.</p><button onClick={()=>navigate({to:"/hospital-nhis-vetting"})} className="mt-2 bg-[#0f4c4a] text-white px-4 py-2 rounded-lg text-xs font-bold">Go to Vetting →</button></>)}
         {tab==="claims" && (<><div className="font-bold">📋 Claims</div><p className="text-xs text-gray-500 mt-1">Claims are built from approved + billed + dispensed / completed prescriptions & diagnostics.</p></>)}
         {tab==="hmo" && (<><div className="font-bold">🏥 HMO List</div><div className="grid grid-cols-2 gap-2 mt-3 text-xs">{["NHIS / NHIA","Hygeia","Avon","Reliance","AXA Mansard","Leadway","Total Health Trust","Clearline"].map(h=>(<div key={h} className="border rounded-xl p-3"><div className="font-bold">{h}</div><div className="text-gray-500">Active • Copay 10-20%</div></div>))}</div></>)}
         {tab==="copay" && (<><div className="font-bold">💳 Copay</div><p className="text-xs text-gray-500 mt-1">Copay is collected in Billing after NHIS approves. See Billing Dashboard.</p><button onClick={()=>navigate({to:"/hospital-billing"})} className="mt-3 bg-[#0f4c4a] text-white px-4 py-2 rounded-lg text-xs font-bold">Open Billing →</button></>)}
