@@ -1,59 +1,78 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useHospital } from "@/hooks/use-hospital";
+import { needsPharmacyVetting } from "@/lib/pharmacy-workflow";
 export const Route = createFileRoute("/_authenticated/hospital-nhis-desk")({ component: NhisDesk });
 
 function NhisDesk(){
   const navigate=useNavigate();
-  const [tab,setTab]=useState("dashboard");
-  const [q,setQ]=useState(""); const [patients,setPatients]=useState<any[]>([]); const [claims,setClaims]=useState<any[]>([]); const [selected,setSelected]=useState<any>(null);
-  const [eligResult,setEligResult]=useState<any>(null);
+  const ctx = useHospital();
+  const hospitalId = ctx.hospital?.id ?? null;
+  const [tab,setTab]=useState("vetting");
+  const [rx,setRx]=useState<any[]>([]); const [encMap,setEncMap]=useState<Record<string,any>>({}); const [diag,setDiag]=useState<any[]>([]); const [patMap,setPatMap]=useState<Record<string,any>>({});
+  const [loading,setLoading]=useState(true); const [busy,setBusy]=useState<string|null>(null); const [filterDept,setFilterDept]=useState("ALL");
 
-  useEffect(()=>{ try{ const p=JSON.parse(localStorage.getItem("hospital-billing-cart")||"[]"); }catch{} 
-    // Restore from anywhere hospital stores NHIS data
-    try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i)||""; if(!/nhis|hmo|claim|patient/i.test(k)) continue; try{ const v=JSON.parse(localStorage.getItem(k)||"null"); if(Array.isArray(v) && /patient/i.test(k)) setPatients((prev)=>prev.length?prev:v); if(Array.isArray(v) && /claim/i.test(k)) setClaims(v); }catch{} } }catch{}
-    // Try API
-    (async()=>{ for(const u of ["/api/hospital/nhis/claims","/api/hospital/claims","/api/claims","/api/hospital/patients","/api/patients"]){ try{ const r=await fetch(u,{credentials:"include"}); if(!r.ok) continue; const d=await r.json(); if(Array.isArray(d) && u.includes("claim")) setClaims(d); if(Array.isArray(d) && u.includes("patient")) setPatients(d); if(d?.claims) setClaims(d.claims); if(d?.patients) setPatients(d.patients); }catch{} } })();
-  },[]);
+  const load=async()=>{ if(!hospitalId) return; setLoading(true);
+    const {data:pres}=await supabase.from("hospital_prescriptions").select("id,encounter_id,medication,dosage,quantity,unit_price_kobo,release_status,status,pharmacy_vetted_at,pharmacy_note,payer_type,copay_percent,preauth_code,batch_number,created_at").eq("hospital_id",hospitalId).order("created_at",{ascending:false}).limit(200);
+    const {data:encs}=await supabase.from("hospital_encounters").select("id,stage,hospital_patient_id,patient:hospital_patients(mrn,full_name,nhis_id,hmo_name,hmo_provider)").eq("hospital_id",hospitalId).limit(200);
+    const m:Record<string,any>={}; const pm:Record<string,any>={}; (encs||[]).forEach((e:any)=>{ m[e.id]=e; if(e.patient) pm[e.hospital_patient_id]=e.patient; }); setEncMap(m);
+    // Patients for diagnostic orders (they use hospital_patient_id directly)
+    const {data:pats}=await supabase.from("hospital_patients").select("id,mrn,full_name,nhis_id,hmo_name,hmo_provider").eq("hospital_id",hospitalId).limit(500);
+    (pats||[]).forEach((p:any)=>{ if(!pm[p.id]) pm[p.id]=p; }); setPatMap(pm);
+    setRx(pres||[]);
+    const {data:d}=await supabase.from("hospital_diagnostic_orders").select("*").eq("hospital_id",hospitalId).order("created_at",{ascending:false}).limit(200);
+    setDiag(d||[]); setLoading(false);
+  };
+  useEffect(()=>{ load(); },[hospitalId]);
+  useEffect(()=>{ if(!hospitalId) return; const ch=supabase.channel("nhis-vetting").on("postgres_changes",{event:"*",schema:"public",table:"hospital_prescriptions"},()=>load()).on("postgres_changes",{event:"*",schema:"public",table:"hospital_diagnostic_orders"},()=>load()).subscribe(); return ()=>{supabase.removeChannel(ch);}; },[hospitalId]);
 
-  const stats=useMemo(()=>({ totalClaims:claims.length, pending:claims.filter((c:any)=>/pending|vetting/i.test(String(c.status||""))).length, approved:claims.filter((c:any)=>/approv|paid/i.test(String(c.status||""))).length, rejected:claims.filter((c:any)=>/reject/i.test(String(c.status||""))).length, copay:claims.reduce((s:number,c:any)=>s+(c.copay||c.amount||0),0) }),[claims]);
-  const checkEligibility=()=>{ if(!selected && !q) return alert("Search and select a patient first"); const p=selected||{name:q,hmoId:"NHIS-000",status:"Active"}; setEligResult({ ...p, eligible:true, plan:p.hmo||p.hmoId||"NHIS Formal Sector", copay:"10% / ₦500", auth:"Pre-auth required for surgery / admission" }); };
-  const submitPreAuth=()=>{ if(!selected) return alert("Select a patient first"); alert(`Pre-authorization submitted for ${selected.name||selected.fullName} - will appear in Vetting`); setClaims([{id:`PA-${Date.now()}`,patient:selected.name||selected.fullName,total:0,status:"Pending Vetting",date:new Date().toLocaleString()},...claims]); setTab("vetting"); };
-  const submitClaim=()=>{ if(!selected) return alert("Select a patient first"); alert(`NHIS Claim submitted for ${selected.name||selected.fullName}`); setClaims([{id:`CL-${Date.now()}`,patient:selected.name||selected.fullName,total:5000,status:"Pending Vetting",date:new Date().toLocaleString()},...claims]); setTab("claims"); };
+  // REAL QUEUE
+  const pendingRx = useMemo(()=>rx.filter((r:any)=>needsPharmacyVetting(r) || r.release_status==="awaiting_vetting" || r.status==="pending_nhis_approval"),[rx]);
+  // Diagnostic: doctor inserts status="requested". For NHIS patients that means awaiting vetting. Private also shows as requested, so we filter by patient HMO != Private in display.
+  const pendingDiag = useMemo(()=>diag.filter((d:any)=>["requested","pending_vetting","pending","pending_nhis_approval","awaiting_vetting"].includes(String(d.status||"").toLowerCase())),[diag]);
+  const pendingAll = useMemo(()=>[
+    ...pendingRx.map((r:any)=>({...r,_kind:"PHARMACY",_dept:"PHARMACY",_service:r.medication})),
+    ...pendingDiag.map((d:any)=>{ const pat=patMap[d.hospital_patient_id]||patMap[d.patient_id]; const isPrivate=!pat?.hmo_name||String(pat.hmo_name).toLowerCase()==="private"; return {...d,_kind:"DIAGNOSTIC",_dept:String(d.order_kind||"").toLowerCase()==="scan"?"RADIOLOGY":"LAB", _service:Array.isArray(d.tests)?d.tests.join(", "):(d.tests||d.test_name||d.service||"Diagnostic"), _patient:pat, _isPrivate:isPrivate}; })
+  ].filter((r:any)=> r._kind==="PHARMACY" ? true : !r._isPrivate),[pendingRx,pendingDiag,patMap]);
+  const filtered = filterDept==="ALL" ? pendingAll : pendingAll.filter((r:any)=>r._dept===filterDept);
 
-  const tabs=[["dashboard","📊 Dashboard"],["eligibility","✅ Eligibility"],["preauth","📝 Pre-Authorization"],["claims","📋 Claims"],["vetting","🔍 Vetting"],["hmo","🏥 HMO List"],["copay","💳 Copay"],["reports","📈 Reports"]];
+  const approveRx=async(r:any)=>{ setBusy(r.id); const {error}=await supabase.from("hospital_prescriptions").update({ pharmacy_vetted_at:new Date().toISOString(), pharmacy_note:"Approved by NHIS Desk - sent to Billing", release_status:"awaiting_bill", status:"pending" } as never).eq("id",r.id); if(error) alert(error.message); else await load(); setBusy(null); };
+  const rejectRx=async(r:any)=>{ const reason=prompt("Reject reason? (shown to Doctor + Pharmacy)","Not covered by NHIS / HMO"); if(!reason) return; setBusy(r.id); const {error}=await supabase.from("hospital_prescriptions").update({ status:"rejected_nhis", pharmacy_note:reason } as never).eq("id",r.id); if(error) alert(error.message); else await load(); setBusy(null); };
+  const approveDiag=async(r:any)=>{ setBusy(r.id); const {error}=await supabase.from("hospital_diagnostic_orders").update({ status:"approved", release_status:"awaiting_bill", vetted_at:new Date().toISOString(), vetting_note:"Approved by NHIS Desk" } as never).eq("id",r.id); if(error) alert(error.message); else await load(); setBusy(null); };
+  const rejectDiag=async(r:any)=>{ const reason=prompt("Reject reason? (shown to Doctor + Lab/Radiology)","Not covered by NHIS / HMO"); if(!reason) return; setBusy(r.id); const {error}=await supabase.from("hospital_diagnostic_orders").update({ status:"rejected_nhis", vetting_note:reason } as never).eq("id",r.id); if(error) alert(error.message); else await load(); setBusy(null); };
+
+  const tabs=[["vetting","🔍 Vetting (Real Queue)"],["dashboard","📊 Dashboard"],["eligibility","✅ Eligibility"],["preauth","📝 Pre-Auth"],["claims","📋 Claims"],["hmo","🏥 HMO List"],["copay","💳 Copay"],["reports","📈 Reports"]];
+  const counts={ PHARMACY: pendingAll.filter((r:any)=>r._dept==="PHARMACY").length, LAB: pendingAll.filter((r:any)=>r._dept==="LAB").length, RADIOLOGY: pendingAll.filter((r:any)=>r._dept==="RADIOLOGY").length };
 
   return (
     <div className="w-full max-w-none min-w-0 overflow-x-hidden bg-[#eef2f2] p-2 sm:p-3 text-[13px]">
       <div className="w-full flex flex-wrap justify-between gap-2 items-center bg-white rounded-xl px-4 py-3 border shadow-sm">
-        <div><div className="font-bold">NHIS Desk <span className="font-normal text-gray-500">| Vicar Specialist Hospital</span></div><div className="text-[11px] text-gray-500">Separate from Billing Dashboard • {new Date().toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short"})}</div></div>
-        <div className="flex gap-2"><button onClick={()=>navigate({to:"/hospital-billing"})} className="text-xs bg-[#0f4c4a] text-white rounded-lg px-3 py-1.5">→ Go to Billing Dashboard</button><button onClick={()=>navigate({to:"/hospital-billing/pending"})} className="text-xs border rounded-lg px-3 py-1.5">Tasks →</button></div>
+        <div><div className="font-bold">NHIS Desk <span className="font-normal text-gray-500">| Real Vetting Gate</span></div><div className="text-[11px] text-gray-500">Doctor → NHIS Vetting → Billing → Lab / Pharmacy / Radiology → Service. Nothing skips vetting.</div></div>
+        <div className="flex gap-2"><button onClick={()=>navigate({to:"/hospital-billing"})} className="text-xs bg-[#0f4c4a] text-white rounded-lg px-3 py-1.5">→ Billing Dashboard</button><button onClick={load} className="text-xs border rounded-lg px-3 py-1.5">↻ Refresh</button></div>
       </div>
-
-      {/* NHIS DESK MENUS - ALL RESTORED */}
       <div className="flex gap-2 mt-3 overflow-x-auto pb-1">{tabs.map(([id,label])=>(<button key={id} onClick={()=>setTab(id)} className={`shrink-0 px-4 py-2 rounded-full text-xs font-bold border ${tab===id?"bg-[#0f4c4a] text-white":"bg-white"}`}>{label}</button>))}</div>
-
-      {/* STATS */}
-      <div className="grid grid-cols-2 xl:grid-cols-5 gap-3 mt-3">
-        {[["Total Claims",`${stats.totalClaims}`],["Pending Vetting",`${stats.pending}`],["Approved / Paid",`${stats.approved}`],["Rejected",`${stats.rejected}`],["Copay Collected",`₦${stats.copay.toLocaleString()}`]].map(([l,v])=>(
-          <div key={l} className="min-w-0 bg-white rounded-xl p-4 border shadow-sm"><div className="text-[11px] text-gray-500 truncate">{l}</div><div className="font-black text-xl truncate">{v}</div></div>
-        ))}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 mt-3">
+        {[["⏳ Pending Vetting",`${pendingAll.length}`],["💊 Pharmacy",`${counts.PHARMACY}`],["🧪 Lab",`${counts.LAB}`],["📻 Radiology",`${counts.RADIOLOGY}`]].map(([l,v])=>(<div key={l} className="bg-white rounded-xl p-4 border shadow-sm"><div className="text-[11px] text-gray-500">{l}</div><div className="font-black text-xl">{v}</div></div>))}
       </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 mt-3 items-start">
-        <div className="lg:col-span-8 bg-white rounded-xl p-4 border shadow-sm min-w-0">
-          {tab==="dashboard" && (<><div className="font-bold text-[15px]">NHIS Desk Dashboard</div><p className="text-xs text-gray-500 mt-1">All NHIS / HMO work in one place. Billing is separate — click “Go to Billing Dashboard” above for cashier billing.</p><div className="grid grid-cols-2 gap-2 mt-3">{tabs.slice(1).map(([id,label])=>(<button key={id} onClick={()=>setTab(id)} className="border rounded-xl p-4 text-left hover:bg-teal-50"><div className="font-bold">{label}</div><div className="text-[11px] text-gray-500">Open {label} →</div></button>))}</div></>)}
-          {tab==="eligibility" && (<><div className="font-bold">✅ Eligibility Check</div><div className="flex gap-2 mt-2"><input value={q} onChange={e=>{setQ(e.target.value); const all=patients.filter((p:any)=>JSON.stringify(p).toLowerCase().includes(e.target.value.toLowerCase())); setPatients(all.length?all:patients);}} placeholder="Search MRN / Name / NHIS ID..." className="flex-1 min-w-0 border rounded-lg px-3 py-2.5 text-xs" /><button onClick={checkEligibility} className="bg-[#0f4c4a] text-white px-4 rounded-lg shrink-0">Check</button></div>{patients.slice(0,5).map((p:any,i:number)=>(<button key={i} onClick={()=>setSelected(p)} className="w-full text-left px-3 py-2 hover:bg-gray-50 text-xs border-b truncate">{p.name||p.fullName} — {p.mrn||p.id} — {p.hmoId||p.hmo||""}</button>))}{eligResult && <div className="mt-3 bg-green-50 border border-green-200 rounded-xl p-3 text-xs"><div className="font-bold text-green-800">✓ ELIGIBLE — {eligResult.name}</div><div>Plan: {eligResult.plan}</div><div>Copay: {eligResult.copay}</div><div>{eligResult.auth}</div></div>}{selected && <div className="mt-2 text-xs">Selected: <b>{selected.name||selected.fullName}</b> — <button onClick={checkEligibility} className="underline text-teal-700">Check Eligibility</button></div>}</>)}
-          {tab==="preauth" && (<><div className="font-bold">📝 Pre-Authorization</div><p className="text-xs text-gray-500 mt-1">Select patient → submit pre-auth → goes to Vetting.</p><div className="text-xs mt-2">Selected: <b>{selected?.name||selected?.fullName||"None — search in Eligibility first"}</b></div><button onClick={submitPreAuth} className="mt-3 bg-[#0f4c4a] text-white px-4 py-2.5 rounded-lg font-bold text-xs">Submit Pre-Authorization</button></>)}
-          {tab==="claims" && (<><div className="font-bold">📋 Claims</div><button onClick={submitClaim} className="mt-2 bg-[#0f4c4a] text-white px-4 py-2 rounded-lg text-xs font-bold">+ New Claim</button><div className="overflow-x-auto mt-3"><table className="w-full min-w-[520px] text-xs"><thead><tr className="text-left text-gray-500 border-b"><th>Claim ID</th><th>Patient</th><th>Date</th><th>Amount</th><th>Status</th></tr></thead><tbody>{claims.length===0?<tr><td colSpan={5} className="py-4 text-center text-gray-500">No claims yet — submit one from Pre-Auth or Claims</td></tr>:claims.map((c:any,i:number)=>(<tr key={i} className="border-b"><td>{c.id}</td><td>{c.patient||c.patientName}</td><td>{c.date}</td><td>₦{(c.total||c.amount||0).toLocaleString()}</td><td className="font-bold">{c.status}</td></tr>))}</tbody></table></div></>)}
-          {tab==="vetting" && (<><div className="font-bold">🔍 Vetting</div><p className="text-xs text-gray-500 mt-1">{stats.pending} claims awaiting vetting.</p>{claims.filter((c:any)=>/pending|vetting/i.test(String(c.status||""))).map((c:any,i:number)=>(<div key={i} className="flex justify-between border rounded-lg p-3 mt-2 text-xs"><span>{c.id} — {c.patient}</span><span className="font-bold text-amber-600">{c.status}</span></div>))}{claims.filter((c:any)=>/pending|vetting/i.test(String(c.status||""))).length===0 && <p className="text-xs text-gray-500 mt-2">Nothing in vetting.</p>}</>)}
-          {tab==="hmo" && (<><div className="font-bold">🏥 HMO List</div><div className="grid grid-cols-2 gap-2 mt-3 text-xs">{["NHIS / NHIA","Hygeia HMO","Avon HMO","Reliance HMO","AXA Mansard","Leadway Health","Total Health Trust","Clearline HMO"].map(h=>(<div key={h} className="border rounded-xl p-3"><div className="font-bold">{h}</div><div className="text-gray-500">Active • Copay 10-20%</div><button onClick={()=>alert(`${h} — benefits: Consultation, Lab, Pharmacy, Admission (pre-auth)`)} className="mt-1 underline text-teal-700">View Benefits →</button></div>))}</div></>)}
-          {tab==="copay" && (<><div className="font-bold">💳 Copay</div><p className="text-xs text-gray-500 mt-1">Copay collected via NHIS Desk: ₦{stats.copay.toLocaleString()}</p><button onClick={()=>navigate({to:"/hospital-billing"})} className="mt-3 bg-[#0f4c4a] text-white px-4 py-2 rounded-lg text-xs font-bold">Collect Copay in Billing →</button></>)}
-          {tab==="reports" && (<><div className="font-bold">📈 NHIS Reports</div><p className="text-xs text-gray-500 mt-1">Total: {stats.totalClaims} • Approved: {stats.approved} • Pending: {stats.pending} • Rejected: {stats.rejected}</p><button onClick={()=>navigate({to:"/hospital-analytics"})} className="mt-3 border px-4 py-2 rounded-lg text-xs font-bold">Open Full Analytics →</button></>)}
-        </div>
-        <div className="lg:col-span-4 space-y-3 min-w-0">
-          <div className="bg-white rounded-xl p-4 border shadow-sm"><div className="font-bold">Quick Actions</div><div className="grid grid-cols-2 gap-2 mt-2 text-[11px]"><button onClick={()=>setTab("eligibility")} className="bg-[#0f4c4a] text-white py-2.5 rounded-lg font-bold">Eligibility</button><button onClick={()=>setTab("preauth")} className="bg-[#0f4c4a] text-white py-2.5 rounded-lg font-bold">Pre-Auth</button><button onClick={()=>setTab("claims")} className="bg-[#0f4c4a] text-white py-2.5 rounded-lg font-bold">New Claim</button><button onClick={()=>setTab("vetting")} className="bg-[#0f4c4a] text-white py-2.5 rounded-lg font-bold">Vetting</button></div></div>
-          <div className="bg-white rounded-xl p-4 border shadow-sm"><div className="font-bold">Separate Pages</div><p className="text-xs text-gray-500 mt-1">Billing and NHIS are now separate. No more overwrite.</p><button onClick={()=>navigate({to:"/hospital-billing"})} className="w-full mt-2 bg-[#0f4c4a] text-white py-2.5 rounded-lg text-xs font-bold">Billing Dashboard →</button><button onClick={()=>navigate({to:"/hospital-nhis-desk"})} className="w-full mt-2 border py-2.5 rounded-lg text-xs font-bold">NHIS Desk (this page)</button></div>
-        </div>
+      <div className="bg-white rounded-xl p-4 border shadow-sm mt-3">
+        {tab==="vetting" && (<>
+          <div className="flex flex-wrap gap-2 items-center justify-between"><div className="font-bold text-[15px]">🔍 Vetting — Approve Before Service</div><div className="flex gap-1">{["ALL","PHARMACY","LAB","RADIOLOGY"].map(d=>(<button key={d} onClick={()=>setFilterDept(d)} className={`px-3 py-1.5 rounded-full text-xs font-bold border ${filterDept===d?"bg-[#0f4c4a] text-white":"bg-white"}`}>{d}</button>))}</div></div>
+          <p className="text-xs text-gray-500 mt-1">Approve = goes to Billing → then Dept sees it. Reject = goes back to Doctor, Dept never sees it. {loading?"Loading real queue...":""} {!hospitalId?"No hospital selected.":""}</p>
+          {filtered.length===0 && !loading && <p className="text-xs text-gray-500 mt-3 bg-green-50 border border-green-200 rounded-xl p-3">✓ Nothing pending. All NHIS requests vetted. (Private patients skip vetting and go straight to Billing)</p>}
+          {filtered.map((r:any)=>{ const enc=encMap[r.encounter_id]; const pat=r._patient || enc?.patient; return (
+            <div key={r._kind+r.id} className="flex flex-wrap justify-between gap-2 border rounded-xl p-3 mt-2 text-xs bg-amber-50">
+              <div><span className="font-bold bg-white border px-2 py-0.5 rounded-full">{r._dept}</span> <b>{pat?.full_name||"Patient"}</b> — {pat?.mrn||""} • {pat?.hmo_name||pat?.hmo_provider||r.payer_type||"NHIS"}<br/><span>{r._service} {r.dosage?`• ${r.dosage}`:""} {r.quantity?`× ${r.quantity}`:""}</span><br/><span className="text-gray-500">{r.unit_price_kobo?`₦${(r.unit_price_kobo/100).toLocaleString()} • `:""} {new Date(r.created_at).toLocaleString()} • Status: {r.status} / {r.release_status||"-"}</span></div>
+              <div className="flex gap-2 items-start"><button disabled={busy===r.id} onClick={()=>r._kind==="PHARMACY"?approveRx(r):approveDiag(r)} className="bg-green-600 text-white px-3 py-1.5 rounded-lg font-bold">✓ Approve → Billing</button><button disabled={busy===r.id} onClick={()=>r._kind==="PHARMACY"?rejectRx(r):rejectDiag(r)} className="bg-red-600 text-white px-3 py-1.5 rounded-lg font-bold">✕ Reject</button></div>
+            </div>); })}
+        </>)}
+        {tab==="dashboard" && (<><div className="font-bold">NHIS Desk Dashboard</div><p className="text-xs text-gray-500 mt-1">Pending: {pendingAll.length} • Pharmacy: {counts.PHARMACY} • Lab: {counts.LAB} • Radiology: {counts.RADIOLOGY}. Approve in Vetting tab.</p><button onClick={()=>setTab("vetting")} className="mt-3 bg-[#0f4c4a] text-white px-4 py-2 rounded-lg text-xs font-bold">Open Vetting Queue →</button></>)}
+        {tab==="eligibility" && (<><div className="font-bold">✅ Eligibility</div><p className="text-xs text-gray-500 mt-1">Patient HMO comes from hospital_patients.hmo_name / nhis_id in the vetting rows above.</p></>)}
+        {tab==="preauth" && (<><div className="font-bold">📝 Pre-Authorization</div><p className="text-xs text-gray-500 mt-1">Pre-auth is the same vetting gate, before service. Approve here = pre-auth approved.</p><button onClick={()=>setTab("vetting")} className="mt-2 bg-[#0f4c4a] text-white px-4 py-2 rounded-lg text-xs font-bold">Go to Vetting →</button></>)}
+        {tab==="claims" && (<><div className="font-bold">📋 Claims</div><p className="text-xs text-gray-500 mt-1">Claims are built from approved + billed + dispensed / completed prescriptions & diagnostics.</p></>)}
+        {tab==="hmo" && (<><div className="font-bold">🏥 HMO List</div><div className="grid grid-cols-2 gap-2 mt-3 text-xs">{["NHIS / NHIA","Hygeia","Avon","Reliance","AXA Mansard","Leadway","Total Health Trust","Clearline"].map(h=>(<div key={h} className="border rounded-xl p-3"><div className="font-bold">{h}</div><div className="text-gray-500">Active • Copay 10-20%</div></div>))}</div></>)}
+        {tab==="copay" && (<><div className="font-bold">💳 Copay</div><p className="text-xs text-gray-500 mt-1">Copay is collected in Billing after NHIS approves. See Billing Dashboard.</p><button onClick={()=>navigate({to:"/hospital-billing"})} className="mt-3 bg-[#0f4c4a] text-white px-4 py-2 rounded-lg text-xs font-bold">Open Billing →</button></>)}
+        {tab==="reports" && (<><div className="font-bold">📈 Reports</div><p className="text-xs text-gray-500 mt-1">Pending: {pendingAll.length} • Total prescriptions: {rx.length} • Total diagnostics: {diag.length}</p></>)}
       </div>
     </div>
   );
