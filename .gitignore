@@ -33,3 +33,5 @@ dist-ssr
 fix-*.cjs
 fix-*.js
 *.bak
+*.backup
+*.BACKUP
