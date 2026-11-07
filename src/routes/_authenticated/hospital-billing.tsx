@@ -387,13 +387,13 @@ function BillingDesk() {
       ]}
     >
       <div className="space-y-6">
-        <div className="bg-[#0f766e] text-white rounded-3xl p-6 shadow-sm border border-teal-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-teal-200 text-xs font-bold uppercase tracking-wider mb-1"><ShieldCheck className="w-4 h-4" /> {hospitalName} - Billing - {newHmoTariffs.length} Tariffs - {unavailableCount} Alerts</div>
-            <h1 className="text-2xl font-black tracking-tight">{insuranceOnly ? "NHIS Claims & Wallets" : "Cashier - HMO Auto-Pricing plus Doctor Alerts"}</h1>
-            <p className="text-teal-100 text-xs mt-1">AVON patient equals AVON price auto. Private equals Private price.</p>
+            <div className="flex items-center gap-2 text-slate-500 text-xs font-bold uppercase tracking-wider mb-1"><ShieldCheck className="w-4 h-4 text-[#0f766e]" /> {hospitalName} • {newHmoTariffs.length} Tariffs • {unavailableCount} Alerts</div>
+            <h1 className="text-2xl font-black tracking-tight text-slate-900">Billing</h1>
+            <p className="text-slate-500 text-xs mt-1">Pay-before-release cashier • AVON = AVON price auto • Private = Private price • HMO vetting + wallets</p>
           </div>
-          <Button onClick={load} variant="outline" className="bg-teal-800 hover:bg-teal-900 text-white border-teal-600 text-xs font-bold gap-2"><RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Sync</Button>
+          <div className="flex gap-2"><div className="relative hidden md:block"><Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" /><Input value={walletSearch} onChange={(e) => setWalletSearch(e.target.value)} placeholder="Search invoices, patients..." className="pl-9 w-64 h-9 rounded-full bg-slate-50 text-xs" /></div><Button onClick={load} variant="outline" className="bg-white text-slate-700 border-slate-200 text-xs font-bold gap-2 rounded-full"><RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Sync</Button><Button onClick={() => void navigate({ to: "/hospital-billing", search: { tab: "cashier" } as any })} className="bg-[#0f766e] hover:bg-teal-800 text-white text-xs font-bold gap-2 rounded-full"><Plus className="w-4 h-4" /> New Invoice</Button></div>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
@@ -405,16 +405,16 @@ function BillingDesk() {
         </div>
 
         <Tabs value={activeTab} onValueChange={(next) => navigate({ to: "/hospital-billing", search: { tab: next } as any })}>
-          <TabsList className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap gap-1 h-auto">
-            <TabsTrigger value="dashboard" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Dashboard</TabsTrigger>
-            {!insuranceOnly && <TabsTrigger value="cashier" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Cashier ({cashier.length})</TabsTrigger>}
-            <TabsTrigger value="doctor-alerts" className="rounded-xl text-xs font-bold data-[state=active]:bg-amber-600 data-[state=active]:text-white flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> Doctor Alerts</TabsTrigger>
-            <TabsTrigger value="wallets" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white flex items-center gap-1.5"><Wallet className="w-3.5 h-3.5" /> Wallets</TabsTrigger>
-            <TabsTrigger value="nhis" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">NHIS Pending</TabsTrigger>
-            <TabsTrigger value="nhis-drugs" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">NHIS Drugs</TabsTrigger>
-            <TabsTrigger value="daily-visits" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Daily Visits</TabsTrigger>
-            <TabsTrigger value="vetting" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">HMO Vetting ({vetting.length})</TabsTrigger>
-            <TabsTrigger value="approved" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Approved ({approved.length})</TabsTrigger>
+          <TabsList className="bg-white p-1 rounded-full border border-slate-200 shadow-sm flex flex-wrap gap-1 h-auto w-fit max-w-full overflow-x-auto">
+            <TabsTrigger value="dashboard" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">All</TabsTrigger>
+            {!insuranceOnly && <TabsTrigger value="cashier" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Pending ({cashier.length})</TabsTrigger>}
+            <TabsTrigger value="doctor-alerts" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-amber-600 data-[state=active]:text-white flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> Doctor Alerts</TabsTrigger>
+            <TabsTrigger value="wallets" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white flex items-center gap-1.5"><Wallet className="w-3.5 h-3.5" /> Wallets</TabsTrigger>
+            <TabsTrigger value="nhis" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">NHIS</TabsTrigger>
+            <TabsTrigger value="nhis-drugs" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">NHIS Drugs</TabsTrigger>
+            <TabsTrigger value="daily-visits" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Paid / Visits</TabsTrigger>
+            <TabsTrigger value="vetting" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Vetting ({vetting.length})</TabsTrigger>
+            <TabsTrigger value="approved" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Approved ({approved.length})</TabsTrigger>
           </TabsList>
 
           <TabsContent value="dashboard" className="mt-5">
@@ -434,7 +434,7 @@ function BillingDesk() {
                     const total = list.reduce((s, i) => s + i.amount_due_kobo - i.amount_paid_kobo, 0);
                     const key = `g-${enc}`;
                     return (
-                      <li key={enc} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                      <li key={enc} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md transition">
                         <div className="flex justify-between items-center border-b border-slate-100 pb-3"><p className="font-extrabold text-slate-900 text-sm">{names[enc] ?? "Patient"}</p><Badge className="bg-[#0f766e] text-white font-black text-xs px-3 py-1">Due: {naira(total)}</Badge></div>
                         <ul className="divide-y divide-slate-100 bg-slate-50 rounded-xl border border-slate-200">
                           {list.map((i) => { const sg = suggest(i); return (<li key={i.id} className="flex justify-between px-4 py-2.5 text-xs"><span>{i.label} {sg.isHmoPrice && <span className="text-purple-600 font-bold">[{sg.tariffHmo} {naira(sg.tariff)}]</span>}</span><strong>{naira(i.amount_due_kobo - i.amount_paid_kobo)}</strong></li>) })}
