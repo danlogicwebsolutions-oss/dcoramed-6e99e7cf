@@ -101,7 +101,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "NHIS Desk", to: "/hospital-billing", search: { tab: "nhis" }, icon: Calculator },
       { title: "Drug Store", to: "/hospital-inventory", icon: Boxes },
       { title: "Accounts & Finance", to: "/hospital-accounts", icon: Calculator },
-      { title: "Billing Dashboard", to: "/hospital-billing-dashboard", icon: LayoutDashboard },
+      { title: "Billing Dashboard", to: "/hospital-billing", icon: LayoutDashboard },
       { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
     ]},
     { label: "Hospital settings", items: [
@@ -115,8 +115,8 @@ const MENUS: Record<string, Group[]> = {
       { title: "Patient Monitoring", to: "/hospital-icu", icon: HeartPulse },
       { title: "Billing", to: "/hospital-billing", icon: Calculator, isDropdown: true, options: [
         { title: "Cashier Billing", to: "/hospital-billing" },
-        { title: "Billing Dashboard", to: "/hospital-billing-dashboard" },
-        { title: "NHIS & HMO Vetting", to: "/hospital-billing-dashboard" },
+        { title: "Billing Dashboard", to: "/hospital-billing" },
+        { title: "NHIS & HMO Vetting", to: "/hospital-billing" },
         { title: "Vetting Queue", to: "/hospital-billing" },
         { title: "Pending Review", to: "/hospital-billing/pending" },
         { title: "Rejected Claims", to: "/hospital-billing/rejected" },

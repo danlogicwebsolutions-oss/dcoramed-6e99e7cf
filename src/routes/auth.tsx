@@ -84,7 +84,7 @@ const BAD_ROUTES = [
   "/pharmacy-dashboard",
   "/hmo-dashboard",
   "/hospital-reception-dashboard",
-  "/hospital-billing-dashboard",
+  "/hospital-billing",
   "/hospital-accounts-dashboard",
   "/hospital-it-dashboard",
   "/hospital-diagnostics-dashboard",

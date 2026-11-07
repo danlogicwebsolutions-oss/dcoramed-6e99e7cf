@@ -71,7 +71,7 @@ export function DoctorQuickActions({ hospitalPatientId, patientName, nhisLabel }
     { label: "Pharmacy", icon: Pill, color: "bg-[#0e7490] text-white", to: "/hospital-pharmacy" },
     { label: "Nursing", icon: HeartPulse, color: "bg-[#10b981] text-white", to: "/hospital-nurse" },
     { label: "Ward", icon: Building2, color: "bg-[#a5a6f6] text-white", to: "/hospital-boarding" },
-    { label: "Billing", icon: Receipt, color: "bg-[#06b6d4] text-white", to: "/hospital-billing-dashboard" },
+    { label: "Billing", icon: Receipt, color: "bg-[#06b6d4] text-white", to: "/hospital-billing" },
   ];
 
   return (
