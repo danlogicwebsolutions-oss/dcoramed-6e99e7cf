@@ -116,7 +116,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Billing", to: "/hospital-billing", icon: Calculator, isDropdown: true, options: [
         { title: "Cashier Billing", to: "/hospital-billing" },
         { title: "Billing Dashboard", to: "/hospital-billing" },
-        { title: "NHIS & HMO Vetting", to: "/hospital-billing" },
+        { title: "NHIS & HMO Vetting", to: "/hospital-nhis-vetting" },
         { title: "Vetting Queue", to: "/hospital-billing" },
         { title: "Pending Review", to: "/hospital-billing/pending" },
         { title: "Rejected Claims", to: "/hospital-billing/rejected" },
@@ -129,8 +129,8 @@ const MENUS: Record<string, Group[]> = {
   hospital_nhis: [
     { label: "NHIS / HMO", items: [
       { title: "NHIS Front Desk", to: "/hospital-reception", icon: ClipboardList },
-      { title: "NHIS & HMO Vetting", to: "/hospital-billing", icon: Calculator },
-      { title: "Pending Vetting", to: "/hospital-billing/pending", icon: Receipt },
+      { title: "NHIS & HMO Vetting", to: "/hospital-nhis-vetting", icon: Calculator },
+      { title: "Pending Vetting", to: "/hospital-nhis-vetting", icon: Receipt },
       { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
     ]},
   ],
