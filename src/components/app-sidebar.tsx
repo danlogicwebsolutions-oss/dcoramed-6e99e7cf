@@ -98,6 +98,8 @@ const MENUS: Record<string, Group[]> = {
       { title: "Wholesale Emzor", to: "/hospital-wholesale", icon: Package },
       { title: "Billing HMO/NHIS", to: "/hospital-billing-hmo", icon: Receipt },
       { title: "Billing Bulk HMO", to: "/hospital-billing-bulk", icon: Receipt },
+      {/* NHIS Desk - separate from Billing Dashboard */}
+      <a href="/hospital-nhis-desk" className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-white/10 text-sm">🏥 NHIS Desk</a>
       { title: "NHIS Desk", to: "/hospital-billing", search: { tab: "nhis" }, icon: Calculator },
       { title: "Drug Store", to: "/hospital-inventory", icon: Boxes },
       { title: "Accounts & Finance", to: "/hospital-accounts", icon: Calculator },
