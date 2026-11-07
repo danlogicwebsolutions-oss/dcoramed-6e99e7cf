@@ -60,7 +60,6 @@ import { Route as AuthenticatedHospitalAdmissionsRouteImport } from './routes/_a
 import { Route as AuthenticatedHospitalAmbulanceRouteImport } from './routes/_authenticated/hospital-ambulance'
 import { Route as AuthenticatedHospitalAnalyticsRouteImport } from './routes/_authenticated/hospital-analytics'
 import { Route as AuthenticatedHospitalBillingRouteImport } from './routes/_authenticated/hospital-billing'
-import { Route as AuthenticatedHospitalBillingDashboardRouteImport } from './routes/_authenticated/hospital-billing-dashboard'
 import { Route as AuthenticatedHospitalBiomedicalRouteImport } from './routes/_authenticated/hospital-biomedical'
 import { Route as AuthenticatedHospitalBloodBankRouteImport } from './routes/_authenticated/hospital-blood-bank'
 import { Route as AuthenticatedHospitalBrandingRouteImport } from './routes/_authenticated/hospital-branding'
@@ -405,12 +404,6 @@ const AuthenticatedHospitalBillingRoute =
   AuthenticatedHospitalBillingRouteImport.update({
     id: '/hospital-billing',
     path: '/hospital-billing',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedHospitalBillingDashboardRoute =
-  AuthenticatedHospitalBillingDashboardRouteImport.update({
-    id: '/hospital-billing-dashboard',
-    path: '/hospital-billing-dashboard',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedHospitalBiomedicalRoute =
@@ -878,7 +871,6 @@ export interface FileRoutesByFullPath {
   '/hospital-ambulance': typeof AuthenticatedHospitalAmbulanceRoute
   '/hospital-analytics': typeof AuthenticatedHospitalAnalyticsRoute
   '/hospital-billing': typeof AuthenticatedHospitalBillingRouteWithChildren
-  '/hospital-billing-dashboard': typeof AuthenticatedHospitalBillingDashboardRoute
   '/hospital-biomedical': typeof AuthenticatedHospitalBiomedicalRoute
   '/hospital-blood-bank': typeof AuthenticatedHospitalBloodBankRoute
   '/hospital-branding': typeof AuthenticatedHospitalBrandingRoute
@@ -1003,7 +995,6 @@ export interface FileRoutesByTo {
   '/hospital-ambulance': typeof AuthenticatedHospitalAmbulanceRoute
   '/hospital-analytics': typeof AuthenticatedHospitalAnalyticsRoute
   '/hospital-billing': typeof AuthenticatedHospitalBillingRouteWithChildren
-  '/hospital-billing-dashboard': typeof AuthenticatedHospitalBillingDashboardRoute
   '/hospital-biomedical': typeof AuthenticatedHospitalBiomedicalRoute
   '/hospital-blood-bank': typeof AuthenticatedHospitalBloodBankRoute
   '/hospital-branding': typeof AuthenticatedHospitalBrandingRoute
@@ -1130,7 +1121,6 @@ export interface FileRoutesById {
   '/_authenticated/hospital-ambulance': typeof AuthenticatedHospitalAmbulanceRoute
   '/_authenticated/hospital-analytics': typeof AuthenticatedHospitalAnalyticsRoute
   '/_authenticated/hospital-billing': typeof AuthenticatedHospitalBillingRouteWithChildren
-  '/_authenticated/hospital-billing-dashboard': typeof AuthenticatedHospitalBillingDashboardRoute
   '/_authenticated/hospital-biomedical': typeof AuthenticatedHospitalBiomedicalRoute
   '/_authenticated/hospital-blood-bank': typeof AuthenticatedHospitalBloodBankRoute
   '/_authenticated/hospital-branding': typeof AuthenticatedHospitalBrandingRoute
@@ -1257,7 +1247,6 @@ export interface FileRouteTypes {
     | '/hospital-ambulance'
     | '/hospital-analytics'
     | '/hospital-billing'
-    | '/hospital-billing-dashboard'
     | '/hospital-biomedical'
     | '/hospital-blood-bank'
     | '/hospital-branding'
@@ -1382,7 +1371,6 @@ export interface FileRouteTypes {
     | '/hospital-ambulance'
     | '/hospital-analytics'
     | '/hospital-billing'
-    | '/hospital-billing-dashboard'
     | '/hospital-biomedical'
     | '/hospital-blood-bank'
     | '/hospital-branding'
@@ -1508,7 +1496,6 @@ export interface FileRouteTypes {
     | '/_authenticated/hospital-ambulance'
     | '/_authenticated/hospital-analytics'
     | '/_authenticated/hospital-billing'
-    | '/_authenticated/hospital-billing-dashboard'
     | '/_authenticated/hospital-biomedical'
     | '/_authenticated/hospital-blood-bank'
     | '/_authenticated/hospital-branding'
@@ -1982,13 +1969,6 @@ declare module '@tanstack/react-router' {
       path: '/hospital-billing'
       fullPath: '/hospital-billing'
       preLoaderRoute: typeof AuthenticatedHospitalBillingRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/hospital-billing-dashboard': {
-      id: '/_authenticated/hospital-billing-dashboard'
-      path: '/hospital-billing-dashboard'
-      fullPath: '/hospital-billing-dashboard'
-      preLoaderRoute: typeof AuthenticatedHospitalBillingDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/hospital-biomedical': {
@@ -2574,7 +2554,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHospitalAmbulanceRoute: typeof AuthenticatedHospitalAmbulanceRoute
   AuthenticatedHospitalAnalyticsRoute: typeof AuthenticatedHospitalAnalyticsRoute
   AuthenticatedHospitalBillingRoute: typeof AuthenticatedHospitalBillingRouteWithChildren
-  AuthenticatedHospitalBillingDashboardRoute: typeof AuthenticatedHospitalBillingDashboardRoute
   AuthenticatedHospitalBiomedicalRoute: typeof AuthenticatedHospitalBiomedicalRoute
   AuthenticatedHospitalBloodBankRoute: typeof AuthenticatedHospitalBloodBankRoute
   AuthenticatedHospitalBrandingRoute: typeof AuthenticatedHospitalBrandingRoute
@@ -2657,8 +2636,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHospitalAnalyticsRoute: AuthenticatedHospitalAnalyticsRoute,
   AuthenticatedHospitalBillingRoute:
     AuthenticatedHospitalBillingRouteWithChildren,
-  AuthenticatedHospitalBillingDashboardRoute:
-    AuthenticatedHospitalBillingDashboardRoute,
   AuthenticatedHospitalBiomedicalRoute: AuthenticatedHospitalBiomedicalRoute,
   AuthenticatedHospitalBloodBankRoute: AuthenticatedHospitalBloodBankRoute,
   AuthenticatedHospitalBrandingRoute: AuthenticatedHospitalBrandingRoute,

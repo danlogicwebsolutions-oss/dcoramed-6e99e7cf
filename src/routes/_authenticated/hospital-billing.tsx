@@ -370,23 +370,22 @@ function BillingDesk() {
       ctx={ctx}
       title={insuranceOnly ? "NHIS / HMO Billing & Wallets" : "Cashier, Wallets & NHIS Vetting"}
       description={`Pay-before-release cashier. ${newHmoTariffs.length} HMO tariffs loaded. ${unavailableCount} alerts pending.`}
-      allowed={[
-        "receptionist",
-        "receptionist", 
-        "front_desk",
-        "hospital_staff",
-        "records_officer",
-        "nhis_front_desk",
-        "cashier", 
-        "billing_officer", 
-        "accountant",
-        "nhis_billing_officer", 
-        "nhis_officer",
-        "hospital_admin",
-        "hospital_it"
-      ]}
+      allowed={["hospital_admin", "platform_admin", "doctor", "nurse", "icu_nurse", "cashier", "billing_officer", "receptionist", "front_desk", "hospital_staff", "nhis_officer", "hospital_it"]}
     >
       <div className="space-y-6">
+<div className="bg-[#0f4c4a] text-white rounded-2xl p-4 flex flex-col md:flex-row justify-between gap-3 mb-4">
+          <div>
+            <div className="text-xs opacity-80">DCoramed | Healthcare Services Billing — CASHIER</div>
+            <h1 className="font-black text-lg">Billing Dashboard</h1>
+            <p className="text-xs opacity-80">Patient & Claim Entry • Billing Cart • Payment • HMO Vetting — all real data from this page below</p>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={() => window.location.href = "/hospital-reception"} className="bg-white text-[#0f4c4a] text-xs font-bold px-4 py-2 rounded-full">Dashboard</button>
+            <button onClick={() => window.location.href = "/hospital-billing/pending"} className="bg-white text-[#0f4c4a] text-xs font-bold px-4 py-2 rounded-full">Task — Pending</button>
+            <button onClick={() => window.location.href = "/hospital-analytics"} className="bg-white text-[#0f4c4a] text-xs font-bold px-4 py-2 rounded-full">Reporting</button>
+          </div>
+        </div>
+        
         <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-slate-500 text-xs font-bold uppercase tracking-wider mb-1"><ShieldCheck className="w-4 h-4 text-[#0f766e]" /> {hospitalName} • {newHmoTariffs.length} Tariffs • {unavailableCount} Alerts</div>
