@@ -1,496 +1,160 @@
-// @ts-nocheck
-import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { useHospital } from "@/hooks/use-hospital";
-import { HospitalPortalShell } from "@/components/hospital/portal-shell";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { toast } from "sonner";
-import { NhisClaims } from "@/components/hospital/nhis-claims";
-import { NHISDailyVisitList } from "@/components/billing/NHISDailyVisitList";
-import { InsuranceDrugApproval } from "@/components/hospital/insurance-drug-approval";
-import { canSeeHospitalPayer, isInsuranceDesk } from "@/lib/hospital-payer-access";
-import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
-import StaffSessionBanner from "@/components/StaffSessionBanner";
-import { 
-  ClipboardCheck, Pill, CheckCircle2, Receipt, ShieldCheck, 
-  RefreshCw, Wallet, PlusCircle, Search, CreditCard, Users,
-  AlertTriangle, ShieldAlert, Loader2, Plus
-} from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 
 export const Route = createFileRoute("/_authenticated/hospital-billing")({
-  head: () => ({
-    meta: [
-      { title: "Cashier, Wallets & NHIS Vetting Desk — D-Coramed" },
-      { name: "description", content: "Collect payments, top-up patient wallets, and vet HMO/NHIS orders." },
-      { property: "og:title", content: "Cashier, Wallets & NHIS Vetting Desk — D-Coramed" },
-    ],
-  }),
-  component: BillingDesk,
+  component: BillingDashboard,
 });
 
-type Item = {
-  kind: "diagnostic" | "rx" | "oxygen"; id: string; encounter_id: string; 
-  label: string; release_status: string;
-  amount_due_kobo: number; amount_paid_kobo: number; 
-  price_kobo: number; payer_type: string;
-};
+const SIDEBAR = [
+  { label: "Dashboard", to: "/hospital-reception", icon: "◈" },
+  { label: "Register", to: "/hospital-reception", icon: "▤" },
+  { label: "Patients", to: "/hospital-patients", icon: "👤" },
+  { label: "Vitals", to: "/hospital-vitals", icon: "♥" },
+  { label: "Triage", to: "/hospital-triage", icon: "⚕" },
+  { section: "MEDICATIONS" },
+  { label: "Ward Management", to: "/hospital-wards", icon: "▦" },
+  { label: "Patient Monitoring", to: "/hospital-icu", icon: "◉" },
+  { section: "BILLING" },
+  { label: "Billing", to: "/hospital-billing", icon: "★", active: true },
+  { label: "Tasks", to: "/hospital-billing/pending", icon: "☰" },
+  { label: "Reporting", to: "/hospital-analytics", icon: "📊" },
+];
 
-type PatientWallet = { id: string; full_name: string; mrn: string; phone: string; };
-type HmoTariff = { hmo: string; code: string; name: string; price: number; category: string; }
+const INITIAL_CART = [
+  { item: "Consultation", sub: "Dr. Alao", type: "Dr. Alao", price: 100, hmo: 20, paid: 50, amount: 1865 },
+  { item: "Malaria RDT", sub: "Lab", type: "Lab", price: 35, hmo: 20, paid: 50, amount: 95 },
+  { item: "Artemether-Lumefantrine", sub: "Pharmacy", type: "Pharmacy", price: 75, hmo: 10, paid: 0, amount: 73 },
+  { item: "IV Drip", sub: "Ward", type: "Ward", price: 200, hmo: 20, paid: 50, amount: 230 },
+  { item: "X-Ray", sub: "Radiology", type: "Radiology", price: 70, hmo: 50, paid: 30, amount: 73 },
+];
 
-const naira = (k: number) => `₦${(k / 100).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`;
-const HARDCODED_HOSPITAL_ID = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+const TXNS = [
+  { id: "122012843", date: "07/07/2026 01:58", patient: "David Olatunji", total: 823, claim: "ABJ007773", mode: "Cash", status: "Paid" },
+  { id: "122012857", date: "07/07/2026 00:09", patient: "David Olatunji", total: 565, claim: "ABJ007773", mode: "Cash", status: "Pending Triage" },
+  { id: "122012569", date: "07/07/2026 00:09", patient: "David Olatunji", total: 565, claim: "ABJ007773", mode: "Claim", status: "Vetting" },
+  { id: "122030165", date: "07/07/2026 01:56", patient: "David Olatunji", total: 275, claim: "ABJ007773", mode: "Claim", status: "Vetting" },
+];
 
-function HmoUnavailableAlerts({ hospitalId }: { hospitalId: string }) {
-  const [alerts, setAlerts] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-  const [priceKobo, setPriceKobo] = useState<Record<string, string>>({})
-  const [busy, setBusy] = useState<string | null>(null)
-
-  const loadAlerts = useCallback(async () => {
-    setLoading(true)
-    const { data } = await supabase.from("hmo_unavailable_service_requests")
-      .select("*").eq("hospital_id", hospitalId).eq("status", "pending").order("created_at", { ascending: false }).limit(100)
-    setAlerts(data || [])
-    setLoading(false)
-  }, [hospitalId])
-
-  useEffect(() => { void loadAlerts() }, [loadAlerts])
-
-  useEffect(() => {
-    if (!hospitalId) return
-    const ch = supabase.channel(`hmo-alerts-${hospitalId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "hmo_unavailable_service_requests", filter: `hospital_id=eq.${hospitalId}` }, () => void loadAlerts())
-      .subscribe()
-    return () => { void supabase.removeChannel(ch) }
-  }, [hospitalId, loadAlerts])
-
-  async function handleAddToTariff(alert: any) {
-    const kobo = Math.round(Number(priceKobo[alert.id] || "0") * 100)
-    if (!kobo || kobo < 100) { toast.error("Enter price e.g. 500 = ₦500"); return }
-    setBusy(alert.id)
-    try {
-      toast.loading(`Adding ${alert.service_name} to ${alert.hmo_name}...`)
-      const { error } = await (supabase as any).from("hmo_tariffs").insert({
-        hospital_id: hospitalId,
-        hmo: alert.hmo_name,
-        code: alert.service_code || alert.service_name.substring(0, 25).toUpperCase().replace(/\s+/g, '_'),
-        name: alert.service_name,
-        category: alert.category || 'DRUG',
-        price: kobo / 100
-      } as any)
-      if (error) throw error
-      await supabase.from("hmo_unavailable_service_requests").update({
-        status: 'added_to_tariff',
-        resolved_at: new Date().toISOString()
-      }).eq("id", alert.id)
-      toast.dismiss()
-      toast.success(`${alert.service_name} added to ${alert.hmo_name} at ${naira(kobo)}`)
-      void loadAlerts()
-    } catch (err: any) {
-      toast.dismiss()
-      toast.error(err.message || "Failed to add")
-    } finally { setBusy(null) }
-  }
-
-  async function handleDismiss(id: string) {
-    await supabase.from("hmo_unavailable_service_requests").update({ status: 'rejected', resolved_at: new Date().toISOString() }).eq("id", id)
-    toast.success("Alert dismissed")
-    void loadAlerts()
-  }
-
-  if (loading) return <div className="p-6 flex justify-center"><Loader2 className="w-6 h-6 animate-spin" /></div>
-  if (alerts.length === 0) {
-    return (
-      <Card className="rounded-2xl border-dashed border-slate-200">
-      <StaffSessionBanner />
-        <CardContent className="p-8 text-center">
-          <CheckCircle2 className="w-10 h-10 mx-auto text-emerald-500 mb-2" />
-          <p className="font-black text-sm">No pending unavailable alerts</p>
-          <p className="text-xs text-slate-500 mt-1">When doctors flag a service not in HMO tariff, it appears here.</p>
-        </CardContent>
-      </Card>
-    )
-  }
+function BillingDashboard() {
+  const [q, setQ] = useState("");
+  const [cart] = useState(INITIAL_CART);
+  const [payMode, setPayMode] = useState("Cash");
+  const cartTotal = cart.reduce((s, c) => s + c.amount, 0);
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="font-black text-sm flex items-center gap-2"><ShieldAlert className="w-5 h-5 text-amber-600" /> Doctor Raised - Service Not in Tariff ({alerts.length})</h3>
-        <Button variant="outline" size="sm" onClick={() => void loadAlerts()} className="rounded-xl text-xs gap-1"><RefreshCw className="w-3.5 h-3.5" /> Refresh</Button>
-      </div>
-      {alerts.map(alert => (
-        <Card key={alert.id} className="rounded-2xl border-amber-200 bg-amber-50/40 shadow-sm">
-          <CardContent className="p-4 space-y-3">
-            <div className="flex justify-between items-start gap-3">
-              <div className="flex-1">
-                <p className="font-black text-sm flex items-center gap-2"><AlertTriangle className="w-4 h-4 text-amber-600" /> {alert.service_name}</p>
-                <div className="flex flex-wrap gap-1 mt-2">
-                  <Badge className="bg-purple-600 text-white font-bold text-[10px]">{alert.hmo_name}</Badge>
-                  <Badge variant="outline" className="text-[10px] bg-white">{alert.category}</Badge>
-                  <Badge variant="outline" className="text-[10px] bg-white">{new Date(alert.created_at).toLocaleString()}</Badge>
-                </div>
-                <div className="mt-3 p-2.5 rounded-xl bg-white border border-amber-100 text-xs text-slate-700">
-                  <p className="font-bold text-[11px] text-slate-500 uppercase">Doctor Reason:</p>
-                  {alert.reason || 'Clinically needed but not in tariff'}
-                </div>
-              </div>
-            </div>
-            <div className="flex gap-2 items-end bg-white p-3 rounded-xl border border-amber-200">
-              <div className="flex-1">
-                <Label className="text-[10px] font-black text-slate-600 uppercase">Set Price for {alert.hmo_name}</Label>
-                <div className="relative mt-1">
-                  <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">₦</span>
-                  <Input placeholder="15000 = ₦15,000" value={priceKobo[alert.id] || ""} onChange={e => setPriceKobo(prev => ({ ...prev, [alert.id]: e.target.value }))} className="h-9 pl-7 text-xs font-bold bg-slate-50" />
-                </div>
-              </div>
-              <Button onClick={() => handleAddToTariff(alert)} disabled={busy === alert.id} size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs gap-1.5 rounded-xl h-9 px-4">
-                {busy === alert.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Add to Tariff
-              </Button>
-              <Button onClick={() => handleDismiss(alert.id)} variant="outline" size="sm" className="text-xs rounded-xl h-9">Dismiss</Button>
-            </div>
-          </CardContent>
-        </Card>
-      ))}
-    </div>
-  )
-}
-
-function BillingDesk() {
-  const ctx = useHospital();
-  const hospitalId = ctx.hospital?.id ?? HARDCODED_HOSPITAL_ID;
-  const hospitalName = ctx.hospital?.name ?? "VICAR SPECIALIST HOSPITAL";
-  const insuranceOnly = isInsuranceDesk(ctx.jobRole);
-  const navigate = useNavigate();
-  const location = useLocation();
-
-  const [items, setItems] = useState<Item[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [names, setNames] = useState<Record<string, string>>({});
-  const [input, setInput] = useState<Record<string, { amt?: string; pre?: string; pct?: string; total?: string; method?: string }>>({});
-  const [busy, setBusy] = useState<string | null>(null);
-  const [hmoOf, setHmoOf] = useState<Record<string, string>>({});
-  const [hmoCfg, setHmoCfg] = useState<{ id: string; name: string; default_copay_percent: number }[]>([]);
-  const [tariffs, setTariffs] = useState<{ hmo_id: string; item_name: string; amount_kobo: number }[]>([]);
-  const [newHmoTariffs, setNewHmoTariffs] = useState<HmoTariff[]>([]);
-  const [unavailableCount, setUnavailableCount] = useState(0);
-  const [patients, setPatients] = useState<PatientWallet[]>([]);
-  const [walletSearch, setWalletSearch] = useState("");
-  const [selectedPatientForWallet, setSelectedPatientForWallet] = useState<PatientWallet | null>(null);
-  const [topUpAmount, setTopUpAmount] = useState("");
-  const [topUpMethod, setTopUpMethod] = useState("cash");
-
-  const searchTab = typeof location.search === "string"
-    ? new URLSearchParams(location.search).get("tab")
-    : (location.search as any)?.tab;
-
-  const defaultTab = "dashboard";
-  const activeTab = (insuranceOnly && searchTab === "cashier" ? defaultTab : searchTab ?? defaultTab) as string;
-
-  const load = useCallback(async () => {
-    if (!hospitalId) return;
-    setLoading(true);
-    const [{ data: dx, error: dxError }, { data: rx, error: rxError }, { data: ox, error: oxError }, { data: patData }] = await Promise.all([
-      (supabase as any).from("hospital_diagnostic_orders").select("id, encounter_id, order_kind, tests, release_status, amount_due_kobo, amount_paid_kobo, price_kobo, payer_type").eq("hospital_id", hospitalId).in("release_status", ["awaiting_vetting", "awaiting_payment"]).order("created_at"),
-      (supabase as any).from("hospital_prescriptions").select("id, encounter_id, medication, quantity, unit_price_kobo, release_status, amount_due_kobo, amount_paid_kobo, payer_type").eq("hospital_id", hospitalId).in("release_status", ["awaiting_vetting", "vetted", "awaiting_payment", "partial"]).order("created_at"),
-      (supabase as any).from("hospital_oxygen_orders").select("id, encounter_id, hospital_patient_id, hours, amount_due_kobo, amount_paid_kobo, total_kobo, copay_percent").eq("hospital_id", hospitalId).eq("billing_status", "awaiting_payment").order("created_at"),
-      (supabase as any).from("hospital_patients").select("id, full_name, mrn, phone").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(100),
-    ]);
-    setLoading(false);
-    if (dxError || rxError || oxError) { setLoadError("Could not load billing requests."); return; }
-    setLoadError(null);
-    setPatients(patData ?? []);
-
-    const list: Item[] = [
-      ...(dx ?? []).map((d: any) => ({ kind: "diagnostic" as const, id: d.id, encounter_id: d.encounter_id, label: `${d.order_kind === "radiology" ? "Radiology" : "Lab"}: ${d.tests.join(", ")}`, release_status: d.release_status, amount_due_kobo: d.amount_due_kobo, amount_paid_kobo: d.amount_paid_kobo, price_kobo: d.price_kobo ?? d.amount_due_kobo ?? 0, payer_type: d.payer_type })),
-      ...(rx ?? []).map((r: any) => ({ kind: "rx" as const, id: r.id, encounter_id: r.encounter_id, label: `Pharmacy: ${r.medication}${r.quantity ? ` x ${r.quantity}` : ""}`, release_status: r.release_status, amount_due_kobo: r.amount_due_kobo, amount_paid_kobo: r.amount_paid_kobo, price_kobo: (r.unit_price_kobo ?? 0) * (r.quantity ?? 1), payer_type: r.payer_type })),
-      ...((ox ?? []) as any[]).map((o: any) => ({ kind: "oxygen" as const, id: o.id, encounter_id: o.encounter_id ?? `pt-${o.hospital_patient_id}`, label: `Oxygen: ${o.hours ?? 0} h`, release_status: "awaiting_payment", amount_due_kobo: o.amount_due_kobo ?? 0, amount_paid_kobo: o.amount_paid_kobo ?? 0, price_kobo: o.total_kobo ?? 0, payer_type: Number(o.copay_percent) > 0 ? "hmo" : "private" })),
-    ];
-    const encIds = Array.from(new Set(list.map((i) => i.encounter_id).filter((x) => !x.startsWith("pt-"))));
-    if (!encIds.length) { 
-      setItems(insuranceOnly ? [] : list); 
-      const { count } = await (supabase as any).from("hmo_unavailable_service_requests").select("id", { count: 'exact', head: true }).eq("hospital_id", hospitalId).eq("status", "pending");
-      setUnavailableCount(count || 0);
-      return; 
-    }
-    const { data: encs } = await (supabase as any).from("hospital_encounters").select("id, payer_type, patient:hospital_patients(full_name, mrn, hmo_provider, hmo_enrollee_id, hmo_name)").eq("hospital_id", hospitalId).in("id", encIds);
-    const scoped = list.map((item) => item.kind === "oxygen" ? { ...item, payer_type: (encs ?? []).find((e: any) => e.id === item.encounter_id)?.payer_type ?? item.payer_type } : item);
-    setItems(scoped.filter((item) => canSeeHospitalPayer(ctx.jobRole, item.payer_type) && (!insuranceOnly || (encs ?? []).some((e: any) => e.id === item.encounter_id && canSeeHospitalPayer(ctx.jobRole, e.payer_type)))));
-    const hm: Record<string, string> = {};
-    for (const e of (encs ?? []) as any[]) {
-      const prov = e.patient?.hmo_provider || e.patient?.hmo_name || "";
-      if (prov) hm[e.id] = prov;
-    }
-    setHmoOf(hm);
-    const [{ data: hl }, { data: tl }, { data: newTl }, { count: pendingCount }] = await Promise.all([
-      (supabase as any).from("hospital_hmos").select("id, name, default_copay_percent").eq("hospital_id", hospitalId),
-      (supabase as any).from("hospital_hmo_tariffs").select("hmo_id, item_name, amount_kobo").eq("hospital_id", hospitalId),
-      (supabase as any).from("hmo_tariffs").select("hmo, code, name, price, category").eq("hospital_id", hospitalId),
-      (supabase as any).from("hmo_unavailable_service_requests").select("id", { count: 'exact', head: true }).eq("hospital_id", hospitalId).eq("status", "pending"),
-    ]);
-    setHmoCfg(hl ?? []); setTariffs(tl ?? []);
-    setNewHmoTariffs((newTl as HmoTariff[]) ?? []);
-    setUnavailableCount(pendingCount || 0);
-    const map: Record<string, string> = {};
-    for (const e of (encs ?? []) as any[]) {
-      const p = e.patient;
-      map[e.id] = p ? `${p.full_name} - ${p.mrn}${p.hmo_provider || p.hmo_name ? ` - ${p.hmo_provider || p.hmo_name} ${p.hmo_enrollee_id ?? ""}` : ""}` : "Patient";
-    }
-    setNames(map);
-  }, [hospitalId, insuranceOnly, ctx.jobRole]);
-
-  useEffect(() => { void load(); }, [load]);
-
-  const set = (id: string, k: string, v: string) => setInput((s) => ({ ...s, [id]: { ...s[id], [k]: v } }));
-
-  function suggest(i: Item) {
-    const hmoNameRaw = hmoOf[i.encounter_id] ?? "";
-    const hmoNameUpper = hmoNameRaw.toUpperCase();
-    const cleanLabel = i.label.replace(/^[^:]+:\s*/, "").replace(/\s×.*$/, "").toLowerCase().trim();
-    const matchedNew = newHmoTariffs.filter(t => t.hmo.toUpperCase() === hmoNameUpper && (t.name.toLowerCase().includes(cleanLabel) || cleanLabel.includes(t.name.toLowerCase()) || t.code.toLowerCase() === cleanLabel));
-    if (matchedNew.length > 0) {
-      const best = matchedNew[0];
-      return { pct: 10, tariff: Math.round(Number(best.price) * 100), tariffName: best.name, tariffHmo: best.hmo, isHmoPrice: true };
-    }
-    const h = hmoCfg.find((x) => x.name.toLowerCase() === hmoNameRaw.toLowerCase() || x.name.toUpperCase() === hmoNameUpper);
-    const name = cleanLabel;
-    const t = h ? tariffs.filter((x) => x.hmo_id === h.id && name.includes(x.item_name.toLowerCase())).reduce((s, x) => s + x.amount_kobo, 0) : 0;
-    if (t > 0) return { pct: h?.default_copay_percent ?? 10, tariff: t, tariffName: "HMO Tariff", tariffHmo: h?.name, isHmoPrice: true };
-    return { pct: 0, tariff: i.price_kobo ?? 0, tariffName: "Private", tariffHmo: "", isHmoPrice: false };
-  }
-
-  async function vet(i: Item) {
-    const f = input[i.id] ?? {};
-    const sg = suggest(i);
-    const pct = Number(f.pct ?? String(sg.pct));
-    const total = Math.round(Number(f.total ?? String(sg.tariff / 100)) * 100);
-    if (!Number.isFinite(pct) || pct < 0 || pct > 100) return toast.error("Co-pay must be 0 to 100 percent");
-    setBusy(i.id);
-    const { error } = await (supabase as any).rpc("hms_vet_order", { _kind: i.kind === "rx" ? "rx" : "diagnostic", _order_id: i.id, _preauth: f.pre ?? "", _copay_percent: pct, _total_kobo: Number.isFinite(total) ? total : 0 });
-    setBusy(null);
-    if (error) return toast.error(error.message);
-    toast.success(`Vetted at ${sg.isHmoPrice ? sg.tariffHmo + " price " + naira(sg.tariff) : naira(total)}`);
-    void load();
-  }
-
-  async function collectGroup(enc: string, list: Item[], amount: number | null) {
-    const key = `g-${enc}`;
-    const method = input[key]?.method ?? "cash";
-    const payable = list.filter((i) => i.amount_due_kobo - i.amount_paid_kobo > 0);
-    if (amount !== null && (!Number.isFinite(amount) || amount <= 0)) return toast.error("Enter amount");
-    let left = amount ?? Infinity;
-    setBusy(key);
-    let paid = 0;
-    for (const i of payable) {
-      if (left <= 0) break;
-      const owed = i.amount_due_kobo - i.amount_paid_kobo;
-      if (i.kind === "oxygen") {
-        if (left < owed) continue;
-        const { error } = await (supabase as any).rpc("hms_oxygen_pay", { _order_id: i.id, _method: method });
-        if (error) continue;
-        left -= owed; paid += owed; continue;
-      }
-      const amt = Math.min(owed, left);
-      if (amt < owed && i.kind !== "rx") continue;
-      const { error } = await (supabase as any).rpc("hms_collect_payment", { _kind: i.kind, _order_id: i.id, _amount_kobo: amt, _method: method });
-      if (error) continue;
-      left -= amt; paid += amt;
-    }
-    setBusy(null);
-    if (paid > 0) toast.success(`Collected ${naira(paid)}`);
-    void load();
-  }
-
-  async function handleWalletTopUp(e: React.FormEvent) {
-    e.preventDefault();
-    if (!selectedPatientForWallet) { toast.error("Please select patient."); return; }
-    const amountVal = Math.round(Number(topUpAmount) * 100);
-    if (!Number.isFinite(amountVal) || amountVal <= 0) { toast.error("Enter valid amount."); return; }
-    setBusy("wallet-topup");
-    try {
-      const { error } = await supabase.from("hospital_patient_wallets" as any).insert({
-        hospital_id: hospitalId,
-        patient_id: selectedPatientForWallet.id,
-        amount_kobo: amountVal,
-        transaction_type: "credit",
-        payment_method: topUpMethod,
-        description: `Wallet Top-Up ${topUpMethod}`
-      });
-      if (error) throw error;
-      toast.success(`Credited ₦${Number(topUpAmount).toLocaleString()} to ${selectedPatientForWallet.full_name}!`);
-      setSelectedPatientForWallet(null); setTopUpAmount(""); await load();
-    } catch (err: any) { toast.error(`Failed: ${err.message}`); } finally { setBusy(null); }
-  }
-
-  async function release(i: Item) {
-    setBusy(i.id);
-    const { data, error } = await (supabase as any).rpc("hms_release_vetted_rx", { _rx_id: i.id });
-    setBusy(null);
-    if (error) return toast.error(error.message);
-    toast.success(data === "released" ? "Sent to pharmacy" : "Sent to billing");
-    void load();
-  }
-
-  const vetting = items.filter((i) => i.kind !== "rx" && i.release_status === "awaiting_vetting");
-  const approved = items.filter((i) => i.release_status === "vetted");
-  const cashier = items.filter((i) => i.release_status === "awaiting_payment" || i.release_status === "partial");
-  const groups = Object.entries(cashier.reduce<Record<string, Item[]>>((m, i) => { (m[i.encounter_id] ??= []).push(i); return m; }, {}));
-
-  const filteredWalletPatients = patients.filter((p) => p.full_name.toLowerCase().includes(walletSearch.toLowerCase()) || p.mrn.toLowerCase().includes(walletSearch.toLowerCase()) || p.phone.includes(walletSearch));
-
-  const row = (i: Item, body: React.ReactNode) => {
-    const sg = suggest(i);
-    const patientHmo = hmoOf[i.encounter_id];
-    return (
-      <li key={i.id} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-teal-200 transition">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-          <div>
-            <p className="font-extrabold text-slate-900 text-sm">{i.label}</p>
-            <p className="text-xs text-slate-500">{names[i.encounter_id] ?? "Loading..."} {patientHmo ? ` - ${patientHmo}` : ""}</p>
-          </div>
-          <div className="flex gap-1">
-            <Badge variant="outline" className="bg-teal-50 text-teal-800 border-teal-200 font-bold text-[10px]">{i.payer_type.toUpperCase()}</Badge>
-            {sg.isHmoPrice ? <Badge className="bg-purple-600 text-white font-bold text-[10px]">{sg.tariffHmo} PRICE: {naira(sg.tariff)}</Badge> : <Badge className="bg-slate-100 text-slate-600 text-[10px]">PRIVATE: {naira(i.price_kobo ?? 0)}</Badge>}
+    <div className="flex min-h-screen bg-[#eef2f2] text-[13px] font-sans">
+      {/* LEFT SIDEBAR - EXACT AS PHOTO */}
+      <aside className="w-[210px] shrink-0 bg-[#0f4c4a] text-white flex flex-col">
+        <div className="px-4 py-3 flex items-center gap-2 border-b border-white/10">
+          <button className="text-lg">☰</button>
+          <div className="leading-tight">
+            <div className="font-bold text-[13px]">DCoramed <span className="font-normal opacity-80">| Healthcare Services Billing</span></div>
+            <div className="text-[10px] opacity-70">CASHIER: ELENA MARTINEZ [OH-4221]</div>
           </div>
         </div>
-        {body}
-      </li>
-    );
-  };
-
-  return (
-    <HospitalPortalShell
-      ctx={ctx}
-      title={insuranceOnly ? "NHIS / HMO Billing & Wallets" : "Cashier, Wallets & NHIS Vetting"}
-      description={`Pay-before-release cashier. ${newHmoTariffs.length} HMO tariffs loaded. ${unavailableCount} alerts pending.`}
-      allowed={["hospital_admin", "platform_admin", "doctor", "nurse", "icu_nurse", "cashier", "billing_officer", "receptionist", "front_desk", "hospital_staff", "nhis_officer", "hospital_it"]}
-    >
-      <div className="space-y-6">
-<div className="bg-[#0f4c4a] text-white rounded-2xl p-4 flex flex-col md:flex-row justify-between gap-3 mb-4">
-          <div>
-            <div className="text-xs opacity-80">DCoramed | Healthcare Services Billing — CASHIER</div>
-            <h1 className="font-black text-lg">Billing Dashboard</h1>
-            <p className="text-xs opacity-80">Patient & Claim Entry • Billing Cart • Payment • HMO Vetting — all real data from this page below</p>
-          </div>
-          <div className="flex gap-2">
-            <button onClick={() => window.location.href = "/hospital-reception"} className="bg-white text-[#0f4c4a] text-xs font-bold px-4 py-2 rounded-full">Dashboard</button>
-            <button onClick={() => window.location.href = "/hospital-billing/pending"} className="bg-white text-[#0f4c4a] text-xs font-bold px-4 py-2 rounded-full">Task — Pending</button>
-            <button onClick={() => window.location.href = "/hospital-analytics"} className="bg-white text-[#0f4c4a] text-xs font-bold px-4 py-2 rounded-full">Reporting</button>
-          </div>
-        </div>
-        
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-slate-500 text-xs font-bold uppercase tracking-wider mb-1"><ShieldCheck className="w-4 h-4 text-[#0f766e]" /> {hospitalName} • {newHmoTariffs.length} Tariffs • {unavailableCount} Alerts</div>
-            <h1 className="text-2xl font-black tracking-tight text-slate-900">Billing</h1>
-            <p className="text-slate-500 text-xs mt-1">Pay-before-release cashier • AVON = AVON price auto • Private = Private price • HMO vetting + wallets</p>
-          </div>
-          <div className="flex gap-2"><div className="relative hidden md:block"><Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" /><Input value={walletSearch} onChange={(e) => setWalletSearch(e.target.value)} placeholder="Search invoices, patients..." className="pl-9 w-64 h-9 rounded-full bg-slate-50 text-xs" /></div><Button onClick={load} variant="outline" className="bg-white text-slate-700 border-slate-200 text-xs font-bold gap-2 rounded-full"><RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Sync</Button><Button onClick={() => void navigate({ to: "/hospital-billing", search: { tab: "cashier" } as any })} className="bg-[#0f766e] hover:bg-teal-800 text-white text-xs font-bold gap-2 rounded-full"><Plus className="w-4 h-4" /> New Invoice</Button></div>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1"><p className="text-[11px] font-bold text-slate-500 uppercase flex items-center gap-1.5"><Receipt className="w-3.5 h-3.5 text-[#0f766e]" /> Pending Cashier</p><p className="text-2xl font-black text-slate-900">{cashier.length}</p></div>
-          <div className="bg-white p-4 rounded-2xl border border-purple-200 shadow-sm space-y-1 bg-purple-50/50"><p className="text-[11px] font-bold text-purple-700 uppercase flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5" /> HMO Tariffs</p><p className="text-2xl font-black text-purple-900">{newHmoTariffs.length}</p></div>
-          <div className="bg-amber-50 p-4 rounded-2xl border border-amber-200 shadow-sm space-y-1"><p className="text-[11px] font-bold text-amber-700 uppercase flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> Doctor Alerts</p><p className="text-2xl font-black text-amber-700">{unavailableCount}</p></div>
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1"><p className="text-[11px] font-bold text-slate-500 uppercase flex items-center gap-1.5"><ClipboardCheck className="w-3.5 h-3.5 text-amber-600" /> To Vet</p><p className="text-2xl font-black text-slate-900">{vetting.length}</p></div>
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1"><p className="text-[11px] font-bold text-emerald-600 uppercase flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> Approved</p><p className="text-2xl font-black text-emerald-700">{approved.length}</p></div>
-        </div>
-
-        <Tabs value={activeTab} onValueChange={(next) => navigate({ to: "/hospital-billing", search: { tab: next } as any })}>
-          <TabsList className="bg-white p-1 rounded-full border border-slate-200 shadow-sm flex flex-wrap gap-1 h-auto w-fit max-w-full overflow-x-auto">
-            <TabsTrigger value="dashboard" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">All</TabsTrigger>
-            {!insuranceOnly && <TabsTrigger value="cashier" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Pending ({cashier.length})</TabsTrigger>}
-            <TabsTrigger value="doctor-alerts" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-amber-600 data-[state=active]:text-white flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> Doctor Alerts</TabsTrigger>
-            <TabsTrigger value="wallets" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white flex items-center gap-1.5"><Wallet className="w-3.5 h-3.5" /> Wallets</TabsTrigger>
-            <TabsTrigger value="nhis" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">NHIS</TabsTrigger>
-            <TabsTrigger value="nhis-drugs" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">NHIS Drugs</TabsTrigger>
-            <TabsTrigger value="daily-visits" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Paid / Visits</TabsTrigger>
-            <TabsTrigger value="vetting" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Vetting ({vetting.length})</TabsTrigger>
-            <TabsTrigger value="approved" className="rounded-full px-4 py-2 text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">Approved ({approved.length})</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="dashboard" className="mt-5">
-            <DepartmentDashboard title={insuranceOnly ? "NHIS / HMO Billing Dashboard" : "Financial Ops"} loading={loading} error={loadError} onRetry={() => void load()} metrics={[
-                { label: "To Vet", count: vetting.length, detail: `Using ${newHmoTariffs.length} tariffs`, icon: ClipboardCheck, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: "vetting" } as any }) },
-                { label: "Doctor Alerts", count: unavailableCount, detail: "Services not in tariff", icon: AlertTriangle, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: "doctor-alerts" } as any }) },
-                { label: "Wallets", count: patients.length, detail: "Patient Accounts", icon: Wallet, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: "wallets" } as any }) },
-                { label: "Payment", count: cashier.length, detail: "HMO price applied", icon: Receipt, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: insuranceOnly ? "daily-visits" : "cashier" } as any }) },
-              ]} tasks={items.slice(0, 6).map((i) => ({ id: `${i.kind}-${i.id}`, title: `${names[i.encounter_id] ?? "Patient"} - ${i.label} - ${suggest(i).isHmoPrice ? suggest(i).tariffHmo + " " + naira(suggest(i).tariff) : naira(i.price_kobo ?? 0)}`, detail: `${i.payer_type.toUpperCase()} - ${i.release_status.replaceAll("_", " ")}`, onOpen: () => void navigate({ to: "/hospital-billing", search: { tab: i.release_status === "vetted" ? "approved" : i.release_status === "awaiting_vetting" ? i.kind === "rx" ? "nhis-drugs" : "vetting" : insuranceOnly ? "daily-visits" : "cashier" } as any }) }))} />
-          </TabsContent>
-
-          {!insuranceOnly && (
-            <TabsContent value="cashier" className="mt-4">
-              {cashier.length === 0 ? <Card className="rounded-2xl border-slate-200"><CardContent className="p-8 text-center text-xs text-slate-400 font-medium">No pending payments.</CardContent></Card> : (
-                <ul className="space-y-4">
-                  {groups.map(([enc, list]) => {
-                    const total = list.reduce((s, i) => s + i.amount_due_kobo - i.amount_paid_kobo, 0);
-                    const key = `g-${enc}`;
-                    return (
-                      <li key={enc} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md transition">
-                        <div className="flex justify-between items-center border-b border-slate-100 pb-3"><p className="font-extrabold text-slate-900 text-sm">{names[enc] ?? "Patient"}</p><Badge className="bg-[#0f766e] text-white font-black text-xs px-3 py-1">Due: {naira(total)}</Badge></div>
-                        <ul className="divide-y divide-slate-100 bg-slate-50 rounded-xl border border-slate-200">
-                          {list.map((i) => { const sg = suggest(i); return (<li key={i.id} className="flex justify-between px-4 py-2.5 text-xs"><span>{i.label} {sg.isHmoPrice && <span className="text-purple-600 font-bold">[{sg.tariffHmo} {naira(sg.tariff)}]</span>}</span><strong>{naira(i.amount_due_kobo - i.amount_paid_kobo)}</strong></li>) })}
-                          <li className="flex justify-between bg-white px-4 py-3 text-sm font-black text-slate-900"><span>Total ({list.length} items)</span><span>{naira(total)}</span></li>
-                        </ul>
-                        <div className="flex flex-wrap gap-2 pt-1 items-center">
-                          <select className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold" value={input[key]?.method ?? "cash"} onChange={(e) => set(key, "method", e.target.value)}><option value="cash">Cash</option><option value="transfer">Transfer</option><option value="pos">POS</option><option value="wallet">Wallet</option></select>
-                          <Button size="sm" className="bg-[#0f766e] hover:bg-teal-800 text-white font-bold text-xs rounded-xl" disabled={busy === key} onClick={() => collectGroup(enc, list, null)}>Collect All {naira(total)}</Button>
-                          <Input className="h-9 w-32 text-xs rounded-xl" placeholder="Part Naira" value={input[key]?.amt ?? ""} onChange={(e) => set(key, "amt", e.target.value)} />
-                          <Button size="sm" variant="outline" className="font-bold text-xs rounded-xl" disabled={busy === key} onClick={() => collectGroup(enc, list, Math.round(Number(input[key]?.amt ?? "0") * 100))}>Collect Part</Button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </TabsContent>
+        <nav className="flex-1 py-2">
+          {SIDEBAR.map((it: any, i) =>
+            it.section ? (
+              <div key={i} className="px-4 pt-4 pb-1 text-[10px] tracking-widest opacity-60 font-bold">{it.section}</div>
+            ) : (
+              <button key={i} onClick={() => (window.location.href = it.to)}
+                className={`w-full text-left px-4 py-2 flex items-center gap-2 ${it.active ? "bg-[#1a6b68] border-l-4 border-white font-bold" : "opacity-90 hover:bg-white/10"}`}>
+                <span>{it.icon}</span> {it.label}
+              </button>
+            )
           )}
+        </nav>
+      </aside>
 
-          <TabsContent value="doctor-alerts" className="mt-4"><HmoUnavailableAlerts hospitalId={hospitalId} /></TabsContent>
+      {/* MAIN */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* TOP BAR */}
+        <header className="bg-[#0f4c4a] text-white px-4 py-2 flex justify-between items-center text-[11px]">
+          <span>01 NOV 2026 &nbsp; 06:40 AM WAT</span>
+          <span>Lagos Med Center &nbsp; ● &nbsp; Elena Martinez</span>
+        </header>
 
-          <TabsContent value="wallets" className="mt-4">
-            <div className="grid lg:grid-cols-3 gap-6">
-              <Card className="lg:col-span-1 rounded-2xl border-slate-200 shadow-sm"><CardHeader className="border-b border-slate-100 pb-3"><CardTitle className="text-sm font-extrabold flex items-center gap-2"><Users className="w-4 h-4 text-[#0f766e]" /> Select Patient</CardTitle></CardHeader><CardContent className="p-4 space-y-3"><div className="relative"><Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" /><Input value={walletSearch} onChange={(e) => setWalletSearch(e.target.value)} placeholder="Search name, MRN..." className="pl-9 text-xs" /></div><div className="max-h-[420px] overflow-y-auto space-y-2 pr-1">{filteredWalletPatients.length === 0 ? <p className="p-4 text-center text-xs text-slate-400">No patients.</p> : filteredWalletPatients.map((p) => { const isSelected = selectedPatientForWallet?.id === p.id; return (<div key={p.id} onClick={() => setSelectedPatientForWallet(p)} className={`p-3 rounded-xl border text-xs cursor-pointer transition ${isSelected ? 'bg-teal-50/90 border-[#0f766e]' : 'bg-white border-slate-200 hover:bg-slate-50'}`}><div className="flex justify-between font-bold text-slate-900"><span>{p.full_name}</span><span className="font-mono text-teal-700">{p.mrn}</span></div><p className="text-[11px] text-slate-500">Phone: {p.phone || 'N/A'}</p></div>); })}</div></CardContent></Card>
-              <Card className="lg:col-span-2 rounded-2xl border-slate-200 shadow-sm"><CardHeader className="border-b pb-3"><CardTitle className="text-sm font-extrabold flex items-center gap-2"><PlusCircle className="w-4 h-4 text-[#0f766e]" /> Fund Wallet</CardTitle></CardHeader><CardContent className="p-6">{selectedPatientForWallet ? (<form onSubmit={handleWalletTopUp} className="space-y-4 text-xs"><div className="bg-teal-50 border border-teal-200 p-4 rounded-xl flex items-center justify-between"><div><h3 className="font-extrabold text-sm">{selectedPatientForWallet.full_name}</h3><p className="text-xs font-mono">MRN: {selectedPatientForWallet.mrn}</p></div><Badge className="bg-[#0f766e] text-white">Active</Badge></div><div className="space-y-1.5"><Label className="font-bold">Amount Naira *</Label><div className="relative"><span className="absolute left-3.5 top-2.5 font-bold text-slate-400">₦</span><Input required type="number" min="100" step="any" value={topUpAmount} onChange={(e) => setTopUpAmount(e.target.value)} placeholder="15000" className="pl-8 bg-slate-50 font-bold" /></div></div><div className="space-y-1.5"><Label className="font-bold">Method</Label><select value={topUpMethod} onChange={(e) => setTopUpMethod(e.target.value)} className="w-full p-3 bg-slate-50 border rounded-xl font-bold text-xs"><option value="cash">Cash</option><option value="transfer">Transfer</option><option value="pos">POS</option></select></div><div className="pt-2 flex gap-3"><Button type="button" variant="outline" onClick={() => setSelectedPatientForWallet(null)} className="flex-1 rounded-xl">Cancel</Button><Button type="submit" disabled={busy === "wallet-topup"} className="flex-1 bg-[#0f766e] text-white rounded-xl"><Wallet className="w-4 h-4 mr-1.5" />Credit Wallet</Button></div></form>) : (<div className="p-12 text-center space-y-2 border-2 border-dashed rounded-2xl"><CreditCard className="w-10 h-10 text-slate-300 mx-auto" /><p className="font-bold text-xs text-slate-600">Select patient to fund wallet.</p></div>)}</CardContent></Card>
-            </div>
-          </TabsContent>
+        <main className="p-3 grid grid-cols-12 gap-3">
+          {/* TOP STATS - EXACT AS PHOTO */}
+          <div className="col-span-12 grid grid-cols-5 gap-3">
+            {[
+              ["Patient Flow", "▲ 3 Today", ""],
+              ["Total Billings", "$85,450.90", ""],
+              ["Paid Today", "$22,450.00", ""],
+              ["PENDING HMO Claims", "14", "bg-red-50 border-red-200 text-red-700"],
+              ["Total Copay Due", "$3,450.00", ""],
+            ].map(([l, v, cls]) => (
+              <div key={l} className={`bg-white rounded-lg p-3 border ${cls}`}>
+                <div className="text-[11px] text-gray-500">{l}</div>
+                <div className="font-black text-[17px]">{v}</div>
+              </div>
+            ))}
+          </div>
 
-          <TabsContent value="nhis" className="mt-4"><div className="bg-white rounded-2xl border p-6">{hospitalId && <NhisClaims hospitalId={hospitalId} jobRole={ctx.jobRole} />}</div></TabsContent>
-          <TabsContent value="nhis-drugs" className="mt-4"><div className="bg-white rounded-2xl border p-6">{hospitalId && <InsuranceDrugApproval hospitalId={hospitalId} jobRole={ctx.jobRole} onChanged={load} />}</div></TabsContent>
-          <TabsContent value="daily-visits" className="mt-4"><div className="bg-white rounded-2xl border p-6">{hospitalId && <NHISDailyVisitList hospitalId={hospitalId} jobRole={ctx.jobRole} />}</div></TabsContent>
+          {/* LEFT 8 COLS */}
+          <div className="col-span-12 lg:col-span-8 space-y-3">
+            <section className="bg-white rounded-lg p-3 border">
+              <div className="font-bold">Patient & Claim Entry</div>
+              <div className="flex gap-2 mt-2">
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by MRN, Name, HMO ID..." className="flex-1 border rounded px-2 py-2 text-xs" />
+                <button className="bg-[#0f4c4a] text-white px-3 rounded">🔍</button>
+              </div>
+              <div className="flex items-center gap-2 mt-3 bg-gray-50 p-2 rounded">
+                <div className="w-9 h-9 rounded-full bg-teal-700 text-white flex items-center justify-center font-bold">DO</div>
+                <div><div className="font-bold text-xs">Patient Selected</div><div className="text-xs">David Olatunji &nbsp; MRN: ABJ00773 &nbsp; HMO: NHIA-4991-80</div></div>
+              </div>
+            </section>
 
-          <TabsContent value="vetting" className="mt-4">
-            {vetting.length === 0 ? <Card className="rounded-2xl"><CardContent className="p-8 text-center text-xs text-slate-400">No HMO orders waiting.</CardContent></Card> : (
-              <ul className="space-y-3">
-                {vetting.map((i) => { const sg = suggest(i); return row(i, (
-                  <div className="space-y-2">
-                    <div className="flex gap-2 text-[11px]"><span className="font-bold">HMO Detected: {hmoOf[i.encounter_id] || "None"} - Auto Price: {naira(sg.tariff)}</span></div>
-                    <div className="flex flex-wrap gap-2 pt-1 items-center">
-                      <Input className="h-9 w-40 text-xs rounded-xl" placeholder="Pre-auth Code" value={input[i.id]?.pre ?? ""} onChange={(e) => set(i.id, "pre", e.target.value)} />
-                      <Input className="h-9 w-24 text-xs rounded-xl" placeholder={`Co-pay ${sg.pct} percent`} value={input[i.id]?.pct ?? String(sg.pct)} onChange={(e) => set(i.id, "pct", e.target.value)} />
-                      <Input className="h-9 w-28 text-xs rounded-xl font-bold" placeholder={`Total ${naira(sg.tariff)}`} value={input[i.id]?.total ?? String(sg.tariff / 100)} onChange={(e) => set(i.id, "total", e.target.value)} />
-                      <Button size="sm" className="bg-[#0f766e] text-white font-bold text-xs rounded-xl" disabled={busy === i.id} onClick={() => vet(i)}>Approve at {naira(sg.tariff)}</Button>
-                    </div>
-                  </div>
-                )); })}
-              </ul>
-            )}
-          </TabsContent>
+            <section className="bg-white rounded-lg p-3 border">
+              <div className="font-bold">Billing Cart (Itemized Entry)</div>
+              <table className="w-full text-xs mt-2"><thead><tr className="text-left text-gray-500 border-b"><th>Item</th><th>Type</th><th>Unit Price</th><th>HMO Copay %</th><th>Paid %</th><th>Amount</th></tr></thead>
+              <tbody>{cart.map((c) => (<tr key={c.item} className="border-b"><td className="py-2"><div className="font-semibold">{c.item}</div><div className="text-gray-500">{c.sub}</div></td><td>{c.type}</td><td>${c.price}.00</td><td>{c.hmo}%</td><td>{c.paid}%</td><td className="font-bold">${c.amount}.00</td></tr>))}</tbody></table>
+              <div className="text-right mt-2 space-y-1 text-xs"><div>Cart Total: <b>${cartTotal}.00</b></div><div>NHIA Coverage: <b>$1,492.00</b></div><div>Copay Due: <b>$773.00</b></div></div>
+              <p className="text-[10px] text-gray-500 mt-2">Nigerian context mentioned: ... Data Protection Act regulation using Nigeria Data Protection Act regulations.</p>
+              <button className="mt-2 text-xs border rounded px-3 py-1">printable receipt log ▾</button>
+            </section>
 
-          <TabsContent value="approved" className="mt-4">
-            {approved.length === 0 ? <Card className="rounded-2xl"><CardContent className="p-8 text-center text-xs text-slate-400">No approved orders.</CardContent></Card> : (
-              <ul className="space-y-3">{approved.map((i) => row(i, <Button size="sm" className="bg-[#0f766e] text-white font-bold text-xs rounded-xl" disabled={busy === i.id} onClick={() => release(i)}>Send to Pharmacy</Button>))}</ul>
-            )}
-          </TabsContent>
-        </Tabs>
+            <section className="bg-white rounded-lg p-3 border">
+              <div className="font-bold">Recent Transactions (Abuja-Med-1)</div>
+              <table className="w-full text-xs mt-2"><thead><tr className="text-left text-gray-500 border-b"><th>Tx ID</th><th>Date/Time</th><th>Patient</th><th>Total Amount</th><th>HMO Claim #</th><th>Payment Mode</th><th>Status</th></tr></thead>
+              <tbody>{TXNS.map((t) => (<tr key={t.id} className="border-b"><td>{t.id}</td><td>{t.date}</td><td>{t.patient}</td><td>${t.total}.00</td><td>{t.claim}</td><td>{t.mode}</td><td className={t.status === "Paid" ? "text-green-600 font-bold" : "text-amber-600 font-bold"}>{t.status}</td></tr>))}</tbody></table>
+            </section>
+          </div>
+
+          {/* RIGHT 4 COLS */}
+          <div className="col-span-12 lg:col-span-4 space-y-3">
+            <section className="bg-white rounded-lg p-3 border">
+              <div className="font-bold">Daily Billings Trend</div>
+              <div className="flex items-end gap-1 h-[110px] mt-2">{[40, 55, 35, 70, 60, 85, 50, 95, 65, 80, 45, 60].map((h, i) => (<div key={i} className="flex-1 bg-teal-600 rounded-t" style={{ height: `${h}%` }} />))}</div>
+              <div className="flex justify-between text-[10px] text-gray-500"><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span></div>
+            </section>
+
+            <section className="bg-white rounded-lg p-3 border">
+              <div className="font-bold">Revenue by Service Type</div>
+              <div className="flex justify-center my-2"><div className="w-[110px] h-[110px] rounded-full" style={{ background: "conic-gradient(#0f4c4a 0 35%, #2a9d8f 35% 60%, #f4a261 60% 80%, #e76f51 80% 100%)" }}><div className="w-[60px] h-[60px] bg-white rounded-full m-[25px]" /></div></div>
+              <div className="text-[11px] space-y-1"><div>● Pharmacy</div><div>● Service Type</div><div>● Service Type</div><div>● Cash</div><div>● HMO</div></div>
+            </section>
+
+            <section className="bg-white rounded-lg p-3 border">
+              <div className="font-bold">Payment & Actions</div>
+              <div className="text-[11px] font-bold mt-2">Actions</div>
+              <div className="grid grid-cols-2 gap-1 mt-1 text-[11px]"><button className="bg-[#0f4c4a] text-white py-1.5 rounded">ADD SERVICE</button><button className="bg-[#0f4c4a] text-white py-1.5 rounded">APPLY CO-PAY</button><button className="bg-[#0f4c4a] text-white py-1.5 rounded">CLAIM SUBMISSION</button><button className="bg-[#0f4c4a] text-white py-1.5 rounded">BILLING</button></div>
+              <div className="text-[11px] font-bold mt-3">Payment Modes</div>
+              <div className="flex gap-1 mt-1">{["Cash", "Claim", "Mobile"].map((m) => (<button key={m} onClick={() => setPayMode(m)} className={`flex-1 border rounded py-1.5 text-[11px] ${payMode === m ? "bg-[#0f4c4a] text-white" : ""}`}>{m}</button>))}</div>
+              <button className="w-full bg-[#0f4c4a] text-white py-2 rounded mt-3 font-bold">Process Payment</button>
+            </section>
+
+            <section className="bg-white rounded-lg p-3 border">
+              <div className="font-bold">Analytical Insights (David Olatunji)</div>
+              <div className="text-[11px]">Copay History</div>
+              <div className="flex items-end gap-1 h-[60px] mt-1">{[30, 50, 40, 70, 55, 80].map((h, i) => (<div key={i} className="flex-1 bg-teal-600" style={{ height: `${h}%` }} />))}</div>
+              <div className="font-bold mt-3">HMO Vetting Required</div>
+              <div className="text-green-600 text-2xl">✓</div>
+              <div className="font-bold">Claim Status Breakdown</div>
+            </section>
+          </div>
+        </main>
       </div>
-    </HospitalPortalShell>
+    </div>
   );
 }
