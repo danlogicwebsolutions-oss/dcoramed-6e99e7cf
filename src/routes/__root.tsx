@@ -15,7 +15,6 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { TopBar } from "@/components/TopBar";
-import { useAutoSync } from "@/hooks/use-auto-sync";
 import { AuthProvider } from "@/hooks/use-auth";
 import { CookieConsent } from "@/components/cookie-consent";
 import { AccessibilityProvider } from "@/hooks/use-accessibility";
@@ -136,7 +135,6 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  useAutoSync();
   const mainRef = useRef<HTMLDivElement>(null);
   const firstRender = useRef(true);
 
