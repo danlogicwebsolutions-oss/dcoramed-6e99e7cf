@@ -110,22 +110,20 @@ const MENUS: Record<string, Group[]> = {
     ]},
   ],
   hospital_desk: [
-    { label: "Front desk", items: [
-      { title: "Reception Dashboard", to: "/hospital-reception", icon: LayoutDashboard },
-      { title: "Cashier", to: "/hospital-billing", icon: Calculator },
-      { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
-      { title: "NHIS Vetting", to: "/hospital-billing-dashboard", icon: Calculator, isDropdown: true, options: [
-        { title: "Vetting Dashboard", to: "/hospital-billing-dashboard" },
+    { label: "Cashier", items: [
+      { title: "Dashboard", to: "/hospital-reception", icon: LayoutDashboard },
+      { title: "Patient Monitoring", to: "/hospital-icu", icon: HeartPulse },
+      { title: "Billing", to: "/hospital-billing", icon: Calculator, isDropdown: true, options: [
+        { title: "Cashier Billing", to: "/hospital-billing" },
+        { title: "Billing Dashboard", to: "/hospital-billing-dashboard" },
+        { title: "NHIS & HMO Vetting", to: "/hospital-billing-dashboard" },
         { title: "Vetting Queue", to: "/hospital-billing" },
-        { title: "Rejected Claims", to: "/hospital-billing/rejected" },
         { title: "Pending Review", to: "/hospital-billing/pending" },
+        { title: "Rejected Claims", to: "/hospital-billing/rejected" },
+        { title: "HMO Tariffs", to: "/hmo-tariffs" },
       ]},
-      { title: "Blood Bank", to: "/hospital-blood-bank", icon: Droplets },
-      { title: "Lab", to: "/hospital-lab", icon: FlaskConical },
-      { title: "Radiology", to: "/hospital-radiology", icon: Activity },
-      { title: "Bed Spaces", to: "/hospital-wards", icon: BedDouble },
-      { title: "ICU", to: "/hospital-icu", icon: HeartPulse },
-      { title: "Pharmacy", to: "/hospital-pharmacy", icon: Pill },
+      { title: "Tasks", to: "/hospital-billing/pending", icon: ClipboardList },
+      { title: "Reporting", to: "/hospital-analytics", icon: BarChart3 },
     ]},
   ],
   hospital_nhis: [
