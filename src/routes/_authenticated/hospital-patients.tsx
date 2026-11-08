@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/hospital-patients")({
 type Patient = {
   id: string; mrn: string | null; full_name: string; phone: string | null; gender: string | null; date_of_birth: string | null;
   blood_group: string | null; allergies: string | null; address: string | null; next_of_kin_name: string | null; next_of_kin_phone: string | null;
-  payer_type: string | null; hmo_name: string | null; nhis_id: string | null; created_at: string;
+  payer_type: string | null; hmo_name: string | null; nhis_id: string | null; hmo_enrollee_id: string | null; hmo_plan_type: string | null; hmo_principal_name: string | null; hmo_company: string | null; hmo_provider: string | null; created_at: string;
 };
 type Visit = { id: string; encounter_number: string | null; stage: string | null; status: string | null; chief_complaint: string | null; created_at: string };
 type Result = { id: string; order_kind: string; tests: string[] | null; status: string; release_status: string; result_notes: string | null; result_path: string | null; result_uploaded_at: string | null; doctor_review_note: string | null; reviewed_at: string | null; created_at: string };
@@ -43,6 +43,7 @@ function HospitalPatients() {
   const [visits, setVisits] = useState<Visit[]>([]);
   const [vitals, setVitals] = useState<Vital[]>([]);
   const [results, setResults] = useState<Result[]>([]);
+  const [drugs, setDrugs] = useState<any[]>([]);
   const search = Route.useSearch();
   useEffect(() => {
     if (search.patient && rows.length && sel?.id !== search.patient) {
@@ -56,7 +57,7 @@ function HospitalPatients() {
   useEffect(() => {
     if (!hid) return;
     void supabase.from("hospital_patients")
-      .select("id, mrn, full_name, phone, gender, date_of_birth, blood_group, allergies, address, next_of_kin_name, next_of_kin_phone, payer_type, hmo_name, nhis_id, created_at")
+      .select("id, mrn, full_name, phone, gender, date_of_birth, blood_group, allergies, address, next_of_kin_name, next_of_kin_phone, payer_type, hmo_name, nhis_id, hmo_enrollee_id, hmo_plan_type, hmo_principal_name, hmo_company, hmo_provider, created_at")
       .eq("hospital_id", hid).order("created_at", { ascending: false }).limit(1000)
       .then(({ data }) => setRows((data ?? []) as Patient[]));
   }, [hid]);
@@ -72,11 +73,13 @@ function HospitalPatients() {
         const { data: vt } = await supabase.from("hospital_vitals").select("recorded_at, temperature_c, pulse_bpm, systolic_bp, diastolic_bp, spo2_percent, weight_kg")
           .eq("hospital_id", hid).in("encounter_id", list.map((x) => x.id)).order("recorded_at", { ascending: false }).limit(10);
         setVitals((vt ?? []) as Vital[]);
+        const { data: rx } = await supabase.from("hospital_prescriptions").select("id, medication, dosage, quantity, status, nhis_vetting_status, nhis_vetting_reason, pharmacy_note, unit_price_kobo, created_at").eq("hospital_id", hid).in("encounter_id", list.map((x) => x.id)).order("created_at", { ascending: false });
+        setDrugs((rx ?? []) as any[]);
         const { data: rs } = await supabase.from("hospital_diagnostic_orders")
           .select("id, order_kind, tests, status, release_status, result_notes, result_path, result_uploaded_at, doctor_review_note, reviewed_at, created_at")
           .eq("hospital_id", hid).in("encounter_id", list.map((x) => x.id)).order("created_at", { ascending: false });
         setResults((rs ?? []) as Result[]);
-      } else { setVitals([]); setResults([]); }
+      } else { setVitals([]); setResults([]); setDrugs([]); }
     })();
   }, [hid, sel]);
 
@@ -113,7 +116,7 @@ function HospitalPatients() {
               </div>
               <div className="grid grid-cols-2 gap-3 text-sm">
                 {[["Phone", sel.phone], ["Blood group", sel.blood_group], ["Allergies", sel.allergies], ["Payment", sel.hmo_name ? `${sel.payer_type} · ${sel.hmo_name}` : sel.payer_type],
-                  ["NHIS ID", sel.nhis_id], ["Address", sel.address], ["Next of kin", sel.next_of_kin_name], ["Next of kin phone", sel.next_of_kin_phone], ["Registered", fmt(sel.created_at)]].map(([k, v]) => (
+                  ["HMO / NHIS", sel.hmo_name || sel.hmo_company || sel.hmo_provider || sel.payer_type], ["NHIS / Enrollee ID", sel.hmo_enrollee_id || sel.nhis_id || "— NOT ATTACHED"], ["HMO Plan", sel.hmo_plan_type], ["HMO Principal", sel.hmo_principal_name], ["Address", sel.address], ["Next of kin", sel.next_of_kin_name], ["Next of kin phone", sel.next_of_kin_phone], ["Registered", fmt(sel.created_at)]].map(([k, v]) => (
                   <div key={k} className="rounded-xl bg-muted/50 p-3"><p className="text-xs text-muted-foreground">{k}</p><p className="font-medium">{v || "—"}</p></div>
                 ))}
               </div>
@@ -126,6 +129,17 @@ function HospitalPatients() {
                     <span>BP {v.systolic_bp ?? "—"}/{v.diastolic_bp ?? "—"}</span><span>SpO₂ {v.spo2_percent ?? "—"}%</span><span>Wt {v.weight_kg ?? "—"}kg</span>
                   </div>
                 )) : <p className="text-sm text-muted-foreground">No vitals recorded yet.</p>}
+              </section>
+              <section>
+                <h3 className="mb-2 font-bold">💊 Drugs — All Statuses ({drugs.length})</h3>
+                {drugs.length ? drugs.map((x:any)=>(
+                  <div key={x.id} className="mb-1 rounded-lg border px-3 py-2 text-xs">
+                    <b>{x.medication}</b> {x.dosage} x{x.quantity} • Status: <b>{x.status}</b> • Vetting: {x.nhis_vetting_status || "—"} • ₦{(Number(x.unit_price_kobo||0)/100).toLocaleString()}
+                    {x.nhis_vetting_reason ? <span className="block text-muted-foreground">Vetting: {x.nhis_vetting_reason}</span> : null}
+                    {x.pharmacy_note ? <span className="block text-muted-foreground">Pharmacy: {x.pharmacy_note}</span> : null}
+                    <span className="block text-muted-foreground">{fmt(x.created_at)}</span>
+                  </div>
+                )) : <p className="text-sm text-muted-foreground">No drugs ordered yet.</p>}
               </section>
               <section id="patient-results">
                 <h3 className="mb-2 font-bold">Lab & scan results</h3>
