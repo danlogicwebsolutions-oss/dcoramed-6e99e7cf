@@ -98,7 +98,9 @@ function AuthenticatedLayout() {
 
   useEffect(() => {
     if (loading || !session || !primaryRole) return;
-    if (hospitalStation && !hospitalContext.loading && hospitalContext.hospital) return;
+    // Wait for membership before applying app-role fallbacks; hospital stations
+    // remain guarded by stationAllowed once the active job role is available.
+    if (hospitalStation && (hospitalContext.loading || hospitalContext.hospital)) return;
 
     // Full access for super hospital admin and platform admin to prevent bouncing on any portal subroute
     if (primaryRole === "hospital_admin" || primaryRole === "platform_admin") return;
@@ -118,7 +120,7 @@ function AuthenticatedLayout() {
         nav({ to: "/dashboard", replace: true });
       }
     }
-  }, [loading, session, primaryRole, pathname, nav, hLoading, isHospital, hospitalStation, hospitalContext.loading, hospitalContext.hospital]);
+  }, [loading, session, primaryRole, pathname, nav, hLoading, isHospital, hospitalStation, hospitalContext.loading, hospitalContext.hospital, hospitalContext.jobRole]);
 
   useEffect(() => {
     if (loading || !session || primaryRole !== "platform_admin") return;
