@@ -70,8 +70,8 @@ function DoctorBeautifulDashboard() {
     const scanRes = fullProfile.scanResults || [];
     const scanOrd = fullProfile.scanOrders || [];
     const all = [...diag, ...labRes, ...scanRes, ...scanOrd];
-    const labsOnly = all.filter((o:any) => o.order_kind === 'lab' || o.order_type === 'lab' || o.tests || o.lab_name || o.test_name);
-    const scansOnly = all.filter((o:any) => o.order_kind === 'radiology' || o.order_type === 'scan' || o.scan_type || o.image_url);
+    const labsOnly = all.filter((o:any) => o.order_kind === 'lab' || o.tests || o.lab_name || o.test_name);
+    const scansOnly = all.filter((o:any) => o.order_kind === 'scan' || o.scan_type || o.image_url);
     return { labs: labsOnly.length ? labsOnly : diag, scans: scansOnly, all: all.length ? all : diag };
   }, [fullProfile]);
 
@@ -113,14 +113,14 @@ function DoctorBeautifulDashboard() {
           supabase.from("hospital_encounters").select("id", {count:"exact"}).eq("hospital_id", hospitalId).eq("stage", "doctor").eq("status", "completed"),
           supabase.from("hospital_diagnoses").select("id", {count:"exact"}).eq("hospital_id", hospitalId).gte("created_at", today+"T00:00:00"),
           supabase.from("hospital_prescriptions").select("id", {count:"exact"}).eq("hospital_id", hospitalId).gte("created_at", today+"T00:00:00"),
-          supabase.from("hospital_diagnostic_orders").select("id, order_type", {count:"exact"}).eq("hospital_id", hospitalId).gte("created_at", today+"T00:00:00"),
+          supabase.from("hospital_diagnostic_orders").select("id, order_kind", {count:"exact"}).eq("hospital_id", hospitalId).gte("created_at", today+"T00:00:00"),
         ]);
         const privateQueue = enriched.filter((e:any)=> !e.patient?.hmo_name || e.patient.hmo_name.toLowerCase()==="private").length;
         const nhisQueue = enriched.filter((e:any)=> e.patient?.hmo_name?.toLowerCase().includes("nhis")).length;
         const hmoQueue = enriched.length - privateQueue - nhisQueue;
-        const labsToday = (labsCount.data as any)?.filter((x:any)=> x.order_type==="lab").length || 0;
-        const scansToday = (labsCount.data as any)?.filter((x:any)=> x.order_type==="scan").length || 0;
-        const procToday = (labsCount.data as any)?.filter((x:any)=> x.order_type==="procedure").length || 0;
+        const labsToday = (labsCount.data as any)?.filter((x:any)=> x.order_kind==="lab").length || 0;
+        const scansToday = (labsCount.data as any)?.filter((x:any)=> x.order_kind==="scan").length || 0;
+        const procToday = (labsCount.data as any)?.filter((x:any)=> x.order_kind==="procedure").length || 0;
         let topDiag="-";
         try{
           const {data:diagData}=await supabase.from("hospital_diagnoses").select("description").eq("hospital_id", hospitalId).gte("created_at", today+"T00:00:00").limit(50);
@@ -175,26 +175,32 @@ function DoctorBeautifulDashboard() {
   };
 
   const loadFullProfile = async (patient:any) => {
-    try{
-      const pid=patient.id;
-      const [patientFull, vitals, encounters, pres, diagnosticOrders, notes, admissions, labResults, scanResults, labOrders, scanOrders] = await Promise.all([
-        supabase.from("hospital_patients").select("*").eq("id", pid).single().then(r=>r.data||patient).catch(()=>patient),
-        supabase.from("hospital_vitals").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(20).then(r=>r.data||[]).catch(()=>[]),
-        supabase.from("hospital_encounters").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(50).then(r=>r.data||[]).catch(()=>[]),
-        supabase.from("hospital_prescriptions").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(50).then(r=>r.data||[]).catch(()=>[]),
-        supabase.from("hospital_diagnostic_orders").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(100).then(r=>r.data||[]).catch(()=>[]),
-        supabase.from("hospital_clinical_notes").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(100).then(r=>r.data||[]).catch(()=>[]),
-        supabase.from("hospital_admissions").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(20).then(r=>r.data||[]).catch(()=>[]),
-        supabase.from("hospital_lab_results").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(100).then(r=>r.data||[]).catch(()=>[]),
-        supabase.from("hospital_scan_results").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(100).then(r=>r.data||[]).catch(()=>[]),
-        supabase.from("hospital_lab_orders").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(100).then(r=>r.data||[]).catch(()=>[]),
-        supabase.from("hospital_radiology_orders").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(100).then(r=>r.data||[]).catch(()=>[]),
-      ]);
-      const allLabs = [...(diagnosticOrders||[]), ...(labResults||[]), ...(labOrders||[])];
-      console.log("DEBUG ATTACHED RESULTS:", { pid, diagnosticOrders, labResults, scanResults, allLabs });
-      setFullProfile({patient: patientFull, vitals, encounters, prescriptions: pres, labs: allLabs, diagnosticOrders, labResults, scanResults, scanOrders: [...(scanResults||[]), ...(scanOrders||[])], notes, admissions});
-    }catch(e){ console.error("loadFullProfile failed", e); }
-  };
+  try{
+    const pid=patient.id;
+    const [patientFull, vitals, encounters, pres, notes, admissions] = await Promise.all([
+      supabase.from("hospital_patients").select("*").eq("id", pid).single().then(r=>r.data||patient).catch(()=>patient),
+      supabase.from("hospital_vitals").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(20).then(r=>{ if(r.error) console.error("vitals ERROR:", r.error); return r.data||[] }),
+      supabase.from("hospital_encounters").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(50).then(r=>{ if(r.error) console.error("encounters ERROR:", r.error); return r.data||[] }),
+      supabase.from("hospital_prescriptions").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(50).then(r=>{ if(r.error) console.error("prescriptions ERROR:", r.error); return r.data||[] }),
+      supabase.from("hospital_clinical_notes").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(100).then(r=>{ if(r.error) console.error("notes ERROR:", r.error); return r.data||[] }),
+      supabase.from("hospital_admissions").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(20).then(r=>{ if(r.error) console.error("admissions ERROR:", r.error); return r.data||[] }),
+    ]);
+    const encIds = (encounters||[]).map((e:any)=>e.id).filter(Boolean);
+    let diagnosticOrders:any[] = [];
+    if(encIds.length){
+      const { data, error } = await supabase.from("hospital_diagnostic_orders").select("*").in("encounter_id", encIds).order("created_at", {ascending:false}).limit(100);
+      if(error) console.error("diagnostic_orders ERROR:", error);
+      diagnosticOrders = data||[];
+    }
+    const labResults = diagnosticOrders.filter((d:any)=> d.order_kind==="lab");
+    const scanResults = diagnosticOrders.filter((d:any)=> d.order_kind==="scan" || d.order_kind==="radiology" || d.order_kind==="imaging");
+    const labOrders = labResults;
+    const scanOrders = scanResults;
+    const allLabs = diagnosticOrders;
+    console.log("DEBUG ATTACHED RESULTS:", { pid, diagnosticOrders, labResults, scanResults, allLabs });
+    setFullProfile({patient: patientFull, vitals, encounters, prescriptions: pres, labs: allLabs, diagnosticOrders, labResults, scanResults, scanOrders, notes, admissions});
+  }catch(e){ console.error("loadFullProfile failed", e); }
+};
 
   // ===== WHO ICD-10 ONLY - ONE BOX - NO LOCAL FALLBACK =====
   const searchICD = async (q:string) => { 
@@ -413,8 +419,8 @@ function DoctorBeautifulDashboard() {
                           {attachedResults.all.map((order:any, idx:number) => (
                             <div key={idx} className="rounded-xl border border-slate-200 bg-[#fcfdf9] p-3 shadow-sm hover:shadow-md transition">
                               <div className="flex justify-between items-start">
-                                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${order.order_kind==='radiology' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700'}`}>
-                                  {order.order_kind==='radiology' ? '🩻 SCAN' : '🧪 LAB'} • {order.status?.toUpperCase()}
+                                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${order.order_kind==='scan' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700'}`}>
+                                  {order.order_kind==='scan' ? '🩻 SCAN' : '🧪 LAB'} • {order.status?.toUpperCase()}
                                 </span>
                                 <span className="text-[10px] text-slate-500">{new Date(order.created_at).toLocaleDateString()} {new Date(order.created_at).toLocaleTimeString()}</span>
                               </div>
