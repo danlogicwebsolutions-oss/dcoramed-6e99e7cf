@@ -2,7 +2,17 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital";
-export const Route = createFileRoute("/_authenticated/hospital-nhis-vetting")({ component: Page });
+export const Route = createFileRoute("/_authenticated/hospital-nhis-vetting")({
+  head: () => ({ meta: [
+    { title: "NHIS & HMO Pending Vetting — D-Coramed" },
+    { name: "description", content: "Review hospital insurance requests awaiting NHIS and HMO approval." },
+    { property: "og:title", content: "NHIS & HMO Pending Vetting — D-Coramed" },
+    { property: "og:description", content: "Review hospital insurance requests awaiting NHIS and HMO approval." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+  component: Page,
+});
 const HMO=(p:any)=>p?.hmo_name||p?.hmo_company||p?.hmo_provider||p?.hmo_label||p?.hmo||p?.insurance_type||p?.payer_name||"NHIS";
 const ENROLLEE=(p:any)=>p?.hmo_enrollee_id||p?.nhis_id||p?.nhis_number||p?.hmo_reference||p?.dependant_hmo_id||p?.hmo_id||"";
 const MRN = (p:any)=> p?.mrn || p?.file_no || p?.hospital_no || p?.patient_no || "";
@@ -27,7 +37,17 @@ function Page(){
   const allItems=[...pharmacyItems,...diagItems];
   const groups=useMemo(()=>{ const map=new Map<string,any>(); allItems.forEach((it:any)=>{ const key=`${it.patientId||it.mrn}__${it.encounterId||"no-enc"}`; if(!map.has(key)) map.set(key,{key,patient:it.patient,mrn:it.mrn,hmo:it.hmo,nhis:it.nhis,phone:it.phone,diagnosis:it.diagnosis,createdAt:it.createdAt,items:[]}); map.get(key).items.push(it); }); return [...map.values()].map((g:any)=>({ ...g, total:g.items.filter((x:any)=>x.ready).reduce((s:any,x:any)=>s+x.amount,0), readyCount:g.items.filter((x:any)=>x.ready).length, waitingCount:g.items.filter((x:any)=>!x.ready).length, days:Math.max(0,Math.floor((Date.now()-new Date(g.createdAt).getTime())/86400000)) })); },[allItems]);
   const filtered=groups.filter((g:any)=>{ if(filter==="pharmacy-ready"&&!g.items.some((x:any)=>x.kind==="PHARMACY"&&x.ready)) return false; if(filter==="pharmacy-waiting"&&!g.items.some((x:any)=>x.kind==="PHARMACY"&&!x.ready)) return false; if(filter==="lab"&&!g.items.some((x:any)=>x.dept==="LAB")) return false; if(filter==="radiology"&&!g.items.some((x:any)=>x.dept==="RADIOLOGY")) return false; if(search&&!`${g.patient} ${g.mrn} ${g.hmo} ${g.nhis} ${g.phone} ${g.items.map((x:any)=>x.service).join(" ")}`.toLowerCase().includes(search.toLowerCase())) return false; return true; });
-  // VETTING-ONLY write: never touch release_status / billing fields here. Billing desk reads nhis_vetting_status.
+  const vetRequest = async (it: any, approve: boolean, reason: string) => {
+    if (!hospitalId) throw new Error("Hospital access is required");
+    // Approval needs authorization and the hospital's coverage calculation;
+    // use the established billing desk rather than inventing copay amounts.
+    if (approve) { navigate({ to: "/hospital-billing" }); return; }
+    if (it.kind !== "PHARMACY") throw new Error("Review diagnostic coverage at the billing desk");
+    const { error } = await supabase.rpc("hms_reject_insurance_rx", {
+      _hospital_id: hospitalId, _rx_id: it.id, _reason: reason,
+    });
+    if (error) throw error;
+  };
   const vetOne=async(it:any, approve:boolean)=>{ let reason=""; if(!approve){ reason=(rejectReason[it.kind+it.id]||"").trim() || prompt(`Deny ${it.service} for ${it.patient} - Reason of denial?`,"Not covered by NHIS / HMO") || ""; if(!reason) return; } setBusy(it.kind+it.id); try{ const {error}=await supabase.rpc(it.kind==="PHARMACY"?"hms_nhis_vet_rx":"hms_nhis_vet_dx",{_hospital_id:hospitalId,_id:it.id,_approve:approve,_reason:approve?(note||"Approved by NHIS Desk"):reason}); if(error) throw error; await load(); }catch(e:any){ alert("Vetting failed: "+e.message); } setBusy(null); };
   const vetGroupReady=async(g:any)=>{ const ready=g.items.filter((x:any)=>x.ready); if(!ready.length) return alert("No ready services - Pharmacy has not sent drugs yet."); if(!confirm(`Approve ALL READY for ${g.patient}? (${ready.length})`)) return; setBusy(g.key); try{ for(const it of ready){ const {error}=await supabase.rpc(it.kind==="PHARMACY"?"hms_nhis_vet_rx":"hms_nhis_vet_dx",{_hospital_id:hospitalId,_id:it.id,_approve:true,_reason:note||"Approved by NHIS Desk - bulk"}); if(error) throw error; } await load(); }catch(e:any){ alert(e.message); } setBusy(null); };
   const go=(to:string)=>navigate({to:to as never});

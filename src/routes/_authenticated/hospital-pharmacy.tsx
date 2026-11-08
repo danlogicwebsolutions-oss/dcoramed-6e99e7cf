@@ -96,27 +96,15 @@ function PharmacyStation() {
       .on("postgres_changes", { event: "*", schema: "public", table: "hospital_prescriptions", filter: `hospital_id=eq.${hospitalId}` }, () => void load())
       .subscribe();
     const timer = setInterval(() => void load(), 30000);
-  
-  // PHARMACY -> NHIS: Check store, set available + cost, send to NHIS Vetting
-  const sendToNhis = async (rx:any) => {
-    const avail = prompt(`PHARMACY CHECK - ${rx.medication}\n\nHow many are AVAILABLE in store? (ordered: ${rx.quantity||1})`, String(rx.quantity||1));
-    if (avail===null) return;
-    const cost = prompt(`Cost price for ${rx.medication} ?\nEnter cost in Naira (e.g. 2500). This is what NHIS will see.`, "");
-    if (cost===null) return;
-    const note = prompt(`Note for NHIS (optional) - e.g. Available, in stock, alternative available:`, "Available in store");
-    const { error } = await supabase.from("hospital_prescriptions").update({
-      release_status: "awaiting_nhis_vetting",
-      pharmacy_vetted_at: new Date().toISOString(),
-      pharmacy_note: `Pharmacy checked: Available ${avail}/${rx.quantity||1} in store. Cost: N${cost}. ${note||""}`,
-      unit_price_kobo: cost ? Math.round(Number(cost)*100) : rx.unit_price_kobo,
-    } as never).eq("id", rx.id);
-    if (error) { alert(error.message); return; }
-    alert(`✓ Sent to NHIS Vetting - ${rx.medication} (Available ${avail}, Cost N${cost})\nNHIS Desk can now Approve / Reject it.`);
-    window.location.reload();
-  };
-
   return () => { clearInterval(timer); void supabase.removeChannel(channel); };
   }, [hospitalId, load]);
+  const sendToNhis = (rx: Rx) => {
+    const encounter = rows.find((row) => row.id === rx.encounter_id);
+    if (!encounter) return;
+    const batch = rx.batch_number || `RX-${rx.encounter_id}`;
+    const items = scripts.filter((item) => item.encounter_id === rx.encounter_id && (item.batch_number || `RX-${item.encounter_id}`) === batch && needsPharmacyVetting(item));
+    setVetBatch({ encounter, batch, items });
+  };
   const visibleScripts = scripts.filter((rx) => tab === "new" ? needsPharmacyVetting(rx) : tab === "paid" ? isPaidPrescription(rx) : !needsPharmacyVetting(rx) && !isPaidPrescription(rx));
   const visibleRows = rows.filter((row) => visibleScripts.some((rx) => rx.encounter_id === row.id));
 

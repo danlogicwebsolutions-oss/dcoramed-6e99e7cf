@@ -8,6 +8,14 @@ import { useHospital } from "@/hooks/use-hospital"; // Using your existing hook
 import { Search, Plus, Shield, Users, DollarSign, AlertCircle, Briefcase, Calendar, Clock, Award, Key, Copy, Check, MessageSquare } from "lucide-react";
 
 export const Route = createFileRoute('/_authenticated/hospital-payroll')({
+  head: () => ({ meta: [
+    { title: "Hospital Staff & Payroll — D-Coramed" },
+    { name: "description", content: "Hospital personnel directory and payroll records." },
+    { property: "og:title", content: "Hospital Staff & Payroll — D-Coramed" },
+    { property: "og:description", content: "Hospital personnel directory and payroll records." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: HospitalHRMSPremium,
 })
 
