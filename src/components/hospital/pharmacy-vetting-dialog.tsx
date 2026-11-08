@@ -39,19 +39,13 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
     if (values.some((v) => !Number.isInteger(v.quantity) || v.quantity < 1 || !Number.isFinite(v.unit_price_kobo) || v.unit_price_kobo < 0)) return toast.error("Enter positive whole quantities and valid prices");
     setBusy(true);
     try {
-      let sent = 0; let backToDoctor = 0;
-      for (const v of values) {
-        const isAvailable = ["available", "low_stock"].includes(v.stock_status);
-        if (isAvailable) {
-          const { error } = await supabase.rpc("hms_pharmacy_send_to_nhis", { _hospital_id: hospitalId, _id: v.id, _qty: v.quantity, _unit_price_kobo: v.unit_price_kobo, _note: `Pharmacy checked: ${v.stock_status} - Available ${v.quantity} in store. Cost: N${(v.unit_price_kobo/100).toLocaleString()}. ${v.substitute ? `Substitute: ${v.substitute}. ` : ""}${notes || ""}` });
-          if (error) throw error;
-          sent++;
-        } else {
-          const { error } = await supabase.rpc("hms_pharmacy_return_to_doctor", { _hospital_id: hospitalId, _id: v.id, _stock_status: v.stock_status, _substitute: v.substitute || "", _note: notes || "" });
-          if (error) throw error;
-          backToDoctor++;
-        }
-      }
+      const { error } = await supabase.rpc("hms_vet_pharmacy_batch", {
+        _hospital_id: hospitalId, _encounter_id: encounterId,
+        _batch_number: batch, _items: values, _notes: notes,
+      });
+      if (error) throw error;
+      const sent = values.filter((v) => ["available", "low_stock"].includes(v.stock_status)).length;
+      const backToDoctor = values.length - sent;
       toast.success(`Pharmacy check done. ${sent} sent to NHIS Vetting, ${backToDoctor} sent back to Doctor (out of stock).`);
       await onSaved(); onClose();
     } catch (e: any) {
