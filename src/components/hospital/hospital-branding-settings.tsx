@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Loader2, Upload, Building2 } from "lucide-react";
 import dcoramedLogo from "@/assets/dcoramed-logo.png";
+import { OnlineConsultationFeeSettings } from "@/components/hospital/online-consultation-fee-settings";
 
 export function HospitalBrandingSettings({ ctx }: { ctx: HospitalContext }) {
   const hospital = ctx.hospital;
@@ -177,6 +178,7 @@ export function HospitalBrandingSettings({ ctx }: { ctx: HospitalContext }) {
             </p>
           </CardContent>
         </Card>
+        {hospital ? <div className="lg:col-span-2"><OnlineConsultationFeeSettings hospitalId={hospital.id} /></div> : null}
       </div>
   );
 }

@@ -116,6 +116,7 @@ import { Route as AuthenticatedWorkflowGuideRouteImport } from './routes/_authen
 import { Route as ConsultBookingIdRouteImport } from './routes/consult.$bookingId'
 import { Route as GuidesOnlineConsultationPrepRouteImport } from './routes/guides.online-consultation-prep'
 import { Route as HospitalAdminWalletRouteImport } from './routes/hospital-admin.wallet'
+import { Route as HospitalSlugRouteImport } from './routes/hospital.$slug'
 import { Route as Hospital_patient_portalWalletRouteImport } from './routes/hospital_patient_portal.wallet'
 import { Route as PProviderIdRouteImport } from './routes/p.$providerId'
 import { Route as StaffChatRouteImport } from './routes/staff.chat'
@@ -735,6 +736,11 @@ const HospitalAdminWalletRoute = HospitalAdminWalletRouteImport.update({
   path: '/hospital-admin/wallet',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HospitalSlugRoute = HospitalSlugRouteImport.update({
+  id: '/hospital/$slug',
+  path: '/hospital/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const Hospital_patient_portalWalletRoute =
   Hospital_patient_portalWalletRouteImport.update({
     id: '/hospital_patient_portal/wallet',
@@ -962,6 +968,7 @@ export interface FileRoutesByFullPath {
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
   '/hospital-admin/wallet': typeof HospitalAdminWalletRoute
+  '/hospital/$slug': typeof HospitalSlugRoute
   '/hospital_patient_portal/wallet': typeof Hospital_patient_portalWalletRoute
   '/p/$providerId': typeof PProviderIdRoute
   '/staff/chat': typeof StaffChatRoute
@@ -1091,6 +1098,7 @@ export interface FileRoutesByTo {
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
   '/hospital-admin/wallet': typeof HospitalAdminWalletRoute
+  '/hospital/$slug': typeof HospitalSlugRoute
   '/hospital_patient_portal/wallet': typeof Hospital_patient_portalWalletRoute
   '/p/$providerId': typeof PProviderIdRoute
   '/staff/chat': typeof StaffChatRoute
@@ -1222,6 +1230,7 @@ export interface FileRoutesById {
   '/consult/$bookingId': typeof ConsultBookingIdRoute
   '/guides/online-consultation-prep': typeof GuidesOnlineConsultationPrepRoute
   '/hospital-admin/wallet': typeof HospitalAdminWalletRoute
+  '/hospital/$slug': typeof HospitalSlugRoute
   '/hospital_patient_portal/wallet': typeof Hospital_patient_portalWalletRoute
   '/p/$providerId': typeof PProviderIdRoute
   '/staff/chat': typeof StaffChatRoute
@@ -1353,6 +1362,7 @@ export interface FileRouteTypes {
     | '/consult/$bookingId'
     | '/guides/online-consultation-prep'
     | '/hospital-admin/wallet'
+    | '/hospital/$slug'
     | '/hospital_patient_portal/wallet'
     | '/p/$providerId'
     | '/staff/chat'
@@ -1482,6 +1492,7 @@ export interface FileRouteTypes {
     | '/consult/$bookingId'
     | '/guides/online-consultation-prep'
     | '/hospital-admin/wallet'
+    | '/hospital/$slug'
     | '/hospital_patient_portal/wallet'
     | '/p/$providerId'
     | '/staff/chat'
@@ -1612,6 +1623,7 @@ export interface FileRouteTypes {
     | '/consult/$bookingId'
     | '/guides/online-consultation-prep'
     | '/hospital-admin/wallet'
+    | '/hospital/$slug'
     | '/hospital_patient_portal/wallet'
     | '/p/$providerId'
     | '/staff/chat'
@@ -1661,6 +1673,7 @@ export interface RootRouteChildren {
   ConsultBookingIdRoute: typeof ConsultBookingIdRoute
   GuidesOnlineConsultationPrepRoute: typeof GuidesOnlineConsultationPrepRoute
   HospitalAdminWalletRoute: typeof HospitalAdminWalletRoute
+  HospitalSlugRoute: typeof HospitalSlugRoute
   Hospital_patient_portalWalletRoute: typeof Hospital_patient_portalWalletRoute
   PProviderIdRoute: typeof PProviderIdRoute
   StaffChatRoute: typeof StaffChatRoute
@@ -2428,6 +2441,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HospitalAdminWalletRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/hospital/$slug': {
+      id: '/hospital/$slug'
+      path: '/hospital/$slug'
+      fullPath: '/hospital/$slug'
+      preLoaderRoute: typeof HospitalSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/hospital_patient_portal/wallet': {
       id: '/hospital_patient_portal/wallet'
       path: '/hospital_patient_portal/wallet'
@@ -2831,6 +2851,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConsultBookingIdRoute: ConsultBookingIdRoute,
   GuidesOnlineConsultationPrepRoute: GuidesOnlineConsultationPrepRoute,
   HospitalAdminWalletRoute: HospitalAdminWalletRoute,
+  HospitalSlugRoute: HospitalSlugRoute,
   Hospital_patient_portalWalletRoute: Hospital_patient_portalWalletRoute,
   PProviderIdRoute: PProviderIdRoute,
   StaffChatRoute: StaffChatRoute,
