@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital, type Stage } from "@/hooks/use-hospital";
@@ -33,7 +33,13 @@ function Cashier() {
   const [busyId, setBusyId] = useState("");
   const [query, setQuery] = useState("");
   const [selectedEncId, setSelectedEncId] = useState("");
+  const navigate = useNavigate();
   const [method, setMethod] = useState("cash");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [showAddService, setShowAddService] = useState(false);
+  const [addServiceName, setAddServiceName] = useState("");
+  const [addServicePrice, setAddServicePrice] = useState("");
   const [methodByEnc, setMethodByEnc] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
@@ -206,10 +212,10 @@ function Cashier() {
             <div className="font-bold">Process Payment & Actions</div>
             <div className="text-[11px] text-muted-foreground">Actions:</div>
             <div className="grid grid-cols-2 gap-2">
-              <Button className="bg-[#0e7a7a]">ADD SERVICE</Button>
-              <Button className="bg-orange-500 hover:bg-orange-600">APPLY TO NHIS</Button>
-              <Button variant="outline">CLAIM SERVICES</Button>
-              <Button variant="outline">CLAIM COPY / ID</Button>
+              <Button className="bg-[#0e7a7a]" onClick={() => setShowAddService(true)}>ADD SERVICE</Button>
+              <Button className="bg-orange-500 hover:bg-orange-600" onClick={() => navigate({ to: "/hospital-billing" })}>APPLY TO NHIS</Button>
+              <Button variant="outline" onClick={() => navigate({ to: "/hospital-billing" })}>CLAIM SERVICES</Button>
+              <Button variant="outline" onClick={() => { if (selectedPatient) toast.success(`Claim copy for ${selectedPatient.full_name} - NHIS: ${selectedPatient.nhis_id || selectedPatient.hmo_enrollee_id || "-"}`); else toast.error("Select a patient first"); }}>CLAIM COPY / ID</Button>
             </div>
             <div className="text-[11px] font-bold">Payment Modes</div>
             <div className="grid grid-cols-2 gap-2">
@@ -229,16 +235,40 @@ function Cashier() {
         {/* RECENT TRANSACTIONS + CLAIM STATUS */}
         <div className="grid lg:grid-cols-12 gap-3">
           <Card className="lg:col-span-8"><CardContent className="p-3">
-            <div className="font-bold">Recent Transactions (Abuja / Med-1)</div>
+            <div className="flex flex-wrap items-center gap-2 justify-between">
+              <div className="font-bold">Recent Transactions (Abuja / Med-1)</div>
+              <div className="flex items-center gap-2 text-[11px]">
+                <span>From:</span><Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="w-[135px] h-8" />
+                <span>To:</span><Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="w-[135px] h-8" />
+                <Button size="sm" variant="outline" onClick={() => { setFromDate(""); setToDate(""); }}>Clear</Button>
+              </div>
+            </div>
+            {showAddService && (
+              <div className="mt-2 border rounded-lg p-3 bg-gray-50 flex flex-wrap gap-2 items-end">
+                <div><label className="text-[11px]">Service Name</label><Input value={addServiceName} onChange={(e) => setAddServiceName(e.target.value)} placeholder="e.g. Consultation" className="w-[200px]" /></div>
+                <div><label className="text-[11px]">Price (₦)</label><Input type="number" value={addServicePrice} onChange={(e) => setAddServicePrice(e.target.value)} placeholder="5000" className="w-[120px]" /></div>
+                <Button className="bg-[#0e7a7a]" onClick={async () => {
+                  if (!selectedInvoice || !addServiceName || !addServicePrice) { toast.error("Select patient + enter service + price"); return; }
+                  const { error } = await (supabase as any).from("hospital_invoice_items").insert({ invoice_id: selectedInvoice.id, service_name: addServiceName, name: addServiceName, unit_price_kobo: Number(addServicePrice) * 100, amount_kobo: Number(addServicePrice) * 100, quantity: 1 });
+                  if (error) {
+                    // Fallback: bump invoice total if items table missing
+                    const { error: e2 } = await supabase.from("hospital_invoices").update({ total_kobo: selectedInvoice.total_kobo + Number(addServicePrice) * 100 }).eq("id", selectedInvoice.id);
+                    if (e2) { toast.error(e2.message); return; }
+                  }
+                  toast.success(`Added ${addServiceName} - ${addServiceName}`); setShowAddService(false); setAddServiceName(""); setAddServicePrice(""); await load();
+                }}>Add to Cart</Button>
+                <Button variant="outline" onClick={() => setShowAddService(false)}>Cancel</Button>
+              </div>
+            )}
             <table className="w-full text-[12px] mt-2"><thead className="bg-gray-100"><tr><th className="text-left p-2">Tx ID</th><th className="text-left p-2">Date / Time</th><th className="text-left p-2">Patient</th><th className="text-right p-2">Total Amount</th><th className="text-left p-2">HMO Code</th><th className="text-left p-2">Payment Mode</th><th className="text-left p-2">Status</th></tr></thead>
-              <tbody>{invoices.slice(0, 8).map((inv) => { const e = encounters.find((x) => x.id === inv.encounter_id); const p = e ? patientOf(e.hospital_patient_id) : undefined; return <tr key={inv.id} className="border-t"><td className="p-2">{inv.id.slice(0, 8)}</td><td className="p-2">{new Date(inv.created_at).toLocaleString()}</td><td className="p-2">{p?.full_name ?? "-"}</td><td className="p-2 text-right font-bold">{naira(inv.total_kobo)}</td><td className="p-2">{p?.hmo_enrollee_id || "-"}</td><td className="p-2">Cash</td><td className="p-2"><Badge className={inv.status === "paid" ? "bg-green-600" : "bg-amber-500"}>{inv.status === "paid" ? "Paid" : "Pending"}</Badge></td></tr>; })}
+              <tbody>{invoices.filter((x) => (!fromDate || new Date(x.created_at) >= new Date(fromDate)) && (!toDate || new Date(x.created_at) <= new Date(toDate + 'T23:59:59'))).slice(0, 20).map((inv) => { const e = encounters.find((x) => x.id === inv.encounter_id); const p = e ? patientOf(e.hospital_patient_id) : undefined; return <tr key={inv.id} className="border-t"><td className="p-2">{inv.id.slice(0, 8)}</td><td className="p-2">{new Date(inv.created_at).toLocaleString()}</td><td className="p-2">{p?.full_name ?? "-"}</td><td className="p-2 text-right font-bold">{naira(inv.total_kobo)}</td><td className="p-2">{p?.hmo_enrollee_id || "-"}</td><td className="p-2">Cash</td><td className="p-2"><Badge className={inv.status === "paid" ? "bg-green-600" : "bg-amber-500"}>{inv.status === "paid" ? "Paid" : "Pending"}</Badge></td></tr>; })}
                 {!invoices.length && <tr><td colSpan={7} className="p-3 text-center text-muted-foreground">No transactions yet</td></tr>}
               </tbody></table>
           </CardContent></Card>
           <Card className="lg:col-span-4"><CardContent className="p-3">
             <div className="font-bold">Claim Status Breakdown</div>
             <div className="flex gap-3 mt-2 text-center"><div className="flex-1 border rounded-lg p-2"><div className="text-lg font-extrabold text-green-600">{claimPaid}</div><div className="text-[11px]">Paid</div></div><div className="flex-1 border rounded-lg p-2"><div className="text-lg font-extrabold text-amber-600">{claimPending}</div><div className="text-[11px]">Pending / Vetting</div></div><div className="flex-1 border rounded-lg p-2"><div className="text-lg font-extrabold">{invoices.length}</div><div className="text-[11px]">Total</div></div></div>
-            <div className="mt-3 bg-amber-50 border border-amber-200 rounded-lg p-2 text-[12px]"><b>⚠️ NHIS Vetting Required</b><div>{claimPending} claims need vetting before NHIS payment. Open Billing → Vetting Queue.</div></div>
+            <div onClick={() => navigate({ to: "/hospital-billing" })} className="mt-3 bg-amber-50 border border-amber-200 rounded-lg p-2 text-[12px] cursor-pointer hover:bg-amber-100"><b>⚠️ NHIS Vetting Required - Click to Open →</b><div>{claimPending} claims need vetting before NHIS payment. Open Billing → Vetting Queue.</div></div>
             <div className="mt-2 text-[11px] text-muted-foreground">Nigerian currency maintained: Naira (₦) • NHIS Data Protection Act Nigeria</div>
           </CardContent></Card>
         </div>

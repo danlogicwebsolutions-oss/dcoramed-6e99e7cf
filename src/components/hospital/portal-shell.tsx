@@ -96,7 +96,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
       <OrderAlerts hospitalId={hospital.id} jobRole={jobRole} />
       <header className={`mb-6 flex flex-wrap items-start justify-between gap-3 rounded-2xl border bg-card/70 p-4 sm:p-5 ${referenceLayout ? "reference-portal-header" : ""}`}>
         {referenceLayout ? <>
-          <div className="reference-hospital-brand flex min-w-0 items-center gap-3"><img src={logoUrl ?? dcoramedLogo} alt={hospital.name} className="h-12 w-12 shrink-0 rounded-xl object-contain" /><div className="min-w-0"><p className="break-words text-base font-bold text-primary">{hospital.name}</p><p className="mt-1 text-xs text-muted-foreground">D-CORAMED Hospital Suite</p></div></div>
+          <div className="reference-hospital-brand flex min-w-0 items-center gap-3"><img src={logoUrl ?? dcoramedLogo} alt={hospital.name} className="h-12 w-12 shrink-0 rounded-xl object-contain" /><div className="min-w-0"><p className="break-words text-base font-bold text-primary">{hospital.name}</p><p className="mt-1 text-xs text-muted-foreground"></p></div></div>
           <div className="reference-title min-w-0"><h1 className="text-2xl font-bold text-primary sm:text-3xl">{title}</h1>{description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}</div>
         </> : <div className="flex items-start gap-4">
           <img
@@ -108,7 +108,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
           <div>
             <p className="text-base font-bold leading-tight">{hospital.name}</p>
             <p className="text-xs text-muted-foreground">
-              {hospital.tagline ? hospital.tagline : "Powered by D-Coramed Hospital Suite"}
+              {hospital.tagline ? hospital.tagline : "Powered by "}
               {hospital.address ? ` · ${hospital.address}` : ""}
             </p>
             {hospital.phone || hospital.email || hospital.website ? (
