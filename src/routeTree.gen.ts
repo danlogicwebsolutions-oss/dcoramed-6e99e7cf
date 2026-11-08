@@ -66,6 +66,7 @@ import { Route as AuthenticatedHospitalBiomedicalRouteImport } from './routes/_a
 import { Route as AuthenticatedHospitalBloodBankRouteImport } from './routes/_authenticated/hospital-blood-bank'
 import { Route as AuthenticatedHospitalBrandingRouteImport } from './routes/_authenticated/hospital-branding'
 import { Route as AuthenticatedHospitalCareRouteImport } from './routes/_authenticated/hospital-care'
+import { Route as AuthenticatedHospitalCashierRouteImport } from './routes/_authenticated/hospital-cashier'
 import { Route as AuthenticatedHospitalCssdRouteImport } from './routes/_authenticated/hospital-cssd'
 import { Route as AuthenticatedHospitalDiagnosticsRouteImport } from './routes/_authenticated/hospital-diagnostics'
 import { Route as AuthenticatedHospitalDoctorRouteImport } from './routes/_authenticated/hospital-doctor'
@@ -444,6 +445,12 @@ const AuthenticatedHospitalCareRoute =
   AuthenticatedHospitalCareRouteImport.update({
     id: '/hospital-care',
     path: '/hospital-care',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalCashierRoute =
+  AuthenticatedHospitalCashierRouteImport.update({
+    id: '/hospital-cashier',
+    path: '/hospital-cashier',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedHospitalCssdRoute =
@@ -905,6 +912,7 @@ export interface FileRoutesByFullPath {
   '/hospital-blood-bank': typeof AuthenticatedHospitalBloodBankRoute
   '/hospital-branding': typeof AuthenticatedHospitalBrandingRoute
   '/hospital-care': typeof AuthenticatedHospitalCareRoute
+  '/hospital-cashier': typeof AuthenticatedHospitalCashierRoute
   '/hospital-cssd': typeof AuthenticatedHospitalCssdRoute
   '/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
   '/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
@@ -1033,6 +1041,7 @@ export interface FileRoutesByTo {
   '/hospital-blood-bank': typeof AuthenticatedHospitalBloodBankRoute
   '/hospital-branding': typeof AuthenticatedHospitalBrandingRoute
   '/hospital-care': typeof AuthenticatedHospitalCareRoute
+  '/hospital-cashier': typeof AuthenticatedHospitalCashierRoute
   '/hospital-cssd': typeof AuthenticatedHospitalCssdRoute
   '/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
   '/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
@@ -1163,6 +1172,7 @@ export interface FileRoutesById {
   '/_authenticated/hospital-blood-bank': typeof AuthenticatedHospitalBloodBankRoute
   '/_authenticated/hospital-branding': typeof AuthenticatedHospitalBrandingRoute
   '/_authenticated/hospital-care': typeof AuthenticatedHospitalCareRoute
+  '/_authenticated/hospital-cashier': typeof AuthenticatedHospitalCashierRoute
   '/_authenticated/hospital-cssd': typeof AuthenticatedHospitalCssdRoute
   '/_authenticated/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
   '/_authenticated/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
@@ -1293,6 +1303,7 @@ export interface FileRouteTypes {
     | '/hospital-blood-bank'
     | '/hospital-branding'
     | '/hospital-care'
+    | '/hospital-cashier'
     | '/hospital-cssd'
     | '/hospital-diagnostics'
     | '/hospital-doctor'
@@ -1421,6 +1432,7 @@ export interface FileRouteTypes {
     | '/hospital-blood-bank'
     | '/hospital-branding'
     | '/hospital-care'
+    | '/hospital-cashier'
     | '/hospital-cssd'
     | '/hospital-diagnostics'
     | '/hospital-doctor'
@@ -1550,6 +1562,7 @@ export interface FileRouteTypes {
     | '/_authenticated/hospital-blood-bank'
     | '/_authenticated/hospital-branding'
     | '/_authenticated/hospital-care'
+    | '/_authenticated/hospital-cashier'
     | '/_authenticated/hospital-cssd'
     | '/_authenticated/hospital-diagnostics'
     | '/_authenticated/hospital-doctor'
@@ -2063,6 +2076,13 @@ declare module '@tanstack/react-router' {
       path: '/hospital-care'
       fullPath: '/hospital-care'
       preLoaderRoute: typeof AuthenticatedHospitalCareRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-cashier': {
+      id: '/_authenticated/hospital-cashier'
+      path: '/hospital-cashier'
+      fullPath: '/hospital-cashier'
+      preLoaderRoute: typeof AuthenticatedHospitalCashierRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/hospital-cssd': {
@@ -2640,6 +2660,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHospitalBloodBankRoute: typeof AuthenticatedHospitalBloodBankRoute
   AuthenticatedHospitalBrandingRoute: typeof AuthenticatedHospitalBrandingRoute
   AuthenticatedHospitalCareRoute: typeof AuthenticatedHospitalCareRoute
+  AuthenticatedHospitalCashierRoute: typeof AuthenticatedHospitalCashierRoute
   AuthenticatedHospitalCssdRoute: typeof AuthenticatedHospitalCssdRoute
   AuthenticatedHospitalDiagnosticsRoute: typeof AuthenticatedHospitalDiagnosticsRoute
   AuthenticatedHospitalDoctorRoute: typeof AuthenticatedHospitalDoctorRoute
@@ -2728,6 +2749,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHospitalBloodBankRoute: AuthenticatedHospitalBloodBankRoute,
   AuthenticatedHospitalBrandingRoute: AuthenticatedHospitalBrandingRoute,
   AuthenticatedHospitalCareRoute: AuthenticatedHospitalCareRoute,
+  AuthenticatedHospitalCashierRoute: AuthenticatedHospitalCashierRoute,
   AuthenticatedHospitalCssdRoute: AuthenticatedHospitalCssdRoute,
   AuthenticatedHospitalDiagnosticsRoute: AuthenticatedHospitalDiagnosticsRoute,
   AuthenticatedHospitalDoctorRoute: AuthenticatedHospitalDoctorRoute,

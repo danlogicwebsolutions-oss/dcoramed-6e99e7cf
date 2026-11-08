@@ -8,7 +8,7 @@ import { BookOpen, LayoutDashboard, CalendarDays, Users, FlaskConical, Pill, Shi
   Settings, LogOut, FileText, Wallet, MessageSquare, ClipboardList, Package,
   CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse, BadgeCheck, Inbox, ShieldAlert,
   ScrollText, Activity, BellRing, Rocket, ChevronDown, Droplets, Wrench, Bed, Ambulance, BarChart3, Server, HardDrive, Video, Snowflake, ChefHat, Shirt, Microscope, Scissors,
-  Star, ShieldQuestion, Boxes, Calculator, Syringe, Wind, Globe2, BedDouble, } from "lucide-react";
+  Star, ShieldQuestion, Boxes, Calculator, Banknote, Syringe, Wind, Globe2, BedDouble, } from "lucide-react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { useHospitalAccount } from "@/hooks/use-hospital-account";
 import { Button } from "@/components/ui/button";
@@ -67,6 +67,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Hospital Modules", to: "/hospital-modules", icon: Boxes },
       { title: "IT Dashboard", to: "/hospital-it-dashboard", icon: Server },
       { title: "Hospital Admin", to: "/hospital-admin", icon: ShieldCheck },
+      { title: "Cashier", to: "/hospital-cashier", icon: Banknote },
       { title: "Reception & Billing", to: "/hospital-reception", icon: ClipboardList },
       { title: "Doctor Workstation", to: "/hospital-doctor-dashboard", icon: Stethoscope },
       { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
@@ -113,8 +114,8 @@ const MENUS: Record<string, Group[]> = {
     { label: "Cashier", items: [
       { title: "Dashboard", to: "/hospital-reception", icon: LayoutDashboard },
       { title: "Patient Monitoring", to: "/hospital-icu", icon: HeartPulse },
-      { title: "Billing", to: "/hospital-billing", icon: Calculator, isDropdown: true, options: [
-        { title: "Cashier Billing", to: "/hospital-billing" },
+      { title: "Billing", to: "/hospital-billing", icon: Calculator, Banknote, isDropdown: true, options: [
+        { title: "Cashier Billing", to: "/hospital-cashier" },
         { title: "Billing Dashboard", to: "/hospital-billing" },
         { title: "NHIS & HMO Vetting", to: "/hospital-nhis-vetting" },
         { title: "Vetting Queue", to: "/hospital-billing" },
