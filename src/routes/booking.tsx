@@ -21,6 +21,7 @@ import { useServerFn } from "@tanstack/react-start";
 export const Route = createFileRoute("/booking")({
   validateSearch: (search: Record<string, unknown>) => ({
     provider: typeof search.provider === "string" ? search.provider : undefined,
+    hospital: typeof search.hospital === "string" ? search.hospital : undefined,
   }),
   head: () => ({
     meta: [
@@ -42,7 +43,7 @@ export const Route = createFileRoute("/booking")({
 const NGN = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 });
 
 function Booking() {
-  const { provider: providerFromLink } = Route.useSearch();
+  const { provider: providerFromLink, hospital: hospitalFromLink } = Route.useSearch();
   const [commissionPct, setCommissionPct] = useState(20);
   const [providers, setProviders] = useState<any[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<string>(providerFromLink ?? "");
@@ -92,9 +93,16 @@ function Booking() {
           specialty: p.specialty,
           consultation_fee_kobo: p.feeKobo,
           bookable: p.bookable,
+          hospitalId: (p as any).hospitalId ?? null,
         })),
       );
       setNurses(nrs ?? []);
+      // Hospital booking: auto-select first bookable provider from that hospital
+      if (hospitalFromLink && !providerFromLink) {
+        const list = (provs ?? []) as any[];
+        const match = list.find((x: any) => x.hospitalId === hospitalFromLink || x.hospital_id === hospitalFromLink);
+        if (match) setSelectedProvider(match.id);
+      }
     })();
   }, []);
 

@@ -17,6 +17,7 @@ export type PublicBookableProvider = {
   providerType: string;
   feeKobo: number;
   bookable: boolean;
+  hospitalId?: string | null;
   photoUrl: string | null;
 };
 
@@ -25,7 +26,23 @@ export const listBookableProviders = createServerFn({ method: "GET" }).handler(a
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.rpc("list_provider_directory");
   if (error) throw new Error(error.message);
-  const out: PublicBookableProvider[] = ((data as any[]) ?? []).map((r) => ({
+  const rows = ((data as any[]) ?? []);
+  const ids = rows.map((r) => r.id);
+
+  // Map provider -> hospital via hospital_staff (user_id = provider id)
+  const hospMap = new Map<string, string>();
+  if (ids.length > 0) {
+    const { data: staff } = await supabaseAdmin
+      .from("hospital_staff")
+      .select("user_id, hospital_id")
+      .in("user_id", ids)
+      .eq("is_active", true);
+    for (const s of (staff as any[]) ?? []) {
+      if (s?.user_id && s?.hospital_id) hospMap.set(s.user_id, s.hospital_id);
+    }
+  }
+
+  const out: PublicBookableProvider[] = rows.map((r) => ({
     id: r.id,
     fullName: r.full_name ?? "D-Coramed provider",
     specialty: r.specialty ?? "",
@@ -34,6 +51,7 @@ export const listBookableProviders = createServerFn({ method: "GET" }).handler(a
     feeKobo: r.consultation_fee_kobo ?? 0,
     bookable: r.availability_set !== false,
     photoUrl: null,
+    hospitalId: hospMap.get(r.id) ?? null,
   }));
   return out;
 });

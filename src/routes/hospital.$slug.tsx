@@ -40,7 +40,7 @@ function HospitalProfile() {
         </div>
       </div>
       <p>{h.about || "Verified hospital on D-Coramed."}</p>
-      <Button className="bg-orange-500 h-12 text-base w-full sm:w-auto" onClick={() => navigate({ to: "/book-consultation", search: { hospitalId: h.id } })}>Book Consultation — ₦{fee.toLocaleString()}</Button>
+      <Button className="bg-orange-500 h-12 text-base w-full sm:w-auto" onClick={() => navigate({ to: "/booking", search: { hospital: h.id } })}>Book Consultation — ₦{fee.toLocaleString()}</Button>
       <h2 className="text-xl font-bold pt-4">Doctors at {h.name}</h2>
       {doctors.length === 0 ? <p className="text-muted-foreground">No doctors listed yet — you can still book a general consultation with this hospital.</p> : (
         <div className="grid md:grid-cols-3 gap-3">
@@ -48,7 +48,7 @@ function HospitalProfile() {
             <div key={d.id} className="border rounded-xl p-3">
               <p className="font-bold">{d.full_name || d.name}</p>
               <p className="text-sm text-muted-foreground">{d.specialty || d.role || "Doctor"}</p>
-              <Button size="sm" className="mt-2 w-full" onClick={() => navigate({ to: "/book-consultation", search: { doctorId: d.id, hospitalId: h.id } })}>Book</Button>
+              <Button size="sm" className="mt-2 w-full" onClick={() => navigate({ to: "/booking", search: { provider: d.id } })}>Book</Button>
             </div>
           ))}
         </div>
