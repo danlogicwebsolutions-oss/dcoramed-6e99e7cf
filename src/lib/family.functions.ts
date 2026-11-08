@@ -41,7 +41,7 @@ export const createFamilyAccount = createServerFn({ method: "POST" })
     const { data: pat } = await admin.from("hospital_patients").select("id").eq("hospital_id", data.hospitalId).eq("phone", phone).maybeSingle();
     if (pat) pid = pat.id;
     else {
-      const { data: np, error } = await admin.from("hospital_patients").insert({ hospital_id: data.hospitalId, full_name: data.primaryPatientName, phone, mrn: "" // trigger generates per-hospital code: VH/000001, SM/000001... } as never).select("id").single();
+      const { data: np, error } = await admin.from("hospital_patients").insert({ hospital_id: data.hospitalId, full_name: data.primaryPatientName, phone, mrn: "" } as never).select("id").single();
       if (error || !np) throw new Error(error?.message ?? "Could not create patient");
       pid = (np as { id: string }).id;
     }
@@ -64,7 +64,6 @@ export const addFamilyMember = createServerFn({ method: "POST" })
     const fam = await familyHospital(data.familyId);
     await assertHospitalStaff(context.supabase as never, fam.hospital_id, context.userId);
     const { supabaseAdmin: admin } = await import("@/integrations/supabase/client.server");
-    // mrn omitted - trigger generates per-hospital code
     const { data: pat, error } = await admin.from("hospital_patients").insert({ hospital_id: fam.hospital_id, full_name: data.fullName, phone: data.phone?.replace(/\D/g, "") || null, family_id: data.familyId } as never).select("id").single();
     if (error || !pat) throw new Error(error?.message ?? "Could not add member");
     const patientId = (pat as { id: string }).id;
