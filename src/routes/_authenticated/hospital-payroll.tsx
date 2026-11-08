@@ -34,7 +34,7 @@ const calcPAYE = (gross: number) => {
 function HospitalHRMSPremium() {
   const { hospital } = useHospital(); // Utilizing your existing hook
   const hospitalName = hospital?.name || 'Hospital Portal';
-  const hospitalId = hospital?.id || 'HOSP-DEFAULT';
+  const hospitalId = hospital?.id;
 
   const [tab, setTab] = useState("dashboard");
   const [staff, setStaff] = useState<any[]>([]); 
@@ -81,31 +81,17 @@ function HospitalHRMSPremium() {
   const [qForm, setQForm] = useState({staff_name: "", type: "Query", subject: "", description: "", issued_by: "HR Management", date: new Date().toISOString().split('T')[0], status: "issued"});
 
   const load = async () => {
+    if (!hospitalId) return;
     try {
-      const [s, p, l, a, lo, q, d] = await Promise.all([
-        supabase.from("hr_staff").select("*").order("created_at", { ascending: false }),
-        supabase.from("hr_payroll").select("*").order("created_at", { ascending: false }),
-        supabase.from("hr_leave").select("*").order("created_at", { ascending: false }),
-        supabase.from("hr_attendance").select("*").order("created_at", { ascending: false }),
-        supabase.from("hr_loans").select("*").order("created_at", { ascending: false }).then(r => r).catch(() => ({ data: [] } as any)),
-        supabase.from("hr_queries").select("*").order("created_at", { ascending: false }).then(r => r).catch(() => ({ data: [] } as any)),
-        supabase.from("hr_disciplinary").select("*").order("created_at", { ascending: false }).then(r => r).catch(() => ({ data: [] } as any)),
+      const [s, p] = await Promise.all([
+        supabase.from("hospital_staff").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
+        supabase.from("hr_payroll").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
       ]);
-
-      if (s.data?.length) {
-        setStaff(s.data);
-      } else {
-        setStaff([
-          { full_name: "Dr. Adebayo", role: "Consultant", department: "Clinical", employee_id: "EMP-1001", salary: 850000, status: "active", bank_name: "GTB", account_no: "0123456789", phone: "08012345678", email: "adebayo@hospital.com" }
-        ]);
-      }
+      if (s.error) throw s.error;
+      if (p.error) throw p.error;
+      setStaff((s.data ?? []).map((s) => ({ ...s, role: s.job_role, employee_id: s.staff_number || s.staff_code })));
       
       if (p.data) setPayrolls(p.data);
-      if (l.data) setLeaves(l.data);
-      if (a.data) setAtt(a.data);
-      if ((lo as any).data) setLoans((lo as any).data);
-      if ((q as any).data) setQueries((q as any).data);
-      if ((d as any).data) setDisc((d as any).data);
     } catch (err) {
       console.error("Error loading HRMS workforce data:", err);
     }
@@ -115,6 +101,7 @@ function HospitalHRMSPremium() {
 
   // UNIFIED & ENHANCED: Creates staff, generates temporary password, pops up credentials, and preps WhatsApp link
   const addStaff = async () => { 
+    if (!hospitalId) return;
     if (!sForm.full_name || !sForm.email) return alert("Staff full name and email are required."); 
     setLoadingAction(true);
 
@@ -130,24 +117,21 @@ function HospitalHRMSPremium() {
         "HMO Officer": "hmo_officer", Consultant: "doctor",
       };
       const jobRole = (ROLE_MAP[sForm.role] ?? "receptionist") as any;
-      const created: any = await createStaffAccount({
+      const created = await createStaffAccount({ data: {
         hospitalId,
         email: sForm.email.trim().toLowerCase(),
         fullName: sForm.full_name,
         phone: sForm.phone || "0000000000",
         jobRole,
         departmentId: null,
-      });
+      } });
       const tempPass = created.password as string;
       const payload = {
         ...sForm,
         hospital_id: hospitalId,
         department: sForm.department || 'Clinical'
       };
-      const { data, error } = await supabase.from("hr_staff").insert(payload).select().single();
-      if (error) console.warn("hr_staff insert failed (auth user already created):", error.message);
-
-      setStaff([data || payload, ...staff]);
+      await load();
       setShowStaff(false);
 
       // Trigger credentials popup - now with REAL password
@@ -181,29 +165,25 @@ function HospitalHRMSPremium() {
   };
 
   const addPay = async () => { 
+    if (!hospitalId) return;
     const pension = Math.round(pForm.basic_salary * 0.08); 
     const nhis = Math.round(pForm.basic_salary * 0.05); 
     const paye = calcPAYE(pForm.basic_salary + pForm.allowances); 
     const totalDed = pension + nhis + paye + Number(pForm.deductions); 
     const net_pay = pForm.basic_salary + pForm.allowances - totalDed; 
-    const rec = { ...pForm, hospital_id: hospitalId, pension, nhis, paye, deductions: totalDed, net_pay }; 
-    const { data } = await supabase.from("hr_payroll").insert(rec).select().single(); 
-    setPayrolls([data || rec, ...payrolls]); 
+    const rec = { ...pForm, hospital_id: hospitalId, deductions: totalDed, net_pay }; 
+    const { data, error } = await supabase.from("hr_payroll").insert(rec).select().single(); 
+    if (error) return alert(`Payroll was not saved: ${error.message}`);
+    if (data) setPayrolls([data, ...payrolls]); 
     setShowPay(false); 
   };
 
   const addLoan = async () => { 
-    const payload = { ...loanForm, hospital_id: hospitalId };
-    const { data } = await supabase.from("hr_loans").insert(payload).select().single().catch(() => ({ data: payload } as any)); 
-    setLoans([data || payload, ...loans]); 
-    setShowLoan(false); 
+    alert("Loan records are not available for this hospital yet. Nothing was saved.");
   };
 
   const addQuery = async () => { 
-    const payload = { ...qForm, hospital_id: hospitalId };
-    const { data } = await supabase.from("hr_queries").insert(payload).select().single().catch(() => ({ data: payload } as any)); 
-    setQueries([data || payload, ...queries]); 
-    setShowQuery(false); 
+    alert("Staff query records are not available for this hospital yet. Nothing was saved.");
   };
 
   const payslipPDF = (p: any, staffInfo: any) => {
