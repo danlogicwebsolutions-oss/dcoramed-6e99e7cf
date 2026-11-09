@@ -87,6 +87,12 @@ function HospitalLab() {
   const [parametersComplete, setParametersComplete] = useState(false);
   const [pathologistRemarks, setPathologistRemarks] = useState("");
   const [reportFile, setReportFile] = useState<File | null>(null);
+  const [selectedTest, setSelectedTest] = useState<string | null>(null);
+  // Tests already sent are encoded in result_notes as "=== TEST: <name> ===" headers
+  const sentTestsOf = (order: LabOrder | null): string[] => {
+    if (!order?.results) return [];
+    return Array.from(order.results.matchAll(/=== TEST: (.+?) ===/g)).map((m) => m[1].trim());
+  };
   const [uploading, setUploading] = useState(false);
 
   const loadLabOrders = useCallback(async () => {
@@ -120,8 +126,9 @@ function HospitalLab() {
 
   useEffect(() => { void loadLabOrders(); }, [loadLabOrders]);
 
-  function openOrder(order: LabOrder, editCompleted = false) {
+  function openOrder(order: LabOrder, editCompleted = false, singleTest?: string) {
     const sections = reportSections(editCompleted ? order.results : null);
+    setSelectedTest(editCompleted ? null : (singleTest ?? null));
     setSelectedOrder(order);
     setEditingCompleted(editCompleted);
     setEditInstance((instance) => instance + 1);
@@ -159,9 +166,17 @@ function HospitalLab() {
         const { data } = supabase.storage.from("hospital-diagnostics").getPublicUrl(fileName);
         uploadedUrl = data.publicUrl;
       }
-      const report = `${PARAMETER_SECTION}\n${labValues.trim()}\n\n${REMARKS_SECTION}\n${pathologistRemarks.trim()}`;
+      const thisTest = selectedTest ?? selectedOrder.tests.join(", ");
+      const alreadySent = editingCompleted ? [] : sentTestsOf(selectedOrder);
+      const testHeader = `=== TEST: ${thisTest} ===`;
+      const thisSection = `${testHeader}\n${PARAMETER_SECTION}\n${labValues.trim()}\n\n${REMARKS_SECTION}\n${pathologistRemarks.trim()}`;
+      const existing = (selectedOrder.results ?? "").trim();
+      // Replace this test's old section on re-send, else append
+      const report = editingCompleted ? thisSection : (existing ? `${existing}\n\n${thisSection}` : thisSection);
+      const sentAfter = Array.from(new Set([...alreadySent, thisTest]));
+      const allSent = editingCompleted || selectedOrder.tests.every((tt) => sentAfter.includes(tt));
       const { error: updateError } = await supabase.from("hospital_diagnostic_orders").update({
-          status: 'completed',
+          status: allSent ? 'completed' : 'in_progress',
           result_notes: report,
           result_path: uploadedUrl,
           result_uploaded_at: new Date().toISOString(),
@@ -171,7 +186,12 @@ function HospitalLab() {
           .eq("order_kind", "lab").eq("release_status", "released")
           .select("id").single();
       if (updateError) throw updateError;
-      toast.success(editingCompleted ? "Corrected laboratory report saved and resent." : "Laboratory results successfully recorded and published.");
+      // Only move encounter to doctor review when LAST test is sent (valid enum: "review", NOT "doctor_review")
+      if (allSent && selectedOrder.encounter_id) {
+        const { error: encError } = await supabase.from("hospital_encounters").update({ stage: "review", status: "open" } as never).eq("id", selectedOrder.encounter_id).eq("hospital_id", hospitalId);
+        if (encError) toast.error(`Result saved but encounter not moved to review: ${encError.message}`);
+      }
+      toast.success(allSent ? (editingCompleted ? "Corrected laboratory report saved and resent." : "Last result sent - order completed, sent to doctor review.") : `Result for ${thisTest} sent (${sentAfter.length}/${selectedOrder.tests.length}). ${selectedOrder.tests.length - sentAfter.length} test(s) remaining.`);
       setSelectedOrder(null);
       setEditingCompleted(false);
       await loadLabOrders();
@@ -182,7 +202,7 @@ function HospitalLab() {
     }
   }
 
-  const pendingOrders = orders.filter((order) => order.status !== "completed");
+  const pendingOrders = orders.filter((order) => order.status !== "completed"); // includes in_progress = some tests sent, some pending
   const completedOrders = orders.filter((order) => order.status === "completed");
   const visibleOrders = (tab === "pending" ? pendingOrders : completedOrders).filter((order) => {
     const term = query.trim().toLowerCase();
@@ -221,9 +241,9 @@ function HospitalLab() {
       <Dialog open={Boolean(selectedOrder)} onOpenChange={(open) => { if (!open) closeEditor(); }}>
         <DialogContent className="max-h-[92vh] max-w-6xl overflow-y-auto rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-extrabold"><FlaskConical className="h-5 w-5 text-teal-700" />{editingCompleted ? "Edit & Resend Completed Report" : "Enter Lab Values & Sign Report"}</DialogTitle>
+            <DialogTitle className="flex items-center gap-2 text-base font-extrabold"><FlaskConical className="h-5 w-5 text-teal-700" />{editingCompleted ? "Edit & Resend Completed Report" : selectedTest ? `Enter Values & Send — ${selectedTest}` : "Enter Lab Values & Sign Report"}</DialogTitle>
             <DialogDescription>
-              Patient: <strong>{selectedOrder?.patient?.full_name ?? "Unknown patient"}</strong> ({selectedOrder?.patient?.mrn ?? "No MRN"}) · Test: <strong>{selectedOrder?.tests.join(", ")}</strong>
+              Patient: <strong>{selectedOrder?.patient?.full_name ?? "Unknown patient"}</strong> ({selectedOrder?.patient?.mrn ?? "No MRN"}) · Test: <strong>{selectedTest ?? selectedOrder?.tests.join(", ")}</strong>
             </DialogDescription>
           </DialogHeader>
           {editingCompleted ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Saving will replace the current report for this order and make the corrected version available to the doctor and patient record.</p> : null}
@@ -231,7 +251,7 @@ function HospitalLab() {
             {selectedOrder?.clinical_notes ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"><strong>Doctor's instructions / notes:</strong> {selectedOrder.clinical_notes}</div> : null}
             <section className="space-y-3 rounded-xl border bg-white p-4">
               <h2 className="text-sm font-bold text-slate-900">Test Parameter Values & Metrics <span className="text-destructive">*</span></h2>
-              {selectedOrder ? <HospitalLabResults key={`${selectedOrder.id}-${editInstance}`} tests={selectedOrder.tests} initialReport={labValues} onChange={(report, complete) => { setLabValues(report); setParametersComplete(complete); }} /> : null}
+              {selectedOrder ? <HospitalLabResults key={`${selectedOrder.id}-${editInstance}`} tests={selectedTest ? [selectedTest] : selectedOrder.tests} initialReport={labValues} onChange={(report, complete) => { setLabValues(report); setParametersComplete(complete); }} /> : null}
               <p className="text-xs text-slate-500">Required: record every ordered parameter or explicitly mark it not performed. Confirm units, instrument and local reference intervals before verification.</p>
             </section>
             <div className="space-y-2">
@@ -247,7 +267,7 @@ function HospitalLab() {
               <Button type="button" variant="outline" disabled={uploading} onClick={closeEditor}>Cancel</Button>
               <Button type="submit" disabled={uploading || !parametersComplete || !pathologistRemarks.trim()} className="gap-2 bg-teal-700 text-white hover:bg-teal-800">
                 {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : editingCompleted ? <Send className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
-                {uploading ? "Publishing…" : editingCompleted ? "Save & resend corrected report" : "Verify & publish results"}
+                {uploading ? "Sending…" : editingCompleted ? "Save & resend corrected report" : selectedTest ? `Send ${selectedTest} result` : "Verify & publish results"}
               </Button>
             </DialogFooter>
           </form>
@@ -262,7 +282,7 @@ function MetricCard({ title, value, icon, tone }: { title: string; value: number
   return <Card className="rounded-2xl border-slate-200 bg-white shadow-sm"><CardContent className="flex items-center justify-between p-5"><div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">{title}</p><p className="mt-1 text-2xl font-black text-slate-900">{value}</p></div><div className={`grid h-12 w-12 place-items-center rounded-2xl border ${color}`}>{icon}</div></CardContent></Card>;
 }
 
-function OrderList({ orders, pending = false, onOpen, loading }: { orders: LabOrder[]; pending?: boolean; onOpen: (order: LabOrder, editCompleted?: boolean) => void; loading: boolean }) {
+function OrderList({ orders, pending = false, onOpen, loading }: { orders: LabOrder[]; pending?: boolean; onOpen: (order: LabOrder, editCompleted?: boolean, singleTest?: string) => void; loading: boolean }) {
   if (loading && !orders.length) return <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">Loading laboratory orders…</CardContent></Card>;
   if (!orders.length) return <Card><CardContent className="p-10 text-center text-sm text-muted-foreground">No {pending ? "pending" : "completed"} laboratory orders found.</CardContent></Card>;
   return <div className="space-y-4">{orders.map((order) => (
@@ -272,7 +292,7 @@ function OrderList({ orders, pending = false, onOpen, loading }: { orders: LabOr
         {order.clinical_notes ? <p className="text-sm text-slate-600"><strong>Clinical notes:</strong> {order.clinical_notes}</p> : null}
         {!pending && order.results ? <pre className="overflow-x-auto whitespace-pre-wrap rounded-xl border bg-slate-50 p-4 font-mono text-xs leading-relaxed text-slate-700">{order.results}</pre> : null}
         {order.result_image_url ? <a href={order.result_image_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-teal-700 hover:underline"><ExternalLink className="h-4 w-4" />View attached report</a> : null}
-        {pending ? <Button onClick={() => onOpen(order)} className="gap-2 rounded-xl bg-teal-700 text-white hover:bg-teal-800"><TestTube2 className="h-4 w-4" />Enter values & report</Button> : <Button onClick={() => onOpen(order, true)} variant="outline" className="gap-2 rounded-xl border-teal-200 text-teal-800 hover:bg-teal-50"><Pencil className="h-4 w-4" />Edit & resend</Button>}
+        {pending ? <div className="space-y-2">{order.tests.map((testName) => { const sent = (order.results ?? "").includes(`=== TEST: ${testName} ===`); return (<div key={testName} className="flex items-center justify-between gap-2 rounded-xl border p-2"><span className="text-sm font-medium">{testName} {sent ? <Badge className="bg-emerald-100 text-emerald-800">Sent ✓</Badge> : <Badge variant="secondary">Pending</Badge>}</span><Button disabled={sent} onClick={() => onOpen(order, false, testName)} className="gap-2 rounded-xl bg-teal-700 text-white hover:bg-teal-800"><Send className="h-4 w-4" />{sent ? "Sent" : `Send ${testName}`}</Button></div>); })}<p className="text-xs text-slate-500">Send each test as soon as it is ready. Order completes when the last test is sent.</p></div> : <Button onClick={() => onOpen(order, true)} variant="outline" className="gap-2 rounded-xl border-teal-200 text-teal-800 hover:bg-teal-50"><Pencil className="h-4 w-4" />Edit & resend</Button>}
       </CardContent>
     </Card>
   ))}</div>;
