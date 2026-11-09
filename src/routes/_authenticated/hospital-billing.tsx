@@ -37,7 +37,7 @@ function BillingDashboard(){
   const searchPatients=(term:string)=>{ setQ(term); if(term.length<1) return; const all=readLocalHospitalData().patients; const filtered=all.filter((p:any)=>JSON.stringify(p).toLowerCase().includes(term.toLowerCase())); setPatients(filtered.slice(0,8)); if(filtered.length===0 && patients.length===0){ getJSON(`/api/hospital/patients?search=${encodeURIComponent(term)}`).then(d=>{ if(Array.isArray(d)) setPatients(d); }); } };
 
   const stats=useMemo(()=>{ const paid=txns.filter(t=>String(t.status).toLowerCase()==="paid").reduce((s,t)=>s+(t.total||0),0); const total=txns.reduce((s,t)=>s+(t.total||0),0); const pending=txns.filter(t=>/vetting|pending/i.test(String(t.status))).length; const copay=cart.reduce((s,c)=>s+(c.amount||0),0); return { flow: txns.length||patients.length, total, paidToday:paid, pendingHMO:pending, copayDue:copay }; },[txns,cart,patients]);
-  const cartTotal=cart.reduce((s,c)=>s+(c.amount||0),0); const coverage=Math.round(cartTotal*0.6); const copayDue=cartTotal-coverage;
+  const cartTotal=cart.reduce((s,c)=>s+(c.amount||0),0); const coverage=Math.round(cartTotal*0.9); // NHIS/NHIA covers 90%, patient pays 10% copay const copayDue=cartTotal-coverage;
   const maxTxn=Math.max(1,...txns.map(t=>t.total||0));
   const byType=useMemo(()=>{ const m:Record<string,number>={}; [...cart,...txns].forEach((x:any)=>{ const k=x.type||x.serviceType||x.mode||"Service"; m[k]=(m[k]||0)+(x.amount||x.total||0); }); return m; },[cart,txns]);
   const typeEntries=Object.entries(byType); const typeTotal=Math.max(1,typeEntries.reduce((s,[,v])=>s+v,0));
