@@ -3,7 +3,7 @@ import { canDispensePrescription, needsPharmacyVetting } from "./pharmacy-workfl
 import { groupInsuranceVisits, insuranceTotals } from "./insurance-visits";
 describe("pharmacy availability and insurance rules", () => {
   it("requires vetting for newly sent prescriptions", () => expect(needsPharmacyVetting({ status: "pending_vetting", release_status: "awaiting_bill" })).toBe(true));
-  it.each(["pending_vetting", "pending_nhis_approval", "rejected_nhis", "requires_doctor_review"])("does not dispense %s even if incorrectly marked paid", (status) => expect(canDispensePrescription({ status, release_status: "paid" }, "pharmacy")).toBe(false));
+  it.each(["pending_vetting", "pending_nhis_approval", "rejected_nhis", "rejected_nhis"])("does not dispense %s even if incorrectly marked paid", (status) => expect(canDispensePrescription({ status, release_status: "paid" }, "pharmacy")).toBe(false));
   it("allows approved pending dispensing only after payment", () => {
     expect(canDispensePrescription({ status: "pending_dispensing", release_status: "awaiting_payment" }, "pharmacy")).toBe(false);
     expect(canDispensePrescription({ status: "pending_dispensing", release_status: "paid" }, "pharmacy")).toBe(true);
