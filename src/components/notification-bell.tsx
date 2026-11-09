@@ -23,6 +23,7 @@ export function NotificationBell() {
     const { data } = await supabase
       .from("notifications")
       .select("id, kind, title, body, read_at, created_at")
+      .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(25);
     setItems((data as Note[]) ?? []);
