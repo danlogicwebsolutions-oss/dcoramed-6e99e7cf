@@ -57,7 +57,7 @@ function HospitalPatients() {
   useEffect(() => {
     if (!hid) return;
     void supabase.from("hospital_patients")
-      .select("id, mrn, full_name, phone, gender, date_of_birth, blood_group, allergies, address, next_of_kin_name, next_of_kin_phone, payer_type, hmo_name, nhis_id, hmo_enrollee_id, hmo_plan_type, hmo_principal_name, hmo_company, hmo_provider, created_at")
+      .select("id, mrn, full_name, phone, gender, date_of_birth, blood_group, allergies, address, next_of_kin_name, next_of_kin_phone, payer_type, hmo_name, nhis_id, hmo_enrollee_id, hmo_plan_type, hmo_principal_name, hmo_company:hmo_name, hmo_provider, created_at")
       .eq("hospital_id", hid).order("created_at", { ascending: false }).limit(1000)
       .then(({ data }) => setRows((data ?? []) as Patient[]));
   }, [hid]);

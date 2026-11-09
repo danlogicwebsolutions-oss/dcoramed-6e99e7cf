@@ -69,7 +69,7 @@ function Reception() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [servicePrices, setServicePrices] = useState<ServicePrice[]>([]);
   const [selectedFees, setSelectedFees] = useState<Record<string, boolean>>({});
-  const [query, setQuery] = useState(""); const [nextMrn, setNextMrn] = useState("");
+  const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false); const [tab, setTab] = useState("dashboard"); const [loading, setLoading] = useState(true); const [loadError, setLoadError] = useState<string | null>(null);
   const [visitSearch, setVisitSearch] = useState("");
 
@@ -162,7 +162,6 @@ function Reception() {
       if (!g.error && !l.error) setHmoNames(mergeHmoDirectory(g.data ?? [], l.data ?? []));
     });
   }, [hospitalId]);
-  useEffect(() => { if (!hospitalId) return; void supabase.rpc("hms_next_mrn", { _hospital_id: hospitalId }).then(({ data }) => setNextMrn(String(data ?? ""))); }, [hospitalId]);
 
   function addDependant() {
     if (!depForm.full_name.trim() || !depForm.dob) { toast.error("Enter dependant name and DOB"); return; }
@@ -207,7 +206,6 @@ function Reception() {
     setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk ? "nhis" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", authorization: "" });
     setDependants([]); setPrincipalPatientId(""); setIsPrincipalMode(false);
     await load();
-    void supabase.rpc("hms_next_mrn", { _hospital_id: hospitalId }).then(({ data }) => setNextMrn(String(data ?? "")));
   }
 
   async function startVisitAndSendToCashier() {
@@ -271,7 +269,7 @@ function Reception() {
         <TabsContent value="dashboard" className="mt-5"><DepartmentDashboard title={insuranceOnly ? "NHIS / HMO front desk dashboard" : "Front desk dashboard"} loading={loading} error={loadError} onRetry={() => void load()} metrics={[{ label: "Patient register", count: patients.length, detail: "Loaded patient records", icon: Users, onOpen: () => setTab("register") }, { label: "Waiting at reception", count: atReception.length, detail: "Visits awaiting intake", icon: ClipboardList, onOpen: () => setTab("visits") }, { label: "Today's open visits", count: encounters.filter((e) => new Date(e.created_at).toDateString() === new Date().toDateString()).length, detail: "Today", icon: CalendarDays, onOpen: () => setTab("visits") }, { label: "Pending bills", count: invoices.filter((i) => i.status !== "paid" && i.status !== "cancelled").length, detail: "Awaiting settlement", icon: Receipt, onOpen: () => setTab("billing") },]} tasks={[...atReception, ...billing].slice(0, 6).map((e) => ({ id: e.id, title: `${patientOf(e.hospital_patient_id)?.full_name ?? "Patient"} · ${patientOf(e.hospital_patient_id)?.hospital_file_number ?? ""}`, detail: e.stage === "reception" ? "Reception intake pending" : "Billing pending", onOpen: () => { setVisitPatient(e.hospital_patient_id); setTab(e.stage === "billing" ? "billing" : "visits"); } }))} /></TabsContent>
 
         <TabsContent value="register" className="mt-6 grid gap-6 lg:grid-cols-2">
-          <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" /> New Patient {nextMrn ? `• Next No: ${nextMrn}` : ""} Registration - Principal</CardTitle></CardHeader>
+          <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" /> New Patient Registration - Principal</CardTitle></CardHeader>
             <CardContent><form className="space-y-4" onSubmit={registerPatient}>
               <div className="space-y-2"><Label className="flex items-center gap-1.5 text-xs font-medium"><Search className="h-3.5 w-3.5" /> Principal from register? Search name or VH number</Label><Input autoComplete="off" placeholder="e.g. Daniel or VH00001" value={lookup} onChange={(e) => setLookup(e.target.value)} />{lookup.trim().length >= 2 && (<ul className="max-h-48 divide-y overflow-y-auto rounded-lg border bg-card">{matches.map((p) => (<li key={p.id}><button type="button" className="flex w-full justify-between p-3 text-left hover:bg-muted" onClick={() => applyReturningPatient(p)}><span><span className="font-medium">{p.full_name}</span><span className="block text-xs text-muted-foreground">{p.hospital_file_number || p.mrn} {p.hmo_enrollee_id ? `· HMO ${p.hmo_enrollee_id}` : ""} {p.nhis_id ? `· NHIS ${p.nhis_id}` : ""}{p.phone ? ` · ${p.phone}` : ""}</span></span><Badge variant="secondary">Use as Principal</Badge></button></li>))}</ul>)}</div>
               {isPrincipalMode && principalPatientId && <div className="rounded-lg bg-green-50 border border-green-200 p-3 text-sm"><p className="font-semibold text-green-800">Principal: {patientOf(principalPatientId)?.full_name} ({patientOf(principalPatientId)?.hospital_file_number || patientOf(principalPatientId)?.mrn})</p><Button variant="ghost" size="sm" type="button" onClick={() => { setPrincipalPatientId(""); setIsPrincipalMode(false); }}>Clear</Button></div>}

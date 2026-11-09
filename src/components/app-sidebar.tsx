@@ -123,7 +123,7 @@ const MENUS: Record<string, Group[]> = {
     { label: "Cashier", items: [
       { title: "Dashboard", to: "/hospital-reception", icon: LayoutDashboard },
       { title: "Patient Monitoring", to: "/hospital-icu", icon: HeartPulse },
-      { title: "Billing", to: "/hospital-billing", icon: Calculator, Banknote, isDropdown: true, options: [
+      { title: "Billing", to: "/hospital-billing", icon: Calculator, isDropdown: true, options: [
         { title: "Cashier Billing", to: "/hospital-cashier" },
         { title: "Billing Dashboard", to: "/hospital-billing" },
         { title: "NHIS & HMO Vetting", to: "/hospital-nhis-vetting" },
