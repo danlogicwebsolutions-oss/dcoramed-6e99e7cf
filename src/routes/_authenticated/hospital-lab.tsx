@@ -184,7 +184,7 @@ function HospitalLab() {
       if (updateError) throw updateError;
       // Only move encounter to doctor review when LAST test is sent (valid enum: "review", NOT "doctor_review")
       if (allSent && selectedOrder.encounter_id) {
-        const { error: encError } = await supabase.from("hospital_encounters").update({ stage: "review", status: "open" } as never).eq("id", selectedOrder.encounter_id).eq("hospital_id", hospitalId);
+        const { error: encError } = await supabase.from("hospital_encounters").update({ stage: "review", status: "waiting_for_review" } as never).eq("id", selectedOrder.encounter_id).eq("hospital_id", hospitalId);
         if (encError) toast.error(`Result saved but encounter not moved to review: ${encError.message}`);
       }
       toast.success(allSent ? (editingCompleted ? "Corrected laboratory report saved and resent." : "Last result sent - order completed, sent to doctor review.") : `Result for ${thisTest} sent (${sentAfter.length}/${selectedOrder.tests.length}). ${selectedOrder.tests.length - sentAfter.length} test(s) remaining.`);

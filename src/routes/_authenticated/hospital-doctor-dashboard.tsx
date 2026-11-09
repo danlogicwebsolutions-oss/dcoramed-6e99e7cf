@@ -28,6 +28,7 @@ const QTY_ONCE_OPTIONS=["0.5","1","2","1 tab","2 tabs","5ml","10ml"];
 function DoctorBeautifulDashboard() {
   const ctx = useHospital();
   const hospitalId = ctx.hospital?.id;
+  const myStaffId = (ctx as any).staffId || null;
   const [loading, setLoading] = useState(true);
   const [queue, setQueue] = useState<any[]>([]);
   const [reviewQueue, setReviewQueue] = useState<any[]>([]);
@@ -98,7 +99,7 @@ function DoctorBeautifulDashboard() {
       setQueue(enriched);
 
       try{
-        const { data: reviewEnc } = await supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, created_at").eq("hospital_id", hospitalId).in("status", ["waiting_for_review","awaiting_lab_result","awaiting_scan_result","pending_review","doctor_review"]).or("stage.eq.review,stage.eq.review").order("created_at", {ascending:false}).limit(100);
+        const { data: reviewEnc } = await supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, created_at").eq("hospital_id", hospitalId).or("stage.eq.review,status.eq.waiting_for_review,status.eq.awaiting_lab_result,status.eq.awaiting_scan_result,status.eq.pending_review,status.eq.doctor_review").order("created_at", {ascending:false}).limit(100);
         let reviewEnriched:any[]=[];
         if(reviewEnc?.length){
           const pIds=[...new Set(reviewEnc.map((e:any)=>e.hospital_patient_id))].filter(Boolean);
@@ -122,7 +123,7 @@ function DoctorBeautifulDashboard() {
 
       try{
         const [todayEncounters, allDoctorEncounters, diagnosesCount, prescriptionsCount, labsCount] = await Promise.all([
-          supabase.from("hospital_encounters").select("id", {count:"exact"}).eq("hospital_id", hospitalId).gte("created_at", today+"T00:00:00").lte("created_at", today+"T23:59:59"),
+          supabase.from("hospital_encounters").select("id", {count:"exact"}).eq("hospital_id", hospitalId).eq("status", "completed").gte("closed_at", today+"T00:00:00").lte("closed_at", today+"T23:59:59").eq("assigned_doctor_staff_id", myStaffId),
           supabase.from("hospital_encounters").select("id", {count:"exact"}).eq("hospital_id", hospitalId).eq("stage", "doctor").eq("status", "completed"),
           supabase.from("hospital_diagnoses").select("id", {count:"exact"}).eq("hospital_id", hospitalId).gte("created_at", today+"T00:00:00"),
           supabase.from("hospital_prescriptions").select("id", {count:"exact"}).eq("hospital_id", hospitalId).gte("created_at", today+"T00:00:00"),
@@ -172,12 +173,13 @@ function DoctorBeautifulDashboard() {
   };
 
   const handleOpenPatient = async (item:any) => {
+    if (myStaffId && !item.assigned_doctor_staff_id) { await supabase.from('hospital_encounters').update({ assigned_doctor_staff_id: myStaffId } as never).eq('id', item.id); item = { ...item, assigned_doctor_staff_id: myStaffId }; }
     setSelected(item);
     setView("consult");
     setRxSent(false); 
     setPrescriptionRows([]); setLabs([]); setScans([]); setProcedures([]); setDiagnoses([]); setNote("");
     setChiefComplaint(item.chief_complaint||""); setDuration(""); setSymptoms([]); setHistoryText(""); setExamText(""); setAddDiagText(""); setPlanText(""); setFollowupText("");
-    await loadFullProfile(item.patient);
+    await loadFullProfile(item.patient, item.id);
     window.scrollTo({top:0, behavior:"smooth"});
   };
 
@@ -213,7 +215,7 @@ function DoctorBeautifulDashboard() {
     else toast.error("Encounter not found — use Accept / Cancel here");
   };
 
-  const loadFullProfile = async (patient:any) => {
+  const loadFullProfile = async (patient:any, encounterId?:string) => {
   try{
     const pid=patient.id;
     const [patientFull, vitals, encounters, pres, notes, admissions] = await Promise.all([
@@ -224,7 +226,7 @@ function DoctorBeautifulDashboard() {
       supabase.from("hospital_clinical_notes").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(100).then(r=>{ if(r.error) console.error("notes ERROR:", r.error); return r.data||[] }),
       supabase.from("hospital_admissions").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(20).then(r=>{ if(r.error) console.error("admissions ERROR:", r.error); return r.data||[] }),
     ]);
-    const encIds = (encounters||[]).map((e:any)=>e.id).filter(Boolean);
+    const encIds = encounterId ? [encounterId] : [];
     let diagnosticOrders:any[] = [];
     if(encIds.length){
       const { data, error } = await supabase.from("hospital_diagnostic_orders").select("*").in("encounter_id", encIds).order("created_at", {ascending:false}).limit(100);
@@ -370,7 +372,8 @@ function DoctorBeautifulDashboard() {
       const { data: authData } = await supabase.auth.getUser();
       const { error: noteErr } = await supabase.from("hospital_clinical_notes").insert({ encounter_id: selected.id, hospital_id: hospitalId, author_user_id: authData.user?.id ?? null, presenting_complaint: chiefComplaint || selected.chief_complaint || null, history: historyText || null, examination_findings: examText || null, assessment: fullClinicalNote, diagnosis: diagText || null, plan: planText || null, diagnoses: diagnoses, finalized_at: new Date().toISOString() } as any);
       if(noteErr) throw noteErr;
-      const upd:any = { stage: nextStage, updated_at: new Date().toISOString() };
+      const upd:any = { stage: nextStage, updated_at: new Date().toISOString(), assigned_doctor_staff_id: myStaffId || selected.assigned_doctor_staff_id || null };
+      if(nextStage==="diagnostics"){ upd.status = "awaiting_lab_result"; }
       if(nextStage==="completed"){ upd.status = "completed"; upd.closed_at = new Date().toISOString(); }
       const {error: encError} = await supabase.from("hospital_encounters").update(upd).eq("id", selected.id).eq("hospital_id", hospitalId);
       if(encError) throw encError;
