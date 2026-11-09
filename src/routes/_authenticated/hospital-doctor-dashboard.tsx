@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { createFileRoute } from "@tanstack/react-router";
+import { PatientProfilePremium } from "@/components/hospital/patient-profile-premium";
 import { useCallback, useEffect, useState, useMemo, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital";
@@ -47,6 +48,8 @@ function DoctorBeautifulDashboard() {
   const [listening, setListening]=useState(false); const [aiLoading, setAiLoading]=useState(false);
   const [rxSent, setRxSent]=useState(false);
   const [fullProfile, setFullProfile]=useState<any>(null);
+  const hospitalName = (fullProfile as any)?.hospital_name || "Dcoramed Hospital";
+  const doctorName = (fullProfile as any)?.doctor_name || "Doctor";
   const [analytics, setAnalytics]=useState({queue:0, todaySeen:0, totalSeen:0, diagnoses:0, prescriptions:0, labs:0, scans:0, procedures:0, privateQueue:0, hmoQueue:0, nhisQueue:0, avgWait:0, topDiagnosis:"-", review:0});
   const [icdLoading, setIcdLoading]=useState(false);
 
@@ -466,7 +469,20 @@ function DoctorBeautifulDashboard() {
               </Card>
             )}
 
-            {view==="review" && !selected && (
+            
+      {/* ===== PREMIUM PATIENT FILE ===== */}
+      {(view==="review" || view==="consult") && selected && fullProfile && (
+        <PatientProfilePremium
+          patient={{ ...(fullProfile as any), ...(selected as any), full_name: (fullProfile as any)?.full_name || (selected as any)?.full_name || (selected as any)?.name, hospital_number: (fullProfile as any)?.hospital_number || (fullProfile as any)?.hospital_no || (selected as any)?.hospital_number, phone: (fullProfile as any)?.phone || (selected as any)?.phone }}
+          hospitalName={hospitalName}
+          doctorName={doctorName}
+          onClose={()=>{ setFullProfile(null); }}
+        />
+      )}
+      {(view==="review" || view==="consult") && selected && !fullProfile && (
+        <div className="p-4 bg-amber-50 border rounded-xl text-sm font-bold">Loading premium patient file…</div>
+      )}
+{view==="review" && !selected && (
               <Card className="rounded-[22px] border-amber-200 shadow-xl">
                 <CardHeader className="bg-amber-50 border-b flex flex-row justify-between py-3"><CardTitle className="text-sm font-black flex items-center gap-2"><EyeIcon className="w-4 h-4 text-amber-600"/> Waiting for Review ({filteredReview.length})</CardTitle><Button size="sm" variant="outline" className="rounded-full h-8 text-xs" onClick={()=>setView("queue")}>Back to Queue</Button></CardHeader>
                 <CardContent className="p-0 max-h-[600px] overflow-auto">

@@ -178,3 +178,5 @@ function HospitalRequestForm() {
   if (done) return <div className="mt-4 p-5 border rounded-xl bg-muted/40">Request sent to {f.email}</div>;
   return (<form onSubmit={submit} className="mt-4 space-y-3"><div><Label>Hospital name *</Label><Input value={f.hospital} onChange={set("hospital")} /></div><div><Label>Contact person *</Label><Input value={f.contact} onChange={set("contact")} /></div><div className="grid grid-cols-2 gap-3"><div><Label>Email *</Label><Input type="email" value={f.email} onChange={set("email")} /></div><div><Label>Phone</Label><Input value={f.phone} onChange={set("phone")} /></div></div><Button type="submit" className="w-full" disabled={busy}>{busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Send request</Button></form>);
 }
+
+// Patient login link: <a href="/patient-login">Patient? Login with Phone + Hospital Number</a>

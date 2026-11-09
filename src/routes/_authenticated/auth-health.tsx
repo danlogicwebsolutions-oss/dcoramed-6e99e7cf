@@ -392,3 +392,5 @@ function AuthHealthInner() {
     </PageShell>
   );
 }
+
+// Patient login link: <a href="/patient-login">Patient? Login with Phone + Hospital Number</a>
