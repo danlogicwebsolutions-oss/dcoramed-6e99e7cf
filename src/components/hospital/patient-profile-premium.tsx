@@ -11,6 +11,11 @@ function fmtDate(d:any){ try{ return d ? new Date(d).toLocaleDateString("en-GB",
 function fmtDT(d:any){ try{ return d ? new Date(d).toLocaleString("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}) : "—"; }catch{ return String(d||"—"); } }
 
 export function PatientProfilePremium({ patient, hospitalName, doctorName, onClose }: any) {
+  // UNWRAP nested - doctor page passes {patient:{...}, vitals, labs, prescriptions}, patients page passes flat {...}
+  const _raw = patient || {};
+  const _pat = _raw.patient || _raw;
+  const patientFlat: any = { ..._pat, ..._raw, full_name: _pat?.full_name || _pat?.name || _raw?.full_name, hospital_number: _pat?.hospital_number || _pat?.folder || _raw?.hospital_number, phone: _pat?.phone || _raw?.phone, age: _pat?.age ?? _raw?.age, sex: _pat?.sex || _pat?.gender || _raw?.sex, blood_group: _pat?.blood_group || _pat?.blood_type || _raw?.blood_group, genotype: _pat?.genotype || _raw?.genotype, allergies: _pat?.allergies ?? _raw?.allergies, medical_history: _pat?.medical_history || _raw?.medical_history, vitals: _raw?.vitals ?? _pat?.vitals, labs: _raw?.labs || _raw?.labResults || _pat?.labs, prescriptions: _raw?.prescriptions || _pat?.prescriptions, visits: _raw?.visits || _raw?.encounters || _pat?.visits, created_at: _pat?.created_at || _raw?.created_at, payer_type: _pat?.payer_type || _raw?.payer_type, hmo_name: _pat?.hmo_name || _raw?.hmo_name };
+  patient = patientFlat;
   const [tab, setTab] = useState("overview");
   const [showReport, setShowReport] = useState(false);
   const [showFitness, setShowFitness] = useState(false);

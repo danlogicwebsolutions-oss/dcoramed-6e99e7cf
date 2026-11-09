@@ -35,3 +35,4 @@ fix-*.js
 *.bak
 *.backup
 *.BACKUP
+*.py
