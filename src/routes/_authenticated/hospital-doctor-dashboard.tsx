@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useState, useMemo, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
@@ -490,7 +490,7 @@ function DoctorBeautifulDashboard() {
                 </CardHeader>
                 <CardContent className="p-0 space-y-0">
                   {/* ===== PREMIUM ATTACHED LAB & SCAN RESULTS - ONLY UI ADDITION ===== */}
-                  {(view==="review" && attachedResults.all.filter((o:any)=>["completed","ready","reported"].includes(String(o.status||"").toLowerCase())).length>0) && (
+                  {(view==="review" && (attachedResults?.all || []).filter((o:any)=>["completed","ready","reported"].includes(String(o.status||"").toLowerCase())).length>0) && (
                     <div className="p-4 bg-[#f3efe6] border-b border-[#0f3d2e]/10">
                       <div className="rounded-[16px] border border-[#0f3d2e]/15 bg-white shadow-sm overflow-hidden">
                         <div className="bg-gradient-to-r from-[#0f3d2e] to-[#0f766e] p-4 text-white flex justify-between items-center">
@@ -501,10 +501,10 @@ function DoctorBeautifulDashboard() {
                               <p className="text-[11px] text-teal-100">All sent results automatically linked to reviewed profile</p>
                             </div>
                           </div>
-                          <Badge className="bg-white text-[#0f3d2e] font-black text-[11px] rounded-full px-3">{attachedResults.all.length} RESULTS</Badge>
+                          <Badge className="bg-white text-[#0f3d2e] font-black text-[11px] rounded-full px-3">{(attachedResults?.all || []).length} RESULTS</Badge>
                         </div>
                         <div className="p-4 grid md:grid-cols-2 gap-3 max-h-[320px] overflow-auto">
-                          {attachedResults.all.map((order:any, idx:number) => (
+                          {(attachedResults?.all || []).map((order:any, idx:number) => (
                             <div key={idx} onClick={()=>{ const u=(order as any).image_url||(order as any).file_url||(order as any).result_url; if(u) window.open(u,"_blank"); else toast.success("Result: "+(typeof order.result==="string"?order.result:JSON.stringify(order.result||"Ready"))); }} className="rounded-xl border border-slate-200 bg-[#fcfdf9] p-3 shadow-sm hover:shadow-md transition cursor-pointer hover:border-teal-500" title="Click to open result">
                               <div className="flex justify-between items-start">
                                 <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${order.order_kind==='scan' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700'}`}>
@@ -521,7 +521,7 @@ function DoctorBeautifulDashboard() {
                           ))}
                         </div>
                         <div className="bg-[#0f3d2e] text-white p-3 flex justify-between items-center text-[11px]">
-                          <span className="font-medium">✅ {attachedResults.all.filter((o:any)=>["completed","ready","reported"].includes(String(o.status||"").toLowerCase())).length} Ready — Click any result to open</span>
+                          <span className="font-medium">✅ {(attachedResults?.all || []).filter((o:any)=>["completed","ready","reported"].includes(String(o.status||"").toLowerCase())).length} Ready — Click any result to open</span>
                           <span className="text-teal-200 text-[10px]">Auto-synced from Lab/Radiology</span>
                         </div>
                       </div>
