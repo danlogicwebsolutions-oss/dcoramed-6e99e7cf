@@ -19,7 +19,7 @@ import { createGuestBooking, getProviderDaySlots, listBookableNurses, listBookab
 import { useServerFn } from "@tanstack/react-start";
 
 export const Route = createFileRoute("/booking")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: Record<string, unknown>): { provider?: string; hospital?: string } => ({
     provider: typeof search.provider === "string" ? search.provider : undefined,
     hospital: typeof search.hospital === "string" ? search.hospital : undefined,
   }),

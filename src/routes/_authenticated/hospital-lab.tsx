@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { HospitalLabResults } from "@/components/lab/hospital-lab-results";
+import { labReportError } from "@/lib/hospital-lab-report";
 import { toast } from "sonner";
 import { Building2, CheckCircle2, Clock, ExternalLink, FileCheck, FlaskConical, Loader2, Pencil, RefreshCw, Search, Send, TestTube2 } from "lucide-react";
 import StaffSessionBanner from "@/components/StaffSessionBanner";
@@ -22,7 +23,9 @@ export const Route = createFileRoute("/_authenticated/hospital-lab")({
     { title: "Hospital Laboratory & Pathology — D-Coramed" },
     { name: "description", content: "Hospital diagnostic worklist with structured laboratory results, reference metrics and pathologist interpretation." },
     { property: "og:title", content: "Hospital Laboratory & Pathology — D-Coramed" },
+    { property: "og:description", content: "Hospital diagnostic worklist with structured laboratory results, reference metrics and pathologist interpretation." },
     { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   component: HospitalLab,
 });
@@ -164,14 +167,16 @@ function HospitalLab() {
           result_uploaded_at: new Date().toISOString(),
           handled_by: user?.id ?? null,
           updated_at: new Date().toISOString(),
-        }).eq("id", selectedOrder.id).eq("hospital_id", hospitalId);
+        }).eq("id", selectedOrder.id).eq("hospital_id", hospitalId)
+          .eq("order_kind", "lab").eq("release_status", "released")
+          .select("id").single();
       if (updateError) throw updateError;
       toast.success(editingCompleted ? "Corrected laboratory report saved and resent." : "Laboratory results successfully recorded and published.");
       setSelectedOrder(null);
       setEditingCompleted(false);
       await loadLabOrders();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to submit lab report.");
+      toast.error(labReportError(error));
     } finally {
       setUploading(false);
     }

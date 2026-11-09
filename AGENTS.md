@@ -40,3 +40,4 @@
 - Keep homepage doctor images as committed public JPEGs and verify them before builds; deployment must not depend on runtime asset proxies or network downloads.
 - Homepage-specific client identity is passed into PublicNav; shared public navigation retains its default branding so tenant presentation does not rename unrelated workflows.
 - PWA installability is manifest-only with code-rendered icons from scripts/pwa-icon.svg; public/sw.js retires the previous app-shell worker without touching messaging workers, preventing stale preview caches.
+- Hospital laboratory publishing requires a returned released order under caller permissions before showing success; preserve structured database errors so rejected saves are actionable.
