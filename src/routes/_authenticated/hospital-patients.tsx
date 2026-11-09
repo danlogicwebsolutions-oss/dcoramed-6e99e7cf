@@ -24,6 +24,7 @@ function HospitalPatientsPage() {
   const [loading, setLoading] = useState(true);
 
   // URL ?patient=<id> - from Doctor -> View Patient Profile
+  const cameFromDoctor = useMemo(() => { try { return new URLSearchParams(window.location.search).has("patient"); } catch { return false; } }, []);
   const urlId = useMemo(() => {
     try { return new URLSearchParams(window.location.search).get("patient"); } catch { return null; }
   }, []);
@@ -96,20 +97,37 @@ function HospitalPatientsPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <div className="max-w-[1400px] mx-auto p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        {/* BACK BAR - always visible when opened from Doctor */}
+        {cameFromDoctor && sel && (
+          <div className="flex flex-wrap gap-2 mb-4">
+            <Button className="rounded-full bg-[#0f3d2e] text-white hover:bg-[#0a2e22]" onClick={() => { window.location.href = "/hospital-doctor-dashboard"; }}>
+              <ArrowLeft className="w-4 h-4 mr-1" /> Back to Waiting for Review
+            </Button>
+            <Button variant="outline" className="rounded-full" onClick={() => setSel(null)}>Back to list</Button>
+          </div>
+        )}
+        <div className={cameFromDoctor && sel ? "hidden" : "flex flex-wrap items-center justify-between gap-3 mb-4"}>
           <div>
             <h1 className="text-2xl font-black text-[#0f3d2e]">Patients</h1>
             <p className="text-sm text-slate-500">Your hospital&apos;s patient list. Select a patient to see their file.</p>
           </div>
           {sel && (
-            <Button variant="outline" className="rounded-full" onClick={() => setSel(null)}>
+            <div className="flex gap-2">
+              {cameFromDoctor && (
+                <Button className="rounded-full bg-[#0f3d2e] text-white hover:bg-[#0a2e22]" onClick={() => { window.location.href = "/hospital-doctor-dashboard"; }}>
+                  <ArrowLeft className="w-4 h-4 mr-1" /> Back to Waiting for Review
+                </Button>
+              )}
+              <Button variant="outline" className="rounded-full" onClick={() => setSel(null)}>
               <ArrowLeft className="w-4 h-4 mr-1" /> Back to list
             </Button>
+            </div>
           )}
         </div>
 
-        <div className="grid lg:grid-cols-[360px_1fr] gap-4 items-start">
-          {/* LEFT: LIST */}
+        <div className={cameFromDoctor && sel ? "block" : "grid lg:grid-cols-[360px_1fr] gap-4 items-start"}>
+          {/* LEFT: LIST - hidden when opened from Doctor View Profile */}
+          {!(cameFromDoctor && sel) && (
           <Card className="overflow-hidden">
             <CardContent className="p-0">
               <div className="p-3 border-b">
@@ -139,6 +157,7 @@ function HospitalPatientsPage() {
             </CardContent>
           </Card>
 
+          )}
           {/* RIGHT: PREMIUM FILE - THE ONLY DETAIL VIEW */}
           <div>
             {!sel && (

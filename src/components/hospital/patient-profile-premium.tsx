@@ -7,6 +7,8 @@ import { Printer, FileText, Activity, FlaskConical, Pill, HeartPulse, ShieldChec
 import { MedicalReportComposer } from "./medical-report-composer";
 import { FitnessCertificate } from "./fitness-certificate";
 
+function isUUID(v:any){ return typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim()); }
+function cleanId(v:any, fallback="—"){ if(!v) return fallback; const s=String(v).trim(); if(isUUID(s)) return fallback; return s; }
 function fmtDate(d:any){ try{ return d ? new Date(d).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}) : "—"; }catch{ return String(d||"—"); } }
 function fmtDT(d:any){ try{ return d ? new Date(d).toLocaleString("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}) : "—"; }catch{ return String(d||"—"); } }
 
@@ -37,7 +39,11 @@ export function PatientProfilePremium({ patient, hospitalName, doctorName, onClo
   const rxs = Array.isArray(patient?.prescriptions) ? patient.prescriptions : (Array.isArray(patient?.drugs) ? patient.drugs : []);
   const visits = Array.isArray(patient?.visits) ? patient.visits : [];
   const name = patient?.full_name || patient?.name || "Patient";
-  const folder = patient?.hospital_number || patient?.folder || patient?.folder_no || patient?.id?.slice(0,8) || "—";
+  const hmoNo = cleanId(patient?.hmo_number || patient?.hmo_no || patient?.enrollee_id || patient?.enrollee_no || patient?.nhis_no || patient?.hmo_id, "—");
+  const hmoPlan = patient?.hmo_plan || patient?.plan || patient?.plan_name || patient?.hmo_plan_name || "—";
+  const hmoPrincipal = patient?.principal_name || patient?.principal || patient?.sponsor_name || "—";
+  const payerType = patient?.payer_type || patient?.payer || patient?.payment_type || "—";
+  const folder = cleanId(patient?.hospital_number || patient?.hospital_no || patient?.folder_no || patient?.folder_number || patient?.file_number || patient?.patient_code || patient?.folder, "—");
   return (
     <div className="space-y-4">
       <div className="rounded-2xl overflow-hidden border shadow-sm bg-white">
@@ -46,8 +52,8 @@ export function PatientProfilePremium({ patient, hospitalName, doctorName, onClo
             <div className="h-16 w-16 shrink-0 rounded-full bg-white text-[#0f3d2e] font-black text-2xl flex items-center justify-center border-4 border-emerald-400">{name.slice(0,1).toUpperCase()}</div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-black truncate">{name}</h2><Badge className="bg-emerald-400 text-[#0f3d2e]">ACTIVE</Badge><Badge className="bg-white/20 text-white">{patient?.payer_type || patient?.payment || "—"}</Badge></div>
-              <p className="text-emerald-200 text-sm truncate">Folder: <b className="text-white">{folder}</b> &nbsp;•&nbsp; {patient?.phone || "—"} &nbsp;•&nbsp; {patient?.sex || patient?.gender || "—"} • {patient?.age ? `${patient.age} yrs` : "—"}</p>
-              <p className="text-xs text-emerald-200 truncate">Blood: <b className="text-white">{patient?.blood_group || patient?.blood_type || "—"}</b> &nbsp;•&nbsp; Genotype: <b className="text-white">{patient?.genotype || "—"}</b> &nbsp;•&nbsp; HMO: <b className="text-white">{patient?.hmo_name || patient?.hmo || "—"}</b> &nbsp;•&nbsp; Registered: {fmtDate(patient?.created_at)}</p>
+              <p className="text-emerald-200 text-sm truncate">Folder / Hosp. No: <b className="text-white">{folder}</b> &nbsp;•&nbsp; {patient?.phone || "—"} &nbsp;•&nbsp; {patient?.sex || patient?.gender || "—"} • {patient?.age ? `${patient.age} yrs` : "—"}</p>
+              <p className="text-xs text-emerald-200 truncate">Blood: <b className="text-white">{patient?.blood_group || patient?.blood_type || "—"}</b> &nbsp;•&nbsp; Genotype: <b className="text-white">{patient?.genotype || "—"}</b> &nbsp;•&nbsp; HMO: <b className="text-white">{patient?.hmo_name || patient?.hmo || "—"}</b> &nbsp;•&nbsp; HMO No: <b className="text-white">{hmoNo}</b> &nbsp;•&nbsp; Plan: <b className="text-white">{hmoPlan}</b> &nbsp;•&nbsp; Payer: <b className="text-white">{payerType}</b> &nbsp;•&nbsp; Registered: {fmtDate(patient?.created_at)}</p>
             </div>
           </div>
           <div className="flex gap-2 items-start shrink-0"><Button size="sm" className="bg-white text-[#0f3d2e] font-bold" onClick={()=>window.print()}><Printer className="h-4 w-4 mr-1"/> Print File</Button><Button size="sm" variant="outline" className="text-white border-white/40 bg-transparent" onClick={onClose}>Close</Button></div>
