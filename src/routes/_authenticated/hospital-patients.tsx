@@ -1,3 +1,4 @@
+import { PatientProfilePremium } from "@/components/hospital/patient-profile-premium";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -39,6 +40,7 @@ function HospitalPatients() {
   const hid = ctx.hospital?.id ?? null;
   const [rows, setRows] = useState<Patient[]>([]);
   const [q, setQ] = useState("");
+  const [showOldProfile, setShowOldProfile] = useState(false);
   const [sel, setSel] = useState<Patient | null>(null);
   const [visits, setVisits] = useState<Visit[]>([]);
   const [vitals, setVitals] = useState<Vital[]>([]);
@@ -115,7 +117,43 @@ function HospitalPatients() {
                 <div><h2 className="text-xl font-bold">{sel.full_name}</h2><p className="text-sm opacity-90">Folder {sel.mrn ?? "—"} · {sel.gender ?? "—"}{age(sel.date_of_birth) !== null ? ` · ${age(sel.date_of_birth)} yrs` : ""}</p></div>
               </div>
               <div className="grid grid-cols-2 gap-3 text-sm">
-                {[["Phone", sel.phone], ["Blood group", sel.blood_group], ["Allergies", sel.allergies], ["Payment", sel.hmo_name ? `${sel.payer_type} · ${sel.hmo_name}` : sel.payer_type],
+                {[["Phone", sel.phone], ["Blood group", sel.blood_group], ["Allergies", sel.allergies], ["Payment", sel.hmo_name ? `${sel.payer_type} · $
+      {/* ===== PREMIUM PATIENT FILE - REPLACES MESSY VIEW ===== */}
+      {sel && !showOldProfile && (
+        <>
+          <div className="flex justify-end mb-2">
+            <button onClick={()=>setShowOldProfile(true)} className="text-xs font-bold bg-white border px-3 py-1.5 rounded-full shadow">Show old view</button>
+          </div>
+          <PatientProfilePremium
+            patient={{
+              ...(sel as any),
+              full_name: (sel as any)?.full_name || (sel as any)?.name,
+              hospital_number: (sel as any)?.hospital_number || (sel as any)?.hospital_no || (sel as any)?.folder || (sel as any)?.folder_no || (sel as any)?.id,
+              folder: (sel as any)?.folder || (sel as any)?.folder_no,
+              phone: (sel as any)?.phone || (sel as any)?.phone_number,
+              age: (sel as any)?.age,
+              sex: (sel as any)?.sex || (sel as any)?.gender,
+              gender: (sel as any)?.gender || (sel as any)?.sex,
+              blood_group: (sel as any)?.blood_group || (sel as any)?.blood_type,
+              blood_type: (sel as any)?.blood_type || (sel as any)?.blood_group,
+              genotype: (sel as any)?.genotype,
+              allergies: (sel as any)?.allergies,
+              medical_history: (sel as any)?.medical_history || (sel as any)?.history,
+              vitals: (typeof vitals !== "undefined" ? vitals : {}),
+              labs: (typeof results !== "undefined" ? results : []),
+              prescriptions: (typeof drugs !== "undefined" ? drugs : []),
+              visits: (typeof visits !== "undefined" ? visits : []),
+              created_at: (sel as any)?.created_at,
+            }}
+            hospitalName="Vicar Specialist Hospital"
+            doctorName="Doctor"
+            onClose={()=>setSel(null)}
+          />
+        </>
+      )}
+      {/* OLD DETAIL BELOW - hidden by default, Premium is now the main view */}
+      {sel && showOldProfile && (
+{false && (.hmo_name}` : sel.payer_type],
                   ["HMO / NHIS", sel.hmo_name || sel.hmo_company || sel.hmo_provider || sel.payer_type], ["NHIS / Enrollee ID", sel.hmo_enrollee_id || sel.nhis_id || "— NOT ATTACHED"], ["HMO Plan", sel.hmo_plan_type], ["HMO Principal", sel.hmo_principal_name], ["Address", sel.address], ["Next of kin", sel.next_of_kin_name], ["Next of kin phone", sel.next_of_kin_phone], ["Registered", fmt(sel.created_at)]].map(([k, v]) => (
                   <div key={k} className="rounded-xl bg-muted/50 p-3"><p className="text-xs text-muted-foreground">{k}</p><p className="font-medium">{v || "—"}</p></div>
                 ))}

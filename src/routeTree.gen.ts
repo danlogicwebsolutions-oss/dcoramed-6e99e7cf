@@ -22,6 +22,7 @@ import { Route as FaqRouteImport } from './routes/faq'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as GuideRouteImport } from './routes/guide'
 import { Route as HospitalsRouteImport } from './routes/hospitals'
+import { Route as PatientLoginRouteImport } from './routes/patient-login'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PrivacyAndTermsAndComplianceRouteImport } from './routes/privacy-and-terms-and-compliance'
 import { Route as ProfileRouteImport } from './routes/profile'
@@ -201,6 +202,11 @@ const GuideRoute = GuideRouteImport.update({
 const HospitalsRoute = HospitalsRouteImport.update({
   id: '/hospitals',
   path: '/hospitals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PatientLoginRoute = PatientLoginRouteImport.update({
+  id: '/patient-login',
+  path: '/patient-login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -875,6 +881,7 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof ForgotPasswordRoute
   '/guide': typeof GuideRoute
   '/hospitals': typeof HospitalsRoute
+  '/patient-login': typeof PatientLoginRoute
   '/privacy': typeof PrivacyRoute
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
@@ -1005,6 +1012,7 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
   '/guide': typeof GuideRoute
   '/hospitals': typeof HospitalsRoute
+  '/patient-login': typeof PatientLoginRoute
   '/privacy': typeof PrivacyRoute
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
@@ -1137,6 +1145,7 @@ export interface FileRoutesById {
   '/forgot-password': typeof ForgotPasswordRoute
   '/guide': typeof GuideRoute
   '/hospitals': typeof HospitalsRoute
+  '/patient-login': typeof PatientLoginRoute
   '/privacy': typeof PrivacyRoute
   '/privacy-and-terms-and-compliance': typeof PrivacyAndTermsAndComplianceRoute
   '/profile': typeof ProfileRoute
@@ -1269,6 +1278,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/guide'
     | '/hospitals'
+    | '/patient-login'
     | '/privacy'
     | '/privacy-and-terms-and-compliance'
     | '/profile'
@@ -1399,6 +1409,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/guide'
     | '/hospitals'
+    | '/patient-login'
     | '/privacy'
     | '/privacy-and-terms-and-compliance'
     | '/profile'
@@ -1530,6 +1541,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/guide'
     | '/hospitals'
+    | '/patient-login'
     | '/privacy'
     | '/privacy-and-terms-and-compliance'
     | '/profile'
@@ -1662,6 +1674,7 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   GuideRoute: typeof GuideRoute
   HospitalsRoute: typeof HospitalsRoute
+  PatientLoginRoute: typeof PatientLoginRoute
   PrivacyRoute: typeof PrivacyRoute
   PrivacyAndTermsAndComplianceRoute: typeof PrivacyAndTermsAndComplianceRoute
   ProfileRoute: typeof ProfileRoute
@@ -1781,6 +1794,13 @@ declare module '@tanstack/react-router' {
       path: '/hospitals'
       fullPath: '/hospitals'
       preLoaderRoute: typeof HospitalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/patient-login': {
+      id: '/patient-login'
+      path: '/patient-login'
+      fullPath: '/patient-login'
+      preLoaderRoute: typeof PatientLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -2840,6 +2860,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   GuideRoute: GuideRoute,
   HospitalsRoute: HospitalsRoute,
+  PatientLoginRoute: PatientLoginRoute,
   PrivacyRoute: PrivacyRoute,
   PrivacyAndTermsAndComplianceRoute: PrivacyAndTermsAndComplianceRoute,
   ProfileRoute: ProfileRoute,

@@ -50,6 +50,14 @@ function DoctorBeautifulDashboard() {
   const [fullProfile, setFullProfile]=useState<any>(null);
   const hospitalName = (fullProfile as any)?.hospital_name || "Dcoramed Hospital";
   const doctorName = (fullProfile as any)?.doctor_name || "Doctor";
+  
+  useEffect(()=>{
+    if ((selected as any) && !fullProfile) {
+      const pat:any = (selected as any).patient || selected;
+      setFullProfile({ ...pat, ...(selected as any), full_name: pat?.full_name || pat?.name, hospital_number: pat?.hospital_number || pat?.folder || pat?.hospital_no || pat?.id, phone: pat?.phone, age: pat?.age, sex: pat?.sex || pat?.gender, blood_group: pat?.blood_group || pat?.blood_type, genotype: pat?.genotype, allergies: pat?.allergies, medical_history: pat?.medical_history, vitals: (selected as any)?.vitals || pat?.vitals || {} });
+    }
+    if (!selected) setFullProfile(null);
+  }, [selected]);
   const [analytics, setAnalytics]=useState({queue:0, todaySeen:0, totalSeen:0, diagnoses:0, prescriptions:0, labs:0, scans:0, procedures:0, privateQueue:0, hmoQueue:0, nhisQueue:0, avgWait:0, topDiagnosis:"-", review:0});
   const [icdLoading, setIcdLoading]=useState(false);
 
