@@ -54,7 +54,7 @@ function DoctorBeautifulDashboard() {
   useEffect(()=>{
     if ((selected as any) && !fullProfile) {
       const pat:any = (selected as any).patient || selected;
-      setFullProfile({ ...pat, ...(selected as any), full_name: pat?.full_name || pat?.name, hospital_number: pat?.hospital_number || pat?.folder || pat?.hospital_no || pat?.id, phone: pat?.phone, age: pat?.age, sex: pat?.sex || pat?.gender, blood_group: pat?.blood_group || pat?.blood_type, genotype: pat?.genotype, allergies: pat?.allergies, medical_history: pat?.medical_history, vitals: (selected as any)?.vitals || pat?.vitals || {} });
+      setFullProfile({ ...pat, ...(selected as any), full_name: pat?.full_name || pat?.name, hospital_number: pat?.mrn || pat?.hospital_mrn || pat?.hospital_file_number || pat?.hospital_number || pat?.folder || pat?.hospital_no || pat?.folder_no || pat?.folder_number || pat?.file_number || pat?.patient_code || pat?.card_no || pat?.card_number || pat?.hospital_card_no || pat?.registration_no || pat?.reg_no, phone: pat?.phone, age: pat?.age, sex: pat?.sex || pat?.gender, blood_group: pat?.blood_group || pat?.blood_type, genotype: pat?.genotype, allergies: pat?.allergies, medical_history: pat?.medical_history, vitals: (selected as any)?.vitals || pat?.vitals || {} });
     }
     if (!selected) setFullProfile(null);
   }, [selected]);
