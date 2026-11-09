@@ -31,6 +31,8 @@ function DoctorBeautifulDashboard() {
   const [loading, setLoading] = useState(true);
   const [queue, setQueue] = useState<any[]>([]);
   const [reviewQueue, setReviewQueue] = useState<any[]>([]);
+  const [pharmacyReview, setPharmacyReview] = useState<any[]>([]);
+  const [pharmacyBusy, setPharmacyBusy] = useState<string|null>(null);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<any>(null);
   const [view, setView] = useState<"queue" | "consult" | "review">("queue");
@@ -106,6 +108,17 @@ function DoctorBeautifulDashboard() {
         }
         setReviewQueue(reviewEnriched);
       }catch{}
+      try{
+        const { data: pr } = await supabase.from("hospital_prescriptions").select("*").eq("hospital_id", hospitalId).eq("status", "requires_doctor_review").order("created_at", {ascending:true}).limit(100);
+        let prEnriched:any[] = pr||[];
+        if(prEnriched.length){
+          const pIds=[...new Set(prEnriched.map((x:any)=>x.hospital_patient_id))].filter(Boolean);
+          const { data: prPatients } = await supabase.from("hospital_patients").select("*").in("id", pIds);
+          const byP=new Map((prPatients||[]).map((x:any)=>[x.id,x]));
+          prEnriched=prEnriched.map((x:any)=>({ ...x, patient: byP.get(x.hospital_patient_id) }));
+        }
+        setPharmacyReview(prEnriched);
+      }catch{}
 
       try{
         const [todayEncounters, allDoctorEncounters, diagnosesCount, prescriptionsCount, labsCount] = await Promise.all([
@@ -172,6 +185,32 @@ function DoctorBeautifulDashboard() {
     setSelected(null);
     setView("queue");
     load();
+  };
+  const pharmacyAccept = async (rx:any) => {
+    setPharmacyBusy(rx.id);
+    try{
+      const { error } = await supabase.from("hospital_prescriptions").update({ status: "pending_vetting", release_status: "awaiting_vetting", pharmacy_vetted_at: null, pharmacy_note: null } as never).eq("id", rx.id).eq("hospital_id", hospitalId);
+      if(error) throw error;
+      toast.success(`Accepted — ${rx.medication} back to Pharmacy for re-check`);
+      await load();
+    }catch(e:any){ toast.error(e.message); } finally { setPharmacyBusy(null); }
+  };
+  const pharmacyCancel = async (rx:any) => {
+    if(!confirm(`Cancel ${rx.medication}? Visit will continue without it.`)) return;
+    setPharmacyBusy(rx.id);
+    try{
+      const { error } = await supabase.from("hospital_prescriptions").update({ status: "cancelled", release_status: "cancelled" } as never).eq("id", rx.id).eq("hospital_id", hospitalId);
+      if(error) throw error;
+      toast.success(`Cancelled — ${rx.medication}`);
+      await load();
+    }catch(e:any){ toast.error(e.message); } finally { setPharmacyBusy(null); }
+  };
+  const pharmacyOpenPatient = async (rx:any) => {
+    const enc = queue.find((e:any)=>e.id===rx.encounter_id) || reviewQueue.find((e:any)=>e.id===rx.encounter_id);
+    if(enc){ await handleOpenPatient(enc); return; }
+    const { data: e2 } = await supabase.from("hospital_encounters").select("*").eq("id", rx.encounter_id).single();
+    if(e2) await handleOpenPatient({ ...e2, patient: rx.patient });
+    else toast.error("Encounter not found — use Accept / Cancel here");
   };
 
   const loadFullProfile = async (patient:any) => {
@@ -370,7 +409,25 @@ function DoctorBeautifulDashboard() {
               </div>
             )}
 
-            {view==="queue" && !selected && (
+            {pharmacyReview.length>0 && view==="queue" && (
+      <div className="m-3 p-3 rounded-xl border-2 border-amber-400 bg-amber-50">
+        <div className="flex justify-between items-center"><p className="font-black text-sm text-amber-900">⚠️ Pharmacy Review — {pharmacyReview.length} drug(s) sent back by Pharmacy</p><Badge className="bg-amber-500 text-white">{pharmacyReview.length}</Badge></div>
+        <p className="text-[11px] text-amber-800 mt-1">Out of stock / substitute suggested. Accept sends it back to Pharmacy for re-check, Replace opens the patient to prescribe a different drug, Cancel drops it.</p>
+        <div className="mt-2 space-y-2">
+          {pharmacyReview.map((rx:any)=>(
+            <div key={rx.id} className="bg-white rounded-lg border p-2 flex flex-col md:flex-row md:items-center gap-2 justify-between">
+              <div className="text-[12px]"><p className="font-bold">{rx.patient?.full_name || "Patient"} · {rx.patient?.mrn || ""} · <span className="uppercase">{rx.payer_type}</span></p><p><b>{rx.medication}</b> — {rx.dosage} {rx.frequency} × {rx.quantity}</p>{rx.pharmacy_note && <p className="text-amber-700 italic text-[11px]">Pharmacy: {rx.pharmacy_note}</p>}</div>
+              <div className="flex gap-1 shrink-0">
+                <Button size="sm" className="h-7 text-[11px] bg-green-700 text-white" disabled={pharmacyBusy===rx.id} onClick={()=>pharmacyAccept(rx)}>✓ Accept → Pharmacy</Button>
+                <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={()=>pharmacyOpenPatient(rx)}>✏️ Replace</Button>
+                <Button size="sm" variant="destructive" className="h-7 text-[11px]" disabled={pharmacyBusy===rx.id} onClick={()=>pharmacyCancel(rx)}>✕ Cancel</Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    )}
+    {view==="queue" && !selected && (
               <Card className="rounded-[22px] border-slate-200 shadow-xl">
                 <CardHeader className="bg-slate-50 border-b flex flex-row justify-between py-3"><CardTitle className="text-sm font-black flex items-center gap-2"><Play className="w-4 h-4 fill-teal-600"/> Live Queue ({filteredQueue.length})</CardTitle><div className="relative"><Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search..." className="h-8 w-40 rounded-full pl-8 text-xs"/></div></CardHeader>
                 <CardContent className="p-0 max-h-[600px] overflow-auto">
