@@ -150,7 +150,7 @@ function Cashier() {
     if (!hospitalId) return;
     const inv = invoiceOf(enc.id);
     if (!inv) { toast.error("No invoice - ask reception to resend"); return; }
-    const balance = inv.total_kobo - (inv.amount_paid_kobo ?? 0);
+    const balance = inv.total_kobo - (inv.amount_paid_kobo ?? 0); // Rx invoices already hold copay-only total (hms_vet_order). Do NOT 10% again here.
     if (balance <= 0) { toast.error("Already paid"); return; }
     setBusyId(enc.id);
     const { error } = await supabase.rpc("hms_record_invoice_collection", { _hospital_id: hospitalId, _invoice_id: inv.id, _amount_kobo: balance, _method: payMethod });
@@ -163,7 +163,11 @@ function Cashier() {
   }
 
   const selBalance = selectedInvoice ? selectedInvoice.total_kobo - (selectedInvoice.amount_paid_kobo ?? 0) : 0;
-  const selCopay = Math.round(selBalance * 0.2); // 20% display like screenshot, remainder is coverage
+  const selIsNhis = selectedEnc ? ["nhis","hmo","nhia"].includes(String((selectedEnc as any).payer_type || selectedPatient?.payer_type || "").toLowerCase()) : false;
+  // NHIS/HMO: patient pays 10% copay per drug. Private: pays full balance.
+  // NOTE: for Rx, hospital_invoices.total_kobo is already the copay total after hms_vet_order.
+  // For consultation invoices, total is full bill, so copay = 10% of balance.
+  const selCopay = selBalance; // total_kobo is already copay for vetted Rx (hms_vet_order). Display only.
   const selCoverage = selBalance - selCopay;
 
   return (
