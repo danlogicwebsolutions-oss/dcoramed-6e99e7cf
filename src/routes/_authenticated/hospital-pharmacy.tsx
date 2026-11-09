@@ -182,7 +182,7 @@ function PharmacyStation() {
     <HospitalPortalShell
       ctx={ctx}
       title="Pharmacy"
-      description="Check availability, send private patients to billing and NHIS/HMO patients to vetting, then dispense and finish the visit."
+      description="Check availability: private patients go to Cashier, NHIS/HMO patients go to NHIS Desk, then dispense and finish the visit."
       allowed={["pharmacist"]}
     >
       <StaffSessionBanner />
@@ -231,9 +231,9 @@ function PharmacyStation() {
                         </p>
                         <p className="text-xs text-muted-foreground">Unit ₦{((i.unit_price_kobo ?? tariffOf(i) ?? 0) / 100).toLocaleString()} · Amount ₦{(((i.unit_price_kobo ?? tariffOf(i) ?? 0) * (i.quantity ?? 1)) / 100).toLocaleString()}</p>
                       </div>
-                      {needsPharmacyVetting(i) ? (<div className="flex flex-col gap-1"><Badge variant="outline">Needs pharmacy availability check</Badge><button onClick={()=>sendToNhis(i)} className="bg-[#0f4c4a] text-white px-3 py-1.5 rounded-lg text-xs font-bold">✓ CHECK STORE & SEND TO NHIS →</button><span className="text-[10px] text-gray-500">Set available + cost, then NHIS can approve</span></div>) : ["requires_doctor_review", "rejected_nhis"].includes(i.status) ? <Badge variant="destructive">{i.pharmacy_note || i.status.replaceAll("_", " ")}</Badge> : i.status === "dispensed" ? (
+                      {needsPharmacyVetting(i) ? (<div className="flex flex-col gap-1"><Badge variant="outline">Needs pharmacy availability check</Badge><button onClick={()=>sendToNhis(i)} className="bg-[#0f4c4a] text-white px-3 py-1.5 rounded-lg text-xs font-bold">✓ CHECK STORE & SEND ON →</button><span className="text-[10px] text-gray-500">{i.payer_type === "private" ? "Set available + cost, then Cashier collects payment" : "Set available + cost, then NHIS Desk approves"}</span></div>) : ["requires_doctor_review", "rejected_nhis"].includes(i.status) ? <Badge variant="destructive">{i.pharmacy_note || i.status.replaceAll("_", " ")}</Badge> : i.status === "dispensed" ? (
                         <Badge variant="secondary">Dispensed</Badge>
-                      ) : i.release_status === "awaiting_vetting" ? (<div className="flex flex-col gap-1"><Badge className="bg-amber-100 text-amber-800">⏳ Awaiting Pharmacy Check - Check store first</Badge><button onClick={()=>sendToNhis(i)} className="bg-[#0f4c4a] text-white px-3 py-1.5 rounded-lg text-xs font-bold">✓ CHECK STORE & SEND TO NHIS →</button><span className="text-[10px] text-gray-500">Pharmacy sets available + cost, then NHIS can approve</span></div>) : i.release_status === "vetted" ? (
+                      ) : i.release_status === "awaiting_vetting" ? (<div className="flex flex-col gap-1"><Badge className="bg-amber-100 text-amber-800">⏳ Awaiting Pharmacy Check - Check store first</Badge><button onClick={()=>sendToNhis(i)} className="bg-[#0f4c4a] text-white px-3 py-1.5 rounded-lg text-xs font-bold">✓ CHECK STORE & SEND ON →</button><span className="text-[10px] text-gray-500">Pharmacy sets available + cost, then NHIS can approve</span></div>) : i.release_status === "vetted" ? (
                         <Badge variant="outline">✓ Approved by NHIS · Ready to DISPENSE</Badge>
                       ) : i.release_status === "awaiting_payment" ? (
                         <Badge variant="outline">At cashier · ₦{(i.amount_due_kobo / 100).toLocaleString()}</Badge>

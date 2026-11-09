@@ -46,17 +46,17 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
       if (error) throw error;
       const sent = values.filter((v) => ["available", "low_stock"].includes(v.stock_status)).length;
       const backToDoctor = values.length - sent;
-      toast.success(`Pharmacy check done. ${sent} sent to NHIS Vetting, ${backToDoctor} sent back to Doctor (out of stock).`);
+      toast.success(insured ? `Pharmacy check done. ${sent} sent to NHIS Desk for approval, ${backToDoctor} sent back to Doctor (out of stock).` : `Pharmacy check done. ${sent} sent to Cashier for payment, ${backToDoctor} sent back to Doctor (out of stock).`);
       await onSaved(); onClose();
     } catch (e: any) {
-      toast.error(e.message || "Failed to send to NHIS");
+      toast.error(e.message || "Failed to complete pharmacy check");
     }
     setBusy(false);
   }
   const insured = items.some((rx) => ["nhis", "hmo"].includes(rx.payer_type));
   const total = items.reduce((t, rx) => ["available", "low_stock"].includes(edits[rx.id]?.stock_status) ? t + Number(edits[rx.id]?.quantity || 0) * Number(edits[rx.id]?.unit || 0) : t, 0);
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}><DialogContent className="max-w-5xl max-h-[85vh] overflow-y-auto" onOpenAutoFocus={() => { void load(); }}>
-    <DialogHeader><DialogTitle>Pharmacy Check — Send to NHIS Vetting</DialogTitle><DialogDescription>{patient?.full_name} · {patient?.mrn} · {batch}</DialogDescription></DialogHeader>
+    <DialogHeader><DialogTitle>{insured ? "Pharmacy Check — Send to NHIS Vetting" : "Pharmacy Check — Send to Cashier"}</DialogTitle><DialogDescription>{patient?.full_name} · {patient?.mrn} · {batch}</DialogDescription></DialogHeader>
     <div className="flex flex-wrap gap-3 text-sm"><Badge variant="secondary">{items[0]?.payer_type.toUpperCase()}</Badge><span>NHIS ID: {patient?.nhis_id || "—"}</span><span>HMO: {patient?.hmo_name || patient?.hmo_provider || "—"}</span></div>
     {error ? <Button variant="outline" onClick={load}>Retry stock check</Button> : !drugs ? <p>Loading drug stock…</p> : <Table><TableHeader><TableRow>{["Drug / dose", "Frequency / duration", "Ordered", "Stock", "Quantity", "Availability", "Unit ₦"].map((v) => <TableHead key={v}>{v}</TableHead>)}</TableRow></TableHeader><TableBody>{items.map((rx) => {
       const d = drugs.find((v) => v.name.trim().toLowerCase() === rx.medication.trim().toLowerCase());
