@@ -151,10 +151,6 @@ function HospitalLab() {
       toast.error("Complete every test parameter or mark it Not performed before publishing.");
       return;
     }
-    if (!pathologistRemarks.trim()) {
-      toast.error("Enter the pathologist remarks and clinical interpretation.");
-      return;
-    }
     setUploading(true);
     let uploadedUrl = selectedOrder.result_image_url;
     try {
@@ -255,8 +251,8 @@ function HospitalLab() {
               <p className="text-xs text-slate-500">Required: record every ordered parameter or explicitly mark it not performed. Confirm units, instrument and local reference intervals before verification.</p>
             </section>
             <div className="space-y-2">
-              <Label htmlFor="pathologist-remarks" className="font-bold">Pathologist Remarks & Clinical Interpretation <span className="text-destructive">*</span></Label>
-              <Textarea id="pathologist-remarks" required rows={4} value={pathologistRemarks} onChange={(event) => setPathologistRemarks(event.target.value)} placeholder="Document the professional interpretation, limitations, and recommendations relevant to the findings." />
+              <Label htmlFor="pathologist-remarks" className="font-bold">Pathologist Remarks & Clinical Interpretation</Label>
+              <Textarea id="pathologist-remarks" rows={4} value={pathologistRemarks} onChange={(event) => setPathologistRemarks(event.target.value)} placeholder="Document the professional interpretation, limitations, and recommendations relevant to the findings." />
             </div>
             <div className="space-y-2">
               <Label htmlFor="lab-report-file" className="font-bold">Attach laboratory document / PDF scan (optional)</Label>
@@ -265,7 +261,7 @@ function HospitalLab() {
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" disabled={uploading} onClick={closeEditor}>Cancel</Button>
-              <Button type="submit" disabled={uploading || !parametersComplete || !pathologistRemarks.trim()} className="gap-2 bg-teal-700 text-white hover:bg-teal-800">
+              <Button type="submit" disabled={uploading || !parametersComplete} className="gap-2 bg-teal-700 text-white hover:bg-teal-800">
                 {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : editingCompleted ? <Send className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
                 {uploading ? "Sending…" : editingCompleted ? "Save & resend corrected report" : selectedTest ? `Send ${selectedTest} result` : "Verify & publish results"}
               </Button>
