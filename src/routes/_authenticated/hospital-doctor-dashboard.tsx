@@ -189,7 +189,7 @@ function DoctorBeautifulDashboard() {
   const pharmacyAccept = async (rx:any) => {
     setPharmacyBusy(rx.id);
     try{
-      const { error } = await supabase.from("hospital_prescriptions").update({ status: "pending_vetting", release_status: "awaiting_vetting", pharmacy_vetted_at: null, pharmacy_note: null } as never).eq("id", rx.id).eq("hospital_id", hospitalId);
+      const { error } = await supabase.rpc("doctor_accept_pharmacy_review", { p_rx_id: rx.id });
       if(error) throw error;
       toast.success(`Accepted — ${rx.medication} back to Pharmacy for re-check`);
       await load();
@@ -199,7 +199,7 @@ function DoctorBeautifulDashboard() {
     if(!confirm(`Cancel ${rx.medication}? Visit will continue without it.`)) return;
     setPharmacyBusy(rx.id);
     try{
-      const { error } = await supabase.from("hospital_prescriptions").update({ status: "cancelled", release_status: "cancelled" } as never).eq("id", rx.id).eq("hospital_id", hospitalId);
+      const { error } = await supabase.rpc("doctor_cancel_pharmacy_review", { p_rx_id: rx.id });
       if(error) throw error;
       toast.success(`Cancelled — ${rx.medication}`);
       await load();
