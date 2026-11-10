@@ -257,7 +257,7 @@ function HospitalRadiology() {
               <TabsTrigger value="pending" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#3D1E6B] data-[state=active]:text-white">
                 Pending Requests ({pendingOrders.length})
               </TabsTrigger>
-              <TabsTrigger value="completed" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#FF6B00] data-[state=active]:text-white">
+              <TabsTrigger value="completed" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#3D1E6B] data-[state=active]:text-white">
                 Completed Reports ({completedOrders.length})
               </TabsTrigger>
             </TabsList>
@@ -339,8 +339,8 @@ function HospitalRadiology() {
                         <div className="space-y-1.5 flex-1">
                           <div className="flex items-center gap-2">
                             <p className="font-extrabold text-slate-900 text-sm">{ord.patient?.full_name ?? "Unknown Patient"}</p>
-                            <Badge className="bg-[#FF6B00] text-purple-800 border-purple-200 font-bold">{ord.patient?.mrn || "VS/000001"}</Badge>
-                            <Badge className="bg-[#FF6B00] text-purple-800 border-purple-200 font-bold">Completed</Badge>
+                            <Badge className="bg-[#FF6B00]/15 text-[#FF6B00] border-purple-200 font-bold">{ord.patient?.mrn || "VS/000001"}</Badge>
+                            <Badge className="bg-[#FF6B00]/15 text-[#FF6B00] border-purple-200 font-bold">Completed</Badge>
                           </div>
                           <p className="font-bold text-slate-900 text-xs">Imaging Study: {ord.test_name}</p>
                           <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 font-mono text-[11px] whitespace-pre-wrap text-slate-700">
@@ -426,7 +426,7 @@ function HospitalRadiology() {
                 <Button type="button" variant="outline" className="rounded-xl font-bold" onClick={() => setSelectedOrder(null)}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={uploading} className="bg-[#FF6B00] hover:bg-[#FF6B00] text-white font-bold rounded-xl gap-2">
+                <Button type="submit" disabled={uploading} className="bg-[#FF6B00] hover:bg-[#E85D00] text-white font-bold rounded-xl gap-2">
                   {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                   Sign & Submit Report
                 </Button>
