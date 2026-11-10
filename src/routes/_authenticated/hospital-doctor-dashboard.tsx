@@ -455,7 +455,7 @@ function DoctorBeautifulDashboard() {
           <div className="p-4 lg:p-5 space-y-5">
             {view!=="consult" && (
               <div className="rounded-[22px] p-[1.5px] bg-gradient-to-r from-purple-600 via-purple-600 to-cyan-600 shadow-xl">
-                <div className="rounded-[20px] bg-gradient-to-br from-[#3D1E6B] via-[#115e59] to-[#3D1E6B] p-5 text-white">
+                <div className="rounded-[20px] bg-gradient-to-br from-[#3D1E6B] via-[#3D1E6B] to-[#3D1E6B] p-5 text-white">
                   <div className="flex flex-col md:flex-row justify-between gap-3">
                     <div><div className="text-purple-200 text-[11px] font-black uppercase flex items-center gap-2"><BarChart3 className="w-4 h-4"/> Doctor Analytics</div><h1 className="text-[20px] font-black mt-1 flex items-center gap-2"><Stethoscope className="w-5 h-5 text-yellow-300"/> {view==="review" ? "Waiting for Review" : "Doctor Dashboard"}</h1></div>
                     <Button onClick={load} size="sm" className="rounded-full bg-white text-purple-800 font-black h-9 text-xs"><BarChart3 className="w-3 h-3 mr-1"/> Refresh</Button>
