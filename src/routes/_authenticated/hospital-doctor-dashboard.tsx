@@ -68,15 +68,12 @@ function DoctorBeautifulDashboard() {
   const [listening, setListening]=useState(false); const [aiLoading, setAiLoading]=useState(false);
   const [rxSent, setRxSent]=useState(false);
   const [fullProfile, setFullProfile]=useState<any>(null);
+  const [showProfile, setShowProfile]=useState(false); // Profile only opens when doctor clicks button - never auto
   const hospitalName = (fullProfile as any)?.hospital_name || "Dcoramed Hospital";
   const doctorName = (fullProfile as any)?.doctor_name || "Doctor";
   
   useEffect(()=>{
-    if ((selected as any) && !fullProfile) {
-      const pat:any = (selected as any).patient || selected;
-      setFullProfile({ ...pat, ...(selected as any), full_name: pat?.full_name || pat?.name, hospital_number: pat?.mrn || pat?.hospital_mrn || pat?.hospital_file_number || pat?.hospital_number || pat?.folder || pat?.hospital_no || pat?.folder_no || pat?.folder_number || pat?.file_number || pat?.patient_code || pat?.card_no || pat?.card_number || pat?.hospital_card_no || pat?.registration_no || pat?.reg_no, phone: pat?.phone, age: pat?.age, sex: pat?.sex || pat?.gender, blood_group: pat?.blood_group || pat?.blood_type, genotype: pat?.genotype, allergies: pat?.allergies, medical_history: pat?.medical_history, vitals: (selected as any)?.vitals || pat?.vitals || {} });
-    }
-    if (!selected) setFullProfile(null);
+    if (!selected) { setFullProfile(null); setShowProfile(false); }
   }, [selected]);
   const [analytics, setAnalytics]=useState({queue:0, todaySeen:0, totalSeen:0, diagnoses:0, prescriptions:0, labs:0, scans:0, procedures:0, privateQueue:0, hmoQueue:0, nhisQueue:0, avgWait:0, topDiagnosis:"-", review:0});
   const [icdLoading, setIcdLoading]=useState(false);
@@ -206,6 +203,7 @@ function DoctorBeautifulDashboard() {
   const handleOpenPatient = async (item:any) => {
     if (myStaffId && !item.assigned_doctor_staff_id) { await supabase.from('hospital_encounters').update({ assigned_doctor_staff_id: myStaffId } as never).eq('id', item.id); item = { ...item, assigned_doctor_staff_id: myStaffId }; }
     setSelected(item);
+    setShowProfile(false);
     setView("consult");
     setRxSent(false); 
     setPrescriptionRows([]); setLabs([]); setScans([]); setProcedures([]); setDiagnoses([]); setNote("");
@@ -215,6 +213,7 @@ function DoctorBeautifulDashboard() {
   };
 
   const handleBackToQueue = () => {
+    setShowProfile(false);
     setSelected(null);
     setView("queue");
     load();
@@ -498,17 +497,26 @@ function DoctorBeautifulDashboard() {
             )}
 
             
-      {/* ===== PREMIUM PATIENT FILE ===== */}
-      {(view==="review" || view==="consult") && selected && fullProfile && (
+      {/* ===== PATIENT PROFILE - DRAWER, only on button click, never full page ===== */}
+      {(view==="review" || view==="consult") && selected && fullProfile && showProfile && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div className="absolute inset-0 bg-black/40" onClick={()=>setShowProfile(false)} />
+          <div className="relative w-full max-w-[560px] h-full bg-white shadow-2xl overflow-y-auto">
+            <div className="sticky top-0 z-10 bg-white border-b px-3 py-2 flex justify-between items-center">
+              <button onClick={()=>setShowProfile(false)} className="text-xs font-bold bg-slate-100 px-3 py-2 rounded-full">← Back to Consultation</button>
+              <button onClick={()=>setShowProfile(false)} className="text-xs font-bold px-3 py-2 rounded-full border">✕ Close</button>
+            </div>
         <PatientProfilePremium
           patient={{ ...(fullProfile as any), ...(selected as any), full_name: (fullProfile as any)?.full_name || (selected as any)?.full_name || (selected as any)?.name, hospital_number: (fullProfile as any)?.hospital_number || (fullProfile as any)?.hospital_no || (selected as any)?.hospital_number, phone: (fullProfile as any)?.phone || (selected as any)?.phone }}
           hospitalName={hospitalName}
           doctorName={doctorName}
-          onClose={()=>{ setFullProfile(null); }}
+          onClose={()=>{ setShowProfile(false); }}
         />
+          </div>
+        </div>
       )}
-      {(view==="review" || view==="consult") && selected && !fullProfile && (
-        <div className="p-4 bg-amber-50 border rounded-xl text-sm font-bold">Loading premium patient file…</div>
+      {(view==="review" || view==="consult") && selected && !fullProfile && showProfile && (
+        <div className="p-4 bg-amber-50 border rounded-xl text-sm font-bold">Loading patient profile…</div>
       )}
 {view==="review" && !selected && (
               <Card className="rounded-[22px] border-amber-200 shadow-xl">
@@ -523,14 +531,14 @@ function DoctorBeautifulDashboard() {
               <Card className="rounded-[22px] border-blue-200 shadow-2xl bg-white border-2 overflow-hidden">
                 <CardHeader className="bg-gradient-to-r from-blue-50 to-blue-50 border-b py-3 flex flex-row justify-between">
                   <div className="flex gap-3 items-center">
-                    <Button size="icon" variant="outline" className="rounded-full h-8 w-8 mr-1" onClick={handleBackToQueue}><ArrowRight className="w-4 h-4 rotate-180"/></Button>
+                    <Button size="sm" variant="outline" className="rounded-full h-8 px-3 text-xs font-bold mr-1" onClick={handleBackToQueue}>← Go Back</Button>
                     <div className="h-14 w-14 rounded-2xl overflow-hidden bg-blue-600 text-white grid place-items-center font-black text-lg border-2 border-white shadow">{selected.patient?.full_name?.charAt(0)}</div>
                     <div>
                       <CardTitle className="text-sm font-black">{selected.patient?.full_name} • {getTariff().displayType}</CardTitle>
                       <p className="text-[11px] text-slate-600 mt-1">Complaint: {chiefComplaint || selected.chief_complaint||"General"}</p>
                     </div>
                   </div>
-                  <Button size="icon" variant="ghost" className="rounded-full" onClick={handleBackToQueue}><X className="w-4 h-4"/></Button>
+                  <div className="flex gap-2 items-center"><Button size="sm" variant="outline" className="rounded-full h-8 px-3 text-xs font-bold border-blue-300" onClick={()=>setShowProfile(true)}>👤 View Patient Profile</Button><Button size="icon" variant="ghost" className="rounded-full" onClick={handleBackToQueue}><X className="w-4 h-4"/></Button></div>
                 </CardHeader>
                 <CardContent className="p-0 space-y-0">
                   {/* ===== PREMIUM ATTACHED LAB & SCAN RESULTS - ONLY UI ADDITION ===== */}
