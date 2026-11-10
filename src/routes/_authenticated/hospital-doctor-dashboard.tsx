@@ -39,7 +39,7 @@ export function parseLabReport(result_notes?: string|null){
 
 export const Route = createFileRoute("/_authenticated/hospital-doctor-dashboard")({ component: DoctorBeautifulDashboard });
 
-type PrescriptionRow = { id:string; drug_code:string; drug_description:string; price:number; source:string; hmo:string; qty_once:string; time_freq:string; freq_period:string; presc_period:string; total_qty:string; remarks:string; route:string; };
+type PrescriptionRow = { id:string; drug_code:string; drug_description:string; price:number; percentage?:number; source:string; hmo:string; qty_once:string; time_freq:string; freq_period:string; presc_period:string; total_qty:string; remarks:string; route:string; };
 
 const TIME_FREQ_OPTIONS=["OD","BD","TDS","QID","QDS","PRN","STAT","Nocte","Mane"];
 const FREQ_PERIOD_OPTIONS=["Hour","Day","Week"];
@@ -311,11 +311,15 @@ function DoctorBeautifulDashboard() {
     if(!isPrivate && hmo){
       try{
         const key=(hmo.replace(/hmo/gi,"").trim()||hmo);
+        if (String(payerType||"").toLowerCase()==="nhis") {
+          const { data } = await (supabase as any).from("nhis_tariffs").select("code,drug,dosage_form,strengths,presentation,price,percentage").eq("hospital_id",hospitalId).ilike("drug",`%${key}%`).order("drug").limit(60);
+          out=(data||[]).map((d:any)=>({name:[d.drug,d.strengths,d.dosage_form].filter(Boolean).join(" "), code:d.code, price:Number(d.price||0), percentage:Number(d.percentage??10), source:"NHIS tariff", hmo:"NHIS"}));
+        } else {
         let qb=(supabase as any).from("hmo_tariffs").select("code,name,category,price,hmo").eq("hospital_id",hospitalId).ilike("hmo",`%${key}%`).order("name").limit(1000);
         if(term) qb=qb.or(`name.ilike.%${term}%,code.ilike.%${term}%`);
         const {data}=await qb;
         const rows=(data||[]).filter((d:any)=>{const c=(d.category||"").toLowerCase(); return !c || catPat[kind].some(x=>c.includes(x));});
-        out=rows.slice(0,60).map((d:any)=>({name:d.name, code:d.code, price:Number(d.price||0), source:`${d.hmo} tariff`, hmo:d.hmo}));
+        out=rows.slice(0,60).map((d:any)=>({name:d.name, code:d.code, price:Number(d.price||0), source:`${d.hmo} tariff`, hmo:d.hmo})); }
       }catch(e){ console.error(e); }
     }
     if(!isPrivate && hmo && out.length===0){
@@ -355,7 +359,7 @@ function DoctorBeautifulDashboard() {
   const searchScans = async (q:string) => { setScanSearch(q); setScanResults(await tariffSearch("scan",q)); };
   const searchProcedures = async (q:string) => { setProcedureSearch(q); setProcedureResults(await tariffSearch("procedure",q)); };
 
-  const addPrescriptionRow = (drug:any) => { const newRow:PrescriptionRow={ id:Math.random().toString(36).substring(2), drug_code:drug.code||drug.name.substring(0,6).toUpperCase(), drug_description:drug.name, price:drug.price, source:drug.source, hmo:drug.hmo||"", qty_once:"1", time_freq:"BD", freq_period:"Day", presc_period:"5", total_qty:"10", remarks:"", route:"oral" }; setPrescriptionRows([...prescriptionRows, newRow]); setDrugSearch(""); setDrugResults([]); toast.success(`${drug.name} added`); };
+  const addPrescriptionRow = (drug:any) => { const newRow:PrescriptionRow={ id:Math.random().toString(36).substring(2), drug_code:drug.code||drug.name.substring(0,6).toUpperCase(), drug_description:drug.name, price:drug.price, percentage:(drug as any).percentage ?? 10, source:drug.source, hmo:drug.hmo||"", qty_once:"1", time_freq:"BD", freq_period:"Day", presc_period:"5", total_qty:"10", remarks:"", route:"oral" }; setPrescriptionRows([...prescriptionRows, newRow]); setDrugSearch(""); setDrugResults([]); toast.success(`${drug.name} added`); };
   const updateRow = (id:string, field:keyof PrescriptionRow, value:string) => { setPrescriptionRows(rows=>rows.map(r=>{ if(r.id!==id) return r; const updated={...r, [field]:value}; if(["qty_once","time_freq","presc_period"].includes(field)){ const qty=parseFloat(updated.qty_once)||1; const freqMap:Record<string,number>={OD:1,BD:2,TDS:3,QID:4,QDS:4}; const freq=freqMap[updated.time_freq]||2; const days=parseInt(updated.presc_period)||5; updated.total_qty=Math.ceil(qty*freq*days).toString(); } return updated; })); };
   const voiceRef = useRef<any>(null);
   const toggleVoice = () => {
@@ -387,8 +391,8 @@ function DoctorBeautifulDashboard() {
     } finally { setAiLoading(false); }
   };
   const checkStock = async () => { if(prescriptionRows.length===0) return true; try{ for(const row of prescriptionRows){ const {data}=await supabase.from("hospital_pharmacy_stock").select("drug_name, quantity_available").ilike("drug_name", `%${row.drug_description.split(" ")[0]}%`).limit(1); if(data?.[0] && Number(data[0].quantity_available) < Number(row.total_qty)){ toast.error(`NOT AVAILABLE: ${row.drug_description} - Need ${row.total_qty}, Available ${data[0].quantity_available}`, {duration:6000}); return false; } } return true; }catch{ return true; } };
-  const sendPrescriptionsToPharmacy = async () => { if(prescriptionRows.length===0){ toast.error("Add drugs first"); return; } setSavingRx(true); try{ const ok=await checkStock(); if(!ok){ setSavingRx(false); return; } const patient=selected.patient; const hmo=patient?.hmo_name||"Private"; const isPrivate=!hmo||hmo.toLowerCase()==="private"; const { data: authData } = await supabase.auth.getUser(); const batch=`RX-${Date.now().toString(36).toUpperCase()}`; const payerType = isPrivate ? "private" : "hmo";
-      const bulk=prescriptionRows.map(r=>{ const unitKobo=Math.round((Number(r.price)||0)*100); const qty=Number(r.total_qty)||1; const isNhis=["nhis","hmo","nhia"].includes(String(payerType||"").toLowerCase()); const copayPct=isNhis?10:0; const due=isNhis?Math.round(unitKobo*qty*0.10):unitKobo*qty; return { encounter_id:selected.id, hospital_id:hospitalId, prescribed_by:authData.user?.id ?? null, medication:r.drug_description, dosage:r.qty_once, frequency:`${r.time_freq} / ${r.freq_period}`, duration:`${r.presc_period} days`, quantity:qty, route:r.route||"oral", instructions:r.remarks||null, batch_number:batch, unit_price_kobo:unitKobo, payer_type:payerType, copay_percent:copayPct, amount_due_kobo:due, amount_paid_kobo:0, status: "pending_vetting", release_status: "awaiting_vetting", pharmacy_vetted_at: null }; }); const {error}=await supabase.from("hospital_prescriptions").insert(bulk as any); if(error) throw error; await supabase.from("hospital_encounters").update({ stage: "pharmacy" } as never).eq("id", selected.id).eq("hospital_id", hospitalId); toast.success(isPrivate ? `✅ ${prescriptionRows.length} drugs sent to Pharmacy for vet & check, then Cashier` : `✅ ${prescriptionRows.length} drugs sent to Pharmacy for vet & check, then NHIS desk, then Cashier`); setRxSent(true); }catch(e:any){ toast.error(e.message); } finally { setSavingRx(false); } };
+  const sendPrescriptionsToPharmacy = async () => { if(prescriptionRows.length===0){ toast.error("Add drugs first"); return; } setSavingRx(true); try{ const ok=await checkStock(); if(!ok){ setSavingRx(false); return; } const patient=selected.patient; const hmo=patient?.hmo_name||"Private"; const isPrivate=!hmo||hmo.toLowerCase()==="private"; const { data: authData } = await supabase.auth.getUser(); const batch=`RX-${Date.now().toString(36).toUpperCase()}`; const payerType = isPrivate ? "private" : (String((selected as any)?.patient?.payer_type || (selected as any)?.payer_type || "").toLowerCase() === "nhis" || String(hmo||"").toLowerCase().includes("nhis") ? "nhis" : "hmo");
+      const bulk=prescriptionRows.map(r=>{ const unitKobo=Math.round((Number(r.price)||0)*100); const qty=Number(r.total_qty)||1; const isNhis=String(payerType||"").toLowerCase()==="nhis"; /* NHIS ONLY */ const copayPct=isNhis?Number((r as any).percentage ?? 10):0; const due=isNhis?Math.round(unitKobo*qty*(copayPct/100)):unitKobo*qty; return { encounter_id:selected.id, hospital_id:hospitalId, prescribed_by:authData.user?.id ?? null, medication:r.drug_description, dosage:r.qty_once, frequency:`${r.time_freq} / ${r.freq_period}`, duration:`${r.presc_period} days`, quantity:qty, route:r.route||"oral", instructions:r.remarks||null, batch_number:batch, unit_price_kobo:unitKobo, payer_type:payerType, copay_percent:copayPct, amount_due_kobo:due, amount_paid_kobo:0, status: "pending_vetting", release_status: "awaiting_vetting", pharmacy_vetted_at: null }; }); const {error}=await supabase.from("hospital_prescriptions").insert(bulk as any); if(error) throw error; await supabase.from("hospital_encounters").update({ stage: "pharmacy" } as never).eq("id", selected.id).eq("hospital_id", hospitalId); toast.success(isPrivate ? `✅ ${prescriptionRows.length} drugs sent to Pharmacy for vet & check, then Cashier` : `✅ ${prescriptionRows.length} drugs sent to Pharmacy for vet & check, then NHIS desk, then Cashier`); setRxSent(true); }catch(e:any){ toast.error(e.message); } finally { setSavingRx(false); } };
 
   const [diagSent, setDiagSent] = useState(false);
   const [sendingDiag, setSendingDiag] = useState<string|null>(null);

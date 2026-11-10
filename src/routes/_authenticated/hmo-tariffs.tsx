@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState, useMemo } from 'react'
 import { supabase } from '@/integrations/supabase/client'
 import { useHospital } from '@/hooks/use-hospital'
+import { parseNhisCsv } from '@/lib/nhis-tariff'
 import { Search, Plus, RefreshCw, Shield, AlertCircle, Trash2, Upload, FileText, Check, Database, Layers, X } from 'lucide-react'
 
 export const Route = createFileRoute('/_authenticated/hmo-tariffs')({
@@ -68,7 +69,13 @@ function UltimateHmoCatalog() {
     if (!hospitalId) { setLoading(false); return }
     setLoading(true)
     try {
-      const { data, error } = await supabase.from('hmo_tariffs').select('id,code,name,category,price,hmo,hospital_id').eq('hospital_id', hospitalId).eq('hmo', selectedHMO).order('code', { ascending: true }).limit(1000)
+      if (selectedHMO === 'NHIS') {
+      const { data, error } = await supabase.from('nhis_tariffs').select('id,code,drug,dosage_form,strengths,presentation,price,percentage').eq('hospital_id', hospitalId).order('code', { ascending: true }).limit(1000)
+      if (error) throw error
+      setItems((data || []).map((d: any) => ({ id: d.id, code: d.code, name: [d.drug, d.strengths, d.dosage_form].filter(Boolean).join(' '), category: 'DRUG', price: Number(d.price || 0), hmo: 'NHIS', hospital_id: hospitalId })))
+      return
+    }
+    const { data, error } = await supabase.from('hmo_tariffs').select('id,code,name,category,price,hmo,hospital_id').eq('hospital_id', hospitalId).eq('hmo', selectedHMO).order('code', { ascending: true }).limit(1000)
       if (error) throw error
       setItems(data || [])
     } catch (e) { setItems([]) } finally { setLoading(false) }
@@ -126,6 +133,23 @@ function UltimateHmoCatalog() {
     reader.onload = async (event) => {
       try {
         const text = event.target?.result as string
+        // NHIS_CSV_BRANCH — NHIS only, HMO below untouched
+        if (selectedHMO === 'NHIS') {
+          const rows = parseNhisCsv(text);
+          const deduped = [...new Map(rows.map((r: any) => [r.code, r])).values()];
+          if (!deduped.length) { alert('No valid NHIS rows. Use header: Code,Drug,Dosage Form,Strengths,Presentation,Price,Percentage (%)'); setUploadingCsv(false); e.target.value=''; return; }
+          let allData: any[] = [];
+          for (let i = 0; i < deduped.length; i += 50) {
+            const batch = deduped.slice(i, i+50).map((r: any) => ({ ...r, hospital_id: currentHospitalId }));
+            const { data, error } = await supabase.from('nhis_tariffs').upsert(batch, { onConflict: 'hospital_id,code' }).select();
+            if (error) throw error; if (data) allData = [...allData, ...data];
+          }
+          setItems(allData.map((d: any) => ({ id: d.id, code: d.code, name: [d.drug, d.strengths, d.dosage_form].filter(Boolean).join(' '), category: 'DRUG', price: Number(d.price || 0), hmo: 'NHIS' })));
+          setCsvNotice(`Success! Imported ${deduped.length} NHIS tariffs.`);
+          void fetchAllHmoTariffs();
+          setUploadingCsv(false); setTimeout(() => setCsvNotice(''), 7000); e.target.value = ''; return;
+        }
+        // --- HMO below unchanged ---
         const lines = text.split('\n')
         const rawTariffs: any[] = []
         for (let i = 1; i < lines.length; i++) {

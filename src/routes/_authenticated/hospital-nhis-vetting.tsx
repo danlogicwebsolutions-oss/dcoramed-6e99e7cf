@@ -39,7 +39,7 @@ function Page(){
   const filtered=groups.filter((g:any)=>{ if(filter==="pharmacy-ready"&&!g.items.some((x:any)=>x.kind==="PHARMACY"&&x.ready)) return false; if(filter==="pharmacy-waiting"&&!g.items.some((x:any)=>x.kind==="PHARMACY"&&!x.ready)) return false; if(filter==="lab"&&!g.items.some((x:any)=>x.dept==="LAB")) return false; if(filter==="radiology"&&!g.items.some((x:any)=>x.dept==="RADIOLOGY")) return false; if(search&&!`${g.patient} ${g.mrn} ${g.hmo} ${g.nhis} ${g.phone} ${g.items.map((x:any)=>x.service).join(" ")}`.toLowerCase().includes(search.toLowerCase())) return false; return true; });
   const vetRequest = async (it: any, approve: boolean, reason: string) => {
     if (!hospitalId) throw new Error("Hospital access is required");
-    const copayNote = "Approved by NHIS/HMO Desk - Patient pays COPAY ONLY (10%), HMO/NHIS covers 90%.";
+    const copayNote = "Approved by NHIS Desk - Patient pays Percentage (%) from NHIS tariff only. NHIS covers remainder.";
     if (it.kind === "PHARMACY") {
       if (approve) {
         const { error } = await supabase.from("hospital_prescriptions").update({ nhis_vetting_status: "approved", status: "approved", release_status: "awaiting_bill", vetted_at: new Date().toISOString(), vetting_note: copayNote, copay_percent: 10 } as never).eq("id", it.id);
