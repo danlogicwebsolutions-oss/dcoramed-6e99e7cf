@@ -72,7 +72,7 @@ export function HmoUnavailableAlerts({ hospitalId }: { hospitalId?: string }) {
     return (
       <Card className="rounded-2xl border-dashed">
         <CardContent className="p-8 text-center">
-          <CheckCircle2 className="w-10 h-10 mx-auto text-purple-600 mb-2" />
+          <CheckCircle2 className="w-10 h-10 mx-auto text-blue-600 mb-2" />
           <p className="font-bold text-sm">No pending unavailable alerts</p>
           <p className="text-xs text-slate-500">When doctors flag a service not in HMO tariff, it appears here.</p>
         </CardContent>
@@ -89,7 +89,7 @@ export function HmoUnavailableAlerts({ hospitalId }: { hospitalId?: string }) {
             <div className="flex justify-between items-start">
               <div>
                 <p className="font-black text-sm flex items-center gap-2"><AlertTriangle className="w-4 h-4 text-amber-600" /> {alert.service_name}</p>
-                <p className="text-xs mt-1"><Badge className="bg-purple-600 text-white mr-2">{alert.hmo_name}</Badge><Badge variant="outline" className="text-[10px]">{alert.category}</Badge></p>
+                <p className="text-xs mt-1"><Badge className="bg-blue-600 text-white mr-2">{alert.hmo_name}</Badge><Badge variant="outline" className="text-[10px]">{alert.category}</Badge></p>
                 <p className="text-xs text-slate-600 mt-2 bg-white p-2 rounded-xl border">{alert.reason || 'No reason provided'}</p>
                 <p className="text-[10px] text-slate-400 mt-1">{new Date(alert.created_at).toLocaleString()} • By doctor {alert.requested_role}</p>
               </div>
@@ -99,7 +99,7 @@ export function HmoUnavailableAlerts({ hospitalId }: { hospitalId?: string }) {
                 <label className="text-[10px] font-bold text-slate-600">Set Price (Kobo) - Only HMO Desk sees price</label>
                 <Input placeholder="50000 = ₦500" value={priceKobo[alert.id] || ""} onChange={e => setPriceKobo(prev => ({ ...prev, [alert.id]: e.target.value }))} className="h-8 text-xs bg-white" />
               </div>
-              <Button onClick={() => handleAddToTariff(alert)} size="sm" className="bg-purple-600 hover:bg-purple-800 text-white font-bold text-xs gap-1 rounded-xl"><Plus className="w-3.5 h-3.5" /> Add to Tariff</Button>
+              <Button onClick={() => handleAddToTariff(alert)} size="sm" className="bg-blue-600 hover:bg-[#0056D2] text-white font-bold text-xs gap-1 rounded-xl"><Plus className="w-3.5 h-3.5" /> Add to Tariff</Button>
               <Button onClick={() => handleDismiss(alert.id)} variant="outline" size="sm" className="text-xs rounded-xl">Dismiss</Button>
             </div>
           </CardContent>

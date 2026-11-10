@@ -195,18 +195,18 @@ function HospitalRadiology() {
       <StaffSessionBanner />
       <div className="space-y-6">
         {/* Banner Card */}
-        <div className="bg-[#3D1E6B] text-white rounded-3xl p-6 shadow-sm border border-purple-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-[#0056D2] text-white rounded-3xl p-6 shadow-sm border border-[#0056D2] flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-purple-200 text-xs font-bold uppercase tracking-wider mb-1">
+            <div className="flex items-center gap-2 text-blue-100 text-xs font-bold uppercase tracking-wider mb-1">
               <Building2 className="w-4 h-4" /> {hospitalName} • Radiology & Medical Imaging
             </div>
             <h1 className="text-2xl font-black tracking-tight">Radiology Workstation & Report Center</h1>
-            <p className="text-purple-100 text-xs mt-1">
+            <p className="text-blue-50 text-xs mt-1">
               Process imaging requests, upload scan plates, review clinical histories, and issue certified radiology reports.
             </p>
           </div>
 
-          <Button onClick={loadRadiologyOrders} variant="outline" className="bg-purple-800 hover:bg-purple-800 text-white border-purple-600 text-xs font-bold gap-2">
+          <Button onClick={loadRadiologyOrders} variant="outline" className="bg-[#0056D2] hover:bg-[#0056D2] text-white border-blue-600 text-xs font-bold gap-2">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh Queue
           </Button>
         </div>
@@ -231,7 +231,7 @@ function HospitalRadiology() {
                 <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Completed Reports</p>
                 <p className="mt-1 text-2xl font-black text-slate-900">{completedOrders.length}</p>
               </div>
-              <div className="grid h-12 w-12 place-items-center rounded-2xl border bg-purple-100 border-purple-200 text-[#3D1E6B]">
+              <div className="grid h-12 w-12 place-items-center rounded-2xl border bg-blue-50 border-blue-100 text-[#0056D2]">
                 <FileCheck className="h-6 w-6" />
               </div>
             </CardContent>
@@ -254,10 +254,10 @@ function HospitalRadiology() {
         <Tabs value={tab} onValueChange={setTab} className="space-y-6">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
             <TabsList className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm flex gap-1 h-auto">
-              <TabsTrigger value="pending" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#3D1E6B] data-[state=active]:text-white">
+              <TabsTrigger value="pending" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">
                 Pending Requests ({pendingOrders.length})
               </TabsTrigger>
-              <TabsTrigger value="completed" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#3D1E6B] data-[state=active]:text-white">
+              <TabsTrigger value="completed" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">
                 Completed Reports ({completedOrders.length})
               </TabsTrigger>
             </TabsList>
@@ -292,10 +292,10 @@ function HospitalRadiology() {
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <p className="font-extrabold text-slate-900 text-sm">{ord.patient?.full_name ?? "Unknown Patient"}</p>
-                            <Badge className="bg-purple-100 text-purple-800 border-purple-200 font-bold">{ord.patient?.mrn || "VS/000001"}</Badge>
+                            <Badge className="bg-blue-50 text-[#0056D2] border-blue-100 font-bold">{ord.patient?.mrn || "VS/000001"}</Badge>
                             <Badge className="bg-amber-100 text-amber-800 border-amber-200 font-bold">Pending Scan/Report</Badge>
                           </div>
-                          <p className="font-bold text-purple-800 text-xs mt-0.5">Imaging Order: {ord.test_name}</p>
+                          <p className="font-bold text-[#0056D2] text-xs mt-0.5">Imaging Order: {ord.test_name}</p>
                           <p className="text-slate-500">
                             Ordered: <span className="font-mono text-slate-700">{new Date(ord.created_at).toLocaleString()}</span>
                             {ord.clinical_notes ? ` · Notes: ${ord.clinical_notes}` : ""}
@@ -308,7 +308,7 @@ function HospitalRadiology() {
                             setImpression("");
                             setImageFile(null);
                           }}
-                          className="bg-[#3D1E6B] hover:bg-purple-800 text-white font-bold rounded-xl gap-2 shrink-0"
+                          className="bg-[#0056D2] hover:bg-[#0056D2] text-white font-bold rounded-xl gap-2 shrink-0"
                         >
                           <Upload className="w-4 h-4" /> Upload & Report
                         </Button>
@@ -324,7 +324,7 @@ function HospitalRadiology() {
             <Card className="rounded-2xl border-slate-200 shadow-sm bg-white">
               <CardHeader className="border-b border-slate-100 pb-3">
                 <CardTitle className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-purple-600" /> Completed Radiology & Imaging Reports
+                  <CheckCircle2 className="h-4 w-4 text-blue-600" /> Completed Radiology & Imaging Reports
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-6">
@@ -339,8 +339,8 @@ function HospitalRadiology() {
                         <div className="space-y-1.5 flex-1">
                           <div className="flex items-center gap-2">
                             <p className="font-extrabold text-slate-900 text-sm">{ord.patient?.full_name ?? "Unknown Patient"}</p>
-                            <Badge className="bg-[#FF6B00]/15 text-[#FF6B00] border-purple-200 font-bold">{ord.patient?.mrn || "VS/000001"}</Badge>
-                            <Badge className="bg-[#FF6B00]/15 text-[#FF6B00] border-purple-200 font-bold">Completed</Badge>
+                            <Badge className="bg-[#00A69C]/15 text-[#00A69C] border-blue-100 font-bold">{ord.patient?.mrn || "VS/000001"}</Badge>
+                            <Badge className="bg-[#00A69C]/15 text-[#00A69C] border-blue-100 font-bold">Completed</Badge>
                           </div>
                           <p className="font-bold text-slate-900 text-xs">Imaging Study: {ord.test_name}</p>
                           <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 font-mono text-[11px] whitespace-pre-wrap text-slate-700">
@@ -352,7 +352,7 @@ function HospitalRadiology() {
                                 href={ord.result_image_url} 
                                 target="_blank" 
                                 rel="noreferrer"
-                                className="inline-flex items-center gap-1.5 text-[#3D1E6B] font-bold hover:underline"
+                                className="inline-flex items-center gap-1.5 text-[#0056D2] font-bold hover:underline"
                               >
                                 <ImageIcon className="w-3.5 h-3.5" /> View Scan / DICOM Image <ExternalLink className="w-3 h-3" />
                               </a>
@@ -373,7 +373,7 @@ function HospitalRadiology() {
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl">
             <DialogHeader>
               <DialogTitle className="text-base font-extrabold flex items-center gap-2">
-                <ImageIcon className="h-5 w-5 text-[#3D1E6B]" /> Issue Radiology Report & Upload Scan
+                <ImageIcon className="h-5 w-5 text-[#0056D2]" /> Issue Radiology Report & Upload Scan
               </DialogTitle>
               <DialogDescription className="text-xs">
                 Patient: <span className="font-bold text-slate-900">{selectedOrder?.patient?.full_name}</span> ({selectedOrder?.patient?.mrn || "VS/000001"}) · Study: <span className="font-bold text-slate-900">{selectedOrder?.test_name}</span>
@@ -426,7 +426,7 @@ function HospitalRadiology() {
                 <Button type="button" variant="outline" className="rounded-xl font-bold" onClick={() => setSelectedOrder(null)}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={uploading} className="bg-[#FF6B00] hover:bg-[#E85D00] text-white font-bold rounded-xl gap-2">
+                <Button type="submit" disabled={uploading} className="bg-[#00A69C] hover:bg-[#00857D] text-white font-bold rounded-xl gap-2">
                   {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                   Sign & Submit Report
                 </Button>

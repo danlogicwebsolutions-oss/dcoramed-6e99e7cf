@@ -193,27 +193,27 @@ function HospitalInventory() {
     >
       <div className="space-y-6">
         {/* Banner Card */}
-        <div className="bg-[#3D1E6B] text-white rounded-3xl p-6 shadow-sm border border-purple-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-[#0056D2] text-white rounded-3xl p-6 shadow-sm border border-[#0056D2] flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-purple-200 text-xs font-bold uppercase tracking-wider mb-1">
+            <div className="flex items-center gap-2 text-blue-100 text-xs font-bold uppercase tracking-wider mb-1">
               <Building2 className="w-4 h-4" /> {hospitalName} • Pharmacy & Inventory Store
             </div>
             <h1 className="text-2xl font-black tracking-tight">Pharmaceutical Store & Stock Logistics</h1>
-            <p className="text-purple-100 text-xs mt-1">
+            <p className="text-blue-50 text-xs mt-1">
               Track medicine inventory, manage formulary pricing, audit stock movements, and monitor low-stock thresholds.
             </p>
           </div>
 
-          <Button onClick={load} variant="outline" className="bg-purple-800 hover:bg-purple-800 text-white border-purple-600 text-xs font-bold gap-2">
+          <Button onClick={load} variant="outline" className="bg-[#0056D2] hover:bg-[#0056D2] text-white border-blue-600 text-xs font-bold gap-2">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh Inventory
           </Button>
         </div>
 
         {/* Metric Cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat label="Medicines on File" value={String(drugs.length)} icon={Boxes} color="text-purple-800" bg="bg-purple-100 border-purple-200" />
+          <Stat label="Medicines on File" value={String(drugs.length)} icon={Boxes} color="text-[#0056D2]" bg="bg-blue-50 border-blue-100" />
           <Stat label="Stock Value (Cost Price)" value={naira(stockValueCost)} icon={PackageCheck} color="text-blue-700" bg="bg-blue-50 border-blue-200" />
-          <Stat label="Stock Value (Selling Price)" value={naira(stockValueSale)} icon={TrendingUp} color="text-purple-800" bg="bg-purple-100 border-purple-200" />
+          <Stat label="Stock Value (Selling Price)" value={naira(stockValueSale)} icon={TrendingUp} color="text-[#0056D2]" bg="bg-blue-50 border-blue-100" />
           <Stat label="Need Restocking" value={String(lowStock.length)} icon={ShieldAlert} tone={lowStock.length ? "warn" : undefined} color="text-amber-700" bg="bg-amber-50 border-amber-200" />
         </div>
 
@@ -238,8 +238,8 @@ function HospitalInventory() {
 
         <Tabs defaultValue="stock" className="space-y-6">
           <TabsList className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm flex gap-1 h-auto">
-            <TabsTrigger value="stock" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#3D1E6B] data-[state=active]:text-white">Medicines & Stock</TabsTrigger>
-            <TabsTrigger value="movements" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#3D1E6B] data-[state=active]:text-white">Stock Movement Audit Log</TabsTrigger>
+            <TabsTrigger value="stock" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">Medicines & Stock</TabsTrigger>
+            <TabsTrigger value="movements" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">Stock Movement Audit Log</TabsTrigger>
           </TabsList>
 
           <TabsContent value="stock" className="space-y-6 pt-2">
@@ -247,7 +247,7 @@ function HospitalInventory() {
               <Card className="rounded-2xl border-slate-200 shadow-sm">
                 <CardHeader className="border-b border-slate-100 pb-3">
                   <CardTitle className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                    <Plus className="h-4 w-4 text-[#3D1E6B]" /> Add New Medicine to Formulary
+                    <Plus className="h-4 w-4 text-[#0056D2]" /> Add New Medicine to Formulary
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-6">
@@ -301,7 +301,7 @@ function HospitalInventory() {
                       />
                     </div>
                     <div className="md:col-span-2 flex items-end">
-                      <Button onClick={addDrug} disabled={busy} className="w-full bg-[#3D1E6B] hover:bg-purple-800 text-white font-bold h-10 rounded-xl shadow-md">
+                      <Button onClick={addDrug} disabled={busy} className="w-full bg-[#0056D2] hover:bg-[#0056D2] text-white font-bold h-10 rounded-xl shadow-md">
                         Add Medicine to Inventory
                       </Button>
                     </div>
@@ -311,7 +311,7 @@ function HospitalInventory() {
             ) : (
               <Card className="rounded-2xl border-slate-200 shadow-sm bg-slate-50">
                 <CardContent className="flex items-center gap-3 p-4 text-xs text-slate-600">
-                  <Lock className="h-4 w-4 text-[#3D1E6B]" /> 
+                  <Lock className="h-4 w-4 text-[#0056D2]" /> 
                   Only hospital administrators can add medicines or change prices. You can record incoming and outgoing stock movements below.
                 </CardContent>
               </Card>
@@ -381,7 +381,7 @@ function HospitalInventory() {
                         <Input className="w-44 bg-slate-50" placeholder="Supplier / Patient Ref" value={mv.ref}
                           onChange={(e) => setMovement({ ...movement, [d.id]: { ...mv, ref: e.target.value } })} />
                         <Button size="sm" variant="outline" className="rounded-xl border-slate-200 font-bold h-9 ml-auto" onClick={() => record(d, "in")}>
-                          <ArrowDownToLine className="h-3.5 w-3.5 mr-1 text-[#3D1E6B]" /> Stock In
+                          <ArrowDownToLine className="h-3.5 w-3.5 mr-1 text-[#0056D2]" /> Stock In
                         </Button>
                         <Button size="sm" variant="outline" className="rounded-xl border-slate-200 font-bold h-9" onClick={() => record(d, "out")}>
                           <ArrowUpFromLine className="h-3.5 w-3.5 mr-1 text-amber-700" /> Stock Out
@@ -398,7 +398,7 @@ function HospitalInventory() {
             <Card className="rounded-2xl border-slate-200 shadow-sm bg-white">
               <CardHeader className="border-b border-slate-100 pb-3">
                 <CardTitle className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                  <Boxes className="h-4 w-4 text-[#3D1E6B]" /> Last 200 Stock Movements Audit Trail
+                  <Boxes className="h-4 w-4 text-[#0056D2]" /> Last 200 Stock Movements Audit Trail
                 </CardTitle>
               </CardHeader>
               <CardContent className="overflow-x-auto p-0">
@@ -422,7 +422,7 @@ function HospitalInventory() {
                         <td className="px-4 py-3 text-slate-500 font-mono">{new Date(m.created_at).toLocaleString()}</td>
                         <td className="px-4 py-3 font-bold text-slate-900">{drugName(m.drug_id)}</td>
                         <td className="px-4 py-3">
-                          <Badge variant={m.direction === "in" ? "secondary" : "outline"} className={m.direction === "in" ? "bg-purple-100 text-purple-800 font-bold" : "bg-slate-100 text-slate-700 font-bold"}>
+                          <Badge variant={m.direction === "in" ? "secondary" : "outline"} className={m.direction === "in" ? "bg-blue-50 text-[#0056D2] font-bold" : "bg-slate-100 text-slate-700 font-bold"}>
                             {m.direction === "in" ? "Incoming" : "Outgoing"}
                           </Badge>
                         </td>

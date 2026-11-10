@@ -131,7 +131,7 @@ function ResetPasswordPage(){
           </div>
 
           {resendNotice ? (
-            <div className="bg-purple-100 border border-purple-200 text-purple-800 p-4 rounded-2xl text-xs font-semibold">
+            <div className="bg-blue-50 border border-blue-100 text-[#0056D2] p-4 rounded-2xl text-xs font-semibold">
               {resendNotice}
             </div>
           ) : (
@@ -146,7 +146,7 @@ function ResetPasswordPage(){
               <button 
                 type="submit" 
                 disabled={resending} 
-                className="w-full py-3 bg-[#0D5C5B] text-white rounded-xl text-xs font-bold hover:bg-purple-800 transition flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
+                className="w-full py-3 bg-[#0D5C5B] text-white rounded-xl text-xs font-bold hover:bg-[#0056D2] transition flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
               >
                 {resending ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
                 {resending ? 'Sending Link...' : 'Request New Reset Link'}
@@ -168,12 +168,12 @@ function ResetPasswordPage(){
     return (
       <div className="min-h-screen bg-[#FEF9EC] flex items-center justify-center p-4">
         <div className="bg-white p-8 rounded-3xl max-w-md w-full text-center space-y-4 shadow-xl border border-amber-100">
-          <div className="w-12 h-12 bg-purple-100 text-purple-600 rounded-2xl mx-auto flex items-center justify-center shadow-inner">
+          <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-2xl mx-auto flex items-center justify-center shadow-inner">
             <CheckCircle2 className="w-6 h-6" />
           </div>
-          <h1 className="text-purple-600 text-2xl font-black">Password Updated!</h1>
+          <h1 className="text-blue-600 text-2xl font-black">Password Updated!</h1>
           <p className="text-xs text-slate-500">Your old password has been invalidated. You can now access your account with your new password.</p>
-          <a href="/login" className="block w-full py-3.5 bg-[#0D5C5B] text-white rounded-xl text-xs font-bold hover:bg-purple-800 transition shadow-md">
+          <a href="/login" className="block w-full py-3.5 bg-[#0D5C5B] text-white rounded-xl text-xs font-bold hover:bg-[#0056D2] transition shadow-md">
             Login to Portal
           </a>
         </div>
@@ -185,7 +185,7 @@ function ResetPasswordPage(){
     <div className="min-h-screen bg-[#FEF9EC] flex items-center justify-center p-4">
       <div className="bg-white p-8 rounded-3xl max-w-md w-full space-y-5 shadow-xl border border-amber-100">
         <div className="space-y-1">
-          <div className="w-10 h-10 bg-purple-100 text-[#0D5C5B] rounded-xl flex items-center justify-center mb-3">
+          <div className="w-10 h-10 bg-blue-50 text-[#0D5C5B] rounded-xl flex items-center justify-center mb-3">
             <Key className="w-5 h-5" />
           </div>
           <h1 className="text-xl font-black text-[#0D5C5B]">Set New Preferred Password</h1>
@@ -224,7 +224,7 @@ function ResetPasswordPage(){
           <button 
             onClick={saveNewPassword} 
             disabled={loading} 
-            className="w-full py-3.5 bg-[#0D5C5B] text-white rounded-xl text-xs font-bold hover:bg-purple-800 transition flex items-center justify-center gap-2 shadow-md disabled:opacity-50 mt-2"
+            className="w-full py-3.5 bg-[#0D5C5B] text-white rounded-xl text-xs font-bold hover:bg-[#0056D2] transition flex items-center justify-center gap-2 shadow-md disabled:opacity-50 mt-2"
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin" />}
             {loading?'Saving Password...':'Save New Password'}

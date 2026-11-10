@@ -49,7 +49,7 @@ export function LocalServerStatus({ hospitalId }: { hospitalId?: string | null }
           state === "checking"
             ? "gap-1.5 border-border text-muted-foreground"
             : online
-              ? "gap-1.5 border-purple-600/40 bg-purple-600/10 text-purple-800"
+              ? "gap-1.5 border-blue-600/40 bg-blue-600/10 text-[#0056D2]"
               : "gap-1.5 border-amber-500/40 bg-amber-500/10 text-amber-700"
         }
       >

@@ -41,7 +41,7 @@ const STATUS_META: Record<PipelineStatus, { label: string; className: string }> 
   not_started: { label: "Never started", className: "bg-destructive/15 text-destructive" },
   incomplete: { label: "Incomplete", className: "bg-amber-500/15 text-amber-600" },
   pending: { label: "Awaiting review", className: "bg-blue-500/15 text-blue-600" },
-  verified: { label: "Approved", className: "bg-[#FF6B00]/15 text-purple-600" },
+  verified: { label: "Approved", className: "bg-[#00A69C]/15 text-blue-600" },
   rejected: { label: "Rejected", className: "bg-destructive/15 text-destructive" },
 };
 

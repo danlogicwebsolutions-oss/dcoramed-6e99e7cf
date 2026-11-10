@@ -1,9 +1,9 @@
 export function PaymentMethodSelector({ value, onChange }: { value: string, onChange: (v:string)=>void }) {
   const options = [
     { id: 'wallet', title: 'Wallet Payment', desc: 'Top up & auto-deduct instantly', color: 'from-violet-600 to-indigo-600', icon: '💳', badge: 'Recommended' },
-    { id: 'counter', title: 'Pay at Counter', desc: 'Pay cash at billing after service', color: 'from-purple-600 to-purple-600', icon: '🏦', badge: 'Cash' },
+    { id: 'counter', title: 'Pay at Counter', desc: 'Pay cash at billing after service', color: 'from-blue-600 to-blue-600', icon: '🏦', badge: 'Cash' },
     { id: 'transfer', title: 'Bank Transfer', desc: 'Transfer to hospital account', color: 'from-slate-600 to-slate-800', icon: '💸', badge: 'Transfer' },
-    { id: 'hmo', title: 'HMO / Insurance', desc: 'Use NHIS or private HMO', color: 'from-orange-500 to-pink-600', icon: '🛡️', badge: 'Insurance' },
+    { id: 'hmo', title: 'HMO / Insurance', desc: 'Use NHIS or private HMO', color: 'from-[#00A69C] to-pink-600', icon: '🛡️', badge: 'Insurance' },
   ]
   return (
     <div className="grid md:grid-cols-4 gap-4">

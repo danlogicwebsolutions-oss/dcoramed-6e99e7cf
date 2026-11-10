@@ -61,8 +61,8 @@ export function ServerTopology({ hospitals }: { hospitals: Node[] }) {
                   <TableCell className="text-xs">{isLocal ? h.local_server_url : "—"}</TableCell>
                   <TableCell>
                     {isLocal ? (
-                      <Badge variant="outline" className={online ? "border-purple-600/40 bg-purple-600/10 text-purple-800" : status === "Not checked" ? "" : "border-destructive/40 bg-destructive/10 text-destructive"}>{status}</Badge>
-                    ) : <Badge variant="outline" className="border-purple-600/40 bg-purple-600/10 text-purple-800">Cloud · online</Badge>}
+                      <Badge variant="outline" className={online ? "border-blue-600/40 bg-blue-600/10 text-[#0056D2]" : status === "Not checked" ? "" : "border-destructive/40 bg-destructive/10 text-destructive"}>{status}</Badge>
+                    ) : <Badge variant="outline" className="border-blue-600/40 bg-blue-600/10 text-[#0056D2]">Cloud · online</Badge>}
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">{c?.last_checked_at ? new Date(c.last_checked_at).toLocaleString() : "—"}</TableCell>
                 </TableRow>

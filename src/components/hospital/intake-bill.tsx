@@ -90,7 +90,7 @@ export function IntakeBill({
 
   if (invoice) {
     return invoice.status === "paid" ? (
-      <Badge className="bg-purple-600 text-white hover:bg-purple-600">Paid {naira(invoice.total_kobo)}</Badge>
+      <Badge className="bg-blue-600 text-white hover:bg-blue-600">Paid {naira(invoice.total_kobo)}</Badge>
     ) : (
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline">Due {naira(invoice.total_kobo)}</Badge>
@@ -106,7 +106,7 @@ export function IntakeBill({
   return (
     <div className="space-y-2">
     {validUntil ? (
-      <Badge variant="outline" className="border-purple-600 text-purple-800">
+      <Badge variant="outline" className="border-blue-600 text-[#0056D2]">
         Consultation valid until {validUntil.toLocaleDateString("en-NG")} — no consultation fee
       </Badge>
     ) : null}

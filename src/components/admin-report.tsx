@@ -57,7 +57,7 @@ export function AdminReport() {
     <section className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-md p-6 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex items-center gap-2">
-          <BarChart3 className="h-4 w-4 text-purple-500" />
+          <BarChart3 className="h-4 w-4 text-blue-500" />
           <h2 className="font-semibold text-white">Booking, doctor & settlement report</h2>
         </div>
         <div className="flex flex-wrap items-end gap-2">
@@ -69,7 +69,7 @@ export function AdminReport() {
             <Label className="text-[11px] uppercase tracking-widest text-slate-400">To</Label>
             <Input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} className="h-9 bg-black/30 border-white/15 text-slate-100" />
           </div>
-          <Button size="sm" onClick={load} disabled={busy} className="bg-purple-600 text-purple-800 hover:bg-purple-500">
+          <Button size="sm" onClick={load} disabled={busy} className="bg-blue-600 text-[#0056D2] hover:bg-blue-500">
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Apply"}
           </Button>
         </div>

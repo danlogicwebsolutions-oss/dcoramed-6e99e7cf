@@ -72,7 +72,7 @@ export function BroadcastManager({ hospitalId }: { hospitalId: string }) {
             <div><Label className="text-xs">Starts</Label><Input type="datetime-local" value={f.starts} onChange={(e) => setF({ ...f, starts: e.target.value })} /></div>
             <div><Label className="text-xs">Ends (optional)</Label><Input type="datetime-local" value={f.ends} onChange={(e) => setF({ ...f, ends: e.target.value })} /></div>
           </div>
-          <Button size="sm" className="h-9 px-4 font-black bg-purple-800 hover:bg-purple-800 text-white shadow" onClick={() => void add()}>Add announcement</Button>
+          <Button size="sm" className="h-9 px-4 font-black bg-[#0056D2] hover:bg-[#0056D2] text-white shadow" onClick={() => void add()}>Add announcement</Button>
           <ul className="divide-y text-xs">
             {list.map((a) => (
               <li key={a.id} className="flex items-start justify-between gap-2 py-1.5">
@@ -92,7 +92,7 @@ export function BroadcastManager({ hospitalId }: { hospitalId: string }) {
               <label key={k} className="flex items-center gap-1.5"><input type="checkbox" checked={b[k]} onChange={(e) => setB({ ...b, [k]: e.target.checked })} />{k === "sms" ? "Text (SMS)" : k === "email" ? "Email" : "In-app"}</label>
             ))}
           </div>
-          <Button size="sm" disabled={sending} className="h-10 px-5 font-black bg-purple-600 hover:bg-purple-800 text-white shadow" onClick={() => void broadcast()}>{sending ? "Sending…" : "📣 Send to all patients"}</Button>
+          <Button size="sm" disabled={sending} className="h-10 px-5 font-black bg-blue-600 hover:bg-[#0056D2] text-white shadow" onClick={() => void broadcast()}>{sending ? "Sending…" : "📣 Send to all patients"}</Button>
           <p className="text-xs text-muted-foreground">It also appears on patients' news bar for 7 days.</p>
         </div>
       </CardContent>

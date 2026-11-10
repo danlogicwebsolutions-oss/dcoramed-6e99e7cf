@@ -99,15 +99,15 @@ function NurseStation() {
       <StaffSessionBanner />
       <div className="flex-1 overflow-auto">
         <div className="p-6 space-y-6">
-          <div className="bg-[#3D1E6B] text-white rounded-3xl p-6 flex justify-between gap-4">
-            <div><div className="text-purple-200 text-xs font-bold uppercase flex items-center gap-2"><Activity className="w-4 h-4"/>{hospitalName} • NURSING {selectedRow ? `• ${selectedRow.patient?.full_name}` : ""}</div>
+          <div className="bg-[#0056D2] text-white rounded-3xl p-6 flex justify-between gap-4">
+            <div><div className="text-blue-100 text-xs font-bold uppercase flex items-center gap-2"><Activity className="w-4 h-4"/>{hospitalName} • NURSING {selectedRow ? `• ${selectedRow.patient?.full_name}` : ""}</div>
             <h1 className="text-2xl font-black">{selectedRow ? `Vitals: ${selectedRow.patient?.full_name}` : "Patient Triage & Vitals"}</h1>
-            <p className="text-purple-100 text-xs mt-1">{selectedRow ? `File: ${selectedRow.patient?.mrn || selectedRow.patient?.hospital_file_number} • Phone: ${selectedRow.patient?.phone || "—"} • ${selectedRow.chief_complaint || "No complaint at reception"}` : "Click patient in pending work → open single vitals page with seeded options"}</p></div>
-            <Button onClick={load} variant="outline" className="bg-purple-800 text-white border-purple-600 text-xs font-bold gap-2"><RefreshCw className={`w-3.5 h-3.5 ${loading?'animate-spin':''}`}/>Refresh ({rows.length})</Button>
+            <p className="text-blue-50 text-xs mt-1">{selectedRow ? `File: ${selectedRow.patient?.mrn || selectedRow.patient?.hospital_file_number} • Phone: ${selectedRow.patient?.phone || "—"} • ${selectedRow.chief_complaint || "No complaint at reception"}` : "Click patient in pending work → open single vitals page with seeded options"}</p></div>
+            <Button onClick={load} variant="outline" className="bg-[#0056D2] text-white border-blue-600 text-xs font-bold gap-2"><RefreshCw className={`w-3.5 h-3.5 ${loading?'animate-spin':''}`}/>Refresh ({rows.length})</Button>
           </div>
 
           <Tabs value={tab} onValueChange={setTab} className="space-y-6">
-            <TabsList className="bg-white p-1.5 rounded-2xl border flex gap-1 h-auto"><TabsTrigger value="dashboard" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#3D1E6B] data-[state=active]:text-white">Dashboard - Pending Work ({rows.length})</TabsTrigger><TabsTrigger value="triage" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#3D1E6B] data-[state=active]:text-white">{selectedRow ? `Vitals: ${selectedRow.patient?.full_name?.split(" ")[0]}` : "Triage"}</TabsTrigger></TabsList>
+            <TabsList className="bg-white p-1.5 rounded-2xl border flex gap-1 h-auto"><TabsTrigger value="dashboard" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">Dashboard - Pending Work ({rows.length})</TabsTrigger><TabsTrigger value="triage" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">{selectedRow ? `Vitals: ${selectedRow.patient?.full_name?.split(" ")[0]}` : "Triage"}</TabsTrigger></TabsList>
 
             <TabsContent value="dashboard">
               <DepartmentDashboard title="Nursing Triage" loading={loading} error={loadError} onRetry={() => void load()} metrics={[
@@ -116,12 +116,12 @@ function NurseStation() {
                 { label: "Patients Waiting", count: rows.length, detail: "Worklist", icon: Users, onOpen: () => {} },
                 { label: "Complaints", count: rows.filter((r) => Boolean(r.chief_complaint)).length, detail: "With complaint", icon: ClipboardCheck, onOpen: () => {} },
               ]} tasks={rows.map((r) => ({ id: r.id, title: `${r.patient?.full_name} · ${r.patient?.mrn || r.patient?.hospital_file_number}`, detail: r.chief_complaint ?? "Vitals pending", onOpen: () => pickPatient(r.id) }))} />
-              <Card className="mt-4 rounded-2xl"><CardHeader className="pb-2"><CardTitle className="text-sm font-black">Pending work - Click to open single patient</CardTitle></CardHeader><CardContent className="space-y-2">{rows.length===0?<p className="text-xs text-slate-400">No pending work</p>:rows.map(r=><div key={r.id} onClick={()=>pickPatient(r.id)} className="p-3 rounded-xl border hover:bg-[#FF6B00] hover:border-purple-200 cursor-pointer flex justify-between"><div><p className="text-sm font-bold">{r.patient?.full_name} · {r.patient?.mrn || r.patient?.hospital_file_number}</p><p className="text-[11px] text-slate-500">{r.chief_complaint || "Vitals and triage pending"}</p></div><Badge className="bg-[#FF6B00] text-white text-[10px] h-fit">OPEN</Badge></div>)}</CardContent></Card>
+              <Card className="mt-4 rounded-2xl"><CardHeader className="pb-2"><CardTitle className="text-sm font-black">Pending work - Click to open single patient</CardTitle></CardHeader><CardContent className="space-y-2">{rows.length===0?<p className="text-xs text-slate-400">No pending work</p>:rows.map(r=><div key={r.id} onClick={()=>pickPatient(r.id)} className="p-3 rounded-xl border hover:bg-[#00A69C] hover:border-blue-100 cursor-pointer flex justify-between"><div><p className="text-sm font-bold">{r.patient?.full_name} · {r.patient?.mrn || r.patient?.hospital_file_number}</p><p className="text-[11px] text-slate-500">{r.chief_complaint || "Vitals and triage pending"}</p></div><Badge className="bg-[#00A69C] text-white text-[10px] h-fit">OPEN</Badge></div>)}</CardContent></Card>
             </TabsContent>
 
             <TabsContent value="triage" className="space-y-4">
               {selectedRow ? <><Button size="sm" variant="outline" className="rounded-full text-xs gap-2" onClick={()=>{ setSelectedId(null); setTab("dashboard"); }}><ArrowLeft className="w-3.5 h-3.5"/>Back to Pending Work ({rows.length})</Button><TriageCard key={selectedRow.id} row={selectedRow} hospitalId={hospitalId!} onDone={async()=>{ setSelectedId(null); setTab("dashboard"); await load(); }} /></> :
-              <Card className="rounded-2xl"><CardContent className="p-12 text-center"><p className="text-sm font-bold">No patient selected</p><p className="text-xs text-slate-400">Go to Dashboard → Pending work → Click patient</p><Button size="sm" className="mt-4 rounded-full bg-[#3D1E6B]" onClick={()=>setTab("dashboard")}>Go to Pending Work</Button></CardContent></Card>}
+              <Card className="rounded-2xl"><CardContent className="p-12 text-center"><p className="text-sm font-bold">No patient selected</p><p className="text-xs text-slate-400">Go to Dashboard → Pending work → Click patient</p><Button size="sm" className="mt-4 rounded-full bg-[#0056D2]" onClick={()=>setTab("dashboard")}>Go to Pending Work</Button></CardContent></Card>}
             </TabsContent>
           </Tabs>
         </div>
@@ -157,8 +157,8 @@ function TriageCard({ row, hospitalId, onDone }: { row: Row; hospitalId: string;
   }
 
   return (
-    <Card id={`triage-${row.id}`} className="rounded-2xl border-2 border-purple-200 shadow-sm overflow-hidden">
-      <CardHeader className="bg-purple-100/70 border-b pb-4"><CardTitle className="text-base font-black flex items-center gap-2"><HeartPulse className="h-5 w-5 text-[#3D1E6B]"/>{row.patient?.full_name} · {row.patient?.mrn || row.patient?.hospital_file_number} <Badge className="bg-[#3D1E6B] text-white text-[10px] ml-2">Single Patient Mode - Seeded Options</Badge></CardTitle><p className="text-xs text-slate-500">Chief Complaint: <span className="text-slate-800">{row.chief_complaint || "No complaint recorded"}</span> • Phone: {row.patient?.phone || "—"} • Select chip or type to edit</p></CardHeader>
+    <Card id={`triage-${row.id}`} className="rounded-2xl border-2 border-blue-100 shadow-sm overflow-hidden">
+      <CardHeader className="bg-blue-50/70 border-b pb-4"><CardTitle className="text-base font-black flex items-center gap-2"><HeartPulse className="h-5 w-5 text-[#0056D2]"/>{row.patient?.full_name} · {row.patient?.mrn || row.patient?.hospital_file_number} <Badge className="bg-[#0056D2] text-white text-[10px] ml-2">Single Patient Mode - Seeded Options</Badge></CardTitle><p className="text-xs text-slate-500">Chief Complaint: <span className="text-slate-800">{row.chief_complaint || "No complaint recorded"}</span> • Phone: {row.patient?.phone || "—"} • Select chip or type to edit</p></CardHeader>
       <CardContent className="p-6 space-y-6">
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {Object.entries(VITAL_SEED).map(([key, cfg]) => (
@@ -168,7 +168,7 @@ function TriageCard({ row, hospitalId, onDone }: { row: Row; hospitalId: string;
               <datalist id={`${row.id}-${key}-list`}>{cfg.options.map(o => <option key={o} value={o}/>)}</datalist>
               <div className="flex flex-wrap gap-1">
                 {cfg.options.slice(0,6).map(opt => (
-                  <button key={opt} type="button" onClick={()=>setValues({...values, [key]: opt})} className={`text-[11px] px-2 py-1 rounded-full border transition ${values[key]===opt ? "bg-[#3D1E6B] text-white border-purple-800" : "bg-white hover:bg-purple-100 border-slate-200 text-slate-600"}`}>{opt}{cfg.unit}</button>
+                  <button key={opt} type="button" onClick={()=>setValues({...values, [key]: opt})} className={`text-[11px] px-2 py-1 rounded-full border transition ${values[key]===opt ? "bg-[#0056D2] text-white border-[#0056D2]" : "bg-white hover:bg-blue-50 border-slate-200 text-slate-600"}`}>{opt}{cfg.unit}</button>
                 ))}
                 <button type="button" onClick={()=>setValues({...values, [key]: ""})} className="text-[11px] px-2 py-1 rounded-full border bg-white text-slate-400">Clear</button>
               </div>
@@ -188,7 +188,7 @@ function TriageCard({ row, hospitalId, onDone }: { row: Row; hospitalId: string;
 
         <div className="flex flex-wrap gap-3 pt-2">
           <Button size="sm" variant="outline" className="rounded-xl text-xs font-bold border-slate-200 h-11" disabled={busy} onClick={() => save(false)}>Save Vitals Only</Button>
-          <Button size="sm" className="bg-[#3D1E6B] hover:bg-purple-800 text-white rounded-xl text-sm font-bold shadow-md h-11 px-6" disabled={busy} onClick={() => save(true)}><SendHorizontal className="w-4 h-4 mr-2"/>{busy ? "Sending..." : "Save & Send to Doctor → Back to List"}</Button>
+          <Button size="sm" className="bg-[#0056D2] hover:bg-[#0056D2] text-white rounded-xl text-sm font-bold shadow-md h-11 px-6" disabled={busy} onClick={() => save(true)}><SendHorizontal className="w-4 h-4 mr-2"/>{busy ? "Sending..." : "Save & Send to Doctor → Back to List"}</Button>
         </div>
         <p className="text-[11px] text-slate-400">Seeded options are selectable chips - click to fill, then you can edit the box. Datalist also allows typing.</p>
       </CardContent>

@@ -32,15 +32,15 @@ function HospitalProfile() {
   return (
     <div className="max-w-4xl mx-auto p-6 space-y-6">
       <div className="flex gap-4 items-center">
-        {logo ? <img src={logo} className="w-24 h-24 rounded-2xl object-cover" alt={h.name} /> : <div className="w-24 h-24 rounded-2xl bg-purple-100 flex items-center justify-center"><Building2 className="w-10 h-10 text-purple-800" /></div>}
+        {logo ? <img src={logo} className="w-24 h-24 rounded-2xl object-cover" alt={h.name} /> : <div className="w-24 h-24 rounded-2xl bg-blue-50 flex items-center justify-center"><Building2 className="w-10 h-10 text-[#0056D2]" /></div>}
         <div>
           <h1 className="text-3xl font-bold">{h.name}</h1>
           <p className="text-muted-foreground flex items-center gap-1"><MapPin className="w-4 h-4" />{h.city} • {h.address}</p>
-          <p className="font-bold text-purple-800 mt-1">₦{fee.toLocaleString()} / Online Consultation</p>
+          <p className="font-bold text-[#0056D2] mt-1">₦{fee.toLocaleString()} / Online Consultation</p>
         </div>
       </div>
       <p>{h.about || "Verified hospital on D-Coramed."}</p>
-      <Button className="bg-orange-500 h-12 text-base w-full sm:w-auto" onClick={() => navigate({ to: "/booking", search: { hospital: h.id } })}>Book Consultation — ₦{fee.toLocaleString()}</Button>
+      <Button className="bg-[#00A69C] h-12 text-base w-full sm:w-auto" onClick={() => navigate({ to: "/booking", search: { hospital: h.id } })}>Book Consultation — ₦{fee.toLocaleString()}</Button>
       <h2 className="text-xl font-bold pt-4">Doctors at {h.name}</h2>
       {doctors.length === 0 ? <p className="text-muted-foreground">No doctors listed yet — you can still book a general consultation with this hospital.</p> : (
         <div className="grid md:grid-cols-3 gap-3">

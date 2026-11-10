@@ -116,7 +116,7 @@ export function HmoCoverageBadge({ hospitalId, bookingId, encounterId, patientHm
 
   if (compact) {
     return (
-      <Badge className="bg-purple-600 text-white text-[10px] font-bold gap-1">
+      <Badge className="bg-blue-600 text-white text-[10px] font-bold gap-1">
         <ShieldCheck className="w-3 h-3" /> {hmoUpper} - {serviceName ? (coverage?.covered ? 'COVERED' : 'NOT IN TARIFF') : 'COVERED LIST'}
       </Badge>
     )
@@ -124,12 +124,12 @@ export function HmoCoverageBadge({ hospitalId, bookingId, encounterId, patientHm
 
   return (
     <div className="space-y-2">
-      <div className={`flex items-center justify-between p-3 rounded-xl border-2 ${coverage?.covered === false ? 'bg-red-50 border-red-200' : coverage?.covered ? 'bg-purple-100 border-purple-200' : 'bg-purple-50 border-purple-200'}`}>
+      <div className={`flex items-center justify-between p-3 rounded-xl border-2 ${coverage?.covered === false ? 'bg-red-50 border-red-200' : coverage?.covered ? 'bg-blue-50 border-blue-100' : 'bg-blue-50 border-blue-100'}`}>
         <div className="flex items-center gap-2">
-          {loading ? <Loader2 className="w-4 h-4 animate-spin text-purple-600" /> :
+          {loading ? <Loader2 className="w-4 h-4 animate-spin text-blue-600" /> :
             coverage?.covered === false ? <AlertTriangle className="w-4 h-4 text-red-600" /> :
-            coverage?.covered ? <CheckCircle2 className="w-4 h-4 text-purple-600" /> :
-            <ShieldCheck className="w-4 h-4 text-purple-600" />
+            coverage?.covered ? <CheckCircle2 className="w-4 h-4 text-blue-600" /> :
+            <ShieldCheck className="w-4 h-4 text-blue-600" />
           }
           <div>
             <p className="text-xs font-black">
@@ -141,7 +141,7 @@ export function HmoCoverageBadge({ hospitalId, bookingId, encounterId, patientHm
             </p>
           </div>
         </div>
-        <Badge className={coverage?.covered === false ? 'bg-red-600 text-white' : 'bg-purple-600 text-white'}>
+        <Badge className={coverage?.covered === false ? 'bg-red-600 text-white' : 'bg-blue-600 text-white'}>
           {coverage?.covered === false ? 'NOT COVERED' : 'COVERED'}
         </Badge>
       </div>
@@ -167,7 +167,7 @@ export function HmoListBadge({ patientHmo, hmoCoveredServices }: { patientHmo: s
   const isPrivate = !patientHmo || patientHmo === 'none' || patientHmo.toLowerCase() === 'private'
   if (isPrivate) return <Badge variant="outline" className="bg-slate-50 text-slate-600 text-[10px]">PRIVATE</Badge>
   return (
-    <Badge className="bg-purple-600 text-white text-[10px] font-bold flex items-center gap-1">
+    <Badge className="bg-blue-600 text-white text-[10px] font-bold flex items-center gap-1">
       <ShieldCheck className="w-3 h-3" /> {patientHmo.toUpperCase()} • {hmoCoveredServices || 0} COVERED
     </Badge>
   )

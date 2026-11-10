@@ -25,14 +25,14 @@ export default function StaffSessionBanner() {
   const role = String(staff.job_role || "").toLowerCase().trim().replace(/[\s-]+/g, "_");
   const myRoute = WORKSTATION[role] || "/hospital-admin";
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-purple-800 px-4 py-3 text-white">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#0056D2] px-4 py-3 text-white">
       <div className="text-sm">
         <span className="font-bold">{staff.full_name || staff.email || "Staff"}</span>
-        <span className="text-purple-200"> • {staff.job_role} • {staff.hospital_id || ""}</span>
+        <span className="text-blue-100"> • {staff.job_role} • {staff.hospital_id || ""}</span>
       </div>
       <div className="flex gap-2 text-xs font-semibold">
-        <Link to={myRoute} className="rounded-lg bg-white px-3 py-1.5 text-purple-800">My Workstation</Link>
-        <Link to="/hospital-admin" className="rounded-lg bg-yellow-400 px-3 py-1.5 text-purple-800">Hospital Dashboard →</Link>
+        <Link to={myRoute} className="rounded-lg bg-white px-3 py-1.5 text-[#0056D2]">My Workstation</Link>
+        <Link to="/hospital-admin" className="rounded-lg bg-yellow-400 px-3 py-1.5 text-[#0056D2]">Hospital Dashboard →</Link>
       </div>
     </div>
   );

@@ -64,12 +64,12 @@ export function DoctorQuickActions({ hospitalPatientId, patientName, nhisLabel }
   const actions = [
     { label: "Admit", icon: BedDouble, color: "bg-[#0e7490] text-white", to: "/hospital-admissions" },
     { label: "Oxygen", icon: Wind, color: "bg-[#06b6d4] text-white", to: "/hospital-oxygen" },
-    { label: "Lab", icon: FlaskConical, color: "bg-[#FF6B00] text-white", to: "/hospital-diagnostics" },
+    { label: "Lab", icon: FlaskConical, color: "bg-[#00A69C] text-white", to: "/hospital-diagnostics" },
     { label: "Radiology", icon: Scan, color: "bg-[#8b8fe6] text-white", to: "/hospital-diagnostics" },
     { label: "Antenatal", icon: Baby, color: "bg-[#f59e0b] text-white", to: "/hospital-boarding" },
     { label: "Injection", icon: Syringe, color: "bg-[#ef4444] text-white", to: "/hospital-injections" },
     { label: "Pharmacy", icon: Pill, color: "bg-[#0e7490] text-white", to: "/hospital-pharmacy" },
-    { label: "Nursing", icon: HeartPulse, color: "bg-[#FF6B00] text-white", to: "/hospital-nurse" },
+    { label: "Nursing", icon: HeartPulse, color: "bg-[#00A69C] text-white", to: "/hospital-nurse" },
     { label: "Ward", icon: Building2, color: "bg-[#a5a6f6] text-white", to: "/hospital-boarding" },
     { label: "Billing", icon: Receipt, color: "bg-[#06b6d4] text-white", to: "/hospital-billing" },
   ];
@@ -78,7 +78,7 @@ export function DoctorQuickActions({ hospitalPatientId, patientName, nhisLabel }
     <Card className="border border-slate-200 rounded-2xl shadow-sm bg-white">
       <CardHeader className="flex flex-row items-center justify-between py-3 border-b bg-slate-50/50 rounded-t-2xl">
         <CardTitle className="text-[12px] font-bold tracking-widest flex items-center gap-2 text-slate-800"><Stethoscope className="w-4 h-4 text-[#0e7490]"/> PATIENT SERVICES</CardTitle>
-        <Badge className="bg-purple-600 text-white text-[10px] px-2 py-0">{nhisLabel || "NHIS / HMO"}</Badge>
+        <Badge className="bg-blue-600 text-white text-[10px] px-2 py-0">{nhisLabel || "NHIS / HMO"}</Badge>
       </CardHeader>
       <CardContent className="space-y-4 pt-4">
         {/* PROFESSIONAL DIAGNOSIS - NO DEBUG TEXT */}
@@ -95,13 +95,13 @@ export function DoctorQuickActions({ hospitalPatientId, patientName, nhisLabel }
               placeholder="Search diagnosis e.g. Malaria, Typhoid, Hypertension" 
               className="pl-9 bg-white border-slate-200 h-10 text-[13px] rounded-lg"
             />
-            {icdLoading && <Loader2 className="w-4 h-4 absolute right-3 top-3 animate-spin text-purple-600"/>}
+            {icdLoading && <Loader2 className="w-4 h-4 absolute right-3 top-3 animate-spin text-blue-600"/>}
           </div>
 
           {selectedDiag && (
-            <div className="bg-purple-100 border border-purple-200 text-purple-800 text-xs p-2.5 rounded-lg flex justify-between items-center">
+            <div className="bg-blue-50 border border-blue-100 text-[#0056D2] text-xs p-2.5 rounded-lg flex justify-between items-center">
               <span><b>{selectedDiag.code}</b> — {selectedDiag.title}</span>
-              <span className="text-[10px] bg-purple-600 text-white px-2 py-0.5 rounded-full">Selected</span>
+              <span className="text-[10px] bg-blue-600 text-white px-2 py-0.5 rounded-full">Selected</span>
             </div>
           )}
 
@@ -117,9 +117,9 @@ export function DoctorQuickActions({ hospitalPatientId, patientName, nhisLabel }
                     setDiagTerm(`${r.code} - ${r.title}`); 
                     toast.success(`${r.code} selected`);
                   }} 
-                  className="w-full text-left p-2.5 text-xs hover:bg-purple-100 flex flex-col transition-colors"
+                  className="w-full text-left p-2.5 text-xs hover:bg-blue-50 flex flex-col transition-colors"
                 >
-                  <b className="text-purple-800 text-[13px]">{r.code}</b> 
+                  <b className="text-[#0056D2] text-[13px]">{r.code}</b> 
                   <span className="text-slate-600">{r.title}</span>
                 </button>
               ))}

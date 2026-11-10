@@ -156,7 +156,7 @@
   --secondary-foreground: #0D5C5B;
   --muted: #F7F1E3;
   --muted-foreground: #6B7280;
-  --accent: #F8C76D;
+  --accent: #00A69C;
   --accent-foreground: #111827;
   --destructive: #DC2626;
   --destructive-foreground: #FFFFFF;
@@ -170,24 +170,24 @@
   --brand-navy: #0D5C5B;
   --brand-navy-deep: #094544;
   --brand-navy-foreground: #FFFFFF;
-  --brand-gold: #F8C76D;
+  --brand-gold: #00A69C;
   --gradient-hero: linear-gradient(135deg, #0D5C5B, #138281);
   --gradient-wellness: linear-gradient(135deg, #0D5C5B, #138281);
   --shadow-clinical: 0 10px 30px -14px color-mix(in oklab, #0D5C5B 30%, transparent);
   --shadow-soft: 0 6px 20px -10px color-mix(in oklab, #8B7355 25%, transparent);
   --chart-1: #0D5C5B;
-  --chart-2: #F8C76D;
+  --chart-2: #00A69C;
   --chart-3: #10B981;
   --chart-4: #E8964A;
   --chart-5: #8B5CF6;
-  --sidebar: #3D1E6B;
+  --sidebar: #0056D2;
   --sidebar-foreground: #FFFFFF;
-  --sidebar-primary: #3D1E6B;
+  --sidebar-primary: #0056D2;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E9DEFF;
-  --sidebar-accent-foreground: #3D1E6B;
-  --sidebar-border: #5A3A8A;
-  --sidebar-ring: #FF6B00;
+  --sidebar-accent: #DCEBF8;
+  --sidebar-accent-foreground: #0056D2;
+  --sidebar-border: #0041A8;
+  --sidebar-ring: #00A69C;
 }
 
 .dark {
@@ -215,14 +215,14 @@
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: #3D1E6B;
+  --sidebar: #0056D2;
   --sidebar-foreground: #FFFFFF;
-  --sidebar-primary: #3D1E6B;
+  --sidebar-primary: #0056D2;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E9DEFF;
-  --sidebar-accent-foreground: #3D1E6B;
-  --sidebar-border: #5A3A8A;
-  --sidebar-ring: #FF6B00;
+  --sidebar-accent: #DCEBF8;
+  --sidebar-accent-foreground: #0056D2;
+  --sidebar-border: #0041A8;
+  --sidebar-ring: #00A69C;
 }
 
 @layer base {
@@ -349,7 +349,7 @@ html.a11y-high-contrast {
   --color-foreground: #000000;
   --color-muted-foreground: #1f2937;
   --color-primary: #0b1220;
-  --color-accent: #3D1E6B;
+  --color-accent: #0056D2;
   --color-border: #0b1220;
 }
 html.a11y-high-contrast .glass-panel {
@@ -464,11 +464,11 @@ html.a11y-high-contrast :focus-visible {
 }
 
 /* Premium doctor workstation */
-.doc-premium { --doc-teal: #0D5C5B; --doc-gold: #F8C76D; --doc-cream: #FEF9EC; }
+.doc-premium { --doc-teal: #0D5C5B; --doc-gold: #00A69C; --doc-cream: #FEF9EC; }
 .doc-stat { position: relative; overflow: hidden; border: 0 !important; color: #fff !important; box-shadow: 0 14px 30px -14px rgba(13,92,91,.55); }
 .doc-stat:nth-child(1) { background: linear-gradient(135deg,#0D5C5B,#14857f); }
 .doc-stat:nth-child(2) { background: linear-gradient(135deg,#6d4bd8,#9a6cf0); }
-.doc-stat:nth-child(3) { background: linear-gradient(135deg,#e08a1e,#F8C76D); }
+.doc-stat:nth-child(3) { background: linear-gradient(135deg,#e08a1e,#00A69C); }
 .doc-stat:nth-child(4) { background: linear-gradient(135deg,#0f8a5f,#36c08a); }
 .doc-stat::after { content:""; position:absolute; right:-24px; top:-24px; width:96px; height:96px; border-radius:50%; background:rgba(255,255,255,.14); }
 .doc-consult { border: 0 !important; border-radius: 1.25rem !important; overflow: hidden; box-shadow: 0 20px 45px -25px rgba(13,92,91,.45); }
@@ -487,7 +487,7 @@ html.a11y-high-contrast :focus-visible {
 .doc-mic-on { background:#e05a6a; color:#fff; animation: doc-pulse 1.2s infinite; }
 @keyframes doc-pulse { 0%,100% { box-shadow:0 0 0 0 rgba(224,90,106,.5);} 50% { box-shadow:0 0 0 6px rgba(224,90,106,0);} }
 .doc-ai { background: linear-gradient(135deg,#f3eeff,#fff7e3); border:1px solid #e3d7ff; color:#2b1f55; }
-.doc-ai-icon { display:inline-flex; width:2rem; height:2rem; align-items:center; justify-content:center; border-radius:.7rem; background:linear-gradient(135deg,#6d4bd8,#F8C76D); color:#fff; }
+.doc-ai-icon { display:inline-flex; width:2rem; height:2rem; align-items:center; justify-content:center; border-radius:.7rem; background:linear-gradient(135deg,#6d4bd8,#00A69C); color:#fff; }
 .doc-ai-btn { background: linear-gradient(135deg,#6d4bd8,#0D5C5B) !important; color:#fff !important; }
 .doc-ai-out { background:#fff; border:1px solid #e3d7ff; }
 .doc-premium table thead { background: linear-gradient(90deg,#0D5C5B,#14857f); }
@@ -519,7 +519,7 @@ html.a11y-high-contrast :focus-visible {
 /* Vivid dashboard accents (nurse dashboard) */
 :root {
   --vivid-teal: linear-gradient(135deg, #0D5C5B, #14B8A6);
-  --vivid-amber: linear-gradient(135deg, #F59E0B, #F8C76D);
+  --vivid-amber: linear-gradient(135deg, #F59E0B, #00A69C);
   --vivid-violet: linear-gradient(135deg, #7C3AED, #C084FC);
   --vivid-rose: linear-gradient(135deg, #E11D48, #FB7185);
   --vivid-sky: linear-gradient(135deg, #0284C7, #38BDF8);
@@ -539,7 +539,7 @@ html.a11y-high-contrast :focus-visible {
   --card-foreground: #0f172a;
   --popover: #ffffff;
   --popover-foreground: #0f172a;
-  --primary: #3D1E6B;
+  --primary: #0056D2;
   --primary-foreground: #ffffff;
   --secondary: #f1f5f9;
   --secondary-foreground: #0f172a;
@@ -551,14 +551,14 @@ html.a11y-high-contrast :focus-visible {
   --destructive-foreground: #ffffff;
   --border: #e2e8f0;
   --input: #e2e8f0;
-  --ring: #3D1E6B;
+  --ring: #0056D2;
 }
 
 /* Force ALL buttons visible even if oklch fails */
 button, [role="button"], a[class*="inline-flex"] {
-  background-color: #3D1E6B !important;
+  background-color: #0056D2 !important;
   color: #ffffff !important;
-  border: 1px solid #3D1E6B !important;
+  border: 1px solid #0056D2 !important;
   opacity: 1 !important;
 }
 

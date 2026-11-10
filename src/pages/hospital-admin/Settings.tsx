@@ -36,7 +36,7 @@ export default function HospitalAdminSettings() {
           <input placeholder="Account Number" className="border p-2 rounded" />
           <input placeholder="Bank Name" className="border p-2 rounded" />
           <input placeholder="Sort Code / Branch" className="border p-2 rounded" />
-          <button className="bg-purple-600 text-white p-2 rounded">Save Bank Details</button>
+          <button className="bg-blue-600 text-white p-2 rounded">Save Bank Details</button>
           <p className="text-sm text-gray-500">This is stored in hospitals table, used for HMO claims payout.</p>
         </div>
       )}

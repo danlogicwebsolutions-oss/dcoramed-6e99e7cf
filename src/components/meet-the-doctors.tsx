@@ -95,7 +95,7 @@ export function MeetTheDoctors() {
               <p className="mt-3 text-xl font-bold text-primary">{NGN.format(Math.round(h.feeKobo / 100))}<span className="text-xs font-normal text-muted-foreground"> / consultation</span></p>
               <div className="flex gap-2 mt-4">
                 <Button asChild variant="outline" className="rounded-xl flex-1"><Link to="/hospital/$slug" params={{ slug: h.slug }}>View Profile <ArrowRight className="h-4 w-4" /></Link></Button>
-                <Button className="rounded-xl flex-1 bg-orange-500 hover:bg-orange-600" onClick={() => navigate({ to: "/booking", search: { hospital: h.id } })}>Book</Button>
+                <Button className="rounded-xl flex-1 bg-[#00A69C] hover:bg-[#00857D]" onClick={() => navigate({ to: "/booking", search: { hospital: h.id } })}>Book</Button>
               </div>
             </article>
           ))}
@@ -139,7 +139,7 @@ export function MeetTheDoctors() {
                         View Profile <ArrowRight className="h-4 w-4" aria-hidden="true" />
                       </Link>
                     </Button>
-                    <Button className="rounded-xl flex-1 bg-orange-500 hover:bg-orange-600" onClick={() => navigate({ to: "/booking", search: { provider: p.id } })}>Book</Button>
+                    <Button className="rounded-xl flex-1 bg-[#00A69C] hover:bg-[#00857D]" onClick={() => navigate({ to: "/booking", search: { provider: p.id } })}>Book</Button>
                   </div>
                 </article>
               )))}

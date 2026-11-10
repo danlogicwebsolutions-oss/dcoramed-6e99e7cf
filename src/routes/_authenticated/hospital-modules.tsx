@@ -65,13 +65,13 @@ function HospitalModulesPage() {
     <HospitalPortalShell ctx={ctx} title="Hospital modules" allowed={["hospital_admin"]}>
       <div className="space-y-6">
         {/* Banner Card */}
-        <div className="bg-[#3D1E6B] text-white rounded-2xl p-6 shadow-sm border border-purple-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-[#0056D2] text-white rounded-2xl p-6 shadow-sm border border-[#0056D2] flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-purple-200 text-xs font-bold uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-blue-100 text-xs font-bold uppercase tracking-wider">
               <ShieldCheck className="w-4 h-4" /> {hospitalName} • Workspace Directory
             </div>
             <h1 className="text-2xl font-black tracking-tight">Active Enterprise Modules</h1>
-            <p className="text-purple-100 text-xs">
+            <p className="text-blue-50 text-xs">
               Manage patient care, diagnostics, pharmacy, HRMS, and clinical finance workflows assigned to {hospitalName}.
             </p>
           </div>
@@ -81,7 +81,7 @@ function HospitalModulesPage() {
               onClick={fetchModuleLicenses}
               variant="outline"
               size="sm"
-              className="bg-purple-800 hover:bg-purple-800 text-white border-purple-600 text-xs font-bold gap-1.5"
+              className="bg-[#0056D2] hover:bg-[#0056D2] text-white border-blue-600 text-xs font-bold gap-1.5"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loadingLicenses ? "animate-spin" : ""}`} /> Sync Status
             </Button>
@@ -91,7 +91,7 @@ function HospitalModulesPage() {
         {/* Stats Header Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-purple-100 text-[#3D1E6B] rounded-xl">
+            <div className="p-2.5 bg-blue-50 text-[#0056D2] rounded-xl">
               <Blocks className="h-6 w-6" />
             </div>
             <div>
@@ -101,11 +101,11 @@ function HospitalModulesPage() {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <Badge variant="secondary" className="px-3 py-1 text-xs font-bold bg-purple-100 text-[#3D1E6B] border border-purple-100">
+            <Badge variant="secondary" className="px-3 py-1 text-xs font-bold bg-blue-50 text-[#0056D2] border border-blue-50">
               <Sparkles className="w-3 h-3 mr-1 inline" /> {connectedWorkspaces} Connected Workspaces
             </Badge>
             {activeCount > 0 && (
-              <Badge className="px-3 py-1 text-xs font-bold bg-purple-600 text-white">
+              <Badge className="px-3 py-1 text-xs font-bold bg-blue-600 text-white">
                 {activeCount} Subscribed
               </Badge>
             )}
@@ -146,7 +146,7 @@ function HospitalModulesPage() {
                       <div className="flex items-center gap-2">
                         {module.to ? (
                           isDbActive ? (
-                            <Button asChild variant="outline" size="sm" className="bg-[#3D1E6B] hover:bg-purple-800 text-white border-none font-bold text-xs gap-1 rounded-xl shadow-sm">
+                            <Button asChild variant="outline" size="sm" className="bg-[#0056D2] hover:bg-[#0056D2] text-white border-none font-bold text-xs gap-1 rounded-xl shadow-sm">
                               <Link to={module.to}>
                                 Open Workspace <ArrowUpRight className="h-3.5 w-3.5" />
                               </Link>

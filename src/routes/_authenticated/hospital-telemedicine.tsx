@@ -61,7 +61,7 @@ function HospitalTelemedicinePage() {
   if (loading) {
     return (
       <div className="p-6 flex flex-col items-center justify-center gap-3 min-h-[60vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-[#3D1E6B]" />
+        <Loader2 className="w-8 h-8 animate-spin text-[#0056D2]" />
         <p className="text-sm text-slate-500">Loading online consultations...</p>
       </div>
     )
@@ -72,7 +72,7 @@ function HospitalTelemedicinePage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-black flex items-center gap-2">
-            <Video className="w-7 h-7 text-[#3D1E6B]" /> Online Consultations
+            <Video className="w-7 h-7 text-[#0056D2]" /> Online Consultations
           </h1>
           <p className="text-sm text-slate-500">Doctor sees HMO COVERAGE only - No prices. Can raise unavailable alerts.</p>
         </div>
@@ -80,10 +80,10 @@ function HospitalTelemedicinePage() {
       </div>
 
       <div className="grid gap-2">
-        <Card className="rounded-2xl bg-[#3D1E6B]/5 border-[#3D1E6B]/20">
+        <Card className="rounded-2xl bg-[#0056D2]/5 border-[#0056D2]/20">
           <CardContent className="p-4 flex gap-4 text-xs">
-            <div className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-purple-600" /> <span><strong>PURPLE Badge</strong> = HMO Patient - Shows covered count, NO PRICE</span></div>
-            <div className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-purple-600" /> <span><strong>COVERED</strong> = In HMO tariff</span></div>
+            <div className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-blue-600" /> <span><strong>PURPLE Badge</strong> = HMO Patient - Shows covered count, NO PRICE</span></div>
+            <div className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-blue-600" /> <span><strong>COVERED</strong> = In HMO tariff</span></div>
             <div className="flex items-center gap-2"><Badge className="bg-red-600 text-white text-[10px]">NOT IN TARIFF</Badge> <span>= Raise alert to HMO Desk</span></div>
           </CardContent>
         </Card>
@@ -100,7 +100,7 @@ function HospitalTelemedicinePage() {
       ) : (
         <div className="grid md:grid-cols-2 gap-4">
           {bookings.map((booking: any) => (
-            <Card key={booking.id} className="rounded-2xl border-slate-200 shadow-sm hover:border-[#3D1E6B]/30 transition overflow-hidden">
+            <Card key={booking.id} className="rounded-2xl border-slate-200 shadow-sm hover:border-[#0056D2]/30 transition overflow-hidden">
               <CardHeader className="pb-2">
                 <div className="flex justify-between items-start gap-2">
                   <div>
@@ -112,10 +112,10 @@ function HospitalTelemedicinePage() {
                   <div className="flex flex-col gap-1 items-end">
                     <HmoListBadge patientHmo={booking.patientHmo} hmoCoveredServices={booking.hmoCoveredServices} />
                     {booking.hmoEnrolleeId && <span className="text-[10px] font-mono bg-slate-100 px-2 py-0.5 rounded">{booking.hmoEnrolleeId}</span>}
-                    <Badge className="bg-purple-600 text-white text-[10px]">{booking.status}</Badge>
+                    <Badge className="bg-blue-600 text-white text-[10px]">{booking.status}</Badge>
                   </div>
                 </div>
-                <div className="mt-3 p-2.5 rounded-xl bg-purple-50 border border-purple-100 text-[11px] text-purple-800 font-medium">
+                <div className="mt-3 p-2.5 rounded-xl bg-blue-50 border border-blue-50 text-[11px] text-[#0056D2] font-medium">
                   {booking.hmoStatus}
                 </div>
               </CardHeader>
@@ -156,7 +156,7 @@ function HospitalTelemedicinePage() {
                   </Button>}
                   <Button
                     onClick={() => handleComplete(booking.id)}
-                    className="flex-1 bg-[#FF6B00] hover:bg-[#FF6B00]/90 text-white rounded-xl text-xs font-black"
+                    className="flex-1 bg-[#00A69C] hover:bg-[#00A69C]/90 text-white rounded-xl text-xs font-black"
                   >
                     <CheckCircle2 className="w-4 h-4 mr-1" /> Complete
                   </Button>

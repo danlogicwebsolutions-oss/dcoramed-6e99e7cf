@@ -175,11 +175,11 @@ function Cashier() {
       <div className="space-y-3 text-[13px]">
         {/* TOP KPI ROW - EXACT LIKE SCREENSHOT */}
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-          <Card className="border-t-4 border-t-[#0e7a7a]"><CardContent className="p-3"><div className="text-[11px] text-muted-foreground">Total Sales</div><div className="text-lg font-extrabold">{naira(totalSales)}</div><div className="text-[11px] text-purple-600">▲ Today • {invoicesToday.length} invoices</div></CardContent></Card>
-          <Card className="border-t-4 border-t-[#FF6B00]"><CardContent className="p-3"><div className="text-[11px] text-muted-foreground">Cash in Hand</div><div className="text-lg font-extrabold">{naira(cashInHand)}</div><div className="text-[11px] text-muted-foreground">Collected today</div></CardContent></Card>
+          <Card className="border-t-4 border-t-[#0e7a7a]"><CardContent className="p-3"><div className="text-[11px] text-muted-foreground">Total Sales</div><div className="text-lg font-extrabold">{naira(totalSales)}</div><div className="text-[11px] text-blue-600">▲ Today • {invoicesToday.length} invoices</div></CardContent></Card>
+          <Card className="border-t-4 border-t-[#00A69C]"><CardContent className="p-3"><div className="text-[11px] text-muted-foreground">Cash in Hand</div><div className="text-lg font-extrabold">{naira(cashInHand)}</div><div className="text-[11px] text-muted-foreground">Collected today</div></CardContent></Card>
           <Card className="border-t-4 border-t-blue-500"><CardContent className="p-3"><div className="text-[11px] text-muted-foreground">Card Payments</div><div className="text-lg font-extrabold">{naira(cardPayments)}</div><div className="text-[11px] text-muted-foreground">POS / Transfer / Wallet</div></CardContent></Card>
           <Card className="border-t-4 border-t-amber-500"><CardContent className="p-3"><div className="text-[11px] text-muted-foreground">Pending NHIS Claims</div><div className="text-lg font-extrabold">{naira(pendingNhis)}</div><div className="text-[11px] text-muted-foreground">{claimPending} claims pending</div></CardContent></Card>
-          <Card className="border-t-4 border-t-[#0e7a7a]"><CardContent className="p-3"><div className="text-[11px] text-muted-foreground">Daily Collection</div><div className="text-lg font-extrabold">{naira(dailyCollection)}</div><div className="text-[11px] text-purple-600">▲ {pending.length} pending from reception</div></CardContent></Card>
+          <Card className="border-t-4 border-t-[#0e7a7a]"><CardContent className="p-3"><div className="text-[11px] text-muted-foreground">Daily Collection</div><div className="text-lg font-extrabold">{naira(dailyCollection)}</div><div className="text-[11px] text-blue-600">▲ {pending.length} pending from reception</div></CardContent></Card>
           <Card><CardContent className="p-3"><div className="text-[11px] font-bold">Revenue by Service Type</div><div className="flex items-center gap-2 mt-1"><div className="w-12 h-12 rounded-full shrink-0" style={{ background: donutStyle }} /><div className="text-[10px] leading-tight">{donut.map((d) => <div key={d.k} className="flex items-center gap-1"><span className="w-2 h-2 rounded-full inline-block" style={{ background: d.color }} />{d.k} • {Math.round(d.v / totalRev * 100)}%</div>)}</div></div></CardContent></Card>
         </div>
 
@@ -189,7 +189,7 @@ function Cashier() {
             <div className="font-bold">Patient Search & Active Claim</div>
             <div className="flex gap-2 mt-2"><div className="relative flex-1"><Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by MRN, Name, NHIS ID..." className="pl-8" /></div><Button variant="outline" onClick={() => void load()}><RefreshCw className="h-4 w-4" /></Button></div>
             {selectedPatient ? (
-              <div className="flex flex-wrap gap-2 items-center mt-2 bg-purple-100 border border-purple-100 rounded-lg p-2">
+              <div className="flex flex-wrap gap-2 items-center mt-2 bg-blue-50 border border-blue-50 rounded-lg p-2">
                 <div className="w-8 h-8 rounded-full bg-[#0e7a7a] text-white flex items-center justify-center font-bold">{selectedPatient.full_name.slice(0, 1)}</div>
                 <div><div className="font-bold">{selectedPatient.full_name}</div><div className="text-[11px] text-muted-foreground">MRN: {selectedPatient.hospital_file_number || selectedPatient.mrn || "-"} • NHIS: {selectedPatient.nhis_id || selectedPatient.hmo_enrollee_id || "-"}</div></div>
                 <Badge className="bg-[#0e7a7a]">Patient Selected</Badge>
@@ -198,7 +198,7 @@ function Cashier() {
               </div>
             ) : <p className="text-sm text-muted-foreground mt-2">{loading ? "Loading..." : "No pending patient. Reception sends private patients here."}</p>}
             {/* Pending list - click to select */}
-            <div className="flex gap-2 overflow-x-auto mt-2 pb-1">{filteredPending.map((e) => { const p = patientOf(e.hospital_patient_id); return <button key={e.id} onClick={() => setSelectedEncId(e.id)} className={`shrink-0 text-left border rounded-lg px-2 py-1 text-[11px] ${selectedEnc?.id === e.id ? "border-[#0e7a7a] bg-purple-100" : "bg-white"}`}><div className="font-bold">{p?.full_name}</div><div>{p?.hospital_file_number || p?.mrn} • {naira(invoiceOf(e.id)?.total_kobo ?? 0)}</div></button>; })}</div>
+            <div className="flex gap-2 overflow-x-auto mt-2 pb-1">{filteredPending.map((e) => { const p = patientOf(e.hospital_patient_id); return <button key={e.id} onClick={() => setSelectedEncId(e.id)} className={`shrink-0 text-left border rounded-lg px-2 py-1 text-[11px] ${selectedEnc?.id === e.id ? "border-[#0e7a7a] bg-blue-50" : "bg-white"}`}><div className="font-bold">{p?.full_name}</div><div>{p?.hospital_file_number || p?.mrn} • {naira(invoiceOf(e.id)?.total_kobo ?? 0)}</div></button>; })}</div>
 
             <div className="font-bold mt-4">Clinical Billing Cart (itemized)</div>
             <div className="border rounded-lg overflow-hidden mt-2">
@@ -217,14 +217,14 @@ function Cashier() {
             <div className="text-[11px] text-muted-foreground">Actions:</div>
             <div className="grid grid-cols-2 gap-2">
               <Button className="bg-[#0e7a7a]" onClick={() => setShowAddService(true)}>ADD SERVICE</Button>
-              <Button className="bg-orange-500 hover:bg-orange-600" onClick={() => navigate({ to: "/hospital-billing" })}>APPLY TO NHIS</Button>
+              <Button className="bg-[#00A69C] hover:bg-[#00857D]" onClick={() => navigate({ to: "/hospital-billing" })}>APPLY TO NHIS</Button>
               <Button variant="outline" onClick={() => navigate({ to: "/hospital-billing" })}>CLAIM SERVICES</Button>
               <Button variant="outline" onClick={() => { if (selectedPatient) toast.success(`Claim copy for ${selectedPatient.full_name} - NHIS: ${selectedPatient.nhis_id || selectedPatient.hmo_enrollee_id || "-"}`); else toast.error("Select a patient first"); }}>CLAIM COPY / ID</Button>
             </div>
             <div className="text-[11px] font-bold">Payment Modes</div>
             <div className="grid grid-cols-2 gap-2">
               {(["cash", "transfer", "pos", "wallet"] as const).map((m) => (
-                <button key={m} onClick={() => setMethod(m)} className={`border rounded-lg px-2 py-2 flex items-center gap-2 capitalize text-left ${method === m ? "border-[#0e7a7a] bg-purple-100 font-bold" : ""}`}>
+                <button key={m} onClick={() => setMethod(m)} className={`border rounded-lg px-2 py-2 flex items-center gap-2 capitalize text-left ${method === m ? "border-[#0e7a7a] bg-blue-50 font-bold" : ""}`}>
                   {m === "cash" && <Banknote className="h-4 w-4" />} {m === "transfer" && <Smartphone className="h-4 w-4" />} {m === "pos" && <CreditCard className="h-4 w-4" />} {m === "wallet" && <Wallet className="h-4 w-4" />} {m === "pos" ? "POS Terminal" : m}
                 </button>
               ))}
@@ -232,7 +232,7 @@ function Cashier() {
             <div className="text-[12px] flex justify-between"><span>Copay Due</span><b>{naira(selBalance)}</b></div>
             <Button disabled={!selectedEnc || busyId === selectedEnc.id || selBalance <= 0} onClick={() => selectedEnc && void collect(selectedEnc, method)} className="w-full bg-[#0e7a7a] hover:bg-[#0a5c5c] h-11 text-[15px] font-bold">{busyId ? "Processing..." : `Process Payment • ${naira(selBalance)} → Triage`}</Button>
             <Button variant="outline" className="w-full" onClick={() => toast.success("Receipt ready - print from browser (Ctrl+P)")}>Print Receipt</Button>
-            <div className="bg-purple-100 border rounded-lg p-2 text-[11px]"><b>Analytical Insights (Daily) (Saturated)</b><div className="mt-1">• {pending.length} pending • {claimPaid} paid • Collection rate {invoices.length ? Math.round((claimPaid / invoices.length) * 100) : 0}%</div><div>Copay History: {naira(cashInHand)} collected today</div></div>
+            <div className="bg-blue-50 border rounded-lg p-2 text-[11px]"><b>Analytical Insights (Daily) (Saturated)</b><div className="mt-1">• {pending.length} pending • {claimPaid} paid • Collection rate {invoices.length ? Math.round((claimPaid / invoices.length) * 100) : 0}%</div><div>Copay History: {naira(cashInHand)} collected today</div></div>
           </CardContent></Card>
         </div>
 
@@ -265,13 +265,13 @@ function Cashier() {
               </div>
             )}
             <table className="w-full text-[12px] mt-2"><thead className="bg-gray-100"><tr><th className="text-left p-2">Tx ID</th><th className="text-left p-2">Date / Time</th><th className="text-left p-2">Patient</th><th className="text-right p-2">Total Amount</th><th className="text-left p-2">HMO Code</th><th className="text-left p-2">Payment Mode</th><th className="text-left p-2">Status</th></tr></thead>
-              <tbody>{invoices.filter((x) => (!fromDate || new Date(x.created_at) >= new Date(fromDate)) && (!toDate || new Date(x.created_at) <= new Date(toDate + 'T23:59:59'))).slice(0, 20).map((inv) => { const e = encounters.find((x) => x.id === inv.encounter_id); const p = e ? patientOf(e.hospital_patient_id) : undefined; return <tr key={inv.id} className="border-t"><td className="p-2">{inv.id.slice(0, 8)}</td><td className="p-2">{new Date(inv.created_at).toLocaleString()}</td><td className="p-2">{p?.full_name ?? "-"}</td><td className="p-2 text-right font-bold">{naira(inv.total_kobo)}</td><td className="p-2">{p?.hmo_enrollee_id || "-"}</td><td className="p-2">Cash</td><td className="p-2"><Badge className={inv.status === "paid" ? "bg-purple-600" : "bg-amber-500"}>{inv.status === "paid" ? "Paid" : "Pending"}</Badge></td></tr>; })}
+              <tbody>{invoices.filter((x) => (!fromDate || new Date(x.created_at) >= new Date(fromDate)) && (!toDate || new Date(x.created_at) <= new Date(toDate + 'T23:59:59'))).slice(0, 20).map((inv) => { const e = encounters.find((x) => x.id === inv.encounter_id); const p = e ? patientOf(e.hospital_patient_id) : undefined; return <tr key={inv.id} className="border-t"><td className="p-2">{inv.id.slice(0, 8)}</td><td className="p-2">{new Date(inv.created_at).toLocaleString()}</td><td className="p-2">{p?.full_name ?? "-"}</td><td className="p-2 text-right font-bold">{naira(inv.total_kobo)}</td><td className="p-2">{p?.hmo_enrollee_id || "-"}</td><td className="p-2">Cash</td><td className="p-2"><Badge className={inv.status === "paid" ? "bg-blue-600" : "bg-amber-500"}>{inv.status === "paid" ? "Paid" : "Pending"}</Badge></td></tr>; })}
                 {!invoices.length && <tr><td colSpan={7} className="p-3 text-center text-muted-foreground">No transactions yet</td></tr>}
               </tbody></table>
           </CardContent></Card>
           <Card className="lg:col-span-4"><CardContent className="p-3">
             <div className="font-bold">Claim Status Breakdown</div>
-            <div className="flex gap-3 mt-2 text-center"><div className="flex-1 border rounded-lg p-2"><div className="text-lg font-extrabold text-purple-600">{claimPaid}</div><div className="text-[11px]">Paid</div></div><div className="flex-1 border rounded-lg p-2"><div className="text-lg font-extrabold text-amber-600">{claimPending}</div><div className="text-[11px]">Pending / Vetting</div></div><div className="flex-1 border rounded-lg p-2"><div className="text-lg font-extrabold">{invoices.length}</div><div className="text-[11px]">Total</div></div></div>
+            <div className="flex gap-3 mt-2 text-center"><div className="flex-1 border rounded-lg p-2"><div className="text-lg font-extrabold text-blue-600">{claimPaid}</div><div className="text-[11px]">Paid</div></div><div className="flex-1 border rounded-lg p-2"><div className="text-lg font-extrabold text-amber-600">{claimPending}</div><div className="text-[11px]">Pending / Vetting</div></div><div className="flex-1 border rounded-lg p-2"><div className="text-lg font-extrabold">{invoices.length}</div><div className="text-[11px]">Total</div></div></div>
             <div onClick={() => navigate({ to: "/hospital-billing" })} className="mt-3 bg-amber-50 border border-amber-200 rounded-lg p-2 text-[12px] cursor-pointer hover:bg-amber-100"><b>⚠️ NHIS Vetting Required - Click to Open →</b><div>{claimPending} claims need vetting before NHIS payment. Open Billing → Vetting Queue.</div></div>
             <div className="mt-2 text-[11px] text-muted-foreground">Nigerian currency maintained: Naira (₦) • NHIS Data Protection Act Nigeria</div>
           </CardContent></Card>

@@ -95,7 +95,7 @@ function FamilyDashboard() {
       </div>
 
       <div className="grid md:grid-cols-3 gap-4">
-        <Card className="bg-purple-600 text-white"><CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="h-5 w-5" /> Your Balance</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold">₦{session.wallet.naira.toLocaleString()}</p><p className="text-xs opacity-80 mt-1">Available for treatment at hospital</p></CardContent></Card>
+        <Card className="bg-blue-600 text-white"><CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="h-5 w-5" /> Your Balance</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold">₦{session.wallet.naira.toLocaleString()}</p><p className="text-xs opacity-80 mt-1">Available for treatment at hospital</p></CardContent></Card>
         <Card><CardHeader><CardTitle className="flex items-center gap-2"><Users className="h-5 w-5" /> Family Members</CardTitle></CardHeader><CardContent><p className="text-3xl font-bold">{familyData?.patients?.length || 1}</p><p className="text-xs text-muted-foreground">Linked to same family account</p></CardContent></Card>
         <FamilyQR familyCode={familyData?.family?.family_code || session.family?.family_code || "----"} familyName={familyData?.family?.family_name || session.family?.family_name || session.patient.full_name} phone={session.patient.phone} />
  <Card><CardHeader><CardTitle>Family Code (Text)</CardTitle></CardHeader><CardContent><Badge variant="outline" className="text-lg font-mono">{familyData?.family?.family_code || session.family?.family_code || "—"}</Badge><p className="text-xs text-muted-foreground mt-2">Share with reception to link treatment</p></CardContent></Card>

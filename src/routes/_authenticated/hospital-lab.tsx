@@ -209,13 +209,13 @@ function HospitalLab() {
     <HospitalPortalShell module="private_emr" ctx={ctx} title="Laboratory & Pathology Suite" description="Manage laboratory requisitions, capture structured parameter results, attach reports, and publish findings." allowed={["lab_scientist", "hospital_admin", "doctor", "nurse"]}>
       <StaffSessionBanner />
       <div className="space-y-6">
-        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-purple-800 bg-[#3D1E6B] p-6 text-white md:flex-row md:items-center">
+        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-[#0056D2] bg-[#0056D2] p-6 text-white md:flex-row md:items-center">
           <div>
-            <div className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-purple-200"><Building2 className="h-4 w-4" />{hospitalName} · Medical Laboratory & Pathology</div>
+            <div className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-100"><Building2 className="h-4 w-4" />{hospitalName} · Medical Laboratory & Pathology</div>
             <h1 className="text-2xl font-black tracking-tight">Laboratory Workstation & Analysis Center</h1>
-            <p className="mt-1 text-xs text-purple-100">Record measured results, verify applicable reference intervals, and sign off reports.</p>
+            <p className="mt-1 text-xs text-blue-50">Record measured results, verify applicable reference intervals, and sign off reports.</p>
           </div>
-          <Button onClick={() => void loadLabOrders()} variant="outline" className="gap-2 border-purple-600 bg-purple-800 text-xs font-bold text-white hover:bg-purple-800"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />Refresh queue</Button>
+          <Button onClick={() => void loadLabOrders()} variant="outline" className="gap-2 border-blue-600 bg-[#0056D2] text-xs font-bold text-white hover:bg-[#0056D2]"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />Refresh queue</Button>
         </section>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <MetricCard title="Pending lab tests" value={pendingOrders.length} icon={<Clock className="h-6 w-6" />} tone="amber" />
@@ -237,7 +237,7 @@ function HospitalLab() {
       <Dialog open={Boolean(selectedOrder)} onOpenChange={(open) => { if (!open) closeEditor(); }}>
         <DialogContent className="max-h-[92vh] max-w-6xl overflow-y-auto rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-extrabold"><FlaskConical className="h-5 w-5 text-purple-800" />{editingCompleted ? "Edit & Resend Completed Report" : selectedTest ? `Enter Values & Send — ${selectedTest}` : "Enter Lab Values & Sign Report"}</DialogTitle>
+            <DialogTitle className="flex items-center gap-2 text-base font-extrabold"><FlaskConical className="h-5 w-5 text-[#0056D2]" />{editingCompleted ? "Edit & Resend Completed Report" : selectedTest ? `Enter Values & Send — ${selectedTest}` : "Enter Lab Values & Sign Report"}</DialogTitle>
             <DialogDescription>
               Patient: <strong>{selectedOrder?.patient?.full_name ?? "Unknown patient"}</strong> ({selectedOrder?.patient?.mrn ?? "No MRN"}) · Test: <strong>{selectedTest ?? selectedOrder?.tests.join(", ")}</strong>
             </DialogDescription>
@@ -261,7 +261,7 @@ function HospitalLab() {
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" disabled={uploading} onClick={closeEditor}>Cancel</Button>
-              <Button type="submit" disabled={uploading || !parametersComplete} className="gap-2 bg-[#FF6B00] text-white hover:bg-[#FF6B00]">
+              <Button type="submit" disabled={uploading || !parametersComplete} className="gap-2 bg-[#00A69C] text-white hover:bg-[#00A69C]">
                 {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : editingCompleted ? <Send className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
                 {uploading ? "Sending…" : editingCompleted ? "Save & resend corrected report" : selectedTest ? `Send ${selectedTest} result` : "Verify & publish results"}
               </Button>
@@ -274,7 +274,7 @@ function HospitalLab() {
 }
 
 function MetricCard({ title, value, icon, tone }: { title: string; value: number; icon: ReactNode; tone: "amber" | "teal" | "blue" }) {
-  const color = { amber: "border-amber-200 bg-amber-50 text-amber-700", teal: "border-purple-200 bg-purple-100 text-purple-800", blue: "border-blue-200 bg-blue-50 text-blue-700" }[tone];
+  const color = { amber: "border-amber-200 bg-amber-50 text-amber-700", teal: "border-blue-100 bg-blue-50 text-[#0056D2]", blue: "border-blue-200 bg-blue-50 text-blue-700" }[tone];
   return <Card className="rounded-2xl border-slate-200 bg-white shadow-sm"><CardContent className="flex items-center justify-between p-5"><div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">{title}</p><p className="mt-1 text-2xl font-black text-slate-900">{value}</p></div><div className={`grid h-12 w-12 place-items-center rounded-2xl border ${color}`}>{icon}</div></CardContent></Card>;
 }
 
@@ -284,11 +284,11 @@ function OrderList({ orders, pending = false, onOpen, loading }: { orders: LabOr
   return <div className="space-y-4">{orders.map((order) => (
     <Card key={order.id} className="rounded-2xl border-slate-200 bg-white shadow-sm">
       <CardHeader className="pb-3"><div className="flex flex-wrap items-start justify-between gap-3"><div className="space-y-1"><CardTitle className="text-base">{order.patient?.full_name ?? "Unknown patient"}</CardTitle><p className="text-xs text-muted-foreground">MRN: {order.patient?.mrn ?? "—"} · Requested {new Date(order.created_at).toLocaleString()}</p></div><Badge variant={pending ? "secondary" : "default"}>{pending ? order.status.replaceAll("_", " ") : "Completed"}</Badge></div></CardHeader>
-      <CardContent className="space-y-3"><p className="text-sm font-semibold text-purple-800">Tests: {order.tests.join(", ") || "No tests listed"}</p>
+      <CardContent className="space-y-3"><p className="text-sm font-semibold text-[#0056D2]">Tests: {order.tests.join(", ") || "No tests listed"}</p>
         {order.clinical_notes ? <p className="text-sm text-slate-600"><strong>Clinical notes:</strong> {order.clinical_notes}</p> : null}
         {!pending && order.results ? <pre className="overflow-x-auto whitespace-pre-wrap rounded-xl border bg-slate-50 p-4 font-mono text-xs leading-relaxed text-slate-700">{order.results}</pre> : null}
-        {order.result_image_url ? <a href={order.result_image_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-purple-800 hover:underline"><ExternalLink className="h-4 w-4" />View attached report</a> : null}
-        {pending ? <div className="space-y-2">{order.tests.map((testName) => { const sent = (order.results ?? "").includes(`=== TEST: ${testName} ===`); return (<div key={testName} className="flex items-center justify-between gap-2 rounded-xl border p-2"><span className="text-sm font-medium">{testName} {sent ? <Badge className="bg-purple-100 text-purple-800">Sent ✓</Badge> : <Badge variant="secondary">Pending</Badge>}</span><Button disabled={sent} onClick={() => onOpen(order, false, testName)} className="gap-2 rounded-xl bg-purple-800 text-white hover:bg-purple-800"><Send className="h-4 w-4" />{sent ? "Sent" : `Send ${testName}`}</Button></div>); })}<p className="text-xs text-slate-500">Send each test as soon as it is ready. Order completes when the last test is sent.</p></div> : <Button onClick={() => onOpen(order, true)} variant="outline" className="gap-2 rounded-xl border-purple-200 text-purple-800 hover:bg-purple-100"><Pencil className="h-4 w-4" />Edit & resend</Button>}
+        {order.result_image_url ? <a href={order.result_image_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0056D2] hover:underline"><ExternalLink className="h-4 w-4" />View attached report</a> : null}
+        {pending ? <div className="space-y-2">{order.tests.map((testName) => { const sent = (order.results ?? "").includes(`=== TEST: ${testName} ===`); return (<div key={testName} className="flex items-center justify-between gap-2 rounded-xl border p-2"><span className="text-sm font-medium">{testName} {sent ? <Badge className="bg-blue-50 text-[#0056D2]">Sent ✓</Badge> : <Badge variant="secondary">Pending</Badge>}</span><Button disabled={sent} onClick={() => onOpen(order, false, testName)} className="gap-2 rounded-xl bg-[#0056D2] text-white hover:bg-[#0056D2]"><Send className="h-4 w-4" />{sent ? "Sent" : `Send ${testName}`}</Button></div>); })}<p className="text-xs text-slate-500">Send each test as soon as it is ready. Order completes when the last test is sent.</p></div> : <Button onClick={() => onOpen(order, true)} variant="outline" className="gap-2 rounded-xl border-blue-100 text-[#0056D2] hover:bg-blue-50"><Pencil className="h-4 w-4" />Edit & resend</Button>}
       </CardContent>
     </Card>
   ))}</div>;

@@ -392,7 +392,7 @@ function DoctorWorkstation() {
                   })}
                 </div>
                 <button onClick={() => setReviewOnly((v) => !v)} className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary underline">
-                  {reviewOnly ? "Show all patients" : `${reviewCount} waiting for review`} →<button onClick={()=>window.location.href="/hospital-patients"} className="ml-2 bg-[#3D1E6B] text-white px-3 py-1.5 rounded-full text-[11px] font-bold">👤 View Patient Profile →</button>
+                  {reviewOnly ? "Show all patients" : `${reviewCount} waiting for review`} →<button onClick={()=>window.location.href="/hospital-patients"} className="ml-2 bg-[#0056D2] text-white px-3 py-1.5 rounded-full text-[11px] font-bold">👤 View Patient Profile →</button>
                 </button>
               </section>
 
