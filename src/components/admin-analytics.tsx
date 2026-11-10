@@ -38,7 +38,7 @@ export function AdminAnalytics() {
     <section className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-md p-6">
       <div className="flex items-center justify-between mb-5">
         <div className="flex items-center gap-2">
-          <TrendingUp className="h-4 w-4 text-emerald-400" />
+          <TrendingUp className="h-4 w-4 text-purple-500" />
           <h2 className="font-semibold text-white">Live platform analytics</h2>
         </div>
         <Button variant="outline" size="sm" onClick={load} disabled={busy} className="border-white/20 bg-transparent text-slate-200 hover:bg-white/10">
@@ -64,7 +64,7 @@ export function AdminAnalytics() {
               {data.recent.map((d) => (
                 <div key={d.day} className="flex-1 flex flex-col items-center gap-1.5">
                   <div
-                    className="w-full rounded-t-md bg-gradient-to-t from-emerald-600 to-teal-400"
+                    className="w-full rounded-t-md bg-gradient-to-t from-purple-600 to-purple-500"
                     style={{ height: `${(d.bookings / peak) * 88}px`, minHeight: 3 }}
                     title={`${d.bookings} bookings · ${ngn(d.grossNgn)}`}
                   />
@@ -83,7 +83,7 @@ function Stat({ icon: Icon, label, value, sub }: { icon: any; label: string; val
   return (
     <div className="rounded-xl border border-white/10 bg-black/30 p-4">
       <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-slate-400">
-        <Icon className="h-3.5 w-3.5 text-emerald-400" /> {label}
+        <Icon className="h-3.5 w-3.5 text-purple-500" /> {label}
       </div>
       <div className="mt-2 text-2xl font-semibold text-white">{value}</div>
       <div className="mt-1 text-xs text-slate-400">{sub}</div>

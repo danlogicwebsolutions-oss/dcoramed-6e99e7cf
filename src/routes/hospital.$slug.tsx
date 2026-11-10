@@ -32,11 +32,11 @@ function HospitalProfile() {
   return (
     <div className="max-w-4xl mx-auto p-6 space-y-6">
       <div className="flex gap-4 items-center">
-        {logo ? <img src={logo} className="w-24 h-24 rounded-2xl object-cover" alt={h.name} /> : <div className="w-24 h-24 rounded-2xl bg-teal-100 flex items-center justify-center"><Building2 className="w-10 h-10 text-teal-700" /></div>}
+        {logo ? <img src={logo} className="w-24 h-24 rounded-2xl object-cover" alt={h.name} /> : <div className="w-24 h-24 rounded-2xl bg-purple-100 flex items-center justify-center"><Building2 className="w-10 h-10 text-purple-800" /></div>}
         <div>
           <h1 className="text-3xl font-bold">{h.name}</h1>
           <p className="text-muted-foreground flex items-center gap-1"><MapPin className="w-4 h-4" />{h.city} • {h.address}</p>
-          <p className="font-bold text-teal-700 mt-1">₦{fee.toLocaleString()} / Online Consultation</p>
+          <p className="font-bold text-purple-800 mt-1">₦{fee.toLocaleString()} / Online Consultation</p>
         </div>
       </div>
       <p>{h.about || "Verified hospital on D-Coramed."}</p>

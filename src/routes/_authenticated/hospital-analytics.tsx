@@ -46,7 +46,7 @@ function HospitalAnalytics() {
       <div className="space-y-6">
         <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-slate-500 text-xs font-bold uppercase tracking-wider mb-1"><BarChart3 className="w-4 h-4 text-[#0f766e]" /> {ctx.hospital?.name ?? "Hospital"} • Reports</div>
+            <div className="flex items-center gap-2 text-slate-500 text-xs font-bold uppercase tracking-wider mb-1"><BarChart3 className="w-4 h-4 text-[#3D1E6B]" /> {ctx.hospital?.name ?? "Hospital"} • Reports</div>
             <h1 className="text-2xl font-black tracking-tight text-slate-900">Reporting</h1>
             <p className="text-slate-500 text-xs mt-1">Billing • Visits • Patients • Wallets — live counts from your hospital</p>
           </div>
@@ -57,14 +57,14 @@ function HospitalAnalytics() {
         </div>
 
         <div className="grid gap-4 grid-cols-2 md:grid-cols-4">
-          <Card className="rounded-2xl border-slate-200 shadow-sm"><CardHeader className="pb-2"><CardTitle className="text-xs font-bold text-slate-500 uppercase flex gap-1.5 items-center"><Receipt className="w-3.5 h-3.5 text-[#0f766e]" /> Encounters</CardTitle></CardHeader><CardContent className="text-2xl font-black">{counts.encounters}</CardContent></Card>
-          <Card className="rounded-2xl border-slate-200 shadow-sm"><CardHeader className="pb-2"><CardTitle className="text-xs font-bold text-slate-500 uppercase flex gap-1.5 items-center"><Users className="w-3.5 h-3.5 text-[#0f766e]" /> Patients</CardTitle></CardHeader><CardContent className="text-2xl font-black">{counts.patients}</CardContent></Card>
-          <Card className="rounded-2xl border-slate-200 shadow-sm"><CardHeader className="pb-2"><CardTitle className="text-xs font-bold text-slate-500 uppercase flex gap-1.5 items-center"><Wallet className="w-3.5 h-3.5 text-[#0f766e]" /> Wallet Txns</CardTitle></CardHeader><CardContent className="text-2xl font-black">{counts.wallets}</CardContent></Card>
-          <Card className="rounded-2xl border-slate-200 shadow-sm bg-teal-50/50"><CardHeader className="pb-2"><CardTitle className="text-xs font-bold text-teal-700 uppercase flex gap-1.5 items-center"><TrendingUp className="w-3.5 h-3.5" /> Status</CardTitle></CardHeader><CardContent><Badge className="bg-[#0f766e] text-white">LIVE</Badge></CardContent></Card>
+          <Card className="rounded-2xl border-slate-200 shadow-sm"><CardHeader className="pb-2"><CardTitle className="text-xs font-bold text-slate-500 uppercase flex gap-1.5 items-center"><Receipt className="w-3.5 h-3.5 text-[#3D1E6B]" /> Encounters</CardTitle></CardHeader><CardContent className="text-2xl font-black">{counts.encounters}</CardContent></Card>
+          <Card className="rounded-2xl border-slate-200 shadow-sm"><CardHeader className="pb-2"><CardTitle className="text-xs font-bold text-slate-500 uppercase flex gap-1.5 items-center"><Users className="w-3.5 h-3.5 text-[#3D1E6B]" /> Patients</CardTitle></CardHeader><CardContent className="text-2xl font-black">{counts.patients}</CardContent></Card>
+          <Card className="rounded-2xl border-slate-200 shadow-sm"><CardHeader className="pb-2"><CardTitle className="text-xs font-bold text-slate-500 uppercase flex gap-1.5 items-center"><Wallet className="w-3.5 h-3.5 text-[#3D1E6B]" /> Wallet Txns</CardTitle></CardHeader><CardContent className="text-2xl font-black">{counts.wallets}</CardContent></Card>
+          <Card className="rounded-2xl border-slate-200 shadow-sm bg-purple-100/50"><CardHeader className="pb-2"><CardTitle className="text-xs font-bold text-purple-800 uppercase flex gap-1.5 items-center"><TrendingUp className="w-3.5 h-3.5" /> Status</CardTitle></CardHeader><CardContent><Badge className="bg-[#3D1E6B] text-white">LIVE</Badge></CardContent></Card>
         </div>
 
         <Card className="rounded-2xl border-slate-200 shadow-sm"><CardContent className="p-6">
-          <div className="flex justify-between items-center pb-3 border-b border-slate-100"><p className="font-extrabold text-sm">Reports Overview</p><Badge variant="outline" className="bg-teal-50 text-teal-800 border-teal-200">Live Data</Badge></div>
+          <div className="flex justify-between items-center pb-3 border-b border-slate-100"><p className="font-extrabold text-sm">Reports Overview</p><Badge variant="outline" className="bg-purple-100 text-purple-800 border-purple-200">Live Data</Badge></div>
           <p className="p-8 text-center text-xs text-slate-400 font-medium">Full charts — daily revenue, HMO vs Private, NHIS claims — come next.<br/>Counts above are already live from your hospital tables.</p>
         </CardContent></Card>
       </div>

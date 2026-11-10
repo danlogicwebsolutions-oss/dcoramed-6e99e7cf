@@ -11,10 +11,10 @@ type Stat = { label: string; value: number; hint: string; tone: Tone; icon: any 
 
 const TONE: Record<Tone, { wrap: string; chip: string; value: string; bar: string }> = {
   green: {
-    wrap: "from-emerald-500/15 to-emerald-500/5 border-emerald-500/30",
-    chip: "bg-emerald-500/20 text-emerald-600 dark:text-emerald-300",
-    value: "text-emerald-600 dark:text-emerald-300",
-    bar: "bg-emerald-500",
+    wrap: "from-purple-600/15 to-purple-600/5 border-purple-600/30",
+    chip: "bg-purple-600/20 text-purple-600 dark:text-purple-300",
+    value: "text-purple-600 dark:text-purple-300",
+    bar: "bg-purple-600",
   },
   yellow: {
     wrap: "from-amber-400/20 to-amber-400/5 border-amber-400/40",

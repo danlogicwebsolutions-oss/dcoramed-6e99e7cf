@@ -22,7 +22,7 @@ export function TopBar() {
         <div className="flex items-center gap-2 text-sm font-semibold">
           <span className="grid h-7 w-7 place-items-center rounded-md bg-primary text-primary-foreground text-xs">D</span>
           <span className="hidden sm:inline">D-Coramed</span>
-          <span className="hidden md:inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600">
+          <span className="hidden md:inline-flex items-center gap-1 rounded-full bg-purple-600/10 px-2 py-0.5 text-[11px] font-medium text-purple-600">
             <Wifi className="h-3 w-3" /> Live Sync On
           </span>
         </div>

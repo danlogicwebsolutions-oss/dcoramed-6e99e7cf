@@ -45,7 +45,7 @@ function FamilyLoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-emerald-50 to-teal-50 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-purple-100 to-purple-100 p-4">
       <Card className="w-full max-w-md shadow-xl">
         <CardHeader><CardTitle className="text-2xl">Family Patient Login</CardTitle><p className="text-sm text-muted-foreground">Login with phone number. Password is last 6 digits of phone.</p></CardHeader>
         <CardContent>

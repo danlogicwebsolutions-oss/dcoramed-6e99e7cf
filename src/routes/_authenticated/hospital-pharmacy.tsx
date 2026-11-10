@@ -245,7 +245,7 @@ function PharmacyStation() {
                         </div>
                       ) : (
                         <div className="flex items-center gap-2">
-                          <Badge className={i.release_status === "partial" ? "bg-amber-500 text-white hover:bg-amber-500" : "bg-emerald-600 text-white hover:bg-emerald-600"}>
+                          <Badge className={i.release_status === "partial" ? "bg-amber-500 text-white hover:bg-amber-500" : "bg-purple-600 text-white hover:bg-purple-600"}>
                             {i.release_status === "partial" ? "PARTIALLY PAID" : i.release_status === "released" ? (i.payer_type === "hmo" ? "HMO APPROVED" : "CLEARED") : "PAID"}
                           </Badge>
                           <Button size="sm" disabled={busy !== null || !canDispensePrescription(i, e.stage)} onClick={() => dispense(i)}>Dispense</Button>

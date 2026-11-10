@@ -365,7 +365,7 @@ function LabReviewUpdate({
   return (
     <div className="mt-4 space-y-2 border-t border-border/60 pt-4">
       <h4 className="font-medium text-sm flex items-center gap-2">
-        <CheckCircle2 className="h-3 w-3 text-green-500" /> Review & Update
+        <CheckCircle2 className="h-3 w-3 text-purple-600" /> Review & Update
       </h4>
       <div className="space-y-2">
         <label className="block text-sm font-medium mb-1">Result Notes</label>

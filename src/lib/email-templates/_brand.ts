@@ -4,7 +4,7 @@ export const BRAND = {
   navy: '#0F172A',
   navySoft: '#1E293B',
   teal: '#14B8A6',
-  tealDark: '#0D9488',
+  tealDark: '#6D4C9A',
   slate: '#475569',
   border: '#E2E8F0',
   siteName: 'D-Coramed',

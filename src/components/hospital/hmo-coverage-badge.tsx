@@ -124,11 +124,11 @@ export function HmoCoverageBadge({ hospitalId, bookingId, encounterId, patientHm
 
   return (
     <div className="space-y-2">
-      <div className={`flex items-center justify-between p-3 rounded-xl border-2 ${coverage?.covered === false ? 'bg-red-50 border-red-200' : coverage?.covered ? 'bg-emerald-50 border-emerald-200' : 'bg-purple-50 border-purple-200'}`}>
+      <div className={`flex items-center justify-between p-3 rounded-xl border-2 ${coverage?.covered === false ? 'bg-red-50 border-red-200' : coverage?.covered ? 'bg-purple-100 border-purple-200' : 'bg-purple-50 border-purple-200'}`}>
         <div className="flex items-center gap-2">
           {loading ? <Loader2 className="w-4 h-4 animate-spin text-purple-600" /> :
             coverage?.covered === false ? <AlertTriangle className="w-4 h-4 text-red-600" /> :
-            coverage?.covered ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> :
+            coverage?.covered ? <CheckCircle2 className="w-4 h-4 text-purple-600" /> :
             <ShieldCheck className="w-4 h-4 text-purple-600" />
           }
           <div>

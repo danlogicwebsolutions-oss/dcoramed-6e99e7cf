@@ -199,7 +199,7 @@ function HospitalHRMSPremium() {
     if (!win) return;
     win.document.write(`
     <html><head><title>Payslip - ${p.staff_name}</title>
-    <style>body{font-family:Inter,Arial;padding:32px;color:#0f172a;background:#f8fafc} .card{max-width:720px;margin:auto;background:white;border:1px solid #e2e8f0;border-radius:24px;overflow:hidden;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05)} .header{background:#0f766e;color:white;padding:28px;display:flex;justify-content:space-between;align-items:center} .row{display:flex;justify-content:space-between;padding:14px 28px;border-bottom:1px solid #f1f5f9;font-size:13px} .row b{font-weight:700;color:#0f172a} .net{background:#f0fdf4;color:#166534;padding:20px 28px;display:flex;justify-content:space-between;font-weight:800;font-size:18px;border-top:2px solid #bbf7d0} @media print{.no-print{display:none}}</style></head>
+    <style>body{font-family:Inter,Arial;padding:32px;color:#0f172a;background:#f8fafc} .card{max-width:720px;margin:auto;background:white;border:1px solid #e2e8f0;border-radius:24px;overflow:hidden;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05)} .header{background:#3D1E6B;color:white;padding:28px;display:flex;justify-content:space-between;align-items:center} .row{display:flex;justify-content:space-between;padding:14px 28px;border-bottom:1px solid #f1f5f9;font-size:13px} .row b{font-weight:700;color:#0f172a} .net{background:#f0fdf4;color:#166534;padding:20px 28px;display:flex;justify-content:space-between;font-weight:800;font-size:18px;border-top:2px solid #bbf7d0} @media print{.no-print{display:none}}</style></head>
     <body><div class="card">
       <div class="header"><div><h2 style="margin:0;font-size:20px;letter-spacing:-0.025em">${hospitalName.toUpperCase()}</h2><p style="margin:4px 0 0;font-size:11px;letter-spacing:0.15em;opacity:0.9">OFFICIAL PAYSLIP • ${p.month || '2026-05'}</p></div><div style="text-align:right"><p style="margin:0;font-weight:700;font-size:15px">${p.staff_name}</p><p style="margin:4px 0 0;font-size:11px;opacity:0.9">${p.staff_role} • ${staffInfo?.employee_id || ''}</p></div></div>
       <div class="row"><span>Employee ID</span><b>${staffInfo?.employee_id || 'EMP-xxx'}</b></div>
@@ -207,7 +207,7 @@ function HospitalHRMSPremium() {
       <div class="row"><span>Bank Details</span><b>${staffInfo?.bank_name || 'Bank'} • ${staffInfo?.account_no || '********'}</b></div>
       <div style="padding:16px 28px 8px;font-weight:700;font-size:11px;letter-spacing:0.1em;color:#64748b;background:#f8fafc">EARNINGS</div>
       <div class="row"><span>Basic Salary</span><b>₦${Number(p.basic_salary || 0).toLocaleString()}</b></div>
-      <div class="row"><span>Allowances (Housing, Transport, Hazard)</span><b style="color:#059669">+₦${Number(p.allowances || 0).toLocaleString()}</b></div>
+      <div class="row"><span>Allowances (Housing, Transport, Hazard)</span><b style="color:#FF6B00">+₦${Number(p.allowances || 0).toLocaleString()}</b></div>
       <div class="row"><span>Gross Pay</span><b>₦${Number((p.basic_salary || 0) + (p.allowances || 0)).toLocaleString()}</b></div>
       <div style="padding:16px 28px 8px;font-weight:700;font-size:11px;letter-spacing:0.1em;color:#64748b;background:#f8fafc">STATUTORY DEDUCTIONS</div>
       <div class="row"><span>PAYE Tax (LIRS)</span><b style="color:#dc2626">-₦${Number(p.paye || 0).toLocaleString()}</b></div>
@@ -216,7 +216,7 @@ function HospitalHRMSPremium() {
       <div class="row"><span>Other Deductions</span><b style="color:#dc2626">-₦${Number((p.deductions || 0) - (p.pension || 0) - (p.nhis || 0) - (p.paye || 0)).toLocaleString()}</b></div>
       <div class="net"><span>NET PAYABLE</span><span>₦${Number(p.net_pay || 0).toLocaleString()}</span></div>
       <div style="padding:20px 28px;font-size:11px;color:#64748b;background:#f8fafc">Computer generated document for ${hospitalName}. Validated by HRMS Engine.</div>
-      <div class="no-print" style="padding:20px 28px;display:flex;gap:12px;background:#fff"><button onclick="window.print()" style="flex:1;background:#0f766e;color:white;border:0;padding:12px;border-radius:12px;font-weight:700;cursor:pointer">Download PDF / Print</button><button onclick="window.close()" style="padding:12px 24px;border:1px solid #cbd5e1;background:#fff;border-radius:12px;font-weight:600;cursor:pointer">Close</button></div>
+      <div class="no-print" style="padding:20px 28px;display:flex;gap:12px;background:#fff"><button onclick="window.print()" style="flex:1;background:#3D1E6B;color:white;border:0;padding:12px;border-radius:12px;font-weight:700;cursor:pointer">Download PDF / Print</button><button onclick="window.close()" style="padding:12px 24px;border:1px solid #cbd5e1;background:#fff;border-radius:12px;font-weight:600;cursor:pointer">Close</button></div>
     </div></body></html>`);
     win.document.close();
   };
@@ -234,19 +234,19 @@ function HospitalHRMSPremium() {
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6 bg-[#f6f8fb] min-h-screen -m-6">
-      <div className="bg-[#0f766e] text-white rounded-2xl p-6 shadow-sm border border-teal-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-[#3D1E6B] text-white rounded-2xl p-6 shadow-sm border border-purple-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-teal-200 text-xs font-semibold uppercase tracking-wider mb-1">
+          <div className="flex items-center gap-2 text-purple-200 text-xs font-semibold uppercase tracking-wider mb-1">
             <Shield className="w-4 h-4" /> {hospitalName} • Human Resources & Payroll
           </div>
           <h1 className="text-2xl font-bold tracking-tight">Hospital HRMS Ultimate</h1>
-          <p className="text-teal-100 text-xs mt-1">Managing all personnel records, automated statutory deductions (PAYE, Pension, NHIS) for {hospitalName}.</p>
+          <p className="text-purple-100 text-xs mt-1">Managing all personnel records, automated statutory deductions (PAYE, Pension, NHIS) for {hospitalName}.</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <button onClick={() => setShowStaff(true)} className="bg-teal-800 hover:bg-teal-900 text-white px-3.5 py-2 rounded-xl font-medium text-xs flex items-center gap-1.5 transition border border-teal-600">
+          <button onClick={() => setShowStaff(true)} className="bg-purple-800 hover:bg-purple-800 text-white px-3.5 py-2 rounded-xl font-medium text-xs flex items-center gap-1.5 transition border border-purple-600">
             <Plus className="w-3.5 h-3.5" /> Add Staff & Login
           </button>
-          <button onClick={() => setShowPay(true)} className="bg-white hover:bg-teal-50 text-[#0f766e] px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition shadow-sm">
+          <button onClick={() => setShowPay(true)} className="bg-white hover:bg-purple-100 text-[#3D1E6B] px-3.5 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition shadow-sm">
             <DollarSign className="w-3.5 h-3.5" /> Run Payroll
           </button>
         </div>
@@ -254,7 +254,7 @@ function HospitalHRMSPremium() {
 
       <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-sm flex gap-2 overflow-x-auto scrollbar-hide">
         {TABS.map(t => (
-          <button key={t.id} onClick={() => setTab(t.id)} className={`whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold transition ${tab === t.id ? "bg-[#0f766e] text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}>
+          <button key={t.id} onClick={() => setTab(t.id)} className={`whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold transition ${tab === t.id ? "bg-[#3D1E6B] text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}>
             {t.i}{t.l}
           </button>
         ))}
@@ -263,7 +263,7 @@ function HospitalHRMSPremium() {
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center">
         <div className="relative w-full md:w-80">
           <Search className="absolute left-3.5 top-3 w-4 h-4 text-slate-400" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${hospitalName} staff...`} className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:border-teal-700" />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder={`Search ${hospitalName} staff...`} className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:border-purple-800" />
         </div>
       </div>
 
@@ -282,14 +282,14 @@ function HospitalHRMSPremium() {
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
           <div className="flex justify-between items-center border-b border-slate-100 pb-3">
             <h3 className="text-sm font-bold text-slate-900">{hospitalName} Personnel Directory ({filtered.length})</h3>
-            <button onClick={() => setShowStaff(true)} className="bg-[#0f766e] text-white px-3.5 py-2 rounded-xl text-xs font-bold">+ Add Staff & Login</button>
+            <button onClick={() => setShowStaff(true)} className="bg-[#3D1E6B] text-white px-3.5 py-2 rounded-xl text-xs font-bold">+ Add Staff & Login</button>
           </div>
           <div className="grid md:grid-cols-3 gap-4">
             {filtered.map((s: any, i) => (
               <div key={i} className="border border-slate-200 rounded-2xl p-4 space-y-2 shadow-sm">
                 <div className="flex justify-between">
-                  <div><p className="font-bold text-slate-900 text-sm">{s.full_name}</p><p className="text-xs text-teal-700 font-semibold">{s.role} • <span className="font-mono">{s.employee_id}</span></p></div>
-                  <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-full text-[10px] font-bold">Active</span>
+                  <div><p className="font-bold text-slate-900 text-sm">{s.full_name}</p><p className="text-xs text-purple-800 font-semibold">{s.role} • <span className="font-mono">{s.employee_id}</span></p></div>
+                  <span className="px-2 py-0.5 bg-purple-100 text-purple-800 rounded-full text-[10px] font-bold">Active</span>
                 </div>
                 <p className="text-xs text-slate-600">📧 {s.email || 'No email registered'}</p>
                 <p className="text-xs text-slate-600">📞 {s.phone || 'No phone'}</p>
@@ -306,7 +306,7 @@ function HospitalHRMSPremium() {
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-5 border-b border-slate-100 flex justify-between items-center">
             <h3 className="text-sm font-bold text-slate-900">{hospitalName} Payroll & Statutory Deductions</h3>
-            <button onClick={() => setShowPay(true)} className="bg-[#0f766e] text-white px-3.5 py-2 rounded-xl text-xs font-bold">+ Run Payroll</button>
+            <button onClick={() => setShowPay(true)} className="bg-[#3D1E6B] text-white px-3.5 py-2 rounded-xl text-xs font-bold">+ Run Payroll</button>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
@@ -329,7 +329,7 @@ function HospitalHRMSPremium() {
                         const msg = `*${hospitalName.toUpperCase()} PAYSLIP*%0A%0AStaff: ${p.staff_name}%0AMonth: ${p.month}%0AGross: ₦${Number((p.basic_salary || 0) + (p.allowances || 0)).toLocaleString()}%0APAYE: ₦${p.paye}%0APension: ₦${p.pension}%0ANHIS: ₦${p.nhis}%0A*NET: ₦${Number(p.net_pay).toLocaleString()}*%0A%0A_Generated via ${hospitalName}_`; 
                         const phone = sInfo?.phone?.replace(/\D/g, '') || ''; 
                         window.open(`https://wa.me/${phone ? `234${phone.slice(-10)}` : ''}?text=${msg}`, '_blank'); 
-                      }} className="bg-emerald-600 text-white text-[11px] px-3 py-1.5 rounded-xl font-medium shadow-sm">WhatsApp</button></td>
+                      }} className="bg-purple-600 text-white text-[11px] px-3 py-1.5 rounded-xl font-medium shadow-sm">WhatsApp</button></td>
                     </tr>
                   )
                 })}
@@ -343,7 +343,7 @@ function HospitalHRMSPremium() {
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
           <div className="flex justify-between items-center border-b border-slate-100 pb-3">
             <h3 className="text-sm font-bold text-slate-900">{hospitalName} Staff Loans & Advances</h3>
-            <button onClick={() => setShowLoan(true)} className="bg-emerald-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold">+ New Loan</button>
+            <button onClick={() => setShowLoan(true)} className="bg-purple-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold">+ New Loan</button>
           </div>
           <table className="w-full text-left text-xs">
             <thead><tr className="bg-slate-50 border-b text-slate-600"><th className="p-3">Staff</th><th className="p-3">Type</th><th className="p-3">Amount</th><th className="p-3">Monthly Deduction</th><th className="p-3">Status</th></tr></thead>
@@ -370,7 +370,7 @@ function HospitalHRMSPremium() {
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
             <h3 className="text-base font-bold flex items-center gap-2">
-              <Key className="w-4 h-4 text-teal-700" /> Add Staff & Generate Access for {hospitalName}
+              <Key className="w-4 h-4 text-purple-800" /> Add Staff & Generate Access for {hospitalName}
             </h3>
             <div className="space-y-3 text-xs">
               <div>
@@ -411,7 +411,7 @@ function HospitalHRMSPremium() {
               <button 
                 onClick={addStaff} 
                 disabled={loadingAction}
-                className="px-4 py-2 bg-[#0f766e] text-white rounded-xl font-bold hover:bg-teal-800 disabled:opacity-50"
+                className="px-4 py-2 bg-[#3D1E6B] text-white rounded-xl font-bold hover:bg-purple-800 disabled:opacity-50"
               >
                 {loadingAction ? 'Provisioning...' : 'Create Staff & Credentials'}
               </button>
@@ -423,13 +423,13 @@ function HospitalHRMSPremium() {
       {/* NEW POPUP MODAL: Instant Credentials & WhatsApp Access */}
       {createdStaffCreds && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-teal-100 space-y-5 animate-in fade-in zoom-in duration-200">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-purple-100 space-y-5 animate-in fade-in zoom-in duration-200">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2 text-[#0f766e]">
+              <div className="flex items-center gap-2 text-[#3D1E6B]">
                 <Key className="w-5 h-5" />
                 <h3 className="font-extrabold text-base text-slate-900">Staff Account Created!</h3>
               </div>
-              <span className="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">Ready for Access</span>
+              <span className="bg-purple-100 text-purple-800 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">Ready for Access</span>
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
@@ -439,7 +439,7 @@ function HospitalHRMSPremium() {
             <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5 text-xs font-mono">
               <div className="flex justify-between items-center">
                 <span className="text-slate-500 text-[11px]">Portal URL:</span>
-                <span className="font-bold text-teal-800 select-all">{window.location.origin}/login</span>
+                <span className="font-bold text-purple-800 select-all">{window.location.origin}/login</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-slate-500 text-[11px]">Email / Username:</span>
@@ -447,7 +447,7 @@ function HospitalHRMSPremium() {
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-slate-500 text-[11px]">Temporary Password:</span>
-                <span className="bg-teal-50 text-teal-900 font-bold px-2 py-0.5 rounded border border-teal-200 select-all">{createdStaffCreds.tempPass}</span>
+                <span className="bg-purple-100 text-purple-800 font-bold px-2 py-0.5 rounded border border-purple-200 select-all">{createdStaffCreds.tempPass}</span>
               </div>
             </div>
 
@@ -459,7 +459,7 @@ function HospitalHRMSPremium() {
                   const waNumber = cleanPhone ? `234${cleanPhone.slice(-10)}` : '';
                   window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`, '_blank');
                 }}
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm"
+                className="w-full bg-purple-600 hover:bg-purple-800 text-white py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition shadow-sm"
               >
                 <MessageSquare className="w-4 h-4" /> Send Access via WhatsApp ({createdStaffCreds.phone || 'No Phone'})
               </button>
@@ -474,13 +474,13 @@ function HospitalHRMSPremium() {
                   }}
                   className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition"
                 >
-                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? <Check className="w-3.5 h-3.5 text-purple-600" /> : <Copy className="w-3.5 h-3.5" />}
                   {copied ? 'Copied Details!' : 'Copy Credentials'}
                 </button>
 
                 <button 
                   onClick={() => setCreatedStaffCreds(null)}
-                  className="flex-1 bg-[#0f766e] hover:bg-teal-800 text-white py-2.5 rounded-xl font-bold text-xs transition shadow-sm"
+                  className="flex-1 bg-[#3D1E6B] hover:bg-purple-800 text-white py-2.5 rounded-xl font-bold text-xs transition shadow-sm"
                 >
                   Done / Close
                 </button>
@@ -504,7 +504,7 @@ function HospitalHRMSPremium() {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button onClick={()=>setShowPay(false)} className="px-4 py-2 border rounded-xl">Cancel</button>
-              <button onClick={addPay} className="px-4 py-2 bg-[#0f766e] text-white rounded-xl font-bold">Process</button>
+              <button onClick={addPay} className="px-4 py-2 bg-[#3D1E6B] text-white rounded-xl font-bold">Process</button>
             </div>
           </div>
         </div>
@@ -520,7 +520,7 @@ function HospitalHRMSPremium() {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button onClick={()=>setShowLoan(false)} className="px-4 py-2 border rounded-xl">Cancel</button>
-              <button onClick={addLoan} className="px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold">Save</button>
+              <button onClick={addLoan} className="px-4 py-2 bg-purple-600 text-white rounded-xl font-bold">Save</button>
             </div>
           </div>
         </div>

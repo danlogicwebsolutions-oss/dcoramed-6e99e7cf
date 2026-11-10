@@ -156,7 +156,7 @@ export function WebRTCConsult({
             <Signal className="h-3 w-3" />
             {status === "connected" ? "Live" : status === "connecting" ? "Connecting…" : "Idle"}
           </Badge>
-          {remoteJoined && <Badge className="bg-emerald-500/10 text-emerald-600 border border-emerald-500/30">Peer online</Badge>}
+          {remoteJoined && <Badge className="bg-purple-600/10 text-purple-600 border border-purple-600/30">Peer online</Badge>}
         </div>
         {status === "idle" || status === "ended" ? (
           <Button onClick={start} disabled={!sessionOpen}>Start video call</Button>

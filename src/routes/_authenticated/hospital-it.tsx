@@ -155,7 +155,7 @@ function HospitalIT() {
               <CardContent>
                 <div className="overflow-auto">
                   <table className="w-full text-sm"><thead><tr className="text-left border-b"><th className="py-2">Email</th><th>Role</th><th>Created</th><th>Status</th></tr></thead>
-                    <tbody>{staff.map(s => <tr key={s.id} className="border-b"><td className="py-2">{s.email || s.id.slice(0, 8)}</td><td><Badge>{s.role}</Badge></td><td>{new Date(s.created_at).toLocaleDateString()}</td><td><Badge className="bg-green-100 text-green-700">Active</Badge></td></tr>)}</tbody></table>
+                    <tbody>{staff.map(s => <tr key={s.id} className="border-b"><td className="py-2">{s.email || s.id.slice(0, 8)}</td><td><Badge>{s.role}</Badge></td><td>{new Date(s.created_at).toLocaleDateString()}</td><td><Badge className="bg-purple-100 text-purple-800">Active</Badge></td></tr>)}</tbody></table>
                   {staff.length === 0 && <p className="text-sm text-muted-foreground py-4">No staff yet. Use invite above.</p>}
                 </div>
               </CardContent>
@@ -167,7 +167,7 @@ function HospitalIT() {
           <div className="grid gap-4 md:grid-cols-2">
             <Card>
               <CardHeader><CardTitle className="flex justify-between items-center text-base">System Health <Button size="sm" variant="outline" onClick={runHealth}><RefreshCw className="h-4 w-4 mr-1" />Run Health Check</Button></CardTitle></CardHeader>
-              <CardContent className="space-y-3">{health.map(h => <div key={h.name} className="flex items-start gap-2 border p-3 rounded-lg"><div className="mt-0.5">{h.status === 'ok' ? <CheckCircle className="h-5 w-5 text-green-600" /> : h.status === 'fail' ? <XCircle className="h-5 w-5 text-red-600" /> : <RefreshCw className="h-5 w-5 animate-spin" />}</div><div className="flex-1"><div className="font-medium text-sm">{h.name}</div><div className="text-xs text-muted-foreground">{h.detail}</div></div><Badge className={h.status === 'ok' ? 'bg-green-100 text-green-700' : ''}>{h.status}</Badge></div>)}</CardContent>
+              <CardContent className="space-y-3">{health.map(h => <div key={h.name} className="flex items-start gap-2 border p-3 rounded-lg"><div className="mt-0.5">{h.status === 'ok' ? <CheckCircle className="h-5 w-5 text-purple-600" /> : h.status === 'fail' ? <XCircle className="h-5 w-5 text-red-600" /> : <RefreshCw className="h-5 w-5 animate-spin" />}</div><div className="flex-1"><div className="font-medium text-sm">{h.name}</div><div className="text-xs text-muted-foreground">{h.detail}</div></div><Badge className={h.status === 'ok' ? 'bg-purple-100 text-purple-800' : ''}>{h.status}</Badge></div>)}</CardContent>
             </Card>
             <Card>
               <CardHeader><CardTitle className="text-base">Quick Links</CardTitle></CardHeader>
@@ -201,7 +201,7 @@ function HospitalIT() {
             </Card>
             <Card>
               <CardHeader><CardTitle>Devices ({devices.length})</CardTitle></CardHeader>
-              <CardContent><div className="overflow-auto"><table className="w-full text-sm"><thead><tr className="text-left border-b"><th>Name</th><th>Type</th><th>Location</th><th>IP</th><th>Status</th><th></th></tr></thead><tbody>{devices.map(d => <tr key={d.id} className="border-b"><td className="py-2">{d.name}</td><td><Badge variant="outline">{d.type}</Badge></td><td>{d.location}</td><td>{d.ip_address}</td><td><Badge className="bg-green-100 text-green-700">{d.status}</Badge></td><td><Button size="sm" variant="ghost" onClick={() => removeDevice(d.id)}><Trash2 className="h-4 w-4" /></Button></td></tr>)}</tbody></table></div></CardContent>
+              <CardContent><div className="overflow-auto"><table className="w-full text-sm"><thead><tr className="text-left border-b"><th>Name</th><th>Type</th><th>Location</th><th>IP</th><th>Status</th><th></th></tr></thead><tbody>{devices.map(d => <tr key={d.id} className="border-b"><td className="py-2">{d.name}</td><td><Badge variant="outline">{d.type}</Badge></td><td>{d.location}</td><td>{d.ip_address}</td><td><Badge className="bg-purple-100 text-purple-800">{d.status}</Badge></td><td><Button size="sm" variant="ghost" onClick={() => removeDevice(d.id)}><Trash2 className="h-4 w-4" /></Button></td></tr>)}</tbody></table></div></CardContent>
             </Card>
           </div>
         )}

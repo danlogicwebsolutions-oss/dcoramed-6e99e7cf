@@ -35,11 +35,11 @@ type Portal = {
 };
 
 const PORTALS: Portal[] = [
-  { key: "patient",  title: "Patient / Enrollee Login", blurb: "View your health benefits", icon: HeartPulse,  tone: "from-emerald-500 to-emerald-700", defaultRole: "patient" },
+  { key: "patient",  title: "Patient / Enrollee Login", blurb: "View your health benefits", icon: HeartPulse,  tone: "from-purple-600 to-purple-800", defaultRole: "patient" },
   { key: "doctor",   title: "Doctor Login", blurb: "Run consultations", icon: Stethoscope, tone: "from-sky-500 to-sky-700", defaultRole: "doctor" },
   { key: "nurse",    title: "Nurse Login", blurb: "Take patient vitals", icon: Users, tone: "from-rose-500 to-rose-700", defaultRole: "nurse" },
   { key: "hospital", title: "Hospital Staff Login", blurb: "Reception, records, billing", icon: Building2, tone: "from-blue-500 to-blue-800", defaultRole: "hospital_admin" },
-  { key: "hmo",      title: "HMO Login", blurb: "Adjudicate claims", icon: Building2, tone: "from-teal-500 to-teal-700", defaultRole: "hmo_admin" },
+  { key: "hmo",      title: "HMO Login", blurb: "Adjudicate claims", icon: Building2, tone: "from-purple-600 to-purple-800", defaultRole: "hmo_admin" },
   { key: "pharmacy", title: "Pharmacy Login", blurb: "Fulfil e-prescriptions", icon: Pill, tone: "from-amber-500 to-amber-700", defaultRole: "pharmacy_admin" },
   { key: "radiology", title: "Radiology Login", blurb: "Receive radiology orders", icon: FlaskConical, tone: "from-purple-500 to-purple-700", defaultRole: "radiology_admin" as AppRole },
   { key: "it", title: "IT Support Login", blurb: "Monitor system health", icon: Building2, tone: "from-slate-600 to-slate-800", defaultRole: "it_admin" as AppRole },

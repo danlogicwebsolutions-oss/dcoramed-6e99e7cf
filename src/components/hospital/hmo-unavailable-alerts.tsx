@@ -72,7 +72,7 @@ export function HmoUnavailableAlerts({ hospitalId }: { hospitalId?: string }) {
     return (
       <Card className="rounded-2xl border-dashed">
         <CardContent className="p-8 text-center">
-          <CheckCircle2 className="w-10 h-10 mx-auto text-emerald-500 mb-2" />
+          <CheckCircle2 className="w-10 h-10 mx-auto text-purple-600 mb-2" />
           <p className="font-bold text-sm">No pending unavailable alerts</p>
           <p className="text-xs text-slate-500">When doctors flag a service not in HMO tariff, it appears here.</p>
         </CardContent>
@@ -99,7 +99,7 @@ export function HmoUnavailableAlerts({ hospitalId }: { hospitalId?: string }) {
                 <label className="text-[10px] font-bold text-slate-600">Set Price (Kobo) - Only HMO Desk sees price</label>
                 <Input placeholder="50000 = ₦500" value={priceKobo[alert.id] || ""} onChange={e => setPriceKobo(prev => ({ ...prev, [alert.id]: e.target.value }))} className="h-8 text-xs bg-white" />
               </div>
-              <Button onClick={() => handleAddToTariff(alert)} size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1 rounded-xl"><Plus className="w-3.5 h-3.5" /> Add to Tariff</Button>
+              <Button onClick={() => handleAddToTariff(alert)} size="sm" className="bg-purple-600 hover:bg-purple-800 text-white font-bold text-xs gap-1 rounded-xl"><Plus className="w-3.5 h-3.5" /> Add to Tariff</Button>
               <Button onClick={() => handleDismiss(alert.id)} variant="outline" size="sm" className="text-xs rounded-xl">Dismiss</Button>
             </div>
           </CardContent>

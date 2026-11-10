@@ -100,7 +100,7 @@ function HospitalPatientsPage() {
         {/* BACK BAR - always visible when opened from Doctor */}
         {cameFromDoctor && sel && (
           <div className="flex flex-wrap gap-2 mb-4">
-            <Button className="rounded-full bg-[#0f3d2e] text-white hover:bg-[#0a2e22]" onClick={() => { window.location.href = "/hospital-doctor-dashboard"; }}>
+            <Button className="rounded-full bg-[#3D1E6B] text-white hover:bg-[#0a2e22]" onClick={() => { window.location.href = "/hospital-doctor-dashboard"; }}>
               <ArrowLeft className="w-4 h-4 mr-1" /> Back to Waiting for Review
             </Button>
             <Button variant="outline" className="rounded-full" onClick={() => setSel(null)}>Back to list</Button>
@@ -108,13 +108,13 @@ function HospitalPatientsPage() {
         )}
         <div className={cameFromDoctor && sel ? "hidden" : "flex flex-wrap items-center justify-between gap-3 mb-4"}>
           <div>
-            <h1 className="text-2xl font-black text-[#0f3d2e]">Patients</h1>
+            <h1 className="text-2xl font-black text-[#3D1E6B]">Patients</h1>
             <p className="text-sm text-slate-500">Your hospital&apos;s patient list. Select a patient to see their file.</p>
           </div>
           {sel && (
             <div className="flex gap-2">
               {cameFromDoctor && (
-                <Button className="rounded-full bg-[#0f3d2e] text-white hover:bg-[#0a2e22]" onClick={() => { window.location.href = "/hospital-doctor-dashboard"; }}>
+                <Button className="rounded-full bg-[#3D1E6B] text-white hover:bg-[#0a2e22]" onClick={() => { window.location.href = "/hospital-doctor-dashboard"; }}>
                   <ArrowLeft className="w-4 h-4 mr-1" /> Back to Waiting for Review
                 </Button>
               )}
@@ -143,8 +143,8 @@ function HospitalPatientsPage() {
                   const name = r.full_name || r.name || "Patient";
                   const active = sel?.id === r.id;
                   return (
-                    <button key={r.id} onClick={() => setSel(r)} className={`w-full text-left p-3 flex gap-3 items-center hover:bg-slate-50 ${active ? "bg-emerald-50 border-l-4 border-emerald-700" : ""}`}>
-                      <div className="h-10 w-10 shrink-0 rounded-full bg-[#0f3d2e] text-white grid place-items-center font-bold text-xs">{name.slice(0, 2).toUpperCase()}</div>
+                    <button key={r.id} onClick={() => setSel(r)} className={`w-full text-left p-3 flex gap-3 items-center hover:bg-slate-50 ${active ? "bg-purple-100 border-l-4 border-purple-800" : ""}`}>
+                      <div className="h-10 w-10 shrink-0 rounded-full bg-[#3D1E6B] text-white grid place-items-center font-bold text-xs">{name.slice(0, 2).toUpperCase()}</div>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-bold truncate">{name}</p>
                         <p className="text-[11px] text-slate-500 truncate">{r.hospital_number || r.folder || ""} • {r.phone || ""}</p>

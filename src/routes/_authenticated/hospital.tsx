@@ -82,26 +82,26 @@ function HospitalHub() {
       <header className="mb-6">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Hospital Admin Hub - VICAR Specialist Hospital - 2 Modules</p>
         <h1 className="mt-1 text-2xl font-bold sm:text-3xl">{ctx.hospital.name}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Signed in as {ctx.jobRole ? JOB_ROLE_LABEL[ctx.jobRole] : "staff"} · <Badge className="bg-teal-600 text-white ml-2">2 MODULES ACTIVE - ADMIN ONLY</Badge></p>
+        <p className="mt-1 text-sm text-muted-foreground">Signed in as {ctx.jobRole ? JOB_ROLE_LABEL[ctx.jobRole] : "staff"} · <Badge className="bg-purple-600 text-white ml-2">2 MODULES ACTIVE - ADMIN ONLY</Badge></p>
       </header>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">{STAGES.map((stage: Stage, idx) => { const tones = ["bg-blue-500/10","bg-emerald-500/10","bg-amber-500/10","bg-purple-500/10",]; return (<div key={stage} className={`rounded-xl p-4 ${tones[idx % tones.length]}`}><p className="text-2xl font-extrabold">{counts[stage] ?? 0}</p><p className="mt-1 text-xs font-semibold">{STAGE_LABEL[stage]}</p></div>); })}</section>
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">{STAGES.map((stage: Stage, idx) => { const tones = ["bg-blue-500/10","bg-purple-600/10","bg-amber-500/10","bg-purple-500/10",]; return (<div key={stage} className={`rounded-xl p-4 ${tones[idx % tones.length]}`}><p className="text-2xl font-extrabold">{counts[stage] ?? 0}</p><p className="mt-1 text-xs font-semibold">{STAGE_LABEL[stage]}</p></div>); })}</section>
 
       {ctx.jobRole === "hospital_admin" && <section className="mt-5 grid gap-4 sm:grid-cols-4">{[{ label: "Doctor review queue", value: counts.review ?? 0 }, { label: "Pharmacy pending", value: counts.pharmacy ?? 0 }, { label: "NHIS collected", value: `₦${(revenue.nhis / 100).toLocaleString()}` }, { label: "Private revenue", value: `₦${(revenue.private / 100).toLocaleString()}` }].map((s) => <div key={s.label} className="border-b border-border py-4"><p className="text-sm text-muted-foreground">{s.label}</p><p className="mt-2 text-2xl font-semibold text-primary">{s.value}</p></div>)}</section>}
 
       <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-2">
         {PORTALS.map((p) => (
-          <Card key={p.to} className="hover:shadow-md transition border-teal-500 border-2 bg-gradient-to-br from-teal-50 to-emerald-50 dark:from-teal-950/30 dark:to-emerald-950/30 hover:border-teal-600">
+          <Card key={p.to} className="hover:shadow-md transition border-purple-600 border-2 bg-gradient-to-br from-purple-100 to-purple-100 dark:from-purple-800/30 dark:to-purple-800/30 hover:border-purple-600">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-[15px]">
-                <p.icon className="h-5 w-5 text-teal-600" /> 
+                <p.icon className="h-5 w-5 text-purple-600" /> 
                 {p.label} 
-                <Badge variant="outline" className="ml-auto text-[10px] bg-teal-600 text-white border-teal-600">{p.cat}</Badge>
+                <Badge variant="outline" className="ml-auto text-[10px] bg-purple-600 text-white border-purple-600">{p.cat}</Badge>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">{p.blurb}</p>
-              <Button asChild size="sm" className="rounded-full bg-teal-600 hover:bg-teal-700 text-white">
+              <Button asChild size="sm" className="rounded-full bg-purple-600 hover:bg-purple-800 text-white">
                 <Link to={p.to as any}>Open {p.label} <ArrowRight className="h-4 w-4" /></Link>
               </Button>
             </CardContent>

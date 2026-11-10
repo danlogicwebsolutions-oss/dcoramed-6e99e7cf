@@ -242,13 +242,13 @@ function HospitalHrmsSuite() {
     >
       <div className="space-y-6">
         {/* Banner Card with Header Dropdown Menu */}
-        <div className="bg-[#0f766e] text-white rounded-3xl p-6 shadow-sm border border-teal-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-[#3D1E6B] text-white rounded-3xl p-6 shadow-sm border border-purple-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-teal-200 text-xs font-bold uppercase tracking-wider mb-1">
+            <div className="flex items-center gap-2 text-purple-200 text-xs font-bold uppercase tracking-wider mb-1">
               <Building2 className="w-4 h-4" /> {hospitalName} • Enterprise Human Resources
             </div>
             <h1 className="text-2xl font-black tracking-tight">Hospital Personnel & HRMS Suite</h1>
-            <p className="text-teal-100 text-xs mt-1">
+            <p className="text-purple-100 text-xs mt-1">
               Complete clinical staff administration, salary processing, shift rosters, and leave approvals.
             </p>
           </div>
@@ -257,7 +257,7 @@ function HospitalHrmsSuite() {
             {/* Header Dropdown Menu */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button className="bg-white text-[#0f766e] hover:bg-teal-50 font-bold rounded-xl gap-2 shadow-sm text-xs">
+                <Button className="bg-white text-[#3D1E6B] hover:bg-purple-100 font-bold rounded-xl gap-2 shadow-sm text-xs">
                   <Users className="w-4 h-4" /> HRMS Modules Menu <ChevronDown className="w-3.5 h-3.5" />
                 </Button>
               </DropdownMenuTrigger>
@@ -265,28 +265,28 @@ function HospitalHrmsSuite() {
                 <DropdownMenuLabel className="text-slate-400 uppercase tracking-wider text-[10px]">Jump to Section</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setTab("staff")} className="rounded-xl cursor-pointer gap-2">
-                  <Users className="w-4 h-4 text-[#0f766e]" /> Staff Directory ({staffList.length})
+                  <Users className="w-4 h-4 text-[#3D1E6B]" /> Staff Directory ({staffList.length})
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setTab("payroll")} className="rounded-xl cursor-pointer gap-2">
-                  <Calculator className="w-4 h-4 text-[#0f766e]" /> Enterprise Payroll Engine
+                  <Calculator className="w-4 h-4 text-[#3D1E6B]" /> Enterprise Payroll Engine
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setTab("roster")} className="rounded-xl cursor-pointer gap-2">
-                  <Calendar className="w-4 h-4 text-[#0f766e]" /> Shift &amp; On-Call Rosters
+                  <Calendar className="w-4 h-4 text-[#3D1E6B]" /> Shift &amp; On-Call Rosters
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setTab("leave")} className="rounded-xl cursor-pointer gap-2">
-                  <CalendarCheck className="w-4 h-4 text-[#0f766e]" /> Leave Requests ({leaveRequests.length})
+                  <CalendarCheck className="w-4 h-4 text-[#3D1E6B]" /> Leave Requests ({leaveRequests.length})
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => setIsAddStaffOpen(true)} className="rounded-xl cursor-pointer gap-2 text-[#0f766e]">
+                <DropdownMenuItem onClick={() => setIsAddStaffOpen(true)} className="rounded-xl cursor-pointer gap-2 text-[#3D1E6B]">
                   <UserPlus className="w-4 h-4" /> Onboard New Staff Member
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <Button onClick={() => setIsAddStaffOpen(true)} className="bg-white text-[#0f766e] hover:bg-teal-50 font-bold rounded-xl gap-2 shadow-sm text-xs hidden sm:flex">
+            <Button onClick={() => setIsAddStaffOpen(true)} className="bg-white text-[#3D1E6B] hover:bg-purple-100 font-bold rounded-xl gap-2 shadow-sm text-xs hidden sm:flex">
               <UserPlus className="w-4 h-4" /> Onboard Staff
             </Button>
-            <Button onClick={loadHrmsData} variant="outline" className="bg-teal-800 hover:bg-teal-900 text-white border-teal-600 text-xs font-bold gap-2">
+            <Button onClick={loadHrmsData} variant="outline" className="bg-purple-800 hover:bg-purple-800 text-white border-purple-600 text-xs font-bold gap-2">
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh Data
             </Button>
           </div>
@@ -300,7 +300,7 @@ function HospitalHrmsSuite() {
                 <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Hospital Personnel</p>
                 <p className="mt-1 text-2xl font-black text-slate-900">{staffList.length || 16}</p>
               </div>
-              <div className="grid h-12 w-12 place-items-center rounded-2xl border bg-teal-50 border-teal-200 text-[#0f766e]">
+              <div className="grid h-12 w-12 place-items-center rounded-2xl border bg-purple-100 border-purple-200 text-[#3D1E6B]">
                 <Users className="h-6 w-6" />
               </div>
             </CardContent>
@@ -312,7 +312,7 @@ function HospitalHrmsSuite() {
                 <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Monthly Payroll Outlay</p>
                 <p className="mt-1 text-2xl font-black text-slate-900">₦{(totalPayrollValue / 1000000).toFixed(2)}M</p>
               </div>
-              <div className="grid h-12 w-12 place-items-center rounded-2xl border bg-emerald-50 border-emerald-200 text-emerald-700">
+              <div className="grid h-12 w-12 place-items-center rounded-2xl border bg-purple-100 border-purple-200 text-purple-800">
                 <DollarSign className="h-6 w-6" />
               </div>
             </CardContent>
@@ -347,16 +347,16 @@ function HospitalHrmsSuite() {
         <Tabs value={tab} onValueChange={setTab} className="space-y-6">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
             <TabsList className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm flex gap-1 h-auto overflow-x-auto">
-              <TabsTrigger value="staff" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">
+              <TabsTrigger value="staff" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#3D1E6B] data-[state=active]:text-white">
                 Staff Directory ({staffList.length})
               </TabsTrigger>
-              <TabsTrigger value="payroll" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">
+              <TabsTrigger value="payroll" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#3D1E6B] data-[state=active]:text-white">
                 Payroll Engine
               </TabsTrigger>
-              <TabsTrigger value="roster" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">
+              <TabsTrigger value="roster" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#3D1E6B] data-[state=active]:text-white">
                 Shift Rosters
               </TabsTrigger>
-              <TabsTrigger value="leave" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0f766e] data-[state=active]:text-white">
+              <TabsTrigger value="leave" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#3D1E6B] data-[state=active]:text-white">
                 Leave Approvals ({leaveRequests.length})
               </TabsTrigger>
             </TabsList>
@@ -377,9 +377,9 @@ function HospitalHrmsSuite() {
             <Card className="rounded-2xl border-slate-200 shadow-sm bg-white">
               <CardHeader className="border-b border-slate-100 pb-3 flex flex-row items-center justify-between">
                 <CardTitle className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                  <Users className="h-4 w-4 text-[#0f766e]" /> Active Hospital Personnel Directory
+                  <Users className="h-4 w-4 text-[#3D1E6B]" /> Active Hospital Personnel Directory
                 </CardTitle>
-                <Button onClick={() => setIsAddStaffOpen(true)} size="sm" className="bg-[#0f766e] hover:bg-teal-800 text-white font-bold rounded-xl text-xs gap-1.5">
+                <Button onClick={() => setIsAddStaffOpen(true)} size="sm" className="bg-[#3D1E6B] hover:bg-purple-800 text-white font-bold rounded-xl text-xs gap-1.5">
                   <UserPlus className="w-3.5 h-3.5" /> Onboard Staff
                 </Button>
               </CardHeader>
@@ -395,14 +395,14 @@ function HospitalHrmsSuite() {
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <p className="font-extrabold text-slate-900 text-sm">{staff.full_name}</p>
-                            <Badge className="bg-teal-50 text-teal-800 border-teal-200 font-bold capitalize">{staff.job_role.replace('_', ' ')}</Badge>
+                            <Badge className="bg-purple-100 text-purple-800 border-purple-200 font-bold capitalize">{staff.job_role.replace('_', ' ')}</Badge>
                             <Badge className="bg-blue-50 text-blue-800 border-blue-200 font-bold">{staff.department || "Clinical Services"}</Badge>
                           </div>
                           <p className="text-slate-500 font-mono">
                             Email: <span className="text-slate-800 font-bold">{staff.email}</span> {staff.phone ? `· Phone: ${staff.phone}` : ""}
                           </p>
                         </div>
-                        <Badge className="bg-emerald-100 text-emerald-800 font-bold">Active Staff</Badge>
+                        <Badge className="bg-purple-100 text-purple-800 font-bold">Active Staff</Badge>
                       </div>
                     ))}
                   </div>
@@ -416,9 +416,9 @@ function HospitalHrmsSuite() {
             <Card className="rounded-2xl border-slate-200 shadow-sm bg-white overflow-hidden">
               <CardHeader className="border-b border-slate-100 pb-3 flex flex-row items-center justify-between">
                 <CardTitle className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                  <Calculator className="h-4 w-4 text-[#0f766e]" /> Enterprise Payroll Register
+                  <Calculator className="h-4 w-4 text-[#3D1E6B]" /> Enterprise Payroll Register
                 </CardTitle>
-                <Button onClick={() => setShowPayrollModal(true)} size="sm" className="bg-[#0f766e] hover:bg-teal-800 text-white font-bold rounded-xl text-xs gap-1.5">
+                <Button onClick={() => setShowPayrollModal(true)} size="sm" className="bg-[#3D1E6B] hover:bg-purple-800 text-white font-bold rounded-xl text-xs gap-1.5">
                   <Plus className="w-3.5 h-3.5" /> Add Payroll Entry
                 </Button>
               </CardHeader>
@@ -449,11 +449,11 @@ function HospitalHrmsSuite() {
                             <td className="p-4 font-bold text-slate-900">{p.staff_name}</td>
                             <td className="text-slate-600">{p.staff_role}</td>
                             <td>₦{Number(p.basic_salary).toLocaleString()}</td>
-                            <td className="text-emerald-700 font-bold">+₦{Number(p.allowances).toLocaleString()}</td>
+                            <td className="text-purple-800 font-bold">+₦{Number(p.allowances).toLocaleString()}</td>
                             <td className="text-red-600 font-bold">-₦{Number(p.deductions).toLocaleString()}</td>
                             <td className="font-black text-slate-900">₦{Number(p.net_pay).toLocaleString()}</td>
                             <td className="pr-4">
-                              <Badge className={p.status === 'approved' ? 'bg-emerald-100 text-emerald-800 font-bold' : 'bg-amber-100 text-amber-800 font-bold'}>
+                              <Badge className={p.status === 'approved' ? 'bg-purple-100 text-purple-800 font-bold' : 'bg-amber-100 text-amber-800 font-bold'}>
                                 {p.status.toUpperCase()}
                               </Badge>
                             </td>
@@ -472,7 +472,7 @@ function HospitalHrmsSuite() {
             <Card className="rounded-2xl border-slate-200 shadow-sm bg-white">
               <CardHeader className="border-b border-slate-100 pb-3">
                 <CardTitle className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                  <Calendar className="h-4 w-4 text-[#0f766e]" /> Daily Duty Roster &amp; Shifts
+                  <Calendar className="h-4 w-4 text-[#3D1E6B]" /> Daily Duty Roster &amp; Shifts
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-6 space-y-4 text-xs">
@@ -481,7 +481,7 @@ function HospitalHrmsSuite() {
                     <p className="font-extrabold text-slate-900 text-sm">Morning Shift (08:00 AM - 04:00 PM)</p>
                     <p className="text-slate-500">Personnel: Dr. Vance, Nurse Grace, Lab Tech Samuel</p>
                   </div>
-                  <Badge className="bg-emerald-100 text-emerald-800 font-bold w-fit">Active Duty</Badge>
+                  <Badge className="bg-purple-100 text-purple-800 font-bold w-fit">Active Duty</Badge>
                 </div>
 
                 <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

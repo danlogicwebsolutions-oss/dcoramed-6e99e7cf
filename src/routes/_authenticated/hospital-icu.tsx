@@ -35,7 +35,7 @@ function ICUPage() {
       <div className="space-y-6">
         <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-slate-500 text-xs font-bold uppercase tracking-wider mb-1"><HeartPulse className="w-4 h-4 text-[#0f766e]" /> {ctx.hospital?.name ?? "Hospital"} • Live Monitoring</div>
+            <div className="flex items-center gap-2 text-slate-500 text-xs font-bold uppercase tracking-wider mb-1"><HeartPulse className="w-4 h-4 text-[#3D1E6B]" /> {ctx.hospital?.name ?? "Hospital"} • Live Monitoring</div>
             <h1 className="text-2xl font-black tracking-tight text-slate-900">Patient Monitoring</h1>
             <p className="text-slate-500 text-xs mt-1">ICU beds • Vitals • Staff • Linked to Hospital Admin</p>
           </div>

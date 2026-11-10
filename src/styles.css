@@ -349,7 +349,7 @@ html.a11y-high-contrast {
   --color-foreground: #000000;
   --color-muted-foreground: #1f2937;
   --color-primary: #0b1220;
-  --color-accent: #0f766e;
+  --color-accent: #3D1E6B;
   --color-border: #0b1220;
 }
 html.a11y-high-contrast .glass-panel {
@@ -539,7 +539,7 @@ html.a11y-high-contrast :focus-visible {
   --card-foreground: #0f172a;
   --popover: #ffffff;
   --popover-foreground: #0f172a;
-  --primary: #0f766e;
+  --primary: #3D1E6B;
   --primary-foreground: #ffffff;
   --secondary: #f1f5f9;
   --secondary-foreground: #0f172a;
@@ -551,14 +551,14 @@ html.a11y-high-contrast :focus-visible {
   --destructive-foreground: #ffffff;
   --border: #e2e8f0;
   --input: #e2e8f0;
-  --ring: #0f766e;
+  --ring: #3D1E6B;
 }
 
 /* Force ALL buttons visible even if oklch fails */
 button, [role="button"], a[class*="inline-flex"] {
-  background-color: #0f766e !important;
+  background-color: #3D1E6B !important;
   color: #ffffff !important;
-  border: 1px solid #0f766e !important;
+  border: 1px solid #3D1E6B !important;
   opacity: 1 !important;
 }
 

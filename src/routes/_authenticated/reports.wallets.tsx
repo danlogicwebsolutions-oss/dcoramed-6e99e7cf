@@ -20,7 +20,7 @@ function WalletReportsPage(){
       <h1 className="text-3xl font-bold">Wallet Reports — Live Settlement</h1>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="border rounded-xl p-4 bg-white"><p className="text-sm text-gray-500">Total Funded (via Paystack)</p><h2 className="text-2xl font-bold">₦{Number(reports?.total||0).toLocaleString()}</h2></div>
-        <div className="border rounded-xl p-4 bg-white"><p className="text-sm text-gray-500">Today</p><h2 className="text-2xl font-bold text-green-600">₦{Number(reports?.today||0).toLocaleString()}</h2></div>
+        <div className="border rounded-xl p-4 bg-white"><p className="text-sm text-gray-500">Today</p><h2 className="text-2xl font-bold text-purple-600">₦{Number(reports?.today||0).toLocaleString()}</h2></div>
         <div className="border rounded-xl p-4 bg-white"><p className="text-sm text-gray-500">Transactions</p><h2 className="text-2xl font-bold">{reports?.count||0}</h2></div>
       </div>
       <div className="bg-white border rounded-xl p-4">

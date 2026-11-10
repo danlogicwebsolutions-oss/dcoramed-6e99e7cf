@@ -97,7 +97,7 @@ export function ServerUrlSettings({ hospitalId }: { hospitalId: string }) {
           ) : null}
         </div>
         {result ? (
-          <div className={`rounded-lg border p-3 ${result.ok ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700" : "border-destructive/40 bg-destructive/10 text-destructive"}`}>
+          <div className={`rounded-lg border p-3 ${result.ok ? "border-purple-600/40 bg-purple-600/10 text-purple-800" : "border-destructive/40 bg-destructive/10 text-destructive"}`}>
             <p className="flex items-center gap-2 font-medium">{result.ok ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}{result.message}</p>
             {result.tips?.length ? <ul className="mt-1 list-disc pl-6 text-xs">{result.tips.map((t) => <li key={t}>{t}</li>)}</ul> : null}
           </div>

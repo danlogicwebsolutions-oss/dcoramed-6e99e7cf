@@ -150,7 +150,7 @@ export function ClinicalCodingSelector({
               <span className={cn(
                 "flex items-center gap-2 rounded-full border px-3 py-1 text-xs",
                 v.kind === "diagnosis" && "border-primary/40 bg-primary/10",
-                v.kind === "medication" && "border-emerald-500/40 bg-emerald-500/10",
+                v.kind === "medication" && "border-purple-600/40 bg-purple-600/10",
               )}>
                 <span className="font-mono font-bold">{v.code}</span>
                 <span className="max-w-[18rem] truncate">{v.name}</span>

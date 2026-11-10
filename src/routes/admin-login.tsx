@@ -239,7 +239,7 @@ function AdminLogin() {
           <img src={logo} alt="" className="h-9 w-9" />
           <div className="leading-tight">
             <div className="font-bold tracking-wide">D-CORAMED</div>
-            <div className="text-[10px] uppercase tracking-[0.3em] text-teal-400/80">Command Console</div>
+            <div className="text-[10px] uppercase tracking-[0.3em] text-purple-500/80">Command Console</div>
           </div>
         </Link>
         <Link to="/auth" className="text-xs text-slate-400 hover:text-slate-200 inline-flex items-center gap-1">
@@ -250,7 +250,7 @@ function AdminLogin() {
       <main className="relative z-10 mx-auto max-w-md px-4 py-16">
         <div className="rounded-2xl border border-white/10 bg-black/50 backdrop-blur-md p-8 shadow-2xl">
           <div className="flex items-center gap-3 mb-6">
-            <div className="h-11 w-11 rounded-full bg-gradient-to-br from-teal-500 to-emerald-700 flex items-center justify-center">
+            <div className="h-11 w-11 rounded-full bg-gradient-to-br from-purple-600 to-purple-800 flex items-center justify-center">
               <ShieldCheck className="h-5 w-5 text-white" />
             </div>
             <div>
@@ -264,7 +264,7 @@ function AdminLogin() {
               {step === "enroll" && (
                 <div className="space-y-3">
                   <div className="flex items-start gap-2 text-xs text-slate-300">
-                    <QrCode className="h-4 w-4 mt-0.5 text-teal-400 shrink-0" />
+                    <QrCode className="h-4 w-4 mt-0.5 text-purple-500 shrink-0" />
                     <p>
                       Scan this code with Google Authenticator, 1Password or Authy, then enter the
                       6-digit code it shows. Two-factor authentication is required for console access.
@@ -280,14 +280,14 @@ function AdminLogin() {
                   {enrollSecret && (
                     <p className="text-center text-[11px] text-slate-400 break-all">
                       Can&apos;t scan? Enter this key manually:{" "}
-                      <code className="text-teal-300">{enrollSecret}</code>
+                      <code className="text-purple-300">{enrollSecret}</code>
                     </p>
                   )}
                 </div>
               )}
               {step === "verify" && (
                 <p className="text-xs text-slate-300 flex items-start gap-2">
-                  <KeyRound className="h-4 w-4 mt-0.5 text-teal-400 shrink-0" />
+                  <KeyRound className="h-4 w-4 mt-0.5 text-purple-500 shrink-0" />
                   Enter the current 6-digit code from your authenticator app to finish signing in.
                 </p>
               )}
@@ -306,14 +306,14 @@ function AdminLogin() {
                   className="bg-white text-slate-900 tracking-[0.5em] text-center text-lg"
                 />
               </div>
-              <Button type="submit" disabled={busy} className="w-full bg-teal-500 hover:bg-teal-400 text-slate-950 font-semibold">
+              <Button type="submit" disabled={busy} className="w-full bg-purple-600 hover:bg-purple-500 text-slate-950 font-semibold">
                 {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <ShieldCheck className="h-4 w-4 mr-2" />}
                 {step === "enroll" ? "Enable two-factor" : "Verify and continue"}
               </Button>
               <button type="button" onClick={cancelMfa} className="text-xs text-slate-400 hover:text-slate-200 underline w-full text-center">
                 Cancel and sign out
               </button>
-              <button type="button" onClick={resetAuthenticator} disabled={busy} className="text-xs text-teal-300 hover:text-teal-200 underline w-full text-center">
+              <button type="button" onClick={resetAuthenticator} disabled={busy} className="text-xs text-purple-300 hover:text-purple-200 underline w-full text-center">
                 Lost your authenticator? Scan a new QR code
               </button>
             </form>
@@ -327,7 +327,7 @@ function AdminLogin() {
               <Label htmlFor="admin-pw" className="text-slate-300">Password</Label>
               <Input id="admin-pw" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="bg-white text-slate-900" />
             </div>
-            <Button type="submit" disabled={busy} className="w-full bg-teal-500 hover:bg-teal-400 text-slate-950 font-semibold">
+            <Button type="submit" disabled={busy} className="w-full bg-purple-600 hover:bg-purple-500 text-slate-950 font-semibold">
               {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Lock className="h-4 w-4 mr-2" />} Sign in to console
             </Button>
             <button type="button" onClick={forgot} className="text-xs text-slate-400 hover:text-slate-200 underline w-full text-center">
