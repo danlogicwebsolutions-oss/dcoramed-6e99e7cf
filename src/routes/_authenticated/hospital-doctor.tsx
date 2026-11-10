@@ -89,7 +89,7 @@ function DoctorWorkstation() {
         db.from("hospital_staff").select("id, full_name, job_role, license_number, staff_code, department_id, created_at")
           .eq("hospital_id", hospitalId).eq("user_id", user.id).maybeSingle(),
         db.from("hospital_encounters").select("id, created_at, chief_complaint, stage, status, hospital_patient_id, encounter_number, assigned_doctor_staff_id")
-          .eq("hospital_id", hospitalId).in("stage", ["doctor", "review", "doctor_review"]).eq("status", "open")
+          .eq("hospital_id", hospitalId).in("stage", ["doctor", "review"]).eq("status", "open")
           .order("created_at", { ascending: true }).limit(60),
         db.from("hospital_encounters").select("id, created_at, closed_at, stage, status, assigned_doctor_staff_id")
           .eq("hospital_id", hospitalId).gte("created_at", since).limit(2000),
