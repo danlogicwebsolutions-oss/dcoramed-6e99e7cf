@@ -17,6 +17,26 @@ import { toast } from "sonner";
 
 const MED_TYPE_OPTIONS: [string,string][] = [["oral","Oral tablet/capsule"],["syrup","Oral syrup/suspension"],["iv","IV injection"],["im","IM injection"],["sc","Subcutaneous (SC)"],["id","Intradermal (ID)"],["infusion","IV infusion/drip"],["sublingual","Sublingual"],["topical","Topical cream/ointment"],["inhalation","Inhaler/Nebuliser"],["eye","Eye drops"],["ear","Ear drops"],["nasal","Nasal spray/drops"],["rectal","Rectal/Suppository"],["vaginal","Vaginal pessary"],["transdermal","Transdermal patch"]];
 
+// Parse Lab result_notes: "=== TEST: FBC ===\nPARAMETERS\nHaemoglobin: 12.4 g/dL\n...\nREMARKS\n..."
+export function parseLabReport(result_notes?: string|null){
+  if(!result_notes) return [];
+  const out:any[]=[];
+  const parts = String(result_notes).split(/=== TEST:\s*/);
+  for(const part of parts){
+    if(!part.trim()) continue;
+    const end = part.indexOf(" ===");
+    if(end===-1) continue;
+    const test = part.slice(0,end).trim();
+    const body = part.slice(end+4);
+    const paramSec = body.split(/REMARKS_SECTION|REMARKS/i);
+    const paramLines = (paramSec[0]||"").split("\n").map((l:string)=>l.trim()).filter((l:string)=>l && !/PARAMETER/i.test(l) && l.includes(":"));
+    const params = paramLines.map((l:string)=>{ const i=l.indexOf(":"); return { name:l.slice(0,i).trim(), value:l.slice(i+1).trim() }; });
+    const remarks = (paramSec[1]||"").replace(/^[:\s]+/,"").trim();
+    out.push({ test, params, remarks });
+  }
+  return out;
+}
+
 export const Route = createFileRoute("/_authenticated/hospital-doctor-dashboard")({ component: DoctorBeautifulDashboard });
 
 type PrescriptionRow = { id:string; drug_code:string; drug_description:string; price:number; source:string; hmo:string; qty_once:string; time_freq:string; freq_period:string; presc_period:string; total_qty:string; remarks:string; route:string; };
@@ -237,14 +257,14 @@ function DoctorBeautifulDashboard() {
       supabase.from("hospital_clinical_notes").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(100).then(r=>{ if(r.error) console.error("notes ERROR:", r.error); return r.data||[] }),
       supabase.from("hospital_admissions").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(20).then(r=>{ if(r.error) console.error("admissions ERROR:", r.error); return r.data||[] }),
     ]);
-    const encIds = encounterId ? [encounterId] : [];
+    const encIds = (encounters||[]).map((e:any)=>e.id).filter(Boolean); // FIX: all visits, not just one encounterId
     let diagnosticOrders:any[] = [];
     if(encIds.length){
       const { data, error } = await supabase.from("hospital_diagnostic_orders").select("*").in("encounter_id", encIds).order("created_at", {ascending:false}).limit(100);
       if(error) console.error("diagnostic_orders ERROR:", error);
       diagnosticOrders = data||[];
     }
-    const labResults = diagnosticOrders.filter((d:any)=> d.order_kind==="lab");
+    const labResults = diagnosticOrders.filter((d:any)=> d.order_kind==="lab").map((d:any)=>({ ...d, parsed: parseLabReport(d.result_notes) }));
     const scanResults = diagnosticOrders.filter((d:any)=> d.order_kind==="scan" || d.order_kind==="radiology" || d.order_kind==="imaging");
     const labOrders = labResults;
     const scanOrders = scanResults;
