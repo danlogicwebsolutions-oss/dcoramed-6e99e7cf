@@ -22,6 +22,7 @@ import { createPatientLogin } from "@/lib/patient-account.functions";
 import { mergeHmoDirectory } from "@/lib/hospital-display";
 import { canSeeHospitalPayer, isInsuranceDesk } from "@/lib/hospital-payer-access";
 import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
+import { ReceptionDashboard } from "@/components/hospital/reception-dashboard";
 import { Checkbox } from "@/components/ui/checkbox";
 import StaffSessionBanner from "@/components/StaffSessionBanner";
 
@@ -275,7 +276,16 @@ function Reception() {
       <StaffSessionBanner />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="mx-auto grid w-full max-w-lg grid-cols-4"><TabsTrigger value="dashboard">Dashboard</TabsTrigger><TabsTrigger value="register">Register</TabsTrigger><TabsTrigger value="visits">Visits ({atReception.length})</TabsTrigger><TabsTrigger value="billing">Billing ({billing.length})</TabsTrigger></TabsList>
-        <TabsContent value="dashboard" className="mt-5"><DepartmentDashboard title={insuranceOnly ? "NHIS / HMO front desk dashboard" : "Front desk dashboard"} loading={loading} error={loadError} onRetry={() => void load()} metrics={[{ label: "Patient register", count: patients.length, detail: "Loaded patient records", icon: Users, onOpen: () => setTab("register") }, { label: "Waiting at reception", count: atReception.length, detail: "Visits awaiting intake", icon: ClipboardList, onOpen: () => setTab("visits") }, { label: "Today's open visits", count: encounters.filter((e) => new Date(e.created_at).toDateString() === new Date().toDateString()).length, detail: "Today", icon: CalendarDays, onOpen: () => setTab("visits") }, { label: "Pending bills", count: invoices.filter((i) => i.status !== "paid" && i.status !== "cancelled").length, detail: "Awaiting settlement", icon: Receipt, onOpen: () => setTab("billing") },]} tasks={[...atReception, ...billing].slice(0, 6).map((e) => ({ id: e.id, title: `${patientOf(e.hospital_patient_id)?.full_name ?? "Patient"} · ${patientOf(e.hospital_patient_id)?.hospital_file_number ?? ""}`, detail: e.stage === "reception" ? "Reception intake pending" : "Billing pending", onOpen: () => { setVisitPatient(e.hospital_patient_id); setTab(e.stage === "billing" ? "billing" : "visits"); } }))} /></TabsContent>
+        <TabsContent value="dashboard" className="mt-5"><ReceptionDashboard
+          patients={patients}
+          encounters={encounters}
+          invoices={invoices}
+          hospitalName={ctx.hospital?.name ?? "DcoRamed Hospital"}
+          onRegister={() => setTab("register")}
+          onViewQueue={() => setTab("visits")}
+          onViewSchedule={() => setTab("visits")}
+          onStartVisit={(encounterId) => { const enc = encounters.find((e) => e.id === encounterId); if (enc) { setVisitPatient(enc.hospital_patient_id); setTab("visits"); } }}
+        /></TabsContent>
 
         <TabsContent value="register" className="mt-6 grid gap-6 lg:grid-cols-2">
           <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" /> New Patient Registration - Principal</CardTitle></CardHeader>
