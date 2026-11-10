@@ -2,6 +2,12 @@
 @source "../src";
 @import "tw-animate-css";
 
+@layer base {
+  html, body { overflow-x: clip; }
+  img, video, svg, canvas { max-width: 100%; }
+}
+
+
 @custom-variant dark (&:is(.dark *));
 
 .login-split {
@@ -584,3 +590,13 @@ button:disabled {
 
 button * { color: inherit !important; }
 button * { color: inherit !important; }
+
+/* Small-screen tightening: any page that uses large fixed padding */
+@media (max-width: 640px) {
+  main .p-8 { padding: 1rem !important; }
+  main .p-6 { padding: 1rem !important; }
+  main .px-8 { padding-left: 1rem !important; padding-right: 1rem !important; }
+  main .gap-6 { gap: 1rem !important; }
+  main h1 { font-size: 1.5rem !important; line-height: 1.25 !important; }
+  main h2 { font-size: 1.25rem !important; }
+}

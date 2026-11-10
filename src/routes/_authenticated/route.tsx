@@ -181,9 +181,9 @@ function AuthenticatedLayout() {
     <WorkspaceNavigationProvider><SidebarProvider>
       <div className={`min-h-screen flex w-full bg-background ${referencePage ? "reference-app" : ""}`}>
         <AppSidebar />
-        <div className="flex-1 min-w-0 flex flex-col overflow-x-hidden">
+        <div className="flex-1 min-w-0 w-full max-w-full flex flex-col overflow-x-clip">
           <div className="sticky top-0 z-20 p-2"><SidebarTrigger className="rounded-md border bg-background shadow-sm" /></div>
-          <main className={`flex-1 min-w-0 ${referencePage ? "bg-background" : "premium-backdrop"}`}>
+          <main className={`flex-1 min-w-0 w-full max-w-full overflow-x-clip px-3 py-4 sm:px-4 sm:py-6 lg:px-6 ${referencePage ? "bg-background" : "premium-backdrop"}`}>
             {gatedAdminRoute && adminVerify !== "ok" ? (
               <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden="true" />
