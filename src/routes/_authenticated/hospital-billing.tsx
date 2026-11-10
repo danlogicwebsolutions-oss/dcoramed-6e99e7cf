@@ -20,8 +20,8 @@ function BillingDashboard(){
     const { data: inv } = await supabase.from("hospital_invoices").select("*").order("created_at",{ascending:false}).limit(50);
     const { data: pay } = await supabase.from("payments").select("*").order("created_at",{ascending:false}).limit(50);
     const rows:any[]=[];
-    (inv||[]).forEach((r:any)=> rows.push({ id:r.id, invoice_no:r.invoice_no||r.invoice_number||r.id?.slice(0,8), date:r.created_at, patient:r.patient_name||r.full_name||"Patient", patient_id:r.hospital_patient_id||r.patient_id, total:num(r.total_amount??r.total??r.amount), mode:r.payment_method||r.mode||"Cash", status:r.status||"pending", source:"invoice", raw:r }));
-    (pay||[]).forEach((r:any)=> rows.push({ id:r.id, date:r.created_at, patient:r.patient_name||"Patient", patient_id:r.hospital_patient_id||r.patient_id, total:num(r.amount), mode:r.payment_method||r.method||"Cash", status:r.status||"paid", source:"payment", raw:r }));
+    (inv||[]).forEach((r:any)=> rows.push({ id:r.id, invoice_no:r.invoice_number||r.id?.slice(0,8), date:r.created_at, patient:"Invoice "+(r.invoice_number||String(r.id).slice(0,8)), patient_id:null, total:num(r.total_kobo)/100, mode:r.payment_method||"Cash", status:r.status||"pending", source:"invoice", raw:r }));
+    (pay||[]).forEach((r:any)=> rows.push({ id:r.id, date:r.created_at, patient:"Payment "+String(r.id).slice(0,8), patient_id:r.patient_id||null, total:num(r.amount_ngn ?? r.amount), mode:r.method||r.channel||"Cash", status:r.status||"paid", source:"payment", raw:r }));
     rows.sort((a,b)=> new Date(b.date).getTime()-new Date(a.date).getTime());
     if(rows.length) setTxns(rows);
   };
@@ -58,33 +58,46 @@ function BillingDashboard(){
   };
   const applyCopay=()=>{ if(!cart.length) return alert("Cart is empty"); alert(`Copay: ${fmt(copayDue)} due. NHIA covers ${fmt(coverage)}.`); };
 
-  // --- REAL SAVE: Payment -> hospital_invoices + hospital_invoice_items + payments + ledger ---
+  // --- REAL SAVE: Payment -> hospital_invoices + items + payments + ledger + log ---
   const processPayment=async()=>{
     if(!cart.length) return alert("Cart is empty");
     if(!selected){ if(!confirm("No patient selected. Bill as Walk-in?")) return; }
     setSaving(true); setMsg("");
     try{
-      const hospital_id = selected?.raw?.hospital_id || selected?.hospital_id || null;
-      // 1. Invoice
+      const totalKobo = Math.round(cartTotal*100);
+      const paidKobo = payMode==="Claim" ? 0 : totalKobo;
+      const invNo = "INV-"+Date.now().toString().slice(-8);
+      // 1. Invoice - ONLY real columns
       const { data: inv, error: invErr } = await supabase.from("hospital_invoices").insert({
-        hospital_id, hospital_patient_id: selected?.id||null, patient_name: selected?.name||"Walk-in",
-        total_amount: cartTotal, amount: cartTotal, payment_method: payMode, mode: payMode,
+        hospital_id: selected?.raw?.hospital_id || null,
+        encounter_id: null,
+        invoice_number: invNo,
         status: payMode==="Claim" ? "pending_vetting" : "paid",
-        payer_type: selected?.payer|| (payMode==="Claim"?"hmo":"cash"),
-        hmo_provider: selected?.hmo||null, hmo_enrollee_id: selected?.hmoId||null,
+        total_kobo: totalKobo,
+        amount_paid_kobo: paidKobo,
+        payment_method: payMode,
+        payer_type: selected?.payer || (payMode==="Claim"?"hmo":"cash"),
+        nhis_covered_kobo: Math.round(coverage*100),
+        invoice_kind: payMode==="Claim" ? "hmo_claim" : "cash",
+        paid_at: payMode==="Claim" ? null : new Date().toISOString(),
       }).select().single();
       if(invErr) throw invErr;
-      // 2. Items
-      const items = cart.map((c:any)=>({ invoice_id: inv.id, hospital_id, hospital_patient_id: selected?.id||null, item_name:c.item, description:c.item, service_type:c.type, quantity:1, unit_price:num(c.price), amount:num(c.amount), total:num(c.amount) }));
+      // 2. Items - ONLY real columns
+      const items = cart.map((c:any)=>({ hospital_id: selected?.raw?.hospital_id || null, invoice_id: inv.id, description: c.item, category: c.type||"Service", quantity: 1, unit_price_kobo: Math.round(num(c.price)*100) }));
       const { error: itemErr } = await supabase.from("hospital_invoice_items").insert(items);
       if(itemErr) console.warn("items warn:", itemErr.message);
-      // 3. Payment log (only if not Claim - Claim goes to vetting, not paid)
-      if(payMode!=="Claim"){
-        await supabase.from("payments").insert({ hospital_id, hospital_patient_id:selected?.id||null, invoice_id:inv.id, amount:cartTotal, payment_method:payMode, method:payMode, status:"paid", reference:`TX-${Date.now()}` });
-        await supabase.from("hospital_payments_log").insert({ hospital_id, hospital_patient_id:selected?.id||null, invoice_id:inv.id, amount:cartTotal, payment_method:payMode, status:"paid" }).then(()=>{});
-        await supabase.from("hospital_transaction_ledger").insert({ hospital_id, hospital_patient_id:selected?.id||null, invoice_id:inv.id, amount:cartTotal, type:"payment", status:"paid", description:`Payment ${payMode} - ${selected?.name||"Walk-in"}` }).then(()=>{});
+      // 3. Payment + log + ledger (only if not Claim)
+      if(payMode!=="Claim" && selected?.id){
+        const ref = "TX-"+Date.now();
+        await supabase.from("payments").insert({ patient_id: selected.id, amount: Math.round(cartTotal), amount_ngn: cartTotal, method: payMode, channel: payMode, status: "paid", paid_at: new Date().toISOString(), cashier_id: null });
+        await supabase.from("hospital_payments_log").insert({ hospital_id: selected?.raw?.hospital_id || null, type: "payment", amount_kobo: totalKobo, status: "paid", reference: ref });
+        await supabase.from("hospital_transaction_ledger").insert({ patient_id: selected.id, amount: cartTotal, status: "paid", reference: ref });
       }
-      setMsg(`✅ Saved! Invoice ${inv.invoice_no||inv.id.slice(0,8)} • ${fmt(cartTotal)} • ${payMode==="Claim"?"Sent to Vetting":"Paid"}`);
+      // 4. If Claim, also create hmo_claims row
+      if(payMode==="Claim" && selected?.id){
+        await supabase.from("hmo_claims").insert({ patient_user_id: selected?.raw?.user_id || selected?.raw?.patient_user_id || selected.id, hmo_provider: selected.hmo||"HMO", member_number: selected.hmoId||null, amount_ngn: cartTotal, status: "pending_vetting", notes: cart.map((c:any)=>c.item).join(", ") + " | Invoice " + invNo });
+      }
+      setMsg(`✅ Saved! Invoice ${invNo} • ${fmt(cartTotal)} • ${payMode==="Claim"?"Sent to Vetting":"Paid"}`);
       setCart([]); await loadTxns();
     }catch(e:any){ console.error(e); alert("Save failed: "+(e.message||e)); setMsg("❌ Save failed: "+(e.message||e)); }
     setSaving(false);
@@ -97,14 +110,17 @@ function BillingDashboard(){
     setSaving(true);
     try{
       const { data, error } = await supabase.from("hmo_claims").insert({
-        hospital_id: selected?.raw?.hospital_id||null, hospital_patient_id: selected.id,
-        patient_name: selected.name, hmo_provider: selected.hmo||selected.raw?.hmo_provider||"HMO",
-        hmo_enrollee_id: selected.hmoId||null, total_amount: cartTotal, amount: cartTotal,
-        status:"pending_vetting", vetting_status:"pending", items: cart,
-        invoice_items: cart, description: cart.map((c:any)=>c.item).join(", "),
+        patient_user_id: selected?.raw?.user_id || selected?.raw?.patient_user_id || selected.id,
+        hmo_provider: selected.hmo||"HMO",
+        member_number: selected.hmoId||null,
+        amount_ngn: cartTotal,
+        status: "pending_vetting",
+        diagnosis_code: null,
+        hmo_reference: "CLM-"+Date.now().toString().slice(-8),
+        notes: cart.map((c:any)=>c.item).join(", ") + " | Patient: " + selected.name + " | MRN: " + selected.mrn,
       }).select().single();
       if(error) throw error;
-      setMsg(`✅ Claim ${data.id.slice(0,8)} sent to HMO Vetting • ${fmt(cartTotal)}`);
+      setMsg(`✅ Claim ${data.hmo_reference} sent to HMO Vetting • ${fmt(cartTotal)}`);
       setCart([]); await loadTxns();
       navigate({to:"/hospital-billing/pending"});
     }catch(e:any){ console.error(e); alert("Claim failed: "+(e.message||e)); }
