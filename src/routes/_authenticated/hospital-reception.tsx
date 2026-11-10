@@ -186,7 +186,10 @@ function Reception() {
         hmo_employer: form.payer !== "private" ? form.employer.trim() || null : null,
         hmo_principal_name: form.enrolleeType === "Dependant" ? (form.principal.trim() || null) : form.full_name.trim(),
         hmo_principal_relationship: form.enrolleeType === "Dependant" ? (form.relationshipToPrincipal || null) : "Self",
+        hmo_principal_id: form.enrolleeType === "Dependant" ? (form.principalId.trim() || null) : null,
+        enrollee_type: form.enrolleeType || "Principal",
         next_of_kin_name: form.nok.trim() || null, next_of_kin_phone: form.nokPhone.trim() || null,
+        next_of_kin_relationship: form.nokRelationship || null, next_of_kin_address: form.nokAddress.trim() || null,
         created_by: user?.id ?? null
       }).select("id, mrn").maybeSingle();
       if (error) { setBusy(false); toast.error(error.message); return; }
@@ -200,6 +203,7 @@ function Reception() {
             hospital_id: hospitalId, mrn: "", full_name: dep.full_name.trim(), gender: dep.gender || null, date_of_birth: dep.dob || null, payer_type: form.payer, payment_method: "hmo",
             hmo_name: form.hmo.trim() || null, hmo_provider: form.hmo.trim() || null, hmo_enrollee_id: dep.enrollee_id.trim() || form.enrollee.trim() || null,
             hmo_principal_name: form.full_name.trim() || patientOf(principalId)?.full_name || null, hmo_principal_relationship: dep.relationship,
+            hmo_principal_id: form.payer !== "private" ? (form.enrollee.trim() || null) : null, enrollee_type: "Dependant",
             next_of_kin_name: form.nok.trim() || null, next_of_kin_phone: form.nokPhone.trim() || null, created_by: user?.id ?? null
           }).select("id").maybeSingle();
           if (depPatient?.id) void createLogin({ data: { hospitalPatientId: depPatient.id } }).catch(() => {});
