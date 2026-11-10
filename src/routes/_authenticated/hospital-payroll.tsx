@@ -439,7 +439,7 @@ function HospitalHRMSPremium() {
             <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5 text-xs font-mono">
               <div className="flex justify-between items-center">
                 <span className="text-slate-500 text-[11px]">Portal URL:</span>
-                <span className="font-bold text-[#0056D2] select-all">{window.location.origin}/login</span>
+                <span className="font-bold text-[#0056D2] select-all">{window.location.origin}/auth</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-slate-500 text-[11px]">Email / Username:</span>
