@@ -155,7 +155,7 @@ function ResetPasswordPage(){
           )}
 
           <div className="pt-2 border-t border-slate-100">
-            <a href="/login" className="text-xs font-bold text-[#0D5C5B] hover:underline flex items-center justify-center gap-1">
+            <a href="/auth" className="text-xs font-bold text-[#0D5C5B] hover:underline flex items-center justify-center gap-1">
               Return to Portal Login <ArrowRight className="w-3.5 h-3.5" />
             </a>
           </div>
@@ -173,7 +173,7 @@ function ResetPasswordPage(){
           </div>
           <h1 className="text-blue-600 text-2xl font-black">Password Updated!</h1>
           <p className="text-xs text-slate-500">Your old password has been invalidated. You can now access your account with your new password.</p>
-          <a href="/login" className="block w-full py-3.5 bg-[#0D5C5B] text-white rounded-xl text-xs font-bold hover:bg-[#0056D2] transition shadow-md">
+          <a href="/auth" className="block w-full py-3.5 bg-[#0D5C5B] text-white rounded-xl text-xs font-bold hover:bg-[#0056D2] transition shadow-md">
             Login to Portal
           </a>
         </div>

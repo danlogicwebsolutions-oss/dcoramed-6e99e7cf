@@ -36,7 +36,7 @@ function PatientLogin() {
             <div><label className="text-sm font-bold">Hospital Number <span className="font-normal text-slate-500">(this is your password)</span></label><Input placeholder="DC-2026-0142" value={hospitalNo} onChange={e=>setHospitalNo(e.target.value.toUpperCase())} autoCapitalize="characters" /><p className="text-xs text-slate-500 mt-1">Found on your card / receipt. Ask reception if you forgot it.</p></div>
             {err && <p className="text-sm font-bold text-red-600 bg-red-50 p-3 rounded-xl">{err}</p>}
             <Button className="w-full h-11 bg-[#0056D2] font-black" disabled={loading}>{loading ? "Logging in…" : "Login as Patient"}</Button>
-            <p className="text-center text-xs text-slate-500">Staff? <a href="/login" className="font-bold text-[#0056D2] underline">Staff Login</a></p>
+            <p className="text-center text-xs text-slate-500">Staff? <a href="/auth" className="font-bold text-[#0056D2] underline">Staff Login</a></p>
           </form>
         </CardContent>
       </Card>

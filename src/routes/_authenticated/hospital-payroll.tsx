@@ -454,7 +454,7 @@ function HospitalHRMSPremium() {
             <div className="flex flex-col gap-2 pt-2">
               <button 
                 onClick={() => {
-                  const text = `🏥 *${hospitalName.toUpperCase()} STAFF PORTAL ACCESS*\n\nHello ${createdStaffCreds.full_name},\nYour staff portal account has been created.\n\n🔗 *Portal Link:* ${window.location.origin}/login\n📧 *Email:* ${createdStaffCreds.email}\n🔑 *Temp Password:* ${createdStaffCreds.tempPass}\n\nPlease login and change your password immediately.`;
+                  const text = `🏥 *${hospitalName.toUpperCase()} STAFF PORTAL ACCESS*\n\nHello ${createdStaffCreds.full_name},\nYour staff portal account has been created.\n\n🔗 *Portal Link:* ${window.location.origin}/auth\n📧 *Email:* ${createdStaffCreds.email}\n🔑 *Temp Password:* ${createdStaffCreds.tempPass}\n\nPlease login and change your password immediately.`;
                   const cleanPhone = createdStaffCreds.phone.replace(/\D/g, '');
                   const waNumber = cleanPhone ? `234${cleanPhone.slice(-10)}` : '';
                   window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`, '_blank');
@@ -467,7 +467,7 @@ function HospitalHRMSPremium() {
               <div className="flex gap-2">
                 <button 
                   onClick={() => {
-                    const clipboardText = `Portal: ${window.location.origin}/login\nEmail: ${createdStaffCreds.email}\nPassword: ${createdStaffCreds.tempPass}`;
+                    const clipboardText = `Portal: ${window.location.origin}/auth\nEmail: ${createdStaffCreds.email}\nPassword: ${createdStaffCreds.tempPass}`;
                     navigator.clipboard.writeText(clipboardText);
                     setCopied(true);
                     setTimeout(() => setCopied(false), 2000);
