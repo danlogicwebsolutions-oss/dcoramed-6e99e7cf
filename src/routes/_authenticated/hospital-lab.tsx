@@ -261,7 +261,7 @@ function HospitalLab() {
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" disabled={uploading} onClick={closeEditor}>Cancel</Button>
-              <Button type="submit" disabled={uploading || !parametersComplete} className="gap-2 bg-purple-800 text-white hover:bg-purple-800">
+              <Button type="submit" disabled={uploading || !parametersComplete} className="gap-2 bg-[#FF6B00] text-white hover:bg-[#FF6B00]">
                 {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : editingCompleted ? <Send className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
                 {uploading ? "Sending…" : editingCompleted ? "Save & resend corrected report" : selectedTest ? `Send ${selectedTest} result` : "Verify & publish results"}
               </Button>

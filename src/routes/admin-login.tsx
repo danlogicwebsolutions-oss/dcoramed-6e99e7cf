@@ -306,7 +306,7 @@ function AdminLogin() {
                   className="bg-white text-slate-900 tracking-[0.5em] text-center text-lg"
                 />
               </div>
-              <Button type="submit" disabled={busy} className="w-full bg-purple-600 hover:bg-purple-500 text-slate-950 font-semibold">
+              <Button type="submit" disabled={busy} className="w-full bg-[#FF6B00] hover:bg-[#FF6B00] text-slate-950 font-semibold">
                 {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <ShieldCheck className="h-4 w-4 mr-2" />}
                 {step === "enroll" ? "Enable two-factor" : "Verify and continue"}
               </Button>

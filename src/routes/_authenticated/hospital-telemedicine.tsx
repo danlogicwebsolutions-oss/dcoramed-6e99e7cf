@@ -156,7 +156,7 @@ function HospitalTelemedicinePage() {
                   </Button>}
                   <Button
                     onClick={() => handleComplete(booking.id)}
-                    className="flex-1 bg-[#3D1E6B] hover:bg-[#3D1E6B]/90 text-white rounded-xl text-xs font-black"
+                    className="flex-1 bg-[#FF6B00] hover:bg-[#FF6B00]/90 text-white rounded-xl text-xs font-black"
                   >
                     <CheckCircle2 className="w-4 h-4 mr-1" /> Complete
                   </Button>

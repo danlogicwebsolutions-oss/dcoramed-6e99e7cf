@@ -23,7 +23,7 @@ export function HmoAuthDesk({ hospitalId }: { hospitalId: string }) {
       {reqs.map(r => (
         <div key={r.id} className="border p-2 mb-2 flex justify-between">
           <span>{r.master_medical_items?.name} - ₦{r.requested_price} - {r.hmos?.name}</span>
-          <button onClick={()=>approve(r.id)} className="bg-purple-600 text-white px-3 py-1 rounded">Approve</button>
+          <button onClick={()=>approve(r.id)} className="bg-[#FF6B00] text-white px-3 py-1 rounded">Approve</button>
         </div>
       ))}
       {reqs.length===0 && <p className="text-gray-500">No pending requests</p>}
