@@ -73,7 +73,7 @@ function Reception() {
   const [busy, setBusy] = useState(false); const [tab, setTab] = useState("dashboard"); const [loading, setLoading] = useState(true); const [loadError, setLoadError] = useState<string | null>(null);
   const [visitSearch, setVisitSearch] = useState("");
 
-  const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk ? "nhis" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", authorization: "" });
+  const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", nokRelationship: "", nokAddress: "", history: "", payer: isNhisDesk ? "nhis" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", principalId: "", enrolleeType: "Principal", relationshipToPrincipal: "", authorization: "" });
   const [payMethod, setPayMethod] = useState(isNhisDesk ? "hmo" : "counter"); const [lookup, setLookup] = useState(""); const [visitPatient, setVisitPatient] = useState<string>(""); const [complaint, setComplaint] = useState(""); const [visitType, setVisitType] = useState("walk_in");
   const [dependants, setDependants] = useState<Dependant[]>([]);
   const [depForm, setDepForm] = useState<Dependant>({ full_name: "", dob: "", gender: "", relationship: "Child", enrollee_id: "" });
@@ -183,7 +183,11 @@ function Reception() {
         nhis_id: form.payer === "nhis" ? form.enrollee.trim() : null, authorization_code: form.payer === "nhis" ? form.authorization.trim() : null,
         hmo_name: form.payer !== "private" ? form.hmo.trim() || null : null, hmo_provider: form.payer !== "private" ? form.hmo.trim() || null : null,
         hmo_enrollee_id: form.payer !== "private" ? form.enrollee.trim() || null : null, hmo_plan_type: form.payer !== "private" ? form.plan || null : null,
-        hmo_employer: form.payer !== "private" ? form.employer.trim() || null : null, hmo_principal_name: form.payer !== "private" ? form.full_name.trim() : null, created_by: user?.id ?? null
+        hmo_employer: form.payer !== "private" ? form.employer.trim() || null : null,
+        hmo_principal_name: form.enrolleeType === "Dependant" ? (form.principal.trim() || null) : form.full_name.trim(),
+        hmo_principal_relationship: form.enrolleeType === "Dependant" ? (form.relationshipToPrincipal || null) : "Self",
+        next_of_kin_name: form.nok.trim() || null, next_of_kin_phone: form.nokPhone.trim() || null,
+        created_by: user?.id ?? null
       }).select("id, mrn").maybeSingle();
       if (error) { setBusy(false); toast.error(error.message); return; }
       principalId = data?.id ?? "";
@@ -195,7 +199,8 @@ function Reception() {
           const { data: depPatient } = await supabase.from("hospital_patients").insert({
             hospital_id: hospitalId, mrn: "", full_name: dep.full_name.trim(), gender: dep.gender || null, date_of_birth: dep.dob || null, payer_type: form.payer, payment_method: "hmo",
             hmo_name: form.hmo.trim() || null, hmo_provider: form.hmo.trim() || null, hmo_enrollee_id: dep.enrollee_id.trim() || form.enrollee.trim() || null,
-            hmo_principal_name: form.full_name.trim() || patientOf(principalId)?.full_name || null, hmo_principal_relationship: dep.relationship, created_by: user?.id ?? null
+            hmo_principal_name: form.full_name.trim() || patientOf(principalId)?.full_name || null, hmo_principal_relationship: dep.relationship,
+            next_of_kin_name: form.nok.trim() || null, next_of_kin_phone: form.nokPhone.trim() || null, created_by: user?.id ?? null
           }).select("id").maybeSingle();
           if (depPatient?.id) void createLogin({ data: { hospitalPatientId: depPatient.id } }).catch(() => {});
         } catch {}
@@ -203,7 +208,7 @@ function Reception() {
     }
     if (principalId) void createLogin({ data: { hospitalPatientId: principalId } }).catch(() => {});
     setBusy(false);
-    setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", history: "", payer: isNhisDesk ? "nhis" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", authorization: "" });
+    setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", nokRelationship: "", nokAddress: "", history: "", payer: isNhisDesk ? "nhis" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", principalId: "", enrolleeType: "Principal", relationshipToPrincipal: "", authorization: "" });
     setDependants([]); setPrincipalPatientId(""); setIsPrincipalMode(false);
     await load();
   }
@@ -278,6 +283,33 @@ function Reception() {
                 <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label>Gender</Label><Select value={form.gender} onValueChange={(v) => setForm({ ...form, gender: v })}><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger><SelectContent><SelectItem value="female">Female</SelectItem><SelectItem value="male">Male</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div><div className="space-y-1"><Label>Date of birth</Label><Input type="date" value={form.dob} onChange={(e) => setForm({ ...form, dob: e.target.value })} /></div></div>
               </>}
               <div className="space-y-3 rounded-xl border bg-muted/20 p-4"><Label className="text-sm font-bold">Payer Type *</Label><RadioGroup value={form.payer} onValueChange={(payer) => { setForm({ ...form, payer }); setPayMethod(payer === "private" ? "counter" : "hmo"); }} className="flex flex-wrap gap-4">{(insuranceOnly ? ["nhis", "hmo"] : ["private", "nhis", "hmo"]).map((payer) => <div key={payer} className="flex items-center gap-2"><RadioGroupItem id={`payer-${payer}`} value={payer} /><Label htmlFor={`payer-${payer}`}>{payer === "private" ? "Private" : payer.toUpperCase()}</Label></div>)}</RadioGroup>{form.payer === "private" && <><Label className="block text-sm font-bold">How will patient pay? *</Label><PaymentMethodSelector value={payMethod} onChange={(v) => { if (v !== "hmo") setPayMethod(v); }} /></>}</div>
+
+              {/* ===== ENROLLEE TYPE + NEXT OF KIN - FOR ALL (Private / NHIS / HMO) ===== */}
+              <div className="space-y-3 rounded-xl border bg-muted/20 p-4">
+                <Label className="text-sm font-bold">Enrollee Type *</Label>
+                <RadioGroup value={form.enrolleeType || 'Principal'} onValueChange={(v) => setForm({ ...form, enrolleeType: v })} className="flex flex-wrap gap-4">
+                  <div className="flex items-center gap-2"><RadioGroupItem id="enr-principal" value="Principal" /><Label htmlFor="enr-principal">Principal (Self / Card owner)</Label></div>
+                  <div className="flex items-center gap-2"><RadioGroupItem id="enr-dependant" value="Dependant" /><Label htmlFor="enr-dependant">Dependant</Label></div>
+                </RadioGroup>
+                {(form.enrolleeType === 'Dependant') && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+                    <div><Label className="text-sm">Principal / Sponsor Full Name *</Label><Input value={form.principal || ''} onChange={(e) => setForm({ ...form, principal: e.target.value })} placeholder="e.g. Igomu Onyilokwu Robert" /></div>
+                    <div><Label className="text-sm">Principal NHIS / HMO ID {form.payer !== 'private' ? '*' : '(if any)'}</Label><Input value={form.principalId || ''} onChange={(e) => setForm({ ...form, principalId: e.target.value })} placeholder="e.g. 661553068" /></div>
+                    <div><Label className="text-sm">Relationship to Principal *</Label><select value={form.relationshipToPrincipal || ''} onChange={(e) => setForm({ ...form, relationshipToPrincipal: e.target.value })} className="w-full border rounded px-3 py-2"><option value="">Choose...</option><option>Spouse</option><option>Child / Son</option><option>Child / Daughter</option><option>Parent</option><option>Sibling</option><option>Other</option></select></div>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-3 rounded-xl border bg-muted/20 p-4">
+                <Label className="text-sm font-bold">Next of Kin Information</Label>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div><Label className="text-sm">Next of Kin Full Name *</Label><Input value={form.nok || ''} onChange={(e) => setForm({ ...form, nok: e.target.value })} placeholder="Full name" /></div>
+                  <div><Label className="text-sm">Relationship *</Label><select value={form.nokRelationship || ''} onChange={(e) => setForm({ ...form, nokRelationship: e.target.value })} className="w-full border rounded px-3 py-2"><option value="">Choose...</option><option>Spouse</option><option>Parent</option><option>Sibling</option><option>Child</option><option>Friend</option><option>Other</option></select></div>
+                  <div><Label className="text-sm">Next of Kin Phone *</Label><Input value={form.nokPhone || ''} onChange={(e) => setForm({ ...form, nokPhone: e.target.value })} placeholder="0803..." /></div>
+                  <div><Label className="text-sm">Next of Kin Address</Label><Input value={form.nokAddress || ''} onChange={(e) => setForm({ ...form, nokAddress: e.target.value })} placeholder="Address" /></div>
+                </div>
+              </div>
+
               {form.payer !== "private" && (
                 <div className="space-y-3 rounded-xl border p-4">
                   <h4 className="text-sm font-bold">HMO / NHIS Details - ID will show on profile</h4>
