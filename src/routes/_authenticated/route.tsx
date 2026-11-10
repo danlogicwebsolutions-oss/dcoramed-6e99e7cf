@@ -182,41 +182,7 @@ function AuthenticatedLayout() {
       <div className={`min-h-screen flex w-full bg-background ${referencePage ? "reference-app" : ""}`}>
         <AppSidebar />
         <div className="flex-1 min-w-0 flex flex-col overflow-x-hidden">
-          <header className="sticky top-0 z-20 h-14 flex items-center border-b border-border/60 bg-[color-mix(in_oklab,var(--sidebar)_92%,transparent)] backdrop-blur px-3 gap-3 text-sidebar-foreground">
-            <SidebarTrigger className="text-sidebar-foreground hover:bg-sidebar-accent" />
-            <div className="flex items-center gap-2 min-w-0">
-              <img src={logo} alt="" className="h-7 w-7 shrink-0 rounded" />
-              <div className="leading-tight min-w-0">
-                <div className="text-sm font-bold tracking-wide truncate">D-CORAMED</div>
-                <div className="text-[10px] uppercase tracking-widest text-sidebar-primary/90 truncate">
-                  {primaryRole ? ROLE_LABEL[primaryRole] : "Console"}
-                </div>
-              </div>
-            </div>
-            <div className="ml-auto flex items-center gap-2">
-              <div className="hidden md:flex items-center gap-2 rounded-md border border-sidebar-border/60 bg-sidebar-accent/40 px-2 py-1 text-xs text-sidebar-foreground/70">
-                <Search className="h-3.5 w-3.5" />
-                <input
-                  placeholder="Search patients, orders, claims…"
-                  className="bg-transparent outline-none placeholder:text-sidebar-foreground/50 w-64"
-                />
-              </div>
-              <NotificationBell />
-              <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-sidebar-border/60">
-                <AccountPhotoDialog>
-                  <button type="button" aria-label="Change your profile picture" className="rounded-full">
-                    <ProfileAvatar path={profile?.avatar_url} name={profile?.full_name ?? user?.email} className="h-8 w-8 text-[11px]" />
-                  </button>
-                </AccountPhotoDialog>
-                <div className="hidden lg:block leading-tight">
-                  <div className="text-xs font-medium truncate max-w-[140px]">{profile?.full_name ?? user?.email}</div>
-                  {profile?.profile_number && (
-                    <div className="text-[10px] text-sidebar-foreground/60">{profile.profile_number}</div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </header>
+          <div className="sticky top-0 z-20 p-2"><SidebarTrigger className="rounded-md border bg-background shadow-sm" /></div>
           <main className={`flex-1 min-w-0 ${referencePage ? "bg-background" : "premium-backdrop"}`}>
             {gatedAdminRoute && adminVerify !== "ok" ? (
               <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
