@@ -315,9 +315,19 @@ function DoctorBeautifulDashboard() {
         const key=(hmo.replace(/hmo/gi,"").trim()||hmo);
         const _isNhis = String((selected as any)?.patient?.payment_type || (selected as any)?.patient?.payer_type || (selected as any)?.payer_type || "").toLowerCase()==="nhis" || String(hmo||"").toLowerCase().includes("nhis") || getTariff().isNhis;
         if (_isNhis) {
-          const { data } = await (supabase as any).from("nhis_tariffs").select("code,drug,dosage_form,strengths,presentation,price,percentage").eq("hospital_id",hospitalId).ilike("drug",`%${term}%`).order("drug").limit(60);
-          out=(data||[]).map((d:any)=>({name:[d.drug,d.strengths,d.dosage_form].filter(Boolean).join(" "), code:d.code, price:Number(d.price||0), percentage:Number(d.percentage??10), source:"NHIS tariff", hmo:"NHIS"}));
-          // NHIS ONLY: never fall back to HMO / hospital list prices. If not in NHIS tariff, show nothing.
+          let qb = supabase.from("hospital_nhis_price_list").select("code,service_name,category,nhis_price,private_price,is_nhis_covered").eq("hospital_id",hospitalId).eq("requires_approval",false).order("service_name").limit(200);
+          if(term) qb = qb.or(`service_name.ilike.%${term}%,code.ilike.%${term}%`);
+          const { data, error } = await qb;
+          if(error) throw error;
+          out=(data||[]).filter((d)=>catPat[kind].some((x)=>String(d.category||"").toLowerCase().includes(x))).slice(0,60).map((d)=>({
+            name:d.service_name,
+            code:d.code,
+            price:Number(d.is_nhis_covered?d.nhis_price:d.private_price||0),
+            percentage:d.is_nhis_covered?10:100,
+            source:d.is_nhis_covered?"NHIS tariff · patient 10%":"Not NHIS covered · private price",
+            hmo:"NHIS",
+          }));
+          // NHIS ONLY: never substitute HMO/private prices for an approved NHIS row.
           return out;
         } else {
         let qb=(supabase as any).from("hmo_tariffs").select("code,name,category,price,hmo").eq("hospital_id",hospitalId).ilike("hmo",`%${key}%`).order("name").limit(1000);
