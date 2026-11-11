@@ -6,6 +6,8 @@ export const Route = createFileRoute("/_authenticated/hospital-billing")({ compo
 
 function num(v:any){ const n=Number(v); return Number.isFinite(n)?n:0; }
 function fmt(n:any){ return "₦"+num(n).toLocaleString(); }
+function isDrugCategory(c:any){ const s=String(c||"").toLowerCase().trim(); return ["drug","drugs","medication","medications","pharmacy","medicine","medicines"].includes(s); }
+function isNhisHmoPatient(sel:any, payMode:string){ const payer=String(sel?.payer||sel?.raw?.payer_type||"").toLowerCase(); const hmo=String(sel?.hmo||"").toLowerCase(); if(["nhis","hmo","nhia"].includes(payer)) return true; if(hmo && hmo!=="-" && hmo!=="private" && hmo!=="cash") return true; if(payMode==="Claim") return true; return false; }
 
 function BillingDashboard(){
   const navigate=useNavigate();
@@ -45,32 +47,52 @@ function BillingDashboard(){
   },[txns,cart,patients]);
 
   const cartTotal=cart.reduce((s,c)=>s+num(c.amount),0);
-  const coverage=Math.round(cartTotal*0.9); const copayDue=cartTotal-coverage;
+  const isHmoPatient = isNhisHmoPatient(selected, payMode);
+  const drugTotal = cart.filter((c:any)=>isDrugCategory(c.type)).reduce((s,c)=>s+num(c.amount),0);
+  const nonDrugTotal = cart.filter((c:any)=>!isDrugCategory(c.type)).reduce((s,c)=>s+num(c.amount),0);
+  // RULE: Drugs only = 10%. Non-drugs for NHIS/HMO = 0 now, needs approval first.
+  const coverage = isHmoPatient ? Math.round(drugTotal*0.9) : 0;
+  const copayDue = isHmoPatient ? Math.round(drugTotal*0.10) : cartTotal;
+  const blockedTotal = isHmoPatient ? nonDrugTotal : 0;
   const maxTxn=Math.max(1,...txns.map(t=>num(t.total)));
   const pendingVetting=txns.filter(t=>/vetting|pending/i.test(String(t.status))).length;
   const paidCount=txns.filter(t=>String(t.status).toLowerCase()==="paid").length;
 
   const addService=()=>{
     const name=prompt("Service name:"); if(!name) return;
+    const type=prompt("Category: Drug / Lab / Consultation / Scan / Procedure","Drug")||"Service";
     const price=num(prompt("Unit Price (NGN):","5000")||0);
-    const hmo=num(prompt("HMO Copay %:","20")||0);
-    setCart([...cart,{item:name,sub:selected?.name||"General",type:"Service",price,hmo,paid:0,amount:price}]);
+    const hmo = isDrugCategory(type) ? 10 : 0;
+    // If NHIS/HMO + not a drug, warn that approval is needed
+    if(isNhisHmoPatient(selected, payMode) && !isDrugCategory(type)){
+      alert(`This ${type} requires HMO approval before it can be processed. It will be added as PENDING APPROVAL - patient pays 0 now.`);
+    }
+    setCart([...cart,{item:name,sub:selected?.name||"General",type,price,hmo,paid:0,amount:price}]);
   };
-  const applyCopay=()=>{ if(!cart.length) return alert("Cart is empty"); alert(`Copay: ${fmt(copayDue)} due. NHIA covers ${fmt(coverage)}.`); };
+  const applyCopay=()=>{ if(!cart.length) return alert("Cart is empty"); if(blockedTotal>0) alert(`BLOCKED: ${fmt(blockedTotal)} in non-drug services needs HMO approval first. Drugs copay: ${fmt(copayDue)} due. NHIA covers ${fmt(coverage)}.`); else alert(`Copay: ${fmt(copayDue)} due. NHIA covers ${fmt(coverage)}.`); };
 
   // --- REAL SAVE: Payment -> hospital_invoices + items + payments + ledger + log ---
   const processPayment=async()=>{
     if(!cart.length) return alert("Cart is empty");
+    if(blockedTotal>0 && isHmoPatient){
+      // Create approval requests for non-drug items, then stop
+      try{
+        const reqs = cart.filter((c:any)=>!isDrugCategory(c.type)).map((c:any)=>({ hospital_id: selected?.raw?.hospital_id||null, patient_id: selected?.id||null, patient_name: selected?.name||"", hmo_id: selected?.hmo||"", hmo_name: selected?.hmo||"", service_name: c.item, category: c.type, total_price: num(c.amount), patient_to_pay: 0, status: "pending", reason: "NHIS/HMO non-drug service requires pre-authorization" }));
+        if(reqs.length) await (supabase as any).from("hmo_approval_requests").insert(reqs as any);
+      }catch(e){ console.warn("approval req warn", e); }
+      alert(`STOP: ${fmt(blockedTotal)} in non-drug services (Lab / Scan / Consultation) requires HMO approval first. Approval request sent. Only drugs can be paid now.`);
+      return;
+    }
     if(!selected){ if(!confirm("No patient selected. Bill as Walk-in?")) return; }
     setSaving(true); setMsg("");
     try{
-      const totalKobo = Math.round(cartTotal*100);
+      const totalKobo = isHmoPatient ? Math.round(copayDue*100) : Math.round(cartTotal*100);
       const paidKobo = payMode==="Claim" ? 0 : totalKobo;
       const invNo = "INV-"+Date.now().toString().slice(-8);
       // 1. Invoice - ONLY real columns
       const { data: inv, error: invErr } = await supabase.from("hospital_invoices").insert({
         hospital_id: selected?.raw?.hospital_id || null,
-        encounter_id: null,
+        encounter_id: null as any,
         invoice_number: invNo,
         status: payMode==="Claim" ? "pending_vetting" : "paid",
         total_kobo: totalKobo,
@@ -89,9 +111,9 @@ function BillingDashboard(){
       // 3. Payment + log + ledger (only if not Claim)
       if(payMode!=="Claim" && selected?.id){
         const ref = "TX-"+Date.now();
-        await supabase.from("payments").insert({ patient_id: selected.id, amount: Math.round(cartTotal), amount_ngn: cartTotal, method: payMode, channel: payMode, status: "paid", paid_at: new Date().toISOString(), cashier_id: null });
-        await supabase.from("hospital_payments_log").insert({ hospital_id: selected?.raw?.hospital_id || null, type: "payment", amount_kobo: totalKobo, status: "paid", reference: ref });
-        await supabase.from("hospital_transaction_ledger").insert({ patient_id: selected.id, amount: cartTotal, status: "paid", reference: ref });
+        await (supabase as any).from("payments").insert({ patient_id: selected.id, amount: Math.round(cartTotal), amount_ngn: cartTotal, method: payMode, channel: payMode, status: "paid", paid_at: new Date().toISOString(), cashier_id: null });
+        await (supabase as any).from("hospital_payments_log").insert({ hospital_id: selected?.raw?.hospital_id || null, type: "payment", amount_kobo: totalKobo, status: "paid", reference: ref });
+        await (supabase as any).from("hospital_transaction_ledger").insert({ patient_id: selected.id, amount: cartTotal, status: "paid", reference: ref });
       }
       // 4. If Claim, also create hmo_claims row
       if(payMode==="Claim" && selected?.id){
@@ -145,7 +167,7 @@ function BillingDashboard(){
           </section>
           <section className="bg-white rounded-xl p-4 border"><div className="font-bold">Billing Cart</div>
             {cart.length===0 ? <p className="text-xs text-gray-500 mt-3 py-4 text-center bg-gray-50 rounded-lg">No items yet — click ADD SERVICE</p> : <table className="w-full text-xs mt-2"><tbody>{cart.map((c,i)=>(<tr key={i} className="border-b"><td className="py-2 font-semibold">{c.item}</td><td>{c.type}</td><td>{fmt(c.price)}</td><td>{c.hmo}%</td><td className="font-bold">{fmt(c.amount)}</td><td><button onClick={()=>setCart(cart.filter((_,j)=>j!==i))} className="text-red-500">✕</button></td></tr>))}</tbody></table>}
-            <div className="text-right mt-3 text-xs bg-gray-50 p-3 rounded-lg"><div>Cart Total: <b>{fmt(cartTotal)}</b></div><div>NHIA Coverage: <b>{fmt(coverage)}</b></div><div>Copay Due: <b>{fmt(copayDue)}</b></div></div>
+            <div className="text-right mt-3 text-xs bg-gray-50 p-3 rounded-lg"><div>Cart Total: <b>{fmt(cartTotal)}</b></div><div>Drugs Total: <b>{fmt(drugTotal)}</b></div><div>Non-Drug (Needs Approval): <b>{fmt(blockedTotal)}</b></div><div>NHIA Coverage: <b>{fmt(coverage)}</b></div><div>Copay Due (Drugs 10% Only): <b>{fmt(copayDue)}</b></div></div>
           </section>
           <section className="bg-white rounded-xl p-4 border"><div className="font-bold">Recent Transactions (Real Supabase Data)</div>
             {txns.length===0 ? <p className="text-xs text-gray-500 mt-2 py-4 text-center bg-gray-50 rounded-lg">No transactions yet — new payments will appear here and stay saved after refresh</p> : <table className="w-full text-xs mt-2"><thead><tr className="text-left text-gray-500 border-b"><th>Tx ID</th><th>Date</th><th>Patient</th><th>Total</th><th>Mode</th><th>Status</th></tr></thead><tbody>{txns.slice(0,20).map((t,i)=>(<tr key={i} className="border-b"><td className="truncate max-w-[90px]">{String(t.invoice_no||t.id).slice(0,10)}</td><td>{new Date(t.date).toLocaleString()}</td><td>{t.patient}</td><td>{fmt(t.total)}</td><td>{t.mode}</td><td className={String(t.status).toLowerCase()==="paid"?"text-blue-600 font-bold":"text-amber-600 font-bold"}>{t.status}</td></tr>))}</tbody></table>}
