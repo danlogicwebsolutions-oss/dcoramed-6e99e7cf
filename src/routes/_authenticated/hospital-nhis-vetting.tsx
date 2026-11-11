@@ -39,10 +39,11 @@ function Page(){
   const filtered=groups.filter((g:any)=>{ if(filter==="pharmacy-ready"&&!g.items.some((x:any)=>x.kind==="PHARMACY"&&x.ready)) return false; if(filter==="pharmacy-waiting"&&!g.items.some((x:any)=>x.kind==="PHARMACY"&&!x.ready)) return false; if(filter==="lab"&&!g.items.some((x:any)=>x.dept==="LAB")) return false; if(filter==="radiology"&&!g.items.some((x:any)=>x.dept==="RADIOLOGY")) return false; if(search&&!`${g.patient} ${g.mrn} ${g.hmo} ${g.nhis} ${g.phone} ${g.items.map((x:any)=>x.service).join(" ")}`.toLowerCase().includes(search.toLowerCase())) return false; return true; });
   const vetRequest = async (it: any, approve: boolean, reason: string) => {
     if (!hospitalId) throw new Error("Hospital access is required");
-    const copayNote = "Approved by NHIS Desk - Patient pays Percentage (%) from NHIS tariff only. NHIS covers remainder.";
+    const _isNHIS = ((it.payer_type||it.hmo_name||(it as any)._patient?.hmo_name||'').toString().toLowerCase().includes('nhis') || (it.payer_type||it.hmo_name||'').toString().toLowerCase().includes('nhia'));
+    const copayNote = _isNHIS ? "Approved by NHIS Desk - Patient pays 10% Copay from NHIS tariff only. NHIS covers remainder." : "Approved by HMO Desk - Requires Pre-Auth / Approval from HMO. Copay per HMO plan, not NHIS 10%.";
     if (it.kind === "PHARMACY") {
       if (approve) {
-        const { error } = await supabase.from("hospital_prescriptions").update({ nhis_vetting_status: "approved", status: "approved", release_status: "awaiting_bill", vetted_at: new Date().toISOString(), vetting_note: copayNote, copay_percent: 10 } as never).eq("id", it.id);
+        const { error } = await supabase.from("hospital_prescriptions").update({ nhis_vetting_status: "approved", status: "approved", release_status: "awaiting_bill", vetted_at: new Date().toISOString(), vetting_note: copayNote, copay_percent: ((it.payer_type||it.hmo_name||it._patient?.hmo_name||'').toString().toLowerCase().includes('nhis') || (it.payer_type||it.hmo_name||'').toString().toLowerCase().includes('nhia') ? 10 : 0) } as never).eq("id", it.id);
         if (error) throw error;
       } else {
         // Try RPC first, fallback to direct update if RPC missing
@@ -52,7 +53,7 @@ function Page(){
     } else {
       // DIAGNOSTIC - Lab / Radiology
       if (approve) {
-        const { error } = await supabase.from("hospital_diagnostic_orders").update({ nhis_vetting_status: "approved", status: "approved", release_status: "awaiting_bill", vetted_at: new Date().toISOString(), vetting_note: copayNote } as never).eq("id", it.id);
+        const { error } = await supabase.from("hospital_diagnostic_orders").update({ nhis_vetting_status: "approved", status: "approved", release_status: "awaiting_bill", vetted_at: new Date().toISOString(), vetting_note: copayNote, copay_percent: (_isNHIS ? 10 : 0) } as never).eq("id", it.id);
         if (error) throw error;
       } else {
         const { error } = await supabase.from("hospital_diagnostic_orders").update({ nhis_vetting_status: "rejected", status: "rejected_nhis", release_status: "rejected", vetting_note: reason } as never).eq("id", it.id);
