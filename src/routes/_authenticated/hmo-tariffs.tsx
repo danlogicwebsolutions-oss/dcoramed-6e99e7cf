@@ -16,9 +16,18 @@ interface TariffItem {
   name: string
   category: string
   price?: number
+  privatePrice?: number
+  covered?: boolean
   hmo?: string
   hospital_id?: string
 }
+
+const nhisCategory = (category: string) => ({ pharmacy: 'DRUG', lab: 'LABORATORY', radiology: 'RADIOLOGY', consultation: 'CONSULTATION', procedure: 'PROCEDURE' }[category] || category.toUpperCase())
+const nhisItem = (d: any, hospitalId: string): TariffItem => ({
+  id: d.id, code: d.code, name: d.service_name, category: nhisCategory(d.category),
+  price: Number(d.is_nhis_covered ? d.nhis_price : d.private_price),
+  privatePrice: Number(d.private_price), covered: d.is_nhis_covered, hmo: 'NHIS', hospital_id: hospitalId,
+})
 
 const NIGERIAN_HMOS = [
   'AXA MANSARD',
@@ -33,13 +42,10 @@ const NIGERIAN_HMOS = [
   'REDCARE HMO',
 ]
 
-const HARDCODED_HOSPITAL_ID = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
-const HARDCODED_HOSPITAL_NAME = "VICAR SPECIALIST HOSPITAL"
-
 function UltimateHmoCatalog() {
   const { hospital, loading: hospitalLoading } = useHospital()
-  const hospitalId = hospital?.id || HARDCODED_HOSPITAL_ID
-  const hospitalName = hospital?.name || HARDCODED_HOSPITAL_NAME
+  const hospitalId = hospital?.id || null
+  const hospitalName = hospital?.name || 'Hospital'
 
   const [selectedHMO, setSelectedHMO] = useState('AVON HMO')
   const [selectedCategory, setSelectedCategory] = useState('ALL')
@@ -55,6 +61,8 @@ function UltimateHmoCatalog() {
   const [newItemCode, setNewItemCode] = useState('')
   const [newItemCategory, setNewItemCategory] = useState('DRUG')
   const [newItemPrice, setNewItemPrice] = useState('')
+  const [newItemPrivatePrice, setNewItemPrivatePrice] = useState('')
+  const [newItemCovered, setNewItemCovered] = useState(true)
 
   const [allHmoSummary, setAllHmoSummary] = useState<{hmo: string, count: number, lastFile: string, lastDate: string}[]>([])
   const [loadingAll, setLoadingAll] = useState(false)
@@ -70,11 +78,11 @@ function UltimateHmoCatalog() {
     setLoading(true)
     try {
       if (selectedHMO === 'NHIS') {
-      const { data, error } = await supabase.from('nhis_tariffs').select('id,code,drug,dosage_form,strengths,presentation,price,percentage').eq('hospital_id', hospitalId).order('code', { ascending: true }).limit(1000)
-      if (error) throw error
-      setItems((data || []).map((d: any) => ({ id: d.id, code: d.code, name: [d.drug, d.strengths, d.dosage_form].filter(Boolean).join(' '), category: 'DRUG', price: Number(d.price || 0), hmo: 'NHIS', hospital_id: hospitalId })))
-      return
-    }
+        const { data, error } = await supabase.from('hospital_nhis_price_list').select('id,code,service_name,category,nhis_price,private_price,is_nhis_covered').eq('hospital_id', hospitalId).eq('requires_approval', false).order('code', { ascending: true }).limit(1000)
+        if (error) throw error
+        setItems((data || []).map((d) => nhisItem(d, hospitalId)))
+        return
+      }
     const { data, error } = await supabase.from('hmo_tariffs').select('id,code,name,category,price,hmo,hospital_id').eq('hospital_id', hospitalId).eq('hmo', selectedHMO).order('code', { ascending: true }).limit(1000)
       if (error) throw error
       setItems(data || [])
@@ -114,11 +122,18 @@ function UltimateHmoCatalog() {
     e.preventDefault()
     if (!newItemName || !newItemCode) { alert('Fill name and code'); return }
     try {
-      const newItem = { code: newItemCode.toUpperCase().trim(), name: newItemName.trim(), category: newItemCategory.toUpperCase(), price: newItemPrice ? parseFloat(newItemPrice) : 0, hmo: selectedHMO, hospital_id: hospitalId }
-      const { data, error } = await supabase.from('hmo_tariffs').upsert(newItem, { onConflict: 'hospital_id,hmo,code' }).select().single()
-      if (error) throw error
-      setItems((prev) => [data, ...prev.filter((p) => p.code !== data.code)])
-      setIsModalOpen(false); setNewItemName(''); setNewItemCode(''); setNewItemPrice('')
+      if (selectedHMO === 'NHIS') {
+        const row = { code: newItemCode.toUpperCase().trim(), service_name: newItemName.trim(), category: newItemCategory === 'DRUG' ? 'pharmacy' : newItemCategory === 'LABORATORY' ? 'lab' : newItemCategory.toLowerCase(), nhis_price: Number(newItemPrice || 0), private_price: Number(newItemPrivatePrice || newItemPrice || 0), is_nhis_covered: newItemCovered, requires_approval: false, hospital_id: hospitalId }
+        const { data, error } = await supabase.from('hospital_nhis_price_list').upsert(row, { onConflict: 'hospital_id,code' }).select('id,code,service_name,category,nhis_price,private_price,is_nhis_covered').single()
+        if (error) throw error
+        setItems((prev) => [nhisItem(data, hospitalId), ...prev.filter((p) => p.code !== data.code)])
+      } else {
+        const newItem = { code: newItemCode.toUpperCase().trim(), name: newItemName.trim(), category: newItemCategory.toUpperCase(), price: newItemPrice ? parseFloat(newItemPrice) : 0, hmo: selectedHMO, hospital_id: hospitalId }
+        const { data, error } = await supabase.from('hmo_tariffs').upsert(newItem, { onConflict: 'hospital_id,hmo,code' }).select().single()
+        if (error) throw error
+        setItems((prev) => [data, ...prev.filter((p) => p.code !== data.code)])
+      }
+      setIsModalOpen(false); setNewItemName(''); setNewItemCode(''); setNewItemPrice(''); setNewItemPrivatePrice(''); setNewItemCovered(true)
       setCsvNotice(`Saved ${newItemName} to ${selectedHMO}`)
       setTimeout(() => setCsvNotice(''), 4000)
       void fetchAllHmoTariffs()
@@ -127,7 +142,8 @@ function UltimateHmoCatalog() {
 
   const handleCsvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; if (!file) return
-    const currentHospitalId = hospitalId || HARDCODED_HOSPITAL_ID
+    const currentHospitalId = hospitalId
+    if (!currentHospitalId) { alert('Hospital access is required'); return }
     setUploadingCsv(true)
     const reader = new FileReader()
     reader.onload = async (event) => {
@@ -135,16 +151,16 @@ function UltimateHmoCatalog() {
         const text = event.target?.result as string
         // NHIS_CSV_BRANCH — NHIS only, HMO below untouched
         if (selectedHMO === 'NHIS') {
-          const rows = parseNhisCsv(text);
-          const deduped = [...new Map(rows.map((r: any) => [r.code, r])).values()];
-          if (!deduped.length) { alert('No valid NHIS rows. Use header: Code,Drug,Dosage Form,Strengths,Presentation,Price,Percentage (%)'); setUploadingCsv(false); e.target.value=''; return; }
+          const parsed = parseNhisCsv(text);
+          if (parsed.errors.length) throw new Error(parsed.errors.slice(0, 5).join('\n'));
+          const deduped = parsed.rows;
           let allData: any[] = [];
           for (let i = 0; i < deduped.length; i += 50) {
-            const batch = deduped.slice(i, i+50).map((r: any) => ({ ...r, hospital_id: currentHospitalId }));
-            const { data, error } = await supabase.from('nhis_tariffs').upsert(batch, { onConflict: 'hospital_id,code' }).select();
+            const batch = deduped.slice(i, i+50).map((r) => ({ ...r, hospital_id: currentHospitalId, requires_approval: false }));
+            const { data, error } = await supabase.from('hospital_nhis_price_list').upsert(batch, { onConflict: 'hospital_id,code' }).select('id,code,service_name,category,nhis_price,private_price,is_nhis_covered');
             if (error) throw error; if (data) allData = [...allData, ...data];
           }
-          setItems(allData.map((d: any) => ({ id: d.id, code: d.code, name: [d.drug, d.strengths, d.dosage_form].filter(Boolean).join(' '), category: 'DRUG', price: Number(d.price || 0), hmo: 'NHIS' })));
+          setItems(allData.map((d) => nhisItem(d, currentHospitalId)));
           setCsvNotice(`Success! Imported ${deduped.length} NHIS tariffs.`);
           void fetchAllHmoTariffs();
           setUploadingCsv(false); setTimeout(() => setCsvNotice(''), 7000); e.target.value = ''; return;
@@ -179,11 +195,25 @@ function UltimateHmoCatalog() {
 
   const handleCsvUploadForHmo = async (targetHmo: string, file: File) => {
     if (!file || !targetHmo) return
-    setReplacingHmo(targetHmo); const currentHospitalId = hospitalId || HARDCODED_HOSPITAL_ID
+    setReplacingHmo(targetHmo); const currentHospitalId = hospitalId
+    if (!currentHospitalId) { alert('Hospital access is required'); setReplacingHmo(null); return }
     const reader = new FileReader()
     reader.onload = async (event) => {
       try {
-        const text = event.target?.result as string; const lines = text.split('\n'); const rawTariffs: any[] = []
+        const text = event.target?.result as string
+        if (targetHmo === 'NHIS') {
+          const parsed = parseNhisCsv(text)
+          if (parsed.errors.length) throw new Error(parsed.errors.slice(0, 5).join('\n'))
+          for (let i = 0; i < parsed.rows.length; i += 50) {
+            const batch = parsed.rows.slice(i, i + 50).map((row) => ({ ...row, hospital_id: currentHospitalId, requires_approval: false }))
+            const { error } = await supabase.from('hospital_nhis_price_list').upsert(batch, { onConflict: 'hospital_id,code' })
+            if (error) throw error
+          }
+          setCsvNotice(`Updated NHIS tariff - ${parsed.rows.length} services`)
+          if (selectedHMO === 'NHIS') await fetchData()
+          return
+        }
+        const lines = text.split('\n'); const rawTariffs: any[] = []
         for (let i = 1; i < lines.length; i++) {
           const line = lines[i].trim(); if (!line) continue
           const cols = line.split(',').map((c) => c.trim().replace(/^["']|["']$/g, ''))
@@ -210,7 +240,9 @@ function UltimateHmoCatalog() {
   const confirmDeleteSingle = async () => {
     if (!deleteSingleId) return
     setIsDeleting(true)
-    const { error } = await supabase.from('hmo_tariffs').delete().eq('id', deleteSingleId)
+    const { error } = selectedHMO === 'NHIS'
+      ? await supabase.from('hospital_nhis_price_list').delete().eq('id', deleteSingleId).eq('hospital_id', hospitalId)
+      : await supabase.from('hmo_tariffs').delete().eq('id', deleteSingleId).eq('hospital_id', hospitalId)
     if (!error) { setItems((prev) => prev.filter((i) => i.id !== deleteSingleId)); void fetchAllHmoTariffs(); setCsvNotice('Tariff deleted') }
     setIsDeleting(false); setDeleteSingleId(null)
   }
@@ -220,6 +252,7 @@ function UltimateHmoCatalog() {
     if (!deleteTargetHmo) return
     setIsDeleting(true)
     try {
+      if (deleteTargetHmo === 'NHIS') throw new Error('Delete NHIS services individually so approved prices are not accidentally removed')
       const { error } = await supabase.from('hmo_tariffs').delete().eq('hospital_id', hospitalId).eq('hmo', deleteTargetHmo)
       if (error) throw error
       setCsvNotice(`Deleted all ${deleteTargetHmo} tariffs - upload new CSV to reconnect prices`)
