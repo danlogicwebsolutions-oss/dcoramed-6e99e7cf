@@ -358,6 +358,13 @@
       "when": 1793932374369,
       "tag": "0050_nhis_front_desk_can_vet",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1794372456467,
+      "tag": "0051_nhis_tariff_workflow",
+      "breakpoints": true
     }
   ]
 }
