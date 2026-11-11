@@ -3602,33 +3602,45 @@ export type Database = {
       hospital_nhis_price_list: {
         Row: {
           category: string
+          code: string
+          dosage_form: string
           hospital_id: string
           id: string
           is_nhis_covered: boolean
           nhis_price: number
+          presentation: string
           private_price: number
           requires_approval: boolean
           service_name: string
+          strengths: string
         }
         Insert: {
           category: string
+          code: string
+          dosage_form?: string
           hospital_id: string
           id?: string
           is_nhis_covered?: boolean
           nhis_price: number
+          presentation?: string
           private_price: number
           requires_approval?: boolean
           service_name: string
+          strengths?: string
         }
         Update: {
           category?: string
+          code?: string
+          dosage_form?: string
           hospital_id?: string
           id?: string
           is_nhis_covered?: boolean
           nhis_price?: number
+          presentation?: string
           private_price?: number
           requires_approval?: boolean
           service_name?: string
+          strengths?: string
         }
         Relationships: [
           {

@@ -4,9 +4,11 @@ import { useEffect, useState, useMemo } from 'react'
 import { supabase } from '@/integrations/supabase/client'
 import { useHospital } from '@/hooks/use-hospital'
 import { parseNhisCsv } from '@/lib/nhis-tariff'
+import { pageMeta } from '@/lib/page-meta'
 import { Search, Plus, RefreshCw, Shield, AlertCircle, Trash2, Upload, FileText, Check, Database, Layers, X } from 'lucide-react'
 
 export const Route = createFileRoute('/_authenticated/hmo-tariffs')({
+  head: () => pageMeta('Hospital Tariffs', 'Manage hospital-approved NHIS and HMO service tariffs.'),
   component: UltimateHmoCatalog,
 })
 
@@ -16,9 +18,18 @@ interface TariffItem {
   name: string
   category: string
   price?: number
+  privatePrice?: number
+  covered?: boolean
   hmo?: string
   hospital_id?: string
 }
+
+const nhisCategory = (category: string) => ({ pharmacy: 'DRUG', lab: 'LABORATORY', radiology: 'RADIOLOGY', consultation: 'CONSULTATION', procedure: 'PROCEDURE' }[category] || category.toUpperCase())
+const nhisItem = (d: any, hospitalId: string): TariffItem => ({
+  id: d.id, code: d.code, name: d.service_name, category: nhisCategory(d.category),
+  price: Number(d.is_nhis_covered ? d.nhis_price : d.private_price),
+  privatePrice: Number(d.private_price), covered: d.is_nhis_covered, hmo: 'NHIS', hospital_id: hospitalId,
+})
 
 const NIGERIAN_HMOS = [
   'AXA MANSARD',
@@ -33,13 +44,10 @@ const NIGERIAN_HMOS = [
   'REDCARE HMO',
 ]
 
-const HARDCODED_HOSPITAL_ID = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
-const HARDCODED_HOSPITAL_NAME = "VICAR SPECIALIST HOSPITAL"
-
 function UltimateHmoCatalog() {
   const { hospital, loading: hospitalLoading } = useHospital()
-  const hospitalId = hospital?.id || HARDCODED_HOSPITAL_ID
-  const hospitalName = hospital?.name || HARDCODED_HOSPITAL_NAME
+  const hospitalId = hospital?.id || null
+  const hospitalName = hospital?.name || 'Hospital'
 
   const [selectedHMO, setSelectedHMO] = useState('AVON HMO')
   const [selectedCategory, setSelectedCategory] = useState('ALL')
@@ -55,6 +63,8 @@ function UltimateHmoCatalog() {
   const [newItemCode, setNewItemCode] = useState('')
   const [newItemCategory, setNewItemCategory] = useState('DRUG')
   const [newItemPrice, setNewItemPrice] = useState('')
+  const [newItemPrivatePrice, setNewItemPrivatePrice] = useState('')
+  const [newItemCovered, setNewItemCovered] = useState(true)
 
   const [allHmoSummary, setAllHmoSummary] = useState<{hmo: string, count: number, lastFile: string, lastDate: string}[]>([])
   const [loadingAll, setLoadingAll] = useState(false)
@@ -70,11 +80,11 @@ function UltimateHmoCatalog() {
     setLoading(true)
     try {
       if (selectedHMO === 'NHIS') {
-      const { data, error } = await supabase.from('nhis_tariffs').select('id,code,drug,dosage_form,strengths,presentation,price,percentage').eq('hospital_id', hospitalId).order('code', { ascending: true }).limit(1000)
-      if (error) throw error
-      setItems((data || []).map((d: any) => ({ id: d.id, code: d.code, name: [d.drug, d.strengths, d.dosage_form].filter(Boolean).join(' '), category: 'DRUG', price: Number(d.price || 0), hmo: 'NHIS', hospital_id: hospitalId })))
-      return
-    }
+        const { data, error } = await supabase.from('hospital_nhis_price_list').select('id,code,service_name,category,nhis_price,private_price,is_nhis_covered').eq('hospital_id', hospitalId).eq('requires_approval', false).order('code', { ascending: true }).limit(1000)
+        if (error) throw error
+        setItems((data || []).map((d) => nhisItem(d, hospitalId)))
+        return
+      }
     const { data, error } = await supabase.from('hmo_tariffs').select('id,code,name,category,price,hmo,hospital_id').eq('hospital_id', hospitalId).eq('hmo', selectedHMO).order('code', { ascending: true }).limit(1000)
       if (error) throw error
       setItems(data || [])
@@ -85,16 +95,21 @@ function UltimateHmoCatalog() {
     if (!hospitalId) return
     setLoadingAll(true)
     try {
-      const { data, error } = await supabase.from('hmo_tariffs').select('hmo, created_at').eq('hospital_id', hospitalId)
-      if (error) throw error
+      const [hmoResult, nhisResult] = await Promise.all([
+        supabase.from('hmo_tariffs').select('hmo, created_at').eq('hospital_id', hospitalId),
+        supabase.from('hospital_nhis_price_list').select('id').eq('hospital_id', hospitalId).eq('requires_approval', false),
+      ])
+      if (hmoResult.error) throw hmoResult.error
+      if (nhisResult.error) throw nhisResult.error
       const grouped: Record<string, {count: number, lastDate: string}> = {}
-      data?.forEach((row: any) => {
+      hmoResult.data?.forEach((row: any) => {
         const hmo = row.hmo || 'UNKNOWN'
         if (!grouped[hmo]) grouped[hmo] = { count: 0, lastDate: row.created_at }
         grouped[hmo].count++
         if (new Date(row.created_at) > new Date(grouped[hmo].lastDate)) grouped[hmo].lastDate = row.created_at
       })
       const summary = Object.entries(grouped).map(([hmo, v]) => ({ hmo, count: v.count, lastFile: `${hmo}_tariff.csv`, lastDate: v.lastDate })).sort((a,b)=> b.count - a.count)
+      if ((nhisResult.data || []).length) summary.unshift({ hmo: 'NHIS', count: nhisResult.data?.length || 0, lastFile: 'NHIS_tariff.csv', lastDate: '' })
       setAllHmoSummary(summary)
     } catch (e) {} finally { setLoadingAll(false) }
   }
@@ -114,11 +129,18 @@ function UltimateHmoCatalog() {
     e.preventDefault()
     if (!newItemName || !newItemCode) { alert('Fill name and code'); return }
     try {
-      const newItem = { code: newItemCode.toUpperCase().trim(), name: newItemName.trim(), category: newItemCategory.toUpperCase(), price: newItemPrice ? parseFloat(newItemPrice) : 0, hmo: selectedHMO, hospital_id: hospitalId }
-      const { data, error } = await supabase.from('hmo_tariffs').upsert(newItem, { onConflict: 'hospital_id,hmo,code' }).select().single()
-      if (error) throw error
-      setItems((prev) => [data, ...prev.filter((p) => p.code !== data.code)])
-      setIsModalOpen(false); setNewItemName(''); setNewItemCode(''); setNewItemPrice('')
+      if (selectedHMO === 'NHIS') {
+        const row = { code: newItemCode.toUpperCase().trim(), service_name: newItemName.trim(), category: newItemCategory === 'DRUG' ? 'pharmacy' : newItemCategory === 'LABORATORY' ? 'lab' : newItemCategory.toLowerCase(), nhis_price: Number(newItemPrice || 0), private_price: Number(newItemPrivatePrice || newItemPrice || 0), is_nhis_covered: newItemCovered, requires_approval: false, hospital_id: hospitalId }
+        const { data, error } = await supabase.from('hospital_nhis_price_list').upsert(row, { onConflict: 'hospital_id,code' }).select('id,code,service_name,category,nhis_price,private_price,is_nhis_covered').single()
+        if (error) throw error
+        setItems((prev) => [nhisItem(data, hospitalId), ...prev.filter((p) => p.code !== data.code)])
+      } else {
+        const newItem = { code: newItemCode.toUpperCase().trim(), name: newItemName.trim(), category: newItemCategory.toUpperCase(), price: newItemPrice ? parseFloat(newItemPrice) : 0, hmo: selectedHMO, hospital_id: hospitalId }
+        const { data, error } = await supabase.from('hmo_tariffs').upsert(newItem, { onConflict: 'hospital_id,hmo,code' }).select().single()
+        if (error) throw error
+        setItems((prev) => [data, ...prev.filter((p) => p.code !== data.code)])
+      }
+      setIsModalOpen(false); setNewItemName(''); setNewItemCode(''); setNewItemPrice(''); setNewItemPrivatePrice(''); setNewItemCovered(true)
       setCsvNotice(`Saved ${newItemName} to ${selectedHMO}`)
       setTimeout(() => setCsvNotice(''), 4000)
       void fetchAllHmoTariffs()
@@ -127,7 +149,8 @@ function UltimateHmoCatalog() {
 
   const handleCsvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; if (!file) return
-    const currentHospitalId = hospitalId || HARDCODED_HOSPITAL_ID
+    const currentHospitalId = hospitalId
+    if (!currentHospitalId) { alert('Hospital access is required'); return }
     setUploadingCsv(true)
     const reader = new FileReader()
     reader.onload = async (event) => {
@@ -135,16 +158,16 @@ function UltimateHmoCatalog() {
         const text = event.target?.result as string
         // NHIS_CSV_BRANCH — NHIS only, HMO below untouched
         if (selectedHMO === 'NHIS') {
-          const rows = parseNhisCsv(text);
-          const deduped = [...new Map(rows.map((r: any) => [r.code, r])).values()];
-          if (!deduped.length) { alert('No valid NHIS rows. Use header: Code,Drug,Dosage Form,Strengths,Presentation,Price,Percentage (%)'); setUploadingCsv(false); e.target.value=''; return; }
+          const parsed = parseNhisCsv(text);
+          if (parsed.errors.length) throw new Error(parsed.errors.slice(0, 5).join('\n'));
+          const deduped = parsed.rows;
           let allData: any[] = [];
           for (let i = 0; i < deduped.length; i += 50) {
-            const batch = deduped.slice(i, i+50).map((r: any) => ({ ...r, hospital_id: currentHospitalId }));
-            const { data, error } = await supabase.from('nhis_tariffs').upsert(batch, { onConflict: 'hospital_id,code' }).select();
+            const batch = deduped.slice(i, i+50).map((r) => ({ ...r, hospital_id: currentHospitalId, requires_approval: false }));
+            const { data, error } = await supabase.from('hospital_nhis_price_list').upsert(batch, { onConflict: 'hospital_id,code' }).select('id,code,service_name,category,nhis_price,private_price,is_nhis_covered');
             if (error) throw error; if (data) allData = [...allData, ...data];
           }
-          setItems(allData.map((d: any) => ({ id: d.id, code: d.code, name: [d.drug, d.strengths, d.dosage_form].filter(Boolean).join(' '), category: 'DRUG', price: Number(d.price || 0), hmo: 'NHIS' })));
+          setItems(allData.map((d) => nhisItem(d, currentHospitalId)));
           setCsvNotice(`Success! Imported ${deduped.length} NHIS tariffs.`);
           void fetchAllHmoTariffs();
           setUploadingCsv(false); setTimeout(() => setCsvNotice(''), 7000); e.target.value = ''; return;
@@ -179,11 +202,25 @@ function UltimateHmoCatalog() {
 
   const handleCsvUploadForHmo = async (targetHmo: string, file: File) => {
     if (!file || !targetHmo) return
-    setReplacingHmo(targetHmo); const currentHospitalId = hospitalId || HARDCODED_HOSPITAL_ID
+    setReplacingHmo(targetHmo); const currentHospitalId = hospitalId
+    if (!currentHospitalId) { alert('Hospital access is required'); setReplacingHmo(null); return }
     const reader = new FileReader()
     reader.onload = async (event) => {
       try {
-        const text = event.target?.result as string; const lines = text.split('\n'); const rawTariffs: any[] = []
+        const text = event.target?.result as string
+        if (targetHmo === 'NHIS') {
+          const parsed = parseNhisCsv(text)
+          if (parsed.errors.length) throw new Error(parsed.errors.slice(0, 5).join('\n'))
+          for (let i = 0; i < parsed.rows.length; i += 50) {
+            const batch = parsed.rows.slice(i, i + 50).map((row) => ({ ...row, hospital_id: currentHospitalId, requires_approval: false }))
+            const { error } = await supabase.from('hospital_nhis_price_list').upsert(batch, { onConflict: 'hospital_id,code' })
+            if (error) throw error
+          }
+          setCsvNotice(`Updated NHIS tariff - ${parsed.rows.length} services`)
+          if (selectedHMO === 'NHIS') await fetchData()
+          return
+        }
+        const lines = text.split('\n'); const rawTariffs: any[] = []
         for (let i = 1; i < lines.length; i++) {
           const line = lines[i].trim(); if (!line) continue
           const cols = line.split(',').map((c) => c.trim().replace(/^["']|["']$/g, ''))
@@ -210,7 +247,9 @@ function UltimateHmoCatalog() {
   const confirmDeleteSingle = async () => {
     if (!deleteSingleId) return
     setIsDeleting(true)
-    const { error } = await supabase.from('hmo_tariffs').delete().eq('id', deleteSingleId)
+    const { error } = selectedHMO === 'NHIS'
+      ? await supabase.from('hospital_nhis_price_list').delete().eq('id', deleteSingleId).eq('hospital_id', hospitalId)
+      : await supabase.from('hmo_tariffs').delete().eq('id', deleteSingleId).eq('hospital_id', hospitalId)
     if (!error) { setItems((prev) => prev.filter((i) => i.id !== deleteSingleId)); void fetchAllHmoTariffs(); setCsvNotice('Tariff deleted') }
     setIsDeleting(false); setDeleteSingleId(null)
   }
@@ -220,6 +259,7 @@ function UltimateHmoCatalog() {
     if (!deleteTargetHmo) return
     setIsDeleting(true)
     try {
+      if (deleteTargetHmo === 'NHIS') throw new Error('Delete NHIS services individually so approved prices are not accidentally removed')
       const { error } = await supabase.from('hmo_tariffs').delete().eq('hospital_id', hospitalId).eq('hmo', deleteTargetHmo)
       if (error) throw error
       setCsvNotice(`Deleted all ${deleteTargetHmo} tariffs - upload new CSV to reconnect prices`)
@@ -230,6 +270,10 @@ function UltimateHmoCatalog() {
 
   if (hospitalLoading) {
     return <div className="p-6 bg-[#f6f8fb] min-h-screen -m-6 flex items-center justify-center"><div className="flex flex-col items-center gap-3 text-slate-600 text-sm"><div className="h-8 w-8 rounded-full border-4 border-[#0056D2] border-t-transparent animate-spin" />Loading hospital…</div></div>
+  }
+
+  if (!hospitalId) {
+    return <div className="p-6 bg-[#f6f8fb] min-h-screen -m-6"><p className="rounded-xl border bg-white p-6 text-sm text-slate-700">Hospital access is required to manage tariffs.</p></div>
   }
 
   return (
@@ -266,10 +310,10 @@ function UltimateHmoCatalog() {
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             {allHmoSummary.map((entry) => (
               <div key={entry.hmo} className="border-2 border-slate-100 rounded-xl p-3 space-y-2 hover:border-amber-200 hover:bg-amber-50/50 transition">
-                <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="font-extrabold text-xs text-slate-900 truncate">{entry.hmo}</p><p className="text-[11px] text-slate-600 mt-0.5">{entry.count} services • Last: {new Date(entry.lastDate).toLocaleDateString()}</p><p className="text-[10px] text-[#0056D2] font-bold mt-1">✅ Connected - {entry.hmo} patients use these prices immediately</p></div><span className="bg-blue-50 text-[#0056D2] text-[10px] font-bold px-2 py-1 rounded-full shrink-0">{entry.count}</span></div>
+                <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="font-extrabold text-xs text-slate-900 truncate">{entry.hmo}</p><p className="text-[11px] text-slate-600 mt-0.5">{entry.count} services{entry.lastDate ? ` • Last: ${new Date(entry.lastDate).toLocaleDateString()}` : ' • Hospital-approved list'}</p><p className="text-[10px] text-[#0056D2] font-bold mt-1">✅ Connected - {entry.hmo} patients use these prices immediately</p></div><span className="bg-blue-50 text-[#0056D2] text-[10px] font-bold px-2 py-1 rounded-full shrink-0">{entry.count}</span></div>
                 <div className="flex gap-1.5 pt-1">
                   <label className="flex-1"><input type="file" accept=".csv" className="hidden" id={`replace-${entry.hmo}`} onChange={(e)=>{ const file = e.target.files?.[0]; if (file) void handleCsvUploadForHmo(entry.hmo, file); e.target.value=""}} /><span className={`flex items-center justify-center gap-1 w-full text-[11px] font-bold px-2 py-1.5 rounded-lg cursor-pointer border ${replacingHmo===entry.hmo ? 'bg-amber-200' : 'bg-white hover:bg-amber-100 border-amber-200 text-amber-800'}`}><Upload className="w-3 h-3" /> {replacingHmo===entry.hmo ? 'Uploading...' : 'Upload New CSV'}</span></label>
-                  <button type="button" onClick={()=> setDeleteTargetHmo(entry.hmo)} className="flex-1 flex items-center justify-center gap-1 text-[11px] font-bold px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700"><Trash2 className="w-3 h-3" /> Delete All</button>
+                  {entry.hmo !== 'NHIS' && <button type="button" onClick={()=> setDeleteTargetHmo(entry.hmo)} className="flex-1 flex items-center justify-center gap-1 text-[11px] font-bold px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700"><Trash2 className="w-3 h-3" /> Delete All</button>}
                 </div>
                 <p className="text-[10px] text-slate-400">Re-upload keeps same HMO name → patients NOT disconnected</p>
               </div>
@@ -281,7 +325,7 @@ function UltimateHmoCatalog() {
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3"><div className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span>{hospitalName} • {selectedHMO}</div><div className="text-xs font-semibold text-slate-500">Found {filteredItems.length} Records</div></div>
         {loading ? (<div className="p-10 text-center text-slate-400 text-xs">Loading...</div>) : filteredItems.length === 0 ? (<div className="p-10 text-center space-y-3"><AlertCircle className="w-8 h-8 text-slate-300 mx-auto" /><p className="text-xs font-bold text-slate-600">No tariffs for {selectedHMO}</p></div>) : (
-          <div className="divide-y divide-slate-100">{filteredItems.map((item) => (<div key={item.id} className="py-3.5 px-2 hover:bg-slate-50/80 rounded-xl transition flex items-center justify-between text-xs"><div className="space-y-1"><div className="font-bold text-slate-900 flex items-center gap-2">{item.name}<span className="bg-slate-100 text-slate-600 text-[10px] font-mono px-2 py-0.5 rounded">{item.code}</span></div><div className="text-[10px] text-slate-400 font-semibold uppercase">Category: {item.category}</div></div><div className="flex items-center gap-3"><div className="text-right"><div className="font-extrabold text-slate-900 text-sm">₦{(item.price || 0).toLocaleString()}</div><span className="bg-blue-50 text-[#0056D2] text-[10px] font-bold px-2 py-0.5 rounded-full">{selectedHMO} APPROVED</span></div><button type="button" onClick={() => setDeleteSingleId(item.id)} className="p-1 text-slate-400 hover:text-rose-600"><Trash2 className="w-3.5 h-3.5" /></button></div></div>))}</div>
+          <div className="divide-y divide-slate-100">{filteredItems.map((item) => (<div key={item.id} className="py-3.5 px-2 hover:bg-slate-50/80 rounded-xl transition flex items-center justify-between text-xs"><div className="space-y-1"><div className="font-bold text-slate-900 flex items-center gap-2">{item.name}<span className="bg-slate-100 text-slate-600 text-[10px] font-mono px-2 py-0.5 rounded">{item.code}</span></div><div className="text-[10px] text-slate-400 font-semibold uppercase">Category: {item.category}</div></div><div className="flex items-center gap-3"><div className="text-right"><div className="font-extrabold text-slate-900 text-sm">₦{(item.price || 0).toLocaleString()}</div><span className="bg-blue-50 text-[#0056D2] text-[10px] font-bold px-2 py-0.5 rounded-full">{selectedHMO === 'NHIS' ? item.covered ? 'COVERED · PATIENT 10%' : 'NOT COVERED · PRIVATE PRICE' : `${selectedHMO} APPROVED`}</span></div><button type="button" onClick={() => setDeleteSingleId(item.id)} className="p-1 text-slate-400 hover:text-rose-600"><Trash2 className="w-3.5 h-3.5" /></button></div></div>))}</div>
         )}
       </div>
 
@@ -317,8 +361,15 @@ function UltimateHmoCatalog() {
         </div>
       )}
 
-      {isModalOpen && (<div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"><div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 space-y-4"><h3 className="font-bold text-base text-slate-900">Add Tariff for {selectedHMO}</h3><form onSubmit={handleAddItem} className="space-y-3"><div><label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Item Name</label><input required value={newItemName} onChange={(e) => setNewItemName(e.target.value)} placeholder="e.g. Artemether Injection" className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none" /></div><div><label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Item Code</label><input required value={newItemCode} onChange={(e) => setNewItemCode(e.target.value)} placeholder="e.g. DRG-102" className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none" /></div><div><label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Category</label><select value={newItemCategory} onChange={(e) => setNewItemCategory(e.target.value)} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none"><option value="DRUG">DRUG</option><option value="CONSULTATION">CONSULTATION</option><option value="LABORATORY">LABORATORY</option><option value="RADIOLOGY">RADIOLOGY</option><option value="PROCEDURE">PROCEDURE</option></select></div><div><label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Rate (₦)</label><input type="number" value={newItemPrice} onChange={(e) => setNewItemPrice(e.target.value)} placeholder="2500" className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none" /></div><div className="flex justify-end gap-2 pt-3"><button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 text-slate-500 text-xs font-bold hover:bg-slate-100 rounded-xl">Cancel</button><button type="submit" className="px-4 py-2 bg-[#00A69C] text-white text-xs font-bold rounded-xl hover:bg-[#00A69C]">Save</button></div></form></div></div>)}
-      {isTemplateModalOpen && (<div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"><div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"><h3 className="font-bold">CSV Format</h3><div className="bg-slate-900 text-blue-200 p-3 rounded font-mono text-xs">code,name,category,price<br/>DRG001,Paracetamol,DRUG,500<br/>LAB001,FBC,LABORATORY,2000</div><button onClick={() => setIsTemplateModalOpen(false)} className="w-full bg-slate-900 text-white py-2 rounded text-xs font-bold">Close</button></div></div>)}
+      {isModalOpen && <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"><div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 space-y-4"><h3 className="font-bold text-base text-slate-900">Add Tariff for {selectedHMO}</h3><form onSubmit={handleAddItem} className="space-y-3">
+        <div><label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Item Name</label><input required value={newItemName} onChange={(e) => setNewItemName(e.target.value)} placeholder="e.g. Artemether Injection" className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none" /></div>
+        <div><label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Item Code</label><input required value={newItemCode} onChange={(e) => setNewItemCode(e.target.value)} placeholder="e.g. DRG-102" className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none" /></div>
+        <div><label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Category</label><select value={newItemCategory} onChange={(e) => setNewItemCategory(e.target.value)} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none"><option value="DRUG">DRUG</option><option value="CONSULTATION">CONSULTATION</option><option value="LABORATORY">LABORATORY</option><option value="RADIOLOGY">RADIOLOGY</option><option value="PROCEDURE">PROCEDURE</option></select></div>
+        <div><label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">{selectedHMO === 'NHIS' ? 'NHIS Rate (₦)' : 'Rate (₦)'}</label><input required min="0" step="0.01" type="number" value={newItemPrice} onChange={(e) => setNewItemPrice(e.target.value)} placeholder="2500" className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none" /></div>
+        {selectedHMO === 'NHIS' && <><div><label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Private Rate if Uncovered (₦)</label><input required min="0" step="0.01" type="number" value={newItemPrivatePrice} onChange={(e) => setNewItemPrivatePrice(e.target.value)} placeholder="5000" className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none" /></div><label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={newItemCovered} onChange={(e) => setNewItemCovered(e.target.checked)} />NHIS covered — patient pays 10%</label></>}
+        <div className="flex justify-end gap-2 pt-3"><button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 text-slate-500 text-xs font-bold hover:bg-slate-100 rounded-xl">Cancel</button><button type="submit" className="px-4 py-2 bg-[#00A69C] text-white text-xs font-bold rounded-xl hover:bg-[#00A69C]">Save</button></div>
+      </form></div></div>}
+      {isTemplateModalOpen && <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"><div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4"><h3 className="font-bold">{selectedHMO} CSV Format</h3>{selectedHMO === 'NHIS' ? <><div className="bg-slate-900 text-blue-200 p-3 rounded font-mono text-xs overflow-x-auto">Code,Service Name,Category,NHIS Price,Private Price,Covered,Dosage Form,Strengths,Presentation<br/>DRG001,Paracetamol,pharmacy,750,750,true,Tablet,500mg,10 tablets<br/>LAB001,FBC,lab,500,3000,true,,,<br/>LAB002,Special test,lab,0,8000,false,,,</div><p className="text-xs text-slate-600">Covered items charge the patient 10% of the NHIS price. Uncovered items charge the full private price. The previous Code,Drug,Dosage Form,Strengths,Presentation,Price,Percentage (%) format also works; use 10 for covered and 0 for uncovered.</p></> : <div className="bg-slate-900 text-blue-200 p-3 rounded font-mono text-xs">code,name,category,price<br/>DRG001,Paracetamol,DRUG,500<br/>LAB001,FBC,LABORATORY,2000</div>}<button onClick={() => setIsTemplateModalOpen(false)} className="w-full bg-slate-900 text-white py-2 rounded text-xs font-bold">Close</button></div></div>}
     </div>
   )
 }

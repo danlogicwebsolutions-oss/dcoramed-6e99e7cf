@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Unify NHIS CSV/single-service tariffs with the hospital-approved price list; connect doctor selection, guarded vetting and copay billing; verify covered 10% and uncovered private-price rules.
 - [x] Clear current preview type errors: optional booking search inputs, valid sidebar item, real patient HMO field and removal of nonexistent MRN preview RPC. Hospital-wide online fee controls report unavailable rather than claiming unsupported saves; automatic build OK and eight focused tests pass.
 - [x] Fix the radiographer/lab login race by waiting for hospital membership before app-role redirects; five layout guard tests and the radiographer destination test pass. Live radiographer login awaits an approved radiographer session.
 - [x] Clear existing preview compilation errors: use supported transactional pharmacy vetting, repair staff-account call arguments, and align payroll reads/writes with existing tables. Unsupported insurance approval shortcuts direct to billing; loan/query saves report unavailable rather than pretending to save.
