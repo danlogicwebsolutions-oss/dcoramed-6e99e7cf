@@ -177,12 +177,17 @@ function Reception() {
 
   async function registerPatient(ev: React.FormEvent) {
     ev.preventDefault(); if (!hospitalId) return;
-    const validation = validateHospitalRegistration({ payer: form.payer, phone: form.phone, nhisId: form.enrollee, authorization: form.authorization, nhisDesk: isNhisDesk }); if (validation) { toast.error(validation); return; }
+    // BUG FIX: when a Principal is picked from the register, the Phone input is hidden
+    // so form.phone is empty even though the Principal already has a phone.
+    // A Dependant also has no own phone - it must inherit the Principal's phone.
+    // Validate + save with the effective phone, not the (possibly hidden) form.phone.
+    const effectivePhone = form.phone.trim() || (principalPatientId ? (patientOf(principalPatientId)?.phone || "") : "") || (form.enrolleeType === "Dependant" ? (patients.find((p) => p.full_name.trim().toLowerCase() === form.principal.trim().toLowerCase())?.phone || "") : "");
+    const validation = validateHospitalRegistration({ payer: form.payer, phone: effectivePhone, nhisId: form.enrollee, authorization: form.authorization, nhisDesk: isNhisDesk }); if (validation) { toast.error(validation); return; }
     setBusy(true);
     let principalId = principalPatientId;
     if (!principalId) {
       const { data, error } = await supabase.from("hospital_patients").insert({
-        hospital_id: hospitalId, mrn: "", full_name: form.full_name.trim(), phone: form.phone.trim() || null, email: form.email.trim() || null, gender: form.gender || null, date_of_birth: form.dob || null,
+        hospital_id: hospitalId, mrn: "", full_name: form.full_name.trim(), phone: effectivePhone || null, email: form.email.trim() || null, gender: form.gender || null, date_of_birth: form.dob || null,
         payer_type: form.payer, payment_method: form.payer === "private" ? (payMethod === "wallet" ? "wallet" : "counter") : "hmo",
         nhis_id: form.payer === "nhis" ? form.enrollee.trim() : null, authorization_code: form.payer === "nhis" ? form.authorization.trim() : null,
         hmo_name: form.payer !== "private" ? form.hmo.trim() || null : null, hmo_provider: form.payer !== "private" ? form.hmo.trim() || null : null,
@@ -203,7 +208,7 @@ function Reception() {
       for (const dep of dependants) {
         try {
           const { data: depPatient, error: depError } = await supabase.from("hospital_patients").insert({
-            hospital_id: hospitalId, mrn: "", full_name: dep.full_name.trim(), gender: dep.gender || null, date_of_birth: dep.dob || null, payer_type: form.payer, payment_method: "hmo",
+            hospital_id: hospitalId, mrn: "", full_name: dep.full_name.trim(), phone: effectivePhone || null, gender: dep.gender || null, date_of_birth: dep.dob || null, payer_type: form.payer, payment_method: "hmo",
             hmo_name: form.hmo.trim() || null, hmo_provider: form.hmo.trim() || null, hmo_enrollee_id: dep.enrollee_id.trim() || form.enrollee.trim() || null,
             hmo_principal_name: form.full_name.trim() || patientOf(principalId)?.full_name || null, hmo_principal_relationship: dep.relationship,
             nhis_id: form.payer === "nhis" ? dep.enrollee_id.trim() || form.enrollee.trim() : null,
