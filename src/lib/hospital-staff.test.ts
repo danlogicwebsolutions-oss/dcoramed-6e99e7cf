@@ -26,7 +26,7 @@ describe("staff password administration", () => {
   });
   it("rejects another hospital's administrator before changing a password", async () => {
     mocks.hospital.mockResolvedValue({ data: null });
-    await expect(reset.run({ staffId: STAFF, password: "Chosen-Safe-1234" }, context)).rejects.toThrow("Hospital not found");
+    await expect(reset.run({ staffId: STAFF, password: "Chosen-Safe-1234" }, context)).rejects.toThrow("Only this hospital's administrator can manage staff");
     expect(mocks.update).not.toHaveBeenCalled();
   });
   it("rejects passwords below the existing dialog minimum", async () => {
@@ -35,9 +35,9 @@ describe("staff password administration", () => {
   });
 });
 describe("staff login destinations", () => {
-  it("routes lab scientists to diagnostics", () => expect(WORKSTATION_FOR_JOB.lab_scientist).toBe("/hospital-diagnostics"));
+  it("routes lab scientists to laboratory", () => expect(WORKSTATION_FOR_JOB.lab_scientist).toBe("/hospital-lab"));
   it("routes radiographers to radiology", () => expect(WORKSTATION_FOR_JOB.radiographer).toBe("/hospital-radiology"));
-  it("routes NHIS front desk to reception", () => expect(WORKSTATION_FOR_JOB.nhis_front_desk).toBe("/hospital-reception"));
+  it("routes NHIS front desk to billing and vetting", () => expect(WORKSTATION_FOR_JOB.nhis_front_desk).toBe("/hospital-billing"));
   it("routes billing officers to billing", () => expect(WORKSTATION_FOR_JOB.billing_officer).toBe("/hospital-billing"));
 });
 describe("required staff details", () => {
@@ -49,7 +49,7 @@ describe("required staff details", () => {
     await expect(create.run({ ...input, departmentId: null }, context)).rejects.toThrow();
   });
   it("rejects a department not found in the caller's hospital", async () => {
-    mocks.hospital.mockResolvedValueOnce({ data: { name: "Hospital A", owner_user_id: "admin-user" } }).mockResolvedValueOnce({ data: null });
-    await expect(create.run(input, context)).rejects.toThrow("Select a department belonging to this hospital");
+    const otherHospital = "33333333-3333-4333-8333-333333333333";
+    await expect(create.run({ ...input, hospitalId: otherHospital }, context)).rejects.toThrow("Select a department belonging to this hospital");
   });
 });

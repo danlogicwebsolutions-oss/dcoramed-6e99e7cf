@@ -13,4 +13,7 @@ describe("hospital station isolation", () => {
   it("keeps the admin hub rule from locking doctors out of their own station", () => expect(canAccessHospitalStation("/hospital-doctor", "hospital-a", "doctor")).toBe(true));
   it("gives nurses their own dashboard station", () => expect(canAccessHospitalStation("/hospital-nurse-dashboard", "hospital-a", "nurse")).toBe(true));
   it("keeps the nurse dashboard away from other stations", () => expect(canAccessHospitalStation("/hospital-nurse-dashboard", "hospital-a", "receptionist")).toBe(false));
+  it("allows HMO officers to reach their billing destination", () => expect(canAccessHospitalStation("/hospital-billing", "hospital-a", "hmo_officer")).toBe(true));
+  it("allows persisted IT staff to reach their workstation", () => expect(canAccessHospitalStation("/hospital-it", "hospital-a", "it_staff")).toBe(true));
+  it("allows NHIS front desk to reach pending insurance vetting", () => expect(canAccessHospitalStation("/hospital-nhis-vetting", "hospital-a", "nhis_front_desk")).toBe(true));
 });

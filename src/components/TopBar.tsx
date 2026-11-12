@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { CalendarDays, Clock3, Wifi } from "lucide-react";
 
 function useNow() {
-  const [now, setNow] = useState(new Date());
+  const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
+    setNow(new Date());
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
@@ -13,8 +14,8 @@ function useNow() {
 export function TopBar() {
   const now = useNow();
   // Nigeria time - Lagos
-  const dateStr = new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" }).format(now);
-  const timeStr = new Intl.DateTimeFormat("en-NG", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true, timeZone: "Africa/Lagos" }).format(now);
+  const dateStr = now ? new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" }).format(now) : "—";
+  const timeStr = now ? new Intl.DateTimeFormat("en-NG", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true, timeZone: "Africa/Lagos" }).format(now) : "—";
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">

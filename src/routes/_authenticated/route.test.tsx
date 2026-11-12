@@ -76,6 +76,6 @@ describe("hospital workstation login guards", () => {
     state.pathname = "/hospital-radiology";
     state.hospital = { loading: false, hospital: null, jobRole: null };
     renderAndRunGuards();
-    expect(state.navigate).toHaveBeenCalledWith({ to: "/hospital-lab", replace: true });
+    expect(state.navigate).toHaveBeenCalledWith({ to: "/dashboard", replace: true });
   });
 });

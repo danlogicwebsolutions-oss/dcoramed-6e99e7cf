@@ -77,11 +77,11 @@ function temporaryPassword(): string {
 }
 
 async function getOrCreateDepartment(supabaseAdmin: any, hospitalId: string, requestedId?: string) {
-  try {
-    if (requestedId && requestedId !== "none") {
-      const { data } = await supabaseAdmin.from("hospital_departments").select("id, hospital_id, name").eq("id", requestedId).maybeSingle();
-      if (data) return data;
-    }
+  if (!requestedId || requestedId === "none") throw new Error("Select a department belonging to this hospital");
+  const { data: requested, error } = await supabaseAdmin.from("hospital_departments").select("id, hospital_id, name").eq("id", requestedId).eq("hospital_id", hospitalId).maybeSingle();
+  if (error || !requested || requested.hospital_id !== hospitalId) throw new Error("Select a department belonging to this hospital");
+  return requested;
+  /* Legacy automatic department creation is intentionally disabled.
     const { data: existing } = await supabaseAdmin.from("hospital_departments").select("id, hospital_id, name").eq("hospital_id", hospitalId).limit(1).maybeSingle();
     if (existing) return existing;
     try {
@@ -96,7 +96,7 @@ async function getOrCreateDepartment(supabaseAdmin: any, hospitalId: string, req
     return retry || null;
   } catch {
     return null;
-  }
+  } */
 }
 
 export const createHospitalStaffAccount = createServerFn({ method: "POST" })
@@ -108,7 +108,7 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
       fullName: z.string().trim().min(2).max(120),
       phone: z.string().trim().min(1, "Phone number is required").max(30),
       jobRole: z.enum(JOB_ROLE_VALUES),
-      departmentId: z.string().uuid().optional().nullable(),
+      departmentId: z.string().uuid(),
     }).parse(data),
   )
   .handler(async ({ data, context }) => {
