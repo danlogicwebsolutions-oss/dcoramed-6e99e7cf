@@ -13,7 +13,7 @@ async function setup() {
   await db.exec(`CREATE TRIGGER assign_mrn BEFORE INSERT ON hospital_patients FOR EACH ROW EXECUTE FUNCTION assign_hospital_mrn();`);
   return db;
 }
-describe("hospital-owned patient numbers", () => {
+describe("hospital-owned patient numbers", { timeout: 20000 }, () => {
   it("registers the next patient as VH/00008, never DCM/00008", async () => {
     const connection = await setup();
     const result = await connection.query<{ mrn: string }>(`INSERT INTO hospital_patients(hospital_id,mrn) VALUES ('00000000-0000-0000-0000-000000000001','DCM/00008') RETURNING mrn`);

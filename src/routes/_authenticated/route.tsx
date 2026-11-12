@@ -45,16 +45,16 @@ const ROLE_ALLOW: Record<AppRole, string[]> = {
 
 const ROLE_LANDING: Record<AppRole, string> = {
   patient: "/dashboard",
-  doctor: "/hospital-doctor",
-  nurse: "/hospital-nurse-dashboard",
+  doctor: "/dashboard",
+  nurse: "/dashboard",
   hospital_admin: "/hospital",
   hospital_staff: "/hospital-reception",
-  pharmacy_admin: "/hospital-pharmacy",
-  lab_admin: "/hospital-lab",
+  pharmacy_admin: "/dashboard",
+  lab_admin: "/dashboard",
   hmo_admin: "/hmo-claims",
   platform_admin: "/admin",
-  radiology_admin: "/hospital-radiology",
-  it_admin: "/hospital-it-dashboard",
+  radiology_admin: "/dashboard",
+  it_admin: "/dashboard",
 };
 // Job-role landing - wins over ROLE_LANDING for hospital staff.
 // Because cashier / receptionist / records are ALL hospital_staff in user_roles,
