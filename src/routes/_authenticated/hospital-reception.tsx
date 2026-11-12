@@ -51,7 +51,7 @@ type Patient = {
   hmo_employer?: string | null;
   authorization_code?: string | null;
 };
-type Encounter = { id: string; hospital_patient_id: string; stage: Stage; status: string; chief_complaint: string | null; visit_type: string; created_at: string; payer_type?: string };
+type Encounter = { id: string; hospital_patient_id: string; stage: Stage; status: string; chief_complaint: string | null; visit_type: string; created_at: string; payer_type?: string; encounter_code?: string | null };
 type Invoice = { id: string; encounter_id: string; status: string; total_kobo: number; amount_paid_kobo: number; paystack_reference?: string | null; invoice_kind?: string };
 type Dependant = { full_name: string; dob: string; gender: string; relationship: string; enrollee_id: string };
 type ServicePrice = { id: string; name: string; price_kobo: number; category: string | null };
@@ -78,6 +78,7 @@ function Reception() {
 
   const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", nokRelationship: "", nokAddress: "", history: "", payer: isNhisDesk ? "nhis" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", principalId: "", enrolleeType: "Principal", relationshipToPrincipal: "", authorization: "" });
   const [payMethod, setPayMethod] = useState(isNhisDesk ? "hmo" : "counter"); const [lookup, setLookup] = useState(""); const [visitPatient, setVisitPatient] = useState<string>(""); const [complaint, setComplaint] = useState(""); const [visitType, setVisitType] = useState("walk_in");
+  const [encounterCode, setEncounterCode] = useState("");
   const [dependants, setDependants] = useState<Dependant[]>([]);
   const [depForm, setDepForm] = useState<Dependant>({ full_name: "", dob: "", gender: "", relationship: "Child", enrollee_id: "" });
   const [principalPatientId, setPrincipalPatientId] = useState<string>("");
@@ -227,10 +228,12 @@ function Reception() {
     const selectedPatient = patientOf(visitPatient);
     if (!selectedPatient) return;
     const isPrivate = (selectedPatient.payer_type || "").toLowerCase() === "private";
+    const isHmo = (selectedPatient.payer_type || "").toLowerCase() === "hmo";
+    if (isHmo && !encounterCode.trim()) { toast.error("Encounter Code is required for HMO patients"); return; }
     if (isPrivate && totalSelectedKobo === 0 && servicePrices.length > 0) { toast.error("Select at least one fee - Registration / Consultation"); return; }
     setBusy(true);
     const { data: encData, error } = await supabase.from("hospital_encounters").insert({
-      hospital_id: hospitalId, hospital_patient_id: visitPatient, chief_complaint: complaint.trim() || null, visit_type: visitType, stage: "reception", payer_type: selectedPatient.payer_type || null, opened_by: user?.id ?? null
+      hospital_id: hospitalId, hospital_patient_id: visitPatient, chief_complaint: complaint.trim() || null, visit_type: visitType, stage: "reception", payer_type: selectedPatient.payer_type || null, opened_by: user?.id ?? null, encounter_code: isHmo ? encounterCode.trim() : null, checked_in_at: new Date().toISOString(), checked_in_by: user?.id ?? null
     }).select("id").single();
     if (error) { setBusy(false); toast.error(error.message); return; }
     if (encData?.id) {
@@ -247,7 +250,7 @@ function Reception() {
       }
     }
     setBusy(false);
-    setComplaint(""); setVisitPatient(""); setVisitSearch(""); setTab("visits");
+    setComplaint(""); setEncounterCode(""); setVisitPatient(""); setVisitSearch(""); setTab("visits");
     await load();
   }
 
@@ -438,6 +441,14 @@ function Reception() {
 
                   <div className="space-y-2"><Label>Chief complaint</Label><Textarea value={complaint} onChange={(e)=>setComplaint(e.target.value)} rows={3} placeholder="e.g. Fever, headache..." /></div>
                   <div className="space-y-2"><Label>Visit type</Label><Select value={visitType} onValueChange={setVisitType}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="walk_in">Walk-in</SelectItem><SelectItem value="follow_up">Follow-up</SelectItem><SelectItem value="emergency">Emergency</SelectItem></SelectContent></Select></div>
+                  {((selectedPatientObj?.payer_type || "").toLowerCase() === "hmo") && (
+                    <div className="space-y-2 rounded-xl border-2 border-blue-300 bg-blue-50 p-4">
+                      <Label>Encounter Code * <span className="text-xs font-normal">(Required for HMO)</span></Label>
+                      <Input value={encounterCode} onChange={(e) => setEncounterCode(e.target.value)} placeholder="ENC-2026-XXXXX" autoComplete="off" />
+                      {!encounterCode.trim() && <p className="text-xs text-red-600">Encounter Code is required for HMO patients — get it from HMO authorization</p>}
+                      <p className="text-[11px] text-muted-foreground">HMO: {selectedPatientObj?.hmo_name || selectedPatientObj?.hmo_provider || ""} · Enrollee: {selectedPatientObj?.hmo_enrollee_id || ""}</p>
+                    </div>
+                  )}
 
                   {/* FINAL BUTTON SEND TO CASHIER */}
                   <Button type="button" disabled={busy || !visitPatient} onClick={startVisitAndSendToCashier} className="w-full bg-[#0e5a6a] hover:bg-[#0a4551] text-white rounded-xl h-12 font-bold">
@@ -464,6 +475,7 @@ function Reception() {
                     <li key={e.id} className="p-3 text-sm space-y-2">
                       <div className="flex justify-between"><p className="font-medium">{p?.full_name} <span className="text-primary">{p?.hospital_file_number || p?.mrn}</span> <Badge>{p?.payer_type?.toUpperCase()}</Badge></p></div>
                       <p className="text-xs text-muted-foreground">{e.chief_complaint ?? "No complaint"} · {p?.phone}</p>
+                      {(e as any).encounter_code && <p className="text-xs font-mono font-bold text-blue-700">Encounter Code: {(e as any).encounter_code}</p>}
                       {/* ALWAYS SHOW ID */}
                       {(p?.hmo_enrollee_id || p?.nhis_id) && <p className="text-xs font-bold text-blue-700">ID: {p.hmo_enrollee_id || p.nhis_id} · HMO: {p.hmo_name || p.hmo_provider || ""}</p>}
                       {isPrivate && inv && <div className={`rounded-lg p-2 text-xs border ${isPaid ? "bg-blue-50 border-blue-100 text-[#0056D2]" : "bg-amber-50 border-amber-200 text-amber-800"}`}>{isPaid ? `✅ Paid ${naira(inv.total_kobo)} - Cashier opened visit - Ready for triage` : `⏳ With Cashier - Awaiting ${naira(inv.total_kobo)}`}</div>}

@@ -72,9 +72,12 @@ function DoctorWorkstation() {
   const [history, setHistory] = useState<Any[]>([]);
   const [casesCount, setCasesCount] = useState(0);
   const [rxForm, setRxForm] = useState<Any | null>(null);
+  const [nhisDrugs, setNhisDrugs] = useState<any[]>([]);
+  const [showAllDrugs, setShowAllDrugs] = useState(false);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => new Date());
 
+  useEffect(() => { void db.from("nhis_drugs").select("id, code, name, strength, price_nhis, is_approved").eq("is_approved", true).order("name").then(({data}) => setNhisDrugs(data ?? [])); }, [hospitalId]);
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60000);
     return () => clearInterval(t);
@@ -109,7 +112,7 @@ function DoctorWorkstation() {
       const enc: Any[] = queueRes.data ?? [];
       const ids = [...new Set(enc.map((e) => e.hospital_patient_id).filter(Boolean))];
       const { data: pts } = ids.length
-        ? await db.from("hospital_patients").select("id, full_name, mrn, gender, date_of_birth, allergies").in("id", ids)
+        ? await db.from("hospital_patients").select("id, full_name, mrn, gender, date_of_birth, allergies, payer_type, hmo_name, hmo_enrollee_id, nhis_id").in("id", ids)
         : { data: [] };
       const byId = new Map((pts ?? []).map((p: Any) => [p.id, p]));
       const rows: Any[] = enc.map((e) => ({ ...e, patient: byId.get(e.hospital_patient_id) ?? null }));
@@ -181,7 +184,14 @@ function DoctorWorkstation() {
     if (!selected || !hospitalId || !user) return toast.error("Select a patient first");
     if (!item.medication?.trim()) return toast.error("Enter the medicine name");
     setBusy(true);
-    const { error } = await db.from("hospital_prescriptions").insert({
+    const _selPatient: any = (typeof selectedPatient !== "undefined" ? selectedPatient : null) ?? (patients as any[])?.find((pp: any) => pp.id === selected?.hospital_patient_id);
+      const _payer = String(_selPatient?.payer_type || "").toLowerCase();
+      const _isInsurance = ["nhis","hmo"].includes(_payer);
+      if (_isInsurance && !showAllDrugs && rxForm?.medication) {
+        const _ok = nhisDrugs.some((d: any) => d.name.toLowerCase() === String(rxForm.medication).toLowerCase() || String(rxForm.medication).toLowerCase().includes(d.name.toLowerCase()));
+        if (!_ok) { toast.error(`"${rxForm.medication}" is NOT on NHIS drug list. Use NHIS drug or enable "Show all drugs" override.`); return; }
+      }
+      const { error } = await db.from("hospital_prescriptions").insert({
       hospital_id: hospitalId, encounter_id: selected.id, prescribed_by: user.id,
       medication: item.medication.trim(), dosage: item.dosage || null, frequency: item.frequency || null,
       duration: item.duration || null, quantity: item.quantity ? Number(item.quantity) : null, route: item.route || "oral",
@@ -435,6 +445,7 @@ function DoctorWorkstation() {
                     <div className="mt-3 space-y-3 rounded-lg border border-border p-3 text-sm">
                       <div>
                         <label className="mb-1 block text-xs font-medium text-muted-foreground">Medication</label>
+                        {(() => { const _pp: any = (patients as any[])?.find((pp: any) => pp.id === selected?.hospital_patient_id); const _pay = String(_pp?.payer_type || "").toLowerCase(); const _ins = ["nhis","hmo"].includes(_pay); if (!_ins) return null; return (<div className="rounded-lg border-2 border-blue-300 bg-blue-50 p-3 space-y-2"><p className="text-xs font-bold text-blue-900">🏥 {_pay.toUpperCase()} Patient — NHIS Drug List Only ({nhisDrugs.length} drugs)</p><p className="text-[11px] text-blue-800">HMO: {_pp?.hmo_name || "—"} · Enrollee: {_pp?.hmo_enrollee_id || _pp?.nhis_id || "—"}</p><div className="flex flex-wrap gap-1">{nhisDrugs.map((d: any) => (<button key={d.id} type="button" onClick={() => setRxForm({ ...rxForm, medication: d.name, generic: `${d.name} ${d.strength}` })} className={`rounded-full border px-2 py-1 text-[11px] ${String(rxForm.medication||"").toLowerCase()===d.name.toLowerCase() ? "bg-blue-600 text-white border-blue-600" : "bg-white border-blue-200"}`}>{d.name} {d.strength} · ₦{d.price_nhis} ✅</button>))}</div><label className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={showAllDrugs} onChange={(e) => setShowAllDrugs(e.target.checked)} /> Show all drugs (override — patient may pay out of pocket)</label>{showAllDrugs && <p className="text-[11px] text-amber-700">⚠️ Override ON — non-NHIS drug will NOT be covered by HMO/NHIS</p>}</div>); })()}
                         <MedicationSearch
                           value={rxForm.medication ?? ""}
                           onSelect={(m) => setRxForm({ ...rxForm, medication: m.drugName, generic: m.genericName })}
