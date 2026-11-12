@@ -178,10 +178,6 @@ function Reception() {
 
   async function registerPatient(ev: React.FormEvent) {
     ev.preventDefault(); if (!hospitalId) return;
-    // BUG FIX: when a Principal is picked from the register, the Phone input is hidden
-    // so form.phone is empty even though the Principal already has a phone.
-    // A Dependant also has no own phone - it must inherit the Principal's phone.
-    // Validate + save with the effective phone, not the (possibly hidden) form.phone.
     const effectivePhone = form.phone.trim() || (principalPatientId ? (patientOf(principalPatientId)?.phone || "") : "") || (form.enrolleeType === "Dependant" ? (patients.find((p) => p.full_name.trim().toLowerCase() === form.principal.trim().toLowerCase())?.phone || "") : "");
     const validation = validateHospitalRegistration({ payer: form.payer, phone: effectivePhone, nhisId: form.enrollee, authorization: form.authorization, nhisDesk: isNhisDesk }); if (validation) { toast.error(validation); return; }
     setBusy(true);
@@ -205,17 +201,23 @@ function Reception() {
       principalId = data?.id ?? "";
       if (data?.id) toast.success(`Principal ${data?.mrn} registered`);
     }
-    // BUG FIX: dependant must appear in register list. If user typed a dependant
-    // in the dependant form but did not click Add, include it so it is not lost.
+    // BUG FIX: Enrollee Type = Dependant flow had no dependant name field when a Principal
+    // was picked (inputs were hidden), so nothing was ever inserted. If Enrollee Type is
+    // Dependant and no dependant was added in the box, build ONE dependant from the
+    // Dependant Name / DOB / Gender fields shown in Principal mode (form.full_name/dob/gender).
     const dependantsToSave: Dependant[] = [...dependants];
     if (depForm.full_name.trim() && depForm.dob) dependantsToSave.push(depForm);
+    if (dependantsToSave.length === 0 && form.enrolleeType === "Dependant" && form.full_name.trim() && principalId) {
+      dependantsToSave.push({ full_name: form.full_name.trim(), dob: form.dob, gender: form.gender, relationship: form.relationshipToPrincipal || depForm.relationship || "Child", enrollee_id: form.enrollee.trim() });
+    }
     if (principalId && dependantsToSave.length > 0) {
       for (const dep of dependantsToSave) {
         try {
           const { data: depPatient, error: depError } = await supabase.from("hospital_patients").insert({
             hospital_id: hospitalId, mrn: "", full_name: dep.full_name.trim(), phone: effectivePhone || null, gender: dep.gender || null, date_of_birth: dep.dob || null, payer_type: form.payer, payment_method: "hmo",
             hmo_name: form.hmo.trim() || null, hmo_provider: form.hmo.trim() || null, hmo_enrollee_id: dep.enrollee_id.trim() || form.enrollee.trim() || null,
-            hmo_principal_name: form.full_name.trim() || patientOf(principalId)?.full_name || null, hmo_principal_relationship: dep.relationship,
+            // BUG FIX: principal name must be the picked Principal, not the dependant's own name
+            hmo_principal_name: patientOf(principalId)?.full_name || form.principal.trim() || null, hmo_principal_relationship: dep.relationship,
             nhis_id: form.payer === "nhis" ? dep.enrollee_id.trim() || form.enrollee.trim() : null,
             authorization_code: form.payer === "nhis" ? form.authorization.trim() : null,
             notes: `Dependant of hospital patient ${principalId}`,
@@ -254,7 +256,6 @@ function Reception() {
         }
         toast.success(`Sent to Cashier for Payment - ${naira(total)} - Cashier will open visit after payment`);
       } else {
-        // NHIS/HMO - no payment needed, invoice 0 but still for record with IDs
         await supabase.from("hospital_invoices").insert({ hospital_id: hospitalId, encounter_id: encData.id, total_kobo: 0, amount_paid_kobo: 0, status: "paid", invoice_kind: "nhis_hmo", issued_by: user?.id ?? null });
         toast.success(`${selectedPatient.payer_type?.toUpperCase()} patient sent - ID ${selectedPatient.hmo_enrollee_id || selectedPatient.nhis_id || ""} verified`);
       }
@@ -309,13 +310,16 @@ function Reception() {
             <CardContent><form className="space-y-4" onSubmit={registerPatient}>
               <div className="space-y-2"><Label className="flex items-center gap-1.5 text-xs font-medium"><Search className="h-3.5 w-3.5" /> Principal from register? Search name or VH number</Label><Input autoComplete="off" placeholder="e.g. Daniel or VH00001" value={lookup} onChange={(e) => setLookup(e.target.value)} />{lookup.trim().length >= 2 && (<ul className="max-h-48 divide-y overflow-y-auto rounded-lg border bg-card">{matches.map((p) => (<li key={p.id}><button type="button" className="flex w-full justify-between p-3 text-left hover:bg-muted" onClick={() => applyReturningPatient(p)}><span><span className="font-medium">{p.full_name}</span><span className="block text-xs text-muted-foreground">{p.hospital_file_number || p.mrn} {p.hmo_enrollee_id ? `· HMO ${p.hmo_enrollee_id}` : ""} {p.nhis_id ? `· NHIS ${p.nhis_id}` : ""}{p.phone ? ` · ${p.phone}` : ""}</span></span><Badge variant="secondary">Use as Principal</Badge></button></li>))}</ul>)}</div>
               {isPrincipalMode && principalPatientId && <div className="rounded-lg bg-blue-50 border border-blue-100 p-3 text-sm"><p className="font-semibold text-[#0056D2]">Principal: {patientOf(principalPatientId)?.full_name} ({patientOf(principalPatientId)?.hospital_file_number || patientOf(principalPatientId)?.mrn})</p><Button variant="ghost" size="sm" type="button" onClick={() => { setPrincipalPatientId(""); setIsPrincipalMode(false); }}>Clear</Button></div>}
+              {/* BUG FIX: in Principal mode the name/DOB inputs were hidden, so a Dependant had no name to save. Show Dependant name/DOB/gender here when a Principal is picked. */}
+              {isPrincipalMode && (
+                <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label>Dependant Full name *</Label><Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="Dependant full name" /></div><div className="space-y-1"><Label>Dependant Date of birth</Label><Input type="date" value={form.dob} onChange={(e) => setForm({ ...form, dob: e.target.value })} /></div><div className="space-y-1"><Label>Dependant Gender</Label><Select value={form.gender} onValueChange={(v) => setForm({ ...form, gender: v })}><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger><SelectContent><SelectItem value="female">Female</SelectItem><SelectItem value="male">Male</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div></div>
+              )}
               {!isPrincipalMode && <>
                 <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label>Principal Full name *</Label><Input required={!principalPatientId} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div><div className="space-y-1"><Label>Phone *</Label><Input required={!principalPatientId} type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div></div>
                 <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label>Gender</Label><Select value={form.gender} onValueChange={(v) => setForm({ ...form, gender: v })}><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger><SelectContent><SelectItem value="female">Female</SelectItem><SelectItem value="male">Male</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div><div className="space-y-1"><Label>Date of birth</Label><Input type="date" value={form.dob} onChange={(e) => setForm({ ...form, dob: e.target.value })} /></div></div>
               </>}
               <div className="space-y-3 rounded-xl border bg-muted/20 p-4"><Label className="text-sm font-bold">Payer Type *</Label><RadioGroup value={form.payer} onValueChange={(payer) => { setForm({ ...form, payer }); setPayMethod(payer === "private" ? "counter" : "hmo"); }} className="flex flex-wrap gap-4">{(insuranceOnly ? ["nhis", "hmo"] : ["private", "nhis", "hmo"]).map((payer) => <div key={payer} className="flex items-center gap-2"><RadioGroupItem id={`payer-${payer}`} value={payer} /><Label htmlFor={`payer-${payer}`}>{payer === "private" ? "Private" : payer.toUpperCase()}</Label></div>)}</RadioGroup>{form.payer === "private" && <><Label className="block text-sm font-bold">How will patient pay? *</Label><PaymentMethodSelector value={payMethod} onChange={(v) => { if (v !== "hmo") setPayMethod(v); }} /></>}</div>
 
-              {/* ===== ENROLLEE TYPE + NEXT OF KIN - FOR ALL (Private / NHIS / HMO) ===== */}
               <div className="space-y-3 rounded-xl border bg-muted/20 p-4">
                 <Label className="text-sm font-bold">Enrollee Type *</Label>
                 <RadioGroup value={form.enrolleeType || 'Principal'} onValueChange={(v) => setForm({ ...form, enrolleeType: v })} className="flex flex-wrap gap-4">
@@ -331,7 +335,6 @@ function Reception() {
                 )}
               </div>
 
-              {/* BUG FIX: dependant form was never rendered, so dependants could never be added and never appeared in the register list. Render the existing depForm / addDependant state. */}
               <div className="space-y-3 rounded-xl border bg-muted/20 p-4">
                 <Label className="text-sm font-bold">Dependant(s) — Add to this Principal</Label>
                 <p className="text-xs text-muted-foreground">If you picked a Principal above, add their dependant(s) here. They will appear in the Patient Register list after registration.</p>
@@ -374,7 +377,6 @@ function Reception() {
                 <p className="font-medium truncate">{p.full_name} <Badge variant="outline">{p.hospital_file_number || p.mrn}</Badge> <Badge variant={p.payer_type==="private" ? "secondary" : "default"}>{p.payer_type?.toUpperCase()}</Badge>{p.hmo_principal_relationship && p.hmo_principal_relationship !== "Self" && <Badge variant="outline">Dependant · {p.hmo_principal_relationship}</Badge>}</p>
                 <p className="text-xs text-muted-foreground truncate">{p.phone ?? ""} · {ageSex(p)}</p>
                 {p.hmo_principal_relationship && p.hmo_principal_relationship !== "Self" && p.hmo_principal_name && <p className="text-xs text-muted-foreground truncate">Principal: {p.hmo_principal_name}</p>}
-                {/* ALWAYS SHOW NHIS/HMO ID */}
                 {(p.hmo_enrollee_id || p.nhis_id || p.hmo_name) && <p className="text-xs font-semibold text-blue-700 truncate">🏥 {p.hmo_name || ""} {p.hmo_enrollee_id ? `· HMO ID: ${p.hmo_enrollee_id}` : ""} {p.nhis_id ? `· NHIS ID: ${p.nhis_id}` : ""}</p>}
               </div>
               <Button size="sm" type="button" className="rounded-full bg-[#0e5a6a] hover:bg-[#0a4551] text-white px-4" onClick={() => { setVisitPatient(p.id); setTab("visits"); setVisitSearch(""); toast.success(`Selected ${p.full_name}`); }}>Select</Button>
@@ -382,12 +384,10 @@ function Reception() {
           ))}</ul></CardContent></Card>
         </TabsContent>
 
-        {/* NEW VISITS FLOW */}
         <TabsContent value="visits" className="mt-6 grid gap-6 lg:grid-cols-2">
           <Card data-visit-form>
             <CardHeader><CardTitle className="flex justify-between items-center">Open a visit {visitPatient && <Button variant="ghost" size="sm" type="button" onClick={()=>{setVisitPatient(""); setVisitSearch("");}}><X className="h-4 w-4"/> Clear</Button>}</CardTitle></CardHeader>
             <CardContent className="space-y-4">
-              {/* SEARCH BUTTON + INPUT WHEN NO PATIENT SELECTED */}
               {!visitPatient ? (
                 <div className="space-y-3">
                   <div className="space-y-2">
@@ -415,7 +415,6 @@ function Reception() {
                 </div>
               ) : (
                 <>
-                  {/* ONLY SELECTED PATIENT SHOWS */}
                   {selectedPatientObj && (
                     <div className="rounded-xl border-2 border-slate-800 bg-slate-50 p-4 space-y-3">
                       <div className="flex justify-between items-start">
@@ -425,7 +424,6 @@ function Reception() {
                       <div className="space-y-1 text-sm bg-white rounded-lg p-3 border">
                         <p className="font-bold text-base">{selectedPatientObj.full_name} <span className="font-mono text-primary">{selectedPatientObj.hospital_file_number || selectedPatientObj.mrn}</span></p>
                         <p className="text-xs text-muted-foreground">{selectedPatientObj.phone || ""} · {ageSex(selectedPatientObj)} · {selectedPatientObj.gender || ""}</p>
-                        {/* HMO AND NHIS ID ALWAYS APPEAR */}
                         <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded-lg space-y-1">
                           <p className="text-xs font-bold text-blue-900">NHIS / HMO Profile - ID Always Visible:</p>
                           {isNhisHmoSelected ? (
@@ -442,8 +440,6 @@ function Reception() {
                       </div>
                     </div>
                   )}
-
-                  {/* PRIVATE: SELECT REGISTRATION / CONSULTATION TYPE */}
                   {isPrivateSelected && (
                     <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-4 space-y-3">
                       <h4 className="text-sm font-bold flex items-center gap-2"><CreditCard className="h-4 w-4"/> Select Registration / Consultation Type - Admin Set Fees</h4>
@@ -460,11 +456,9 @@ function Reception() {
                       )}
                     </div>
                   )}
-
                   {isNhisHmoSelected && (
                     <div className="rounded-lg border bg-blue-50 p-3 text-xs">✅ {selectedPatientObj?.payer_type?.toUpperCase()} patient verified - ID {selectedPatientObj?.hmo_enrollee_id || selectedPatientObj?.nhis_id} - Will be sent to cashier for record, then triage (no payment needed for covered services)</div>
                   )}
-
                   <div className="space-y-2"><Label>Chief complaint</Label><Textarea value={complaint} onChange={(e)=>setComplaint(e.target.value)} rows={3} placeholder="e.g. Fever, headache..." /></div>
                   <div className="space-y-2"><Label>Visit type</Label><Select value={visitType} onValueChange={setVisitType}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="walk_in">Walk-in</SelectItem><SelectItem value="follow_up">Follow-up</SelectItem><SelectItem value="emergency">Emergency</SelectItem></SelectContent></Select></div>
                   {((selectedPatientObj?.payer_type || "").toLowerCase() === "hmo") && (
@@ -475,8 +469,6 @@ function Reception() {
                       <p className="text-[11px] text-muted-foreground">HMO: {selectedPatientObj?.hmo_name || selectedPatientObj?.hmo_provider || ""} · Enrollee: {selectedPatientObj?.hmo_enrollee_id || ""}</p>
                     </div>
                   )}
-
-                  {/* FINAL BUTTON SEND TO CASHIER */}
                   <Button type="button" disabled={busy || !visitPatient} onClick={startVisitAndSendToCashier} className="w-full bg-[#0e5a6a] hover:bg-[#0a4551] text-white rounded-xl h-12 font-bold">
                     {busy ? <Loader2 className="h-4 w-4 animate-spin"/> : <CreditCard className="h-4 w-4"/>} {isPrivateSelected ? `Send to Cashier for Payment ${totalSelectedKobo>0 ? `(${naira(totalSelectedKobo)})` : ""}` : `Send to Cashier - ${selectedPatientObj?.payer_type?.toUpperCase()} ${selectedPatientObj?.hmo_enrollee_id || selectedPatientObj?.nhis_id || ""}`}
                   </Button>
@@ -485,7 +477,6 @@ function Reception() {
               )}
             </CardContent>
           </Card>
-
           <Card>
             <CardHeader><CardTitle>Waiting at reception - Sent to Cashier ({atReception.length})</CardTitle></CardHeader>
             <CardContent>
@@ -502,7 +493,6 @@ function Reception() {
                       <div className="flex justify-between"><p className="font-medium">{p?.full_name} <span className="text-primary">{p?.hospital_file_number || p?.mrn}</span> <Badge>{p?.payer_type?.toUpperCase()}</Badge></p></div>
                       <p className="text-xs text-muted-foreground">{e.chief_complaint ?? "No complaint"} · {p?.phone}</p>
                       {(e as any).encounter_code && <p className="text-xs font-mono font-bold text-blue-700">Encounter Code: {(e as any).encounter_code}</p>}
-                      {/* ALWAYS SHOW ID */}
                       {(p?.hmo_enrollee_id || p?.nhis_id) && <p className="text-xs font-bold text-blue-700">ID: {p.hmo_enrollee_id || p.nhis_id} · HMO: {p.hmo_name || p.hmo_provider || ""}</p>}
                       {isPrivate && inv && <div className={`rounded-lg p-2 text-xs border ${isPaid ? "bg-blue-50 border-blue-100 text-[#0056D2]" : "bg-amber-50 border-amber-200 text-amber-800"}`}>{isPaid ? `✅ Paid ${naira(inv.total_kobo)} - Cashier opened visit - Ready for triage` : `⏳ With Cashier - Awaiting ${naira(inv.total_kobo)}`}</div>}
                       {!isPrivate && <div className="rounded-lg p-2 text-xs bg-blue-50 border text-blue-800">NHIS/HMO - ID {p?.hmo_enrollee_id || p?.nhis_id} - With Cashier for verification</div>}
@@ -514,7 +504,6 @@ function Reception() {
             </CardContent>
           </Card>
         </TabsContent>
-
         <TabsContent value="billing" className="mt-6 space-y-4">
           <Card className="border-2 border-amber-300"><CardHeader><CardTitle className="text-sm">Cashier - Can Open Patient Visit - Mark Paid to make Triage Green</CardTitle></CardHeader><CardContent className="text-xs">Cashier sees all sent from reception here. Click Mark Paid for private. For NHIS/HMO verify ID then allow triage.</CardContent></Card>
           {invoices.filter(i=>atReception.some(e=>e.id===i.encounter_id)).map(inv=>{ 
