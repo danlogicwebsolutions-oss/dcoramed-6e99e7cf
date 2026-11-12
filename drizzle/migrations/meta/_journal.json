@@ -365,6 +365,13 @@
       "when": 1794372456467,
       "tag": "0051_nhis_tariff_workflow",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1794460539233,
+      "tag": "0052_hospital_patient_number_format",
+      "breakpoints": true
     }
   ]
 }
