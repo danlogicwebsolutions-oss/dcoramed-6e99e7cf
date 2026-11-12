@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Correct hospital patient numbers to hospital-prefix/five-digit format, repair registration/number lookup and staff destination regressions; check current workflows without redesign. Production sign-off depends on real hospital-account and external-deployment verification.
 - [ ] Unify NHIS CSV/single-service tariffs with the hospital-approved price list; connect doctor selection, guarded vetting and copay billing; verify covered 10% and uncovered private-price rules.
 - [x] Clear current preview type errors: optional booking search inputs, valid sidebar item, real patient HMO field and removal of nonexistent MRN preview RPC. Hospital-wide online fee controls report unavailable rather than claiming unsupported saves; automatic build OK and eight focused tests pass.
 - [x] Fix the radiographer/lab login race by waiting for hospital membership before app-role redirects; five layout guard tests and the radiographer destination test pass. Live radiographer login awaits an approved radiographer session.
