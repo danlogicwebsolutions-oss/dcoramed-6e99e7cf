@@ -152,7 +152,7 @@ function Reception() {
   function applyReturningPatient(p: Patient) {
     setPrincipalPatientId(p.id);
     setIsPrincipalMode(true);
-    setForm(f => ({ ...f, payer: p.payer_type || f.payer }));
+    setForm(f => ({ ...f, payer: p.payer_type || f.payer, principal: p.full_name, principalId: p.hmo_enrollee_id || p.nhis_id || "", hmo: p.hmo_name || p.hmo_provider || f.hmo, enrollee: p.hmo_enrollee_id || p.nhis_id || f.enrollee, plan: p.hmo_plan_type || f.plan, employer: p.hmo_employer || f.employer, authorization: p.authorization_code || f.authorization }));
     setLookup("");
     toast.success(`Principal selected ${p.full_name}`);
   }
@@ -178,8 +178,14 @@ function Reception() {
 
   async function registerPatient(ev: React.FormEvent) {
     ev.preventDefault(); if (!hospitalId) return;
-    const effectivePhone = form.phone.trim() || (principalPatientId ? (patientOf(principalPatientId)?.phone || "") : "") || (form.enrolleeType === "Dependant" ? (patients.find((p) => p.full_name.trim().toLowerCase() === form.principal.trim().toLowerCase())?.phone || "") : "");
-    const validation = validateHospitalRegistration({ payer: form.payer, phone: effectivePhone, nhisId: form.enrollee, authorization: form.authorization, nhisDesk: isNhisDesk }); if (validation) { toast.error(validation); return; }
+    const principalObj = principalPatientId ? patientOf(principalPatientId) : null;
+    // When a Principal is picked, inherit everything from the Principal - do not validate empty form fields
+    const effectivePayer = principalObj?.payer_type || form.payer;
+    const effectiveHmo = principalObj?.hmo_name || principalObj?.hmo_provider || form.hmo;
+    const effectiveEnrollee = principalObj?.hmo_enrollee_id || principalObj?.nhis_id || form.enrollee;
+    const effectiveAuth = principalObj?.authorization_code || form.authorization;
+    const effectivePhone = form.phone.trim() || principalObj?.phone || "" || (form.enrolleeType === "Dependant" ? (patients.find((p) => p.full_name.trim().toLowerCase() === form.principal.trim().toLowerCase())?.phone || "") : "");
+    const validation = validateHospitalRegistration({ payer: effectivePayer, phone: effectivePhone, nhisId: effectivePayer === "nhis" ? effectiveEnrollee : form.enrollee, authorization: effectiveAuth, nhisDesk: isNhisDesk }); if (validation) { toast.error(validation); return; }
     setBusy(true);
     let principalId = principalPatientId;
     if (!principalId) {
@@ -201,27 +207,25 @@ function Reception() {
       principalId = data?.id ?? "";
       if (data?.id) toast.success(`Principal ${data?.mrn} registered`);
     }
-    // BUG FIX: Enrollee Type = Dependant flow had no dependant name field when a Principal
-    // was picked (inputs were hidden), so nothing was ever inserted. If Enrollee Type is
-    // Dependant and no dependant was added in the box, build ONE dependant from the
-    // Dependant Name / DOB / Gender fields shown in Principal mode (form.full_name/dob/gender).
     const dependantsToSave: Dependant[] = [...dependants];
     if (depForm.full_name.trim() && depForm.dob) dependantsToSave.push(depForm);
     if (dependantsToSave.length === 0 && form.enrolleeType === "Dependant" && form.full_name.trim() && principalId) {
       dependantsToSave.push({ full_name: form.full_name.trim(), dob: form.dob, gender: form.gender, relationship: form.relationshipToPrincipal || depForm.relationship || "Child", enrollee_id: form.enrollee.trim() });
     }
     if (principalId && dependantsToSave.length > 0) {
+      const principalForDep = patientOf(principalId) || principalObj;
       for (const dep of dependantsToSave) {
         try {
           const { data: depPatient, error: depError } = await supabase.from("hospital_patients").insert({
-            hospital_id: hospitalId, mrn: "", full_name: dep.full_name.trim(), phone: effectivePhone || null, gender: dep.gender || null, date_of_birth: dep.dob || null, payer_type: form.payer, payment_method: "hmo",
-            hmo_name: form.hmo.trim() || null, hmo_provider: form.hmo.trim() || null, hmo_enrollee_id: dep.enrollee_id.trim() || form.enrollee.trim() || null,
-            // BUG FIX: principal name must be the picked Principal, not the dependant's own name
-            hmo_principal_name: patientOf(principalId)?.full_name || form.principal.trim() || null, hmo_principal_relationship: dep.relationship,
-            nhis_id: form.payer === "nhis" ? dep.enrollee_id.trim() || form.enrollee.trim() : null,
-            authorization_code: form.payer === "nhis" ? form.authorization.trim() : null,
+            hospital_id: hospitalId, mrn: "", full_name: dep.full_name.trim(), phone: effectivePhone || null, gender: dep.gender || null, date_of_birth: dep.dob || null, payer_type: effectivePayer, payment_method: effectivePayer === "private" ? (payMethod === "wallet" ? "wallet" : "counter") : "hmo",
+            hmo_name: effectiveHmo?.trim() || null, hmo_provider: effectiveHmo?.trim() || null, hmo_enrollee_id: dep.enrollee_id.trim() || effectiveEnrollee || null,
+            hmo_principal_name: principalForDep?.full_name || form.principal.trim() || null, hmo_principal_relationship: dep.relationship,
+            hmo_plan_type: principalForDep?.hmo_plan_type || (effectivePayer !== "private" ? form.plan || null : null),
+            hmo_employer: principalForDep?.hmo_employer || (effectivePayer !== "private" ? form.employer.trim() || null : null),
+            nhis_id: effectivePayer === "nhis" ? dep.enrollee_id.trim() || effectiveEnrollee : null,
+            authorization_code: effectivePayer === "nhis" ? effectiveAuth : null,
             notes: `Dependant of hospital patient ${principalId}`,
-            next_of_kin_name: form.nok.trim() || null, next_of_kin_phone: form.nokPhone.trim() || null, created_by: user?.id ?? null
+            next_of_kin_name: principalForDep ? principalForDep.full_name : (form.nok.trim() || null), next_of_kin_phone: effectivePhone || form.nokPhone.trim() || null, created_by: user?.id ?? null
           }).select("id").maybeSingle();
           if (depError) throw depError;
           if (depPatient?.id) void createLogin({ data: { hospitalPatientId: depPatient.id } }).catch(() => {});
@@ -309,17 +313,14 @@ function Reception() {
           <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" /> New Patient Registration - Principal</CardTitle></CardHeader>
             <CardContent><form className="space-y-4" onSubmit={registerPatient}>
               <div className="space-y-2"><Label className="flex items-center gap-1.5 text-xs font-medium"><Search className="h-3.5 w-3.5" /> Principal from register? Search name or VH number</Label><Input autoComplete="off" placeholder="e.g. Daniel or VH00001" value={lookup} onChange={(e) => setLookup(e.target.value)} />{lookup.trim().length >= 2 && (<ul className="max-h-48 divide-y overflow-y-auto rounded-lg border bg-card">{matches.map((p) => (<li key={p.id}><button type="button" className="flex w-full justify-between p-3 text-left hover:bg-muted" onClick={() => applyReturningPatient(p)}><span><span className="font-medium">{p.full_name}</span><span className="block text-xs text-muted-foreground">{p.hospital_file_number || p.mrn} {p.hmo_enrollee_id ? `· HMO ${p.hmo_enrollee_id}` : ""} {p.nhis_id ? `· NHIS ${p.nhis_id}` : ""}{p.phone ? ` · ${p.phone}` : ""}</span></span><Badge variant="secondary">Use as Principal</Badge></button></li>))}</ul>)}</div>
-              {isPrincipalMode && principalPatientId && <div className="rounded-lg bg-blue-50 border border-blue-100 p-3 text-sm"><p className="font-semibold text-[#0056D2]">Principal: {patientOf(principalPatientId)?.full_name} ({patientOf(principalPatientId)?.hospital_file_number || patientOf(principalPatientId)?.mrn})</p><Button variant="ghost" size="sm" type="button" onClick={() => { setPrincipalPatientId(""); setIsPrincipalMode(false); }}>Clear</Button></div>}
-              {/* BUG FIX: in Principal mode the name/DOB inputs were hidden, so a Dependant had no name to save. Show Dependant name/DOB/gender here when a Principal is picked. */}
-              {isPrincipalMode && (
-                <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label>Dependant Full name *</Label><Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="Dependant full name" /></div><div className="space-y-1"><Label>Dependant Date of birth</Label><Input type="date" value={form.dob} onChange={(e) => setForm({ ...form, dob: e.target.value })} /></div><div className="space-y-1"><Label>Dependant Gender</Label><Select value={form.gender} onValueChange={(v) => setForm({ ...form, gender: v })}><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger><SelectContent><SelectItem value="female">Female</SelectItem><SelectItem value="male">Male</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div></div>
-              )}
+              {isPrincipalMode && principalPatientId && <div className="rounded-lg bg-blue-50 border border-blue-100 p-3 text-sm"><p className="font-semibold text-[#0056D2]">Principal: {patientOf(principalPatientId)?.full_name} ({patientOf(principalPatientId)?.hospital_file_number || patientOf(principalPatientId)?.mrn})</p><p className="text-xs text-muted-foreground">{patientOf(principalPatientId)?.payer_type?.toUpperCase()} {patientOf(principalPatientId)?.hmo_name ? `· ${patientOf(principalPatientId)?.hmo_name}` : ""} {patientOf(principalPatientId)?.hmo_enrollee_id || patientOf(principalPatientId)?.nhis_id ? `· ID: ${patientOf(principalPatientId)?.hmo_enrollee_id || patientOf(principalPatientId)?.nhis_id}` : ""} {patientOf(principalPatientId)?.phone ? `· ${patientOf(principalPatientId)?.phone}` : ""}</p><Button variant="ghost" size="sm" type="button" onClick={() => { setPrincipalPatientId(""); setIsPrincipalMode(false); }}>Clear</Button></div>}
               {!isPrincipalMode && <>
                 <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label>Principal Full name *</Label><Input required={!principalPatientId} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div><div className="space-y-1"><Label>Phone *</Label><Input required={!principalPatientId} type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div></div>
                 <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label>Gender</Label><Select value={form.gender} onValueChange={(v) => setForm({ ...form, gender: v })}><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger><SelectContent><SelectItem value="female">Female</SelectItem><SelectItem value="male">Male</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div><div className="space-y-1"><Label>Date of birth</Label><Input type="date" value={form.dob} onChange={(e) => setForm({ ...form, dob: e.target.value })} /></div></div>
               </>}
-              <div className="space-y-3 rounded-xl border bg-muted/20 p-4"><Label className="text-sm font-bold">Payer Type *</Label><RadioGroup value={form.payer} onValueChange={(payer) => { setForm({ ...form, payer }); setPayMethod(payer === "private" ? "counter" : "hmo"); }} className="flex flex-wrap gap-4">{(insuranceOnly ? ["nhis", "hmo"] : ["private", "nhis", "hmo"]).map((payer) => <div key={payer} className="flex items-center gap-2"><RadioGroupItem id={`payer-${payer}`} value={payer} /><Label htmlFor={`payer-${payer}`}>{payer === "private" ? "Private" : payer.toUpperCase()}</Label></div>)}</RadioGroup>{form.payer === "private" && <><Label className="block text-sm font-bold">How will patient pay? *</Label><PaymentMethodSelector value={payMethod} onChange={(v) => { if (v !== "hmo") setPayMethod(v); }} /></>}</div>
+              {!isPrincipalMode && <div className="space-y-3 rounded-xl border bg-muted/20 p-4"><Label className="text-sm font-bold">Payer Type *</Label><RadioGroup value={form.payer} onValueChange={(payer) => { setForm({ ...form, payer }); setPayMethod(payer === "private" ? "counter" : "hmo"); }} className="flex flex-wrap gap-4">{(insuranceOnly ? ["nhis", "hmo"] : ["private", "nhis", "hmo"]).map((payer) => <div key={payer} className="flex items-center gap-2"><RadioGroupItem id={`payer-${payer}`} value={payer} /><Label htmlFor={`payer-${payer}`}>{payer === "private" ? "Private" : payer.toUpperCase()}</Label></div>)}</RadioGroup>{form.payer === "private" && <><Label className="block text-sm font-bold">How will patient pay? *</Label><PaymentMethodSelector value={payMethod} onChange={(v) => { if (v !== "hmo") setPayMethod(v); }} /></>}</div>}
 
+              {!isPrincipalMode && (
               <div className="space-y-3 rounded-xl border bg-muted/20 p-4">
                 <Label className="text-sm font-bold">Enrollee Type *</Label>
                 <RadioGroup value={form.enrolleeType || 'Principal'} onValueChange={(v) => setForm({ ...form, enrolleeType: v })} className="flex flex-wrap gap-4">
@@ -334,6 +335,7 @@ function Reception() {
                   </div>
                 )}
               </div>
+              )}
 
               <div className="space-y-3 rounded-xl border bg-muted/20 p-4">
                 <Label className="text-sm font-bold">Dependant(s) — Add to this Principal</Label>
@@ -349,6 +351,7 @@ function Reception() {
                 {dependants.length > 0 && <ul className="divide-y rounded-lg border bg-card">{dependants.map((d, idx) => (<li key={idx} className="flex justify-between items-center p-3 text-sm"><span>{d.full_name} · {d.relationship} · {d.dob}</span><Button type="button" variant="ghost" size="sm" onClick={() => removeDependant(idx)}><Trash2 className="h-4 w-4" /></Button></li>))}</ul>}
               </div>
 
+              {!isPrincipalMode && (
               <div className="space-y-3 rounded-xl border bg-muted/20 p-4">
                 <Label className="text-sm font-bold">Next of Kin Information</Label>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -358,8 +361,9 @@ function Reception() {
                   <div><Label className="text-sm">Next of Kin Address</Label><Input value={form.nokAddress || ''} onChange={(e) => setForm({ ...form, nokAddress: e.target.value })} placeholder="Address" /></div>
                 </div>
               </div>
+              )}
 
-              {form.payer !== "private" && (
+              {!isPrincipalMode && form.payer !== "private" && (
                 <div className="space-y-3 rounded-xl border p-4">
                   <h4 className="text-sm font-bold">HMO / NHIS Details - ID will show on profile</h4>
                   <div className="space-y-3">
@@ -369,7 +373,7 @@ function Reception() {
                   </div>
                 </div>
               )}
-              <Button className="w-full rounded-xl" type="submit" disabled={busy || (!principalPatientId && !form.full_name.trim())}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register {dependants.length > 0 ? `+ ${dependants.length} Dependant(s)` : ""} [{form.payer.toUpperCase()}]</Button>
+              <Button className="w-full rounded-xl" type="submit" disabled={busy || (!principalPatientId && !form.full_name.trim())}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register {dependants.length > 0 ? `+ ${dependants.length} Dependant(s)` : ""} [{isPrincipalMode ? (patientOf(principalPatientId)?.payer_type || form.payer).toUpperCase() : form.payer.toUpperCase()}]</Button>
             </form></CardContent></Card>
           <Card><CardHeader><CardTitle className="flex items-center gap-3"><ClipboardList className="h-5 w-5" /> Patient Register ({filtered.length})</CardTitle></CardHeader><CardContent className="space-y-3"><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search VH00001, name, phone, NHIS/HMO ID..." value={query} onChange={(e) => setQuery(e.target.value)} /></div><ul className="max-h-[40rem] divide-y overflow-y-auto">{filtered.map((p) => (
             <li key={p.id} className="flex items-center justify-between gap-3 py-4 text-sm">
