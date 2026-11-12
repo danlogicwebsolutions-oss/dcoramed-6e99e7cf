@@ -50,6 +50,7 @@ type Patient = {
   hmo_principal_name?: string | null;
   hmo_employer?: string | null;
   authorization_code?: string | null;
+  hmo_principal_relationship?: string | null;
 };
 type Encounter = { id: string; hospital_patient_id: string; stage: Stage; status: string; chief_complaint: string | null; visit_type: string; created_at: string; payer_type?: string; encounter_code?: string | null };
 type Invoice = { id: string; encounter_id: string; status: string; total_kobo: number; amount_paid_kobo: number; paystack_reference?: string | null; invoice_kind?: string };
@@ -204,8 +205,12 @@ function Reception() {
       principalId = data?.id ?? "";
       if (data?.id) toast.success(`Principal ${data?.mrn} registered`);
     }
-    if (principalId && dependants.length > 0) {
-      for (const dep of dependants) {
+    // BUG FIX: dependant must appear in register list. If user typed a dependant
+    // in the dependant form but did not click Add, include it so it is not lost.
+    const dependantsToSave: Dependant[] = [...dependants];
+    if (depForm.full_name.trim() && depForm.dob) dependantsToSave.push(depForm);
+    if (principalId && dependantsToSave.length > 0) {
+      for (const dep of dependantsToSave) {
         try {
           const { data: depPatient, error: depError } = await supabase.from("hospital_patients").insert({
             hospital_id: hospitalId, mrn: "", full_name: dep.full_name.trim(), phone: effectivePhone || null, gender: dep.gender || null, date_of_birth: dep.dob || null, payer_type: form.payer, payment_method: "hmo",
@@ -224,7 +229,7 @@ function Reception() {
     if (principalId) void createLogin({ data: { hospitalPatientId: principalId } }).catch(() => {});
     setBusy(false);
     setForm({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", nokRelationship: "", nokAddress: "", history: "", payer: isNhisDesk ? "nhis" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", principalId: "", enrolleeType: "Principal", relationshipToPrincipal: "", authorization: "" });
-    setDependants([]); setPrincipalPatientId(""); setIsPrincipalMode(false);
+    setDependants([]); setDepForm({ full_name: "", dob: "", gender: "", relationship: "Child", enrollee_id: "" }); setPrincipalPatientId(""); setIsPrincipalMode(false);
     await load();
   }
 
@@ -279,7 +284,7 @@ function Reception() {
 
   const lq = lookup.trim().toLowerCase();
   const matches = lq.length >= 2 ? patients.filter((p) => `${p.full_name} ${p.mrn || ""} ${p.phone ?? ""}`.toLowerCase().includes(lq)).slice(0, 8) : [];
-  const filtered = patients.filter((p) => !query.trim() || `${p.full_name} ${p.mrn || ""} ${p.phone ?? ""} ${p.hmo_enrollee_id || ""} ${p.nhis_id || ""}`.toLowerCase().includes(query.toLowerCase()));
+  const filtered = patients.filter((p) => !query.trim() || `${p.full_name} ${p.mrn || ""} ${p.phone ?? ""} ${p.hmo_enrollee_id || ""} ${p.nhis_id || ""} ${p.hmo_principal_name || ""}`.toLowerCase().includes(query.toLowerCase()));
   const billing = encounters.filter((e) => e.stage === "billing"); const atReception = encounters.filter((e) => e.stage === "reception");
   const visitFiltered = visitSearch.trim().length >= 1 ? patients.filter(p => `${p.full_name} ${p.mrn || ""} ${p.phone || ""} ${p.hmo_enrollee_id || ""} ${p.nhis_id || ""}`.toLowerCase().includes(visitSearch.toLowerCase())).slice(0, 10) : [];
 
@@ -326,6 +331,21 @@ function Reception() {
                 )}
               </div>
 
+              {/* BUG FIX: dependant form was never rendered, so dependants could never be added and never appeared in the register list. Render the existing depForm / addDependant state. */}
+              <div className="space-y-3 rounded-xl border bg-muted/20 p-4">
+                <Label className="text-sm font-bold">Dependant(s) — Add to this Principal</Label>
+                <p className="text-xs text-muted-foreground">If you picked a Principal above, add their dependant(s) here. They will appear in the Patient Register list after registration.</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div><Label className="text-sm">Dependant Full Name</Label><Input value={depForm.full_name} onChange={(e) => setDepForm({ ...depForm, full_name: e.target.value })} placeholder="Dependant full name" /></div>
+                  <div><Label className="text-sm">Dependant DOB</Label><Input type="date" value={depForm.dob} onChange={(e) => setDepForm({ ...depForm, dob: e.target.value })} /></div>
+                  <div><Label className="text-sm">Gender</Label><Select value={depForm.gender} onValueChange={(v) => setDepForm({ ...depForm, gender: v })}><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger><SelectContent><SelectItem value="female">Female</SelectItem><SelectItem value="male">Male</SelectItem><SelectItem value="other">Other</SelectItem></SelectContent></Select></div>
+                  <div><Label className="text-sm">Relationship</Label><select value={depForm.relationship} onChange={(e) => setDepForm({ ...depForm, relationship: e.target.value })} className="w-full border rounded px-3 py-2"><option>Child</option><option>Spouse</option><option>Child / Son</option><option>Child / Daughter</option><option>Parent</option><option>Sibling</option><option>Other</option></select></div>
+                  <div><Label className="text-sm">Dependant Enrollee ID (if any)</Label><Input value={depForm.enrollee_id} onChange={(e) => setDepForm({ ...depForm, enrollee_id: e.target.value })} placeholder="Enrollee ID" /></div>
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={addDependant}><Plus className="h-4 w-4" /> Add Dependant</Button>
+                {dependants.length > 0 && <ul className="divide-y rounded-lg border bg-card">{dependants.map((d, idx) => (<li key={idx} className="flex justify-between items-center p-3 text-sm"><span>{d.full_name} · {d.relationship} · {d.dob}</span><Button type="button" variant="ghost" size="sm" onClick={() => removeDependant(idx)}><Trash2 className="h-4 w-4" /></Button></li>))}</ul>}
+              </div>
+
               <div className="space-y-3 rounded-xl border bg-muted/20 p-4">
                 <Label className="text-sm font-bold">Next of Kin Information</Label>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -351,8 +371,9 @@ function Reception() {
           <Card><CardHeader><CardTitle className="flex items-center gap-3"><ClipboardList className="h-5 w-5" /> Patient Register ({filtered.length})</CardTitle></CardHeader><CardContent className="space-y-3"><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search VH00001, name, phone, NHIS/HMO ID..." value={query} onChange={(e) => setQuery(e.target.value)} /></div><ul className="max-h-[40rem] divide-y overflow-y-auto">{filtered.map((p) => (
             <li key={p.id} className="flex items-center justify-between gap-3 py-4 text-sm">
               <div className="min-w-0">
-                <p className="font-medium truncate">{p.full_name} <Badge variant="outline">{p.hospital_file_number || p.mrn}</Badge> <Badge variant={p.payer_type==="private" ? "secondary" : "default"}>{p.payer_type?.toUpperCase()}</Badge></p>
+                <p className="font-medium truncate">{p.full_name} <Badge variant="outline">{p.hospital_file_number || p.mrn}</Badge> <Badge variant={p.payer_type==="private" ? "secondary" : "default"}>{p.payer_type?.toUpperCase()}</Badge>{p.hmo_principal_relationship && p.hmo_principal_relationship !== "Self" && <Badge variant="outline">Dependant · {p.hmo_principal_relationship}</Badge>}</p>
                 <p className="text-xs text-muted-foreground truncate">{p.phone ?? ""} · {ageSex(p)}</p>
+                {p.hmo_principal_relationship && p.hmo_principal_relationship !== "Self" && p.hmo_principal_name && <p className="text-xs text-muted-foreground truncate">Principal: {p.hmo_principal_name}</p>}
                 {/* ALWAYS SHOW NHIS/HMO ID */}
                 {(p.hmo_enrollee_id || p.nhis_id || p.hmo_name) && <p className="text-xs font-semibold text-blue-700 truncate">🏥 {p.hmo_name || ""} {p.hmo_enrollee_id ? `· HMO ID: ${p.hmo_enrollee_id}` : ""} {p.nhis_id ? `· NHIS ID: ${p.nhis_id}` : ""}</p>}
               </div>
