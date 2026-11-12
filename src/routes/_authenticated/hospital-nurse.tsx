@@ -14,8 +14,10 @@ import { HeartPulse, Clock3, Users, ClipboardCheck, Activity, SendHorizontal, Re
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
 import StaffSessionBanner from "@/components/StaffSessionBanner";
+import { pageMeta } from "@/lib/page-meta";
 
 export const Route = createFileRoute("/_authenticated/hospital-nurse")({
+  head: () => pageMeta("Hospital Nurse Workstation", "Record hospital patient vitals and manage the triage queue."),
   component: NurseStation,
 });
 
@@ -70,7 +72,7 @@ function NurseStation() {
     setLoading(true);
     const { data, error } = await supabase
       .from("hospital_encounters")
-      .select("id, hospital_patient_id, chief_complaint, created_at, patient:hospital_patients(id, mrn, hospital_file_number, full_name, gender, date_of_birth, phone)")
+      .select("id, hospital_patient_id, chief_complaint, created_at, patient:hospital_patients(id, mrn, full_name, gender, date_of_birth, phone)")
       .eq("hospital_id", hospitalId)
       .eq("status", "open")
       .eq("stage", "triage")

@@ -25,8 +25,10 @@ import { DepartmentDashboard } from "@/components/hospital/department-dashboard"
 import { ReceptionDashboard } from "@/components/hospital/reception-dashboard";
 import { Checkbox } from "@/components/ui/checkbox";
 import StaffSessionBanner from "@/components/StaffSessionBanner";
+import { pageMeta } from "@/lib/page-meta";
 
 export const Route = createFileRoute("/_authenticated/hospital-reception")({
+  head: () => pageMeta("Hospital Reception", "Register hospital patients and manage their visits using hospital patient numbers."),
   component: Reception,
 });
 
@@ -187,10 +189,9 @@ function Reception() {
         hmo_employer: form.payer !== "private" ? form.employer.trim() || null : null,
         hmo_principal_name: form.enrolleeType === "Dependant" ? (form.principal.trim() || null) : form.full_name.trim(),
         hmo_principal_relationship: form.enrolleeType === "Dependant" ? (form.relationshipToPrincipal || null) : "Self",
-        hmo_principal_id: form.enrolleeType === "Dependant" ? (form.principalId.trim() || null) : null,
-        enrollee_type: form.enrolleeType || "Principal",
         next_of_kin_name: form.nok.trim() || null, next_of_kin_phone: form.nokPhone.trim() || null,
-        next_of_kin_relationship: form.nokRelationship || null, next_of_kin_address: form.nokAddress.trim() || null,
+        address: form.address.trim() || null,
+        notes: [form.history.trim(), form.nokRelationship && `Next of kin relationship: ${form.nokRelationship}`, form.nokAddress.trim() && `Next of kin address: ${form.nokAddress.trim()}`, form.principalId.trim() && `Principal enrollee ID: ${form.principalId.trim()}`].filter(Boolean).join("\n") || null,
         created_by: user?.id ?? null
       }).select("id, mrn").maybeSingle();
       if (error) { setBusy(false); toast.error(error.message); return; }
@@ -200,15 +201,18 @@ function Reception() {
     if (principalId && dependants.length > 0) {
       for (const dep of dependants) {
         try {
-          const { data: depPatient } = await supabase.from("hospital_patients").insert({
+          const { data: depPatient, error: depError } = await supabase.from("hospital_patients").insert({
             hospital_id: hospitalId, mrn: "", full_name: dep.full_name.trim(), gender: dep.gender || null, date_of_birth: dep.dob || null, payer_type: form.payer, payment_method: "hmo",
             hmo_name: form.hmo.trim() || null, hmo_provider: form.hmo.trim() || null, hmo_enrollee_id: dep.enrollee_id.trim() || form.enrollee.trim() || null,
             hmo_principal_name: form.full_name.trim() || patientOf(principalId)?.full_name || null, hmo_principal_relationship: dep.relationship,
-            hmo_principal_id: form.payer !== "private" ? (form.enrollee.trim() || null) : null, enrollee_type: "Dependant",
+            nhis_id: form.payer === "nhis" ? dep.enrollee_id.trim() || form.enrollee.trim() : null,
+            authorization_code: form.payer === "nhis" ? form.authorization.trim() : null,
+            notes: `Dependant of hospital patient ${principalId}`,
             next_of_kin_name: form.nok.trim() || null, next_of_kin_phone: form.nokPhone.trim() || null, created_by: user?.id ?? null
           }).select("id").maybeSingle();
+          if (depError) throw depError;
           if (depPatient?.id) void createLogin({ data: { hospitalPatientId: depPatient.id } }).catch(() => {});
-        } catch {}
+        } catch (error) { setBusy(false); toast.error(error instanceof Error ? error.message : "Could not register dependant. Check the patient register before retrying."); await load(); return; }
       }
     }
     if (principalId) void createLogin({ data: { hospitalPatientId: principalId } }).catch(() => {});
@@ -266,10 +270,10 @@ function Reception() {
   async function markPaid(invoice: Invoice, method: string) { if (!hospitalId) return; const { error } = await supabase.rpc("hms_record_invoice_collection", { _hospital_id: hospitalId, _invoice_id: invoice.id, _amount_kobo: invoice.total_kobo - invoice.amount_paid_kobo, _method: method }); if (error) { toast.error(error.message); return; } toast.success("Paid - Triage now green. Cashier opened visit."); await load(); }
 
   const lq = lookup.trim().toLowerCase();
-  const matches = lq.length >= 2 ? patients.filter((p) => `${p.full_name} ${p.hospital_file_number || ""} ${p.phone ?? ""}`.toLowerCase().includes(lq)).slice(0, 8) : [];
-  const filtered = patients.filter((p) => !query.trim() || `${p.full_name} ${p.hospital_file_number || ""} ${p.phone ?? ""} ${p.hmo_enrollee_id || ""} ${p.nhis_id || ""}`.toLowerCase().includes(query.toLowerCase()));
+  const matches = lq.length >= 2 ? patients.filter((p) => `${p.full_name} ${p.mrn || ""} ${p.phone ?? ""}`.toLowerCase().includes(lq)).slice(0, 8) : [];
+  const filtered = patients.filter((p) => !query.trim() || `${p.full_name} ${p.mrn || ""} ${p.phone ?? ""} ${p.hmo_enrollee_id || ""} ${p.nhis_id || ""}`.toLowerCase().includes(query.toLowerCase()));
   const billing = encounters.filter((e) => e.stage === "billing"); const atReception = encounters.filter((e) => e.stage === "reception");
-  const visitFiltered = visitSearch.trim().length >= 1 ? patients.filter(p => `${p.full_name} ${p.hospital_file_number || ""} ${p.phone || ""} ${p.hmo_enrollee_id || ""} ${p.nhis_id || ""}`.toLowerCase().includes(visitSearch.toLowerCase())).slice(0, 10) : [];
+  const visitFiltered = visitSearch.trim().length >= 1 ? patients.filter(p => `${p.full_name} ${p.mrn || ""} ${p.phone || ""} ${p.hmo_enrollee_id || ""} ${p.nhis_id || ""}`.toLowerCase().includes(visitSearch.toLowerCase())).slice(0, 10) : [];
 
   return (
     <HospitalPortalShell module="private_emr" ctx={ctx} title={insuranceOnly ? "NHIS / HMO front desk" : "Reception & billing"} referenceLayout="reception" description="Manage patient registrations, visits, and billing." allowed={["receptionist", "records_officer", "cashier", "nhis_front_desk", "billing_officer", "nhis_billing_officer"]}>

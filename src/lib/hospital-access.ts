@@ -5,6 +5,7 @@ export const HOSPITAL_ROLE_ALIASES: Record<string, string> = {
   radiology_tech: "radiographer",
   nhis_officer: "nhis_billing_officer",
   admin: "hospital_admin",
+  it_staff: "IT",
 };
 
 export const HOSPITAL_STATIONS: Record<string, string[]> = {
@@ -51,8 +52,11 @@ export const HOSPITAL_STATIONS: Record<string, string[]> = {
   "/hospital-telemedicine": ["doctor", "nurse", "hospital_admin"],
 
   // Finance - 5 modules
-  "/hospital-billing": ["cashier", "billing_officer", "nhis_billing_officer", "nhis_front_desk", "hospital_admin"],
-  "/hospital-billing-dashboard": ["cashier", "billing_officer", "nhis_billing_officer", "nhis_front_desk", "hospital_admin"],
+  "/hospital-billing": ["cashier", "billing_officer", "nhis_billing_officer", "nhis_front_desk", "hmo_officer", "hospital_admin"],
+  "/hospital-billing-dashboard": ["cashier", "billing_officer", "nhis_billing_officer", "nhis_front_desk", "hmo_officer", "hospital_admin"],
+  "/hospital-nhis-vetting": ["nhis_billing_officer", "nhis_front_desk", "hmo_officer", "hospital_admin"],
+  "/hospital-nhis-desk": ["nhis_billing_officer", "nhis_front_desk", "hmo_officer", "hospital_admin"],
+  "/hospital-billing-approved": ["cashier", "billing_officer", "nhis_billing_officer", "nhis_front_desk", "hmo_officer", "hospital_admin"],
   "/hospital-accounts": ["accountant", "hospital_admin"],
   "/hospital-wholesale": ["pharmacist", "accountant", "hospital_admin"],
   "/hospital-payroll": ["accountant", "hospital_admin"],
@@ -64,7 +68,8 @@ export function canAccessHospitalStation(path: string, hospitalId: string | null
   const normalizedRole = (role || "").toLowerCase().trim();
   const normalizedCanonical = (canonical || "").toLowerCase().trim();
   
-  // VICAR is hospital_admin - ALWAYS allow even if hospitalId is null (prevents lockout)
+  if (!hospitalId || !role) return false;
+  // An administrator must still have a loaded hospital membership.
   if (
     normalizedCanonical === "hospital_admin" || 
     normalizedRole === "hospital_admin" || 
@@ -75,15 +80,10 @@ export function canAccessHospitalStation(path: string, hospitalId: string | null
   ) return true;
   
   
-  // If no role yet (loading), allow if hospitalId exists - prevents red flash
-  if (!role) return !!hospitalId;
-
-  if (!hospitalId) return false;
-  
   const station = Object.keys(HOSPITAL_STATIONS).find((p) => path === p || path.startsWith(`${p}/`));
   
   // If route not in list (new module), allow for any hospital staff
   if (!station) return true;
   
-  return HOSPITAL_STATIONS[station].includes(canonical as string);
+  return HOSPITAL_STATIONS[station].includes(canonical);
 }
