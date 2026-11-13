@@ -81,25 +81,101 @@ export function DoctorDiagnosisPanel({ hospitalId, encounterId, userId }: { hosp
   );
 }
 
-type CatalogItem = { id: string; name: string; price: number; kind: "lab" | "radiology" };
+type CatalogItem = { id: string; name: string; price: number; kind: "lab" | "radiology"; source: "tariff" | "catalog"; hmo?: string | null };
 
-/** Quick lab/scan request. The database routes private patients to payment and NHIS/HMO patients to vetting before the lab sees it. */
-export function QuickLabRequest({ hospitalId, encounterId, userId, onSent }: { hospitalId: string | null; encounterId: string | null; userId: string | null; payer?: string | null; onSent?: () => void }) {
+const normalizeHmo = (v: string | null | undefined) => (v ?? "").trim().toUpperCase().replace(/\s+/g, " ");
+const isPrivatePayer = (payerType: string | null | undefined, hmo: string | null) => {
+  const p = (payerType ?? "").trim().toLowerCase();
+  return !hmo || p === "private" || p === "cash" || p === "self" || p === "out_of_pocket" || p === "out-of-pocket";
+};
+
+/** Quick lab/scan request. Now uses the patient's EXACT HMO/NHIS tariff from hmo_tariffs. Private patients still use hospital_catalog_items. */
+export function QuickLabRequest({ hospitalId, encounterId, userId, payer, onSent }: { hospitalId: string | null; encounterId: string | null; userId: string | null; payer?: string | null; onSent?: () => void }) {
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<CatalogItem[]>([]);
   const [notes, setNotes] = useState("");
   const [sending, setSending] = useState(false);
+  const [patientHmo, setPatientHmo] = useState<string | null>(null);
+  const [payerType, setPayerType] = useState<string | null>(null);
+  const [loadingCatalog, setLoadingCatalog] = useState(false);
 
+  // 1. Resolve patient's HMO from encounter -> hospital_patients. payer prop wins if parent already passes it.
+  useEffect(() => {
+    setPatientHmo(null); setPayerType(null);
+    if (!encounterId) return;
+    if (payer) {
+      setPatientHmo(payer);
+      setPayerType(payer.toLowerCase() === "private" ? "private" : "hmo");
+      return;
+    }
+    void (async () => {
+      const { data: enc } = await db.from("hospital_encounters").select("hospital_patient_id, payer_type").eq("id", encounterId).maybeSingle();
+      if (!enc?.hospital_patient_id) {
+        if (enc?.payer_type) setPayerType(enc.payer_type);
+        return;
+      }
+      setPayerType(enc?.payer_type ?? null);
+      const { data: pat } = await db.from("hospital_patients").select("payer_type, hmo_name, hmo_provider, hmo_label, hmo_company").eq("id", enc.hospital_patient_id).maybeSingle();
+      if (!pat) return;
+      if (pat.payer_type) setPayerType(pat.payer_type);
+      const hmo = pat.hmo_name || pat.hmo_label || pat.hmo_provider || pat.hmo_company || null;
+      setPatientHmo(hmo);
+    })();
+  }, [encounterId, payer]);
+
+  // 2. Load catalog: HMO/NHIS -> hmo_tariffs (EXACT tariff). Private -> hospital_catalog_items (old behaviour, untouched).
   useEffect(() => {
     if (!hospitalId) return;
-    void supabase.from("hospital_catalog_items").select("id, custom_name, price, category, master_medical_items(name)")
-      .eq("hospital_id", hospitalId).in("category", ["LAB", "IMAGING"]).eq("is_active", true)
-      .then(({ data }) => setCatalog(((data ?? []) as any[]).flatMap((i) => {
-        const name = i.custom_name ?? i.master_medical_items?.name;
-        return name ? [{ id: i.id, name, price: Number(i.price) || 0, kind: i.category === "IMAGING" ? "radiology" : "lab" }] : [];
-      })));
-  }, [hospitalId]);
+    if (!encounterId) { setCatalog([]); return; }
+    setLoadingCatalog(true);
+    void (async () => {
+      // Private / no HMO -> old path, do not break it
+      if (isPrivatePayer(payerType, patientHmo)) {
+        const { data } = await supabase.from("hospital_catalog_items").select("id, custom_name, price, category, master_medical_items(name)")
+          .eq("hospital_id", hospitalId).in("category", ["LAB", "IMAGING"]).eq("is_active", true);
+        setCatalog(((data ?? []) as any[]).flatMap((i) => {
+          const name = i.custom_name ?? i.master_medical_items?.name;
+          return name ? [{ id: i.id, name, price: Number(i.price) || 0, kind: i.category === "IMAGING" ? "radiology" : "lab", source: "catalog" as const }] : [];
+        }));
+        setLoadingCatalog(false);
+        return;
+      }
+
+      // HMO / NHIS -> exact tariff. Try exact hmo match first, then case-insensitive, then hospital_hmo_tariffs fallback
+      const hmoName = (patientHmo ?? "").trim();
+      let tariffRows: any[] = [];
+      if (hmoName) {
+        const { data } = await db.from("hmo_tariffs").select("id, hmo, code, name, category, price").eq("hospital_id", hospitalId).eq("hmo", hmoName).in("category", ["LABORATORY", "RADIOLOGY"]);
+        tariffRows = data ?? [];
+        if (!tariffRows.length) {
+          const { data: all } = await db.from("hmo_tariffs").select("id, hmo, code, name, category, price").eq("hospital_id", hospitalId).in("category", ["LABORATORY", "RADIOLOGY"]);
+          const want = normalizeHmo(hmoName);
+          tariffRows = (all ?? []).filter((r: any) => normalizeHmo(r.hmo) === want || normalizeHmo(r.hmo).includes(want) || want.includes(normalizeHmo(r.hmo)));
+        }
+        // NHIS is stored as HMO name "NHIS" in many hospitals - also try that if payer_type is nhis
+        if (!tariffRows.length && (payerType ?? "").toLowerCase().includes("nhis")) {
+          const { data: nhis } = await db.from("hmo_tariffs").select("id, hmo, code, name, category, price").eq("hospital_id", hospitalId).eq("hmo", "NHIS").in("category", ["LABORATORY", "RADIOLOGY"]);
+          tariffRows = nhis ?? [];
+        }
+      }
+      if (tariffRows.length) {
+        setCatalog(tariffRows.map((r: any) => ({
+          id: String(r.id),
+          name: r.name,
+          price: Number(r.price) || 0,
+          kind: String(r.category).toUpperCase() === "RADIOLOGY" ? "radiology" : "lab",
+          source: "tariff" as const,
+          hmo: r.hmo,
+        })));
+        setLoadingCatalog(false);
+        return;
+      }
+      // No tariff rows for this HMO -> show empty with clear message, do NOT show other HMO's prices (would be wrong billing)
+      setCatalog([]);
+      setLoadingCatalog(false);
+    })();
+  }, [hospitalId, encounterId, patientHmo, payerType]);
 
   useEffect(() => { setPicked([]); setNotes(""); }, [encounterId]);
 
@@ -132,6 +208,9 @@ export function QuickLabRequest({ hospitalId, encounterId, userId, onSent }: { h
   return (
     <section id="quick-lab" className="rounded-2xl border border-border bg-card/80 p-5 shadow-sm">
       <h3 className="flex items-center gap-3 text-lg font-semibold uppercase tracking-wide"><FlaskConical className="h-6 w-6" />Quick Lab Request</h3>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {patientHmo ? <>Tariff: <b className="text-foreground">{patientHmo}</b> — showing only {patientHmo} labs & scans with {patientHmo} price.</> : (payerType ? <>Tariff: <b className="text-foreground">Private / Hospital price list</b></> : <>Select a patient to load their tariff.</>)}
+      </p>
       <div className="relative mt-3">
         <Search className="absolute left-2 top-2 h-4 w-4 text-muted-foreground" />
         <input value={q} onChange={(e) => setQ(e.target.value)} disabled={!encounterId} placeholder={encounterId ? "Search lab or scan" : "Select a patient first"}
@@ -141,25 +220,32 @@ export function QuickLabRequest({ hospitalId, encounterId, userId, onSent }: { h
             {matches.map((m) => (
               <button key={m.id} onClick={() => { setPicked([...picked, m]); setQ(""); }} className="flex w-full items-center justify-between px-2 py-1.5 text-left text-xs hover:bg-muted">
                 <span><Plus className="mr-1 inline h-3 w-3" />{m.name} <span className="text-muted-foreground">({m.kind === "lab" ? "Lab" : "Scan"})</span></span>
+                <span className="font-semibold">₦{m.price.toLocaleString()}</span>
               </button>
             ))}
           </div>
         )}
       </div>
+      {loadingCatalog && <p className="mt-2 text-xs text-muted-foreground">Loading {patientHmo ?? "hospital"} tariff…</p>}
+      {!loadingCatalog && encounterId && catalog.length === 0 && patientHmo && (
+        <p className="mt-2 rounded-md bg-amber-50 p-2 text-xs text-amber-800">No LABORATORY / RADIOLOGY tariff found for <b>{patientHmo}</b> in <b>hmo_tariffs</b> for this hospital. Add it in Tariffs → {patientHmo} → LABORATORY / RADIOLOGY. Other HMO prices are hidden on purpose so you don't bill the wrong tariff.</p>
+      )}
       <div className="mt-3 overflow-hidden rounded-lg border border-border">
         <table className="w-full text-xs">
-          <thead className="bg-muted/60 text-left"><tr><th className="p-2">Test</th><th className="p-2">Dept</th><th className="p-2" /></tr></thead>
+          <thead className="bg-muted/60 text-left"><tr><th className="p-2">Test</th><th className="p-2">Dept</th><th className="p-2">Price</th><th className="p-2" /></tr></thead>
           <tbody>
-            {picked.length === 0 && <tr><td colSpan={3} className="p-3 text-center text-muted-foreground">No tests added</td></tr>}
+            {picked.length === 0 && <tr><td colSpan={4} className="p-3 text-center text-muted-foreground">No tests added</td></tr>}
             {picked.map((p) => (
               <tr key={p.id} className="border-t border-border">
                 <td className="p-2 font-medium">{p.name}</td><td className="p-2">{p.kind === "lab" ? "Laboratory" : "Radiology"}</td>
+                <td className="p-2">₦{p.price.toLocaleString()}</td>
                 <td className="p-2 text-right"><button onClick={() => setPicked(picked.filter((x) => x.id !== p.id))} aria-label={`Remove ${p.name}`}><Trash2 className="h-3.5 w-3.5" /></button></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {picked.length > 0 && <p className="mt-2 text-right text-sm font-semibold">Total ({patientHmo ?? "Private"} tariff): ₦{total.toLocaleString()}</p>}
       <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Clinical notes for the lab (optional)" className="mt-2 w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm" />
       <button disabled={sending || !picked.length} onClick={() => void send()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-primary py-2 font-semibold text-primary-foreground hover:bg-primary-bright disabled:opacity-50">
         {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Send Request
