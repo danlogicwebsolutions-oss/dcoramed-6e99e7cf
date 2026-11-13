@@ -290,59 +290,63 @@ function DoctorWorkstation() {
 
   const p = selected?.patient;
   const doctorName = staff?.full_name || user?.user_metadata?.full_name || user?.email || "Doctor";
-  const card = "rounded-2xl border border-border bg-card/80 shadow-sm";
+  // LAYOUT ONLY: min-w-0 + overflow-hidden so cards can shrink instead of scattering
+  const card = "rounded-2xl border border-border bg-card/80 shadow-sm min-w-0 overflow-hidden";
 
   return (
-    <div className="min-h-screen bg-muted p-3 sm:p-6">
+    <div className="min-h-screen bg-muted overflow-x-hidden">
       <StaffSessionBanner />
-      <div className="mx-auto max-w-[1400px] overflow-hidden rounded-3xl bg-background shadow-xl">
-        {/* Header */}
-        <header className="flex flex-wrap items-center gap-4 bg-gradient-to-r from-primary to-primary-bright px-5 py-4 text-primary-foreground sm:px-8">
-          <div className="flex items-center gap-3">
+      {/* LAYOUT ONLY: full width on small screens, centered max width on large */}
+      <div className="mx-auto w-full max-w-[1400px] px-2 sm:px-4 lg:px-6 py-3 sm:py-6">
+        <div className="overflow-hidden rounded-3xl bg-background shadow-xl">
+        {/* Header - LAYOUT ONLY: stacks on mobile */}
+        <header className="flex flex-col gap-3 bg-gradient-to-r from-primary to-primary-bright px-4 py-4 text-primary-foreground sm:px-6 lg:flex-row lg:flex-wrap lg:items-center">
+          <div className="flex min-w-0 items-center gap-3">
             {logoUrl
-              ? <img src={logoUrl} alt={ctx.hospital?.name ?? "Hospital logo"} className="h-11 w-11 rounded-lg bg-card object-contain p-1" />
-              : <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary-foreground/15"><Stethoscope className="h-6 w-6 text-accent" /></div>}
-            <span className="text-xl font-semibold uppercase tracking-wide text-accent sm:text-2xl">{ctx.hospital?.name || "Hospital"}</span>
+              ? <img src={logoUrl} alt={ctx.hospital?.name ?? "Hospital logo"} className="h-11 w-11 shrink-0 rounded-lg bg-card object-contain p-1" />
+              : <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary-foreground/15"><Stethoscope className="h-6 w-6 text-accent" /></div>}
+            <span className="min-w-0 truncate text-xl font-semibold uppercase tracking-wide text-accent sm:text-2xl">{ctx.hospital?.name || "Hospital"}</span>
           </div>
-          <div className="ml-auto flex flex-1 flex-wrap items-center justify-end gap-3">
-            <label className="flex min-w-[200px] max-w-sm flex-1 items-center gap-2 rounded-lg bg-accent/70 px-3 py-2 text-accent-foreground">
-              <Search className="h-4 w-4" />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search patient, record, lab..." className="w-full bg-transparent text-sm outline-none placeholder:text-accent-foreground/70" />
-              {search && <button onClick={() => setSearch("")} aria-label="Clear search"><X className="h-4 w-4" /></button>}
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-3 lg:ml-auto lg:w-auto lg:flex-1 lg:justify-end">
+            <label className="flex min-w-0 w-full max-w-sm flex-1 items-center gap-2 rounded-lg bg-accent/70 px-3 py-2 text-accent-foreground sm:min-w-[200px]">
+              <Search className="h-4 w-4 shrink-0" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search patient, record, lab..." className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-accent-foreground/70" />
+              {search && <button onClick={() => setSearch("")} aria-label="Clear search"><X className="h-4 w-4 shrink-0" /></button>}
             </label>
-            <button onClick={() => { setReviewOnly(true); document.getElementById("doctor-queue")?.scrollIntoView({ behavior: "smooth" }); }} className="relative" aria-label="Patients waiting for review">
+            <button onClick={() => { setReviewOnly(true); document.getElementById("doctor-queue")?.scrollIntoView({ behavior: "smooth" }); }} className="relative shrink-0" aria-label="Patients waiting for review">
               <Bell className="h-6 w-6 text-accent" />
               {reviewCount > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-accent px-1.5 text-[10px] font-bold text-accent-foreground">{reviewCount}</span>}
             </button>
-            <Link to="/workflow-guide" aria-label="Settings and guide"><Settings className="h-6 w-6 text-primary-foreground/90" /></Link>
-            <span className="hidden items-center gap-1.5 border-l border-primary-foreground/30 pl-3 text-sm sm:flex"><span className="h-2 w-2 rounded-full bg-accent" />Online • Secure</span>
-            <button onClick={logout} className="rounded-lg border border-primary-foreground/50 px-4 py-1.5 text-sm font-semibold hover:bg-primary-foreground/10">Logout</button>
+            <Link to="/workflow-guide" aria-label="Settings and guide" className="shrink-0"><Settings className="h-6 w-6 text-primary-foreground/90" /></Link>
+            <span className="hidden items-center gap-1.5 border-l border-primary-foreground/30 pl-3 text-sm md:flex"><span className="h-2 w-2 shrink-0 rounded-full bg-accent" />Online • Secure</span>
+            <button onClick={logout} className="shrink-0 rounded-lg border border-primary-foreground/50 px-4 py-1.5 text-sm font-semibold hover:bg-primary-foreground/10">Logout</button>
           </div>
         </header>
 
-        <div className="grid gap-5 p-4 sm:p-8 lg:grid-cols-[1fr_1fr_1fr]">
+        {/* LAYOUT ONLY: 1 col phone, 2 cols tablet, 3 cols desktop. items-start stops cards stretching / scattering */}
+        <div className="grid grid-cols-1 gap-4 p-3 sm:p-5 lg:p-6 xl:grid-cols-3 xl:gap-5 items-start">
           {/* Left column */}
-          <div className="space-y-5">
-            <section className={`${card} relative overflow-hidden p-6 text-center`}>
+          <div className="min-w-0 space-y-4 sm:space-y-5">
+            <section className={`${card} relative p-5 sm:p-6 text-center`}>
               <span className="absolute left-0 top-0 rounded-br-xl bg-primary px-4 py-1 text-xs font-bold uppercase tracking-wide text-primary-foreground">Doctor Profile</span>
-              <div className="mx-auto mt-4 flex h-32 w-32 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-bright text-4xl font-bold text-primary-foreground ring-4 ring-accent/40">{initials(doctorName)}</div>
-              <h2 className="mt-4 text-2xl font-semibold text-primary">Dr. {doctorName.replace(/^dr\.?\s*/i, "")}</h2>
-              <p className="text-sm text-muted-foreground">{department || "General Medicine"} • Staff No. {staff?.staff_code || "—"}</p>
+              <div className="mx-auto mt-4 flex h-28 w-28 sm:h-32 sm:w-32 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-bright text-3xl sm:text-4xl font-bold text-primary-foreground ring-4 ring-accent/40">{initials(doctorName)}</div>
+              <h2 className="mt-4 break-words text-xl sm:text-2xl font-semibold text-primary">Dr. {doctorName.replace(/^dr\.?\s*/i, "")}</h2>
+              <p className="break-words text-sm text-muted-foreground">{department || "General Medicine"} • Staff No. {staff?.staff_code || "—"}</p>
               <div className="mt-4 grid grid-cols-3 divide-x divide-border text-left">
                 <Stat icon={<Stethoscope className="h-6 w-6" />} label="Years:" value={`${years}${years ? "+" : ""}`} />
                 <Stat icon={<ClipboardList className="h-6 w-6" />} label="Cases:" value={casesCount.toLocaleString()} />
                 <Stat icon={<FileText className="h-6 w-6 text-accent" />} label="Today:" value={<span className="flex items-center gap-1">{queue.length}<Star className="h-4 w-4 fill-accent text-accent" /></span>} />
               </div>
-              <Link to="/my-profile" className="mt-5 inline-block rounded-full bg-primary px-10 py-2 font-semibold text-primary-foreground hover:bg-primary-bright">View Profile</Link>
+              <Link to="/my-profile" className="mt-5 inline-block rounded-full bg-primary px-8 sm:px-10 py-2 font-semibold text-primary-foreground hover:bg-primary-bright">View Profile</Link>
             </section>
 
-            <section className={`${card} p-5`}>
-              <div className="flex gap-3">
-                <FileText className="mt-1 h-6 w-6 text-muted-foreground" />
-                <div>
-                  <h3 className="text-lg font-semibold uppercase tracking-wide">Patient Vitals</h3>
+            <section className={`${card} p-4 sm:p-5`}>
+              <div className="flex min-w-0 gap-3">
+                <FileText className="mt-1 h-6 w-6 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-semibold uppercase tracking-wide">Patient Vitals</h3>
                   {p ? <>
-                    <p className="text-sm">{p.full_name}{age(p.date_of_birth) != null ? `, ${age(p.date_of_birth)}${(p.gender || "")[0]?.toUpperCase() ?? ""}` : ""} • MRN #{p.mrn}</p>
+                    <p className="break-words text-sm">{p.full_name}{age(p.date_of_birth) != null ? `, ${age(p.date_of_birth)}${(p.gender || "")[0]?.toUpperCase() ?? ""}` : ""} • MRN #{p.mrn}</p>
                     <p className="text-xs text-muted-foreground">{selected?.stage === "review" ? "Doctor review" : "In Consultation"} • Vitals {vital ? <span className="text-primary">● Live</span> : "not recorded"}</p>
                   </> : <p className="text-sm text-muted-foreground">Select a patient from today's queue</p>}
                 </div>
@@ -350,7 +354,7 @@ function DoctorWorkstation() {
               <svg viewBox="0 0 400 60" className="my-3 h-14 w-full text-primary" preserveAspectRatio="none">
                 <polyline fill="none" stroke="currentColor" strokeWidth="1.6" points="0,40 30,40 40,35 48,40 60,40 66,5 72,55 78,40 100,40 110,35 118,40 130,40 136,5 142,55 148,40 170,40 180,35 188,40 200,40 206,5 212,55 218,40 240,40 250,35 258,40 270,40 276,5 282,55 288,40 310,40 320,35 328,40 340,40 346,5 352,55 358,40 400,40" />
               </svg>
-              <div className="grid grid-cols-4 text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                 <Vital label="Heart Rate" value={vital?.pulse_bpm} unit="BPM" status={vital?.pulse_bpm ? (vital.pulse_bpm > 100 || vital.pulse_bpm < 60 ? "Check" : "Normal") : "—"} />
                 <Vital label="Blood Pressure" value={vital?.systolic_bp ? `${vital.systolic_bp}/${vital.diastolic_bp ?? "–"}` : null} unit="mmHg" status={vital?.systolic_bp ? (vital.systolic_bp >= 140 ? "High" : "Stable") : "—"} />
                 <Vital label="SpO2" value={vital?.spo} unit="%" status={vital?.spo ? (vital.spo < 94 ? "Low" : "Normal") : "—"} />
@@ -358,8 +362,8 @@ function DoctorWorkstation() {
               </div>
             </section>
 
-            <section className={`${card} p-5`}>
-              <h3 className="flex items-center gap-3 text-lg font-semibold uppercase tracking-wide"><ClipboardList className="h-6 w-6 text-muted-foreground" />Consultation Notes</h3>
+            <section className={`${card} p-4 sm:p-5`}>
+              <h3 className="flex min-w-0 items-center gap-3 text-base sm:text-lg font-semibold uppercase tracking-wide"><ClipboardList className="h-6 w-6 shrink-0 text-muted-foreground" /><span className="min-w-0 truncate">Consultation Notes</span></h3>
               <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={6} disabled={!selected}
                 placeholder={selected ? "History, examination, assessment and plan…" : "Select a patient to write notes"}
                 className="mt-3 w-full resize-none rounded-lg bg-transparent text-sm leading-relaxed outline-none placeholder:text-muted-foreground" />
@@ -370,45 +374,50 @@ function DoctorWorkstation() {
             </section>
           </div>
 
-          {/* Middle + right */}
-          <div className="space-y-5 lg:col-span-2">
-            <div className="grid gap-5 md:grid-cols-2">
-              <section id="doctor-queue" className={`${card} p-5`}>
-                <div className="flex items-start gap-3">
-                  <Clock className="mt-0.5 h-6 w-6" />
-                  <div className="flex-1">
-                    <h3 className="text-lg font-semibold uppercase tracking-wide">Today's Patient Queue</h3>
-                    <p className="text-sm text-muted-foreground">{now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} • {queue.length} Patients • {now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+          {/* Middle + right - LAYOUT ONLY: spans 2 cols only on desktop, stacks below on mobile */}
+          <div className="min-w-0 space-y-4 sm:space-y-5 xl:col-span-2">
+            {/* LAYOUT ONLY: 1 col on phone, 2 cols on tablet+ */}
+            <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2 items-start">
+              <section id="doctor-queue" className={`${card} p-4 sm:p-5`}>
+                <div className="flex min-w-0 items-start gap-3">
+                  <Clock className="mt-0.5 h-6 w-6 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-base sm:text-lg font-semibold uppercase tracking-wide">Today's Patient Queue</h3>
+                    <p className="break-words text-sm text-muted-foreground">{now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} • {queue.length} Patients • {now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
                   </div>
-                  <button onClick={() => void loadAll()} aria-label="Refresh queue"><RefreshCw className="h-4 w-4 text-muted-foreground" /></button>
+                  <button onClick={() => void loadAll()} aria-label="Refresh queue" className="shrink-0"><RefreshCw className="h-4 w-4 text-muted-foreground" /></button>
                 </div>
-                <div className="mt-4 max-h-[440px] overflow-y-auto rounded-xl border border-border/60 bg-background/60">
+                <div className="mt-4 max-h-[440px] overflow-y-auto overflow-x-hidden rounded-xl border border-border/60 bg-background/60">
                   {visible.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">{reviewOnly ? "No patients waiting for review" : "No patients waiting for the doctor"}</p>}
                   {visible.map((q) => {
                     const isSel = q.id === selectedId;
                     const badge = isSel ? "Now" : q.stage === "review" ? "Review" : "Waiting";
                     return (
-                      <button key={q.id} onClick={() => setSelectedId(q.id)} className={`flex w-full items-center gap-3 border-b border-border/60 px-3 py-3 text-left last:border-0 hover:bg-muted/60 ${isSel ? "bg-muted/70" : ""}`}>
-                        <span className="w-11 text-sm text-muted-foreground">{hhmm(q.created_at)}</span>
+                      <button key={q.id} onClick={() => setSelectedId(q.id)} className={`flex w-full min-w-0 items-center gap-3 border-b border-border/60 px-3 py-3 text-left last:border-0 hover:bg-muted/60 ${isSel ? "bg-muted/70" : ""}`}>
+                        <span className="w-11 shrink-0 text-sm text-muted-foreground">{hhmm(q.created_at)}</span>
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{initials(q.patient?.full_name)}</span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium">{q.patient?.full_name || "Patient"}</span>
                           <span className="block truncate text-sm">{q.chief_complaint || "No complaint recorded"}</span>
                           <span className="block text-xs text-muted-foreground">{q.stage === "review" ? "Results ready" : isSel ? "In Consultation" : "Checked In"}</span>
                         </span>
-                        <span className={`rounded-full px-3 py-0.5 text-xs font-semibold ${isSel ? "bg-primary text-primary-foreground" : "border border-accent bg-accent/20 text-accent-foreground"}`}>{badge}</span>
+                        <span className={`shrink-0 rounded-full px-3 py-0.5 text-xs font-semibold ${isSel ? "bg-primary text-primary-foreground" : "border border-accent bg-accent/20 text-accent-foreground"}`}>{badge}</span>
                       </button>
                     );
                   })}
                 </div>
-                <button onClick={() => setReviewOnly((v) => !v)} className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary underline">
-                  {reviewOnly ? "Show all patients" : `${reviewCount} waiting for review`} →<button onClick={()=>window.location.href="/hospital-patients"} className="ml-2 bg-[#0056D2] text-white px-3 py-1.5 rounded-full text-[11px] font-bold">👤 View Patient Profile →</button>
-                </button>
+                {/* LAYOUT ONLY: was button-inside-button (invalid HTML = scattering). Now div + 2 buttons */}
+                <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+                  <button onClick={() => setReviewOnly((v) => !v)} className="font-medium text-primary underline">
+                    {reviewOnly ? "Show all patients" : `${reviewCount} waiting for review`} →
+                  </button>
+                  <button onClick={()=>window.location.href="/hospital-patients"} className="bg-[#0056D2] text-white px-3 py-1.5 rounded-full text-[11px] font-bold">👤 View Patient Profile →</button>
+                </div>
               </section>
 
-              <div className="space-y-5">
-                <section className={`${card} p-5`}>
-                  <h3 className="flex items-center gap-3 text-lg font-semibold uppercase tracking-wide"><FlaskConical className="h-6 w-6" />Lab Results Preview</h3>
+              <div className="min-w-0 space-y-4 sm:space-y-5">
+                <section className={`${card} p-4 sm:p-5`}>
+                  <h3 className="flex min-w-0 items-center gap-3 text-base sm:text-lg font-semibold uppercase tracking-wide"><FlaskConical className="h-6 w-6 shrink-0" /><span className="min-w-0 truncate">Lab Results Preview</span></h3>
                   <div className="mt-3 space-y-3">
                     {!selected && <p className="text-sm text-muted-foreground">Select a patient to see results.</p>}
                     {selected && labs.length === 0 && <p className="text-sm text-muted-foreground">No lab or scan requests for this visit.</p>}
@@ -416,12 +425,12 @@ function DoctorWorkstation() {
                       const done = !!l.result_uploaded_at || l.status === "completed" || l.status === "reviewed";
                       const tests = Array.isArray(l.tests) ? l.tests.map((t: any) => (typeof t === "string" ? t : t?.name)).filter(Boolean).join(", ") : String(l.tests ?? l.order_kind);
                       return (
-                        <div key={l.id} className="flex gap-3">
+                        <div key={l.id} className="flex min-w-0 gap-3">
                           {done ? <CheckCircle2 className="h-6 w-6 shrink-0 fill-primary text-primary-foreground" /> : <AlertTriangle className="h-6 w-6 shrink-0 text-accent" />}
                           <div className="min-w-0">
                             <p className="truncate font-medium">{tests || l.order_kind}</p>
                             <p className="truncate text-sm">{l.result_notes || (done ? "Result ready" : `Status: ${l.status}`)}</p>
-                            <p className="text-xs text-muted-foreground">{new Date(l.result_uploaded_at || l.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</p>
+                            <p className="break-words text-xs text-muted-foreground">{new Date(l.result_uploaded_at || l.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</p>
                           </div>
                         </div>
                       );
@@ -430,8 +439,8 @@ function DoctorWorkstation() {
                   <Link to="/hospital-patients" search={{ patient: selected?.hospital_patient_id ?? undefined, tab: "results" }} className="mt-4 block rounded-full bg-primary py-2 text-center font-semibold text-primary-foreground hover:bg-primary-bright">View Full Labs →</Link>
                 </section>
 
-                <section className={`${card} p-5`}>
-                  <h3 className="flex items-center gap-3 text-lg font-semibold uppercase tracking-wide"><Pill className="h-6 w-6" />Prescription Quick Actions</h3>
+                <section className={`${card} p-4 sm:p-5`}>
+                  <h3 className="flex min-w-0 items-center gap-3 text-base sm:text-lg font-semibold uppercase tracking-wide"><Pill className="h-6 w-6 shrink-0" /><span className="min-w-0 truncate">Prescription Quick Actions</span></h3>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <QA onClick={renewRx} disabled={busy}><RefreshCw className="h-4 w-4" />Renew Rx</QA>
                     <QA onClick={() => selected ? navigate({ to: "/hospital-patients", search: { patient: selected.hospital_patient_id, tab: undefined } }) : toast.error("Select a patient first")}><History className="h-4 w-4" />History</QA>
@@ -442,18 +451,18 @@ function DoctorWorkstation() {
                     <QA onClick={() => document.getElementById("quick-lab")?.scrollIntoView({ behavior: "smooth", block: "center" })}><FlaskConical className="h-4 w-4" />Lab Request</QA>
                   </div>
                   {rxForm && (
-                    <div className="mt-3 space-y-3 rounded-lg border border-border p-3 text-sm">
-                      <div>
+                    <div className="mt-3 min-w-0 space-y-3 rounded-lg border border-border p-3 text-sm">
+                      <div className="min-w-0">
                         <label className="mb-1 block text-xs font-medium text-muted-foreground">Medication</label>
                         {(() => { const _pp: any = (patients as any[])?.find((pp: any) => pp.id === selected?.hospital_patient_id); const _pay = String(_pp?.payer_type || "").toLowerCase(); const _ins = ["nhis","hmo"].includes(_pay); if (!_ins) return null; return (<div className="rounded-lg border-2 border-blue-300 bg-blue-50 p-3 space-y-2"><p className="text-xs font-bold text-blue-900">🏥 {_pay.toUpperCase()} Patient — NHIS Drug List Only ({nhisDrugs.length} drugs)</p><p className="text-[11px] text-blue-800">HMO: {_pp?.hmo_name || "—"} · Enrollee: {_pp?.hmo_enrollee_id || _pp?.nhis_id || "—"}</p><div className="flex flex-wrap gap-1">{nhisDrugs.map((d: any) => (<button key={d.id} type="button" onClick={() => setRxForm({ ...rxForm, medication: d.name, generic: `${d.name} ${d.strength}` })} className={`rounded-full border px-2 py-1 text-[11px] ${String(rxForm.medication||"").toLowerCase()===d.name.toLowerCase() ? "bg-blue-600 text-white border-blue-600" : "bg-white border-blue-200"}`}>{d.name} {d.strength} · ₦{d.price_nhis} ✅</button>))}</div><label className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={showAllDrugs} onChange={(e) => setShowAllDrugs(e.target.checked)} /> Show all drugs (override — patient may pay out of pocket)</label>{showAllDrugs && <p className="text-[11px] text-amber-700">⚠️ Override ON — non-NHIS drug will NOT be covered by HMO/NHIS</p>}</div>); })()}
                         <MedicationSearch
                           value={rxForm.medication ?? ""}
                           onSelect={(m) => setRxForm({ ...rxForm, medication: m.drugName, generic: m.genericName })}
                         />
-                        {rxForm.generic && <p className="mt-1 text-[11px] text-muted-foreground">{rxForm.generic}</p>}
+                        {rxForm.generic && <p className="mt-1 break-words text-[11px] text-muted-foreground">{rxForm.generic}</p>}
                       </div>
-                      <div className="grid gap-3">
-                        <div>
+                      <div className="grid min-w-0 gap-3">
+                        <div className="min-w-0">
                           <label className="mb-1 block text-xs font-medium text-muted-foreground">Dosage</label>
                           <div className="flex min-w-0 gap-2">
                             <SelectOrCustom
@@ -520,7 +529,7 @@ function DoctorWorkstation() {
                       </div>
                     </div>
                   )}
-                  <div className="mt-3 rounded-lg border border-border bg-background/70 px-3 py-2 text-sm">
+                  <div className="mt-3 min-w-0 rounded-lg border border-border bg-background/70 px-3 py-2 text-sm break-words">
                     {rx.length > 1 ? <div className="space-y-0.5">{rx.map((r) => <p key={r.id}><b>{r.medication}</b> {r.dosage ?? ""} <span className="text-xs text-muted-foreground">{r.frequency ?? ""} {r.quantity ? `· ${r.quantity} units` : ""}</span></p>)}</div> : rx[0] ? <>Active Prescription: <b>{rx[0].medication} {rx[0].dosage ?? ""}</b> <span className="text-xs text-muted-foreground">{rx[0].quantity ? `${rx[0].quantity} units` : ""} | {rx[0].frequency ?? ""}</span>{rx.length > 1 && <span className="text-xs text-muted-foreground"> +{rx.length - 1} more</span>}</> : <span className="text-muted-foreground">No active prescription for this visit</span>}
                   </div>
                   <DoctorDiagnosisPanel hospitalId={hospitalId} encounterId={selected?.id ?? null} userId={user?.id ?? null} />
@@ -529,15 +538,16 @@ function DoctorWorkstation() {
               </div>
             </div>
 
-            <section className={`${card} p-5`}>
-              <div className="flex items-center justify-between">
-                <h3 className="flex items-center gap-3 text-lg font-semibold uppercase tracking-wide"><BarChart3 className="h-6 w-6 text-primary" />Analytics & Trends</h3>
-                <button onClick={() => setReviewOnly(true)} className="flex items-center gap-1 rounded-lg bg-accent px-3 py-1 text-sm font-semibold text-accent-foreground">Waiting Review: {reviewCount}<Bell className="h-4 w-4" /></button>
+            <section className={`${card} p-4 sm:p-5`}>
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <h3 className="flex min-w-0 items-center gap-3 text-base sm:text-lg font-semibold uppercase tracking-wide"><BarChart3 className="h-6 w-6 shrink-0 text-primary" /><span className="min-w-0 truncate">Analytics & Trends</span></h3>
+                <button onClick={() => setReviewOnly(true)} className="flex shrink-0 items-center gap-1 rounded-lg bg-accent px-3 py-1 text-sm font-semibold text-accent-foreground">Waiting Review: {reviewCount}<Bell className="h-4 w-4" /></button>
               </div>
-              <div className="mt-4 grid gap-6 md:grid-cols-[1.6fr_1fr]">
-                <div>
+              {/* LAYOUT ONLY: chart stacks on mobile, side-by-side on desktop */}
+              <div className="mt-4 grid min-w-0 gap-6 md:grid-cols-[1.6fr_1fr]">
+                <div className="min-w-0">
                   <p className="mb-2 font-medium">Weekly Consultations</p>
-                  <div className="h-48">
+                  <div className="h-48 min-w-0">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={weekly} margin={{ left: -20, right: 10, top: 5 }}>
                         <CartesianGrid stroke="var(--border)" vertical={false} />
@@ -550,9 +560,9 @@ function DoctorWorkstation() {
                     </ResponsiveContainer>
                   </div>
                 </div>
-                <div className="border-border md:border-l md:pl-6">
+                <div className="min-w-0 border-border md:border-l md:pl-6">
                   <p className="mb-2 text-center font-medium">Case Outcomes</p>
-                  <div className="flex items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-4">
                     <div className="h-36 w-36 shrink-0">
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
@@ -562,19 +572,20 @@ function DoctorWorkstation() {
                         </PieChart>
                       </ResponsiveContainer>
                     </div>
-                    <ul className="space-y-2 text-sm">
-                      {outcomes.map((o) => <li key={o.name} className="flex items-center gap-2"><span className="h-3 w-3 rounded-full" style={{ background: o.color }} />{o.name} {o.pct}%</li>)}
+                    <ul className="min-w-0 space-y-2 text-sm">
+                      {outcomes.map((o) => <li key={o.name} className="flex items-center gap-2"><span className="h-3 w-3 shrink-0 rounded-full" style={{ background: o.color }} />{o.name} {o.pct}%</li>)}
                     </ul>
                   </div>
                 </div>
               </div>
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-4 border-t border-border pt-4 text-sm">
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-border pt-4 text-sm">
                 <span className="flex items-center gap-1"><Activity className="h-4 w-4" />Avg Visit Time: <b>{avgMinutes != null ? `${avgMinutes}min` : "—"}</b></span>•
                 <span>Last 30 days: <b>{history.length} visits</b></span>•
                 <span className="flex items-center gap-1"><Bell className="h-4 w-4" />{criticalVital ? <b className="text-destructive">Critical vitals for current patient</b> : "No Critical Alerts"}</span>
               </div>
             </section>
           </div>
+        </div>
         </div>
       </div>
     </div>
@@ -583,21 +594,21 @@ function DoctorWorkstation() {
 
 function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-center gap-2 px-2">
-      <span className="text-muted-foreground">{icon}</span>
-      <div><p className="text-sm">{label}</p><p className="text-xl font-semibold">{value}</p></div>
+    <div className="flex min-w-0 items-center justify-center gap-2 px-2">
+      <span className="shrink-0 text-muted-foreground">{icon}</span>
+      <div className="min-w-0"><p className="truncate text-sm">{label}</p><p className="truncate text-xl font-semibold">{value}</p></div>
     </div>
   );
 }
 function Vital({ label, value, unit, status }: { label: string; value: any; unit: string; status: string }) {
   return (
-    <div>
-      <p className="text-xs sm:text-sm">{label}</p>
-      <p className="text-lg font-semibold sm:text-2xl">{value ?? "—"}<span className="text-xs font-normal"> {value != null ? unit : ""}</span></p>
-      <p className="text-xs">{status}</p>
+    <div className="min-w-0">
+      <p className="truncate text-xs sm:text-sm">{label}</p>
+      <p className="truncate text-lg font-semibold sm:text-2xl">{value ?? "—"}<span className="text-xs font-normal"> {value != null ? unit : ""}</span></p>
+      <p className="truncate text-xs">{status}</p>
     </div>
   );
 }
 function QA({ children, onClick, disabled }: { children: React.ReactNode; onClick: () => void; disabled?: boolean }) {
-  return <button onClick={onClick} disabled={disabled} className="flex items-center gap-2 rounded-lg border border-border bg-background/70 px-3 py-1.5 text-sm font-medium hover:bg-muted disabled:opacity-50">{children}</button>;
+  return <button onClick={onClick} disabled={disabled} className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-background/70 px-3 py-1.5 text-sm font-medium hover:bg-muted disabled:opacity-50">{children}</button>;
 }
