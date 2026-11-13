@@ -60,25 +60,44 @@ function PharmacyStation() {
   const [tariff, setTariff] = useState<Map<string, number>>(new Map());
   const [search, setSearch] = useState("");
   const [filterDept, setFilterDept] = useState<"ALL" | "NEW" | "PENDING" | "PAID">("ALL");
-
-  // FIX 2: Pharmacy login -> straight to Dashboard. Never open on worklist.
   const [tab, setTab] = useState("dashboard");
-  // FIX 1: Patient selector - only name list. Click name -> opens patient page.
   const [selectedEncounterId, setSelectedEncounterId] = useState<string | null>(null);
 
+  // ===== FIXED TARIFF: Drug vs Service, Patient's OWN tariff =====
+  // Drug -> hospital_drugs / nhis_tariffs / hmo_tariffs
+  // Service (Lab / Radiology / Ultrasound / Consultation) -> hospital_price_list / hospital_nhis_price_list / hospital_service_prices
+  // NEVER ask for Ultrasound in drug store
   useEffect(() => {
     if (!hospitalId) return;
-    void Promise.all([
-      supabase.from("hospital_service_prices").select("name, amount_kobo").eq("hospital_id", hospitalId).eq("is_active", true),
-      supabase.from("hospital_drugs").select("name, unit_price_kobo").eq("hospital_id", hospitalId).eq("is_active", true),
-    ]).then(([sp, dr]) => {
+    void (async () => {
       const m = new Map<string, number>();
-      for (const d of dr.data ?? []) if (d.unit_price_kobo != null) m.set(d.name.trim().toLowerCase(), d.unit_price_kobo);
-      for (const p of sp.data ?? []) m.set(p.name.trim().toLowerCase(), p.amount_kobo);
+      const { data: dr } = await supabase.from("hospital_drugs").select("name, unit_price_kobo").eq("hospital_id", hospitalId).eq("is_active", true);
+      for (const d of dr ?? []) if ((d as any).unit_price_kobo != null) m.set(`drug:${String((d as any).name || "").trim().toLowerCase()}`, (d as any).unit_price_kobo);
+      const { data: hp } = await supabase.from("hospital_price_list").select("name, price_kobo, category").eq("hospital_id", hospitalId);
+      for (const p of (hp ?? []) as any[]) m.set(`service:${String(p.name || "").trim().toLowerCase()}`, Number(p.price_kobo) || 0);
+      const { data: sp } = await supabase.from("hospital_service_prices").select("name, amount_kobo").eq("hospital_id", hospitalId).eq("is_active", true);
+      for (const p of (sp ?? []) as any[]) m.set(`service:${String(p.name || "").trim().toLowerCase()}`, p.amount_kobo);
+      const { data: hnp } = await supabase.from("hospital_nhis_price_list").select("service_name, nhis_price, private_price, category").eq("hospital_id", hospitalId);
+      for (const n of (hnp ?? []) as any[]) {
+        const price = Number(n.nhis_price ?? n.private_price ?? 0) * 100;
+        m.set(`service:${String(n.service_name || "").trim().toLowerCase()}`, Math.round(price));
+      }
+      const { data: nhis } = await supabase.from("nhis_tariffs").select("drug, price").eq("hospital_id", hospitalId);
+      for (const n of (nhis ?? []) as any[]) m.set(`drug:${String(n.drug || "").trim().toLowerCase()}`, Math.round(Number(n.price || 0) * 100));
+      const { data: hmo } = await supabase.from("hmo_tariffs").select("name, price, category").eq("hospital_id", hospitalId);
+      for (const h of (hmo ?? []) as any[]) {
+        const cat = String(h.category || "").toLowerCase();
+        const isSvc = cat.includes("lab") || cat.includes("radiology") || cat.includes("consult") || cat.includes("scan") || cat.includes("ultrasound");
+        m.set(`${isSvc ? "service" : "drug"}:${String(h.name || "").trim().toLowerCase()}`, Math.round(Number(h.price || 0) * 100));
+      }
       setTariff(m);
-    });
+    })();
   }, [hospitalId]);
-  const tariffOf = (rx: { medication: string }) => tariff.get(rx.medication.trim().toLowerCase()) ?? null;
+
+  const tariffOf = (rx: { medication: string }) => {
+    const key = rx.medication.trim().toLowerCase();
+    return tariff.get(`drug:${key}`) ?? tariff.get(`service:${key}`) ?? null;
+  };
   const [busy, setBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -125,7 +144,6 @@ function PharmacyStation() {
     setVetBatch({ encounter, batch, items });
   };
 
-  // ===== REAL HOSPITAL DATA =====
   const todayStr = new Date().toISOString().slice(0, 10);
   const todayRx = useMemo(() => scripts.filter((s) => String(s.created_at || "").slice(0, 10) === todayStr), [scripts, todayStr]);
   const needsVetting = useMemo(() => scripts.filter(needsPharmacyVetting), [scripts]);
@@ -133,7 +151,6 @@ function PharmacyStation() {
   const paidDispensed = useMemo(() => scripts.filter(isPaidPrescription), [scripts]);
   const dispensedToday = useMemo(() => scripts.filter((s) => s.status === "dispensed" && String(s.created_at || "").slice(0, 10) === todayStr).length, [scripts, todayStr]);
   const statOrders = scripts.filter((s) => String(s.route || "").toLowerCase() === "iv" || String(s.route || "").toLowerCase() === "im").length;
-
   const stockOf = (d: Drug) => Number(d.quantity ?? d.stock_quantity ?? d.stock ?? 0);
   const lowStock = useMemo(() => drugs.filter((d) => stockOf(d) > 0 && stockOf(d) <= 10), [drugs]);
   const outOfStock = useMemo(() => drugs.filter((d) => stockOf(d) <= 0), [drugs]);
@@ -142,7 +159,6 @@ function PharmacyStation() {
     return drugs.filter((d) => { const e = d.expiry_date || d.expires_at; if (!e) return false; const dt = new Date(e); return dt <= in60 && dt >= new Date(); });
   }, [drugs]);
   const stockValue = useMemo(() => drugs.reduce((t, d) => t + stockOf(d) * Number(d.unit_price_kobo || 0), 0), [drugs]);
-
   const trend = useMemo(() => {
     const out: { label: string; count: number; total: number }[] = [];
     for (let i = 6; i >= 0; i--) {
@@ -154,15 +170,12 @@ function PharmacyStation() {
     return out;
   }, [scripts]);
   const maxTrend = Math.max(1, ...trend.map((t) => t.total));
-
   const revenueByPayer = useMemo(() => {
     const billed: Record<string, number> = {};
     for (const s of scripts) { const k = ["nhis", "hmo", "nhia"].includes(String(s.payer_type || "").toLowerCase()) ? "NHIS / HMO" : "Private"; billed[k] = (billed[k] || 0) + Number(s.amount_due_kobo || 0); }
     return billed;
   }, [scripts]);
   const totalBilled = Object.values(revenueByPayer).reduce((a, b) => a + b, 0);
-
-  // Worklist filtering - for patient NAME LIST only
   const tabScripts = scripts.filter((rx) => tab === "new" ? needsPharmacyVetting(rx) : tab === "paid" ? isPaidPrescription(rx) : tab === "pending" ? (!needsPharmacyVetting(rx) && !isPaidPrescription(rx)) : true);
   const visibleScripts = tabScripts.filter((rx) => {
     if (!search) return true;
@@ -174,8 +187,6 @@ function PharmacyStation() {
       if (!search) return true;
       return `${row.patient?.full_name || ""} ${row.patient?.mrn || ""}`.toLowerCase().includes(search.toLowerCase());
     });
-
-  // Selected patient page data
   const selectedEncounter = rows.find((r) => r.id === selectedEncounterId) || null;
   const selectedItems = selectedEncounter ? scripts.filter((s) => s.encounter_id === selectedEncounter.id) : [];
   const selectedAllDone = selectedItems.length > 0 && selectedItems.every((i) => i.status === "dispensed");
@@ -243,7 +254,6 @@ function PharmacyStation() {
   const openPatient = (encounterId: string) => setSelectedEncounterId(encounterId);
   const backToList = () => setSelectedEncounterId(null);
 
-  // ===== PATIENT DETAIL PAGE - opens when you click a name =====
   if (selectedEncounter) {
     const pat = selectedEncounter.patient;
     return (
@@ -262,12 +272,9 @@ function PharmacyStation() {
             <button onClick={() => go("/hospital-billing")} className="text-xs font-bold px-3 py-2 rounded-full text-white" style={{ background: TEAL }}>Billing →</button>
           </div>
         </div>
-
-        {/* Professional Dispensed Table - each field in its own box */}
         <Card className="rounded-2xl border shadow-sm bg-white mt-3">
           <CardHeader className="pb-2"><CardTitle className="text-sm font-black">💊 Prescriptions — {pat?.full_name}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            {/* Header row - professional columns */}
             <div className="hidden md:grid grid-cols-12 gap-2 text-[11px] font-bold text-gray-500 uppercase px-1">
               <div className="col-span-3">Medication</div><div className="col-span-1 text-center">Quantity</div><div className="col-span-2 text-center">Unit Price</div><div className="col-span-2 text-center">Total</div><div className="col-span-2 text-center">Copay / Pay</div><div className="col-span-2 text-center">Status / Action</div>
             </div>
@@ -278,28 +285,21 @@ function PharmacyStation() {
               const copay = ["nhis", "hmo", "nhia"].includes(String(i.payer_type || "").toLowerCase()) ? total * 0.10 : total;
               return (
                 <div key={i.id} className="grid md:grid-cols-12 gap-2 items-stretch">
-                  {/* Medication box */}
                   <div className="md:col-span-3 rounded-xl border bg-[#eef2f2] p-3">
                     <div className="font-bold text-sm">{i.medication} {i.dosage || ""} {i.route && i.route !== "oral" ? <Badge variant="outline" className="ml-1 uppercase text-[10px]">{i.route}</Badge> : null}</div>
                     <div className="text-[11px] text-gray-500 mt-1">{[i.frequency, i.duration, i.instructions].filter(Boolean).join(" • ") || "—"}</div>
                     {i.pharmacy_note ? <div className="text-[11px] text-amber-700 mt-1">Note: {i.pharmacy_note}</div> : null}
                   </div>
-                  {/* Quantity box */}
                   <div className="md:col-span-1 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">Quantity</span><span className="font-black text-lg">{qty}</span><span className="text-[10px] text-gray-500">units</span></div>
-                  {/* Unit Price box */}
                   <div className="md:col-span-2 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">Unit Price</span><span className="font-black">{naira(unit)}</span><span className="text-[10px] text-gray-500">{tariffOf(i) == null ? "Not in tariff" : "From tariff"}</span></div>
-                  {/* Total box */}
                   <div className="md:col-span-2 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">Total Amount</span><span className="font-black" style={{ color: BLUE }}>{naira(total)}</span><span className="text-[10px] text-gray-500">Qty × Unit</span></div>
-                  {/* Copay box */}
                   <div className="md:col-span-2 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">{["nhis", "hmo", "nhia"].includes(String(i.payer_type || "").toLowerCase()) ? "Copay 10% Due" : "Amount to Pay"}</span><span className="font-black">{naira(copay)}</span><span className="text-[10px] text-gray-500">{i.payer_type?.toUpperCase()} • Paid {naira(i.amount_paid_kobo || 0)}</span></div>
-                  {/* Status / Action box */}
                   <div className="md:col-span-2 rounded-xl border bg-white p-3 flex flex-col gap-1.5 justify-center items-center text-center">
                     {needsPharmacyVetting(i) ? (<><Badge variant="outline">Needs Check</Badge><button onClick={() => sendToNhis(i)} className="w-full text-white px-2 py-1.5 rounded-lg text-xs font-bold" style={{ background: BLUE }}>✓ CHECK STORE →</button></>) : ["requires_doctor_review", "rejected_nhis"].includes(i.status) ? <Badge variant="destructive">{i.pharmacy_note || i.status.replaceAll("_", " ")}</Badge> : i.status === "dispensed" ? <Badge variant="secondary">✓ Dispensed</Badge> : i.release_status === "awaiting_vetting" ? (<><Badge className="bg-amber-100 text-amber-800">⏳ Awaiting Check</Badge><button onClick={() => sendToNhis(i)} className="w-full text-white px-2 py-1.5 rounded-lg text-xs font-bold" style={{ background: BLUE }}>✓ CHECK STORE →</button></>) : i.release_status === "vetted" ? <Badge variant="outline">✓ NHIS Approved</Badge> : i.release_status === "awaiting_payment" ? <Badge variant="outline">At Cashier • {naira(i.amount_due_kobo)}</Badge> : i.release_status === "awaiting_bill" ? (<><Badge variant="outline">Awaiting Bill</Badge><Button size="sm" className="w-full rounded-full font-bold" style={{ background: TEAL, color: "white" }} disabled={busy === i.id} onClick={() => billRx(i)}>Prepare Bill</Button></>) : (<><Badge className="bg-blue-600 text-white">{i.release_status === "partial" ? "PARTIALLY PAID" : i.release_status === "released" ? "CLEARED" : "PAID"}</Badge><Button size="sm" className="w-full rounded-full font-bold" disabled={busy !== null || !canDispensePrescription(i, selectedEncounter.stage)} onClick={() => dispense(i)}>Dispense</Button></>)}
                   </div>
                 </div>
               );
             })}
-            {/* Summary + Bill All + Finish */}
             <div className="flex flex-wrap justify-between gap-2 items-center rounded-xl bg-[#eef2f2] p-3 text-sm">
               <span><b>{selectedItems.length}</b> drug(s) • Total: <b>{naira(selectedItems.reduce((t, i) => t + (i.unit_price_kobo ?? tariffOf(i) ?? 0) * (i.quantity ?? 1), 0))}</b></span>
               <div className="flex gap-2">
@@ -317,7 +317,6 @@ function PharmacyStation() {
   return (
     <HospitalPortalShell ctx={ctx} title="Pharmacy" description="Check availability: private patients go to Cashier, NHIS/HMO patients go to NHIS Desk, then dispense and finish the visit." allowed={["pharmacist"]}>
       <StaffSessionBanner />
-      {/* ===== D-CORAMED LIGHT HEADER ===== */}
       <div className="bg-white rounded-2xl border shadow-sm p-4 flex flex-wrap justify-between gap-3 items-center">
         <div>
           <div className="font-black text-lg" style={{ color: BLUE }}>{hospitalName} <span className="font-normal text-gray-500 text-sm">| HOSPITAL PHARMACY COMMAND CENTER</span></div>
@@ -331,7 +330,6 @@ function PharmacyStation() {
         </div>
       </div>
       <div className="text-xs text-gray-500 mt-2 flex gap-2 items-center">📅 {new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} • {new Date().toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })} WAT • {loading ? "Loading real data..." : `${scripts.length} prescriptions in system`} {loadError ? `• ${loadError}` : ""}</div>
-
       <Tabs value={tab} onValueChange={(v) => { setTab(v); setSelectedEncounterId(null); }}>
         <TabsList className="mt-3 bg-white border rounded-full p-1 flex flex-wrap h-auto">
           <TabsTrigger value="dashboard" className="rounded-full text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">📊 Dashboard</TabsTrigger>
@@ -339,8 +337,6 @@ function PharmacyStation() {
           <TabsTrigger value="pending" className="rounded-full text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">⏳ Pending Dispensing ({pendingDispense.length})</TabsTrigger>
           <TabsTrigger value="paid" className="rounded-full text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">✅ Paid / Dispensed ({paidDispensed.length})</TabsTrigger>
         </TabsList>
-
-        {/* ================= DASHBOARD ================= */}
         <TabsContent value="dashboard" className="mt-3 space-y-3">
           <div className="grid lg:grid-cols-3 gap-3">
             <Card className="rounded-2xl border shadow-sm bg-white">
@@ -448,8 +444,6 @@ function PharmacyStation() {
             <span className="ml-auto text-gray-500">Patients waiting: <b className="text-black">{new Set(needsVetting.map((r) => r.encounter_id)).size}</b> • Outstanding partial: <b className="text-black">{naira(scripts.filter((s) => s.release_status === "partial").reduce((t, s) => t + (s.amount_due_kobo - s.amount_paid_kobo), 0))}</b></span>
           </div>
         </TabsContent>
-
-        {/* ================= PATIENT NAME LIST - NO DRUGS SHOWN HERE ================= */}
         <TabsContent value={tab === "dashboard" ? "worklist" : tab} className="mt-3">
           <div className="bg-white rounded-2xl border shadow-sm p-3 flex flex-wrap gap-2 items-center">
             <div className="relative flex-1 min-w-[220px]"><Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" /><Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search patient name / MRN..." className="pl-9 rounded-full" /></div>
