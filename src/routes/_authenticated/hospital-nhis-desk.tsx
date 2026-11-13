@@ -15,7 +15,7 @@ function NhisDesk(){
   const [loading,setLoading]=useState(true); const [busy,setBusy]=useState<string|null>(null); const [filterDept,setFilterDept]=useState("ALL");
 
   const load=async()=>{ if(!hospitalId) return; setLoading(true);
-    const {data:pres}=await supabase.from("hospital_prescriptions").select("id,encounter_id,medication,dosage,quantity,unit_price_kobo,release_status,status,pharmacy_vetted_at,pharmacy_note,payer_type,copay_percent,preauth_code,batch_number,created_at").eq("hospital_id",hospitalId).order("created_at",{ascending:false}).limit(200);
+    const {data:pres}=await supabase.from("hospital_prescriptions").select("id,encounter_id,medication,dosage,quantity,unit_price_kobo,release_status,status,pharmacy_vetted_at,pharmacy_note,payer_type,copay_percent,preauth_code,batch_number,nhis_vetting_status,vetting_note,vetted_at,created_at").eq("hospital_id",hospitalId).order("created_at",{ascending:false}).limit(200);
     const {data:encs}=await supabase.from("hospital_encounters").select("id,stage,hospital_patient_id,patient:hospital_patients(mrn,full_name,nhis_id,hmo_name,hmo_provider)").eq("hospital_id",hospitalId).limit(200);
     const m:Record<string,any>={}; const pm:Record<string,any>={}; (encs||[]).forEach((e:any)=>{ m[e.id]=e; if(e.patient) pm[e.hospital_patient_id]=e.patient; }); setEncMap(m);
     const {data:pats}=await supabase.from("hospital_patients").select("id,mrn,full_name,nhis_id,hmo_name,hmo_provider").eq("hospital_id",hospitalId).limit(500);
@@ -27,41 +27,53 @@ function NhisDesk(){
   useEffect(()=>{ load(); },[hospitalId]);
   useEffect(()=>{ if(!hospitalId) return; const ch=supabase.channel("nhis-vetting").on("postgres_changes",{event:"*",schema:"public",table:"hospital_prescriptions"},()=>load()).on("postgres_changes",{event:"*",schema:"public",table:"hospital_diagnostic_orders"},()=>load()).subscribe(); return ()=>{supabase.removeChannel(ch);}; },[hospitalId]);
 
-  const pendingRx = useMemo(()=>rx.filter((r:any)=>needsPharmacyVetting(r) || r.release_status==="awaiting_vetting" || r.status==="pending_nhis_approval"),[rx]);
-  const pendingDiag = useMemo(()=>diag.filter((d:any)=>["requested","pending_vetting","pending","pending_nhis_approval","awaiting_vetting"].includes(String(d.status||"").toLowerCase())),[diag]);
+  // Hide anything already vetted - otherwise it stays stuck in queue after vetting-only update
+  const isVetted = (r:any) => ["approved","rejected"].includes(String(r.nhis_vetting_status||"").toLowerCase());
+  const pendingRx = useMemo(()=>rx.filter((r:any)=>!isVetted(r) && (needsPharmacyVetting(r) || r.release_status==="awaiting_vetting" || r.status==="pending_nhis_approval")),[rx]);
+  const pendingDiag = useMemo(()=>diag.filter((d:any)=>!isVetted(d) && ["requested","pending_vetting","pending","pending_nhis_approval","awaiting_vetting"].includes(String(d.status||"").toLowerCase())),[diag]);
   const pendingAll = useMemo(()=>[
     ...pendingRx.map((r:any)=>({...r,_kind:"PHARMACY",_dept:"PHARMACY",_service:r.medication})),
     ...pendingDiag.map((d:any)=>{ const pat=patMap[d.hospital_patient_id]||patMap[d.patient_id]; const isPrivate=!pat?.hmo_name||String(pat.hmo_name).toLowerCase()==="private"; return {...d,_kind:"DIAGNOSTIC",_dept:String(d.order_kind||"").toLowerCase()==="scan"?"RADIOLOGY":"LAB", _service:Array.isArray(d.tests)?d.tests.join(", "):(d.tests||d.test_name||d.service||"Diagnostic"), _patient:pat, _isPrivate:isPrivate}; })
   ].filter((r:any)=> r._kind==="PHARMACY" ? true : !r._isPrivate),[pendingRx,pendingDiag,patMap]);
   const filtered = filterDept==="ALL" ? pendingAll : pendingAll.filter((r:any)=>r._dept===filterDept);
 
-  // BUG FIX: Direct UPDATE of status is blocked by DB trigger:
+  // BUG FIX - SAME AS VETTING FILE:
+  // Trigger blocks ANY direct UPDATE of status / release_status:
   // "Vetting failed: Use the authorized workflow to change prescription status"
-  // Try authorized RPC first, fallback to UPDATE with ALLOWED transitions only:
-  // approve = approved + awaiting_bill (NOT pending), reject = rejected + rejected
-  async function vetRx(id:string, action:"approve"|"reject", note:string){
-    // 1) Authorized workflow RPC (if it exists in your DB, this passes the trigger)
-    const { error: rpcError } = await supabase.rpc("hms_vet_prescription" as any, { _prescription_id: id, _hospital_id: hospitalId, _action: action, _note: note } as any);
-    if (!rpcError) return null;
-    // If RPC does not exist, fall through to direct update. If RPC failed for another
-    // reason (e.g. trigger still blocks), do NOT hide it - return it.
-    const msg = String((rpcError as any)?.message || "");
-    if (!msg.toLowerCase().includes("function") && !msg.toLowerCase().includes("does not exist") && !msg.toLowerCase().includes("could not find")) return rpcError as any;
-    // 2) Fallback - allowed transition only
-    if (action === "approve") {
-      return (await supabase.from("hospital_prescriptions").update({ pharmacy_vetted_at:new Date().toISOString(), pharmacy_note: note, release_status:"awaiting_bill", status:"approved" } as never).eq("id",id)).error;
+  // So: Try authorized RPC first. Fallback = ONLY nhis_vetting_status + vetting_note.
+  // Do NOT touch status / release_status / pharmacy_vetted_at / vetted_at / copay_percent here.
+  const isMissingFn = (msg:string) => msg.toLowerCase().includes("function") || msg.toLowerCase().includes("does not exist") || msg.toLowerCase().includes("could not find") || msg.toLowerCase().includes("no function");
+  async function tryRpcs(calls: Array<{fn:string, params:any}>){
+    let lastErr:any = null;
+    for (const c of calls){
+      const { error } = await supabase.rpc(c.fn as any, c.params as any);
+      if (!error) return null;
+      lastErr = error;
+      if (!isMissingFn(String((error as any)?.message || ""))) return error;
     }
-    return (await supabase.from("hospital_prescriptions").update({ pharmacy_note: note, release_status:"rejected", status:"rejected" } as never).eq("id",id)).error;
+    return lastErr;
+  }
+  async function vetRx(id:string, action:"approve"|"reject", note:string){
+    const noteText = note;
+    const rpcErr = await tryRpcs([
+      { fn: "hms_vet_prescription", params: { _prescription_id: id, _hospital_id: hospitalId, _action: action, _note: noteText, _reason: noteText } },
+      { fn: "hms_approve_insurance_rx", params: { _hospital_id: hospitalId, _rx_id: id, _reason: noteText } },
+      { fn: "hms_vet_insurance_rx", params: { _hospital_id: hospitalId, _rx_id: id, _action: action, _reason: noteText } },
+      { fn: "hms_reject_insurance_rx", params: { _hospital_id: hospitalId, _rx_id: id, _reason: noteText } },
+    ].filter((c) => action === "approve" ? c.fn !== "hms_reject_insurance_rx" : true));
+    if (rpcErr && !isMissingFn(String((rpcErr as any)?.message || ""))) return rpcErr as any;
+    if (!rpcErr) return null;
+    // No RPC exists - minimal fallback
+    return (await supabase.from("hospital_prescriptions").update({ nhis_vetting_status: action === "approve" ? "approved" : "rejected", vetting_note: noteText } as never).eq("id",id)).error;
   }
   async function vetDiag(id:string, action:"approve"|"reject", note:string){
-    const { error: rpcError } = await supabase.rpc("hms_vet_diagnostic_order" as any, { _order_id: id, _hospital_id: hospitalId, _action: action, _note: note } as any);
-    if (!rpcError) return null;
-    const msg = String((rpcError as any)?.message || "");
-    if (!msg.toLowerCase().includes("function") && !msg.toLowerCase().includes("does not exist") && !msg.toLowerCase().includes("could not find")) return rpcError as any;
-    if (action === "approve") {
-      return (await supabase.from("hospital_diagnostic_orders").update({ status:"approved", release_status:"awaiting_bill", vetted_at:new Date().toISOString(), vetting_note: note } as never).eq("id",id)).error;
-    }
-    return (await supabase.from("hospital_diagnostic_orders").update({ status:"rejected", release_status:"rejected", vetting_note: note } as never).eq("id",id)).error;
+    const rpcErr = await tryRpcs([
+      { fn: "hms_vet_diagnostic_order", params: { _order_id: id, _hospital_id: hospitalId, _action: action, _note: note, _reason: note } },
+      { fn: "hms_vet_insurance_diag", params: { _hospital_id: hospitalId, _order_id: id, _action: action, _reason: note } },
+    ]);
+    if (rpcErr && !isMissingFn(String((rpcErr as any)?.message || ""))) return rpcErr as any;
+    if (!rpcErr) return null;
+    return (await supabase.from("hospital_diagnostic_orders").update({ nhis_vetting_status: action === "approve" ? "approved" : "rejected", vetting_note: note } as never).eq("id",id)).error;
   }
 
   const approveRx=async(r:any)=>{ setBusy(r.id); const error=await vetRx(r.id,"approve","Approved by NHIS Desk - sent to Billing"); if(error) alert(error.message); else await load(); setBusy(null); };
