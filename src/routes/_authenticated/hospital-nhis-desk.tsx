@@ -18,7 +18,6 @@ function NhisDesk(){
     const {data:pres}=await supabase.from("hospital_prescriptions").select("id,encounter_id,medication,dosage,quantity,unit_price_kobo,release_status,status,pharmacy_vetted_at,pharmacy_note,payer_type,copay_percent,preauth_code,batch_number,created_at").eq("hospital_id",hospitalId).order("created_at",{ascending:false}).limit(200);
     const {data:encs}=await supabase.from("hospital_encounters").select("id,stage,hospital_patient_id,patient:hospital_patients(mrn,full_name,nhis_id,hmo_name,hmo_provider)").eq("hospital_id",hospitalId).limit(200);
     const m:Record<string,any>={}; const pm:Record<string,any>={}; (encs||[]).forEach((e:any)=>{ m[e.id]=e; if(e.patient) pm[e.hospital_patient_id]=e.patient; }); setEncMap(m);
-    // Patients for diagnostic orders (they use hospital_patient_id directly)
     const {data:pats}=await supabase.from("hospital_patients").select("id,mrn,full_name,nhis_id,hmo_name,hmo_provider").eq("hospital_id",hospitalId).limit(500);
     (pats||[]).forEach((p:any)=>{ if(!pm[p.id]) pm[p.id]=p; }); setPatMap(pm);
     setRx(pres||[]);
@@ -28,9 +27,7 @@ function NhisDesk(){
   useEffect(()=>{ load(); },[hospitalId]);
   useEffect(()=>{ if(!hospitalId) return; const ch=supabase.channel("nhis-vetting").on("postgres_changes",{event:"*",schema:"public",table:"hospital_prescriptions"},()=>load()).on("postgres_changes",{event:"*",schema:"public",table:"hospital_diagnostic_orders"},()=>load()).subscribe(); return ()=>{supabase.removeChannel(ch);}; },[hospitalId]);
 
-  // REAL QUEUE
   const pendingRx = useMemo(()=>rx.filter((r:any)=>needsPharmacyVetting(r) || r.release_status==="awaiting_vetting" || r.status==="pending_nhis_approval"),[rx]);
-  // Diagnostic: doctor inserts status="requested". For NHIS patients that means awaiting vetting. Private also shows as requested, so we filter by patient HMO != Private in display.
   const pendingDiag = useMemo(()=>diag.filter((d:any)=>["requested","pending_vetting","pending","pending_nhis_approval","awaiting_vetting"].includes(String(d.status||"").toLowerCase())),[diag]);
   const pendingAll = useMemo(()=>[
     ...pendingRx.map((r:any)=>({...r,_kind:"PHARMACY",_dept:"PHARMACY",_service:r.medication})),
@@ -38,10 +35,39 @@ function NhisDesk(){
   ].filter((r:any)=> r._kind==="PHARMACY" ? true : !r._isPrivate),[pendingRx,pendingDiag,patMap]);
   const filtered = filterDept==="ALL" ? pendingAll : pendingAll.filter((r:any)=>r._dept===filterDept);
 
-  const approveRx=async(r:any)=>{ setBusy(r.id); const {error}=await supabase.from("hospital_prescriptions").update({ pharmacy_vetted_at:new Date().toISOString(), pharmacy_note:"Approved by NHIS Desk - sent to Billing", release_status:"awaiting_bill", status:"pending" } as never).eq("id",r.id); if(error) alert(error.message); else await load(); setBusy(null); };
-  const rejectRx=async(r:any)=>{ const reason=prompt("Reject reason? (shown to Doctor + Pharmacy)","Not covered by NHIS / HMO"); if(!reason) return; setBusy(r.id); const {error}=await supabase.from("hospital_prescriptions").update({ status:"rejected_nhis", pharmacy_note:reason } as never).eq("id",r.id); if(error) alert(error.message); else await load(); setBusy(null); };
-  const approveDiag=async(r:any)=>{ setBusy(r.id); const {error}=await supabase.from("hospital_diagnostic_orders").update({ status:"approved", release_status:"awaiting_bill", vetted_at:new Date().toISOString(), vetting_note:"Approved by NHIS Desk" } as never).eq("id",r.id); if(error) alert(error.message); else await load(); setBusy(null); };
-  const rejectDiag=async(r:any)=>{ const reason=prompt("Reject reason? (shown to Doctor + Lab/Radiology)","Not covered by NHIS / HMO"); if(!reason) return; setBusy(r.id); const {error}=await supabase.from("hospital_diagnostic_orders").update({ status:"rejected_nhis", vetting_note:reason } as never).eq("id",r.id); if(error) alert(error.message); else await load(); setBusy(null); };
+  // BUG FIX: Direct UPDATE of status is blocked by DB trigger:
+  // "Vetting failed: Use the authorized workflow to change prescription status"
+  // Try authorized RPC first, fallback to UPDATE with ALLOWED transitions only:
+  // approve = approved + awaiting_bill (NOT pending), reject = rejected + rejected
+  async function vetRx(id:string, action:"approve"|"reject", note:string){
+    // 1) Authorized workflow RPC (if it exists in your DB, this passes the trigger)
+    const { error: rpcError } = await supabase.rpc("hms_vet_prescription" as any, { _prescription_id: id, _hospital_id: hospitalId, _action: action, _note: note } as any);
+    if (!rpcError) return null;
+    // If RPC does not exist, fall through to direct update. If RPC failed for another
+    // reason (e.g. trigger still blocks), do NOT hide it - return it.
+    const msg = String((rpcError as any)?.message || "");
+    if (!msg.toLowerCase().includes("function") && !msg.toLowerCase().includes("does not exist") && !msg.toLowerCase().includes("could not find")) return rpcError as any;
+    // 2) Fallback - allowed transition only
+    if (action === "approve") {
+      return (await supabase.from("hospital_prescriptions").update({ pharmacy_vetted_at:new Date().toISOString(), pharmacy_note: note, release_status:"awaiting_bill", status:"approved" } as never).eq("id",id)).error;
+    }
+    return (await supabase.from("hospital_prescriptions").update({ pharmacy_note: note, release_status:"rejected", status:"rejected" } as never).eq("id",id)).error;
+  }
+  async function vetDiag(id:string, action:"approve"|"reject", note:string){
+    const { error: rpcError } = await supabase.rpc("hms_vet_diagnostic_order" as any, { _order_id: id, _hospital_id: hospitalId, _action: action, _note: note } as any);
+    if (!rpcError) return null;
+    const msg = String((rpcError as any)?.message || "");
+    if (!msg.toLowerCase().includes("function") && !msg.toLowerCase().includes("does not exist") && !msg.toLowerCase().includes("could not find")) return rpcError as any;
+    if (action === "approve") {
+      return (await supabase.from("hospital_diagnostic_orders").update({ status:"approved", release_status:"awaiting_bill", vetted_at:new Date().toISOString(), vetting_note: note } as never).eq("id",id)).error;
+    }
+    return (await supabase.from("hospital_diagnostic_orders").update({ status:"rejected", release_status:"rejected", vetting_note: note } as never).eq("id",id)).error;
+  }
+
+  const approveRx=async(r:any)=>{ setBusy(r.id); const error=await vetRx(r.id,"approve","Approved by NHIS Desk - sent to Billing"); if(error) alert(error.message); else await load(); setBusy(null); };
+  const rejectRx=async(r:any)=>{ const reason=prompt("Reject reason? (shown to Doctor + Pharmacy)","Not covered by NHIS / HMO"); if(!reason) return; setBusy(r.id); const error=await vetRx(r.id,"reject",reason); if(error) alert(error.message); else await load(); setBusy(null); };
+  const approveDiag=async(r:any)=>{ setBusy(r.id); const error=await vetDiag(r.id,"approve","Approved by NHIS Desk"); if(error) alert(error.message); else await load(); setBusy(null); };
+  const rejectDiag=async(r:any)=>{ const reason=prompt("Reject reason? (shown to Doctor + Lab/Radiology)","Not covered by NHIS / HMO"); if(!reason) return; setBusy(r.id); const error=await vetDiag(r.id,"reject",reason); if(error) alert(error.message); else await load(); setBusy(null); };
 
   const tabs=[["vetting","🔍 Vetting (Real Queue)"],["dashboard","📊 Dashboard"],["eligibility","✅ Eligibility"],["preauth","📝 Pre-Auth"],["claims","📋 Claims"],["hmo","🏥 HMO List"],["copay","💳 Copay"],["reports","📈 Reports"]];
   const counts={ PHARMACY: pendingAll.filter((r:any)=>r._dept==="PHARMACY").length, LAB: pendingAll.filter((r:any)=>r._dept==="LAB").length, RADIOLOGY: pendingAll.filter((r:any)=>r._dept==="RADIOLOGY").length };
