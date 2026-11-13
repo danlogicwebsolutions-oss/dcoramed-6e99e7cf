@@ -68,7 +68,7 @@ function DoctorBeautifulDashboard() {
   const [listening, setListening]=useState(false); const [aiLoading, setAiLoading]=useState(false);
   const [rxSent, setRxSent]=useState(false);
   const [fullProfile, setFullProfile]=useState<any>(null);
-  const [showProfile, setShowProfile]=useState(false); // Profile only opens when doctor clicks button - never auto
+  const [showProfile, setShowProfile]=useState(false);
   const hospitalName = (fullProfile as any)?.hospital_name || "Dcoramed Hospital";
   const doctorName = (fullProfile as any)?.doctor_name || "Doctor";
   
@@ -93,7 +93,6 @@ function DoctorBeautifulDashboard() {
     setSymptoms(prev => prev.includes(s) ? prev.filter(x=>x!==s) : [...prev, s]);
   };
 
-  // ===== PREMIUM ATTACHED RESULTS MEMO - FIXED TO USE ALL TABLES =====
   const attachedResults = useMemo(() => {
     if (!fullProfile) return { labs: [], scans: [], all: [] };
     const diag = fullProfile.diagnosticOrders || fullProfile.labs || [];
@@ -125,7 +124,6 @@ function DoctorBeautifulDashboard() {
         enriched=encounters.map((e:any)=>({ ...e, patient: byPatient.get(e.hospital_patient_id), vital: (byEnc.get(e.id)||[])[0]||null }));
       }
       setQueue(enriched);
-
       try{
         const { data: reviewEnc } = await supabase.from("hospital_encounters").select("id, hospital_patient_id, stage, status, chief_complaint, created_at").eq("hospital_id", hospitalId).or("stage.eq.review,status.eq.waiting_for_review,status.eq.awaiting_lab_result,status.eq.awaiting_scan_result,status.eq.pending_review").order("created_at", {ascending:false}).limit(100);
         let reviewEnriched:any[]=[];
@@ -148,7 +146,6 @@ function DoctorBeautifulDashboard() {
         }
         setPharmacyReview(prEnriched);
       }catch{}
-
       try{
         const [todayEncounters, allDoctorEncounters, diagnosesCount, prescriptionsCount, labsCount] = await Promise.all([
           supabase.from("hospital_encounters").select("id", {count:"exact"}).eq("hospital_id", hospitalId).eq("status", "completed").gte("closed_at", today+"T00:00:00").lte("closed_at", today+"T23:59:59").eq("assigned_doctor_staff_id", myStaffId),
@@ -193,14 +190,17 @@ function DoctorBeautifulDashboard() {
   }, [hospitalId, reviewQueue.length]);
   useEffect(()=>{ void load(); }, [load]);
 
+  // ===== FIXED TARIFF - ONLY hmo_tariffs for HMO/NHIS, NO seeded fallback =====
   const getTariff = () => {
-      const pat: any = (selected as any)?.patient || selected || {};
-      const rawHmo = pat.hmo_name || pat.hmo || (selected as any)?.hmo_name || "";
-      const pay = String(pat.payment_type || pat.payer_type || pat.payerType || "").toLowerCase();
-      const isNhis = pay === "nhis" || String(rawHmo).toLowerCase().includes("nhis");
-      const isPrivate = pay === "private" || pay === "cash" || pay === "self" || pay === "out-of-pocket";
-      return { hmo: isNhis ? "NHIS" : rawHmo, isPrivate, isNhis, payerType: isNhis ? 'nhis' : pay};
-    };
+    const pat: any = (selected as any)?.patient || selected || {};
+    const rawHmo = pat.hmo_name || pat.hmo_label || pat.hmo_provider || pat.hmo_company || pat.hmo || (selected as any)?.hmo_name || "";
+    const pay = String(pat.payment_type || pat.payer_type || pat.payerType || "").toLowerCase();
+    const isNhis = pay === "nhis" || String(rawHmo).toLowerCase().includes("nhis");
+    const isPrivate = !rawHmo || pay === "private" || pay === "cash" || pay === "self" || pay === "out-of-pocket" || pay === "out_of_pocket";
+    const hmo = isNhis ? "NHIS" : String(rawHmo).trim();
+    const displayType = isPrivate ? "Private" : isNhis ? "NHIS" : hmo || "Private";
+    return { hmo, isPrivate, isNhis, payerType: isNhis ? 'nhis' : pay, displayType };
+  };
 
   const handleOpenPatient = async (item:any) => {
     if (myStaffId && !item.assigned_doctor_staff_id) { await supabase.from('hospital_encounters').update({ assigned_doctor_staff_id: myStaffId } as never).eq('id', item.id); item = { ...item, assigned_doctor_staff_id: myStaffId }; }
@@ -258,7 +258,7 @@ function DoctorBeautifulDashboard() {
       supabase.from("hospital_clinical_notes").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(100).then(r=>{ if(r.error) console.error("notes ERROR:", r.error); return r.data||[] }),
       supabase.from("hospital_admissions").select("*").eq("hospital_patient_id", pid).order("created_at", {ascending:false}).limit(20).then(r=>{ if(r.error) console.error("admissions ERROR:", r.error); return r.data||[] }),
     ]);
-    const encIds = (encounters||[]).map((e:any)=>e.id).filter(Boolean); // FIX: all visits, not just one encounterId
+    const encIds = (encounters||[]).map((e:any)=>e.id).filter(Boolean);
     let diagnosticOrders:any[] = [];
     if(encIds.length){
       const { data, error } = await supabase.from("hospital_diagnostic_orders").select("*").in("encounter_id", encIds).order("created_at", {ascending:false}).limit(100);
@@ -275,7 +275,6 @@ function DoctorBeautifulDashboard() {
   }catch(e){ console.error("loadFullProfile failed", e); }
 };
 
-  // ===== WHO ICD-10 ONLY - ONE BOX - NO LOCAL FALLBACK =====
   const searchICD = async (q:string) => { 
     setIcdSearch(q); 
     if(q.length<1){ setIcdResults([]); return; }
@@ -303,71 +302,47 @@ function DoctorBeautifulDashboard() {
     }
   };
 
+  // ===== FIXED: ONLY hmo_tariffs for HMO/NHIS. NO hospital_nhis_price_list, NO hospital_hmo_tariffs, NO seeded hospital_drugs fallback for HMO/NHIS =====
   const tariffSearch = async (kind:"drug"|"lab"|"scan"|"procedure", q:string) => {
     if(!selected||!hospitalId) return [] as any[];
     const {hmo, isPrivate}=getTariff();
     const term=q.trim();
-    const catPat:Record<string,string[]>={drug:["drug","pharm","medic"],lab:["lab"],scan:["radio","imag","scan","x-ray","xray"],procedure:["proced","surg"]};
-    let out:any[]=[];
     const low=term.toLowerCase();
+    const tariffCats: Record<string,string[]> = {
+      drug: ["DRUGS"],
+      lab: ["LABORATORY"],
+      scan: ["RADIOLOGY"],
+      procedure: ["PROCEDURE","GENERAL","CONSULTATIONS","CONSULTATION"],
+    };
     if(!isPrivate && hmo){
       try{
-        const key=(hmo.replace(/hmo/gi,"").trim()||hmo);
-        const _isNhis = String((selected as any)?.patient?.payment_type || (selected as any)?.patient?.payer_type || (selected as any)?.payer_type || "").toLowerCase()==="nhis" || String(hmo||"").toLowerCase().includes("nhis") || getTariff().isNhis;
-        if (_isNhis) {
-          let qb = supabase.from("hospital_nhis_price_list").select("code,service_name,category,nhis_price,private_price,is_nhis_covered").eq("hospital_id",hospitalId).eq("requires_approval",false).order("service_name").limit(200);
-          if(term) qb = qb.or(`service_name.ilike.%${term}%,code.ilike.%${term}%`);
-          const { data, error } = await qb;
-          if(error) throw error;
-          out=(data||[]).filter((d)=>catPat[kind].some((x)=>String(d.category||"").toLowerCase().includes(x))).slice(0,60).map((d)=>({
-            name:d.service_name,
-            code:d.code,
-            price:Number(d.is_nhis_covered?d.nhis_price:d.private_price||0),
-            percentage:d.is_nhis_covered?10:100,
-            source:d.is_nhis_covered?"NHIS tariff · patient 10%":"Not NHIS covered · private price",
-            hmo:"NHIS",
-          }));
-          // NHIS ONLY: never substitute HMO/private prices for an approved NHIS row.
-          return out;
-        } else {
-        let qb=(supabase as any).from("hmo_tariffs").select("code,name,category,price,hmo").eq("hospital_id",hospitalId).ilike("hmo",`%${key}%`).order("name").limit(1000);
-        if(term) qb=qb.or(`name.ilike.%${term}%,code.ilike.%${term}%`);
-        const {data}=await qb;
-        const rows=(data||[]).filter((d:any)=>{const c=(d.category||"").toLowerCase(); return !c || catPat[kind].some(x=>c.includes(x));});
-        out=rows.slice(0,60).map((d:any)=>({name:d.name, code:d.code, price:Number(d.price||0), source:`${d.hmo} tariff`, hmo:d.hmo})); }
-      }catch(e){ console.error(e); }
-    }
-    if(!isPrivate && hmo && out.length===0){
-      try{
-        const key=hmo.replace(/hmo/gi,"").trim()||hmo;
-        const {data:hm}=await supabase.from("hmos").select("id,name").ilike("name", `%${key}%`).limit(5);
-        const ids=(hm||[]).map((h:any)=>h.id);
-        if(ids.length){
-          let qb=supabase.from("hospital_hmo_tariffs").select("item_name,category,amount_kobo").eq("hospital_id",hospitalId).in("hmo_id",ids).order("item_name").limit(200);
-          if(term) qb=qb.ilike("item_name",`%${term}%`);
-          const {data}=await qb;
-          const rows=(data||[]).filter((d:any)=>{const c=(d.category||"").toLowerCase(); return !c || catPat[kind].some(x=>c.includes(x));});
-          out=rows.slice(0,40).map((d:any)=>({name:d.item_name, code:d.item_name.substring(0,8).toUpperCase(), price:Math.round((d.amount_kobo||0)/100), source:`${hmo} tariff`, hmo}));
+        let { data, error } = await (supabase as any).from("hmo_tariffs").select("id, hmo, code, name, category, price").eq("hospital_id", hospitalId).eq("hmo", hmo).in("category", tariffCats[kind]).order("name").limit(1000);
+        if(error) throw error;
+        let rows = data || [];
+        if(!rows.length){
+          const { data: all } = await (supabase as any).from("hmo_tariffs").select("id, hmo, code, name, category, price").eq("hospital_id", hospitalId).in("category", tariffCats[kind]).order("name").limit(1000);
+          const want = hmo.toUpperCase().replace(/\s+/g," ");
+          rows = (all||[]).filter((r:any)=>{ const rh = String(r.hmo||"").toUpperCase().replace(/\s+/g," "); return rh === want || rh.includes(want) || want.includes(rh); });
         }
-      }catch(e){ console.error(e); }
+        if(term) rows = rows.filter((r:any)=> String(r.name||"").toLowerCase().includes(low) || String(r.code||"").toLowerCase().includes(low));
+        return rows.slice(0,60).map((d:any)=>({ name: d.name, code: d.code, price: Number(d.price||0), percentage: 10, source: `${d.hmo} tariff`, hmo: d.hmo }));
+      }catch(e){ console.error(e); return []; }
     }
-    if(out.length===0){
-      try{
-        if(kind==="drug"){
-          let qb=supabase.from("hospital_drugs").select("name,code,strength,form,unit_price_kobo,stock_on_hand").eq("hospital_id",hospitalId).eq("is_active",true).order("name").limit(40);
-          if(term) qb=qb.ilike("name",`%${term}%`);
-          const {data}=await qb;
-          out=(data||[]).map((d:any)=>({name:[d.name,d.strength].filter(Boolean).join(" "), code:d.code||d.name.substring(0,6).toUpperCase(), price:Math.round((d.unit_price_kobo||0)/100), source:isPrivate?"Hospital tariff":`Hospital list (no ${hmo} price)`}));
-        } else {
-          const cat={lab:"LAB",scan:"IMAGING",procedure:"PROCEDURE"}[kind];
-          const {data}=await (supabase as any).from("hospital_catalog_items").select("custom_name,custom_code,price,master_medical_items(name,code)").eq("hospital_id",hospitalId).eq("category",cat).eq("is_active",true).limit(500);
-          out=(data||[]).map((d:any)=>({name:d.custom_name||d.master_medical_items?.name||"", code:d.custom_code||d.master_medical_items?.code||"", price:Number(d.price||0), source:isPrivate?"Hospital tariff":`Hospital list (no ${hmo} price)`}))
-            .filter((d:any)=>d.name && (!low || d.name.toLowerCase().includes(low) || String(d.code).toLowerCase().includes(low)))
-            .sort((a:any,b:any)=>a.name.localeCompare(b.name)).slice(0,60);
-        }
-      }catch(e){ console.error(e); }
-    }
-    return out;
+    // Private ONLY -> hospital list
+    try{
+      if(kind==="drug"){
+        const {data} = await supabase.from("hospital_drugs").select("name,code,strength,form,unit_price_kobo,stock_on_hand").eq("hospital_id",hospitalId).eq("is_active",true).order("name").limit(40);
+        let list = (data||[]).map((d:any)=>({name:[d.name,d.strength].filter(Boolean).join(" "), code:d.code||d.name.substring(0,6).toUpperCase(), price:Math.round((d.unit_price_kobo||0)/100), source:"Hospital tariff"}));
+        if(term) list = list.filter((d:any)=> d.name.toLowerCase().includes(low));
+        return list;
+      } else {
+        const cat={lab:"LAB",scan:"IMAGING",procedure:"PROCEDURE"}[kind];
+        const {data}=await (supabase as any).from("hospital_catalog_items").select("custom_name,custom_code,price,master_medical_items(name,code)").eq("hospital_id",hospitalId).eq("category",cat).eq("is_active",true).limit(500);
+        return (data||[]).map((d:any)=>({name:d.custom_name||d.master_medical_items?.name||"", code:d.custom_code||d.master_medical_items?.code||"", price:Number(d.price||0), source:"Hospital tariff"}))
+          .filter((d:any)=>d.name && (!low || d.name.toLowerCase().includes(low) || String(d.code).toLowerCase().includes(low)))
+          .sort((a:any,b:any)=>a.name.localeCompare(b.name)).slice(0,60);
+      }
+    }catch(e){ console.error(e); return []; }
   };
   const searchDrugs = async (q:string) => { setDrugSearch(q); setDrugResults(await tariffSearch("drug",q)); };
   const searchLabs = async (q:string) => { setLabSearch(q); setLabResults(await tariffSearch("lab",q)); };
@@ -406,15 +381,18 @@ function DoctorBeautifulDashboard() {
     } finally { setAiLoading(false); }
   };
   const checkStock = async () => { if(prescriptionRows.length===0) return true; try{ for(const row of prescriptionRows){ const {data}=await supabase.from("hospital_pharmacy_stock").select("drug_name, quantity_available").ilike("drug_name", `%${row.drug_description.split(" ")[0]}%`).limit(1); if(data?.[0] && Number(data[0].quantity_available) < Number(row.total_qty)){ toast.error(`NOT AVAILABLE: ${row.drug_description} - Need ${row.total_qty}, Available ${data[0].quantity_available}`, {duration:6000}); return false; } } return true; }catch{ return true; } };
-  const sendPrescriptionsToPharmacy = async () => { if(prescriptionRows.length===0){ toast.error("Add drugs first"); return; } setSavingRx(true); try{ const ok=await checkStock(); if(!ok){ setSavingRx(false); return; } const patient=selected.patient; const hmo=patient?.hmo_name||"Private"; const isPrivate=!hmo||hmo.toLowerCase()==="private"; const { data: authData } = await supabase.auth.getUser(); const batch=`RX-${Date.now().toString(36).toUpperCase()}`; const payerType = isPrivate ? "private" : (String((selected as any)?.patient?.payment_type || (selected as any)?.patient?.payer_type || (selected as any)?.payer_type || "").toLowerCase() === "nhis" || String(hmo||"").toLowerCase().includes("nhis") ? "nhis" : "hmo");
-      const bulk=prescriptionRows.map(r=>{ const unitKobo=Math.round((Number(r.price)||0)*100); const qty=Number(r.total_qty)||1; const isNhis=getTariff().isNhis; /* NHIS ONLY */ const copayPct=isNhis?Number((r as any).percentage ?? 10):0; const due=isNhis?Math.round(unitKobo*qty*(copayPct/100)):unitKobo*qty; return { encounter_id:selected.id, hospital_id:hospitalId, prescribed_by:authData.user?.id ?? null, medication:r.drug_description, dosage:r.qty_once, frequency:`${r.time_freq} / ${r.freq_period}`, duration:`${r.presc_period} days`, quantity:qty, route:r.route||"oral", instructions:r.remarks||null, batch_number:batch, unit_price_kobo:unitKobo, payer_type: getTariff().isNhis ? 'nhis' : (getTariff().hmo ? 'hmo' : 'private'), copay_percent:copayPct, amount_due_kobo:due, amount_paid_kobo:0, status: "pending_vetting", release_status: "awaiting_vetting", pharmacy_vetted_at: null }; }); const {error}=await supabase.from("hospital_prescriptions").insert(bulk as any); if(error) throw error; await supabase.from("hospital_encounters").update({ stage: "pharmacy" } as never).eq("id", selected.id).eq("hospital_id", hospitalId); toast.success(isPrivate ? `✅ ${prescriptionRows.length} drugs sent to Pharmacy for vet & check, then Cashier` : `✅ ${prescriptionRows.length} drugs sent to Pharmacy for vet & check, then NHIS desk, then Cashier`); setRxSent(true); }catch(e:any){ toast.error(e.message); } finally { setSavingRx(false); } };
+  const sendPrescriptionsToPharmacy = async () => { if(prescriptionRows.length===0){ toast.error("Add drugs first"); return; } setSavingRx(true); try{ const ok=await checkStock(); if(!ok){ setSavingRx(false); return; } const tariff = getTariff(); const hmo=tariff.hmo||"Private"; const isPrivate=tariff.isPrivate; const { data: authData } = await supabase.auth.getUser(); const batch=`RX-${Date.now().toString(36).toUpperCase()}`; const payerType = tariff.isNhis ? "nhis" : isPrivate ? "private" : "hmo";
+      const bulk=prescriptionRows.map(r=>{ const unitKobo=Math.round((Number(r.price)||0)*100); const qty=Number(r.total_qty)||1; const isNhis=tariff.isNhis; const copayPct=isNhis?Number((r as any).percentage ?? 10):0; const due=isNhis?Math.round(unitKobo*qty*(copayPct/100)):unitKobo*qty; return { encounter_id:selected.id, hospital_id:hospitalId, prescribed_by:authData.user?.id ?? null, medication:r.drug_description, dosage:r.qty_once, frequency:`${r.time_freq} / ${r.freq_period}`, duration:`${r.presc_period} days`, quantity:qty, route:r.route||"oral", instructions:r.remarks||null, batch_number:batch, unit_price_kobo:unitKobo, payer_type: payerType, copay_percent:copayPct, amount_due_kobo:due, amount_paid_kobo:0, status: "pending_vetting", release_status: "awaiting_vetting", pharmacy_vetted_at: null }; }); const {error}=await supabase.from("hospital_prescriptions").insert(bulk as any); if(error) throw error; await supabase.from("hospital_encounters").update({ stage: "pharmacy" } as never).eq("id", selected.id).eq("hospital_id", hospitalId); toast.success(isPrivate ? `✅ ${prescriptionRows.length} drugs sent to Pharmacy for vet & check, then Cashier` : `✅ ${prescriptionRows.length} drugs sent to Pharmacy for vet & check, then NHIS desk, then Cashier`); setRxSent(true); }catch(e:any){ toast.error(e.message); } finally { setSavingRx(false); } };
 
   const [diagSent, setDiagSent] = useState(false);
   const [sendingDiag, setSendingDiag] = useState<string|null>(null);
   const sendDiagnostics = async (kind:"lab"|"radiology", items:any[]) => {
     if(!selected || items.length===0) return false;
     const { data: authData } = await supabase.auth.getUser();
-    const { error } = await supabase.from("hospital_diagnostic_orders").insert({ hospital_id: hospitalId, encounter_id: selected.id, order_kind: kind, tests: items.map((i:any)=>i.name), status: "requested", ordered_by: authData.user?.id ?? null } as any);
+    const tariff = getTariff();
+    const totalKobo = Math.round(items.reduce((s:number, i:any)=> s + (Number(i.price)||0), 0) * 100);
+    const payer = tariff.isNhis ? 'nhis' : tariff.isPrivate ? 'private' : 'hmo';
+    const { error } = await supabase.from("hospital_diagnostic_orders").insert({ hospital_id: hospitalId, encounter_id: selected.id, order_kind: kind, tests: items.map((i:any)=>i.name), status: "requested", ordered_by: authData.user?.id ?? null, price_kobo: totalKobo, payer_type: payer, release_status: tariff.isPrivate ? "awaiting_payment" : "awaiting_vetting" } as any);
     if(error) throw error;
     return true;
   };
@@ -425,7 +403,7 @@ function DoctorBeautifulDashboard() {
     try{
       await sendDiagnostics(kind, items);
       await supabase.from("hospital_encounters").update({ stage: "diagnostics" } as never).eq("id", selected.id).eq("hospital_id", hospitalId);
-      const isPrivate = !selected.patient?.hmo_name || String(selected.patient.hmo_name).toLowerCase()==="private";
+      const isPrivate = getTariff().isPrivate;
       toast.success(`${items.length} ${kind==="lab"?"lab test(s)":"scan(s)"} sent — ${isPrivate ? "awaiting payment at billing" : "awaiting NHIS/HMO vetting"} before ${kind==="lab"?"the lab":"radiology"}`);
       if(kind==="lab"){ setLabs([]); setProcedures([]); } else setScans([]);
       setDiagSent(true);
@@ -453,7 +431,6 @@ function DoctorBeautifulDashboard() {
       if(nextStage==="completed"){ upd.status = "completed"; upd.closed_at = new Date().toISOString(); }
       const {error: encError} = await supabase.from("hospital_encounters").update(upd).eq("id", selected.id).eq("hospital_id", hospitalId);
       if(encError) throw encError;
-
       toast.success(hasLabServices ? "Consultation saved — tests sent, patient waiting for results" : `Consultation completed: ${patient.full_name}`);
       setSelected(null);
       setView("queue");
@@ -487,7 +464,6 @@ function DoctorBeautifulDashboard() {
                 </div>
               </div>
             )}
-
             {pharmacyReview.length>0 && view==="queue" && (
       <div className="m-3 p-3 rounded-xl border-2 border-amber-400 bg-amber-50">
         <div className="flex justify-between items-center"><p className="font-black text-sm text-amber-900">⚠️ Pharmacy Review — {pharmacyReview.length} drug(s) sent back by Pharmacy</p><Badge className="bg-amber-500 text-white">{pharmacyReview.length}</Badge></div>
@@ -514,9 +490,6 @@ function DoctorBeautifulDashboard() {
                 </CardContent>
               </Card>
             )}
-
-            
-      {/* ===== PATIENT PROFILE - DRAWER, only on button click, never full page ===== */}
       {(view==="review" || view==="consult") && selected && fullProfile && showProfile && (
         <div className="fixed inset-0 z-50 flex justify-end">
           <div className="absolute inset-0 bg-black/40" onClick={()=>setShowProfile(false)} />
@@ -545,7 +518,6 @@ function DoctorBeautifulDashboard() {
                 </CardContent>
               </Card>
             )}
-
             {view==="consult" && selected && (
               <Card className="rounded-[22px] border-blue-200 shadow-2xl bg-white border-2 overflow-hidden">
                 <CardHeader className="bg-gradient-to-r from-blue-50 to-blue-50 border-b py-3 flex flex-row justify-between">
@@ -560,7 +532,6 @@ function DoctorBeautifulDashboard() {
                   <div className="flex gap-2 items-center"><Button size="sm" variant="outline" className="rounded-full h-8 px-3 text-xs font-bold border-blue-300" onClick={()=>setShowProfile(true)}>👤 View Patient Profile</Button><Button size="icon" variant="ghost" className="rounded-full" onClick={handleBackToQueue}><X className="w-4 h-4"/></Button></div>
                 </CardHeader>
                 <CardContent className="p-0 space-y-0">
-                  {/* ===== PREMIUM ATTACHED LAB & SCAN RESULTS - ONLY UI ADDITION ===== */}
                   {(view==="review" && (attachedResults?.all || []).filter((o:any)=>["completed","ready","reported"].includes(String(o.status||"").toLowerCase())).length>0) && (
                     <div className="p-4 bg-[#F4F7F9] border-b border-[#0056D2]/10">
                       <div className="rounded-[16px] border border-[#0056D2]/15 bg-white shadow-sm overflow-hidden">
@@ -598,23 +569,15 @@ function DoctorBeautifulDashboard() {
                       </div>
                     </div>
                   )}
-
                   <div className="p-3 flex flex-wrap gap-2 bg-gradient-to-r from-indigo-50 to-blue-50 border-b">
                     <Button size="sm" className={`rounded-full h-9 px-4 text-xs font-black gap-1 shadow ${listening?"bg-red-600 text-white":"bg-[#0056D2] hover:bg-[#0056D2] text-white"}`} onClick={toggleVoice}>{listening?<><MicOff className="w-3 h-3"/> Stop</>:<><Mic className="w-3 h-3"/> Voice Fill</>}</Button>
                     <Button size="sm" variant="outline" className="rounded-full h-9 px-4 text-xs font-black gap-1 bg-violet-600 hover:bg-violet-700 text-white shadow" disabled={aiLoading} onClick={runAiSuggest}><Brain className="w-3 h-3"/> AI Assist</Button>
                   </div>
-
-                  {/* ===== ONE BOX ONLY - WHO ICD-10 STANDARD API ===== */}
                   <div className="p-4 space-y-2 border-b bg-blue-50/30 border-blue-100">
                     <Label className="text-[11px] font-black flex items-center gap-2"><ClipboardList className="w-4 h-4 text-[#0056D2]"/> Diagnosis - WHO ICD-10 (Standard API Only) {icdLoading && <Loader2 className="w-3.5 h-3.5 animate-spin"/>}</Label>
                     <div className="relative">
                       <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
-                      <Input 
-                        value={icdSearch} 
-                        onChange={e=>searchICD(e.target.value)} 
-                        placeholder="Search WHO ICD-10 Standard - e.g. Typhoid A01.0, Malaria B54, Diabetes E11" 
-                        className="pl-10 h-10 text-sm rounded-xl bg-white border-blue-200 border-2 shadow-sm focus:border-blue-600"
-                      />
+                      <Input value={icdSearch} onChange={e=>searchICD(e.target.value)} placeholder="Search WHO ICD-10 Standard - e.g. Typhoid A01.0, Malaria B54, Diabetes E11" className="pl-10 h-10 text-sm rounded-xl bg-white border-blue-200 border-2 shadow-sm focus:border-blue-600" />
                     </div>
                     {icdResults.length>0 && (
                       <div className="border-2 border-blue-200 rounded-xl max-h-[240px] overflow-auto bg-white shadow-xl text-sm">
@@ -635,7 +598,6 @@ function DoctorBeautifulDashboard() {
                       {diagnoses.length===0 && <span className="text-[11px] text-slate-500 italic py-1">Type to search WHO ICD-10 Standard - e.g. Typhoid will show A01.0 Typhoid fever</span>}
                     </div>
                   </div>
-
                   <div className="p-0 border-y bg-white">
                     <div className="bg-[#f8fafc] border-b px-4 py-3 flex justify-between items-center">
                       <div className="flex items-center gap-2"><div className="h-8 w-8 rounded-xl bg-[#00A69C] text-white grid place-items-center shadow"><ClipboardList className="w-4 h-4"/></div><div><p className="text-[12px] font-black text-slate-800">Clinical Assessment & Patient Complaint</p><p className="text-[10px] text-slate-500">Complete history and physical findings</p></div></div><Badge className="bg-white border text-slate-600 text-[10px]">SOAP NOTE</Badge>
@@ -655,32 +617,27 @@ function DoctorBeautifulDashboard() {
                       </div>
                     </div>
                   </div>
-
                   <div className="p-4 space-y-2 border-b">
                     <Label className="text-[11px] font-black flex items-center gap-1"><Stethoscope className="w-4 h-4"/> Procedure</Label>
                     <div className="relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={procedureSearch} onChange={e=>searchProcedures(e.target.value)} onFocus={()=>searchProcedures(procedureSearch)} placeholder="Search procedures" className="pl-7 h-8 text-xs rounded-lg bg-white border-blue-200"/></div>
-                    {procedureResults.length>0 && <div className="border rounded-lg max-h-[120px] overflow-auto bg-white shadow text-xs">{procedureResults.map((p:any,i)=><div key={i} className="p-2 hover:bg-blue-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!procedures.find(x=>x.name===p.name)){ setProcedures([...procedures, p]); } setProcedureSearch(""); setProcedureResults([]); }}><span>{p.name} • </span><Plus className="w-3 h-3"/></div>)}</div>}
+                    {procedureResults.length>0 && <div className="border rounded-lg max-h-[120px] overflow-auto bg-white shadow text-xs">{procedureResults.map((p:any,i)=><div key={i} className="p-2 hover:bg-blue-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!procedures.find(x=>x.name===p.name)){ setProcedures([...procedures, p]); } setProcedureSearch(""); setProcedureResults([]); }}><span>{p.name}</span><Plus className="w-3 h-3"/></div>)}</div>}
                     <div className="flex flex-wrap gap-1">{procedures.map((p,i)=><Badge key={i} variant="outline" className="text-[10px] bg-blue-50 gap-1 pr-1">{p.name}  <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setProcedures(procedures.filter((_,idx)=>idx!==i))}><X className="w-2 h-2"/></Button></Badge>)}</div>
                   </div>
-
                   <div className="bg-white">
                     <div className="bg-[#0056D2] text-white px-4 py-2 font-black text-sm flex justify-between items-center"><span>Drugs Prescribed</span><Badge className="bg-white text-[#0056D2] text-[10px]">{prescriptionRows.length} drugs</Badge></div>
                     <div className="p-3 bg-slate-50 border-b flex gap-2 items-center"><div className="flex-1 relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={drugSearch} onChange={e=>searchDrugs(e.target.value)} onFocus={()=>searchDrugs(drugSearch)} placeholder={getTariff().isPrivate ? "Search drugs" : `Search drugs - ${getTariff().hmo}`} className="pl-7 h-9 text-xs rounded-lg bg-white border-blue-100"/></div></div>
-                    {drugResults.length>0 && <div className="mx-3 border rounded-xl max-h-[180px] overflow-auto bg-white shadow-xl text-xs">{drugResults.map((d:any,i:number)=><div key={i} className="p-2 hover:bg-blue-50 flex justify-between border-b cursor-pointer" onClick={()=>addPrescriptionRow(d)}><div><p className="font-bold">{d.name}</p><p className="text-[10px] text-slate-500">{d.code} • </p></div><Plus className="w-4 h-4 text-blue-600"/></div>)}</div>}
+                    {drugResults.length>0 && <div className="mx-3 border rounded-xl max-h-[180px] overflow-auto bg-white shadow-xl text-xs">{drugResults.map((d:any,i:number)=><div key={i} className="p-2 hover:bg-blue-50 flex justify-between border-b cursor-pointer" onClick={()=>addPrescriptionRow(d)}><div><p className="font-bold">{d.name}</p><p className="text-[10px] text-slate-500">{d.code}</p></div><Plus className="w-4 h-4 text-blue-600"/></div>)}</div>}
                     <div className="overflow-x-auto"><table className="w-full text-[11px]"><thead className="bg-[#EDE7FF] text-[#0056D2] font-bold"><tr><th className="p-2 text-left border">Drug Code</th><th className="p-2 text-left border min-w-[180px]">Drug Description</th><th className="p-2 text-center border">Type</th><th className="p-2 text-center border">Qty Once</th><th className="p-2 text-center border">Time Freq</th><th className="p-2 text-center border">Freq Period</th><th className="p-2 text-center border">Presc Period</th><th className="p-2 text-center border">Total Qty</th><th className="p-2 border">Action</th></tr></thead><tbody>{prescriptionRows.length===0?<tr><td colSpan={9} className="p-6 text-center text-slate-400 text-xs">No drugs yet</td></tr>:prescriptionRows.map((row)=><tr key={row.id} className="hover:bg-yellow-50/50"><td className="p-1 border"><Input value={row.drug_code} onChange={e=>updateRow(row.id,"drug_code",e.target.value)} className="h-7 text-[11px] w-[70px]"/></td><td className="p-1 border"><div className="font-bold text-xs">{row.drug_description}</div><div className="text-[9px] text-slate-500"></div></td><td className="p-1 border"><Select value={row.route} onValueChange={v=>updateRow(row.id,"route",v)}><SelectTrigger className="h-7 text-[11px] w-[130px]"><SelectValue/></SelectTrigger><SelectContent>{MED_TYPE_OPTIONS.map(([v,l])=><SelectItem key={v} value={v} className="text-[11px]">{l}</SelectItem>)}</SelectContent></Select></td><td className="p-1 border"><Select value={row.qty_once} onValueChange={v=>updateRow(row.id,"qty_once",v)}><SelectTrigger className="h-7 text-[11px] w-[70px]"><SelectValue/></SelectTrigger><SelectContent>{QTY_ONCE_OPTIONS.map(o=><SelectItem key={o} value={o} className="text-[11px]">{o}</SelectItem>)}</SelectContent></Select></td><td className="p-1 border"><Select value={row.time_freq} onValueChange={v=>updateRow(row.id,"time_freq",v)}><SelectTrigger className="h-7 text-[11px] w-[70px]"><SelectValue/></SelectTrigger><SelectContent>{TIME_FREQ_OPTIONS.map(o=><SelectItem key={o} value={o} className="text-[11px]">{o}</SelectItem>)}</SelectContent></Select></td><td className="p-1 border"><Select value={row.freq_period} onValueChange={v=>updateRow(row.id,"freq_period",v)}><SelectTrigger className="h-7 text-[11px] w-[60px]"><SelectValue/></SelectTrigger><SelectContent>{FREQ_PERIOD_OPTIONS.map(o=><SelectItem key={o} value={o} className="text-[11px]">{o}</SelectItem>)}</SelectContent></Select></td><td className="p-1 border"><div className="flex items-center gap-1"><Select value={row.presc_period} onValueChange={v=>updateRow(row.id,"presc_period",v)}><SelectTrigger className="h-7 text-[11px] w-[60px]"><SelectValue/></SelectTrigger><SelectContent>{PRESC_PERIOD_OPTIONS.map(o=><SelectItem key={o} value={o} className="text-[11px]">{o}</SelectItem>)}</SelectContent></Select><span className="text-[10px]">Day</span></div></td><td className="p-1 border"><Input value={row.total_qty} onChange={e=>updateRow(row.id,"total_qty",e.target.value)} className="h-7 text-[11px] w-[50px] font-bold"/></td><td className="p-1 border"><Button size="icon" variant="ghost" className="h-6 w-6" onClick={()=>setPrescriptionRows(prescriptionRows.filter(r=>r.id!==row.id))}><Trash2 className="w-3 h-3 text-red-500"/></Button></td></tr>)}</tbody></table></div>
                     {prescriptionRows.length>0 && <div className="p-3 bg-amber-50 border-t flex flex-col md:flex-row gap-2 justify-between items-center"><div className="text-[11px]"><p className="font-bold">Selected: {prescriptionRows.length} drugs</p><p className="text-slate-600">Patient: {selected.patient?.full_name}</p></div><Button disabled={savingRx||rxSent} onClick={sendPrescriptionsToPharmacy} className={`rounded-full h-9 text-xs font-black px-6 ${rxSent?"bg-blue-600":"bg-[#0056D2] hover:bg-[#0056D2]"} text-white`}>{savingRx?<><Loader2 className="w-4 h-4 mr-2 animate-spin"/> Sending...</>:rxSent?<><PackageCheck className="w-4 h-4 mr-2"/> ✓ Sent</>:<><Pill className="w-4 h-4 mr-2"/> Send {prescriptionRows.length} Drugs</>}</Button></div>}
                   </div>
-
                   <div className="grid md:grid-cols-2 gap-0 border-t">
-                    <div className="p-4 space-y-2 border-r"><Label className="text-xs font-black flex items-center gap-2"><FlaskConical className="w-4 h-4"/> Lab Tests</Label><div className="relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={labSearch} onChange={e=>searchLabs(e.target.value)} onFocus={()=>searchLabs(labSearch)} placeholder="Search labs" className="pl-7 h-8 text-xs bg-white rounded-lg"/></div>{labResults.length>0 && <div className="border rounded-lg max-h-[120px] overflow-auto bg-white shadow text-xs">{labResults.map((l:any,i:number)=><div key={i} className="p-2 hover:bg-amber-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!labs.find((x:any)=>x.name===l.name)){ setLabs([...labs, l]); } setLabSearch(""); setLabResults([]); }}><span>{l.name} • </span><Plus className="w-3 h-3"/></div>)}</div>}<div className="flex flex-wrap gap-1">{labs.map((l:any,i:number)=><Badge key={i} variant="outline" className="text-[10px] gap-1 pr-1">{l.name}  <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setLabs(labs.filter((_,idx)=>idx!==i))}><X className="w-2 h-2"/></Button></Badge>)}</div><Button size="sm" disabled={sendingDiag==="lab"||labs.length===0} onClick={()=>sendLabsNow("lab")} className="h-7 rounded-full bg-primary text-primary-foreground text-[11px] font-bold"><Send className="w-3 h-3 mr-1"/>{sendingDiag==="lab"?"Sending…":`Send to Lab (${labs.length})`}</Button></div>
-                    <div className="p-4 space-y-2"><Label className="text-xs font-black flex items-center gap-2"><Scan className="w-4 h-4"/> Scans & Imaging</Label><div className="relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={scanSearch} onChange={e=>searchScans(e.target.value)} onFocus={()=>searchScans(scanSearch)} placeholder="Search scans" className="pl-7 h-8 text-xs bg-white rounded-lg"/></div>{scanResults.length>0 && <div className="border rounded-lg max-h-[120px] overflow-auto bg-white shadow text-xs">{scanResults.map((s:any,i:number)=><div key={i} className="p-2 hover:bg-blue-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!scans.find((x:any)=>x.name===s.name)){ setScans([...scans, s]); } setScanSearch(""); setScanResults([]); }}><span>{s.name} • </span><Plus className="w-3 h-3"/></div>)}</div>}<div className="flex flex-wrap gap-1">{scans.map((s:any,i:number)=><Badge key={i} variant="outline" className="text-[10px] gap-1 pr-1">{s.name}  <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setScans(scans.filter((_,idx)=>idx!==i))}><X className="w-2 h-2"/></Button></Badge>)}</div><Button size="sm" disabled={sendingDiag==="radiology"||scans.length===0} onClick={()=>sendLabsNow("radiology")} className="h-7 rounded-full bg-primary text-primary-foreground text-[11px] font-bold"><Send className="w-3 h-3 mr-1"/>{sendingDiag==="radiology"?"Sending…":`Send to Radiology (${scans.length})`}</Button></div>
+                    <div className="p-4 space-y-2 border-r"><Label className="text-xs font-black flex items-center gap-2"><FlaskConical className="w-4 h-4"/> Lab Tests</Label><div className="relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={labSearch} onChange={e=>searchLabs(e.target.value)} onFocus={()=>searchLabs(labSearch)} placeholder="Search labs" className="pl-7 h-8 text-xs bg-white rounded-lg"/></div>{labResults.length>0 && <div className="border rounded-lg max-h-[120px] overflow-auto bg-white shadow text-xs">{labResults.map((l:any,i:number)=><div key={i} className="p-2 hover:bg-amber-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!labs.find((x:any)=>x.name===l.name)){ setLabs([...labs, l]); } setLabSearch(""); setLabResults([]); }}><span>{l.name}</span><Plus className="w-3 h-3"/></div>)}</div>}<div className="flex flex-wrap gap-1">{labs.map((l:any,i:number)=><Badge key={i} variant="outline" className="text-[10px] gap-1 pr-1">{l.name}  <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setLabs(labs.filter((_,idx)=>idx!==i))}><X className="w-2 h-2"/></Button></Badge>)}</div><Button size="sm" disabled={sendingDiag==="lab"||labs.length===0} onClick={()=>sendLabsNow("lab")} className="h-7 rounded-full bg-primary text-primary-foreground text-[11px] font-bold"><Send className="w-3 h-3 mr-1"/>{sendingDiag==="lab"?"Sending…":`Send to Lab (${labs.length})`}</Button></div>
+                    <div className="p-4 space-y-2"><Label className="text-xs font-black flex items-center gap-2"><Scan className="w-4 h-4"/> Scans & Imaging</Label><div className="relative"><Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={scanSearch} onChange={e=>searchScans(e.target.value)} onFocus={()=>searchScans(scanSearch)} placeholder="Search scans" className="pl-7 h-8 text-xs bg-white rounded-lg"/></div>{scanResults.length>0 && <div className="border rounded-lg max-h-[120px] overflow-auto bg-white shadow text-xs">{scanResults.map((s:any,i:number)=><div key={i} className="p-2 hover:bg-blue-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!scans.find((x:any)=>x.name===s.name)){ setScans([...scans, s]); } setScanSearch(""); setScanResults([]); }}><span>{s.name}</span><Plus className="w-3 h-3"/></div>)}</div>}<div className="flex flex-wrap gap-1">{scans.map((s:any,i:number)=><Badge key={i} variant="outline" className="text-[10px] gap-1 pr-1">{s.name}  <Button size="icon" variant="ghost" className="h-3 w-3" onClick={()=>setScans(scans.filter((_,idx)=>idx!==i))}><X className="w-2 h-2"/></Button></Badge>)}</div><Button size="sm" disabled={sendingDiag==="radiology"||scans.length===0} onClick={()=>sendLabsNow("radiology")} className="h-7 rounded-full bg-primary text-primary-foreground text-[11px] font-bold"><Send className="w-3 h-3 mr-1"/>{sendingDiag==="radiology"?"Sending…":`Send to Radiology (${scans.length})`}</Button></div>
                   </div>
-
                   <div className="p-4 border-t">
                     <Label className="text-[11px] font-black mb-2 block">Clinical Notes - WHO Standard Only</Label>
                     <Textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="Additional clinical notes..." className="min-h-[80px] text-xs"/>
                   </div>
-
                   <div className="p-4 bg-slate-50 border-t flex justify-between items-center">
                     <Button variant="outline" className="rounded-full h-9 text-xs" onClick={handleBackToQueue}>Back to Queue</Button>
                     <Button disabled={saving} onClick={finishConsultation} className="rounded-full bg-[#00A69C] hover:bg-[#00857D] text-white h-9 px-8 text-xs font-black">{saving?<><Loader2 className="w-4 h-4 mr-2 animate-spin"/> Saving...</>:<><CheckCircle className="w-4 h-4 mr-2"/> Finish Consultation</>}</Button>
@@ -691,7 +648,6 @@ function DoctorBeautifulDashboard() {
           </div>
         </div>
       </div>
-
     </HospitalPortalShell>
   );
 }
