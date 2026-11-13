@@ -92,14 +92,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-title", content: "D-Coramed" },
       { name: "google-site-verification", content: "zF9hqNRNjwiBg7K8DxXSTCWWmPuEOofjbYUfyZk9HYM" },
       { name: "google-site-verification", content: "LOe5VyDMdeyDBSN5MIz4I7AZPBUBMericf9oMubwS3w" },
-      // ✅ SOCIAL MEDIA PHOTO FIX - using public-doctor-portrait.jpg
+      // ✅ SOCIAL MEDIA PHOTO FIX - using og-team.jpg (file that really exists in public/)
       { property: "og:title", content: "D-Coramed Telemedicine — Nigeria's NDPA-Compliant Care Marketplace" },
       { property: "og:description", content: "Book NDPA-compliant online consultations with MDCN-verified Nigerian doctors and licensed hospitals. Secure Paystack payments. Operated by Dan Logic Web Solutions." },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "D-Coramed" },
       { property: "og:url", content: "https://www.dcoramed.com/" },
-      { property: "og:image", content: "https://www.dcoramed.com/public-doctor-portrait.jpg" },
-      { property: "og:image:secure_url", content: "https://www.dcoramed.com/public-doctor-portrait.jpg" },
+      { property: "og:image", content: "https://www.dcoramed.com/og-team.jpg" },
+      { property: "og:image:secure_url", content: "https://www.dcoramed.com/og-team.jpg" },
       { property: "og:image:type", content: "image/jpeg" },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
@@ -107,7 +107,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "D-Coramed Telemedicine — Nigeria's NDPA-Compliant Care Marketplace" },
       { name: "twitter:description", content: "Book NDPA-compliant online consultations with MDCN-verified Nigerian doctors and licensed hospitals. Secure Paystack payments. Operated by Dan Logic Web Solutions." },
-      { name: "twitter:image", content: "https://www.dcoramed.com/public-doctor-portrait.jpg" },
+      { name: "twitter:image", content: "https://www.dcoramed.com/og-team.jpg" },
       { name: "twitter:image:alt", content: "D-Coramed Telemedicine" },
     ],
     links: [
