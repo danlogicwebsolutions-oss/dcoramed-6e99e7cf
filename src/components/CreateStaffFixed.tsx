@@ -8,6 +8,7 @@ export function CreateStaffFixed({ hospitalId, onCreated }: { hospitalId: string
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ name: "", email: "", password: "", department: "NHIS Desk", role: "nhis_desk" });
   const [msg, setMsg] = useState("");
+  const [createdStaff, setCreatedStaff] = useState<{ name: string; email: string; password: string; department: string; role: string } | null>(null);
 
   useEffect(() => {
     supabase.from('departments').select('name,code').eq('hospital_id', hospitalId).order('name')
@@ -40,12 +41,29 @@ export function CreateStaffFixed({ hospitalId, onCreated }: { hospitalId: string
       setMsg("Staff created but auth failed: " + authError.message);
     } else {
       setMsg(`✅ Staff ${form.name} created in ${form.department}`);
+      setCreatedStaff({ name: form.name, email: form.email, password: form.password, department: form.department, role: form.role });
       setForm({ name: "", email: "", password: "", department: form.department, role: "nhis_desk" });
       onCreated?.();
     }
   };
 
   if (loading) return <p className="p-4 text-sm">Loading departments...</p>;
+
+  const loginMessage = createdStaff ? `Hello ${createdStaff.name},\n\nWelcome to D-Coramed Telemedicine.\n\nYour staff login details:\n\nLogin Link: https://www.dcoramed.com/?v=9\nEmail: ${createdStaff.email}\nPassword: ${createdStaff.password}\nDepartment: ${createdStaff.department}\nRole: ${createdStaff.role}\n\nPlease login and change your password after first login.\n\n- D-Coramed Team` : "";
+
+  const copyLoginDetails = async () => {
+    try {
+      await navigator.clipboard.writeText(loginMessage);
+      setMsg("✅ Login details copied - send to staff");
+    } catch {
+      setMsg("Copy failed - please copy manually");
+    }
+  };
+
+  const shareOnWhatsApp = () => {
+    if (!createdStaff) return;
+    window.open(`https://wa.me/?text=${encodeURIComponent(loginMessage)}`, "_blank");
+  };
 
   return (
     <form onSubmit={submit} className="space-y-4 rounded-lg border p-6 max-w-md">
@@ -74,6 +92,32 @@ export function CreateStaffFixed({ hospitalId, onCreated }: { hospitalId: string
 
       <Button type="submit" className="w-full">Create Staff</Button>
       {msg && <p className="text-sm">{msg}</p>}
+
+      {createdStaff && (
+        <div className="mt-4 space-y-3 rounded-lg border p-4 bg-white">
+          <img
+            src="https://prchsvhvcjfhkfcpincq.supabase.co/storage/v1/object/public/public-images/og-team.jpg"
+            alt="D-Coramed Telemedicine"
+            className="w-full rounded-lg object-cover"
+          />
+          <div>
+            <h3 className="font-bold">Welcome to D-Coramed, {createdStaff.name}</h3>
+            <p className="text-sm text-muted-foreground">Send these login details to the staff:</p>
+          </div>
+          <div className="space-y-1 text-sm">
+            <p><span className="font-medium">Login Link:</span> https://www.dcoramed.com/?v=9</p>
+            <p><span className="font-medium">Email:</span> {createdStaff.email}</p>
+            <p><span className="font-medium">Password:</span> {createdStaff.password}</p>
+            <p><span className="font-medium">Department:</span> {createdStaff.department}</p>
+            <p><span className="font-medium">Role:</span> {createdStaff.role}</p>
+          </div>
+          <p className="text-xs text-muted-foreground">Please login and change your password after first login.</p>
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" className="flex-1" onClick={copyLoginDetails}>Copy Details</Button>
+            <Button type="button" className="flex-1" onClick={shareOnWhatsApp}>Send on WhatsApp</Button>
+          </div>
+        </div>
+      )}
     </form>
   );
 }
