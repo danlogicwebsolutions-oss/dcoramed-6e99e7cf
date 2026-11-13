@@ -41,22 +41,35 @@ function Page(){
     if (!hospitalId) throw new Error("Hospital access is required");
     const _isNHIS = ((it.payer_type||it.hmo_name||(it as any)._patient?.hmo_name||'').toString().toLowerCase().includes('nhis') || (it.payer_type||it.hmo_name||'').toString().toLowerCase().includes('nhia'));
     const copayNote = _isNHIS ? "Approved by NHIS Desk - Patient pays 10% Copay from NHIS tariff only. NHIS covers remainder." : "Approved by HMO Desk - Requires Pre-Auth / Approval from HMO. Copay per HMO plan, not NHIS 10%.";
+    // BUG FIX: DB trigger blocks NHIS from changing status / release_status:
+    // "Vetting failed: Use the authorized workflow to change prescription status"
+    // Authorized workflow = NHIS writes ONLY vetting fields.
+    // Billing / Pharmacy own status / release_status and move it after vetting.
+    // Do NOT include status or release_status in these updates.
     if (it.kind === "PHARMACY") {
       if (approve) {
-        const { error } = await supabase.from("hospital_prescriptions").update({ nhis_vetting_status: "approved", status: "approved", release_status: "awaiting_bill", vetted_at: new Date().toISOString(), vetting_note: copayNote, copay_percent: ((it.payer_type||it.hmo_name||it._patient?.hmo_name||'').toString().toLowerCase().includes('nhis') || (it.payer_type||it.hmo_name||'').toString().toLowerCase().includes('nhia') ? 10 : 0) } as never).eq("id", it.id);
+        const { error } = await supabase.from("hospital_prescriptions").update({ nhis_vetting_status: "approved", vetted_at: new Date().toISOString(), vetting_note: copayNote, copay_percent: (_isNHIS ? 10 : 0) } as never).eq("id", it.id);
         if (error) throw error;
       } else {
-        // Try RPC first, fallback to direct update if RPC missing
         const { error: rpcErr } = await supabase.rpc("hms_reject_insurance_rx", { _hospital_id: hospitalId, _rx_id: it.id, _reason: reason });
-        if (rpcErr) { const { error } = await supabase.from("hospital_prescriptions").update({ nhis_vetting_status: "rejected", status: "rejected_nhis", release_status: "rejected", vetting_note: reason } as never).eq("id", it.id); if (error) throw error; }
+        if (rpcErr) {
+          const msg = String((rpcErr as any)?.message || "");
+          // If RPC does not exist, fallback to vetting-fields-only update
+          if (msg.toLowerCase().includes("function") || msg.toLowerCase().includes("does not exist") || msg.toLowerCase().includes("could not find")) {
+            const { error } = await supabase.from("hospital_prescriptions").update({ nhis_vetting_status: "rejected", vetted_at: new Date().toISOString(), vetting_note: reason } as never).eq("id", it.id);
+            if (error) throw error;
+          } else {
+            throw rpcErr;
+          }
+        }
       }
     } else {
-      // DIAGNOSTIC - Lab / Radiology
+      // DIAGNOSTIC - Lab / Radiology - vetting fields only, same rule
       if (approve) {
-        const { error } = await supabase.from("hospital_diagnostic_orders").update({ nhis_vetting_status: "approved", status: "approved", release_status: "awaiting_bill", vetted_at: new Date().toISOString(), vetting_note: copayNote, copay_percent: (_isNHIS ? 10 : 0) } as never).eq("id", it.id);
+        const { error } = await supabase.from("hospital_diagnostic_orders").update({ nhis_vetting_status: "approved", vetted_at: new Date().toISOString(), vetting_note: copayNote, copay_percent: (_isNHIS ? 10 : 0) } as never).eq("id", it.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("hospital_diagnostic_orders").update({ nhis_vetting_status: "rejected", status: "rejected_nhis", release_status: "rejected", vetting_note: reason } as never).eq("id", it.id);
+        const { error } = await supabase.from("hospital_diagnostic_orders").update({ nhis_vetting_status: "rejected", vetted_at: new Date().toISOString(), vetting_note: reason } as never).eq("id", it.id);
         if (error) throw error;
       }
     }
