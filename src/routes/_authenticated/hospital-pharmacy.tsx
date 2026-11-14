@@ -47,8 +47,6 @@ const BLUE = "#0056D2";
 const TEAL = "#00A69C";
 const naira = (k: number) => `₦${(k / 100).toLocaleString()}`;
 
-// Local truth — do NOT trust needsPharmacyVetting / canDispense from lib alone.
-// Those helpers block on stage === "pharmacy" and on prescription.amount_paid which Cashier never updates.
 function isVettedLocal(rx: Rx) { return !!rx.pharmacy_vetted_at; }
 function needsVetLocal(rx: Rx) {
   if (rx.pharmacy_vetted_at) return false;
@@ -70,6 +68,15 @@ function canDispenseLocal(rx: Rx) {
   if (isPaidLocal(rx)) return true;
   try { if (canDispensePrescription(rx as any, "pharmacy")) return true; } catch {}
   return ["paid", "partial", "released", "awaiting_payment", "vetted"].includes(rx.release_status) && isPaidLocal(rx);
+}
+// FIX: Pending = vetted but NOT paid and NOT dispensed and NOT sent back to Doctor.
+// This is what was missing — previously back-to-doctor and paid were leaking into pending / paid.
+function isPendingLocal(rx: Rx) {
+  if (needsVetLocal(rx)) return false;
+  if (rx.status === "dispensed") return false;
+  if (rx.status === "requires_doctor_review" || rx.status === "rejected_nhis") return false;
+  if (isPaidLocal(rx)) return false;
+  return true;
 }
 
 function getPayer(rx: Rx, pat: any) {
@@ -125,6 +132,15 @@ function PharmacyStation() {
   const [vetBusy, setVetBusy] = useState(false);
   const vetModalRef = useRef(false);
   useEffect(() => { vetModalRef.current = !!vetModal; }, [vetModal]);
+
+  // FIX: Cashier must not stay on Pharmacy — if role is cashier/billing, send to Cashier dashboard.
+  // Pharmacy shell already allows only pharmacist, but this is a hard redirect for any cashier deep-link.
+  useEffect(() => {
+    const role = String((ctx as any)?.staff?.role || (ctx as any)?.role || (ctx as any)?.userRole || "").toLowerCase();
+    if (role === "cashier" || role === "billing" || role === "accountant") {
+      navigate({ to: "/hospital-billing" as never });
+    }
+  }, [ctx, navigate]);
 
   useEffect(() => {
     if (!hospitalId) return;
@@ -202,17 +218,44 @@ function PharmacyStation() {
       .order("created_at", { ascending: false });
     if (error) { setLoading(false); setLoadError("Could not load prescriptions."); toast.error("Could not load prescriptions. Please retry."); return; }
     let prescriptions = (data ?? []) as Rx[];
-    // Sync payment from INVOICES — Cashier pays invoice, not prescription.
+    // FIX: Only a PAID invoice that actually contains THIS drug counts as paid for THIS drug.
+    // Before: any paid invoice (e.g. Lab) marked all drugs as paid -> Pending looked empty.
     try {
-      const { data: invs } = await supabase.from("hospital_invoices").select("encounter_id, status, total_kobo, amount_paid_kobo").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200);
-      const paidEncs = new Set((invs ?? []).filter((x: any) => x.status === "paid").map((x: any) => x.encounter_id));
-      const unpaidEncs = new Set((invs ?? []).filter((x: any) => x.status !== "paid" && (x.total_kobo ?? 0) > 0).map((x: any) => x.encounter_id));
-      if (paidEncs.size || unpaidEncs.size) {
+      const { data: invs } = await supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200);
+      const invIds = (invs ?? []).map((x: any) => x.id);
+      let itemNamesByInvoice = new Map<string, string[]>();
+      if (invIds.length) {
+        const { data: items } = await supabase.from("hospital_invoice_items").select("invoice_id, service_name, name").in("invoice_id", invIds).limit(1000);
+        for (const it of (items ?? []) as any[]) {
+          const arr = itemNamesByInvoice.get(it.invoice_id) || [];
+          arr.push(String(it.service_name || it.name || ""));
+          itemNamesByInvoice.set(it.invoice_id, arr);
+        }
+      }
+      const paidDrugEncs = new Set<string>();
+      const paidDrugRxIds = new Set<string>();
+      const unpaidDrugEncs = new Set<string>();
+      for (const inv of (invs ?? []) as any[]) {
+        const names = itemNamesByInvoice.get(inv.id) || [];
+        const normNames = names.map((n: string) => normName(n));
+        for (const p of prescriptions) {
+          if (p.encounter_id !== inv.encounter_id) continue;
+          const medNorm = normName(p.medication);
+          const first = firstWord(p.medication);
+          const matches = normNames.some((n: string) => n === medNorm || n.includes(medNorm) || medNorm.includes(n) || firstWord(n) === first);
+          // If invoice has no items (old invoices), fall back to encounter match for that invoice's total
+          const fallback = names.length === 0;
+          if (!matches && !fallback) continue;
+          if (inv.status === "paid") { paidDrugEncs.add(inv.encounter_id); paidDrugRxIds.add(p.id); }
+          else if ((inv.total_kobo ?? 0) > 0) { unpaidDrugEncs.add(inv.encounter_id); }
+        }
+      }
+      if (paidDrugRxIds.size || unpaidDrugEncs.size) {
         prescriptions = prescriptions.map((p) => {
-          if (p.pharmacy_vetted_at && paidEncs.has(p.encounter_id) && p.status !== "dispensed" && p.status !== "requires_doctor_review") {
+          if (p.pharmacy_vetted_at && paidDrugRxIds.has(p.id) && p.status !== "dispensed" && p.status !== "requires_doctor_review") {
             return { ...p, release_status: "released", amount_paid_kobo: Math.max(p.amount_paid_kobo || 0, p.amount_due_kobo || 0) };
           }
-          if (p.pharmacy_vetted_at && unpaidEncs.has(p.encounter_id) && p.release_status === "awaiting_vetting" && p.status !== "requires_doctor_review") {
+          if (p.pharmacy_vetted_at && unpaidDrugEncs.has(p.encounter_id) && p.release_status === "awaiting_vetting" && p.status !== "requires_doctor_review") {
             return { ...p, release_status: "awaiting_payment" };
           }
           return p;
@@ -235,9 +278,6 @@ function PharmacyStation() {
   useEffect(() => { void load(); }, [load]);
 
   // AUTO-UPDATE: Realtime only — no 30s interval.
-  // Interval was reloading mid-vetting and causing "Batch changed".
-  // This reloads instantly when Doctor / Cashier / Pharmacy changes anything,
-  // but NEVER while the Vetting Desk modal is open.
   useEffect(() => {
     if (!hospitalId) return;
     let timer: any = null;
@@ -250,6 +290,7 @@ function PharmacyStation() {
       .on("postgres_changes", { event: "*", schema: "public", table: "hospital_prescriptions", filter: `hospital_id=eq.${hospitalId}` }, reloadSoon)
       .on("postgres_changes", { event: "*", schema: "public", table: "hospital_drugs", filter: `hospital_id=eq.${hospitalId}` }, reloadSoon)
       .on("postgres_changes", { event: "*", schema: "public", table: "hospital_invoices", filter: `hospital_id=eq.${hospitalId}` }, reloadSoon)
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_invoice_items", filter: `hospital_id=eq.${hospitalId}` }, reloadSoon)
       .on("postgres_changes", { event: "*", schema: "public", table: "hospital_encounters", filter: `hospital_id=eq.${hospitalId}` }, reloadSoon)
       .subscribe();
     const onFocus = () => { if (!vetModalRef.current) void load(); };
@@ -345,7 +386,6 @@ function PharmacyStation() {
         }
         if (!String(rpcErr.message || "").toLowerCase().includes("already")) throw new Error(rpcErr.message);
       }
-      // Directly move prescriptions — guarantees they DROP to the right page even if RPC didn't update status
       for (const v of values) {
         const isBack = v.stock_status === "out_of_stock" || v.stock_status === "substitute";
         const isSent = v.stock_status === "available" || v.stock_status === "low_stock";
@@ -398,7 +438,7 @@ function PharmacyStation() {
               <div className="font-black text-base">Pharmacy Vetting Desk — Check Store, Price & Availability</div>
               <div className="text-xs opacity-90 mt-0.5">{vetModal.pat?.full_name} • MRN: {vetModal.pat?.mrn || "—"} • {vetModal.payer.toUpperCase()} {(vetModal.pat as any)?.nhis_id ? `• NHIS ID: ${(vetModal.pat as any).nhis_id}` : ""} {vetModal.pat?.hmo_name ? `• ${vetModal.pat.hmo_name}` : ""}</div>
             </div>
-            <button onClick={() => !vetBusy && setVetModal(null)} className="text-white/80 hover:text-white text-xl leading-none px-1">✕</button>
+            <button type="button" onClick={() => !vetBusy && setVetModal(null)} className="text-white/80 hover:text-white text-xl leading-none px-1">✕</button>
           </div>
           <div className="flex flex-wrap gap-2 mt-2 text-[11px]">
             <span className="bg-white/20 rounded-full px-2 py-0.5">Step 1: Check each drug below</span>
@@ -473,8 +513,8 @@ function PharmacyStation() {
             <div className="bg-blue-50 rounded-xl p-3 border border-blue-300"><div className="text-[11px] text-gray-500">{vetModal.payer === "nhis" ? "Patient Pays 10% at Cashier" : vetModal.payer === "hmo" ? "Patient Pays (HMO)" : "Patient Pays 100%"}</div><div className="font-black text-[#0056D2] text-base">{naira(vetTotals.patientPays)}</div>{vetModal.payer === "nhis" && <div className="text-[10px] text-gray-500">NHIS covers {naira(vetTotals.sent - vetTotals.patientPays)}</div>}</div>
           </div>
           <div className="flex gap-2 mt-4">
-            <button disabled={vetBusy} onClick={() => setVetModal(null)} className="flex-1 border rounded-full py-3 text-sm font-bold">Cancel</button>
-            <button disabled={vetBusy} onClick={confirmVet} className="flex-[2] bg-[#0056D2] text-white rounded-full py-3 text-sm font-bold">{vetBusy ? "Vetting..." : `✓ Confirm Vetting — ${vetModal.priced.filter((p) => ["available","low_stock"].includes(vetEdits[p.it.id]?.stock_status)).length} to Cashier ${naira(vetTotals.patientPays)} • ${vetModal.priced.filter((p) => ["out_of_stock","substitute"].includes(vetEdits[p.it.id]?.stock_status)).length} Back to Doctor →`}</button>
+            <button type="button" disabled={vetBusy} onClick={() => setVetModal(null)} className="flex-1 border rounded-full py-3 text-sm font-bold disabled:opacity-50">Cancel</button>
+            <button type="button" disabled={vetBusy} onClick={confirmVet} className="flex-[2] bg-[#0056D2] text-white rounded-full py-3 text-sm font-bold disabled:opacity-50">{vetBusy ? "Vetting..." : `✓ Confirm Vetting — ${vetModal.priced.filter((p) => ["available","low_stock"].includes(vetEdits[p.it.id]?.stock_status)).length} to Cashier ${naira(vetTotals.patientPays)} • ${vetModal.priced.filter((p) => ["out_of_stock","substitute"].includes(vetEdits[p.it.id]?.stock_status)).length} Back to Doctor →`}</button>
           </div>
           <p className="text-[11px] text-gray-500 text-center mt-2">Available / Low Stock → Cashier for payment → Dispense after paid. Out of Stock / Substitute → Doctor will prescribe alternative. Patient is never charged for drugs sent back.</p>
         </div>
@@ -485,7 +525,7 @@ function PharmacyStation() {
   const todayStr = new Date().toISOString().slice(0, 10);
   const todayRx = useMemo(() => scripts.filter((s) => String(s.created_at || "").slice(0, 10) === todayStr), [scripts, todayStr]);
   const needsVetting = useMemo(() => scripts.filter(needsVetLocal), [scripts]);
-  const pendingDispense = useMemo(() => scripts.filter((rx) => !needsVetLocal(rx) && !isPaidLocal(rx)), [scripts]);
+  const pendingDispense = useMemo(() => scripts.filter(isPendingLocal), [scripts]);
   const paidDispensed = useMemo(() => scripts.filter(isPaidLocal), [scripts]);
   const dispensedToday = useMemo(() => scripts.filter((s) => s.status === "dispensed" && String(s.created_at || "").slice(0, 10) === todayStr).length, [scripts, todayStr]);
   const statOrders = scripts.filter((s) => String(s.route || "").toLowerCase() === "iv" || String(s.route || "").toLowerCase() === "im").length;
@@ -514,7 +554,7 @@ function PharmacyStation() {
     return billed;
   }, [scripts]);
   const totalBilled = Object.values(revenueByPayer).reduce((a, b) => a + b, 0);
-  const tabScripts = scripts.filter((rx) => tab === "new" ? needsVetLocal(rx) : tab === "paid" ? isPaidLocal(rx) : tab === "pending" ? (!needsVetLocal(rx) && !isPaidLocal(rx)) : true);
+  const tabScripts = scripts.filter((rx) => tab === "new" ? needsVetLocal(rx) : tab === "paid" ? isPaidLocal(rx) : tab === "pending" ? isPendingLocal(rx) : true);
   const visibleScripts = tabScripts.filter((rx) => {
     if (!search) return true;
     const pat = rows.find((e) => e.id === rx.encounter_id)?.patient;
@@ -530,7 +570,8 @@ function PharmacyStation() {
   const selectedAllDone = selectedItems.length > 0 && selectedItems.every((i) => i.status === "dispensed" || i.status === "requires_doctor_review");
 
   async function dispense(item: Rx) {
-    if (!hospitalId || busy) return;
+    if (!hospitalId) return;
+    if (busy) return;
     setBusy(item.id);
     try {
       const { data, error } = await supabase.rpc("hms_dispense_prescription", { _rx_id: item.id, _hospital_id: hospitalId });
@@ -600,15 +641,15 @@ function PharmacyStation() {
         <StaffSessionBanner />
         <div className="bg-white rounded-2xl border shadow-sm p-4 flex flex-wrap justify-between gap-3 items-center">
           <div className="flex items-center gap-3">
-            <button onClick={backToList} className="flex items-center gap-1 text-xs font-bold border rounded-full px-3 py-2 bg-white"><ArrowLeft className="w-3 h-3" /> Back to Patients</button>
+            <button type="button" onClick={backToList} className="flex items-center gap-1 text-xs font-bold border rounded-full px-3 py-2 bg-white"><ArrowLeft className="w-3 h-3" /> Back to Patients</button>
             <div>
               <div className="font-black text-lg" style={{ color: BLUE }}>{pat?.full_name || "Patient"}</div>
               <div className="text-xs text-gray-500">MRN: {pat?.mrn || "—"} • {getPayer(selectedItems[0] as Rx, pat).toUpperCase()} {pat?.hmo_name ? `• ${pat.hmo_name}` : ""} {(pat as any)?.nhis_id ? `• NHIS: ${(pat as any).nhis_id}` : ""} • Visit {selectedEncounter.id.slice(0, 8)} • {selectedItems.length} medicine(s)</div>
             </div>
           </div>
           <div className="flex gap-2">
-            <button onClick={() => go("/hospital-nhis-vetting")} className="text-xs font-bold px-3 py-2 rounded-full text-white" style={{ background: BLUE }}>NHIS Vetting →</button>
-            <button onClick={() => go("/hospital-billing")} className="text-xs font-bold px-3 py-2 rounded-full text-white" style={{ background: TEAL }}>Billing →</button>
+            <button type="button" onClick={() => go("/hospital-nhis-vetting")} className="text-xs font-bold px-3 py-2 rounded-full text-white cursor-pointer" style={{ background: BLUE }}>NHIS Vetting →</button>
+            <button type="button" onClick={() => go("/hospital-billing")} className="text-xs font-bold px-3 py-2 rounded-full text-white cursor-pointer" style={{ background: TEAL }}>Billing →</button>
           </div>
         </div>
         <Card className="rounded-2xl border shadow-sm bg-white mt-3">
@@ -625,6 +666,7 @@ function PharmacyStation() {
               const payer = getPayer(i, pat);
               const paid = isPaidLocal(i);
               const canDisp = canDispenseLocal(i);
+              const isPending = isPendingLocal(i);
               return (
                 <div key={i.id} className="grid md:grid-cols-12 gap-2 items-stretch">
                   <div className="md:col-span-3 rounded-xl border bg-[#eef2f2] p-3">
@@ -637,7 +679,8 @@ function PharmacyStation() {
                   <div className="md:col-span-2 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">Total Amount</span><span className="font-black" style={{ color: BLUE }}>{naira(total)}</span><span className="text-[10px] text-gray-500">Qty × Unit</span></div>
                   <div className="md:col-span-2 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">{payer === "nhis" ? "Copay 10% Due" : payer === "hmo" ? "HMO - Pays ₦0" : "Amount to Pay"}</span><span className="font-black">{naira(copay)}</span><span className="text-[10px] text-gray-500">{payer.toUpperCase()} • {paid ? "Paid ✓" : `Paid ${naira(i.amount_paid_kobo || 0)}`}</span></div>
                   <div className="md:col-span-2 rounded-xl border bg-white p-3 flex flex-col gap-1.5 justify-center items-center text-center">
-                    {needsVetLocal(i) ? (<><Badge variant="outline">Needs Check</Badge><button disabled={busy===i.id} onClick={() => checkStore(i)} className="w-full text-white px-2 py-1.5 rounded-lg text-xs font-bold" style={{ background: BLUE }}>{busy===i.id ? "Creating Invoice..." : "✓ CHECK STORE →"}</button></>) : ["requires_doctor_review", "rejected_nhis"].includes(i.status) ? <Badge variant="destructive">{i.pharmacy_note || i.status.replaceAll("_", " ")}</Badge> : i.status === "dispensed" ? <Badge variant="secondary">✓ Dispensed</Badge> : i.release_status === "awaiting_vetting" && !isVettedLocal(i) ? (<><Badge className="bg-amber-100 text-amber-800">⏳ Awaiting Check</Badge><button disabled={busy===i.id} onClick={() => checkStore(i)} className="w-full text-white px-2 py-1.5 rounded-lg text-xs font-bold" style={{ background: BLUE }}>✓ CHECK STORE →</button></>) : i.release_status === "vetted" ? <Badge variant="outline">✓ NHIS Approved</Badge> : i.release_status === "awaiting_payment" ? <Badge variant="outline">At Cashier • {naira(i.amount_due_kobo)}</Badge> : i.release_status === "awaiting_bill" ? (<><Badge variant="outline">Awaiting Bill</Badge><Button size="sm" className="w-full rounded-full font-bold" style={{ background: TEAL, color: "white" }} disabled={busy === i.id} onClick={() => billRx(i)}>Prepare Bill</Button></>) : (<><Badge className="bg-blue-600 text-white">{i.release_status === "partial" ? "PARTIALLY PAID" : i.release_status === "released" ? "CLEARED — Ready to Dispense" : "PAID"}</Badge><Button size="sm" className="w-full rounded-full font-bold" disabled={busy !== null || !canDisp} onClick={() => dispense(i)}>Dispense</Button></>)}
+                    {needsVetLocal(i) ? (<><Badge variant="outline">Needs Check</Badge><button type="button" disabled={busy===i.id} onClick={() => checkStore(i)} className="w-full text-white px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50" style={{ background: BLUE }}>{busy===i.id ? "Creating Invoice..." : "✓ CHECK STORE →"}</button></>) : ["requires_doctor_review", "rejected_nhis"].includes(i.status) ? <Badge variant="destructive">{i.pharmacy_note || i.status.replaceAll("_", " ")}</Badge> : i.status === "dispensed" ? <Badge variant="secondary">✓ Dispensed</Badge> : i.release_status === "awaiting_vetting" && !isVettedLocal(i) ? (<><Badge className="bg-amber-100 text-amber-800">⏳ Awaiting Check</Badge><button type="button" disabled={busy===i.id} onClick={() => checkStore(i)} className="w-full text-white px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50" style={{ background: BLUE }}>✓ CHECK STORE →</button></>) : i.release_status === "vetted" ? (<><Badge variant="outline">✓ NHIS Approved</Badge>{paid ? <Button type="button" size="sm" className="w-full rounded-full font-bold cursor-pointer" disabled={busy === i.id} onClick={() => dispense(i)}>Dispense</Button> : <span className="text-[11px] text-gray-500">Waiting for HMO approval</span>}</>) : i.release_status === "awaiting_payment" ? (<><Badge variant="outline">At Cashier • {naira(i.amount_due_kobo)}</Badge>{paid || canDisp ? <Button type="button" size="sm" className="w-full rounded-full font-bold cursor-pointer bg-blue-600 text-white" disabled={busy === i.id} onClick={() => dispense(i)}>{busy===i.id ? "Dispensing..." : "Dispense"}</Button> : <button type="button" onClick={() => void load()} className="w-full border rounded-full py-1.5 text-xs font-bold cursor-pointer">↻ Recheck Payment</button>}</>) : i.release_status === "awaiting_bill" ? (<><Badge variant="outline">Awaiting Bill</Badge><Button type="button" size="sm" className="w-full rounded-full font-bold cursor-pointer" style={{ background: TEAL, color: "white" }} disabled={busy === i.id} onClick={() => billRx(i)}>Prepare Bill</Button></>) : (<><Badge className="bg-blue-600 text-white">{i.release_status === "partial" ? "PARTIALLY PAID" : i.release_status === "released" ? "CLEARED — Ready to Dispense" : "PAID"}</Badge><Button type="button" size="sm" className="w-full rounded-full font-bold cursor-pointer" disabled={busy === i.id || !canDisp} onClick={() => dispense(i)}>{busy===i.id ? "Dispensing..." : "Dispense"}</Button></>)}
+                    {isPending && !paid && <span className="text-[10px] text-amber-700 font-bold">⏳ Pending — waiting for Cashier</span>}
                   </div>
                 </div>
               );
@@ -645,8 +688,8 @@ function PharmacyStation() {
             <div className="flex flex-wrap justify-between gap-2 items-center rounded-xl bg-[#eef2f2] p-3 text-sm">
               <span><b>{selectedItems.length}</b> drug(s) • Total: <b>{naira(selectedItems.reduce((t, i) => t + priceOf(i) * (i.quantity ?? 1), 0))}</b></span>
               <div className="flex gap-2">
-                {selectedItems.some((i) => i.release_status === "awaiting_bill" && !needsVetLocal(i)) && <Button size="sm" className="rounded-full font-bold text-white" style={{ background: TEAL }} disabled={busy === selectedEncounter.id} onClick={() => billAll(selectedEncounter.id)}>Bill All Drugs</Button>}
-                <Button size="sm" className="rounded-full font-bold" disabled={busy !== null || !selectedAllDone} variant={selectedAllDone ? "default" : "outline"} onClick={() => finishVisit(selectedEncounter.id, selectedEncounter.hospital_patient_id)}>Finish Visit</Button>
+                {selectedItems.some((i) => i.release_status === "awaiting_bill" && !needsVetLocal(i)) && <Button type="button" size="sm" className="rounded-full font-bold text-white cursor-pointer" style={{ background: TEAL }} disabled={busy === selectedEncounter.id} onClick={() => billAll(selectedEncounter.id)}>Bill All Drugs</Button>}
+                <Button type="button" size="sm" className="rounded-full font-bold cursor-pointer" disabled={busy !== null || !selectedAllDone} variant={selectedAllDone ? "default" : "outline"} onClick={() => finishVisit(selectedEncounter.id, selectedEncounter.hospital_patient_id)}>Finish Visit</Button>
               </div>
             </div>
           </CardContent>
@@ -665,19 +708,19 @@ function PharmacyStation() {
           <div className="text-xs text-gray-500">Doctor → Pharmacy (Store + Cost) → NHIS Drugs: Cashier 10% | HMO: NHIS Desk | Private: Cashier 100% → Dispense. NHIS Drugs NEVER go to NHIS Desk.</div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => go("/hospital-nhis-vetting")} className="text-xs font-bold px-3 py-2 rounded-full text-white" style={{ background: BLUE }}>NHIS Vetting →</button>
-          <button onClick={() => go("/hospital-billing")} className="text-xs font-bold px-3 py-2 rounded-full text-white" style={{ background: TEAL }}>Billing →</button>
-          <button onClick={() => go("/hospital-nhis-desk")} className="text-xs font-bold px-3 py-2 rounded-full border bg-white">NHIS Desk</button>
-          <button onClick={() => void load()} className="text-xs font-bold px-3 py-2 rounded-full border bg-white">↻ Refresh</button>
+          <button type="button" onClick={() => go("/hospital-nhis-vetting")} className="text-xs font-bold px-3 py-2 rounded-full text-white cursor-pointer" style={{ background: BLUE }}>NHIS Vetting →</button>
+          <button type="button" onClick={() => go("/hospital-billing")} className="text-xs font-bold px-3 py-2 rounded-full text-white cursor-pointer" style={{ background: TEAL }}>Billing →</button>
+          <button type="button" onClick={() => go("/hospital-nhis-desk")} className="text-xs font-bold px-3 py-2 rounded-full border bg-white cursor-pointer">NHIS Desk</button>
+          <button type="button" onClick={() => void load()} className="text-xs font-bold px-3 py-2 rounded-full border bg-white cursor-pointer">↻ Refresh</button>
         </div>
       </div>
       <div className="text-xs text-gray-500 mt-2 flex gap-2 items-center">📅 {new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} • {new Date().toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })} WAT • {loading ? "Loading real data..." : `${scripts.length} prescriptions in system`} {loadError ? `• ${loadError}` : ""}</div>
       <Tabs value={tab} onValueChange={(v) => { setTab(v); setSelectedEncounterId(null); }}>
         <TabsList className="mt-3 bg-white border rounded-full p-1 flex flex-wrap h-auto">
-          <TabsTrigger value="dashboard" className="rounded-full text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">📊 Dashboard</TabsTrigger>
-          <TabsTrigger value="new" className="rounded-full text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">🆕 New — Need Vetting ({needsVetting.length})</TabsTrigger>
-          <TabsTrigger value="pending" className="rounded-full text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">⏳ Pending Dispensing ({pendingDispense.length})</TabsTrigger>
-          <TabsTrigger value="paid" className="rounded-full text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">✅ Paid / Dispensed ({paidDispensed.length})</TabsTrigger>
+          <TabsTrigger value="dashboard" className="rounded-full text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white cursor-pointer">📊 Dashboard</TabsTrigger>
+          <TabsTrigger value="new" className="rounded-full text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white cursor-pointer">🆕 New — Need Vetting ({needsVetting.length})</TabsTrigger>
+          <TabsTrigger value="pending" className="rounded-full text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white cursor-pointer">⏳ Pending Dispensing ({pendingDispense.length})</TabsTrigger>
+          <TabsTrigger value="paid" className="rounded-full text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white cursor-pointer">✅ Paid / Dispensed ({paidDispensed.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="dashboard" className="mt-3 space-y-3">
           <div className="grid lg:grid-cols-3 gap-3">
@@ -695,8 +738,8 @@ function PharmacyStation() {
                   <div key={x.l} className="rounded-xl bg-[#eef2f2] p-3"><div className="text-[11px] text-gray-500">{x.l}</div><div className="font-black text-xl" style={{ color: x.c }}>{x.v}</div></div>
                 ))}
                 <div className="col-span-2 flex gap-2">
-                  <Button size="sm" className="flex-1 text-white font-bold rounded-full" style={{ background: BLUE }} onClick={() => setTab("new")}>Check Store & Vet →</Button>
-                  <Button size="sm" variant="outline" className="flex-1 font-bold rounded-full" onClick={() => setTab("pending")}>Dispense Queue →</Button>
+                  <Button type="button" size="sm" className="flex-1 text-white font-bold rounded-full cursor-pointer" style={{ background: BLUE }} onClick={() => setTab("new")}>Check Store & Vet →</Button>
+                  <Button type="button" size="sm" variant="outline" className="flex-1 font-bold rounded-full cursor-pointer" onClick={() => setTab("pending")}>Dispense Queue →</Button>
                 </div>
               </CardContent>
             </Card>
@@ -707,13 +750,13 @@ function PharmacyStation() {
                 {needsVetting.slice(0, 7).map((rx) => {
                   const enc = rows.find((e) => e.id === rx.encounter_id);
                   return (
-                    <button key={rx.id} onClick={() => { setTab("new"); openPatient(rx.encounter_id); }} className="w-full text-left flex justify-between gap-2 border rounded-xl p-2 text-xs bg-amber-50 hover:bg-amber-100">
+                    <button type="button" key={rx.id} onClick={() => { setTab("new"); openPatient(rx.encounter_id); }} className="w-full text-left flex justify-between gap-2 border rounded-xl p-2 text-xs bg-amber-50 hover:bg-amber-100 cursor-pointer">
                       <div><b>{enc?.patient?.full_name || "Patient"}</b><br /><span className="text-gray-500">{enc?.patient?.mrn || ""} • Tap to open →</span></div>
                       <ChevronRight className="w-4 h-4 shrink-0 mt-1" />
                     </button>
                   );
                 })}
-                <button onClick={() => setTab("new")} className="w-full text-xs font-bold text-[#0056D2]">View all {needsVetting.length} →</button>
+                <button type="button" onClick={() => setTab("new")} className="w-full text-xs font-bold text-[#0056D2] cursor-pointer">View all {needsVetting.length} →</button>
               </CardContent>
             </Card>
             <Card className="rounded-2xl border shadow-sm bg-white">
@@ -772,7 +815,7 @@ function PharmacyStation() {
                 <div className="flex justify-between border rounded-xl p-2 bg-red-50"><span>⛔ Out of Stock</span><b>{outOfStock.length} items</b></div>
                 <div className="flex justify-between border rounded-xl p-2 bg-amber-50"><span>📅 Expiring Soon</span><b>{expiring.length} items</b></div>
                 <div className="flex justify-between border rounded-xl p-2 bg-blue-50"><span>💊 High-alert: IV / IM doses in queue</span><b>{statOrders}</b></div>
-                <button onClick={() => go("/hospital-nhis-vetting")} className="w-full text-white font-bold rounded-full py-2 text-xs" style={{ background: BLUE }}>Open NHIS Vetting →</button>
+                <button type="button" onClick={() => go("/hospital-nhis-vetting")} className="w-full text-white font-bold rounded-full py-2 text-xs cursor-pointer" style={{ background: BLUE }}>Open NHIS Vetting →</button>
               </CardContent>
             </Card>
           </div>
@@ -791,21 +834,22 @@ function PharmacyStation() {
             <div className="relative flex-1 min-w-[220px]"><Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" /><Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search patient name / MRN..." className="pl-9 rounded-full" /></div>
             <span className="text-xs text-gray-500">Tap a patient name to open their page →</span>
           </div>
-          {visibleRows.length === 0 ? <Card className="mt-3"><CardContent className="p-6 text-sm text-muted-foreground">No patients waiting in this list.</CardContent></Card> : null}
+          {visibleRows.length === 0 ? <Card className="mt-3"><CardContent className="p-6 text-sm text-muted-foreground">No patients waiting in this list. {tab === "pending" ? "Pending means vetted but not yet paid at Cashier — vet a patient first and they will appear here." : ""}</CardContent></Card> : null}
           <div className="grid md:grid-cols-2 gap-3 mt-3">
             {visibleRows.map((e) => {
               const items = visibleScripts.filter((s) => s.encounter_id === e.id);
               const allItems = scripts.filter((s) => s.encounter_id === e.id);
               const total = allItems.reduce((t, rx) => t + priceOf(rx) * (rx.quantity ?? 1), 0);
               const doneCount = allItems.filter((i) => i.status === "dispensed").length;
+              const pendingCount = allItems.filter(isPendingLocal).length;
               return (
-                <button key={e.id} onClick={() => openPatient(e.id)} className="text-left bg-white rounded-2xl border shadow-sm p-4 hover:border-[#0056D2] hover:shadow-md transition flex justify-between gap-3 items-center">
+                <button type="button" key={e.id} onClick={() => openPatient(e.id)} className="text-left bg-white rounded-2xl border shadow-sm p-4 hover:border-[#0056D2] hover:shadow-md transition flex justify-between gap-3 items-center cursor-pointer">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-white font-black text-lg" style={{ background: tab === "new" ? BLUE : tab === "pending" ? "#D97706" : TEAL }}>{(e.patient?.full_name || "P").slice(0, 1).toUpperCase()}</div>
                     <div className="min-w-0">
                       <div className="font-black text-base truncate">{e.patient?.full_name || "Patient"}</div>
                       <div className="text-xs text-gray-500">MRN: {e.patient?.mrn || "—"} • {getPayer(items[0] as Rx, e.patient).toUpperCase()} {e.patient?.hmo_name ? `• ${e.patient.hmo_name}` : ""}</div>
-                      <div className="text-xs text-gray-500 mt-0.5">{allItems.length} medicine(s) • {doneCount}/{allItems.length} dispensed • {naira(total)}</div>
+                      <div className="text-xs text-gray-500 mt-0.5">{allItems.length} medicine(s) • {doneCount}/{allItems.length} dispensed • {pendingCount > 0 ? `${pendingCount} pending • ` : ""}{naira(total)}</div>
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">
