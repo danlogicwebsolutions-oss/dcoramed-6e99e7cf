@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_authenticated/hospital-cashier")({ compo
 
 type Patient = { id: string; full_name: string; phone: string | null; hospital_file_number?: string | null; mrn?: string; payer_type?: string; hmo_name?: string | null; nhis_id?: string | null; hmo_enrollee_id?: string | null };
 type Encounter = { id: string; hospital_patient_id: string; stage: Stage; status: string; chief_complaint: string | null; visit_type: string; created_at: string; payer_type?: string };
-type Invoice = { id: string; encounter_id: string; status: string; total_kobo: number; amount_paid_kobo: number; invoice_kind?: string; created_at: string };
+type Invoice = { id: string; encounter_id: string; status: string; total_kobo: number; amount_paid_kobo: number; invoice_kind?: string; created_at: string; hospital_patient_id?: string };
 type Line = { id: string; invoice_id: string; description?: string; name?: string; service_name?: string; qty?: number; quantity?: number; unit_price_kobo?: number; price_kobo?: number; amount_kobo?: number; department?: string; category?: string };
 
 const naira = (k: number) => `₦${(k / 100).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`;
@@ -43,16 +43,16 @@ function Cashier() {
   const [addServiceName, setAddServiceName] = useState("");
   const [addServicePrice, setAddServicePrice] = useState("");
   const [methodByEnc, setMethodByEnc] = useState<Record<string, string>>({});
-
-  // PRINT STATE
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
+  const [debugOpen, setDebugOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!hospitalId) return;
     setLoading(true);
     const [p, e, i] = await Promise.all([
       supabase.from("hospital_patients").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(300),
-      supabase.from("hospital_encounters").select("*").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: false }),
+      // FIX 1: DO NOT filter status=open. If encounter closed/moved, invoice still must show.
+      supabase.from("hospital_encounters").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(300),
       supabase.from("hospital_invoices").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200),
     ]);
     setLoading(false);
@@ -60,7 +60,7 @@ function Cashier() {
     setPatients((p.data ?? []) as unknown as Patient[]);
     setEncounters((e.data ?? []) as Encounter[]);
     setInvoices((i.data ?? []) as Invoice[]);
-    const invIds = (i.data ?? []).slice(0, 20).map((x: any) => x.id);
+    const invIds = (i.data ?? []).slice(0, 50).map((x: any) => x.id);
     if (invIds.length) {
       const { data: l } = await (supabase as any).from("hospital_invoice_items").select("*").in("invoice_id", invIds);
       if (l) setLines(l as Line[]);
@@ -81,44 +81,65 @@ function Cashier() {
   const patientOf = (id: string) => patients.find((p) => p.id === id);
   const invoiceOf = (encId: string) => invoices.find((x) => x.encounter_id === encId);
 
-  // FIXED PENDING: Private + NHIS (drugs 10%) go to Cashier. HMO NEVER goes to Cashier.
-  const pending = useMemo(() => encounters.filter((e) => {
-    if (e.stage !== "reception" || e.status !== "open") return false;
-    const p = patientOf(e.hospital_patient_id);
-    const payer = (p?.payer_type || e.payer_type || "").toLowerCase();
-    if (payer === "hmo") return false;
-    // Private + NHIS only. NHIS Labs/Radiology skip cashier (go to NHIS Desk), but NHIS Drugs are already in invoices - show them if invoice exists
-    if (payer === "nhis" || payer === "nhia") return !!invoiceOf(e.id);
-    return payer === "private" || payer === "";
-  }), [encounters, patients, invoices]);
+  // FIX 2: CASHIER SHOWS INVOICES FIRST - not stage.
+  // If there is an UNPAID invoice, show it - no matter what stage the encounter is in.
+  // HMO never shows here. Private + NHIS drugs show here.
+  const pending = useMemo(() => {
+    const unpaid = invoices.filter(inv => inv.status !== "paid" && (inv.total_kobo ?? 0) > 0 && (inv.total_kobo - (inv.amount_paid_kobo ?? 0)) > 0);
+    const seen = new Set<string>();
+    const out: Encounter[] = [];
+    for (const inv of unpaid) {
+      if (seen.has(inv.encounter_id)) continue;
+      seen.add(inv.encounter_id);
+      const enc = encounters.find(e => e.id === inv.encounter_id);
+      if (enc) {
+        const p = patientOf(enc.hospital_patient_id);
+        const payer = String(p?.payer_type || (enc as any).payer_type || "").toLowerCase();
+        if (payer === "hmo") continue;
+        out.push(enc);
+      } else {
+        // Encounter not in list (closed / not loaded) - still show via synthetic encounter so invoice is not lost
+        out.push({ id: inv.encounter_id, hospital_patient_id: (inv as any).hospital_patient_id || "", stage: "reception" as Stage, status: "open", chief_complaint: "", visit_type: "", created_at: inv.created_at, payer_type: "nhis" } as Encounter);
+      }
+    }
+    // Also show Private patients sitting in reception with no invoice yet (so cashier can ADD SERVICE)
+    for (const e of encounters) {
+      if (seen.has(e.id)) continue;
+      if (e.status !== "open" || e.stage !== "reception") continue;
+      const p = patientOf(e.hospital_patient_id);
+      const payer = String(p?.payer_type || (e as any).payer_type || "").toLowerCase();
+      if (payer === "private" || payer === "") { out.push(e); seen.add(e.id); }
+    }
+    return out;
+  }, [invoices, encounters, patients]);
 
   const filteredPending = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return pending;
     return pending.filter((e) => {
       const p = patientOf(e.hospital_patient_id);
-      return `${p?.full_name ?? ""} ${p?.hospital_file_number ?? ""} ${p?.mrn ?? ""} ${p?.phone ?? ""}`.toLowerCase().includes(q);
+      const inv = invoiceOf(e.id);
+      return `${p?.full_name ?? ""} ${p?.hospital_file_number ?? ""} ${p?.mrn ?? ""} ${p?.phone ?? ""} ${inv?.id ?? ""}`.toLowerCase().includes(q);
     });
-  }, [pending, query, patients]);
+  }, [pending, query, patients, invoices]);
 
-  const selectedEnc = encounters.find((e) => e.id === selectedEncId) || filteredPending[0] || pending[0];
+  const selectedEnc = encounters.find((e) => e.id === selectedEncId) || pending.find((e) => e.id === selectedEncId) || filteredPending[0] || pending[0];
   const selectedPatient = selectedEnc ? patientOf(selectedEnc.hospital_patient_id) : undefined;
   const selectedInvoice = selectedEnc ? invoiceOf(selectedEnc.id) : undefined;
   const selectedLines = useMemo(() => {
     if (!selectedInvoice) return [];
     const ls = lines.filter((l) => l.invoice_id === selectedInvoice.id);
     if (ls.length) return ls;
-    return [{ id: selectedInvoice.id, invoice_id: selectedInvoice.id, name: selectedEnc?.chief_complaint || "Consultation / Registration", department: "GOPD", qty: 1, unit_price_kobo: selectedInvoice.total_kobo, amount_kobo: selectedInvoice.total_kobo } as Line];
+    return [{ id: selectedInvoice.id, invoice_id: selectedInvoice.id, name: selectedEnc?.chief_complaint || "NHIS Drug Co-pay 10% / Consultation", department: "Pharmacy", qty: 1, unit_price_kobo: selectedInvoice.total_kobo, amount_kobo: selectedInvoice.total_kobo } as Line];
   }, [selectedInvoice, lines, selectedEnc]);
 
   const todayStr = new Date().toDateString();
   const invoicesToday = invoices.filter((x) => new Date(x.created_at).toDateString() === todayStr);
   const totalSales = invoicesToday.reduce((s, x) => s + (x.total_kobo ?? 0), 0);
   const cashInHand = invoicesToday.reduce((s, x) => s + (x.amount_paid_kobo ?? 0), 0);
-  const cardPayments = invoicesToday.filter((x) => x.status === "paid").reduce((s, x) => s + (x.amount_paid_kobo ?? 0), 0) * 0;
-  const pendingNhis = invoices.filter((x) => x.status !== "paid" && encounters.find((e) => e.id === x.encounter_id && ["nhis", "hmo"].includes(((e as any).payer_type || "").toLowerCase()))).reduce((s, x) => s + ((x.total_kobo - (x.amount_paid_kobo ?? 0))), 0);
+  const cardPayments = 0;
+  const pendingNhis = invoices.filter((x) => x.status !== "paid").reduce((s, x) => s + ((x.total_kobo - (x.amount_paid_kobo ?? 0))), 0);
   const dailyCollection = cashInHand;
-  const pendingTotal = pending.reduce((s, e) => s + (invoiceOf(e.id)?.total_kobo ?? 0), 0);
 
   const revenueByService = useMemo(() => {
     const map: Record<string, number> = {};
@@ -148,18 +169,15 @@ function Cashier() {
   const claimPaid = invoices.filter((x) => x.status === "paid").length;
   const claimPending = invoices.filter((x) => x.status !== "paid").length;
 
-  // BUILD RECEIPT DATA - NHIS 10% vs Private 100%
   function buildReceipt(enc: Encounter, inv: Invoice, payMethod: string, paidAmount: number): ReceiptData {
     const pat = patientOf(enc.hospital_patient_id);
     const payerRaw = String(pat?.payer_type || enc.payer_type || "private").toLowerCase();
     const isNhis = payerRaw === "nhis" || payerRaw === "nhia";
     const payerLabel = isNhis ? "NHIS" : "PRIVATE";
-    // Lines for this invoice - fallback to single line
     const invLines = lines.filter((l) => l.invoice_id === inv.id);
     const items: ReceiptItem[] = invLines.length
       ? invLines.map((l) => ({ name: l.name || l.service_name || l.description || "Item", qty: l.qty ?? l.quantity ?? 1, unit_kobo: l.unit_price_kobo ?? l.price_kobo ?? l.amount_kobo ?? 0, total_kobo: l.amount_kobo ?? (l.qty ?? l.quantity ?? 1) * (l.unit_price_kobo ?? l.price_kobo ?? 0) }))
-      : [{ name: enc.chief_complaint || "Consultation / Registration", qty: 1, unit_kobo: inv.total_kobo, total_kobo: inv.total_kobo }];
-    // inv.total_kobo is ALREADY patient-pays (10% for NHIS drugs, 100% for Private)
+      : [{ name: enc.chief_complaint || "NHIS Drug Co-pay", qty: 1, unit_kobo: inv.total_kobo, total_kobo: inv.total_kobo }];
     const patientPays = inv.total_kobo;
     const fullTotal = isNhis ? Math.round(patientPays / 0.10) : patientPays;
     const nhisCovers = isNhis ? fullTotal - patientPays : 0;
@@ -182,9 +200,8 @@ function Cashier() {
     };
   }
 
-  // REPRINT for already-paid invoice
   function reprint(inv: Invoice) {
-    const enc = encounters.find((x) => x.id === inv.encounter_id);
+    const enc = encounters.find((x) => x.id === inv.encounter_id) || pending.find((x) => x.id === inv.encounter_id);
     if (!enc) { toast.error("Encounter not found for receipt"); return; }
     setReceipt(buildReceipt(enc, inv, "Cash", inv.amount_paid_kobo || inv.total_kobo));
   }
@@ -202,23 +219,24 @@ function Cashier() {
     setBusyId("");
     if (e2) { toast.error(e2.message); return; }
     toast.success(`Paid ${naira(balance)} (${payMethod}) - Sent to Triage`);
-    // AUTO-OPEN RECEIPT FOR PRINTING ON XP-Q200 / SELECTED PRINTER
     setReceipt(buildReceipt(enc, inv, payMethod, balance));
     await load();
   }
 
   const selBalance = selectedInvoice ? selectedInvoice.total_kobo - (selectedInvoice.amount_paid_kobo ?? 0) : 0;
-  const selIsNhis = selectedEnc ? ["nhis","hmo","nhia"].includes(String((selectedEnc as any).payer_type || selectedPatient?.payer_type || "").toLowerCase()) : false;
-  const selCopay = selBalance;
-  const selCoverage = selBalance - selCopay;
 
   return (
     <HospitalPortalShell module="private_emr" ctx={ctx} title="Cashier" referenceLayout="reception" description="Cashier - collect payments, print receipts, send to triage." allowed={["cashier", "billing_officer", "receptionist", "records_officer", "hospital_admin"]}>
       <div className="space-y-3 text-[13px]">
-        {/* PRINTER BAR - XP-Q200 80mm is default */}
         <div className="bg-white border rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs"><Printer className="h-4 w-4 text-[#0e7a7a]" /><span className="font-bold">Receipt Printer:</span><span className="text-slate-500">Select once - saved for this computer</span></div>
           <PrinterSelector />
+        </div>
+
+        {/* DEBUG PANEL - proves if invoice exists */}
+        <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-[11px]">
+          <button onClick={() => setDebugOpen(!debugOpen)} className="font-bold">🔍 Debug: {invoices.filter(x=>x.status!=="paid").length} unpaid invoices loaded • {pending.length} in Cashier queue • {debugOpen ? "Hide" : "Show"}</button>
+          {debugOpen && <div className="mt-1 space-y-1">{invoices.filter(x=>x.status!=="paid").slice(0,10).map(inv => { const enc = encounters.find(e=>e.id===inv.encounter_id); const pat = enc ? patientOf(enc.hospital_patient_id) : undefined; return <div key={inv.id} className="bg-white border rounded px-2 py-1">Invoice {inv.id.slice(0,8)} • Enc {inv.encounter_id.slice(0,8)} • Patient: {pat?.full_name || "NOT FOUND - encounter missing"} • Amount: {naira(inv.total_kobo)} • Status: {inv.status} • In queue: {pending.some(p=>p.id===inv.encounter_id) ? "YES ✅" : "NO ❌"} • <button className="underline font-bold" onClick={() => { if(enc) setSelectedEncId(enc.id); }}>Select</button></div>; })}{invoices.filter(x=>x.status!=="paid").length===0 && <div>No unpaid invoices in hospital_invoices at all — Pharmacy did NOT create one. Go back to Pharmacy and check the toast.</div>}</div>}
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
@@ -242,8 +260,8 @@ function Cashier() {
                 <Badge variant="outline">{selectedPatient.payer_type || "private"}</Badge>
                 <Badge variant="outline">{selectedPatient.hmo_name || "Private"}</Badge>
               </div>
-            ) : <p className="text-sm text-muted-foreground mt-2">{loading ? "Loading..." : "No pending patient. Reception sends private + NHIS drug patients here."}</p>}
-            <div className="flex gap-2 overflow-x-auto mt-2 pb-1">{filteredPending.map((e) => { const p = patientOf(e.hospital_patient_id); return <button key={e.id} onClick={() => setSelectedEncId(e.id)} className={`shrink-0 text-left border rounded-lg px-2 py-1 text-[11px] ${selectedEnc?.id === e.id ? "border-[#0e7a7a] bg-blue-50" : "bg-white"}`}><div className="font-bold">{p?.full_name}</div><div>{p?.hospital_file_number || p?.mrn} • {naira(invoiceOf(e.id)?.total_kobo ?? 0)}</div></button>; })}</div>
+            ) : <p className="text-sm text-muted-foreground mt-2">{loading ? "Loading..." : "No pending patient. Unpaid invoices will appear here."}</p>}
+            <div className="flex gap-2 overflow-x-auto mt-2 pb-1">{filteredPending.map((e) => { const p = patientOf(e.hospital_patient_id); return <button key={e.id} onClick={() => setSelectedEncId(e.id)} className={`shrink-0 text-left border rounded-lg px-2 py-1 text-[11px] ${selectedEnc?.id === e.id ? "border-[#0e7a7a] bg-blue-50" : "bg-white"}`}><div className="font-bold">{p?.full_name || `Enc ${e.id.slice(0,8)}`}</div><div>{p?.hospital_file_number || p?.mrn || ""} • {naira(invoiceOf(e.id)?.total_kobo ?? 0)}</div></button>; })}</div>
 
             <div className="font-bold mt-4">Clinical Billing Cart (itemized)</div>
             <div className="border rounded-lg overflow-hidden mt-2">
@@ -251,7 +269,7 @@ function Cashier() {
                 <tbody>{selectedLines.map((l) => { const amt = l.amount_kobo ?? l.unit_price_kobo ?? 0; return <tr key={l.id} className="border-t"><td className="p-2 font-medium">{l.name || l.service_name || l.description}</td><td className="p-2">{l.department || "GOPD"}</td><td className="p-2 text-right">{naira(l.unit_price_kobo ?? amt)}</td><td className="p-2 text-right">{naira(Math.round(amt * 0.2))}</td><td className="p-2 text-right font-bold">{naira(amt)}</td><td className="p-2 text-right"><Badge variant="outline">Billed</Badge></td></tr>; })}
                   {!selectedLines.length && <tr><td colSpan={6} className="p-3 text-center text-muted-foreground">No items for selected patient</td></tr>}
                 </tbody></table>
-              <div className="flex justify-end p-2 bg-gray-50 text-[12px]"><div className="w-[260px] space-y-1"><div className="flex justify-between"><span>Cart Total</span><b>{naira(selectedInvoice?.total_kobo ?? 0)}</b></div><div className="flex justify-between"><span>HMO Coverage</span><b>{naira(selCoverage)}</b></div><div className="flex justify-between text-[14px]"><span>Patient Copay Due</span><b className="text-red-600">{naira(selBalance)}</b></div></div></div>
+              <div className="flex justify-end p-2 bg-gray-50 text-[12px]"><div className="w-[260px] space-y-1"><div className="flex justify-between"><span>Cart Total</span><b>{naira(selectedInvoice?.total_kobo ?? 0)}</b></div><div className="flex justify-between"><span>Patient Copay Due</span><b className="text-red-600">{naira(selBalance)}</b></div></div></div>
             </div>
           </CardContent></Card>
 
@@ -259,7 +277,6 @@ function Cashier() {
             <div className="font-bold">Daily Collection Trend</div>
             <div className="flex items-end gap-1 h-[80px]">{trend.map((t) => <div key={t.label} className="flex-1 flex flex-col items-center gap-1"><div className="w-full bg-[#0e7a7a] rounded-t" style={{ height: `${Math.max(6, (t.val / maxTrend) * 70)}px` }} title={naira(t.val)} /><span className="text-[10px]">{t.label}</span></div>)}</div>
             <div className="font-bold">Process Payment & Actions</div>
-            <div className="text-[11px] text-muted-foreground">Actions:</div>
             <div className="grid grid-cols-2 gap-2">
               <Button className="bg-[#0e7a7a]" onClick={() => setShowAddService(true)}>ADD SERVICE</Button>
               <Button className="bg-[#00A69C] hover:bg-[#00857D]" onClick={() => navigate({ to: "/hospital-billing" })}>APPLY TO NHIS</Button>
@@ -277,7 +294,7 @@ function Cashier() {
             <div className="text-[12px] flex justify-between"><span>Copay Due</span><b>{naira(selBalance)}</b></div>
             <Button disabled={!selectedEnc || busyId === selectedEnc.id || selBalance <= 0} onClick={() => selectedEnc && void collect(selectedEnc, method)} className="w-full bg-[#0e7a7a] hover:bg-[#0a5c5c] h-11 text-[15px] font-bold">{busyId ? "Processing..." : `Process Payment • ${naira(selBalance)} → Triage`}</Button>
             <Button variant="outline" className="w-full" onClick={() => { if (selectedInvoice && selectedEnc) setReceipt(buildReceipt(selectedEnc, selectedInvoice, method, selectedInvoice.amount_paid_kobo || selectedInvoice.total_kobo)); else toast.error("Select a patient with invoice first"); }}><Printer className="h-4 w-4 mr-1" /> Print Receipt — {getPrinter() === "XP-Q200-80MM" ? "XP-Q200 80mm" : getPrinter()}</Button>
-            <div className="bg-blue-50 border rounded-lg p-2 text-[11px]"><b>Analytical Insights (Daily) (Saturated)</b><div className="mt-1">• {pending.length} pending • {claimPaid} paid • Collection rate {invoices.length ? Math.round((claimPaid / invoices.length) * 100) : 0}%</div><div>Copay History: {naira(cashInHand)} collected today</div></div>
+            <div className="bg-blue-50 border rounded-lg p-2 text-[11px]"><b>Analytical Insights (Daily)</b><div className="mt-1">• {pending.length} pending • {claimPaid} paid • Collection rate {invoices.length ? Math.round((claimPaid / invoices.length) * 100) : 0}%</div><div>Copay History: {naira(cashInHand)} collected today</div></div>
           </CardContent></Card>
         </div>
 
@@ -302,7 +319,7 @@ function Cashier() {
                     const { error: e2 } = await supabase.from("hospital_invoices").update({ total_kobo: selectedInvoice.total_kobo + Number(addServicePrice) * 100 }).eq("id", selectedInvoice.id);
                     if (e2) { toast.error(e2.message); return; }
                   }
-                  toast.success(`Added ${addServiceName} - ${addServiceName}`); setShowAddService(false); setAddServiceName(""); setAddServicePrice(""); await load();
+                  toast.success(`Added ${addServiceName}`); setShowAddService(false); setAddServiceName(""); setAddServicePrice(""); await load();
                 }}>Add to Cart</Button>
                 <Button variant="outline" onClick={() => setShowAddService(false)}>Cancel</Button>
               </div>
@@ -320,8 +337,6 @@ function Cashier() {
           </CardContent></Card>
         </div>
       </div>
-
-      {/* PRINT RECEIPT MODAL - Auto-opens after payment */}
       {receipt && <PrintReceipt data={receipt} onClose={() => setReceipt(null)} />}
     </HospitalPortalShell>
   );
