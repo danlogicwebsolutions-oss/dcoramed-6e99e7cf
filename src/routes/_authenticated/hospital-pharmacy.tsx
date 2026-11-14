@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
@@ -99,6 +99,10 @@ function PharmacyStation() {
   const [vetNotes, setVetNotes] = useState("");
   const [vetBusy, setVetBusy] = useState(false);
 
+  // FIX: Pause background reload while vetting desk is open — otherwise batch changes under you
+  const vetModalRef = useRef(false);
+  useEffect(() => { vetModalRef.current = !!vetModal; }, [vetModal]);
+
   useEffect(() => {
     if (!hospitalId) return;
     void (async () => {
@@ -192,10 +196,10 @@ function PharmacyStation() {
   useEffect(() => {
     if (!hospitalId) return;
     const channel = supabase.channel(`pharmacy-display-${hospitalId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_prescriptions", filter: `hospital_id=eq.${hospitalId}` }, () => void load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_drugs", filter: `hospital_id=eq.${hospitalId}` }, () => void load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_prescriptions", filter: `hospital_id=eq.${hospitalId}` }, () => { if (!vetModalRef.current) void load(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_drugs", filter: `hospital_id=eq.${hospitalId}` }, () => { if (!vetModalRef.current) void load(); })
       .subscribe();
-    const timer = setInterval(() => void load(), 30000);
+    const timer = setInterval(() => { if (!vetModalRef.current) void load(); }, 30000);
     return () => { clearInterval(timer); void supabase.removeChannel(channel); };
   }, [hospitalId, load]);
 
@@ -212,7 +216,7 @@ function PharmacyStation() {
     const priced = toVet.map((it) => ({ it, unit: priceOf(it), qty: it.quantity ?? 1, stock: stockOfDrug(it.medication) }));
     const missingPrice = priced.filter((x) => x.unit <= 0);
     if (missingPrice.length) { toast.error(`No price for: ${missingPrice.map(x=>cleanMed(x.it.medication)).join(", ")} - Check spelling in drug store / tariff.`); return; }
-    // Auto-suggest stock status from real store stock
+    // Auto-suggest stock status from real store stock - 0 MUST be Out of Stock, never Low Stock
     const edits: Record<string, VetEdit> = {};
     for (const p of priced) {
       const s: VetEdit["stock_status"] = p.stock <= 0 ? "out_of_stock" : p.stock < p.qty ? "low_stock" : "available";
@@ -244,10 +248,14 @@ function PharmacyStation() {
   const confirmVet = async () => {
     if (!vetModal || !hospitalId) return;
     const { rx, priced, payer } = vetModal;
-    // Validate: Substitute must have a name
+    // FIX: Safety - never bill a drug with 0 stock as Available / Low Stock
     for (const p of priced) {
       const e = vetEdits[p.it.id];
       if (!e) continue;
+      if (p.stock <= 0 && (e.stock_status === "available" || e.stock_status === "low_stock")) {
+        toast.error(`${cleanMed(p.it.medication)} has 0 in store — change it to Out of Stock or Substitute. It cannot go to Cashier.`);
+        return;
+      }
       if (e.stock_status === "substitute" && !e.substitute.trim()) { toast.error(`Enter substitute drug for: ${cleanMed(p.it.medication)}`); return; }
       if (!Number.isInteger(e.quantity) || e.quantity < 1) { toast.error(`Enter valid quantity for: ${cleanMed(p.it.medication)}`); return; }
       if (!Number.isFinite(e.unit) || e.unit < 0) { toast.error(`Enter valid price for: ${cleanMed(p.it.medication)}`); return; }
@@ -256,16 +264,33 @@ function PharmacyStation() {
     const backCount = priced.length - sentCount;
     setVetBusy(true);
     try {
-      const batch = rx.batch_number || `RX-${rx.encounter_id}`;
+      // FIX: Re-fetch FRESH prescriptions right before RPC — don't vet a stale batch
+      const { data: fresh, error: freshErr } = await supabase
+        .from("hospital_prescriptions")
+        .select("id, medication, batch_number")
+        .eq("hospital_id", hospitalId)
+        .eq("encounter_id", rx.encounter_id);
+      if (freshErr) throw new Error("Could not reload prescriptions. Close and click CHECK STORE again.");
+      const freshBatch = (fresh?.find((f: any) => f.id === rx.id)?.batch_number) || rx.batch_number || `RX-${rx.encounter_id}`;
+      // If fresh batch differs, it means Doctor re-prescribed — use fresh batch and fresh IDs
       const values = priced.map(({ it }) => {
         const e = vetEdits[it.id];
-        return { id: it.id, quantity: e.quantity, unit_price_kobo: e.unit, stock_status: e.stock_status, substitute: e.substitute };
+        const freshMatch = (fresh as any[])?.find((f: any) => cleanMed(f.medication) === cleanMed(it.medication)) || (fresh as any[])?.find((f: any) => f.id === it.id);
+        return { id: freshMatch?.id || it.id, quantity: e.quantity, unit_price_kobo: e.unit, stock_status: e.stock_status, substitute: e.substitute };
       });
       const { error: rpcErr } = await supabase.rpc("hms_vet_pharmacy_batch", {
         _hospital_id: hospitalId, _encounter_id: rx.encounter_id,
-        _batch_number: batch, _items: values, _notes: vetNotes,
+        _batch_number: freshBatch, _items: values, _notes: vetNotes,
       });
-      if (rpcErr) throw new Error(rpcErr.message);
+      if (rpcErr) {
+        if (String(rpcErr.message || "").toLowerCase().includes("batch changed")) {
+          // Auto-recover: close modal, reload, ask to re-open once with fresh batch
+          setVetModal(null);
+          await load();
+          throw new Error("Batch changed — reloaded fresh. Please click CHECK STORE again (this should not repeat).");
+        }
+        throw new Error(rpcErr.message);
+      }
       const { full, sent, patientPays } = vetTotals;
       if (payer !== "hmo" && sentCount > 0 && sent > 0) {
         const { data: existing } = await supabase.from("hospital_invoices").select("id").eq("hospital_id", hospitalId).eq("encounter_id", rx.encounter_id).neq("status", "paid").limit(1);
@@ -332,11 +357,14 @@ function PharmacyStation() {
                     <div>
                       <label className="text-[11px] font-bold text-gray-500 uppercase">Availability *</label>
                       <select value={e.stock_status} onChange={(ev) => setVetEdit(it.id, "stock_status", ev.target.value)} className="w-full mt-1 rounded-lg border bg-white p-2 text-sm font-bold">
-                        <option value="available">✅ Available</option>
-                        <option value="low_stock">⚠️ Low Stock — Still Dispense</option>
+                        {stock > 0 && <option value="available">✅ Available</option>}
+                        {stock > 0 && <option value="low_stock">⚠️ Low Stock — Still Dispense</option>}
                         <option value="out_of_stock">❌ Out of Stock — Back to Doctor</option>
                         <option value="substitute">🔄 Substitute — Back to Doctor</option>
                       </select>
+                      {stock <= 0 && (e.stock_status === "available" || e.stock_status === "low_stock") && (
+                        <p className="text-[11px] text-red-600 font-bold mt-1">⚠️ Stock is 0 — this drug CANNOT go to Cashier. Pick Out of Stock or Substitute.</p>
+                      )}
                     </div>
                     <div>
                       <label className="text-[11px] font-bold text-gray-500 uppercase">Qty to Dispense</label>
@@ -667,7 +695,7 @@ function PharmacyStation() {
               </CardContent>
             </Card>
             <Card className="rounded-2xl border shadow-sm bg-white">
-              <CardHeader className="pb-2"><CardTitle className="text-sm font-black flex gap-1 items-center"><AlertTriangle className="w-4 h-4 text-amber-600" /> Critical Alerts & Vetting Queue</CardTitle></CardHeader>
+              <CardHeader className="pb-2"><CardTitle className="text-sm font-black flex gap-1 items-center"><AlertTriangle className="w-4 h-4" text-amber-600" /> Critical Alerts & Vetting Queue</CardTitle></CardHeader>
               <CardContent className="space-y-2 text-xs">
                 <div className="flex justify-between border rounded-xl p-2 bg-amber-50"><span>⏳ Pending NHIS / HMO Vetting</span><b>{scripts.filter((s) => String(s.nhis_vetting_status || "").toLowerCase() === "pending" || needsPharmacyVetting(s)).length} claims</b></div>
                 <div className="flex justify-between border rounded-xl p-2 bg-red-50"><span>⛔ Out of Stock</span><b>{outOfStock.length} items</b></div>
