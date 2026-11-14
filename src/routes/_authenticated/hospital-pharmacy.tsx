@@ -47,9 +47,8 @@ const BLUE = "#0056D2";
 const TEAL = "#00A69C";
 const naira = (k: number) => `₦${(k / 100).toLocaleString()}`;
 
-// FIX: Local truth — do NOT trust needsPharmacyVetting / canDispense from lib alone.
+// Local truth — do NOT trust needsPharmacyVetting / canDispense from lib alone.
 // Those helpers block on stage === "pharmacy" and on prescription.amount_paid which Cashier never updates.
-// These locals are the fix for "vetted drugs still show Awaiting Check / no Dispense".
 function isVettedLocal(rx: Rx) { return !!rx.pharmacy_vetted_at; }
 function needsVetLocal(rx: Rx) {
   if (rx.pharmacy_vetted_at) return false;
@@ -63,14 +62,11 @@ function isPaidLocal(rx: Rx) {
     if ((rx.amount_due_kobo || 0) <= 0) return true;
     return (rx.amount_paid_kobo || 0) >= (rx.amount_due_kobo || 0);
   }
-  // Fallback to lib helper for any other shape
   try { return isPaidPrescription(rx as any); } catch { return false; }
 }
 function canDispenseLocal(rx: Rx) {
   if (["pending_vetting", "pending_nhis_approval", "rejected_nhis", "dispensed", "requires_doctor_review"].includes(rx.status)) return false;
   if (needsVetLocal(rx)) return false;
-  // FIX: Ignore encounter stage — Cashier moves it to triage after payment, which used to block Dispense forever
-  // FIX: Allow awaiting_payment/vetted too when invoice sync says paid (isPaidLocal covers it below)
   if (isPaidLocal(rx)) return true;
   try { if (canDispensePrescription(rx as any, "pharmacy")) return true; } catch {}
   return ["paid", "partial", "released", "awaiting_payment", "vetted"].includes(rx.release_status) && isPaidLocal(rx);
@@ -206,8 +202,7 @@ function PharmacyStation() {
       .order("created_at", { ascending: false });
     if (error) { setLoading(false); setLoadError("Could not load prescriptions."); toast.error("Could not load prescriptions. Please retry."); return; }
     let prescriptions = (data ?? []) as Rx[];
-    // FIX: Sync payment from INVOICES — Cashier pays invoice, not prescription.
-    // Without this, amount_paid stays 0 forever and Dispense never appears.
+    // Sync payment from INVOICES — Cashier pays invoice, not prescription.
     try {
       const { data: invs } = await supabase.from("hospital_invoices").select("encounter_id, status, total_kobo, amount_paid_kobo").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200);
       const paidEncs = new Set((invs ?? []).filter((x: any) => x.status === "paid").map((x: any) => x.encounter_id));
@@ -238,15 +233,35 @@ function PharmacyStation() {
   }, [hospitalId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // AUTO-UPDATE: Realtime only — no 30s interval.
+  // Interval was reloading mid-vetting and causing "Batch changed".
+  // This reloads instantly when Doctor / Cashier / Pharmacy changes anything,
+  // but NEVER while the Vetting Desk modal is open.
   useEffect(() => {
     if (!hospitalId) return;
-    const channel = supabase.channel(`pharmacy-display-${hospitalId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_prescriptions", filter: `hospital_id=eq.${hospitalId}` }, () => { if (!vetModalRef.current) void load(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_drugs", filter: `hospital_id=eq.${hospitalId}` }, () => { if (!vetModalRef.current) void load(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_invoices", filter: `hospital_id=eq.${hospitalId}` }, () => { if (!vetModalRef.current) void load(); })
+    let timer: any = null;
+    const reloadSoon = () => {
+      if (vetModalRef.current) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { if (!vetModalRef.current) void load(); }, 300);
+    };
+    const channel = supabase.channel(`pharmacy-live-${hospitalId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_prescriptions", filter: `hospital_id=eq.${hospitalId}` }, reloadSoon)
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_drugs", filter: `hospital_id=eq.${hospitalId}` }, reloadSoon)
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_invoices", filter: `hospital_id=eq.${hospitalId}` }, reloadSoon)
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_encounters", filter: `hospital_id=eq.${hospitalId}` }, reloadSoon)
       .subscribe();
-    const timer = setInterval(() => { if (!vetModalRef.current) void load(); }, 30000);
-    return () => { clearInterval(timer); void supabase.removeChannel(channel); };
+    const onFocus = () => { if (!vetModalRef.current) void load(); };
+    const onVisible = () => { if (document.visibilityState === "visible" && !vetModalRef.current) void load(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+      void supabase.removeChannel(channel);
+    };
   }, [hospitalId, load]);
 
   const checkStore = async (rx: Rx) => {
@@ -330,7 +345,7 @@ function PharmacyStation() {
         }
         if (!String(rpcErr.message || "").toLowerCase().includes("already")) throw new Error(rpcErr.message);
       }
-      // FIX: Directly move prescriptions — guarantees they DROP to the right page even if RPC didn't update status
+      // Directly move prescriptions — guarantees they DROP to the right page even if RPC didn't update status
       for (const v of values) {
         const isBack = v.stock_status === "out_of_stock" || v.stock_status === "substitute";
         const isSent = v.stock_status === "available" || v.stock_status === "low_stock";
@@ -512,7 +527,6 @@ function PharmacyStation() {
     });
   const selectedEncounter = rows.find((r) => r.id === selectedEncounterId) || null;
   const selectedItems = selectedEncounter ? scripts.filter((s) => s.encounter_id === selectedEncounter.id) : [];
-  // FIX: Finish Visit is ready when every drug is either dispensed OR sent back to Doctor — not only when all dispensed
   const selectedAllDone = selectedItems.length > 0 && selectedItems.every((i) => i.status === "dispensed" || i.status === "requires_doctor_review");
 
   async function dispense(item: Rx) {
