@@ -31,7 +31,7 @@ type Encounter = {
   id: string;
   stage: string;
   hospital_patient_id?: string | null;
-  patient: { mrn: string; full_name: string; nhis_id: string | null; hmo_name: string | null; hmo_provider: string | null; payer_type?: string | null } | null;
+  patient: { mrn: string; full_name: string; nhis_id: string | null; hmo_name: string | null; hmo_provider: string | null; payer_type?: string | null; hmo_enrollee_id?: string | null } | null;
 };
 type Rx = {
   batch_number: string | null; pharmacy_vetted_at: string | null; pharmacy_note: string | null;
@@ -46,13 +46,16 @@ const BLUE = "#0056D2";
 const TEAL = "#00A69C";
 const naira = (k: number) => `₦${(k / 100).toLocaleString()}`;
 
+// FIX 1: NHIS ID proves NHIS even if payer_type says "private". Police HMO = NHIS.
 function getPayer(rx: Rx, pat: any) {
-  const p = String(rx.payer_type || pat?.payer_type || pat?.hmo_name || "").toLowerCase();
+  const nhisId = String(pat?.nhis_id || pat?.hmo_enrollee_id || "").trim();
+  if (nhisId && nhisId !== "-" && nhisId.length >= 3) return "nhis";
+  const hmo = String(pat?.hmo_name || pat?.hmo_provider || "").toLowerCase();
+  if (hmo.includes("nhis") || hmo.includes("nhia") || hmo.includes("police")) return "nhis";
+  const p = String(rx.payer_type || pat?.payer_type || "").toLowerCase();
+  if (p === "nhis" || p === "nhia" || p.includes("nhis")) return "nhis";
   if (p === "hmo") return "hmo";
-  if (p === "nhis" || p === "nhia" || p.includes("nhis") || p.includes("nhia")) return "nhis";
-  if (p === "private") return "private";
-  const h = String(pat?.hmo_name || pat?.hmo_provider || "").toLowerCase();
-  if (h && h !== "private" && !h.includes("nhis") && !h.includes("nhia")) return "hmo";
+  if (hmo && hmo !== "private" && hmo !== "-") return "hmo";
   return "private";
 }
 function copayFor(rx: Rx, pat: any, total: number) {
@@ -61,6 +64,11 @@ function copayFor(rx: Rx, pat: any, total: number) {
   if (payer === "hmo") return 0;
   return total;
 }
+// FIX 3: Normalize drug names - "PARACETAMOL 500MG" must match "Paracetamol"
+function normName(s: string) {
+  return String(s || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\b\d+(\.\d+)?\s*(mg|ml|g|mcg|iu|tabs?|caps?|tablet|syrup|inj|amp|vial)\b/g, " ").replace(/\s+/g, " ").trim();
+}
+function firstWord(s: string) { return normName(s).split(" ")[0] || ""; }
 
 function PharmacyStation() {
   const ctx = useHospital();
@@ -99,13 +107,45 @@ function PharmacyStation() {
         const isSvc = cat.includes("lab") || cat.includes("radiology") || cat.includes("consult") || cat.includes("scan") || cat.includes("ultrasound");
         m.set(`${isSvc ? "service" : "drug"}:${String(h.name || "").trim().toLowerCase()}`, Math.round(Number(h.price || 0) * 100));
       }
+      // FIX 3b: Also store normalized keys so "paracetamol 500mg" finds "paracetamol"
+      const extra = new Map<string, number>();
+      for (const [k, v] of m.entries()) {
+        const name = k.replace(/^(drug|service):/, "");
+        const n = normName(name);
+        if (n && !extra.has(`drug:${n}`)) extra.set(`drug:${n}`, v);
+        const fw = firstWord(name);
+        if (fw && !extra.has(`drug:${fw}`)) extra.set(`drug:${fw}`, v);
+      }
+      for (const [k, v] of extra.entries()) if (!m.has(k)) m.set(k, v);
       setTariff(m);
     })();
   }, [hospitalId]);
 
+  // FIX 2 + 3: tariffOf tries exact -> normalized -> first word. Never returns 0 as valid.
   const tariffOf = (rx: { medication: string }) => {
-    const key = rx.medication.trim().toLowerCase();
-    return tariff.get(`drug:${key}`) ?? tariff.get(`service:${key}`) ?? null;
+    const raw = String(rx.medication || "").trim().toLowerCase();
+    if (tariff.get(`drug:${raw}`) != null) return tariff.get(`drug:${raw}`)!;
+    if (tariff.get(`service:${raw}`) != null) return tariff.get(`service:${raw}`)!;
+    const n = normName(rx.medication);
+    if (n && tariff.get(`drug:${n}`) != null) return tariff.get(`drug:${n}`)!;
+    const fw = firstWord(rx.medication);
+    if (fw && tariff.get(`drug:${fw}`) != null) return tariff.get(`drug:${fw}`)!;
+    // Last: partial contains - e.g. prescription "Amoxicillin 500mg Capsule" contains tariff "Amoxicillin"
+    for (const [k, v] of tariff.entries()) {
+      if (!k.startsWith("drug:")) continue;
+      const tn = k.replace("drug:", "");
+      if (tn && (n.includes(tn) || tn.includes(n))) return v;
+    }
+    return null;
+  };
+  // FIX 2: priceOf skips 0 - prescription 0 falls back to tariff / drug store
+  const priceOf = (rx: Rx) => {
+    if (Number(rx.unit_price_kobo) > 0) return Number(rx.unit_price_kobo);
+    const t = tariffOf(rx);
+    if (t != null && t > 0) return t;
+    const d = drugs.find((x) => normName(x.name) === normName(rx.medication) || firstWord(x.name) === firstWord(rx.medication));
+    if (d && Number(d.unit_price_kobo) > 0) return Number(d.unit_price_kobo);
+    return 0;
   };
   const [busy, setBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -125,7 +165,7 @@ function PharmacyStation() {
     const ids = [...new Set(prescriptions.map((p) => p.encounter_id))];
     if (!ids.length) { setRows([]); setScripts([]); setLoading(false); setLoadError(null); return; }
     const { data: enc, error: encounterError } = await supabase.from("hospital_encounters")
-      .select("id, stage, hospital_patient_id, patient:hospital_patients(mrn, full_name, nhis_id, hmo_name, hmo_provider, payer_type)").eq("hospital_id", hospitalId)
+      .select("id, stage, hospital_patient_id, patient:hospital_patients(mrn, full_name, nhis_id, hmo_name, hmo_provider, payer_type, hmo_enrollee_id)").eq("hospital_id", hospitalId)
       .in("id", ids).order("created_at", { ascending: false });
     if (encounterError) { setLoading(false); setLoadError("Could not load prescription visits."); toast.error("Could not load prescription visits. Please retry."); return; }
     setRows((enc ?? []) as unknown as Encounter[]);
@@ -144,10 +184,6 @@ function PharmacyStation() {
     return () => { clearInterval(timer); void supabase.removeChannel(channel); };
   }, [hospitalId, load]);
 
-  // ===== NEW CHECK STORE - NO DIALOG, DIRECTLY CREATES CASHIER INVOICE =====
-  // NHIS Drugs -> Pharmacy vet -> CREATE invoice 10% -> Cashier. NO NHIS Desk.
-  // HMO Drugs -> Pharmacy vet -> Set awaiting_vetting for NHIS Desk. NO invoice.
-  // Private Drugs -> Pharmacy vet -> CREATE invoice 100% -> Cashier.
   const checkStore = async (rx: Rx) => {
     if (!hospitalId || busy) return;
     const encounter = rows.find((row) => row.id === rx.encounter_id);
@@ -157,43 +193,37 @@ function PharmacyStation() {
     const toVet = items.length ? items : [rx];
     const pat = encounter.patient;
     const payer = getPayer(toVet[0], pat);
-    // Price each item - use unit_price_kobo or tariff
-    const priced = toVet.map((it) => ({ it, unit: it.unit_price_kobo ?? tariffOf(it) ?? 0, qty: it.quantity ?? 1 }));
+    // FIXED: use priceOf (skips 0 + fuzzy match), not unit_price_kobo ?? tariff
+    const priced = toVet.map((it) => ({ it, unit: priceOf(it), qty: it.quantity ?? 1 }));
     const missingPrice = priced.filter((x) => x.unit <= 0);
-    if (missingPrice.length) { toast.error(`No price for: ${missingPrice.map(x=>x.it.medication).join(", ")} - Add to tariff first`); return; }
+    if (missingPrice.length) { toast.error(`No price for: ${missingPrice.map(x=>x.it.medication).join(", ")} - Check spelling in drug store / tariff. Prescription name must match drug store name.`); return; }
     const fullKobo = priced.reduce((s, x) => s + x.unit * x.qty, 0);
     const patientPays = payer === "nhis" ? Math.round(fullKobo * 0.10) : payer === "hmo" ? 0 : fullKobo;
-    if (!confirm(`${pat?.full_name || "Patient"} - ${payer.toUpperCase()}\n\n${toVet.map(x=>`${x.medication} x${x.quantity ?? 1}`).join("\n")}\n\nFull: ₦${(fullKobo/100).toLocaleString()}${payer==="nhis" ? `\nNHIS covers 90%: ₦${((fullKobo-patientPays)/100).toLocaleString()}\nPatient pays 10% at Cashier: ₦${(patientPays/100).toLocaleString()}` : payer==="hmo" ? `\nHMO covers 100%: Patient pays ₦0\nSend to NHIS Desk for approval` : `\nPatient pays 100% at Cashier: ₦${(patientPays/100).toLocaleString()}`}\n\nConfirm CHECK STORE?`)) return;
+    if (!confirm(`${pat?.full_name || "Patient"} - ${payer.toUpperCase()}${(pat as any)?.nhis_id ? ` • NHIS ID: ${(pat as any).nhis_id}` : ""}${pat?.hmo_name ? ` • ${pat.hmo_name}` : ""}\n\n${toVet.map(x=>`${x.medication} x${x.quantity ?? 1} @ ₦${((priceOf(x))/100).toLocaleString()}`).join("\n")}\n\nFull: ₦${(fullKobo/100).toLocaleString()}${payer==="nhis" ? `\nNHIS covers 90%: ₦${((fullKobo-patientPays)/100).toLocaleString()}\nPatient pays 10% at Cashier: ₦${(patientPays/100).toLocaleString()}` : payer==="hmo" ? `\nHMO covers 100%: Patient pays ₦0\nSend to NHIS Desk for approval` : `\nPatient pays 100% at Cashier: ₦${(patientPays/100).toLocaleString()}`}\n\nConfirm CHECK STORE?`)) return;
     setBusy(rx.id);
     try {
-      // 1. Mark prescriptions as pharmacy-vetted - vetting fields only, do NOT touch status (DB trigger blocks it)
-      for (const { it } of priced) {
-        const { error } = await supabase.from("hospital_prescriptions").update({ pharmacy_vetted_at: new Date().toISOString(), pharmacy_note: payer === "nhis" ? `Pharmacy checked - NHIS 10% co-pay ₦${(patientPays/100).toLocaleString()} at Cashier` : payer === "hmo" ? `Pharmacy checked - Send to NHIS Desk for HMO approval, ₦0` : `Pharmacy checked - Private 100% ₦${(patientPays/100).toLocaleString()} at Cashier`, amount_due_kobo: patientPays, copay_percent: payer === "nhis" ? 10 : 0 } as never).eq("id", it.id);
+      for (const { it, unit, qty } of priced) {
+        const itemCopay = payer === "nhis" ? Math.round(unit * qty * 0.10) : payer === "hmo" ? 0 : unit * qty;
+        const { error } = await supabase.from("hospital_prescriptions").update({ pharmacy_vetted_at: new Date().toISOString(), pharmacy_note: payer === "nhis" ? `Pharmacy checked - NHIS 10% co-pay ₦${(itemCopay/100).toLocaleString()} at Cashier` : payer === "hmo" ? `Pharmacy checked - Send to NHIS Desk for HMO approval, ₦0` : `Pharmacy checked - Private 100% ₦${(itemCopay/100).toLocaleString()} at Cashier`, amount_due_kobo: itemCopay, copay_percent: payer === "nhis" ? 10 : 0, unit_price_kobo: unit } as never).eq("id", it.id);
         if (error) throw new Error(`${it.medication}: ${error.message}`);
       }
-      // 2. Create Cashier invoice - NHIS + Private ONLY. HMO gets NO invoice.
       if (payer !== "hmo") {
-        // Avoid duplicate invoice for same encounter
         const { data: existing } = await supabase.from("hospital_invoices").select("id").eq("hospital_id", hospitalId).eq("encounter_id", rx.encounter_id).neq("status", "paid").limit(1);
         if (!existing || existing.length === 0) {
           const { data: inv, error: invErr } = await supabase.from("hospital_invoices").insert({ hospital_id: hospitalId, encounter_id: rx.encounter_id, total_kobo: patientPays, amount_paid_kobo: 0, status: "unpaid" }).select("id").single();
           if (invErr) throw new Error(`Invoice NOT created: ${invErr.message} - Cashier will NOT see it. Screenshot this.`);
-          // 3. Verify Cashier can read it (RLS check)
           const verify = await supabase.from("hospital_invoices").select("id").eq("id", inv.id).single();
           if (verify.error) throw new Error(`Invoice created but Cashier cannot read it (RLS): ${verify.error.message}`);
-          // 4. Add invoice lines so Cashier cart shows items, not just total
           const lines = priced.map(({ it, unit, qty }) => ({ invoice_id: inv.id, service_name: it.medication, name: it.medication, unit_price_kobo: unit, amount_kobo: unit * qty, quantity: qty }));
           await (supabase as any).from("hospital_invoice_items").insert(lines);
           toast.success(`✓ CHECK STORE done. Invoice #${inv.id.slice(0,8)} created for Cashier — Patient pays ${payer==="nhis" ? "10% ₦"+(patientPays/100).toLocaleString() : "₦"+(patientPays/100).toLocaleString()}. Go to Cashier now.`);
         } else {
           toast.success(`✓ CHECK STORE done. Invoice already exists for Cashier — Patient pays ₦${(patientPays/100).toLocaleString()}.`);
         }
-        // 5. Mark prescriptions as awaiting_payment so Pharmacy shows "At Cashier"
         for (const { it } of priced) {
           await supabase.from("hospital_prescriptions").update({ release_status: "awaiting_payment" } as never).eq("id", it.id);
         }
       } else {
-        // HMO - send to NHIS Desk
         for (const { it } of priced) {
           await supabase.from("hospital_prescriptions").update({ release_status: "awaiting_vetting", nhis_vetting_status: "pending" } as never).eq("id", it.id);
         }
@@ -268,8 +298,8 @@ function PharmacyStation() {
   }
   async function billRx(item: Rx) {
     if (!hospitalId) return;
-    const unit = item.unit_price_kobo ?? tariffOf(item);
-    if (unit == null) { toast.error(`No price for ${item.medication} in the hospital tariff. Ask the hospital admin to add it.`); return; }
+    const unit = priceOf(item);
+    if (unit <= 0) { toast.error(`No price for ${item.medication} in the hospital tariff. Ask the hospital admin to add it.`); return; }
     setBusy(item.id);
     const { error } = await supabase.rpc("hms_bill_prescription", { _rx_id: item.id, _unit_price_kobo: unit });
     setBusy(null);
@@ -283,7 +313,7 @@ function PharmacyStation() {
     if (!pending.length) return;
     const priced: { rx: Rx; kobo: number }[] = [];
     const missing: string[] = [];
-    for (const rx of pending) { const k = tariffOf(rx); if (k == null) missing.push(rx.medication); else priced.push({ rx, kobo: k }); }
+    for (const rx of pending) { const k = priceOf(rx); if (k <= 0) missing.push(rx.medication); else priced.push({ rx, kobo: k }); }
     if (missing.length) { toast.error(`Not in the hospital tariff (ask admin to add): ${missing.join(", ")}`); return; }
     setBusy(encounterId);
     let total = 0;
@@ -326,7 +356,7 @@ function PharmacyStation() {
             <button onClick={backToList} className="flex items-center gap-1 text-xs font-bold border rounded-full px-3 py-2 bg-white"><ArrowLeft className="w-3 h-3" /> Back to Patients</button>
             <div>
               <div className="font-black text-lg" style={{ color: BLUE }}>{pat?.full_name || "Patient"}</div>
-              <div className="text-xs text-gray-500">MRN: {pat?.mrn || "—"} • {selectedItems[0]?.payer_type?.toUpperCase() || ""} {pat?.hmo_name ? `• ${pat.hmo_name}` : ""} • Visit {selectedEncounter.id.slice(0, 8)} • {selectedItems.length} medicine(s)</div>
+              <div className="text-xs text-gray-500">MRN: {pat?.mrn || "—"} • {getPayer(selectedItems[0] as Rx, pat).toUpperCase()} {pat?.hmo_name ? `• ${pat.hmo_name}` : ""} {(pat as any)?.nhis_id ? `• NHIS: ${(pat as any).nhis_id}` : ""} • Visit {selectedEncounter.id.slice(0, 8)} • {selectedItems.length} medicine(s)</div>
             </div>
           </div>
           <div className="flex gap-2">
@@ -341,7 +371,7 @@ function PharmacyStation() {
               <div className="col-span-3">Medication</div><div className="col-span-1 text-center">Quantity</div><div className="col-span-2 text-center">Unit Price</div><div className="col-span-2 text-center">Total</div><div className="col-span-2 text-center">Copay / Pay</div><div className="col-span-2 text-center">Status / Action</div>
             </div>
             {selectedItems.map((i) => {
-              const unit = i.unit_price_kobo ?? tariffOf(i) ?? 0;
+              const unit = priceOf(i);
               const qty = i.quantity ?? 1;
               const total = unit * qty;
               const copay = copayFor(i, pat, total);
@@ -354,9 +384,9 @@ function PharmacyStation() {
                     {i.pharmacy_note ? <div className="text-[11px] text-amber-700 mt-1">Note: {i.pharmacy_note}</div> : null}
                   </div>
                   <div className="md:col-span-1 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">Quantity</span><span className="font-black text-lg">{qty}</span><span className="text-[10px] text-gray-500">units</span></div>
-                  <div className="md:col-span-2 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">Unit Price</span><span className="font-black">{naira(unit)}</span><span className="text-[10px] text-gray-500">{tariffOf(i) == null ? "Not in tariff" : "From tariff"}</span></div>
+                  <div className="md:col-span-2 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">Unit Price</span><span className="font-black">{naira(unit)}</span><span className="text-[10px] text-gray-500">{unit <= 0 ? "Not in tariff - check spelling" : "From tariff / drug store"}</span></div>
                   <div className="md:col-span-2 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">Total Amount</span><span className="font-black" style={{ color: BLUE }}>{naira(total)}</span><span className="text-[10px] text-gray-500">Qty × Unit</span></div>
-                  <div className="md:col-span-2 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">{payer === "nhis" ? "Copay 10% Due" : payer === "hmo" ? "HMO - Pays ₦0" : "Amount to Pay"}</span><span className="font-black">{naira(copay)}</span><span className="text-[10px] text-gray-500">{i.payer_type?.toUpperCase()} • Paid {naira(i.amount_paid_kobo || 0)}</span></div>
+                  <div className="md:col-span-2 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">{payer === "nhis" ? "Copay 10% Due" : payer === "hmo" ? "HMO - Pays ₦0" : "Amount to Pay"}</span><span className="font-black">{naira(copay)}</span><span className="text-[10px] text-gray-500">{payer.toUpperCase()} • Paid {naira(i.amount_paid_kobo || 0)}</span></div>
                   <div className="md:col-span-2 rounded-xl border bg-white p-3 flex flex-col gap-1.5 justify-center items-center text-center">
                     {needsPharmacyVetting(i) ? (<><Badge variant="outline">Needs Check</Badge><button disabled={busy===i.id} onClick={() => checkStore(i)} className="w-full text-white px-2 py-1.5 rounded-lg text-xs font-bold" style={{ background: BLUE }}>{busy===i.id ? "Creating Invoice..." : "✓ CHECK STORE →"}</button></>) : ["requires_doctor_review", "rejected_nhis"].includes(i.status) ? <Badge variant="destructive">{i.pharmacy_note || i.status.replaceAll("_", " ")}</Badge> : i.status === "dispensed" ? <Badge variant="secondary">✓ Dispensed</Badge> : i.release_status === "awaiting_vetting" ? (<><Badge className="bg-amber-100 text-amber-800">⏳ Awaiting Check</Badge><button disabled={busy===i.id} onClick={() => checkStore(i)} className="w-full text-white px-2 py-1.5 rounded-lg text-xs font-bold" style={{ background: BLUE }}>✓ CHECK STORE →</button></>) : i.release_status === "vetted" ? <Badge variant="outline">✓ NHIS Approved</Badge> : i.release_status === "awaiting_payment" ? <Badge variant="outline">At Cashier • {naira(i.amount_due_kobo)}</Badge> : i.release_status === "awaiting_bill" ? (<><Badge variant="outline">Awaiting Bill</Badge><Button size="sm" className="w-full rounded-full font-bold" style={{ background: TEAL, color: "white" }} disabled={busy === i.id} onClick={() => billRx(i)}>Prepare Bill</Button></>) : (<><Badge className="bg-blue-600 text-white">{i.release_status === "partial" ? "PARTIALLY PAID" : i.release_status === "released" ? "CLEARED" : "PAID"}</Badge><Button size="sm" className="w-full rounded-full font-bold" disabled={busy !== null || !canDispensePrescription(i, selectedEncounter.stage)} onClick={() => dispense(i)}>Dispense</Button></>)}
                   </div>
@@ -364,7 +394,7 @@ function PharmacyStation() {
               );
             })}
             <div className="flex flex-wrap justify-between gap-2 items-center rounded-xl bg-[#eef2f2] p-3 text-sm">
-              <span><b>{selectedItems.length}</b> drug(s) • Total: <b>{naira(selectedItems.reduce((t, i) => t + (i.unit_price_kobo ?? tariffOf(i) ?? 0) * (i.quantity ?? 1), 0))}</b></span>
+              <span><b>{selectedItems.length}</b> drug(s) • Total: <b>{naira(selectedItems.reduce((t, i) => t + priceOf(i) * (i.quantity ?? 1), 0))}</b></span>
               <div className="flex gap-2">
                 {selectedItems.some((i) => i.release_status === "awaiting_bill" && !needsPharmacyVetting(i)) && <Button size="sm" className="rounded-full font-bold text-white" style={{ background: TEAL }} disabled={busy === selectedEncounter.id} onClick={() => billAll(selectedEncounter.id)}>Bill All Drugs</Button>}
                 <Button size="sm" className="rounded-full font-bold" disabled={busy !== null || !selectedAllDone || selectedEncounter.stage !== "pharmacy"} variant={selectedAllDone ? "default" : "outline"} onClick={() => finishVisit(selectedEncounter.id, selectedEncounter.hospital_patient_id)}>Finish Visit</Button>
@@ -516,7 +546,7 @@ function PharmacyStation() {
             {visibleRows.map((e) => {
               const items = visibleScripts.filter((s) => s.encounter_id === e.id);
               const allItems = scripts.filter((s) => s.encounter_id === e.id);
-              const total = allItems.reduce((t, rx) => t + (rx.unit_price_kobo ?? tariffOf(rx) ?? 0) * (rx.quantity ?? 1), 0);
+              const total = allItems.reduce((t, rx) => t + priceOf(rx) * (rx.quantity ?? 1), 0);
               const doneCount = allItems.filter((i) => i.status === "dispensed").length;
               return (
                 <button key={e.id} onClick={() => openPatient(e.id)} className="text-left bg-white rounded-2xl border shadow-sm p-4 hover:border-[#0056D2] hover:shadow-md transition flex justify-between gap-3 items-center">
@@ -524,7 +554,7 @@ function PharmacyStation() {
                     <div className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-white font-black text-lg" style={{ background: tab === "new" ? BLUE : tab === "pending" ? "#D97706" : TEAL }}>{(e.patient?.full_name || "P").slice(0, 1).toUpperCase()}</div>
                     <div className="min-w-0">
                       <div className="font-black text-base truncate">{e.patient?.full_name || "Patient"}</div>
-                      <div className="text-xs text-gray-500">MRN: {e.patient?.mrn || "—"} • {items[0]?.payer_type?.toUpperCase() || ""} {e.patient?.hmo_name ? `• ${e.patient.hmo_name}` : ""}</div>
+                      <div className="text-xs text-gray-500">MRN: {e.patient?.mrn || "—"} • {getPayer(items[0] as Rx, e.patient).toUpperCase()} {e.patient?.hmo_name ? `• ${e.patient.hmo_name}` : ""}</div>
                       <div className="text-xs text-gray-500 mt-0.5">{allItems.length} medicine(s) • {doneCount}/{allItems.length} dispensed • {naira(total)}</div>
                     </div>
                   </div>
