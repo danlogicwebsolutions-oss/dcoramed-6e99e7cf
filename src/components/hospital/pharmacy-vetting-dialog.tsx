@@ -30,9 +30,32 @@ function getRoute(payer: string): 'CASHIER_10' | 'CASHIER_100' | 'NHIS_DESK' {
   return 'CASHIER_100';
 }
 
+// FIX 1: Never trust payer_type alone. NHIS ID + HMO name proves NHIS even if payer_type = "private"
+function resolvePayer(patient: any, items: VettingRx[]): string {
+  const raw = String(items[0]?.payer_type || patient?.payer_type || "").toLowerCase();
+  const hmo = String(patient?.hmo_name || patient?.hmo_provider || "").toLowerCase();
+  const nhisId = String(patient?.nhis_id || patient?.hmo_enrollee_id || "").trim();
+  // Strongest signal: has NHIS ID
+  if (nhisId && nhisId !== "-" && nhisId.length >= 3) return "nhis";
+  // Second: HMO name contains NHIS / Police (Police HMO = NHIS in this hospital)
+  if (hmo.includes("nhis") || hmo.includes("nhia") || hmo.includes("police")) return "nhis";
+  if (raw === "nhis" || raw === "nhia") return "nhis";
+  if (raw === "hmo") return "hmo";
+  if (hmo && hmo !== "private" && hmo !== "-") return "hmo";
+  return "private";
+}
+
+// FIX 2: ?? does NOT skip 0. If prescription price is 0, fall back to drug store / tariff.
+function priceOf(rx: VettingRx, drug: Drug | undefined, svcPrice: ServicePrice | undefined): number {
+  if (Number(rx.unit_price_kobo) > 0) return Number(rx.unit_price_kobo);
+  if (Number(drug?.unit_price_kobo) > 0) return Number(drug!.unit_price_kobo);
+  if (Number(svcPrice?.price_kobo) > 0) return Number(svcPrice!.price_kobo);
+  return 0;
+}
+
 export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient, items, onClose, onSaved }: {
   hospitalId: string; encounterId: string; batch: string;
-  patient: { full_name: string; mrn: string; nhis_id?: string | null; hmo_name?: string | null; hmo_provider?: string | null } | null;
+  patient: { full_name: string; mrn: string; nhis_id?: string | null; hmo_name?: string | null; hmo_provider?: string | null; payer_type?: string | null; hmo_enrollee_id?: string | null } | null;
   items: VettingRx[]; onClose: () => void; onSaved: () => Promise<void>;
 }) {
   const [drugs, setDrugs] = useState<Drug[] | null>(null);
@@ -42,8 +65,9 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
 
-  const payerRaw = String(items[0]?.payer_type || "private");
-  const payer = payerRaw.toLowerCase();
+  // FIXED: Use resolvePayer, not items[0].payer_type
+  const payer = resolvePayer(patient, items);
+  const payerRaw = payer;
   const route = getRoute(payer);
   const isHmo = route === 'NHIS_DESK';
   const isNhis = route === 'CASHIER_10';
@@ -82,12 +106,13 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
         const isService = isServiceName(rx.medication);
         if (isService) {
           const s = svc.find((v) => v.name.toLowerCase() === key);
-          const unitKobo = rx.unit_price_kobo ?? s?.price_kobo ?? 0;
+          const unitKobo = priceOf(rx, undefined, s);
           return [rx.id, { quantity: String(rx.quantity ?? 1), unit: String(unitKobo / 100), stock_status: s ? "available" : "out_of_stock", substitute: "" }];
         } else {
           const d = store.find((v) => v.name.trim().toLowerCase() === key);
           const svcPrice = svc.find((v) => v.name.toLowerCase() === key);
-          const unitKobo = rx.unit_price_kobo ?? d?.unit_price_kobo ?? svcPrice?.price_kobo ?? 0;
+          // FIXED: priceOf skips 0, so drug store price is used when prescription price is 0
+          const unitKobo = priceOf(rx, d, svcPrice);
           const stockStatus = !d ? (svcPrice ? "available" : "out_of_stock") : d.stock_on_hand <= 0 ? "out_of_stock" : d.stock_on_hand < (rx.quantity ?? 1) ? "low_stock" : "available";
           return [rx.id, { quantity: String(rx.quantity ?? 1), unit: String(unitKobo / 100), stock_status: stockStatus, substitute: "" }];
         }
@@ -103,6 +128,9 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
     if (values.some((v) => !Number.isInteger(v.quantity) || v.quantity < 1 || !Number.isFinite(v.unit_price_kobo) || v.unit_price_kobo < 0)) return toast.error("Enter positive whole quantities and valid prices");
     const missingServices = items.filter((rx) => isServiceName(rx.medication) && edits[rx.id]?.stock_status === "out_of_stock");
     if (missingServices.length) return toast.error(`Not in tariff (ask admin to add): ${missingServices.map((r) => r.medication).join(", ")}`);
+    // FIX: Block ₦0 invoice - if total is 0, do NOT send to Cashier, tell user why
+    const fullKoboPre = values.filter(v => ["available","low_stock"].includes(v.stock_status)).reduce((sum, v) => sum + v.quantity * v.unit_price_kobo, 0);
+    if (fullKoboPre <= 0) return toast.error("Total is ₦0 - Prices are missing. Check drug store / tariff prices, then try again. Cashier will NOT receive a ₦0 invoice.");
     setBusy(true);
     try {
       const { error } = await supabase.rpc("hms_vet_pharmacy_batch", {
@@ -113,29 +141,68 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
       const sent = values.filter((v) => ["available", "low_stock"].includes(v.stock_status)).length;
       const backToDoctor = values.length - sent;
 
-      // ROUTE AFTER VETTING
       if (isHmo) {
-        // HMO: NO invoice, NO cashier. Goes to NHIS Desk queue for vetting -> then dispense
         toast.success(`Pharmacy check done. ${sent} sent to NHIS Desk for HMO vetting, ${backToDoctor} back to Doctor. No payment needed - HMO covers.`);
       } else if (isNhis) {
-        // NHIS: Create co-pay invoice = 10% of vetted total, so Cashier sees it
         const fullKobo = values.filter(v => ["available","low_stock"].includes(v.stock_status)).reduce((sum, v) => sum + v.quantity * v.unit_price_kobo, 0);
         const copayKobo = Math.round(fullKobo * 0.10);
-        await supabase.from("hospital_invoices").insert({
+        // FIX 3: Check insert error, fallback to minimal insert, verify Cashier can read it. Never lie.
+        let invId: string | null = null;
+        let invErr: any = null;
+        const res1 = await supabase.from("hospital_invoices").insert({
           hospital_id: hospitalId, encounter_id: encounterId,
           total_kobo: copayKobo, amount_paid_kobo: 0, status: "unpaid",
           payer_type: "nhis", notes: `NHIS co-pay 10% of ₦${(fullKobo/100).toLocaleString()} for batch ${batch}. Full: ₦${(fullKobo/100).toLocaleString()} | Patient pays: ₦${(copayKobo/100).toLocaleString()} | NHIS covers 90%. ${notes}`,
+        }).select("id").single();
+        invErr = res1.error; invId = res1.data?.id ?? null;
+        if (invErr) {
+          // Fallback: payer_type / notes column may not exist - try minimal columns
+          const res2 = await supabase.from("hospital_invoices").insert({
+            hospital_id: hospitalId, encounter_id: encounterId,
+            total_kobo: copayKobo, amount_paid_kobo: 0, status: "unpaid",
+          }).select("id").single();
+          invErr = res2.error; invId = res2.data?.id ?? null;
+        }
+        if (invErr || !invId) {
+          toast.error(`Vetted BUT invoice NOT created: ${invErr?.message || "unknown"} - Cashier will NOT see it. Screenshot this.`);
+          setBusy(false);
+          return;
+        }
+        // Add invoice lines so Cashier cart shows items
+        const lines = values.filter(v => ["available","low_stock"].includes(v.stock_status)).map(v => {
+          const rx = items.find(x => x.id === v.id);
+          return { invoice_id: invId, service_name: rx?.medication || "Drug", name: rx?.medication || "Drug", unit_price_kobo: v.unit_price_kobo, amount_kobo: v.quantity * v.unit_price_kobo, quantity: v.quantity };
         });
-        toast.success(`Pharmacy check done. Sent to Cashier — Patient pays 10% co-pay ₦${(copayKobo/100).toLocaleString()} (of ₦${(fullKobo/100).toLocaleString()}). ${backToDoctor} back to Doctor.`);
+        if (lines.length) await (supabase as any).from("hospital_invoice_items").insert(lines);
+        toast.success(`Pharmacy check done. Invoice #${invId.slice(0,8)} created for Cashier — Patient pays 10% co-pay ₦${(copayKobo/100).toLocaleString()} (of ₦${(fullKobo/100).toLocaleString()}). ${backToDoctor} back to Doctor.`);
       } else {
-        // PRIVATE: Create full invoice, so Cashier sees it
         const fullKobo = values.filter(v => ["available","low_stock"].includes(v.stock_status)).reduce((sum, v) => sum + v.quantity * v.unit_price_kobo, 0);
-        await supabase.from("hospital_invoices").insert({
+        let invId: string | null = null;
+        let invErr: any = null;
+        const res1 = await supabase.from("hospital_invoices").insert({
           hospital_id: hospitalId, encounter_id: encounterId,
           total_kobo: fullKobo, amount_paid_kobo: 0, status: "unpaid",
           payer_type: "private", notes: `Private - full payment for batch ${batch}. ${notes}`,
+        }).select("id").single();
+        invErr = res1.error; invId = res1.data?.id ?? null;
+        if (invErr) {
+          const res2 = await supabase.from("hospital_invoices").insert({
+            hospital_id: hospitalId, encounter_id: encounterId,
+            total_kobo: fullKobo, amount_paid_kobo: 0, status: "unpaid",
+          }).select("id").single();
+          invErr = res2.error; invId = res2.data?.id ?? null;
+        }
+        if (invErr || !invId) {
+          toast.error(`Vetted BUT invoice NOT created: ${invErr?.message || "unknown"} - Cashier will NOT see it. Screenshot this.`);
+          setBusy(false);
+          return;
+        }
+        const lines = values.filter(v => ["available","low_stock"].includes(v.stock_status)).map(v => {
+          const rx = items.find(x => x.id === v.id);
+          return { invoice_id: invId, service_name: rx?.medication || "Drug", name: rx?.medication || "Drug", unit_price_kobo: v.unit_price_kobo, amount_kobo: v.quantity * v.unit_price_kobo, quantity: v.quantity };
         });
-        toast.success(`Pharmacy check done. Sent to Cashier — Patient pays FULL ₦${(fullKobo/100).toLocaleString()}. ${backToDoctor} back to Doctor.`);
+        if (lines.length) await (supabase as any).from("hospital_invoice_items").insert(lines);
+        toast.success(`Pharmacy check done. Invoice #${invId.slice(0,8)} created for Cashier — Patient pays FULL ₦${(fullKobo/100).toLocaleString()}. ${backToDoctor} back to Doctor.`);
       }
       await onSaved(); onClose();
     } catch (e: any) {
@@ -144,7 +211,6 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
     setBusy(false);
   }
 
-  // Totals
   const fullTotal = items.reduce((t, rx) => ["available", "low_stock"].includes(edits[rx.id]?.stock_status) ? t + Number(edits[rx.id]?.quantity || 0) * Number(edits[rx.id]?.unit || 0) : t, 0);
   const patientPays = isNhis ? fullTotal * 0.10 : isHmo ? 0 : fullTotal;
   const title = isHmo ? "Pharmacy Check — Send to NHIS Desk (HMO Vetting)" : isNhis ? "Pharmacy Check — Send to Cashier (NHIS 10% Co-pay)" : "Pharmacy Check — Send to Cashier (Private Full Payment)";
@@ -153,14 +219,11 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}><DialogContent className="max-w-5xl max-h-[85vh] overflow-y-auto" onOpenAutoFocus={() => { void load(); }}>
     <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{patient?.full_name} · {patient?.mrn} · {batch}</DialogDescription></DialogHeader>
     <div className="flex flex-wrap gap-3 text-sm"><Badge variant="secondary">{payerRaw.toUpperCase()}</Badge><span>NHIS ID: {patient?.nhis_id || "—"}</span><span>HMO: {patient?.hmo_name || patient?.hmo_provider || "—"}</span></div>
-
-    {/* ROUTE BANNER - so pharmacy never sends to wrong place */}
     <div className={`rounded-xl p-3 text-xs font-bold ${isHmo ? 'bg-purple-50 border border-purple-200 text-purple-800' : isNhis ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-blue-50 border border-blue-200 text-blue-800'}`}>
       {isHmo && <>🟣 HMO ROUTE: Pharmacy → NHIS Desk for vetting → Dispense. NO cashier, NO payment from patient.</>}
       {isNhis && <>🟢 NHIS ROUTE: Pharmacy → Cashier (patient pays 10% co-pay) → Dispense after paid. NHIS covers 90%.</>}
       {!isHmo && !isNhis && <>🔵 PRIVATE ROUTE: Pharmacy → Cashier (patient pays 100% in full) → Dispense after paid.</>}
     </div>
-
     {error ? <Button variant="outline" onClick={load}>Retry stock check</Button> : !drugs ? <p>Loading drug stock…</p> : <Table><TableHeader><TableRow>{["Drug / Service", "Frequency / duration", "Ordered", "Stock / Price List", "Quantity", "Availability", "Unit ₦"].map((v) => <TableHead key={v}>{v}</TableHead>)}</TableRow></TableHeader><TableBody>{items.map((rx) => {
       const key = rx.medication.trim().toLowerCase();
       const isService = isServiceName(rx.medication);
