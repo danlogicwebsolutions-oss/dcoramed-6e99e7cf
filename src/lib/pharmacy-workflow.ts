@@ -6,6 +6,10 @@ export function isNhisOrHmo(rx: Pick<PharmacyState,"payer_type"|"hmo_name">) {
 // Pharmacy vet & check (availability + cost) is for BOTH private + NHIS.
 // Difference is AFTER vetting: private -> Cashier, NHIS -> NHIS Desk -> Cashier
 export function needsPharmacyVetting(rx: PharmacyState) {
+  // FIX: If it was ever vetted, it NEVER needs vetting again — even if release_status is stale
+  if (rx.pharmacy_vetted_at) return false;
+  if (["dispensed", "requires_doctor_review", "rejected_nhis"].includes(rx.status)) return false;
+  if (["released", "awaiting_payment", "paid", "partial", "vetted"].includes(rx.release_status)) return false;
   return rx.status === "pending_vetting" || (["pending", "pharmacy_pending"].includes(rx.status) && !rx.pharmacy_vetted_at && ["awaiting_bill", "awaiting_vetting"].includes(rx.release_status));
 }
 export function pharmacyTab(rx: PharmacyState) {
@@ -13,8 +17,13 @@ export function pharmacyTab(rx: PharmacyState) {
   return needsPharmacyVetting(rx) ? "new" : "pending";
 }
 export function canDispensePrescription(rx: PharmacyState, stage: string) {
-  if (stage !== "pharmacy") return false;
-  if (["pending_vetting", "pending_nhis_approval", "rejected_nhis", "dispensed"].includes(rx.status)) return false;
+  // FIX: Do NOT block on stage === "pharmacy" — Cashier moves encounter to "triage" after payment.
+  // If we require pharmacy stage, Dispense can never show. Payment is the gate, not the stage.
+  void stage;
+  if (["pending_vetting", "pending_nhis_approval", "rejected_nhis", "dispensed", "requires_doctor_review"].includes(rx.status)) return false;
   if (needsPharmacyVetting(rx)) return false;
-  return ["paid", "partial", "released"].includes(rx.release_status);
+  // FIX: Allow awaiting_payment / vetted too — Pharmacy syncs paid status from invoice in load()
+  // A drug that is vetted + invoice paid will be in released/paid, but we also allow awaiting_payment
+  // here so a vetted drug that was just paid doesn't get stuck if invoice sync hasn't run yet.
+  return ["paid", "partial", "released", "awaiting_payment", "vetted"].includes(rx.release_status);
 }
