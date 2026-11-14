@@ -41,6 +41,7 @@ type Rx = {
   created_at?: string; nhis_vetting_status?: string | null;
 };
 type Drug = { id: string; name: string; quantity?: number | null; stock_quantity?: number | null; stock?: number | null; unit_price_kobo?: number | null; expiry_date?: string | null; expires_at?: string | null; batch_number?: string | null; category?: string | null; is_active?: boolean | null };
+type VetEdit = { stock_status: "available" | "low_stock" | "out_of_stock" | "substitute"; substitute: string; quantity: number; unit: number };
 
 const BLUE = "#0056D2";
 const TEAL = "#00A69C";
@@ -67,13 +68,10 @@ function normName(s: string) {
   return String(s || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\b\d+(\.\d+)?\s*(mg|ml|g|mcg|iu|tabs?|caps?|tablet|syrup|inj|amp|vial)\b/g, " ").replace(/\s+/g, " ").trim();
 }
 function firstWord(s: string) { return normName(s).split(" ")[0] || ""; }
-// Clean drug name: "Aceclofenac + ... Tablet 100mg+... Tablet 100mg+... Tablet" -> "Aceclofenac + Paracetamol + Serratiopeptidase"
 function cleanMed(s: string) {
   let t = String(s || "").trim();
-  // If "Tablet" appears twice, keep only up to first strength block + drug names
   const parts = t.split(/Tablet/i);
   if (parts.length > 2) {
-    // Keep drug names (before first Tablet) + first strength, drop duplicated tail
     const before = parts[0].trim();
     const strength = (parts[1] || "").trim().split(/\s+/).slice(0, 2).join(" ");
     t = `${before} ${strength}`.trim();
@@ -96,7 +94,9 @@ function PharmacyStation() {
   const [filterDept, setFilterDept] = useState<"ALL" | "NEW" | "PENDING" | "PAID">("ALL");
   const [tab, setTab] = useState("dashboard");
   const [selectedEncounterId, setSelectedEncounterId] = useState<string | null>(null);
-  const [vetModal, setVetModal] = useState<{ rx: Rx; items: Rx[]; priced: { it: Rx; unit: number; qty: number }[]; payer: string; fullKobo: number; patientPays: number; pat: any } | null>(null);
+  const [vetModal, setVetModal] = useState<{ rx: Rx; items: Rx[]; priced: { it: Rx; unit: number; qty: number; stock: number }[]; payer: string; pat: any } | null>(null);
+  const [vetEdits, setVetEdits] = useState<Record<string, VetEdit>>({});
+  const [vetNotes, setVetNotes] = useState("");
   const [vetBusy, setVetBusy] = useState(false);
 
   useEffect(() => {
@@ -150,6 +150,10 @@ function PharmacyStation() {
     }
     return null;
   };
+  const stockOfDrug = (med: string) => {
+    const d = drugs.find((x) => normName(x.name) === normName(med) || firstWord(x.name) === firstWord(med) || String(x.name || "").trim().toLowerCase() === String(med || "").trim().toLowerCase());
+    return d ? Number((d as any).quantity ?? (d as any).stock_quantity ?? (d as any).stock ?? 0) : 0;
+  };
   const priceOf = (rx: Rx) => {
     if (Number(rx.unit_price_kobo) > 0) return Number(rx.unit_price_kobo);
     const t = tariffOf(rx);
@@ -195,7 +199,7 @@ function PharmacyStation() {
     return () => { clearInterval(timer); void supabase.removeChannel(channel); };
   }, [hospitalId, load]);
 
-  // PROFESSIONAL MODAL - no window.confirm()
+  // FULL VETTING - per-drug box
   const checkStore = async (rx: Rx) => {
     if (!hospitalId || busy) return;
     const encounter = rows.find((row) => row.id === rx.encounter_id);
@@ -205,40 +209,84 @@ function PharmacyStation() {
     const toVet = items.length ? items : [rx];
     const pat = encounter.patient;
     const payer = getPayer(toVet[0], pat);
-    const priced = toVet.map((it) => ({ it, unit: priceOf(it), qty: it.quantity ?? 1 }));
+    const priced = toVet.map((it) => ({ it, unit: priceOf(it), qty: it.quantity ?? 1, stock: stockOfDrug(it.medication) }));
     const missingPrice = priced.filter((x) => x.unit <= 0);
     if (missingPrice.length) { toast.error(`No price for: ${missingPrice.map(x=>cleanMed(x.it.medication)).join(", ")} - Check spelling in drug store / tariff.`); return; }
-    const fullKobo = priced.reduce((s, x) => s + x.unit * x.qty, 0);
-    const patientPays = payer === "nhis" ? Math.round(fullKobo * 0.10) : payer === "hmo" ? 0 : fullKobo;
-    setVetModal({ rx, items: toVet, priced, payer, fullKobo, patientPays, pat });
+    // Auto-suggest stock status from real store stock
+    const edits: Record<string, VetEdit> = {};
+    for (const p of priced) {
+      const s: VetEdit["stock_status"] = p.stock <= 0 ? "out_of_stock" : p.stock < p.qty ? "low_stock" : "available";
+      edits[p.it.id] = { stock_status: s, substitute: "", quantity: p.qty, unit: p.unit };
+    }
+    setVetEdits(edits);
+    setVetNotes("");
+    setVetModal({ rx, items: toVet, priced, payer, pat });
   };
+
+  const setVetEdit = (id: string, field: keyof VetEdit, value: any) => setVetEdits((s) => ({ ...s, [id]: { ...s[id], [field]: value } }));
+
+  // Live totals - only Available + Low Stock go to Cashier
+  const vetTotals = useMemo(() => {
+    if (!vetModal) return { full: 0, sent: 0, back: 0, patientPays: 0 };
+    let full = 0, sent = 0, back = 0;
+    for (const p of vetModal.priced) {
+      const e = vetEdits[p.it.id];
+      if (!e) continue;
+      const line = e.quantity * e.unit;
+      full += line;
+      if (e.stock_status === "available" || e.stock_status === "low_stock") sent += line;
+      else back += line;
+    }
+    const patientPays = vetModal.payer === "nhis" ? Math.round(sent * 0.10) : vetModal.payer === "hmo" ? 0 : sent;
+    return { full, sent, back, patientPays };
+  }, [vetModal, vetEdits]);
 
   const confirmVet = async () => {
     if (!vetModal || !hospitalId) return;
-    const { rx, priced, payer, fullKobo, patientPays } = vetModal;
+    const { rx, priced, payer } = vetModal;
+    // Validate: Substitute must have a name
+    for (const p of priced) {
+      const e = vetEdits[p.it.id];
+      if (!e) continue;
+      if (e.stock_status === "substitute" && !e.substitute.trim()) { toast.error(`Enter substitute drug for: ${cleanMed(p.it.medication)}`); return; }
+      if (!Number.isInteger(e.quantity) || e.quantity < 1) { toast.error(`Enter valid quantity for: ${cleanMed(p.it.medication)}`); return; }
+      if (!Number.isFinite(e.unit) || e.unit < 0) { toast.error(`Enter valid price for: ${cleanMed(p.it.medication)}`); return; }
+    }
+    const sentCount = priced.filter((p) => ["available", "low_stock"].includes(vetEdits[p.it.id]?.stock_status)).length;
+    const backCount = priced.length - sentCount;
     setVetBusy(true);
     try {
       const batch = rx.batch_number || `RX-${rx.encounter_id}`;
-      // Use authorized RPC - direct UPDATE is blocked by DB trigger "Use the pharmacy vetting desk"
-      const values = priced.map(({ it, unit, qty }) => ({ id: it.id, quantity: qty, unit_price_kobo: unit, stock_status: "available", substitute: "" }));
+      const values = priced.map(({ it }) => {
+        const e = vetEdits[it.id];
+        return { id: it.id, quantity: e.quantity, unit_price_kobo: e.unit, stock_status: e.stock_status, substitute: e.substitute };
+      });
       const { error: rpcErr } = await supabase.rpc("hms_vet_pharmacy_batch", {
         _hospital_id: hospitalId, _encounter_id: rx.encounter_id,
-        _batch_number: batch, _items: values, _notes: payer === "nhis" ? `Pharmacy checked - NHIS 10% co-pay ₦${(patientPays/100).toLocaleString()} at Cashier` : payer === "hmo" ? `Pharmacy checked - Send to NHIS Desk for HMO approval, ₦0` : `Pharmacy checked - Private 100% ₦${(patientPays/100).toLocaleString()} at Cashier`,
+        _batch_number: batch, _items: values, _notes: vetNotes,
       });
       if (rpcErr) throw new Error(rpcErr.message);
-      if (payer !== "hmo") {
+      const { full, sent, patientPays } = vetTotals;
+      if (payer !== "hmo" && sentCount > 0 && sent > 0) {
         const { data: existing } = await supabase.from("hospital_invoices").select("id").eq("hospital_id", hospitalId).eq("encounter_id", rx.encounter_id).neq("status", "paid").limit(1);
         if (!existing || existing.length === 0) {
           const { data: inv, error: invErr } = await supabase.from("hospital_invoices").insert({ hospital_id: hospitalId, encounter_id: rx.encounter_id, total_kobo: patientPays, amount_paid_kobo: 0, status: "unpaid" }).select("id").single();
           if (invErr) throw new Error(`Vetted BUT invoice NOT created: ${invErr.message}`);
-          const lines = priced.map(({ it, unit, qty }) => ({ invoice_id: inv.id, service_name: cleanMed(it.medication), name: cleanMed(it.medication), unit_price_kobo: unit, amount_kobo: unit * qty, quantity: qty }));
-          await (supabase as any).from("hospital_invoice_items").insert(lines);
-          toast.success(`✓ CHECK STORE done. Invoice #${inv.id.slice(0,8)} created for Cashier — Patient pays ${payer==="nhis" ? "10% ₦"+(patientPays/100).toLocaleString() : "₦"+(patientPays/100).toLocaleString()}.`);
+          const lines = priced.filter((p) => ["available", "low_stock"].includes(vetEdits[p.it.id]?.stock_status)).map((p) => {
+            const e = vetEdits[p.it.id];
+            return { invoice_id: inv.id, service_name: cleanMed(p.it.medication), name: cleanMed(p.it.medication), unit_price_kobo: e.unit, amount_kobo: e.unit * e.quantity, quantity: e.quantity };
+          });
+          if (lines.length) await (supabase as any).from("hospital_invoice_items").insert(lines);
+          toast.success(`✓ Vetting done. ${sentCount} sent to Cashier — Patient pays ${payer==="nhis" ? "10% ₦"+(patientPays/100).toLocaleString() : "₦"+(patientPays/100).toLocaleString()}${backCount ? ` • ${backCount} back to Doctor` : ""}.`);
         } else {
-          toast.success(`✓ CHECK STORE done. Invoice already exists for Cashier.`);
+          toast.success(`✓ Vetting done. Invoice already exists. ${backCount ? `${backCount} back to Doctor.` : ""}`);
         }
+      } else if (payer === "hmo") {
+        toast.success(`✓ Vetting done. ${sentCount} sent to NHIS Desk for HMO approval — Patient pays ₦0${backCount ? ` • ${backCount} back to Doctor` : ""}.`);
+      } else if (sentCount === 0) {
+        toast.success(`✓ Vetting done. All ${backCount} drug(s) sent back to Doctor — nothing to bill. Doctor will prescribe alternatives.`);
       } else {
-        toast.success(`✓ CHECK STORE done. Sent to NHIS Desk for HMO approval — Patient pays ₦0.`);
+        toast.success(`✓ Vetting done. ${sentCount} sent to Cashier. ${backCount} back to Doctor.`);
       }
       setVetModal(null);
       await load();
@@ -249,38 +297,89 @@ function PharmacyStation() {
 
   const vetModalJSX = vetModal ? (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => !vetBusy && setVetModal(null)}>
-      <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
-        <div className="bg-[#0056D2] text-white px-5 py-4">
-          <div className="font-black text-base">Pharmacy Check — Confirm & Send to Cashier</div>
-          <div className="text-xs opacity-90 mt-0.5">{vetModal.pat?.full_name} • {vetModal.payer.toUpperCase()} {(vetModal.pat as any)?.nhis_id ? `• NHIS ID: ${(vetModal.pat as any).nhis_id}` : ""} {vetModal.pat?.hmo_name ? `• ${vetModal.pat.hmo_name}` : ""}</div>
+      <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+        <div className="bg-[#0056D2] text-white px-5 py-4 shrink-0">
+          <div className="flex justify-between items-start gap-3">
+            <div>
+              <div className="font-black text-base">Pharmacy Vetting Desk — Check Store, Price & Availability</div>
+              <div className="text-xs opacity-90 mt-0.5">{vetModal.pat?.full_name} • MRN: {vetModal.pat?.mrn || "—"} • {vetModal.payer.toUpperCase()} {(vetModal.pat as any)?.nhis_id ? `• NHIS ID: ${(vetModal.pat as any).nhis_id}` : ""} {vetModal.pat?.hmo_name ? `• ${vetModal.pat.hmo_name}` : ""}</div>
+            </div>
+            <button onClick={() => !vetBusy && setVetModal(null)} className="text-white/80 hover:text-white text-xl leading-none px-1">✕</button>
+          </div>
+          <div className="flex flex-wrap gap-2 mt-2 text-[11px]">
+            <span className="bg-white/20 rounded-full px-2 py-0.5">Step 1: Check each drug below</span>
+            <span className="bg-white/20 rounded-full px-2 py-0.5">Step 2: Mark Available / Out of Stock / Substitute</span>
+            <span className="bg-white/20 rounded-full px-2 py-0.5">Step 3: Confirm — Available goes to Cashier, others go back to Doctor</span>
+          </div>
         </div>
-        <div className="p-5">
-          <div className="border rounded-xl overflow-hidden">
-            <table className="w-full text-[13px]">
-              <thead className="bg-gray-50"><tr><th className="text-left p-2.5">Medication</th><th className="text-center p-2.5">Qty</th><th className="text-right p-2.5">Unit Price</th><th className="text-right p-2.5">Total</th></tr></thead>
-              <tbody>
-                {vetModal.priced.map(({ it, unit, qty }) => (
-                  <tr key={it.id} className="border-t">
-                    <td className="p-2.5"><div className="font-bold">{cleanMed(it.medication)}</div><div className="text-[11px] text-gray-500">{[it.dosage, it.frequency, it.duration].filter(Boolean).join(" • ")}</div></td>
-                    <td className="p-2.5 text-center font-bold">{qty}</td>
-                    <td className="p-2.5 text-right">{naira(unit)}</td>
-                    <td className="p-2.5 text-right font-bold">{naira(unit * qty)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <div className="p-5 overflow-y-auto">
+          <div className="space-y-3">
+            {vetModal.priced.map(({ it, stock }) => {
+              const e = vetEdits[it.id];
+              if (!e) return null;
+              const isBack = e.stock_status === "out_of_stock" || e.stock_status === "substitute";
+              return (
+                <div key={it.id} className={`rounded-2xl border p-3 ${isBack ? "border-amber-300 bg-amber-50/50" : "border-gray-200 bg-white"}`}>
+                  <div className="flex flex-wrap justify-between gap-2 items-start">
+                    <div className="min-w-[220px] flex-1">
+                      <div className="font-black text-sm">{cleanMed(it.medication)}</div>
+                      <div className="text-[11px] text-gray-500">{[it.dosage, it.frequency, it.duration, it.instructions].filter(Boolean).join(" • ") || "—"}</div>
+                      <div className="text-[11px] mt-1">Store stock: <b className={stock <= 0 ? "text-red-600" : stock < e.quantity ? "text-amber-600" : "text-emerald-600"}>{stock <= 0 ? "OUT OF STOCK (0)" : `${stock} in store`}</b> • Doctor ordered: <b>{it.quantity ?? 1}</b></div>
+                    </div>
+                    <Badge variant={e.stock_status === "available" ? "secondary" : e.stock_status === "low_stock" ? "outline" : "destructive"}>{e.stock_status === "available" ? "✓ Will go to Cashier" : e.stock_status === "low_stock" ? "⚠️ Low Stock — Will go to Cashier" : e.stock_status === "out_of_stock" ? "↩ Back to Doctor" : "🔄 Substitute — Back to Doctor"}</Badge>
+                  </div>
+                  <div className="grid md:grid-cols-4 gap-2 mt-3">
+                    <div>
+                      <label className="text-[11px] font-bold text-gray-500 uppercase">Availability *</label>
+                      <select value={e.stock_status} onChange={(ev) => setVetEdit(it.id, "stock_status", ev.target.value)} className="w-full mt-1 rounded-lg border bg-white p-2 text-sm font-bold">
+                        <option value="available">✅ Available</option>
+                        <option value="low_stock">⚠️ Low Stock — Still Dispense</option>
+                        <option value="out_of_stock">❌ Out of Stock — Back to Doctor</option>
+                        <option value="substitute">🔄 Substitute — Back to Doctor</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-gray-500 uppercase">Qty to Dispense</label>
+                      <Input type="number" min={1} value={e.quantity} onChange={(ev) => setVetEdit(it.id, "quantity", Number(ev.target.value))} className="mt-1 rounded-lg" />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-gray-500 uppercase">Unit Price ₦</label>
+                      <Input type="number" min={0} value={e.unit / 100} onChange={(ev) => setVetEdit(it.id, "unit", Math.round(Number(ev.target.value) * 100))} className="mt-1 rounded-lg" />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-gray-500 uppercase">Line Total</label>
+                      <div className="mt-1 rounded-lg border bg-gray-50 p-2 text-sm font-black text-center">{naira(e.quantity * e.unit)} {isBack && <span className="block text-[10px] font-normal text-amber-700">Not billed — back to Doctor</span>}</div>
+                    </div>
+                  </div>
+                  {e.stock_status === "substitute" && (
+                    <div className="mt-2">
+                      <label className="text-[11px] font-bold text-amber-700 uppercase">Suggest Alternative Drug for Doctor *</label>
+                      <Input placeholder="e.g. Paracetamol 500mg instead — type alternative drug name" value={e.substitute} onChange={(ev) => setVetEdit(it.id, "substitute", ev.target.value)} className="mt-1 rounded-lg border-amber-300 bg-white" />
+                      <p className="text-[11px] text-amber-700 mt-1">Doctor will see this suggestion and prescribe the alternative. This drug will NOT be billed.</p>
+                    </div>
+                  )}
+                  {e.stock_status === "out_of_stock" && (
+                    <p className="text-[11px] text-amber-700 mt-2">This drug will be sent back to Doctor. Doctor will prescribe an alternative. Patient will NOT be charged for it.</p>
+                  )}
+                </div>
+              );
+            })}
           </div>
-          <div className="grid grid-cols-3 gap-2 mt-3 text-center">
-            <div className="bg-gray-50 rounded-xl p-3"><div className="text-[11px] text-gray-500">Full Total</div><div className="font-black">{naira(vetModal.fullKobo)}</div></div>
-            <div className="bg-emerald-50 rounded-xl p-3"><div className="text-[11px] text-gray-500">{vetModal.payer === "nhis" ? "NHIS Covers 90%" : vetModal.payer === "hmo" ? "HMO Covers 100%" : "Patient Pays"}</div><div className="font-black text-emerald-700">{naira(vetModal.payer === "nhis" ? vetModal.fullKobo - vetModal.patientPays : vetModal.fullKobo)}</div></div>
-            <div className="bg-blue-50 rounded-xl p-3 border border-blue-200"><div className="text-[11px] text-gray-500">{vetModal.payer === "nhis" ? "Patient Pays 10% at Cashier" : vetModal.payer === "hmo" ? "Patient Pays" : "Patient Pays 100% at Cashier"}</div><div className="font-black text-[#0056D2] text-base">{naira(vetModal.patientPays)}</div></div>
+          <div className="mt-4">
+            <label className="text-[11px] font-bold text-gray-500 uppercase">Pharmacy Notes to Doctor / Cashier (optional)</label>
+            <textarea value={vetNotes} onChange={(e) => setVetNotes(e.target.value)} placeholder="e.g. Ciprofloxacin out of stock — suggested Amoxicillin. Aceclofenac available." className="w-full mt-1 rounded-xl border p-2.5 text-sm min-h-[64px]" />
           </div>
-          {vetModal.payer === "nhis" && <p className="text-[11px] text-gray-500 mt-2 text-center">NHIS covers 90%. Patient pays only 10% co-pay at Cashier. After payment, Pharmacy will dispense.</p>}
-          {vetModal.payer === "hmo" && <p className="text-[11px] text-gray-500 mt-2 text-center">HMO covers 100%. No payment. Will go to NHIS Desk for approval.</p>}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3 text-center">
+            <div className="bg-gray-50 rounded-xl p-3"><div className="text-[11px] text-gray-500">Full (All Drugs)</div><div className="font-black">{naira(vetTotals.full)}</div></div>
+            <div className="bg-emerald-50 rounded-xl p-3"><div className="text-[11px] text-gray-500">To Cashier ({vetModal.priced.filter((p) => ["available","low_stock"].includes(vetEdits[p.it.id]?.stock_status)).length} drugs)</div><div className="font-black text-emerald-700">{naira(vetTotals.sent)}</div></div>
+            <div className="bg-amber-50 rounded-xl p-3 border border-amber-200"><div className="text-[11px] text-gray-500">Back to Doctor ({vetModal.priced.filter((p) => ["out_of_stock","substitute"].includes(vetEdits[p.it.id]?.stock_status)).length} drugs)</div><div className="font-black text-amber-700">{naira(vetTotals.back)} — Not Billed</div></div>
+            <div className="bg-blue-50 rounded-xl p-3 border border-blue-300"><div className="text-[11px] text-gray-500">{vetModal.payer === "nhis" ? "Patient Pays 10% at Cashier" : vetModal.payer === "hmo" ? "Patient Pays (HMO)" : "Patient Pays 100%"}</div><div className="font-black text-[#0056D2] text-base">{naira(vetTotals.patientPays)}</div>{vetModal.payer === "nhis" && <div className="text-[10px] text-gray-500">NHIS covers {naira(vetTotals.sent - vetTotals.patientPays)}</div>}</div>
+          </div>
           <div className="flex gap-2 mt-4">
-            <button disabled={vetBusy} onClick={() => setVetModal(null)} className="flex-1 border rounded-full py-2.5 text-sm font-bold">Cancel</button>
-            <button disabled={vetBusy} onClick={confirmVet} className="flex-1 bg-[#0056D2] text-white rounded-full py-2.5 text-sm font-bold">{vetBusy ? "Sending..." : vetModal.payer === "hmo" ? "✓ Confirm & Send to NHIS Desk →" : `✓ Confirm & Send to Cashier — ${naira(vetModal.patientPays)} →`}</button>
+            <button disabled={vetBusy} onClick={() => setVetModal(null)} className="flex-1 border rounded-full py-3 text-sm font-bold">Cancel</button>
+            <button disabled={vetBusy} onClick={confirmVet} className="flex-[2] bg-[#0056D2] text-white rounded-full py-3 text-sm font-bold">{vetBusy ? "Vetting..." : `✓ Confirm Vetting — ${vetModal.priced.filter((p) => ["available","low_stock"].includes(vetEdits[p.it.id]?.stock_status)).length} to Cashier ${naira(vetTotals.patientPays)} • ${vetModal.priced.filter((p) => ["out_of_stock","substitute"].includes(vetEdits[p.it.id]?.stock_status)).length} Back to Doctor →`}</button>
           </div>
+          <p className="text-[11px] text-gray-500 text-center mt-2">Available / Low Stock → Cashier for payment → Dispense after paid. Out of Stock / Substitute → Doctor will prescribe alternative. Patient is never charged for drugs sent back.</p>
         </div>
       </div>
     </div>
