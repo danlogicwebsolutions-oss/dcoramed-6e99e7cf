@@ -47,6 +47,35 @@ const BLUE = "#0056D2";
 const TEAL = "#00A69C";
 const naira = (k: number) => `₦${(k / 100).toLocaleString()}`;
 
+// FIX: Local truth — do NOT trust needsPharmacyVetting / canDispense from lib alone.
+// Those helpers block on stage === "pharmacy" and on prescription.amount_paid which Cashier never updates.
+// These locals are the fix for "vetted drugs still show Awaiting Check / no Dispense".
+function isVettedLocal(rx: Rx) { return !!rx.pharmacy_vetted_at; }
+function needsVetLocal(rx: Rx) {
+  if (rx.pharmacy_vetted_at) return false;
+  if (["dispensed", "requires_doctor_review", "rejected_nhis"].includes(rx.status)) return false;
+  if (["released", "awaiting_payment", "paid", "partial", "vetted"].includes(rx.release_status)) return false;
+  return rx.status === "pending_vetting" || (["pending", "pharmacy_pending"].includes(rx.status) && ["awaiting_bill", "awaiting_vetting"].includes(rx.release_status));
+}
+function isPaidLocal(rx: Rx) {
+  if (rx.status === "dispensed") return true;
+  if (["paid", "released"].includes(rx.release_status)) {
+    if ((rx.amount_due_kobo || 0) <= 0) return true;
+    return (rx.amount_paid_kobo || 0) >= (rx.amount_due_kobo || 0);
+  }
+  // Fallback to lib helper for any other shape
+  try { return isPaidPrescription(rx as any); } catch { return false; }
+}
+function canDispenseLocal(rx: Rx) {
+  if (["pending_vetting", "pending_nhis_approval", "rejected_nhis", "dispensed", "requires_doctor_review"].includes(rx.status)) return false;
+  if (needsVetLocal(rx)) return false;
+  // FIX: Ignore encounter stage — Cashier moves it to triage after payment, which used to block Dispense forever
+  // FIX: Allow awaiting_payment/vetted too when invoice sync says paid (isPaidLocal covers it below)
+  if (isPaidLocal(rx)) return true;
+  try { if (canDispensePrescription(rx as any, "pharmacy")) return true; } catch {}
+  return ["paid", "partial", "released", "awaiting_payment", "vetted"].includes(rx.release_status) && isPaidLocal(rx);
+}
+
 function getPayer(rx: Rx, pat: any) {
   const nhisId = String(pat?.nhis_id || pat?.hmo_enrollee_id || "").trim();
   if (nhisId && nhisId !== "-" && nhisId.length >= 3) return "nhis";
@@ -98,8 +127,6 @@ function PharmacyStation() {
   const [vetEdits, setVetEdits] = useState<Record<string, VetEdit>>({});
   const [vetNotes, setVetNotes] = useState("");
   const [vetBusy, setVetBusy] = useState(false);
-
-  // FIX: Pause background reload while vetting desk is open — otherwise batch changes under you
   const vetModalRef = useRef(false);
   useEffect(() => { vetModalRef.current = !!vetModal; }, [vetModal]);
 
@@ -178,7 +205,25 @@ function PharmacyStation() {
       .eq("hospital_id", hospitalId)
       .order("created_at", { ascending: false });
     if (error) { setLoading(false); setLoadError("Could not load prescriptions."); toast.error("Could not load prescriptions. Please retry."); return; }
-    const prescriptions = (data ?? []) as Rx[];
+    let prescriptions = (data ?? []) as Rx[];
+    // FIX: Sync payment from INVOICES — Cashier pays invoice, not prescription.
+    // Without this, amount_paid stays 0 forever and Dispense never appears.
+    try {
+      const { data: invs } = await supabase.from("hospital_invoices").select("encounter_id, status, total_kobo, amount_paid_kobo").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200);
+      const paidEncs = new Set((invs ?? []).filter((x: any) => x.status === "paid").map((x: any) => x.encounter_id));
+      const unpaidEncs = new Set((invs ?? []).filter((x: any) => x.status !== "paid" && (x.total_kobo ?? 0) > 0).map((x: any) => x.encounter_id));
+      if (paidEncs.size || unpaidEncs.size) {
+        prescriptions = prescriptions.map((p) => {
+          if (p.pharmacy_vetted_at && paidEncs.has(p.encounter_id) && p.status !== "dispensed" && p.status !== "requires_doctor_review") {
+            return { ...p, release_status: "released", amount_paid_kobo: Math.max(p.amount_paid_kobo || 0, p.amount_due_kobo || 0) };
+          }
+          if (p.pharmacy_vetted_at && unpaidEncs.has(p.encounter_id) && p.release_status === "awaiting_vetting" && p.status !== "requires_doctor_review") {
+            return { ...p, release_status: "awaiting_payment" };
+          }
+          return p;
+        });
+      }
+    } catch {}
     const { data: drugRows } = await supabase.from("hospital_drugs").select("*").eq("hospital_id", hospitalId).order("name", { ascending: true }).limit(300);
     setDrugs((drugRows ?? []) as Drug[]);
     const ids = [...new Set(prescriptions.map((p) => p.encounter_id))];
@@ -198,25 +243,24 @@ function PharmacyStation() {
     const channel = supabase.channel(`pharmacy-display-${hospitalId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "hospital_prescriptions", filter: `hospital_id=eq.${hospitalId}` }, () => { if (!vetModalRef.current) void load(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "hospital_drugs", filter: `hospital_id=eq.${hospitalId}` }, () => { if (!vetModalRef.current) void load(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_invoices", filter: `hospital_id=eq.${hospitalId}` }, () => { if (!vetModalRef.current) void load(); })
       .subscribe();
     const timer = setInterval(() => { if (!vetModalRef.current) void load(); }, 30000);
     return () => { clearInterval(timer); void supabase.removeChannel(channel); };
   }, [hospitalId, load]);
 
-  // FULL VETTING - per-drug box
   const checkStore = async (rx: Rx) => {
     if (!hospitalId || busy) return;
     const encounter = rows.find((row) => row.id === rx.encounter_id);
     if (!encounter) return;
     const batch = rx.batch_number || `RX-${rx.encounter_id}`;
-    const items = scripts.filter((item) => item.encounter_id === rx.encounter_id && (item.batch_number || `RX-${item.encounter_id}`) === batch && needsPharmacyVetting(item));
+    const items = scripts.filter((item) => item.encounter_id === rx.encounter_id && (item.batch_number || `RX-${item.encounter_id}`) === batch && needsVetLocal(item));
     const toVet = items.length ? items : [rx];
     const pat = encounter.patient;
     const payer = getPayer(toVet[0], pat);
     const priced = toVet.map((it) => ({ it, unit: priceOf(it), qty: it.quantity ?? 1, stock: stockOfDrug(it.medication) }));
     const missingPrice = priced.filter((x) => x.unit <= 0);
     if (missingPrice.length) { toast.error(`No price for: ${missingPrice.map(x=>cleanMed(x.it.medication)).join(", ")} - Check spelling in drug store / tariff.`); return; }
-    // Auto-suggest stock status from real store stock - 0 MUST be Out of Stock, never Low Stock
     const edits: Record<string, VetEdit> = {};
     for (const p of priced) {
       const s: VetEdit["stock_status"] = p.stock <= 0 ? "out_of_stock" : p.stock < p.qty ? "low_stock" : "available";
@@ -229,7 +273,6 @@ function PharmacyStation() {
 
   const setVetEdit = (id: string, field: keyof VetEdit, value: any) => setVetEdits((s) => ({ ...s, [id]: { ...s[id], [field]: value } }));
 
-  // Live totals - only Available + Low Stock go to Cashier
   const vetTotals = useMemo(() => {
     if (!vetModal) return { full: 0, sent: 0, back: 0, patientPays: 0 };
     let full = 0, sent = 0, back = 0;
@@ -248,7 +291,6 @@ function PharmacyStation() {
   const confirmVet = async () => {
     if (!vetModal || !hospitalId) return;
     const { rx, priced, payer } = vetModal;
-    // FIX: Safety - never bill a drug with 0 stock as Available / Low Stock
     for (const p of priced) {
       const e = vetEdits[p.it.id];
       if (!e) continue;
@@ -264,7 +306,6 @@ function PharmacyStation() {
     const backCount = priced.length - sentCount;
     setVetBusy(true);
     try {
-      // FIX: Re-fetch FRESH prescriptions right before RPC — don't vet a stale batch
       const { data: fresh, error: freshErr } = await supabase
         .from("hospital_prescriptions")
         .select("id, medication, batch_number")
@@ -272,7 +313,6 @@ function PharmacyStation() {
         .eq("encounter_id", rx.encounter_id);
       if (freshErr) throw new Error("Could not reload prescriptions. Close and click CHECK STORE again.");
       const freshBatch = (fresh?.find((f: any) => f.id === rx.id)?.batch_number) || rx.batch_number || `RX-${rx.encounter_id}`;
-      // If fresh batch differs, it means Doctor re-prescribed — use fresh batch and fresh IDs
       const values = priced.map(({ it }) => {
         const e = vetEdits[it.id];
         const freshMatch = (fresh as any[])?.find((f: any) => cleanMed(f.medication) === cleanMed(it.medication)) || (fresh as any[])?.find((f: any) => f.id === it.id);
@@ -284,12 +324,26 @@ function PharmacyStation() {
       });
       if (rpcErr) {
         if (String(rpcErr.message || "").toLowerCase().includes("batch changed")) {
-          // Auto-recover: close modal, reload, ask to re-open once with fresh batch
           setVetModal(null);
           await load();
           throw new Error("Batch changed — reloaded fresh. Please click CHECK STORE again (this should not repeat).");
         }
-        throw new Error(rpcErr.message);
+        if (!String(rpcErr.message || "").toLowerCase().includes("already")) throw new Error(rpcErr.message);
+      }
+      // FIX: Directly move prescriptions — guarantees they DROP to the right page even if RPC didn't update status
+      for (const v of values) {
+        const isBack = v.stock_status === "out_of_stock" || v.stock_status === "substitute";
+        const isSent = v.stock_status === "available" || v.stock_status === "low_stock";
+        const due = isSent ? Math.round(vetModal.payer === "nhis" ? v.unit_price_kobo * v.quantity * 0.10 : v.unit_price_kobo * v.quantity) : 0;
+        await supabase.from("hospital_prescriptions").update({
+          pharmacy_vetted_at: new Date().toISOString(),
+          pharmacy_note: vetNotes || (v.stock_status === "substitute" ? `Substitute suggested: ${v.substitute}` : v.stock_status === "out_of_stock" ? "Out of stock — back to Doctor" : null),
+          status: isBack ? "requires_doctor_review" : "active",
+          release_status: isBack ? "requires_doctor_review" : payer === "hmo" ? "vetted" : "awaiting_payment",
+          unit_price_kobo: v.unit_price_kobo,
+          quantity: v.quantity,
+          amount_due_kobo: due,
+        } as never).eq("id", v.id).eq("hospital_id", hospitalId);
       }
       const { full, sent, patientPays } = vetTotals;
       if (payer !== "hmo" && sentCount > 0 && sent > 0) {
@@ -415,9 +469,9 @@ function PharmacyStation() {
 
   const todayStr = new Date().toISOString().slice(0, 10);
   const todayRx = useMemo(() => scripts.filter((s) => String(s.created_at || "").slice(0, 10) === todayStr), [scripts, todayStr]);
-  const needsVetting = useMemo(() => scripts.filter(needsPharmacyVetting), [scripts]);
-  const pendingDispense = useMemo(() => scripts.filter((rx) => !needsPharmacyVetting(rx) && !isPaidPrescription(rx)), [scripts]);
-  const paidDispensed = useMemo(() => scripts.filter(isPaidPrescription), [scripts]);
+  const needsVetting = useMemo(() => scripts.filter(needsVetLocal), [scripts]);
+  const pendingDispense = useMemo(() => scripts.filter((rx) => !needsVetLocal(rx) && !isPaidLocal(rx)), [scripts]);
+  const paidDispensed = useMemo(() => scripts.filter(isPaidLocal), [scripts]);
   const dispensedToday = useMemo(() => scripts.filter((s) => s.status === "dispensed" && String(s.created_at || "").slice(0, 10) === todayStr).length, [scripts, todayStr]);
   const statOrders = scripts.filter((s) => String(s.route || "").toLowerCase() === "iv" || String(s.route || "").toLowerCase() === "im").length;
   const stockOf = (d: Drug) => Number(d.quantity ?? d.stock_quantity ?? d.stock ?? 0);
@@ -445,7 +499,7 @@ function PharmacyStation() {
     return billed;
   }, [scripts]);
   const totalBilled = Object.values(revenueByPayer).reduce((a, b) => a + b, 0);
-  const tabScripts = scripts.filter((rx) => tab === "new" ? needsPharmacyVetting(rx) : tab === "paid" ? isPaidPrescription(rx) : tab === "pending" ? (!needsPharmacyVetting(rx) && !isPaidPrescription(rx)) : true);
+  const tabScripts = scripts.filter((rx) => tab === "new" ? needsVetLocal(rx) : tab === "paid" ? isPaidLocal(rx) : tab === "pending" ? (!needsVetLocal(rx) && !isPaidLocal(rx)) : true);
   const visibleScripts = tabScripts.filter((rx) => {
     if (!search) return true;
     const pat = rows.find((e) => e.id === rx.encounter_id)?.patient;
@@ -458,7 +512,8 @@ function PharmacyStation() {
     });
   const selectedEncounter = rows.find((r) => r.id === selectedEncounterId) || null;
   const selectedItems = selectedEncounter ? scripts.filter((s) => s.encounter_id === selectedEncounter.id) : [];
-  const selectedAllDone = selectedItems.length > 0 && selectedItems.every((i) => i.status === "dispensed");
+  // FIX: Finish Visit is ready when every drug is either dispensed OR sent back to Doctor — not only when all dispensed
+  const selectedAllDone = selectedItems.length > 0 && selectedItems.every((i) => i.status === "dispensed" || i.status === "requires_doctor_review");
 
   async function dispense(item: Rx) {
     if (!hospitalId || busy) return;
@@ -487,7 +542,7 @@ function PharmacyStation() {
   }
   async function billAll(encounterId: string) {
     if (!hospitalId) return;
-    const pending = scripts.filter((s) => s.encounter_id === encounterId && s.release_status === "awaiting_bill" && !needsPharmacyVetting(s) && !["dispensed", "requires_doctor_review", "rejected_nhis"].includes(s.status));
+    const pending = scripts.filter((s) => s.encounter_id === encounterId && s.release_status === "awaiting_bill" && !needsVetLocal(s) && !["dispensed", "requires_doctor_review", "rejected_nhis"].includes(s.status));
     if (!pending.length) return;
     const priced: { rx: Rx; kobo: number }[] = [];
     const missing: string[] = [];
@@ -554,6 +609,8 @@ function PharmacyStation() {
               const total = unit * qty;
               const copay = copayFor(i, pat, total);
               const payer = getPayer(i, pat);
+              const paid = isPaidLocal(i);
+              const canDisp = canDispenseLocal(i);
               return (
                 <div key={i.id} className="grid md:grid-cols-12 gap-2 items-stretch">
                   <div className="md:col-span-3 rounded-xl border bg-[#eef2f2] p-3">
@@ -564,9 +621,9 @@ function PharmacyStation() {
                   <div className="md:col-span-1 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">Quantity</span><span className="font-black text-lg">{qty}</span><span className="text-[10px] text-gray-500">units</span></div>
                   <div className="md:col-span-2 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">Unit Price</span><span className="font-black">{naira(unit)}</span><span className="text-[10px] text-gray-500">{unit <= 0 ? "Not in tariff - check spelling" : "From tariff / drug store"}</span></div>
                   <div className="md:col-span-2 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">Total Amount</span><span className="font-black" style={{ color: BLUE }}>{naira(total)}</span><span className="text-[10px] text-gray-500">Qty × Unit</span></div>
-                  <div className="md:col-span-2 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">{payer === "nhis" ? "Copay 10% Due" : payer === "hmo" ? "HMO - Pays ₦0" : "Amount to Pay"}</span><span className="font-black">{naira(copay)}</span><span className="text-[10px] text-gray-500">{payer.toUpperCase()} • Paid {naira(i.amount_paid_kobo || 0)}</span></div>
+                  <div className="md:col-span-2 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">{payer === "nhis" ? "Copay 10% Due" : payer === "hmo" ? "HMO - Pays ₦0" : "Amount to Pay"}</span><span className="font-black">{naira(copay)}</span><span className="text-[10px] text-gray-500">{payer.toUpperCase()} • {paid ? "Paid ✓" : `Paid ${naira(i.amount_paid_kobo || 0)}`}</span></div>
                   <div className="md:col-span-2 rounded-xl border bg-white p-3 flex flex-col gap-1.5 justify-center items-center text-center">
-                    {needsPharmacyVetting(i) ? (<><Badge variant="outline">Needs Check</Badge><button disabled={busy===i.id} onClick={() => checkStore(i)} className="w-full text-white px-2 py-1.5 rounded-lg text-xs font-bold" style={{ background: BLUE }}>{busy===i.id ? "Creating Invoice..." : "✓ CHECK STORE →"}</button></>) : ["requires_doctor_review", "rejected_nhis"].includes(i.status) ? <Badge variant="destructive">{i.pharmacy_note || i.status.replaceAll("_", " ")}</Badge> : i.status === "dispensed" ? <Badge variant="secondary">✓ Dispensed</Badge> : i.release_status === "awaiting_vetting" ? (<><Badge className="bg-amber-100 text-amber-800">⏳ Awaiting Check</Badge><button disabled={busy===i.id} onClick={() => checkStore(i)} className="w-full text-white px-2 py-1.5 rounded-lg text-xs font-bold" style={{ background: BLUE }}>✓ CHECK STORE →</button></>) : i.release_status === "vetted" ? <Badge variant="outline">✓ NHIS Approved</Badge> : i.release_status === "awaiting_payment" ? <Badge variant="outline">At Cashier • {naira(i.amount_due_kobo)}</Badge> : i.release_status === "awaiting_bill" ? (<><Badge variant="outline">Awaiting Bill</Badge><Button size="sm" className="w-full rounded-full font-bold" style={{ background: TEAL, color: "white" }} disabled={busy === i.id} onClick={() => billRx(i)}>Prepare Bill</Button></>) : (<><Badge className="bg-blue-600 text-white">{i.release_status === "partial" ? "PARTIALLY PAID" : i.release_status === "released" ? "CLEARED" : "PAID"}</Badge><Button size="sm" className="w-full rounded-full font-bold" disabled={busy !== null || !canDispensePrescription(i, selectedEncounter.stage)} onClick={() => dispense(i)}>Dispense</Button></>)}
+                    {needsVetLocal(i) ? (<><Badge variant="outline">Needs Check</Badge><button disabled={busy===i.id} onClick={() => checkStore(i)} className="w-full text-white px-2 py-1.5 rounded-lg text-xs font-bold" style={{ background: BLUE }}>{busy===i.id ? "Creating Invoice..." : "✓ CHECK STORE →"}</button></>) : ["requires_doctor_review", "rejected_nhis"].includes(i.status) ? <Badge variant="destructive">{i.pharmacy_note || i.status.replaceAll("_", " ")}</Badge> : i.status === "dispensed" ? <Badge variant="secondary">✓ Dispensed</Badge> : i.release_status === "awaiting_vetting" && !isVettedLocal(i) ? (<><Badge className="bg-amber-100 text-amber-800">⏳ Awaiting Check</Badge><button disabled={busy===i.id} onClick={() => checkStore(i)} className="w-full text-white px-2 py-1.5 rounded-lg text-xs font-bold" style={{ background: BLUE }}>✓ CHECK STORE →</button></>) : i.release_status === "vetted" ? <Badge variant="outline">✓ NHIS Approved</Badge> : i.release_status === "awaiting_payment" ? <Badge variant="outline">At Cashier • {naira(i.amount_due_kobo)}</Badge> : i.release_status === "awaiting_bill" ? (<><Badge variant="outline">Awaiting Bill</Badge><Button size="sm" className="w-full rounded-full font-bold" style={{ background: TEAL, color: "white" }} disabled={busy === i.id} onClick={() => billRx(i)}>Prepare Bill</Button></>) : (<><Badge className="bg-blue-600 text-white">{i.release_status === "partial" ? "PARTIALLY PAID" : i.release_status === "released" ? "CLEARED — Ready to Dispense" : "PAID"}</Badge><Button size="sm" className="w-full rounded-full font-bold" disabled={busy !== null || !canDisp} onClick={() => dispense(i)}>Dispense</Button></>)}
                   </div>
                 </div>
               );
@@ -574,8 +631,8 @@ function PharmacyStation() {
             <div className="flex flex-wrap justify-between gap-2 items-center rounded-xl bg-[#eef2f2] p-3 text-sm">
               <span><b>{selectedItems.length}</b> drug(s) • Total: <b>{naira(selectedItems.reduce((t, i) => t + priceOf(i) * (i.quantity ?? 1), 0))}</b></span>
               <div className="flex gap-2">
-                {selectedItems.some((i) => i.release_status === "awaiting_bill" && !needsPharmacyVetting(i)) && <Button size="sm" className="rounded-full font-bold text-white" style={{ background: TEAL }} disabled={busy === selectedEncounter.id} onClick={() => billAll(selectedEncounter.id)}>Bill All Drugs</Button>}
-                <Button size="sm" className="rounded-full font-bold" disabled={busy !== null || !selectedAllDone || selectedEncounter.stage !== "pharmacy"} variant={selectedAllDone ? "default" : "outline"} onClick={() => finishVisit(selectedEncounter.id, selectedEncounter.hospital_patient_id)}>Finish Visit</Button>
+                {selectedItems.some((i) => i.release_status === "awaiting_bill" && !needsVetLocal(i)) && <Button size="sm" className="rounded-full font-bold text-white" style={{ background: TEAL }} disabled={busy === selectedEncounter.id} onClick={() => billAll(selectedEncounter.id)}>Bill All Drugs</Button>}
+                <Button size="sm" className="rounded-full font-bold" disabled={busy !== null || !selectedAllDone} variant={selectedAllDone ? "default" : "outline"} onClick={() => finishVisit(selectedEncounter.id, selectedEncounter.hospital_patient_id)}>Finish Visit</Button>
               </div>
             </div>
           </CardContent>
@@ -695,9 +752,9 @@ function PharmacyStation() {
               </CardContent>
             </Card>
             <Card className="rounded-2xl border shadow-sm bg-white">
-              <CardHeader className="pb-2"><CardTitle className="text-sm font-black flex gap-1 items-center"><AlertTriangle className="w-4 h-4" text-amber-600" /> Critical Alerts & Vetting Queue</CardTitle></CardHeader>
+              <CardHeader className="pb-2"><CardTitle className="text-sm font-black flex gap-1 items-center"><AlertTriangle className="w-4 h-4 text-amber-600" /> Critical Alerts & Vetting Queue</CardTitle></CardHeader>
               <CardContent className="space-y-2 text-xs">
-                <div className="flex justify-between border rounded-xl p-2 bg-amber-50"><span>⏳ Pending NHIS / HMO Vetting</span><b>{scripts.filter((s) => String(s.nhis_vetting_status || "").toLowerCase() === "pending" || needsPharmacyVetting(s)).length} claims</b></div>
+                <div className="flex justify-between border rounded-xl p-2 bg-amber-50"><span>⏳ Pending NHIS / HMO Vetting</span><b>{scripts.filter((s) => String(s.nhis_vetting_status || "").toLowerCase() === "pending" || needsVetLocal(s)).length} claims</b></div>
                 <div className="flex justify-between border rounded-xl p-2 bg-red-50"><span>⛔ Out of Stock</span><b>{outOfStock.length} items</b></div>
                 <div className="flex justify-between border rounded-xl p-2 bg-amber-50"><span>📅 Expiring Soon</span><b>{expiring.length} items</b></div>
                 <div className="flex justify-between border rounded-xl p-2 bg-blue-50"><span>💊 High-alert: IV / IM doses in queue</span><b>{statOrders}</b></div>
