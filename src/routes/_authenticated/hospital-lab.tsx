@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { HospitalLabResults } from "@/components/lab/hospital-lab-results";
 import { labReportError } from "@/lib/hospital-lab-report";
 import { toast } from "sonner";
-import { Building2, CheckCircle2, Clock, ExternalLink, FileCheck, FlaskConical, Loader2, Pencil, RefreshCw, Search, Send, TestTube2, ArrowRight, TrendingUp, Wallet } from "lucide-react";
+import { CheckCircle2, Clock, ExternalLink, FileCheck, FlaskConical, Loader2, Pencil, Search, Send, TestTube2, TrendingUp } from "lucide-react";
 import StaffSessionBanner from "@/components/StaffSessionBanner";
 
 export const Route = createFileRoute("/_authenticated/hospital-lab")({
@@ -78,10 +78,8 @@ function HospitalLab() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const hospitalId = ctx.hospital?.id ?? null;
-  const hospitalName = ctx.hospital?.name ?? "D-Coramed Hospital";
   const [orders, setOrders] = useState<LabOrder[]>([]);
   const [loading, setLoading] = useState(true);
-  // FIX: Lab person lands straight on Dashboard, not Pending
   const [tab, setTab] = useState("dashboard");
   const [query, setQuery] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<LabOrder | null>(null);
@@ -130,7 +128,6 @@ function HospitalLab() {
 
   useEffect(() => { void loadLabOrders(); }, [loadLabOrders]);
 
-  // Auto-update — Dashboard + Queue update by themselves, no Refresh needed
   useEffect(() => {
     if (!hospitalId) return;
     let t: any = null;
@@ -221,7 +218,6 @@ function HospitalLab() {
     return !term || order.patient?.full_name?.toLowerCase().includes(term) || order.patient?.mrn?.toLowerCase().includes(term) || order.tests.join(" ").toLowerCase().includes(term);
   });
 
-  // ===== DASHBOARD — REAL DATA ONLY (replaces screenshot mock 1050 / 100%) =====
   const todayStr = new Date().toISOString().slice(0, 10);
   const todayOrders = useMemo(() => orders.filter((o) => String(o.created_at || "").slice(0, 10) === todayStr), [orders, todayStr]);
   const inProgress = useMemo(() => orders.filter((o) => o.status === "in_progress"), [orders]);
@@ -243,34 +239,11 @@ function HospitalLab() {
     return [...m.entries()].map(([name, count]) => ({ name, count, pct: Math.round((count / total) * 100) })).sort((a, b) => b.count - a.count).slice(0, 5);
   }, [orders]);
   const completionPct = orders.length ? Math.round((completedOrders.length / orders.length) * 100) : 0;
-  const workflow = useMemo(() => {
-    const total = Math.max(1, orders.length);
-    return [
-      { label: "Doctor → Lab (Orders Received)", pct: 100, val: `${orders.length} orders` },
-      { label: "Lab → In Progress (Some tests sent)", pct: Math.round(((inProgress.length + completedOrders.length) / total) * 100), val: `${inProgress.length + completedOrders.length} started` },
-      { label: "Lab → Result Completed", pct: completionPct, val: `${completedOrders.length} completed` },
-      { label: "Lab → Doctor Review (Sent)", pct: completionPct, val: `${completedOrders.length} sent` },
-    ];
-  }, [orders, inProgress, completedOrders, completionPct]);
 
   return (
     <HospitalPortalShell module="private_emr" ctx={ctx} title="Laboratory & Pathology Suite" description="Manage laboratory requisitions, capture structured parameter results, attach reports, and publish findings." allowed={["lab_scientist", "hospital_admin", "doctor", "nurse"]}>
       <StaffSessionBanner />
       <div className="space-y-6">
-        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-[#0056D2] bg-[#0056D2] p-6 text-white md:flex-row md:items-center">
-          <div>
-            <div className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-100"><Building2 className="h-4 w-4" />{hospitalName} · Medical Laboratory & Pathology</div>
-            <h1 className="text-2xl font-black tracking-tight">Laboratory Workstation & Analysis Center</h1>
-            <p className="mt-1 text-xs text-blue-50">Record measured results, verify applicable reference intervals, and sign off reports.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={() => go("/hospital-doctor")} className="gap-2 border-blue-600 bg-white text-xs font-bold text-[#0056D2] hover:bg-white cursor-pointer">Doctor →</Button>
-            <Button type="button" onClick={() => go("/hospital-pharmacy")} className="gap-2 border-blue-600 bg-[#00A69C] text-xs font-bold text-white hover:bg-[#00A69C] cursor-pointer">Pharmacy →</Button>
-            <Button type="button" onClick={() => go("/hospital-billing")} className="gap-2 border-blue-600 bg-white text-xs font-bold text-[#0056D2] hover:bg-white cursor-pointer">Billing →</Button>
-            <Button type="button" onClick={() => void loadLabOrders()} variant="outline" className="gap-2 border-blue-600 bg-[#0056D2] text-xs font-bold text-white hover:bg-[#0056D2] cursor-pointer"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />Refresh queue</Button>
-          </div>
-        </section>
-
         <Tabs value={tab} onValueChange={setTab} className="space-y-5">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <TabsList className="h-auto rounded-2xl border bg-white p-1.5 flex flex-wrap">
@@ -281,16 +254,16 @@ function HospitalLab() {
             <div className="relative w-full sm:max-w-sm"><Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search patient, MRN, or test" className="rounded-xl bg-white pl-9" /></div>
           </div>
 
-          {/* ===== DASHBOARD TAB — Lab lands here straight after login ===== */}
           <TabsContent value="dashboard" className="mt-0 space-y-4">
+            {/* CLICKABLE ANALYTICS — every tile routes */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <MetricCard title="Total Samples Today" value={todayOrders.length} icon={<TestTube2 className="h-6 w-6" />} tone="blue" />
-              <MetricCard title="Pending lab tests" value={pendingOrders.length} icon={<Clock className="h-6 w-6" />} tone="amber" />
-              <MetricCard title="In Progress (Partially Sent)" value={inProgress.length} icon={<FlaskConical className="h-6 w-6" />} tone="blue" />
-              <MetricCard title="Completed results" value={completedOrders.length} icon={<FileCheck className="h-6 w-6" />} tone="teal" />
+              <MetricCard title="Total Samples Today" value={todayOrders.length} icon={<TestTube2 className="h-6 w-6" />} tone="blue" hint="Open pending queue →" onClick={() => setTab("pending")} />
+              <MetricCard title="Pending lab tests" value={pendingOrders.length} icon={<Clock className="h-6 w-6" />} tone="amber" hint="Open pending queue →" onClick={() => setTab("pending")} />
+              <MetricCard title="In Progress (Partially Sent)" value={inProgress.length} icon={<FlaskConical className="h-6 w-6" />} tone="blue" hint="Open pending queue →" onClick={() => setTab("pending")} />
+              <MetricCard title="Completed results" value={completedOrders.length} icon={<FileCheck className="h-6 w-6" />} tone="teal" hint="Open completed →" onClick={() => setTab("completed")} />
             </div>
-            <div className="grid gap-4 lg:grid-cols-3">
-              <Card className="rounded-2xl border-slate-200 bg-white shadow-sm">
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Card className="rounded-2xl border-slate-200 bg-white shadow-sm cursor-pointer hover:shadow-md hover:border-blue-200 transition-shadow" onClick={() => setTab("pending")}>
                 <CardHeader className="pb-2"><CardTitle className="text-sm font-black flex gap-1 items-center"><TrendingUp className="h-4 w-4" style={{ color: BLUE }} /> Sample Throughput — Last 7 Days (Real)</CardTitle></CardHeader>
                 <CardContent>
                   <div className="flex items-end gap-2 h-[120px]">
@@ -302,11 +275,11 @@ function HospitalLab() {
                       </div>
                     ))}
                   </div>
-                  <p className="text-[11px] text-gray-500 mt-2">Blue = total orders that day. Teal = all completed. Numbers = completed / total.</p>
-                  <Button type="button" size="sm" className="w-full mt-3 rounded-full font-bold cursor-pointer" style={{ background: BLUE, color: "white" }} onClick={() => setTab("pending")}>Work Queue →</Button>
+                  <p className="text-[11px] text-gray-500 mt-2">Blue = total orders that day. Teal = all completed. Numbers = completed / total. Tap card to open Pending queue.</p>
+                  <Button type="button" size="sm" className="w-full mt-3 rounded-full font-bold cursor-pointer" style={{ background: BLUE, color: "white" }} onClick={(e) => { e.stopPropagation(); setTab("pending"); }}>Work Queue →</Button>
                 </CardContent>
               </Card>
-              <Card className="rounded-2xl border-slate-200 bg-white shadow-sm">
+              <Card className="rounded-2xl border-slate-200 bg-white shadow-sm cursor-pointer hover:shadow-md hover:border-blue-200 transition-shadow" onClick={() => setTab("pending")}>
                 <CardHeader className="pb-2"><CardTitle className="text-sm font-black">🧪 Test Volume by Test (Real)</CardTitle></CardHeader>
                 <CardContent className="space-y-2">
                   {byTest.length === 0 && <p className="text-xs text-gray-500">No lab orders yet.</p>}
@@ -317,35 +290,10 @@ function HospitalLab() {
                     </div>
                   ))}
                   <div className="flex justify-between text-xs font-bold border-t pt-2"><span>Completion Rate</span><span>{completionPct}%</span></div>
-                  <Button type="button" size="sm" variant="outline" className="w-full rounded-full font-bold cursor-pointer" onClick={() => setTab("completed")}>View Completed →</Button>
-                </CardContent>
-              </Card>
-              <Card className="rounded-2xl border-slate-200 bg-white shadow-sm">
-                <CardHeader className="pb-2"><CardTitle className="text-sm font-black">🔗 Hospital Workflow Integration</CardTitle></CardHeader>
-                <CardContent className="space-y-3">
-                  {workflow.map((w) => (
-                    <div key={w.label}>
-                      <div className="flex justify-between text-xs"><span>{w.label}</span><b>{w.pct}% • {w.val}</b></div>
-                      <div className="h-2.5 bg-[#eef2f2] rounded-full overflow-hidden mt-1"><div className="h-full rounded-full" style={{ width: `${w.pct}%`, background: TEAL }} /></div>
-                    </div>
-                  ))}
-                  <div className="flex gap-2 pt-1">
-                    <Button type="button" size="sm" variant="outline" className="flex-1 rounded-full font-bold cursor-pointer" onClick={() => go("/hospital-doctor")}>Doctor</Button>
-                    <Button type="button" size="sm" variant="outline" className="flex-1 rounded-full font-bold cursor-pointer" onClick={() => go("/hospital-pharmacy")}>Pharmacy</Button>
-                    <Button type="button" size="sm" variant="outline" className="flex-1 rounded-full font-bold cursor-pointer" onClick={() => go("/hospital-billing")}>Billing</Button>
-                  </div>
+                  <Button type="button" size="sm" variant="outline" className="w-full rounded-full font-bold cursor-pointer" onClick={(e) => { e.stopPropagation(); setTab("completed"); }}>View Completed →</Button>
                 </CardContent>
               </Card>
             </div>
-            <div className="bg-white rounded-2xl border shadow-sm p-3 flex flex-wrap gap-2 items-center justify-between text-xs">
-              <span className="font-bold">Workflow:</span>
-              <span className="bg-[#eef2f2] rounded-full px-2 py-1">1. Doctor orders</span><ArrowRight className="h-3 w-3" />
-              <span className="bg-blue-100 text-blue-800 rounded-full px-2 py-1 font-bold">2. Lab enters values</span><ArrowRight className="h-3 w-3" />
-              <span className="bg-amber-100 rounded-full px-2 py-1 font-bold">3. Send per-test</span><ArrowRight className="h-3 w-3" />
-              <span className="bg-teal-100 rounded-full px-2 py-1 font-bold">4. Doctor reviews</span>
-              <span className="ml-auto text-gray-500">Pending: <b className="text-black">{pendingOrders.length}</b> • Today: <b className="text-black">{todayOrders.length}</b></span>
-            </div>
-            {/* Recent pending — click to open editor straight from Dashboard */}
             <Card className="rounded-2xl border-slate-200 bg-white shadow-sm">
               <CardHeader className="pb-2"><CardTitle className="text-sm font-black">⏳ Recent Pending — Tap to Enter Result</CardTitle></CardHeader>
               <CardContent className="space-y-2">
@@ -404,9 +352,16 @@ function HospitalLab() {
   );
 }
 
-function MetricCard({ title, value, icon, tone }: { title: string; value: number; icon: ReactNode; tone: "amber" | "teal" | "blue" }) {
+function MetricCard({ title, value, icon, tone, hint, onClick }: { title: string; value: number; icon: ReactNode; tone: "amber" | "teal" | "blue"; hint: string; onClick: () => void }) {
   const color = { amber: "border-amber-200 bg-amber-50 text-amber-700", teal: "border-blue-100 bg-blue-50 text-[#0056D2]", blue: "border-blue-200 bg-blue-50 text-blue-700" }[tone];
-  return <Card className="rounded-2xl border-slate-200 bg-white shadow-sm"><CardContent className="flex items-center justify-between p-5"><div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">{title}</p><p className="mt-1 text-2xl font-black text-slate-900">{value}</p></div><div className={`grid h-12 w-12 place-items-center rounded-2xl border ${color}`}>{icon}</div></CardContent></Card>;
+  return (
+    <Card onClick={onClick} className="rounded-2xl border-slate-200 bg-white shadow-sm cursor-pointer hover:shadow-md hover:border-blue-200 transition-shadow">
+      <CardContent className="flex items-center justify-between p-5">
+        <div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">{title}</p><p className="mt-1 text-2xl font-black text-slate-900">{value}</p><p className="text-[11px] font-bold text-[#0056D2] mt-1">{hint}</p></div>
+        <div className={`grid h-12 w-12 place-items-center rounded-2xl border ${color}`}>{icon}</div>
+      </CardContent>
+    </Card>
+  );
 }
 
 function OrderList({ orders, pending = false, onOpen, loading }: { orders: LabOrder[]; pending?: boolean; onOpen: (order: LabOrder, editCompleted?: boolean, singleTest?: string) => void; loading: boolean }) {
