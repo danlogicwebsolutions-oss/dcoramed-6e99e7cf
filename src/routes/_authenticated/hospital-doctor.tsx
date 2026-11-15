@@ -77,7 +77,7 @@ function DoctorWorkstation() {
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => new Date());
 
-  useEffect(() => { void db.from("nhis_drugs").select("id, code, name, strength, price_nhis, is_approved").eq("is_approved", true).order("name").then(({data}) => setNhisDrugs(data ?? [])); }, [hospitalId]);
+  useEffect(() => { void db.from("nhis_drugs").select("id, code, name, strength, price_nhis, is_approved").eq("is_approved", true).order("name").then(({data}: { data: Any[] | null }) => setNhisDrugs(data ?? [])); }, [hospitalId]);
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60000);
     return () => clearInterval(t);
@@ -184,7 +184,7 @@ function DoctorWorkstation() {
     if (!selected || !hospitalId || !user) return toast.error("Select a patient first");
     if (!item.medication?.trim()) return toast.error("Enter the medicine name");
     setBusy(true);
-    const _selPatient: any = (typeof selectedPatient !== "undefined" ? selectedPatient : null) ?? (patients as any[])?.find((pp: any) => pp.id === selected?.hospital_patient_id);
+    const _selPatient: any = selected.patient;
       const _payer = String(_selPatient?.payer_type || "").toLowerCase();
       const _isInsurance = ["nhis","hmo"].includes(_payer);
       if (_isInsurance && !showAllDrugs && rxForm?.medication) {
@@ -454,7 +454,7 @@ function DoctorWorkstation() {
                     <div className="mt-3 min-w-0 space-y-3 rounded-lg border border-border p-3 text-sm">
                       <div className="min-w-0">
                         <label className="mb-1 block text-xs font-medium text-muted-foreground">Medication</label>
-                        {(() => { const _pp: any = (patients as any[])?.find((pp: any) => pp.id === selected?.hospital_patient_id); const _pay = String(_pp?.payer_type || "").toLowerCase(); const _ins = ["nhis","hmo"].includes(_pay); if (!_ins) return null; return (<div className="rounded-lg border-2 border-blue-300 bg-blue-50 p-3 space-y-2"><p className="text-xs font-bold text-blue-900">🏥 {_pay.toUpperCase()} Patient — NHIS Drug List Only ({nhisDrugs.length} drugs)</p><p className="text-[11px] text-blue-800">HMO: {_pp?.hmo_name || "—"} · Enrollee: {_pp?.hmo_enrollee_id || _pp?.nhis_id || "—"}</p><div className="flex flex-wrap gap-1">{nhisDrugs.map((d: any) => (<button key={d.id} type="button" onClick={() => setRxForm({ ...rxForm, medication: d.name, generic: `${d.name} ${d.strength}` })} className={`rounded-full border px-2 py-1 text-[11px] ${String(rxForm.medication||"").toLowerCase()===d.name.toLowerCase() ? "bg-blue-600 text-white border-blue-600" : "bg-white border-blue-200"}`}>{d.name} {d.strength} · ₦{d.price_nhis} ✅</button>))}</div><label className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={showAllDrugs} onChange={(e) => setShowAllDrugs(e.target.checked)} /> Show all drugs (override — patient may pay out of pocket)</label>{showAllDrugs && <p className="text-[11px] text-amber-700">⚠️ Override ON — non-NHIS drug will NOT be covered by HMO/NHIS</p>}</div>); })()}
+                        {(() => { const _pp: any = selected?.patient; const _pay = String(_pp?.payer_type || "").toLowerCase(); const _ins = ["nhis","hmo"].includes(_pay); if (!_ins) return null; return (<div className="rounded-lg border-2 border-blue-300 bg-blue-50 p-3 space-y-2"><p className="text-xs font-bold text-blue-900">🏥 {_pay.toUpperCase()} Patient — NHIS Drug List Only ({nhisDrugs.length} drugs)</p><p className="text-[11px] text-blue-800">HMO: {_pp?.hmo_name || "—"} · Enrollee: {_pp?.hmo_enrollee_id || _pp?.nhis_id || "—"}</p><div className="flex flex-wrap gap-1">{nhisDrugs.map((d: any) => (<button key={d.id} type="button" onClick={() => setRxForm({ ...rxForm, medication: d.name, generic: `${d.name} ${d.strength}` })} className={`rounded-full border px-2 py-1 text-[11px] ${String(rxForm.medication||"").toLowerCase()===d.name.toLowerCase() ? "bg-blue-600 text-white border-blue-600" : "bg-white border-blue-200"}`}>{d.name} {d.strength} · ₦{d.price_nhis} ✅</button>))}</div><label className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={showAllDrugs} onChange={(e) => setShowAllDrugs(e.target.checked)} /> Show all drugs (override — patient may pay out of pocket)</label>{showAllDrugs && <p className="text-[11px] text-amber-700">⚠️ Override ON — non-NHIS drug will NOT be covered by HMO/NHIS</p>}</div>); })()}
                         <MedicationSearch
                           value={rxForm.medication ?? ""}
                           onSelect={(m) => setRxForm({ ...rxForm, medication: m.drugName, generic: m.genericName })}

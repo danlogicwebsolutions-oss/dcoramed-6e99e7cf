@@ -48,8 +48,8 @@ function resolvePayer(patient: any, items: VettingRx[]): string {
 // FIX 2: ?? does NOT skip 0. If prescription price is 0, fall back to drug store / tariff.
 function priceOf(rx: VettingRx, drug: Drug | undefined, svcPrice: ServicePrice | undefined): number {
   if (Number(rx.unit_price_kobo) > 0) return Number(rx.unit_price_kobo);
-  if (Number(drug?.unit_price_kobo) > 0) return Number(drug!.unit_price_kobo);
-  if (Number(svcPrice?.price_kobo) > 0) return Number(svcPrice!.price_kobo);
+  if (Number(drug?.unit_price_kobo) > 0) return Number(drug?.unit_price_kobo);
+  if (Number(svcPrice?.price_kobo) > 0) return Number(svcPrice?.price_kobo);
   return 0;
 }
 
@@ -85,8 +85,6 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
         const key = name.trim().toLowerCase();
         if (!svc.some((s) => s.name.toLowerCase() === key)) svc.push({ name: name.trim(), price_kobo, source, category });
       };
-      const hp = await supabase.from("hospital_price_list").select("name, price_kobo, category").eq("hospital_id", hospitalId);
-      for (const r of (hp.data ?? []) as any[]) pushSvc(r.name, Number(r.price_kobo) || 0, "hospital_price_list", r.category || "Service");
       const sp = await supabase.from("hospital_service_prices").select("name, amount_kobo").eq("hospital_id", hospitalId).eq("is_active", true);
       for (const r of (sp.data ?? []) as any[]) pushSvc(r.name, Number(r.amount_kobo) || 0, "hospital_service_prices", "Service");
       const hnp = await supabase.from("hospital_nhis_price_list").select("service_name, nhis_price, private_price, category").eq("hospital_id", hospitalId);
@@ -94,8 +92,6 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
         const naira = payer === "nhis" ? (r.nhis_price ?? r.private_price) : (r.private_price ?? r.nhis_price);
         pushSvc(r.service_name, Math.round(Number(naira || 0) * 100), "hospital_nhis_price_list", r.category || "Service");
       }
-      const nhis = await supabase.from("nhis_tariffs").select("drug, price").eq("hospital_id", hospitalId);
-      for (const r of (nhis.data ?? []) as any[]) pushSvc(r.drug, Math.round(Number(r.price || 0) * 100), "nhis_tariffs", "Drug");
       const hmo = await supabase.from("hmo_tariffs").select("name, price, category").eq("hospital_id", hospitalId);
       for (const r of (hmo.data ?? []) as any[]) pushSvc(r.name, Math.round(Number(r.price || 0) * 100), "hmo_tariffs", r.category || "Drug");
       const hh = await supabase.from("hospital_hmo_tariffs").select("item_name, amount_kobo, category, hmo_id").eq("hospital_id", hospitalId);
@@ -152,7 +148,7 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
         const res1 = await supabase.from("hospital_invoices").insert({
           hospital_id: hospitalId, encounter_id: encounterId,
           total_kobo: copayKobo, amount_paid_kobo: 0, status: "unpaid",
-          payer_type: "nhis", notes: `NHIS co-pay 10% of ₦${(fullKobo/100).toLocaleString()} for batch ${batch}. Full: ₦${(fullKobo/100).toLocaleString()} | Patient pays: ₦${(copayKobo/100).toLocaleString()} | NHIS covers 90%. ${notes}`,
+          payer_type: "nhis",
         }).select("id").single();
         invErr = res1.error; invId = res1.data?.id ?? null;
         if (invErr) {
@@ -182,7 +178,7 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
         const res1 = await supabase.from("hospital_invoices").insert({
           hospital_id: hospitalId, encounter_id: encounterId,
           total_kobo: fullKobo, amount_paid_kobo: 0, status: "unpaid",
-          payer_type: "private", notes: `Private - full payment for batch ${batch}. ${notes}`,
+          payer_type: "private",
         }).select("id").single();
         invErr = res1.error; invId = res1.data?.id ?? null;
         if (invErr) {

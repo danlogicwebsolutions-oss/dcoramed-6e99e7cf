@@ -148,8 +148,6 @@ function PharmacyStation() {
       const m = new Map<string, number>();
       const { data: dr } = await supabase.from("hospital_drugs").select("name, unit_price_kobo").eq("hospital_id", hospitalId).eq("is_active", true);
       for (const d of dr ?? []) if ((d as any).unit_price_kobo != null) m.set(`drug:${String((d as any).name || "").trim().toLowerCase()}`, (d as any).unit_price_kobo);
-      const { data: hp } = await supabase.from("hospital_price_list").select("name, price_kobo, category").eq("hospital_id", hospitalId);
-      for (const p of (hp ?? []) as any[]) m.set(`service:${String(p.name || "").trim().toLowerCase()}`, Number(p.price_kobo) || 0);
       const { data: sp } = await supabase.from("hospital_service_prices").select("name, amount_kobo").eq("hospital_id", hospitalId).eq("is_active", true);
       for (const p of (sp ?? []) as any[]) m.set(`service:${String(p.name || "").trim().toLowerCase()}`, p.amount_kobo);
       const { data: hnp } = await supabase.from("hospital_nhis_price_list").select("service_name, nhis_price, private_price, category").eq("hospital_id", hospitalId);
@@ -157,8 +155,6 @@ function PharmacyStation() {
         const price = Number(n.nhis_price ?? n.private_price ?? 0) * 100;
         m.set(`service:${String(n.service_name || "").trim().toLowerCase()}`, Math.round(price));
       }
-      const { data: nhis } = await supabase.from("nhis_tariffs").select("drug, price").eq("hospital_id", hospitalId);
-      for (const n of (nhis ?? []) as any[]) m.set(`drug:${String(n.drug || "").trim().toLowerCase()}`, Math.round(Number(n.price || 0) * 100));
       const { data: hmo } = await supabase.from("hmo_tariffs").select("name, price, category").eq("hospital_id", hospitalId);
       for (const h of (hmo ?? []) as any[]) {
         const cat = String(h.category || "").toLowerCase();
@@ -213,7 +209,7 @@ function PharmacyStation() {
     if (!hospitalId) return;
     const { data, error } = await supabase
       .from("hospital_prescriptions")
-      .select("id, encounter_id, medication, dosage, frequency, duration, quantity, instructions, status, unit_price_kobo, release_status, amount_due_kobo, amount_paid_kobo, payer_type, copay_percent, preauth_code, batch_number, pharmacy_vetted_at, pharmacy_note, route, created_at, nhis_vetting_status")
+      .select("id, encounter_id, medication, dosage, frequency, duration, quantity, instructions, status, unit_price_kobo, release_status, amount_due_kobo, amount_paid_kobo, payer_type, copay_percent, preauth_code, batch_number, pharmacy_vetted_at, pharmacy_note, route, created_at, nhis_approval_status")
       .eq("hospital_id", hospitalId)
       .order("created_at", { ascending: false });
     if (error) { setLoading(false); setLoadError("Could not load prescriptions."); toast.error("Could not load prescriptions. Please retry."); return; }
