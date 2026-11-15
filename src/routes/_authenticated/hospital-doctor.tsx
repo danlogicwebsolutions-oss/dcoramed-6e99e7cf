@@ -98,7 +98,6 @@ function getAiSuggestions(text: string) {
   if (t.includes("skin") || t.includes("rash") || t.includes("dermat") || t.includes("itch")) hits.push(...AI_RX_KB.skin.meds.map((m) => ({ ...m, warning: AI_RX_KB.skin.warning, matched: "Skin" })));
   if (t.includes("pain") || t.includes("headache") || t.includes("myalgia") || t.includes("body pain")) hits.push(...AI_RX_KB.pain.meds.map((m) => ({ ...m, warning: AI_RX_KB.pain.warning, matched: "Pain" })));
   if (hits.length === 0 && (t.includes("fever") || t.includes("temperature"))) hits.push(...AI_RX_KB.fever.meds.map((m) => ({ ...m, warning: AI_RX_KB.fever.warning, matched: "Fever" })));
-  // De-duplicate by medication
   const seen = new Set<string>(); return hits.filter((h) => { const k = h.medication.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
 }
 function initials(name?: string | null) {
