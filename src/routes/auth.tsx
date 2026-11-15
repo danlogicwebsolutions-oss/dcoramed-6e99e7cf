@@ -46,10 +46,15 @@ const PORTALS: Portal[] = [
   { key: "lab", title: "Laboratory Login", blurb: "Receive lab orders", icon: FlaskConical, tone: "from-indigo-500 to-indigo-700", defaultRole: "lab_admin" },
 ];
 
-// FIXED: Lab must go straight to Lab Dashboard (/hospital-lab opens on Dashboard tab)
-// Before: EVERY role went to /dashboard, so Lab never saw Lab Dashboard.
+// FIXED: Hospital Admin -> /hospital-admin (opens on Dashboard tab / Command Dashboard)
+// Lab -> /hospital-lab (opens on Dashboard tab)
+// Before: BOTH went to /dashboard, so neither saw their own Dashboard.
 const SAFE_WORKSTATION: Record<string, string> = {
-  hospital_admin: "/dashboard",
+  // ADMIN — straight to Admin Command Dashboard
+  hospital_admin: "/hospital-admin",
+  admin: "/hospital-admin",
+  super_admin: "/hospital-admin",
+  hospital_administrator: "/hospital-admin",
   doctor: "/dashboard",
   nurse: "/dashboard",
   front_desk: "/dashboard",
@@ -80,9 +85,10 @@ const SAFE_WORKSTATION: Record<string, string> = {
   it_staff: "/dashboard",
 };
 
-// FIX: Local override — WORKSTATION_FOR_JOB (imported) still maps Lab -> /dashboard.
-// This runs FIRST and wins for Lab, so Lab is never bounced to generic /dashboard.
+// FIX: Local overrides — WORKSTATION_FOR_JOB (imported) still maps Admin + Lab -> /dashboard.
+// These run FIRST and win, so Admin / Lab are never bounced to generic /dashboard.
 const LAB_ROLES = new Set(["lab", "lab_scientist", "lab_admin", "lab_technician", "laboratory", "lab_tech"]);
+const ADMIN_ROLES = new Set(["hospital_admin", "admin", "super_admin", "hospital_administrator", "hospital_adminstrator"]);
 
 const BAD_ROUTES = [
   "/hospital-admin-dashboard",
@@ -107,6 +113,8 @@ const BAD_ROUTES = [
 
 function safeHome(role: string, fallback: string) {
   const key = role?.toLowerCase() || "";
+  // Admin wins — never fall back to /dashboard for Admin
+  if (ADMIN_ROLES.has(key)) return "/hospital-admin";
   // Lab wins — never fall back to /dashboard for Lab
   if (LAB_ROLES.has(key)) return "/hospital-lab";
   if (SAFE_WORKSTATION[key]) return SAFE_WORKSTATION[key];
@@ -114,7 +122,8 @@ function safeHome(role: string, fallback: string) {
   try {
     const h = homeForRole(role as any);
     if (!h || BAD_ROUTES.includes(h)) return fallback;
-    // If homeForRole says /dashboard for Lab, override it
+    // If homeForRole says /dashboard for Admin / Lab, override it
+    if (ADMIN_ROLES.has(key) && h === "/dashboard") return "/hospital-admin";
     if (LAB_ROLES.has(key) && h === "/dashboard") return "/hospital-lab";
     return h;
   } catch {
@@ -135,7 +144,13 @@ function AuthPage() {
 
     if (hospital.hospital && hospital.jobRole && primaryRole !== "platform_admin") {
       const job = (hospital.jobRole as string).toLowerCase();
-      // FIX: Lab check FIRST — before WORKSTATION_FOR_JOB can send Lab to /dashboard
+      // FIX 1: Admin check FIRST — before WORKSTATION_FOR_JOB can send Admin to /dashboard
+      if (ADMIN_ROLES.has(job)) {
+        toast.success(`Welcome ${JOB_ROLE_LABEL[hospital.jobRole] ?? hospital.jobRole} at ${hospital.hospital.name}`);
+        nav({ to: "/hospital-admin" as any, replace: true });
+        return;
+      }
+      // FIX 2: Lab check SECOND — before WORKSTATION_FOR_JOB can send Lab to /dashboard
       if (LAB_ROLES.has(job)) {
         toast.success(`Welcome ${JOB_ROLE_LABEL[hospital.jobRole] ?? hospital.jobRole} at ${hospital.hospital.name}`);
         nav({ to: "/hospital-lab" as any, replace: true });
@@ -149,8 +164,12 @@ function AuthPage() {
 
     if (roles.length === 0) return;
 
-    // FIX: If primaryRole is Lab, go straight to Lab Dashboard
+    // FIX: If primaryRole is Admin / Lab, go straight to their Dashboard
     const roleKey = String(primaryRole ?? "").toLowerCase();
+    if (ADMIN_ROLES.has(roleKey)) {
+      nav({ to: "/hospital-admin" as any, replace: true });
+      return;
+    }
     if (LAB_ROLES.has(roleKey)) {
       nav({ to: "/hospital-lab" as any, replace: true });
       return;
