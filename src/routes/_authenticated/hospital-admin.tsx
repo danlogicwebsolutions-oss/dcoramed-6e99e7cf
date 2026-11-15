@@ -78,22 +78,6 @@ const ALL_TOOLS = [
   { key: "doctor_dashboard", label: "Doctor Dashboard", dept: "Doctor" },
 ];
 
-// Staff Admin menu — EXACTLY what non-owner Admin sees. No Dashboard / Central Command.
-const STAFF_ADMIN_MENU = [
-  { key: "overview", label: "Overview", icon: LayoutDashboard },
-  { key: "role_perms", label: "Role Permissions", icon: ShieldCheck },
-  { key: "team", label: "Staff", icon: Users },
-  { key: "requests", label: "Pending", icon: MailQuestion },
-  { key: "settings", label: "Branding & Server", icon: Building2 },
-  { key: "catalog", label: "Catalog", icon: BookOpen },
-  { key: "prices", label: "Private & Registration Price", icon: Tag },
-  { key: "tariffs", label: "NHIS / HMO Tariffs", icon: Landmark },
-  { key: "broadcasts", label: "Broadcast", icon: Megaphone },
-  { key: "ai", label: "AI Credits", icon: Sparkles },
-  { key: "wallet", label: "Bank", icon: Wallet },
-  { key: "payroll", label: "Payroll", icon: Banknote },
-];
-
 function HospitalAdmin() {
   const ctx = useHospital();
   const { user } = useAuth();
@@ -102,33 +86,35 @@ function HospitalAdmin() {
   const hospitalName = (ctx.hospital as any)?.name || "Hospital";
   const go = (to: string) => navigate({ to: to as never });
 
-  // ===== OWNER CHECK — ONLY hospital owner email gets Central Command + full access =====
-  // Owner = email used to open hospital account. Check every possible owner field.
+  // ===== OWNER CHECK — EXACT FIELDS FROM YOUR SQL =====
+  // hospitals.email = vicarclinic@gmail.com (email used to open hospital)
+  // hospitals.owner_user_id = bf2bef65-66d3-49c5-ba72-2f12629a9468
+  // NO owner_email / contact_email / admin_email / created_by columns exist — do not check them.
   const isOwner = useMemo(() => {
-    const me = String((user as any)?.email || "").toLowerCase().trim();
-    if (!me) return false;
     const h: any = ctx.hospital || {};
-    const ownerEmails = [h.owner_email, h.ownerEmail, h.email, h.contact_email, h.contactEmail, h.admin_email, h.adminEmail, h.hospital_email]
-      .filter(Boolean).map((e: string) => String(e).toLowerCase().trim());
-    if (ownerEmails.includes(me)) return true;
-    // Also owner if this user created the hospital
-    if (h.created_by && String(h.created_by) === String((user as any)?.id)) return true;
-    if (h.owner_id && String(h.owner_id) === String((user as any)?.id)) return true;
-    if (h.user_id && String(h.user_id) === String((user as any)?.id)) return true;
+    if (!h.id) return false;
+    const meEmail = String((user as any)?.email || "").toLowerCase().trim();
+    const meId = String((user as any)?.id || "");
+    const ownerEmail = String(h.email || "").toLowerCase().trim();
+    if (meEmail && ownerEmail && meEmail === ownerEmail) return true;
+    const ownerUserId = String(h.owner_user_id || "");
+    if (meId && ownerUserId && meId === ownerUserId) return true;
     return false;
   }, [user, ctx.hospital]);
 
-  // Default: Owner -> Dashboard (Central Command). Staff Admin -> Overview (beautiful staff dashboard)
-  const [section, setSection] = useState(isOwner ? "dashboard" : "overview");
-  // If owner status loads late, switch to correct default once
+  // FIX: Don't decide default from isOwner on first render (hospital not loaded yet = false).
+  // Start on overview, auto-switch to dashboard once Owner is confirmed.
+  const [section, setSection] = useState("overview");
+  const [hasAutoSwitched, setHasAutoSwitched] = useState(false);
   useEffect(() => {
-    if (isOwner) setSection((s) => s === "overview" && !sessionStorage.getItem("admin-moved") ? "dashboard" : s);
-    else setSection((s) => s === "dashboard" ? "overview" : s);
-  }, [isOwner]);
-  // Guard: Staff Admin can NEVER open Central Command, even by typing / clicking
-  useEffect(() => {
+    if (!ctx.hospital?.id) return;
+    if (isOwner && !hasAutoSwitched) { setSection("dashboard"); setHasAutoSwitched(true); }
     if (!isOwner && section === "dashboard") setSection("overview");
-  }, [isOwner, section]);
+  }, [isOwner, ctx.hospital?.id, hasAutoSwitched, section]);
+  // Hard guard: Staff Admin can NEVER stay on Central Command
+  useEffect(() => {
+    if (ctx.hospital?.id && !isOwner && section === "dashboard") setSection("overview");
+  }, [isOwner, section, ctx.hospital?.id]);
 
   const createStaffAccount = useServerFn(createHospitalStaffAccount);
   const resetStaffPassword = useServerFn(resetHospitalStaffPassword);
@@ -248,7 +234,6 @@ function HospitalAdmin() {
 
   return (
     <HospitalPortalShell ctx={ctx} title={isOwner ? "Hospital administration — Owner" : "Hospital administration — Staff Admin"} description={isOwner ? "Owner: Full access + Central Hospital Command" : "Staff Admin: Admin page only — no Central Command"} allowed={["hospital_admin", "hospital_it"]}>
-      {/* Who am I banner — so Owner / Staff Admin is obvious */}
       <div className={`mb-4 rounded-2xl border p-3 flex flex-wrap justify-between gap-2 items-center text-sm ${isOwner ? "bg-[#0A1628] text-white border-[#0A1628]" : "bg-blue-50 border-blue-200 text-[#0056D2]"}`}>
         <span className="font-bold">{isOwner ? "👑 Owner Access — Central Hospital Command unlocked" : "👤 Staff Admin — Admin Page Only (No Central Command)"}</span>
         <span className="text-xs opacity-80">Logged in as: {(user as any)?.email} • Hospital: {hospitalName}</span>
@@ -256,9 +241,7 @@ function HospitalAdmin() {
 
       <Tabs value={section} onValueChange={setSection} className="mb-6">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-slate-900 p-1 rounded-xl">
-          {/* OWNER ONLY: Dashboard = Central Command */}
           {isOwner && <TabsTrigger value="dashboard" className="bg-[#0056D2] text-white data-[state=active]:bg-[#0056D2]"><LayoutDashboard className="w-4 h-4 mr-1"/> Dashboard</TabsTrigger>}
-          {/* EVERYONE: Staff Admin menu — exact list you asked for */}
           <TabsTrigger value="overview"><LayoutDashboard className="w-4 h-4 mr-1"/> Overview</TabsTrigger>
           <TabsTrigger value="role_perms" className="bg-blue-600 text-white data-[state=active]:bg-[#0056D2]"><ShieldCheck className="w-4 h-4 mr-1"/> Role Permissions</TabsTrigger>
           <TabsTrigger value="team"><Users className="w-4 h-4 mr-1"/> Staff ({staff.length})</TabsTrigger>
@@ -274,7 +257,6 @@ function HospitalAdmin() {
         </TabsList>
       </Tabs>
 
-      {/* ===== OWNER ONLY: CENTRAL HOSPITAL COMMAND ===== */}
       {isOwner && section === "dashboard" && (
         <div className="rounded-3xl overflow-hidden bg-[#0A1628] text-white border border-white/10">
           <div className="px-4 py-3 flex flex-wrap justify-between gap-3 items-center border-b border-white/10">
@@ -298,7 +280,6 @@ function HospitalAdmin() {
         </div>
       )}
 
-      {/* ===== STAFF ADMIN OVERVIEW — Beautiful dashboard, same style as Central Command, but only Staff Admin menu ===== */}
       {section === "overview" && (
         <div className="space-y-4">
           <div className="rounded-3xl overflow-hidden bg-gradient-to-br from-[#0056D2] via-[#0A1628] to-[#00A69C] text-white p-5 flex flex-wrap justify-between gap-3 items-center">
@@ -314,7 +295,6 @@ function HospitalAdmin() {
             <StatTile color={wallet?.ready ? "bg-gradient-to-br from-cyan-100 to-sky-200 border-cyan-300 text-cyan-900" : "bg-gradient-to-br from-slate-100 to-gray-200 border-slate-300 text-slate-800"} tone="" icon={<Wallet className={`h-5 w-5 ${wallet?.ready ? "text-cyan-700" : "text-slate-600"}`} />} label="Hospital wallet" value={wallet?.ready ? "Linked" : "Not set up"} />
           </div>
           {invoiceStats.pendingKobo > 0 ? <p className="text-sm text-muted-foreground">{naira(invoiceStats.pendingKobo)} outstanding across {invoiceStats.pending} bills.</p> : null}
-          {/* Quick menu — every Staff Admin module, one tap */}
           <Card className="rounded-3xl border-slate-200"><CardHeader><CardTitle className="text-base">Your Workspace — Tap any module</CardTitle></CardHeader><CardContent><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {[
               { k: "role_perms", t: "Role Permissions", d: `${rolePerms.length} roles • Control who sees what`, c: "from-blue-500 to-blue-700" },
