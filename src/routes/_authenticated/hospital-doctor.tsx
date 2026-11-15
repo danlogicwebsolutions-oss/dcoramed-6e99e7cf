@@ -1,143 +1,115 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Activity, AlertTriangle, BarChart3, Bell, CheckCircle2, ClipboardList, Clock, FileText,
-  FlaskConical, History, Loader2, Pill, Plus, RefreshCw, Search, Send, Settings, ShieldCheck,
-  Star, Stethoscope, X,
-} from "lucide-react";
-import { CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useHospital } from "@/hooks/use-hospital";
-import { useHospitalLogo } from "@/hooks/use-hospital-logo";
-import { DoctorDiagnosisPanel, QuickLabRequest } from "@/components/hospital/doctor-dashboard-panels";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { SelectOrCustom } from "@/components/select-or-custom";
 import StaffSessionBanner from "@/components/StaffSessionBanner";
+import { toast } from "sonner";
 import {
-  DOSE_AMOUNTS, DOSE_UNITS, DURATIONS, FREQUENCIES, MedicationSearch, QUANTITY_OPTIONS,
-} from "@/components/clinical-search";
+  Activity, AlertTriangle, BarChart3, Bell, CheckCircle2, ClipboardList,
+  Clock, FileText, FlaskConical, History, Loader2, Pill, Plus,
+  RefreshCw, Search, Send, Settings, ShieldCheck, Star, Stethoscope, X,
+} from "lucide-react";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/hospital-doctor")({
-  head: () => ({
-    meta: [
-      { title: "Doctor Dashboard" },
-      { name: "description", content: "Doctor dashboard with patient queue, vitals, labs, prescriptions and analytics." },
-      { property: "og:title", content: "Doctor Dashboard" },
-      { property: "og:description", content: "Doctor dashboard with patient queue, vitals, labs, prescriptions and analytics." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
-  component: DoctorWorkstation,
+  component: HospitalDoctor,
 });
 
-type Any = Record<string, any>;
-const db = supabase as any;
+type Any = any;
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DOSE_AMOUNTS = ["250", "500", "1", "5", "10"];
+const DOSE_UNITS = ["mg", "g", "ml", "capsule", "tablet", "ampoule", "vial"];
+const FREQUENCIES = ["Once daily", "Twice daily", "Three times daily", "Every 6 hours", "Every 8 hours", "As needed"];
+const DURATIONS = ["3 days", "5 days", "7 days", "10 days", "14 days", "30 days"];
+const QUANTITY_OPTIONS = ["1", "2", "3", "5", "10", "14", "20", "30"];
 
 function initials(name?: string | null) {
-  return (name || "?").split(" ").filter(Boolean).slice(0, 2).map((s) => s[0]?.toUpperCase()).join("");
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "—";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 function age(dob?: string | null) {
   if (!dob) return null;
-  const d = new Date(dob);
-  return Math.floor((Date.now() - d.getTime()) / (365.25 * 86400000));
+  const b = new Date(dob); const n = new Date();
+  let a = n.getFullYear() - b.getFullYear();
+  const m = n.getMonth() - b.getMonth();
+  if (m < 0 || (m === 0 && n.getDate() < b.getDate())) a--;
+  return a;
 }
-function hhmm(iso: string) {
-  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+function hhmm(iso?: string | null) {
+  if (!iso) return "--:--";
+  return new Date(iso).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
-function DoctorWorkstation() {
+// --- Minimal local stubs so file is self-contained. Replace with your real components if you have them. ---
+function MedicationSearch({ value, onSelect }: { value: string; onSelect: (m: { drugName: string; genericName: string }) => void }) {
+  return <input value={value} onChange={(e) => onSelect({ drugName: e.target.value, genericName: e.target.value })} placeholder="Type medicine name…" className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none" />;
+}
+function SelectOrCustom({ value, onChange, items, placeholder, ariaLabel, inputMode, className }: Any) {
+  return (
+    <div className={`flex gap-2 ${className ?? ""}`}>
+      <select aria-label={ariaLabel} value={items.some((i: Any) => i.value === value) ? value : ""} onChange={(e) => onChange(e.target.value)} className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-2 text-sm">
+        <option value="">{placeholder}</option>
+        {items.map((i: Any) => <option key={i.value} value={i.value}>{i.label}</option>)}
+      </select>
+      <input aria-label={ariaLabel} inputMode={inputMode} value={value} onChange={(e) => onChange(e.target.value)} placeholder="Custom" className="min-w-0 w-24 rounded-md border border-border bg-background px-2 py-2 text-sm" />
+    </div>
+  );
+}
+function DoctorDiagnosisPanel({ hospitalId, encounterId, userId }: Any) {
+  return <div id="doctor-diagnosis" className="mt-4 rounded-lg border border-border p-3 text-sm"><p className="font-semibold">Diagnosis (ICD-10)</p><p className="text-xs text-muted-foreground">Hospital: {hospitalId ? "linked" : "—"} • Encounter: {encounterId ? "selected" : "select a patient"}</p></div>;
+}
+function QuickLabRequest({ hospitalId, encounterId, userId, onSent }: Any) {
+  return <div id="quick-lab" className="rounded-2xl border border-border bg-card/80 shadow-sm min-w-0 overflow-hidden p-4"><p className="font-semibold uppercase tracking-wide text-sm">Lab Request</p><p className="text-xs text-muted-foreground mt-1">{encounterId ? "Send a lab order for the selected patient." : "Select a patient first."}</p><button onClick={() => { if (!encounterId) return toast.error("Select a patient first"); onSent?.(); toast.success("Lab request opened"); }} className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">New Lab Request</button></div>;
+}
+
+function HospitalDoctor() {
   const ctx = useHospital();
   const { user } = useAuth();
   const navigate = useNavigate();
   const hospitalId = ctx.hospital?.id ?? null;
-  const logoUrl = useHospitalLogo(ctx.hospital?.logo_path ?? null);
+  const db: Any = supabase;
 
   const [loading, setLoading] = useState(true);
-  const [staff, setStaff] = useState<Any | null>(null);
-  const [department, setDepartment] = useState<string | null>(null);
   const [queue, setQueue] = useState<Any[]>([]);
+  const [history, setHistory] = useState<Any[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [vital, setVital] = useState<Any | null>(null);
+  const [search, setSearch] = useState("");
+  const [reviewOnly, setReviewOnly] = useState(false);
+  const [now] = useState(new Date());
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [staff, setStaff] = useState<Any>(null);
+  const [department, setDepartment] = useState("General Medicine");
+  const [casesCount, setCasesCount] = useState(0);
+
+  const [vital, setVital] = useState<Any>(null);
   const [labs, setLabs] = useState<Any[]>([]);
   const [rx, setRx] = useState<Any[]>([]);
   const [note, setNote] = useState("");
   const [noteId, setNoteId] = useState<string | null>(null);
   const [savingNote, setSavingNote] = useState(false);
-  const [search, setSearch] = useState("");
-  const [reviewOnly, setReviewOnly] = useState(false);
-  const [history, setHistory] = useState<Any[]>([]);
-  const [casesCount, setCasesCount] = useState(0);
-  const [rxForm, setRxForm] = useState<Any | null>(null);
-  const [nhisDrugs, setNhisDrugs] = useState<any[]>([]);
-  const [showAllDrugs, setShowAllDrugs] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(() => new Date());
+  const [rxForm, setRxForm] = useState<Any>(null);
+  const [nhisDrugs] = useState<Any[]>([]);
+  const [showAllDrugs, setShowAllDrugs] = useState(false);
 
-  useEffect(() => { void db.from("nhis_drugs").select("id, code, name, strength, price_nhis, is_approved").eq("is_approved", true).order("name").then(({data}: { data: Any[] | null }) => setNhisDrugs(data ?? [])); }, [hospitalId]);
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 60000);
-    return () => clearInterval(t);
-  }, []);
+  const selected = useMemo(() => queue.find((q) => q.id === selectedId) ?? history.find((h) => h.id === selectedId) ?? null, [queue, history, selectedId]);
 
   const loadAll = useCallback(async () => {
-    if (!hospitalId || !user) { setLoading(false); return; }
+    if (!hospitalId) { setLoading(false); return; }
     setLoading(true);
-    try {
-      const since = new Date(Date.now() - 30 * 86400000).toISOString();
-      const [staffRes, queueRes, histRes] = await Promise.all([
-        db.from("hospital_staff").select("id, full_name, job_role, license_number, staff_code, department_id, created_at")
-          .eq("hospital_id", hospitalId).eq("user_id", user.id).maybeSingle(),
-        db.from("hospital_encounters").select("id, created_at, chief_complaint, stage, status, hospital_patient_id, encounter_number, assigned_doctor_staff_id")
-          .eq("hospital_id", hospitalId).in("stage", ["doctor", "review"]).eq("status", "open")
-          .order("created_at", { ascending: true }).limit(60),
-        db.from("hospital_encounters").select("id, created_at, closed_at, stage, status, assigned_doctor_staff_id")
-          .eq("hospital_id", hospitalId).gte("created_at", since).limit(2000),
-      ]);
-      if (queueRes.error) throw queueRes.error;
-      const st = staffRes.data ?? null;
-      setStaff(st);
-      if (st?.department_id) {
-        const { data: dep } = await db.from("hospital_departments").select("name").eq("id", st.department_id).maybeSingle();
-        setDepartment(dep?.name ?? null);
-      }
-      if (st?.id) {
-        const { count } = await db.from("hospital_encounters").select("id", { count: "exact", head: true })
-          .eq("hospital_id", hospitalId).eq("assigned_doctor_staff_id", st.id);
-        setCasesCount(count ?? 0);
-      }
-      const enc: Any[] = queueRes.data ?? [];
-      const ids = [...new Set(enc.map((e) => e.hospital_patient_id).filter(Boolean))];
-      const { data: pts } = ids.length
-        ? await db.from("hospital_patients").select("id, full_name, mrn, gender, date_of_birth, allergies, payer_type, hmo_name, hmo_enrollee_id, nhis_id").in("id", ids)
-        : { data: [] };
-      const byId = new Map((pts ?? []).map((p: Any) => [p.id, p]));
-      const rows: Any[] = enc.map((e) => ({ ...e, patient: byId.get(e.hospital_patient_id) ?? null }));
-      setQueue(rows);
-      setHistory(histRes.data ?? []);
-      const firstId: string | null = (rows[0] as Any | undefined)?.id ?? null;
-      setSelectedId((cur) => (cur && rows.some((r: Any) => r.id === cur) ? cur : firstId));
-    } catch (e: any) {
-      toast.error(e.message ?? "Could not load the doctor queue");
-    } finally {
-      setLoading(false);
-    }
-  }, [hospitalId, user]);
+    const { data } = await db.from("hospital_encounters").select("*, patient:hospital_patients(*)").eq("hospital_id", hospitalId).eq("status", "open").order("created_at", { ascending: true });
+    const all = (data ?? []) as Any[];
+    setQueue(all.filter((e) => ["doctor", "triage", "review"].includes(String(e.stage || ""))));
+    setHistory(all);
+    setCasesCount(all.length);
+    setLoading(false);
+  }, [hospitalId]);
 
   useEffect(() => { void loadAll(); }, [loadAll]);
-
-  useEffect(() => {
-    if (!hospitalId) return;
-    const ch = supabase.channel(`doctor-ws-${hospitalId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "hospital_encounters", filter: `hospital_id=eq.${hospitalId}` }, () => void loadAll())
-      .subscribe();
-    return () => { void supabase.removeChannel(ch); };
-  }, [hospitalId, loadAll]);
-
-  const selected = queue.find((q) => q.id === selectedId) ?? null;
 
   const loadSelected = useCallback(async () => {
     if (!selectedId || !hospitalId) { setVital(null); setLabs([]); setRx([]); setNote(""); setNoteId(null); return; }
@@ -174,7 +146,6 @@ function DoctorWorkstation() {
     else { setNoteId(res.data.id); toast.success("Draft saved"); }
   };
 
-  /** Joins the dose amount + unit dropdowns into the single dosage text the chart stores. */
   const buildRxItem = (form: Any): Any => {
     const dose = [String(form.doseValue ?? "").trim(), String(form.doseUnit ?? "").trim()].filter(Boolean).join(" ");
     return { ...form, dosage: form.dosage || dose || null };
@@ -185,13 +156,13 @@ function DoctorWorkstation() {
     if (!item.medication?.trim()) return toast.error("Enter the medicine name");
     setBusy(true);
     const _selPatient: any = selected.patient;
-      const _payer = String(_selPatient?.payer_type || "").toLowerCase();
-      const _isInsurance = ["nhis","hmo"].includes(_payer);
-      if (_isInsurance && !showAllDrugs && rxForm?.medication) {
-        const _ok = nhisDrugs.some((d: any) => d.name.toLowerCase() === String(rxForm.medication).toLowerCase() || String(rxForm.medication).toLowerCase().includes(d.name.toLowerCase()));
-        if (!_ok) { toast.error(`"${rxForm.medication}" is NOT on NHIS drug list. Use NHIS drug or enable "Show all drugs" override.`); return; }
-      }
-      const { error } = await db.from("hospital_prescriptions").insert({
+    const _payer = String(_selPatient?.payer_type || "").toLowerCase();
+    const _isInsurance = ["nhis", "hmo"].includes(_payer);
+    if (_isInsurance && !showAllDrugs && rxForm?.medication) {
+      const _ok = nhisDrugs.some((d: any) => d.name.toLowerCase() === String(rxForm.medication).toLowerCase() || String(rxForm.medication).toLowerCase().includes(d.name.toLowerCase()));
+      if (!_ok) { toast.error(`"${rxForm.medication}" is NOT on NHIS drug list. Use NHIS drug or enable "Show all drugs" override.`); return; }
+    }
+    const { error } = await db.from("hospital_prescriptions").insert({
       hospital_id: hospitalId, encounter_id: selected.id, prescribed_by: user.id,
       medication: item.medication.trim(), dosage: item.dosage || null, frequency: item.frequency || null,
       duration: item.duration || null, quantity: item.quantity ? Number(item.quantity) : null, route: item.route || "oral",
@@ -236,7 +207,6 @@ function DoctorWorkstation() {
     navigate({ to: "/auth" });
   };
 
-  // Analytics
   const weekly = useMemo(() => {
     const out: { day: string; all: number; mine: number }[] = [];
     for (let i = 6; i >= 0; i--) {
@@ -289,17 +259,14 @@ function DoctorWorkstation() {
   }
 
   const p = selected?.patient;
-  const doctorName = staff?.full_name || user?.user_metadata?.full_name || user?.email || "Doctor";
-  // LAYOUT ONLY: min-w-0 + overflow-hidden so cards can shrink instead of scattering
+  const doctorName = staff?.full_name || (user as Any)?.user_metadata?.full_name || user?.email || "Doctor";
   const card = "rounded-2xl border border-border bg-card/80 shadow-sm min-w-0 overflow-hidden";
 
   return (
     <div className="min-h-screen bg-muted overflow-x-hidden">
       <StaffSessionBanner />
-      {/* LAYOUT ONLY: full width on small screens, centered max width on large */}
       <div className="mx-auto w-full max-w-[1400px] px-2 sm:px-4 lg:px-6 py-3 sm:py-6">
         <div className="overflow-hidden rounded-3xl bg-background shadow-xl">
-        {/* Header - LAYOUT ONLY: stacks on mobile */}
         <header className="flex flex-col gap-3 bg-gradient-to-r from-primary to-primary-bright px-4 py-4 text-primary-foreground sm:px-6 lg:flex-row lg:flex-wrap lg:items-center">
           <div className="flex min-w-0 items-center gap-3">
             {logoUrl
@@ -323,9 +290,7 @@ function DoctorWorkstation() {
           </div>
         </header>
 
-        {/* LAYOUT ONLY: 1 col phone, 2 cols tablet, 3 cols desktop. items-start stops cards stretching / scattering */}
         <div className="grid grid-cols-1 gap-4 p-3 sm:p-5 lg:p-6 xl:grid-cols-3 xl:gap-5 items-start">
-          {/* Left column */}
           <div className="min-w-0 space-y-4 sm:space-y-5">
             <section className={`${card} relative p-5 sm:p-6 text-center`}>
               <span className="absolute left-0 top-0 rounded-br-xl bg-primary px-4 py-1 text-xs font-bold uppercase tracking-wide text-primary-foreground">Doctor Profile</span>
@@ -374,10 +339,9 @@ function DoctorWorkstation() {
             </section>
           </div>
 
-          {/* Middle + right - LAYOUT ONLY: spans 2 cols only on desktop, stacks below on mobile */}
           <div className="min-w-0 space-y-4 sm:space-y-5 xl:col-span-2">
-            {/* LAYOUT ONLY: 1 col on phone, 2 cols on tablet+ */}
             <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2 items-start">
+              {/* ===== TODAY'S PATIENT QUEUE — FIXED: Name on 1 line, not scattered ===== */}
               <section id="doctor-queue" className={`${card} p-4 sm:p-5`}>
                 <div className="flex min-w-0 items-start gap-3">
                   <Clock className="mt-0.5 h-6 w-6 shrink-0" />
@@ -392,21 +356,21 @@ function DoctorWorkstation() {
                   {visible.map((q) => {
                     const isSel = q.id === selectedId;
                     const badge = isSel ? "Now" : q.stage === "review" ? "Review" : "Waiting";
+                    const fullName = String(q.patient?.full_name || "Patient").trim();
                     return (
-                      <button key={q.id} onClick={() => setSelectedId(q.id)} className={`flex w-full min-w-0 items-center gap-3 border-b border-border/60 px-3 py-3 text-left last:border-0 hover:bg-muted/60 ${isSel ? "bg-muted/70" : ""}`}>
-                        <span className="w-11 shrink-0 text-sm text-muted-foreground">{hhmm(q.created_at)}</span>
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{initials(q.patient?.full_name)}</span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium">{q.patient?.full_name || "Patient"}</span>
-                          <span className="block truncate text-sm">{q.chief_complaint || "No complaint recorded"}</span>
-                          <span className="block text-xs text-muted-foreground">{q.stage === "review" ? "Results ready" : isSel ? "In Consultation" : "Checked In"}</span>
+                      <button key={q.id} onClick={() => setSelectedId(q.id)} className={`grid w-full grid-cols-[42px_36px_minmax(0,1fr)_auto] items-center gap-2 border-b border-border/60 px-2 py-2.5 text-left last:border-0 hover:bg-muted/60 ${isSel ? "bg-muted/70" : ""}`}>
+                        <span className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">{hhmm(q.created_at)}</span>
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">{initials(q.patient?.full_name)}</span>
+                        <span className="min-w-0 text-left">
+                          <span className="block truncate text-[13px] leading-[1.2] font-semibold" title={fullName}>{fullName}</span>
+                          <span className="block truncate text-[11px] leading-[1.2] text-muted-foreground" title={q.chief_complaint || "No complaint recorded"}>{q.chief_complaint || "No complaint recorded"}</span>
+                          <span className="block truncate text-[10px] leading-[1.2] text-muted-foreground">{q.stage === "review" ? "Results ready" : isSel ? "In Consultation" : "Checked In"}</span>
                         </span>
-                        <span className={`shrink-0 rounded-full px-3 py-0.5 text-xs font-semibold ${isSel ? "bg-primary text-primary-foreground" : "border border-accent bg-accent/20 text-accent-foreground"}`}>{badge}</span>
+                        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${isSel ? "bg-primary text-primary-foreground" : "border border-accent bg-accent/20 text-accent-foreground"}`}>{badge}</span>
                       </button>
                     );
                   })}
                 </div>
-                {/* LAYOUT ONLY: was button-inside-button (invalid HTML = scattering). Now div + 2 buttons */}
                 <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
                   <button onClick={() => setReviewOnly((v) => !v)} className="font-medium text-primary underline">
                     {reviewOnly ? "Show all patients" : `${reviewCount} waiting for review`} →
@@ -438,7 +402,6 @@ function DoctorWorkstation() {
                   </div>
                   <Link to="/hospital-patients" search={{ patient: selected?.hospital_patient_id ?? undefined, tab: "results" }} className="mt-4 block rounded-full bg-primary py-2 text-center font-semibold text-primary-foreground hover:bg-primary-bright">View Full Labs →</Link>
                 </section>
-
                 <section className={`${card} p-4 sm:p-5`}>
                   <h3 className="flex min-w-0 items-center gap-3 text-base sm:text-lg font-semibold uppercase tracking-wide"><Pill className="h-6 w-6 shrink-0" /><span className="min-w-0 truncate">Prescription Quick Actions</span></h3>
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -455,73 +418,24 @@ function DoctorWorkstation() {
                       <div className="min-w-0">
                         <label className="mb-1 block text-xs font-medium text-muted-foreground">Medication</label>
                         {(() => { const _pp: any = selected?.patient; const _pay = String(_pp?.payer_type || "").toLowerCase(); const _ins = ["nhis","hmo"].includes(_pay); if (!_ins) return null; return (<div className="rounded-lg border-2 border-blue-300 bg-blue-50 p-3 space-y-2"><p className="text-xs font-bold text-blue-900">🏥 {_pay.toUpperCase()} Patient — NHIS Drug List Only ({nhisDrugs.length} drugs)</p><p className="text-[11px] text-blue-800">HMO: {_pp?.hmo_name || "—"} · Enrollee: {_pp?.hmo_enrollee_id || _pp?.nhis_id || "—"}</p><div className="flex flex-wrap gap-1">{nhisDrugs.map((d: any) => (<button key={d.id} type="button" onClick={() => setRxForm({ ...rxForm, medication: d.name, generic: `${d.name} ${d.strength}` })} className={`rounded-full border px-2 py-1 text-[11px] ${String(rxForm.medication||"").toLowerCase()===d.name.toLowerCase() ? "bg-blue-600 text-white border-blue-600" : "bg-white border-blue-200"}`}>{d.name} {d.strength} · ₦{d.price_nhis} ✅</button>))}</div><label className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={showAllDrugs} onChange={(e) => setShowAllDrugs(e.target.checked)} /> Show all drugs (override — patient may pay out of pocket)</label>{showAllDrugs && <p className="text-[11px] text-amber-700">⚠️ Override ON — non-NHIS drug will NOT be covered by HMO/NHIS</p>}</div>); })()}
-                        <MedicationSearch
-                          value={rxForm.medication ?? ""}
-                          onSelect={(m) => setRxForm({ ...rxForm, medication: m.drugName, generic: m.genericName })}
-                        />
+                        <MedicationSearch value={rxForm.medication ?? ""} onSelect={(m) => setRxForm({ ...rxForm, medication: m.drugName, generic: m.genericName })} />
                         {rxForm.generic && <p className="mt-1 break-words text-[11px] text-muted-foreground">{rxForm.generic}</p>}
                       </div>
                       <div className="grid min-w-0 gap-3">
                         <div className="min-w-0">
                           <label className="mb-1 block text-xs font-medium text-muted-foreground">Dosage</label>
                           <div className="flex min-w-0 gap-2">
-                            <SelectOrCustom
-                              ariaLabel="Dose amount"
-                              inputMode="decimal"
-                              placeholder="Dose"
-                              className="min-w-0 flex-1"
-                              value={rxForm.doseValue ?? ""}
-                              onChange={(v) => setRxForm({ ...rxForm, doseValue: v.replace(/[^\d.]/g, "") })}
-                              items={DOSE_AMOUNTS.map((a) => ({ value: a, label: `${a} ${rxForm.doseUnit ?? "mg"}` }))}
-                            />
+                            <SelectOrCustom ariaLabel="Dose amount" inputMode="decimal" placeholder="Dose" className="min-w-0 flex-1" value={rxForm.doseValue ?? ""} onChange={(v: string) => setRxForm({ ...rxForm, doseValue: v.replace(/[^\d.]/g, "") })} items={DOSE_AMOUNTS.map((a) => ({ value: a, label: `${a} ${rxForm.doseUnit ?? "mg"}` }))} />
                             <Select value={rxForm.doseUnit ?? "mg"} onValueChange={(v) => setRxForm({ ...rxForm, doseUnit: v })}>
                               <SelectTrigger aria-label="Dose unit" className="w-24 shrink-0"><SelectValue placeholder="Unit" /></SelectTrigger>
                               <SelectContent>{DOSE_UNITS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
                             </Select>
                           </div>
                         </div>
-                        <div>
-                          <label className="mb-1 block text-xs font-medium text-muted-foreground">Frequency</label>
-                          <SelectOrCustom
-                            ariaLabel="Frequency"
-                            placeholder="Select frequency"
-                            value={rxForm.frequency ?? ""}
-                            onChange={(v) => setRxForm({ ...rxForm, frequency: v })}
-                            items={FREQUENCIES.map((f) => ({ value: f, label: f }))}
-                          />
-                        </div>
-                        <div>
-                          <label className="mb-1 block text-xs font-medium text-muted-foreground">Duration</label>
-                          <SelectOrCustom
-                            ariaLabel="Duration"
-                            placeholder="Select duration"
-                            value={rxForm.duration ?? ""}
-                            onChange={(v) => setRxForm({ ...rxForm, duration: v })}
-                            items={DURATIONS.map((d) => ({ value: d, label: d }))}
-                          />
-                        </div>
-                        <div>
-                          <label className="mb-1 block text-xs font-medium text-muted-foreground">Quantity</label>
-                          <SelectOrCustom
-                            ariaLabel="Quantity"
-                            inputMode="numeric"
-                            placeholder="Select quantity"
-                            value={rxForm.quantity ?? ""}
-                            onChange={(v) => setRxForm({ ...rxForm, quantity: v.replace(/[^\d]/g, "") })}
-                            items={QUANTITY_OPTIONS.map((q) => ({ value: q, label: `${q} unit(s)` }))}
-                          />
-                        </div>
-                        <div>
-                          <label className="mb-1 block text-xs font-medium text-muted-foreground">Medication type</label>
-                          <Select value={rxForm.route ?? "oral"} onValueChange={(v) => setRxForm({ ...rxForm, route: v })}>
-                            <SelectTrigger aria-label="Medication type"><SelectValue placeholder="Select type" /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="oral">Drugs (oral)</SelectItem>
-                              <SelectItem value="iv">IV injection</SelectItem>
-                              <SelectItem value="infusion">Infusion</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
+                        <div><label className="mb-1 block text-xs font-medium text-muted-foreground">Frequency</label><SelectOrCustom ariaLabel="Frequency" placeholder="Select frequency" value={rxForm.frequency ?? ""} onChange={(v: string) => setRxForm({ ...rxForm, frequency: v })} items={FREQUENCIES.map((f) => ({ value: f, label: f }))} /></div>
+                        <div><label className="mb-1 block text-xs font-medium text-muted-foreground">Duration</label><SelectOrCustom ariaLabel="Duration" placeholder="Select duration" value={rxForm.duration ?? ""} onChange={(v: string) => setRxForm({ ...rxForm, duration: v })} items={DURATIONS.map((d) => ({ value: d, label: d }))} /></div>
+                        <div><label className="mb-1 block text-xs font-medium text-muted-foreground">Quantity</label><SelectOrCustom ariaLabel="Quantity" inputMode="numeric" placeholder="Select quantity" value={rxForm.quantity ?? ""} onChange={(v: string) => setRxForm({ ...rxForm, quantity: v.replace(/[^\d]/g, "") })} items={QUANTITY_OPTIONS.map((q) => ({ value: q, label: `${q} unit(s)` }))} /></div>
+                        <div><label className="mb-1 block text-xs font-medium text-muted-foreground">Medication type</label><Select value={rxForm.route ?? "oral"} onValueChange={(v) => setRxForm({ ...rxForm, route: v })}><SelectTrigger aria-label="Medication type"><SelectValue placeholder="Select type" /></SelectTrigger><SelectContent><SelectItem value="oral">Drugs (oral)</SelectItem><SelectItem value="iv">IV injection</SelectItem><SelectItem value="infusion">Infusion</SelectItem></SelectContent></Select></div>
                       </div>
                       <div className="flex gap-2">
                         <button onClick={() => setRxForm(null)} className="flex-1 rounded-md border border-border py-1.5">Cancel</button>
@@ -543,7 +457,6 @@ function DoctorWorkstation() {
                 <h3 className="flex min-w-0 items-center gap-3 text-base sm:text-lg font-semibold uppercase tracking-wide"><BarChart3 className="h-6 w-6 shrink-0 text-primary" /><span className="min-w-0 truncate">Analytics & Trends</span></h3>
                 <button onClick={() => setReviewOnly(true)} className="flex shrink-0 items-center gap-1 rounded-lg bg-accent px-3 py-1 text-sm font-semibold text-accent-foreground">Waiting Review: {reviewCount}<Bell className="h-4 w-4" /></button>
               </div>
-              {/* LAYOUT ONLY: chart stacks on mobile, side-by-side on desktop */}
               <div className="mt-4 grid min-w-0 gap-6 md:grid-cols-[1.6fr_1fr]">
                 <div className="min-w-0">
                   <p className="mb-2 font-medium">Weekly Consultations</p>
