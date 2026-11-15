@@ -21,9 +21,9 @@ function HospitalPatientsPage() {
   const [vitals, setVitals] = useState<any[]>([]);
   const [results, setResults] = useState<any[]>([]);
   const [drugs, setDrugs] = useState<any[]>([]);
+  const [diagnoses, setDiagnoses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // URL ?patient=<id> - from Doctor -> View Patient Profile
   const cameFromDoctor = useMemo(() => { try { return new URLSearchParams(window.location.search).has("patient"); } catch { return false; } }, []);
   const urlId = useMemo(() => {
     try { return new URLSearchParams(window.location.search).get("patient"); } catch { return null; }
@@ -43,22 +43,30 @@ function HospitalPatientsPage() {
     })();
   }, [urlId]);
 
-  // Load detail when sel changes
+  // Load detail when sel changes - NOW INCLUDES DIAGNOSES
   useEffect(() => {
-    if (!sel?.id) { setVisits([]); setVitals([]); setResults([]); setDrugs([]); return; }
+    if (!sel?.id) { setVisits([]); setVitals([]); setResults([]); setDrugs([]); setDiagnoses([]); return; }
     (async () => {
       const pid = sel.id;
-      const [v1, v2, v3, v4] = await Promise.all([
+      const [v1, v2, v3, v4, v5] = await Promise.all([
         supabase.from("hospital_visits").select("*").or(`hospital_patient_id.eq.${pid},patient_id.eq.${pid}`).order("created_at", { ascending: false }),
         supabase.from("hospital_vitals").select("*").or(`hospital_patient_id.eq.${pid},patient_id.eq.${pid}`).order("created_at", { ascending: false }),
         supabase.from("hospital_lab_results").select("*").or(`hospital_patient_id.eq.${pid},patient_id.eq.${pid}`).order("created_at", { ascending: false }),
         supabase.from("hospital_prescriptions").select("*").or(`hospital_patient_id.eq.${pid},patient_id.eq.${pid}`).order("created_at", { ascending: false }),
+        // NEW: Diagnoses from fixed table
+        supabase.from("hospital_diagnoses").select("*").or(`hospital_patient_id.eq.${pid},patient_id.eq.${pid}`).order("created_at", { ascending: false }),
       ]);
       setVisits(v1.data || []);
       setVitals(v2.data || []);
       setResults(v3.data || []);
       setDrugs(v4.data || []);
-      // Fallbacks if table names differ - try generic names
+      let dx = v5.data || [];
+      // Fallback to old diagnoses table if empty
+      if (!dx.length) {
+        const { data } = await supabase.from("diagnoses").select("*").or(`hospital_patient_id.eq.${pid},patient_id.eq.${pid}`).order("created_at", { ascending: false });
+        if (data?.length) dx = data;
+      }
+      setDiagnoses(dx);
       if (!(v1.data || []).length) {
         const { data } = await supabase.from("visits").select("*").eq("patient_id", pid).order("created_at", { ascending: false });
         if (data?.length) setVisits(data);
@@ -92,12 +100,13 @@ function HospitalPatientsPage() {
     prescriptions: drugs,
     drugs,
     visits,
+    diagnoses,
+    diagnosis_history: diagnoses,
   } : null;
 
   return (
     <div className="min-h-screen bg-slate-50">
       <div className="max-w-[1400px] mx-auto p-4">
-        {/* BACK BAR - always visible when opened from Doctor */}
         {cameFromDoctor && sel && (
           <div className="flex flex-wrap gap-2 mb-4">
             <Button className="rounded-full bg-[#0056D2] text-white hover:bg-[#0a2e22]" onClick={() => { window.location.href = "/hospital-doctor-dashboard"; }}>
@@ -126,7 +135,6 @@ function HospitalPatientsPage() {
         </div>
 
         <div className={cameFromDoctor && sel ? "block" : "grid lg:grid-cols-[360px_1fr] gap-4 items-start"}>
-          {/* LEFT: LIST - hidden when opened from Doctor View Profile */}
           {!(cameFromDoctor && sel) && (
           <Card className="overflow-hidden">
             <CardContent className="p-0">
@@ -156,9 +164,7 @@ function HospitalPatientsPage() {
               </div>
             </CardContent>
           </Card>
-
           )}
-          {/* RIGHT: PREMIUM FILE - THE ONLY DETAIL VIEW */}
           <div>
             {!sel && (
               <Card><CardContent className="p-10 text-center"><p className="font-bold">Select a patient</p><p className="text-sm text-slate-500 mt-1">Click any patient on the left, or come from Doctor → View Patient Profile.</p></CardContent></Card>
