@@ -149,6 +149,13 @@ function Reception() {
     return servicePrices.filter(sp => selectedFees[sp.id]).reduce((sum, sp) => sum + (sp.price_kobo || 0), 0);
   }, [servicePrices, selectedFees, isPrivateSelected]);
 
+  // ===== ONE OPEN VISIT — derived from loaded open encounters (status="open") =====
+  const openVisitForSelected = useMemo(() => {
+    if (!visitPatient) return null;
+    return encounters.find((e) => e.hospital_patient_id === visitPatient) ?? null;
+  }, [encounters, visitPatient]);
+  const openVisitFor = useCallback((patientId: string) => encounters.find((e) => e.hospital_patient_id === patientId) ?? null, [encounters]);
+
   function applyReturningPatient(p: Patient) {
     setPrincipalPatientId(p.id);
     setIsPrincipalMode(true);
@@ -179,7 +186,6 @@ function Reception() {
   async function registerPatient(ev: React.FormEvent) {
     ev.preventDefault(); if (!hospitalId) return;
     const principalObj = principalPatientId ? patientOf(principalPatientId) : null;
-    // When a Principal is picked, inherit everything from the Principal - do not validate empty form fields
     const effectivePayer = principalObj?.payer_type || form.payer;
     const effectiveHmo = principalObj?.hmo_name || principalObj?.hmo_provider || form.hmo;
     const effectiveEnrollee = principalObj?.hmo_enrollee_id || principalObj?.nhis_id || form.enrollee;
@@ -239,19 +245,44 @@ function Reception() {
     await load();
   }
 
+  // ===== ONE OPEN VISIT — FIXED =====
   async function startVisitAndSendToCashier() {
     if (!hospitalId || !visitPatient) return;
     const selectedPatient = patientOf(visitPatient);
     if (!selectedPatient) return;
+    // 1) Local guard — from already-loaded open encounters (fast, no extra query)
+    const localOpen = openVisitFor(visitPatient);
+    if (localOpen) {
+      toast.error(`⛔ ${selectedPatient.full_name} already has an open visit in ${localOpen.stage.toUpperCase()}. Finish / discharge it first — cannot open another.`);
+      setTab("visits");
+      return;
+    }
     const isPrivate = (selectedPatient.payer_type || "").toLowerCase() === "private";
     const isHmo = (selectedPatient.payer_type || "").toLowerCase() === "hmo";
     if (isHmo && !encounterCode.trim()) { toast.error("Encounter Code is required for HMO patients"); return; }
     if (isPrivate && totalSelectedKobo === 0 && servicePrices.length > 0) { toast.error("Select at least one fee - Registration / Consultation"); return; }
     setBusy(true);
+    // 2) Fresh DB guard — catches a visit created after page load / by another receptionist
+    const { data: freshOpen } = await supabase.from("hospital_encounters").select("id, stage, status").eq("hospital_id", hospitalId).eq("hospital_patient_id", visitPatient).eq("status", "open").neq("stage", "completed").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (freshOpen) {
+      setBusy(false);
+      toast.error(`⛔ ${selectedPatient.full_name} already has an open visit in ${(freshOpen as any).stage.toUpperCase()}. Finish / discharge it first.`);
+      await load();
+      return;
+    }
     const { data: encData, error } = await supabase.from("hospital_encounters").insert({
-      hospital_id: hospitalId, hospital_patient_id: visitPatient, chief_complaint: complaint.trim() || null, visit_type: visitType, stage: "reception", payer_type: selectedPatient.payer_type || null, opened_by: user?.id ?? null
+      hospital_id: hospitalId, hospital_patient_id: visitPatient, chief_complaint: complaint.trim() || null, visit_type: visitType, stage: "reception", status: "open", payer_type: selectedPatient.payer_type || null, opened_by: user?.id ?? null
     }).select("id").single();
-    if (error) { setBusy(false); toast.error(error.message); return; }
+    if (error) {
+      setBusy(false);
+      // 3) DB unique index race — two receptions clicked same second
+      if ((error as any).code === "23505" || String(error.message).includes("one_open_visit_per_patient")) {
+        toast.error(`⛔ ${selectedPatient.full_name} already has an open visit. Refreshing queue…`);
+        await load();
+        return;
+      }
+      toast.error(error.message); return;
+    }
     if (encData?.id) {
       if (isPrivate) {
         const total = totalSelectedKobo;
@@ -269,8 +300,21 @@ function Reception() {
     await load();
   }
 
+  // ===== SEND TO TRIAGE — ONLY FROM RECEPTION, ATOMIC =====
   async function sendToTriage(id: string) {
     const enc = encounters.find(e => e.id === id);
+    // If not in local list, re-fetch — it may have already moved
+    let currentStage = enc?.stage;
+    if (!currentStage) {
+      const { data } = await supabase.from("hospital_encounters").select("stage, hospital_patient_id").eq("id", id).maybeSingle();
+      currentStage = (data as any)?.stage;
+      if (!currentStage) { toast.error("Visit not found — refresh."); await load(); return; }
+    }
+    if (currentStage !== "reception") {
+      toast.error(`⛔ Cannot send to Triage — patient is already being attended to in ${currentStage.toUpperCase()}.`);
+      await load();
+      return;
+    }
     const p = enc ? patientOf(enc.hospital_patient_id) : null;
     const isPrivate = (p?.payer_type || "").toLowerCase() === "private";
     if (isPrivate) {
@@ -278,8 +322,10 @@ function Reception() {
       const isPaid = inv?.status === "paid" || (inv && inv.amount_paid_kobo >= inv.total_kobo && inv.total_kobo > 0);
       if (!isPaid) { toast.error("Cashier must mark Paid first. Private must pay before triage."); return; }
     }
-    const { error } = await supabase.from("hospital_encounters").update({ stage: "triage" }).eq("id", id).eq("hospital_id", hospitalId ?? "");
+    // Atomic: only moves if STILL in reception — prevents double-send
+    const { data: moved, error } = await supabase.from("hospital_encounters").update({ stage: "triage" }).eq("id", id).eq("hospital_id", hospitalId ?? "").eq("stage", "reception").select("id").maybeSingle();
     if (error) { toast.error(error.message); return; }
+    if (!moved) { toast.error("⛔ Already moved — patient is already being attended to. Refreshing…"); await load(); return; }
     toast.success("Sent to triage for vitals");
     await load();
   }
@@ -375,17 +421,20 @@ function Reception() {
               )}
               <Button className="w-full rounded-xl" type="submit" disabled={busy || (!principalPatientId && !form.full_name.trim())}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register {dependants.length > 0 ? `+ ${dependants.length} Dependant(s)` : ""} [{isPrincipalMode ? (patientOf(principalPatientId)?.payer_type || form.payer).toUpperCase() : form.payer.toUpperCase()}]</Button>
             </form></CardContent></Card>
-          <Card><CardHeader><CardTitle className="flex items-center gap-3"><ClipboardList className="h-5 w-5" /> Patient Register ({filtered.length})</CardTitle></CardHeader><CardContent className="space-y-3"><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search VH00001, name, phone, NHIS/HMO ID..." value={query} onChange={(e) => setQuery(e.target.value)} /></div><ul className="max-h-[40rem] divide-y overflow-y-auto">{filtered.map((p) => (
+          <Card><CardHeader><CardTitle className="flex items-center gap-3"><ClipboardList className="h-5 w-5" /> Patient Register ({filtered.length})</CardTitle></CardHeader><CardContent className="space-y-3"><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search VH00001, name, phone, NHIS/HMO ID..." value={query} onChange={(e) => setQuery(e.target.value)} /></div><ul className="max-h-[40rem] divide-y overflow-y-auto">{filtered.map((p) => {
+            const ov = openVisitFor(p.id);
+            return (
             <li key={p.id} className="flex items-center justify-between gap-3 py-4 text-sm">
               <div className="min-w-0">
                 <p className="font-medium truncate">{p.full_name} <Badge variant="outline">{p.hospital_file_number || p.mrn}</Badge> <Badge variant={p.payer_type==="private" ? "secondary" : "default"}>{p.payer_type?.toUpperCase()}</Badge>{p.hmo_principal_relationship && p.hmo_principal_relationship !== "Self" && <Badge variant="outline">Dependant · {p.hmo_principal_relationship}</Badge>}</p>
                 <p className="text-xs text-muted-foreground truncate">{p.phone ?? ""} · {ageSex(p)}</p>
                 {p.hmo_principal_relationship && p.hmo_principal_relationship !== "Self" && p.hmo_principal_name && <p className="text-xs text-muted-foreground truncate">Principal: {p.hmo_principal_name}</p>}
                 {(p.hmo_enrollee_id || p.nhis_id || p.hmo_name) && <p className="text-xs font-semibold text-blue-700 truncate">🏥 {p.hmo_name || ""} {p.hmo_enrollee_id ? `· HMO ID: ${p.hmo_enrollee_id}` : ""} {p.nhis_id ? `· NHIS ID: ${p.nhis_id}` : ""}</p>}
+                {ov && <p className="text-xs font-bold text-amber-700 mt-1">⛔ Already in {ov.stage.toUpperCase()} — cannot open new visit</p>}
               </div>
-              <Button size="sm" type="button" className="rounded-full bg-[#0e5a6a] hover:bg-[#0a4551] text-white px-4" onClick={() => { setVisitPatient(p.id); setTab("visits"); setVisitSearch(""); toast.success(`Selected ${p.full_name}`); }}>Select</Button>
+              <Button size="sm" type="button" className={`rounded-full px-4 ${ov ? "bg-slate-300 text-slate-600" : "bg-[#0e5a6a] hover:bg-[#0a4551] text-white"}`} onClick={() => { if (ov) { toast.error(`${p.full_name} already has an open visit in ${ov.stage.toUpperCase()}. Finish it first.`); return; } setVisitPatient(p.id); setTab("visits"); setVisitSearch(""); toast.success(`Selected ${p.full_name}`); }}>{ov ? `In ${ov.stage}` : "Select"}</Button>
             </li>
-          ))}</ul></CardContent></Card>
+          ); })}</ul></CardContent></Card>
         </TabsContent>
 
         <TabsContent value="visits" className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -404,15 +453,18 @@ function Reception() {
                   {visitSearch.trim().length >=1 && (
                     <ul className="divide-y border rounded-lg max-h-64 overflow-y-auto">
                       {visitFiltered.length===0 && <li className="p-3 text-xs text-muted-foreground">No patient found</li>}
-                      {visitFiltered.map(p=>(
+                      {visitFiltered.map(p=>{
+                        const ov = openVisitFor(p.id);
+                        return (
                         <li key={p.id} className="p-3 flex justify-between items-center hover:bg-muted">
                           <div className="min-w-0">
                             <p className="font-medium text-sm truncate">{p.full_name} <Badge variant="outline">{p.hospital_file_number || p.mrn}</Badge> <Badge>{p.payer_type?.toUpperCase()}</Badge></p>
                             <p className="text-xs text-muted-foreground">{p.phone} · {p.hmo_enrollee_id ? `HMO ID: ${p.hmo_enrollee_id}` : ""} {p.nhis_id ? `NHIS ID: ${p.nhis_id}` : ""}</p>
+                            {ov && <p className="text-xs font-bold text-amber-700">⛔ Already in {ov.stage.toUpperCase()}</p>}
                           </div>
-                          <Button size="sm" type="button" onClick={()=>{setVisitPatient(p.id); toast.success(`Selected ${p.full_name}`);}}>Select</Button>
+                          <Button size="sm" type="button" disabled={!!ov} onClick={()=>{setVisitPatient(p.id); toast.success(`Selected ${p.full_name}`);}}>{ov ? `In ${ov.stage}` : "Select"}</Button>
                         </li>
-                      ))}
+                      ); })}
                     </ul>
                   )}
                   {!visitSearch && <p className="text-xs text-muted-foreground">Or select from Patient Register tab - then come here to open visit</p>}
@@ -442,9 +494,16 @@ function Reception() {
                           )}
                         </div>
                       </div>
+                      {openVisitForSelected && (
+                        <div className="rounded-lg border-2 border-red-300 bg-red-50 p-3 text-sm">
+                          <p className="font-bold text-red-700">⛔ Already has an open visit</p>
+                          <p className="text-xs text-red-600 mt-1">This patient is currently in <b>{openVisitForSelected.stage.toUpperCase()}</b> since {new Date(openVisitForSelected.created_at).toLocaleString("en-NG")}. Finish / discharge that visit first — you cannot open another.</p>
+                          <Button size="sm" variant="outline" className="mt-2" type="button" onClick={() => { setVisitPatient(""); setVisitSearch(""); }}>Choose another patient</Button>
+                        </div>
+                      )}
                     </div>
                   )}
-                  {isPrivateSelected && (
+                  {isPrivateSelected && !openVisitForSelected && (
                     <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-4 space-y-3">
                       <h4 className="text-sm font-bold flex items-center gap-2"><CreditCard className="h-4 w-4"/> Select Registration / Consultation Type - Admin Set Fees</h4>
                       {servicePrices.length===0 ? <p className="text-xs">No fees set by admin</p> : (
@@ -460,10 +519,10 @@ function Reception() {
                       )}
                     </div>
                   )}
-                  {isNhisHmoSelected && (
+                  {isNhisHmoSelected && !openVisitForSelected && (
                     <div className="rounded-lg border bg-blue-50 p-3 text-xs">✅ {selectedPatientObj?.payer_type?.toUpperCase()} patient verified - ID {selectedPatientObj?.hmo_enrollee_id || selectedPatientObj?.nhis_id} - Will be sent to cashier for record, then triage (no payment needed for covered services)</div>
                   )}
-                  <div className="space-y-2"><Label>Chief complaint</Label><Textarea value={complaint} onChange={(e)=>setComplaint(e.target.value)} rows={3} placeholder="e.g. Fever, headache..." /></div>
+                  {!openVisitForSelected && <><div className="space-y-2"><Label>Chief complaint</Label><Textarea value={complaint} onChange={(e)=>setComplaint(e.target.value)} rows={3} placeholder="e.g. Fever, headache..." /></div>
                   <div className="space-y-2"><Label>Visit type</Label><Select value={visitType} onValueChange={setVisitType}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="walk_in">Walk-in</SelectItem><SelectItem value="follow_up">Follow-up</SelectItem><SelectItem value="emergency">Emergency</SelectItem></SelectContent></Select></div>
                   {((selectedPatientObj?.payer_type || "").toLowerCase() === "hmo") && (
                     <div className="space-y-2 rounded-xl border-2 border-blue-300 bg-blue-50 p-4">
@@ -476,7 +535,7 @@ function Reception() {
                   <Button type="button" disabled={busy || !visitPatient} onClick={startVisitAndSendToCashier} className="w-full bg-[#0e5a6a] hover:bg-[#0a4551] text-white rounded-xl h-12 font-bold">
                     {busy ? <Loader2 className="h-4 w-4 animate-spin"/> : <CreditCard className="h-4 w-4"/>} {isPrivateSelected ? `Send to Cashier for Payment ${totalSelectedKobo>0 ? `(${naira(totalSelectedKobo)})` : ""}` : `Send to Cashier - ${selectedPatientObj?.payer_type?.toUpperCase()} ${selectedPatientObj?.hmo_enrollee_id || selectedPatientObj?.nhis_id || ""}`}
                   </Button>
-                  <p className="text-[11px] text-muted-foreground text-center">Cashier will open patient visit after payment (private) or verification (NHIS/HMO)</p>
+                  <p className="text-[11px] text-muted-foreground text-center">Cashier will open patient visit after payment (private) or verification (NHIS/HMO)</p></>}
                 </>
               )}
             </CardContent>
@@ -500,7 +559,11 @@ function Reception() {
                       {(p?.hmo_enrollee_id || p?.nhis_id) && <p className="text-xs font-bold text-blue-700">ID: {p.hmo_enrollee_id || p.nhis_id} · HMO: {p.hmo_name || p.hmo_provider || ""}</p>}
                       {isPrivate && inv && <div className={`rounded-lg p-2 text-xs border ${isPaid ? "bg-blue-50 border-blue-100 text-[#0056D2]" : "bg-amber-50 border-amber-200 text-amber-800"}`}>{isPaid ? `✅ Paid ${naira(inv.total_kobo)} - Cashier opened visit - Ready for triage` : `⏳ With Cashier - Awaiting ${naira(inv.total_kobo)}`}</div>}
                       {!isPrivate && <div className="rounded-lg p-2 text-xs bg-blue-50 border text-blue-800">NHIS/HMO - ID {p?.hmo_enrollee_id || p?.nhis_id} - With Cashier for verification</div>}
-                      <Button size="sm" type="button" disabled={!!needsPayment} className={`mt-2 w-full ${needsPayment ? "bg-slate-300 text-slate-500" : "bg-blue-600 hover:bg-[#0056D2] text-white"}`} onClick={()=>sendToTriage(e.id)}>{needsPayment ? "Cashier must mark Paid first" : "Send to triage - Vitals"}</Button>
+                      {e.stage === "reception" ? (
+                        <Button size="sm" type="button" disabled={!!needsPayment} className={`mt-2 w-full ${needsPayment ? "bg-slate-300 text-slate-500" : "bg-blue-600 hover:bg-[#0056D2] text-white"}`} onClick={()=>sendToTriage(e.id)}>{needsPayment ? "Cashier must mark Paid first" : "Send to triage - Vitals"}</Button>
+                      ) : (
+                        <div className="mt-2 rounded-lg bg-slate-100 p-2 text-xs text-center font-bold text-slate-600">Already in {e.stage.toUpperCase()} — Being attended to</div>
+                      )}
                     </li>
                   ); 
                 })}
