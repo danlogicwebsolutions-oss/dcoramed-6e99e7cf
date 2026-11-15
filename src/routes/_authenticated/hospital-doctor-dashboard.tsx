@@ -39,11 +39,97 @@ export function parseLabReport(result_notes?: string|null){
 export const Route = createFileRoute("/_authenticated/hospital-doctor-dashboard")({ component: DoctorBeautifulDashboard });
 
 type PrescriptionRow = { id:string; drug_code:string; drug_description:string; price:number; percentage?:number; source:string; hmo:string; qty_once:string; time_freq:string; freq_period:string; presc_period:string; total_qty:string; remarks:string; route:string; };
+type AiSug = { drug:string; dose:string; freq:string; days:string; total:string; route:string; price:number; reason:string; note:string };
 
 const TIME_FREQ_OPTIONS=["OD","BD","TDS","QID","QDS","PRN","STAT","Nocte","Mane"];
 const FREQ_PERIOD_OPTIONS=["Hour","Day","Week"];
 const PRESC_PERIOD_OPTIONS=["1","3","5","7","10","14","21","30","60","90"];
 const QTY_ONCE_OPTIONS=["0.5","1","2","1 tab","2 tabs","5ml","10ml"];
+
+// ===== ADD ONLY: AI KNOWLEDGE BASE — ALL related drugs, doctor must approve =====
+const AI_RX_KB: Record<string, { warning:string; meds: AiSug[] }> = {
+  malaria: { warning: "Confirm with malaria test. Do not give if allergic to artemisinin. Check pregnancy.", meds: [
+    { drug:"Artemether / Lumefantrine 80/480mg", dose:"1 tab", freq:"BD", days:"3", total:"6", route:"oral", price:0, reason:"First-line for uncomplicated malaria", note:"Review dose for age/weight" },
+    { drug:"Artesunate Injection 60mg", dose:"1 vial", freq:"OD", days:"3", total:"3", route:"iv", price:0, reason:"Severe malaria / injection", note:"Only if severe malaria" },
+    { drug:"Quinine Sulphate 300mg", dose:"1 tab", freq:"TDS", days:"7", total:"21", route:"oral", price:0, reason:"Alternative for malaria", note:"Check allergy / pregnancy" },
+    { drug:"Paracetamol 500mg", dose:"1 tab", freq:"TDS", days:"3", total:"9", route:"oral", price:0, reason:"Fever / pain", note:"Review" },
+    { drug:"Folic Acid 5mg", dose:"1 tab", freq:"OD", days:"14", total:"14", route:"oral", price:0, reason:"Anaemia support after malaria", note:"Review" },
+    { drug:"Vitamin B-Complex", dose:"1 tab", freq:"OD", days:"14", total:"14", route:"oral", price:0, reason:"Appetite / recovery", note:"Review" },
+    { drug:"Oral Rehydration Salts (ORS)", dose:"1 sachet", freq:"PRN", days:"3", total:"3", route:"oral", price:0, reason:"Rehydration if vomiting / diarrhoea", note:"Review" },
+  ]},
+  typhoid: { warning: "Confirm with Widal / culture. Complete full course.", meds: [
+    { drug:"Ciprofloxacin 500mg", dose:"1 tab", freq:"BD", days:"7", total:"14", route:"oral", price:0, reason:"Typhoid fever", note:"Check allergy" },
+    { drug:"Cefixime 200mg", dose:"1 tab", freq:"BD", days:"7", total:"14", route:"oral", price:0, reason:"Alternative for typhoid", note:"Check allergy" },
+    { drug:"Paracetamol 500mg", dose:"1 tab", freq:"TDS", days:"5", total:"15", route:"oral", price:0, reason:"Fever / pain", note:"Review" },
+    { drug:"Vitamin B-Complex", dose:"1 tab", freq:"OD", days:"14", total:"14", route:"oral", price:0, reason:"Recovery", note:"Review" },
+  ]},
+  respiratory: { warning: "Check SpO2. Antibiotics only if bacterial signs.", meds: [
+    { drug:"Amoxicillin 500mg", dose:"1 tab", freq:"TDS", days:"5", total:"15", route:"oral", price:0, reason:"Bacterial respiratory infection", note:"Check allergy" },
+    { drug:"Azithromycin 500mg", dose:"1 tab", freq:"OD", days:"3", total:"3", route:"oral", price:0, reason:"Alternative respiratory antibiotic", note:"Check allergy" },
+    { drug:"Cetirizine 10mg", dose:"1 tab", freq:"OD", days:"5", total:"5", route:"oral", price:0, reason:"Allergic / catarrh", note:"Review" },
+    { drug:"Paracetamol 500mg", dose:"1 tab", freq:"TDS", days:"3", total:"9", route:"oral", price:0, reason:"Fever / pain", note:"Review" },
+    { drug:"Vitamin C 100mg", dose:"1 tab", freq:"OD", days:"7", total:"7", route:"oral", price:0, reason:"Support", note:"Review" },
+  ]},
+  diarrhoea: { warning: "ORS first. Watch dehydration in children.", meds: [
+    { drug:"Oral Rehydration Salts (ORS)", dose:"1 sachet", freq:"PRN", days:"3", total:"6", route:"oral", price:0, reason:"Rehydration", note:"After each stool" },
+    { drug:"Zinc Sulphate 20mg", dose:"1 tab", freq:"OD", days:"10", total:"10", route:"oral", price:0, reason:"Diarrhoea", note:"Review" },
+    { drug:"Metronidazole 400mg", dose:"1 tab", freq:"TDS", days:"5", total:"15", route:"oral", price:0, reason:"If amoebic / bacterial", note:"Only if indicated" },
+  ]},
+  hypertension: { warning: "Check BP twice. Do not stop abruptly.", meds: [
+    { drug:"Amlodipine 5mg", dose:"1 tab", freq:"OD", days:"30", total:"30", route:"oral", price:0, reason:"BP control", note:"Check BP" },
+    { drug:"Losartan 50mg", dose:"1 tab", freq:"OD", days:"30", total:"30", route:"oral", price:0, reason:"Alternative BP control", note:"Check kidney" },
+    { drug:"Hydrochlorothiazide 25mg", dose:"1 tab", freq:"OD", days:"30", total:"30", route:"oral", price:0, reason:"BP control / diuretic", note:"Check electrolytes" },
+  ]},
+  diabetes: { warning: "Check blood sugar. Watch hypoglycaemia.", meds: [
+    { drug:"Metformin 500mg", dose:"1 tab", freq:"BD", days:"30", total:"60", route:"oral", price:0, reason:"Blood sugar control", note:"Check renal" },
+    { drug:"Glibenclamide 5mg", dose:"1 tab", freq:"OD", days:"30", total:"30", route:"oral", price:0, reason:"Blood sugar control", note:"Watch low sugar" },
+  ]},
+  asthma: { warning: "Check SpO2. Severe attack = emergency.", meds: [
+    { drug:"Salbutamol Inhaler 100mcg", dose:"2 puffs", freq:"PRN", days:"30", total:"1", route:"inhalation", price:0, reason:"Reliever", note:"Review" },
+    { drug:"Prednisolone 20mg", dose:"1 tab", freq:"OD", days:"5", total:"5", route:"oral", price:0, reason:"Exacerbation", note:"Short course" },
+    { drug:"Cetirizine 10mg", dose:"1 tab", freq:"OD", days:"5", total:"5", route:"oral", price:0, reason:"Allergy trigger", note:"Review" },
+  ]},
+  uti: { warning: "Check pregnancy before fluoroquinolones.", meds: [
+    { drug:"Nitrofurantoin 100mg", dose:"1 tab", freq:"BD", days:"5", total:"10", route:"oral", price:0, reason:"UTI", note:"Review" },
+    { drug:"Ciprofloxacin 500mg", dose:"1 tab", freq:"BD", days:"5", total:"10", route:"oral", price:0, reason:"Alternative UTI", note:"Not in pregnancy" },
+    { drug:"Paracetamol 500mg", dose:"1 tab", freq:"TDS", days:"3", total:"9", route:"oral", price:0, reason:"Pain / fever", note:"Review" },
+  ]},
+  skin: { warning: "Check allergy. Keep area clean.", meds: [
+    { drug:"Cetirizine 10mg", dose:"1 tab", freq:"OD", days:"5", total:"5", route:"oral", price:0, reason:"Itching / allergy", note:"Review" },
+    { drug:"Flucloxacillin 500mg", dose:"1 tab", freq:"QID", days:"5", total:"20", route:"oral", price:0, reason:"Bacterial skin infection", note:"Check allergy" },
+    { drug:"Hydrocortisone Cream 1%", dose:"Apply", freq:"BD", days:"7", total:"1", route:"topical", price:0, reason:"Skin inflammation", note:"External only" },
+  ]},
+  pain: { warning: "Check cause. Avoid NSAIDs if ulcer / kidney issue.", meds: [
+    { drug:"Paracetamol 500mg", dose:"1 tab", freq:"TDS", days:"3", total:"9", route:"oral", price:0, reason:"Pain / fever", note:"Review" },
+    { drug:"Ibuprofen 400mg", dose:"1 tab", freq:"TDS", days:"3", total:"9", route:"oral", price:0, reason:"Pain / inflammation", note:"Not if ulcer" },
+    { drug:"Diclofenac Gel", dose:"Apply", freq:"BD", days:"5", total:"1", route:"topical", price:0, reason:"Local pain", note:"External only" },
+  ]},
+  antenatal: { warning: "Antenatal care — check BP, urine, blood group, HIV, haemoglobin.", meds: [
+    { drug:"Folic Acid 5mg", dose:"1 tab", freq:"OD", days:"30", total:"30", route:"oral", price:0, reason:"Prevent neural tube defect", note:"Antenatal" },
+    { drug:"Ferrous Sulphate 200mg + Folic Acid", dose:"1 tab", freq:"OD", days:"30", total:"30", route:"oral", price:0, reason:"Prevent anaemia in pregnancy", note:"Antenatal" },
+    { drug:"Calcium + Vitamin D3", dose:"1 tab", freq:"OD", days:"30", total:"30", route:"oral", price:0, reason:"Bone / pregnancy support", note:"Antenatal" },
+    { drug:"Sulfadoxine / Pyrimethamine (SP) 500/25mg", dose:"3 tabs", freq:"STAT", days:"1", total:"3", route:"oral", price:0, reason:"IPTp malaria prevention in pregnancy", note:"Only after 1st trimester, doctor to confirm" },
+    { drug:"Multivitamin (Pregnancy)", dose:"1 tab", freq:"OD", days:"30", total:"30", route:"oral", price:0, reason:"Pregnancy support", note:"Antenatal" },
+  ]},
+};
+function getAiSuggestionsForDx(text:string): { meds: AiSug[]; warning:string; matched:string[] } {
+  const t = String(text||"").toLowerCase();
+  const out: AiSug[] = []; const matched: string[] = []; const warnings: string[] = [];
+  const push = (key:keyof typeof AI_RX_KB, label:string) => { if (matched.includes(label)) return; matched.push(label); warnings.push(AI_RX_KB[key].warning); AI_RX_KB[key].meds.forEach(m=>{ if(!out.find(x=>x.drug===m.drug)) out.push(m); }); };
+  if (t.includes("malaria") || t.includes("b54")) push("malaria","Malaria");
+  if (t.includes("typhoid") || t.includes("a01")) push("typhoid","Typhoid");
+  if (t.includes("diarr") || t.includes("gastro") || t.includes("stool") || t.includes("a09")) push("diarrhoea","Gastroenteritis");
+  if (t.includes("cough") || t.includes("cold") || t.includes("catarrh") || t.includes("respiratory") || t.includes("throat") || t.includes("pharyng") || t.includes("j06") || t.includes("j02")) push("respiratory","Respiratory");
+  if (t.includes("hypertension") || t.includes("high bp") || t.includes("blood pressure") || t.includes("i10")) push("hypertension","Hypertension");
+  if (t.includes("diabet") || t.includes("blood sugar") || t.includes("e11")) push("diabetes","Diabetes");
+  if (t.includes("asthma") || t.includes("wheeze") || t.includes("j45")) push("asthma","Asthma");
+  if (t.includes("uti") || t.includes("urinary") || t.includes("urine") || t.includes("n39")) push("uti","UTI");
+  if (t.includes("skin") || t.includes("rash") || t.includes("dermat") || t.includes("itch") || t.includes("l30")) push("skin","Skin");
+  if (t.includes("antenatal") || t.includes("pregnan") || t.includes("anc") || t.includes("obstetric")) push("antenatal","Antenatal");
+  if (t.includes("pain") || t.includes("headache") || t.includes("myalgia") || t.includes("body pain") || t.includes("m79") || t.includes("r51")) push("pain","Pain");
+  if (!out.length && (t.includes("fever") || t.includes("r50"))) { push("pain","Fever"); }
+  return { meds: out, warning: warnings.join(" | "), matched };
+}
 
 // Helpers for stats
 function calcAge(p:any){
@@ -89,12 +175,15 @@ function DoctorBeautifulDashboard() {
   const hospitalName = (fullProfile as any)?.hospital_name || "Dcoramed Hospital";
   const doctorName = (fullProfile as any)?.doctor_name || "Doctor";
 
-  // NEW: Diagnosis Statistics + AI Prescription
+  // Diagnosis Statistics + AI Prescription
   const [statsTab, setStatsTab] = useState<"patient"|"hospital"|"dcoramed">("hospital");
   const [diagStats, setDiagStats] = useState({patient:0,hospital:0,dcoramed:0,male:0,female:0,children:0,boys:0,girls:0});
+  const [trendingDx, setTrendingDx] = useState<any[]>([]);
   const [aiRxEnabled, setAiRxEnabled] = useState(false);
   const [aiRxLoading, setAiRxLoading] = useState(false);
   const [aiRxSuggestion, setAiRxSuggestion] = useState<any>(null);
+  const [aiSuggestions, setAiSuggestions] = useState<AiSug[]>([]);
+  const [aiWarning, setAiWarning] = useState("");
 
   useEffect(()=>{ if (!selected) { setFullProfile(null); setShowProfile(false); } }, [selected]);
   const [analytics, setAnalytics]=useState({queue:0, todaySeen:0, totalSeen:0, diagnoses:0, prescriptions:0, labs:0, scans:0, procedures:0, privateQueue:0, hmoQueue:0, nhisQueue:0, avgWait:0, topDiagnosis:"-", review:0});
@@ -124,11 +213,11 @@ function DoctorBeautifulDashboard() {
     return { labs: labsOnly.length ? labsOnly : diag, scans: scansOnly, all: all.length ? all : diag };
   }, [fullProfile]);
 
-  // NEW: Load diagnosis stats for Patient / Hospital / Dcoramed
+  // Load diagnosis stats for Patient / Hospital / Dcoramed + Trending
   const loadDiagStats = useCallback(async (patientId?:string)=>{
     try{
-      const { data: hosp } = await supabase.from("hospital_diagnoses").select("patient_gender,gender_group,age_group,patient_age,hospital_patient_id").eq("hospital_id", hospitalId).limit(2000);
-      const { data: all } = await supabase.from("hospital_diagnoses").select("patient_gender,gender_group,age_group,patient_age,hospital_patient_id").limit(5000);
+      const { data: hosp } = await supabase.from("hospital_diagnoses").select("patient_gender,gender_group,age_group,patient_age,hospital_patient_id,diagnosis_name,description,category").eq("hospital_id", hospitalId).limit(2000);
+      const { data: all } = await supabase.from("hospital_diagnoses").select("patient_gender,gender_group,age_group,patient_age,hospital_patient_id,diagnosis_name,description,category").limit(5000);
       const calc = (rows:any[])=>{
         const male = rows.filter(r=> (r.gender_group||r.patient_gender||"").toLowerCase().startsWith("m")).length;
         const female = rows.filter(r=> (r.gender_group||r.patient_gender||"").toLowerCase().startsWith("f")).length;
@@ -140,10 +229,21 @@ function DoctorBeautifulDashboard() {
       const h = calc(hosp||[]); const a = calc(all||[]);
       const patientCount = patientId ? (hosp||[]).filter(r=> r.hospital_patient_id===patientId).length : 0;
       setDiagStats({ patient: patientCount, hospital: (hosp||[]).length, dcoramed: (all||[]).length, male: statsTab==="dcoramed"? a.male : h.male, female: statsTab==="dcoramed"? a.female : h.female, children: statsTab==="dcoramed"? a.children : h.children, boys: statsTab==="dcoramed"? a.boys : h.boys, girls: statsTab==="dcoramed"? a.girls : h.girls });
+      // Trending: top 5 diagnoses in this hospital
+      const counts: Record<string, number> = {};
+      (hosp||[]).forEach((r:any)=>{ const k = r.diagnosis_name || r.description || "Unknown"; counts[k]=(counts[k]||0)+1; });
+      setTrendingDx(Object.entries(counts).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([name,count])=>({ name, count })));
     }catch{}
   }, [hospitalId, statsTab]);
 
   useEffect(()=>{ if(hospitalId) loadDiagStats(selected?.patient?.id); }, [hospitalId, statsTab, selected?.patient?.id]);
+
+  // ADD ONLY: open global diagnosis records page — stats are clickable
+  const openDiagnosisRecords = (filter:string) => {
+    const scope = statsTab;
+    const patientId = scope==="patient" ? (selected?.patient?.id || "") : "";
+    window.location.href = `/hospital-diagnosis-records?scope=${scope}&filter=${filter}${patientId ? `&patient=${patientId}` : ""}`;
+  };
 
   const load = useCallback(async () => {
     if (!hospitalId) { setLoading(false); return; }
@@ -230,7 +330,7 @@ function DoctorBeautifulDashboard() {
   const handleOpenPatient = async (item:any) => {
     if (myStaffId && !item.assigned_doctor_staff_id) { await supabase.from('hospital_encounters').update({ assigned_doctor_staff_id: myStaffId } as never).eq('id', item.id); item = { ...item, assigned_doctor_staff_id: myStaffId }; }
     setSelected(item); setShowProfile(false); setView("consult"); setRxSent(false);
-    setPrescriptionRows([]); setLabs([]); setScans([]); setProcedures([]); setDiagnoses([]); setNote(""); setAiRxSuggestion(null);
+    setPrescriptionRows([]); setLabs([]); setScans([]); setProcedures([]); setDiagnoses([]); setNote(""); setAiRxSuggestion(null); setAiSuggestions([]); setAiWarning("");
     setChiefComplaint(item.chief_complaint||""); setDuration(""); setSymptoms([]); setHistoryText(""); setExamText(""); setAddDiagText(""); setPlanText(""); setFollowupText("");
     await loadFullProfile(item.patient, item.id);
     await loadDiagStats(item.patient?.id);
@@ -321,24 +421,25 @@ function DoctorBeautifulDashboard() {
     } finally { setAiLoading(false); }
   };
 
-  // NEW: AI Prescription - doctor must approve
+  // ===== AI PRESCRIPTION — ALL related drugs, doctor must approve each =====
   const runAiPrescription = async () => {
     if(!aiRxEnabled){ toast.error("Turn AI Prescription ON first"); return; }
-    if(!diagnoses.length){ toast.error("Add a diagnosis first"); return; }
+    if(!diagnoses.length && !chiefComplaint.trim() && !selected?.chief_complaint){ toast.error("Add a diagnosis first"); return; }
     setAiRxLoading(true);
     try{
-      const dx = diagnoses.map((d:any)=> (d.description||"")).join(" ").toLowerCase();
-      let sug:any = null;
-      if(dx.includes("malaria")) sug = { drug:"Artemether / Lumefantrine 80/480mg", dose:"1 tab", freq:"BD", days:"3", total:"6", note:"AI suggestion - doctor must review dose for age/weight" };
-      else if(dx.includes("typhoid")) sug = { drug:"Ciprofloxacin 500mg", dose:"1 tab", freq:"BD", days:"7", total:"14", note:"AI suggestion - check allergy" };
-      else if(dx.includes("hypertension")) sug = { drug:"Amlodipine 5mg", dose:"1 tab", freq:"OD", days:"30", total:"30", note:"AI suggestion - check BP" };
-      else if(dx.includes("diabetes")) sug = { drug:"Metformin 500mg", dose:"1 tab", freq:"BD", days:"30", total:"60", note:"AI suggestion - check renal function" };
-      else if(dx.includes("respiratory")||dx.includes("cough")) sug = { drug:"Paracetamol 500mg", dose:"1 tab", freq:"TDS", days:"5", total:"15", note:"AI suggestion - review" };
-      else sug = { drug:"Paracetamol 500mg", dose:"1 tab", freq:"BD", days:"3", total:"6", note:"AI suggestion - review" };
-      setAiRxSuggestion(sug);
-      toast.success("AI prescription ready - review and click Use This Suggestion");
+      const text = diagnoses.map((d:any)=> (d.description||"")+" "+(d.code||"")).join(" ")+" "+(chiefComplaint||"")+" "+(selected?.chief_complaint||"")+" "+symptoms.join(" ")+" "+historyText;
+      const res = getAiSuggestionsForDx(text);
+      if(!res.meds.length){ toast.error("No AI suggestion for this diagnosis — use manual prescription"); setAiSuggestions([]); return; }
+      setAiSuggestions(res.meds); setAiWarning(res.warning); setAiRxSuggestion(res.meds[0]);
+      toast.success(`${res.meds.length} AI suggestion(s) for ${res.matched.join(", ")} — review and Add each one`);
     } finally { setAiRxLoading(false); }
   };
+  const addAiDrug = (s:AiSug) => {
+    if(prescriptionRows.find(r=> r.drug_description===s.drug)){ toast.error(`${s.drug} already in selected list`); return; }
+    setPrescriptionRows(prev=>[...prev, { id: Math.random().toString(36).slice(2), drug_code: s.drug.slice(0,6).toUpperCase(), drug_description: s.drug, price: s.price||0, percentage: 10, source: "AI", hmo: "", qty_once: s.dose, time_freq: s.freq, freq_period: "Day", presc_period: s.days, total_qty: s.total, remarks: "AI suggestion approved by doctor — "+s.reason, route: s.route||"oral" }]);
+    toast.success(`${s.drug} added — review dose then Send`);
+  };
+  const addAllAi = () => { let added=0; setPrescriptionRows(prev=>{ const existing = new Set(prev.map(r=>r.drug_description)); const next=[...prev]; aiSuggestions.forEach(s=>{ if(!existing.has(s.drug)){ next.push({ id: Math.random().toString(36).slice(2), drug_code: s.drug.slice(0,6).toUpperCase(), drug_description: s.drug, price: s.price||0, percentage: 10, source: "AI", hmo: "", qty_once: s.dose, time_freq: s.freq, freq_period: "Day", presc_period: s.days, total_qty: s.total, remarks: "AI suggestion approved by doctor — "+s.reason, route: s.route||"oral" }); added++; } }); return next; }); toast.success(`${added} AI drug(s) added`); };
 
   const checkStock = async () => { if(prescriptionRows.length===0) return true; try{ for(const row of prescriptionRows){ const {data}=await supabase.from("hospital_pharmacy_stock").select("drug_name, quantity_available").ilike("drug_name", `%${row.drug_description.split(" ")[0]}%`).limit(1); if(data?.[0] && Number(data[0].quantity_available) < Number(row.total_qty)){ toast.error(`NOT AVAILABLE: ${row.drug_description} - Need ${row.total_qty}, Available ${data[0].quantity_available}`, {duration:6000}); return false; } } return true; }catch{ return true; } };
   const sendPrescriptionsToPharmacy = async () => { if(prescriptionRows.length===0){ toast.error("Add drugs first"); return; } setSavingRx(true); try{ const ok=await checkStock(); if(!ok){ setSavingRx(false); return; } const tariff = getTariff(); const hmo=tariff.hmo||"Private"; const isPrivate=tariff.isPrivate; const { data: authData } = await supabase.auth.getUser(); const batch=`RX-${Date.now().toString(36).toUpperCase()}`; const payerType = tariff.isNhis ? "nhis" : isPrivate ? "private" : "hmo";
@@ -357,7 +458,6 @@ function DoctorBeautifulDashboard() {
     try{ await sendDiagnostics(kind, items); await supabase.from("hospital_encounters").update({ stage: "diagnostics" } as never).eq("id", selected.id).eq("hospital_id", hospitalId); toast.success(`${items.length} ${kind==="lab"?"lab test(s)":"scan(s)"} sent`); if(kind==="lab"){ setLabs([]); setProcedures([]); } else setScans([]); setDiagSent(true); }catch(e:any){ toast.error(e.message); } finally { setSendingDiag(null); }
   };
 
-  // ===== FIXED finishConsultation - NOW SAVES TO hospital_diagnoses =====
   const finishConsultation = async () => {
     if(!selected) return;
     if(!rxSent && prescriptionRows.length>0){ toast.error("Send prescriptions first"); return; }
@@ -374,8 +474,6 @@ function DoctorBeautifulDashboard() {
       const { data: authData } = await supabase.auth.getUser();
       const { error: noteErr } = await supabase.from("hospital_clinical_notes").insert({ encounter_id: selected.id, hospital_id: hospitalId, author_user_id: authData.user?.id ?? null, presenting_complaint: chiefComplaint || selected.chief_complaint || null, history: historyText || null, examination_findings: examText || null, assessment: fullClinicalNote, diagnosis: diagText || null, plan: planText || null, diagnoses: diagnoses, finalized_at: new Date().toISOString() } as any);
       if(noteErr) throw noteErr;
-
-      // NEW: Save each diagnosis to hospital_diagnoses for stats
       if(diagnoses.length){
         const age = calcAge(patient);
         const gender = patient?.gender || patient?.sex || "unknown";
@@ -399,14 +497,13 @@ function DoctorBeautifulDashboard() {
         const { error: dxErr } = await supabase.from("hospital_diagnoses").insert(rows as any);
         if(dxErr){ console.error("diagnoses save error", dxErr); toast.error("Note saved but diagnosis stats failed: "+dxErr.message); } else { toast.success(`Diagnosis saved — ${rows.length} diagnosis(es) recorded`); }
       }
-
       const upd:any = { stage: nextStage, updated_at: new Date().toISOString(), assigned_doctor_staff_id: myStaffId || selected.assigned_doctor_staff_id || null };
       if(nextStage==="diagnostics"){ upd.status = "awaiting_lab_result"; }
       if(nextStage==="completed"){ upd.status = "completed"; upd.closed_at = new Date().toISOString(); }
       const {error: encError} = await supabase.from("hospital_encounters").update(upd).eq("id", selected.id).eq("hospital_id", hospitalId);
       if(encError) throw encError;
       toast.success(hasLabServices ? "Consultation saved — tests sent" : `Consultation completed: ${patient.full_name}`);
-      setSelected(null); setView("queue"); setFullProfile(null); setPrescriptionRows([]); setLabs([]); setScans([]); setProcedures([]); setDiagnoses([]); setNote(""); setChiefComplaint(""); setDuration(""); setSymptoms([]); setHistoryText(""); setExamText(""); setAddDiagText(""); setPlanText(""); setFollowupText(""); setRxSent(false); setDiagSent(false); setAiRxSuggestion(null);
+      setSelected(null); setView("queue"); setFullProfile(null); setPrescriptionRows([]); setLabs([]); setScans([]); setProcedures([]); setDiagnoses([]); setNote(""); setChiefComplaint(""); setDuration(""); setSymptoms([]); setHistoryText(""); setExamText(""); setAddDiagText(""); setPlanText(""); setFollowupText(""); setRxSent(false); setDiagSent(false); setAiRxSuggestion(null); setAiSuggestions([]);
       await load(); await loadDiagStats();
     }catch(e:any){ console.error(e); toast.error(e.message || "Failed to finish consultation"); } finally { setSaving(false); }
   };
@@ -421,22 +518,30 @@ function DoctorBeautifulDashboard() {
       <div className="min-h-[70vh]">
         <div className="bg-[#FFFFFF] min-w-0 rounded-[26px]">
           <div className="p-4 lg:p-5 space-y-5">
-            {/* NEW: Diagnosis Statistics Bar */}
+            {/* Diagnosis Statistics Bar — CLICKABLE, routes to global records page */}
             <Card className="rounded-[20px] border-blue-200">
               <CardContent className="p-4">
                 <div className="flex flex-wrap justify-between items-center gap-2">
-                  <p className="font-black text-sm flex items-center gap-2"><BarChart3 className="w-4 h-4 text-[#0056D2]"/> Diagnosis Statistics</p>
+                  <p className="font-black text-sm flex items-center gap-2"><BarChart3 className="w-4 h-4 text-[#0056D2]"/> Diagnosis Statistics <span className="text-[10px] font-bold text-slate-400">— Click any number to open full records →</span></p>
                   <div className="flex gap-1 bg-slate-100 rounded-full p-1">
                     {(["patient","hospital","dcoramed"] as const).map(t=>(<button key={t} onClick={()=>setStatsTab(t)} className={`px-3 py-1 rounded-full text-[11px] font-black ${statsTab===t?"bg-[#0056D2] text-white":"text-slate-600"}`}>{t==="patient"?"This Patient":t==="hospital"?"This Hospital":"Dcoramed Total"}</button>))}
                   </div>
                 </div>
                 <div className="grid grid-cols-3 md:grid-cols-6 gap-2 mt-3 text-center">
-                  <div className="bg-blue-50 rounded-xl p-2"><p className="text-[10px] font-bold text-slate-500">TOTAL</p><p className="text-xl font-black">{statsTotal}</p></div>
-                  <div className="bg-blue-50 rounded-xl p-2"><p className="text-[10px] font-bold text-slate-500">MALE</p><p className="text-xl font-black">{diagStats.male}</p></div>
-                  <div className="bg-pink-50 rounded-xl p-2"><p className="text-[10px] font-bold text-slate-500">FEMALE</p><p className="text-xl font-black">{diagStats.female}</p></div>
-                  <div className="bg-amber-50 rounded-xl p-2"><p className="text-[10px] font-bold text-slate-500">CHILDREN</p><p className="text-xl font-black">{diagStats.children}</p></div>
-                  <div className="bg-blue-50 rounded-xl p-2"><p className="text-[10px] font-bold text-slate-500">BOYS</p><p className="text-xl font-black">{diagStats.boys}</p></div>
-                  <div className="bg-pink-50 rounded-xl p-2"><p className="text-[10px] font-bold text-slate-500">GIRLS</p><p className="text-xl font-black">{diagStats.girls}</p></div>
+                  <button onClick={()=>openDiagnosisRecords("all")} className="bg-blue-50 rounded-xl p-2 hover:ring-2 hover:ring-blue-500 cursor-pointer"><p className="text-[10px] font-bold text-slate-500">TOTAL ↗</p><p className="text-xl font-black">{statsTotal}</p></button>
+                  <button onClick={()=>openDiagnosisRecords("male")} className="bg-blue-50 rounded-xl p-2 hover:ring-2 hover:ring-blue-500 cursor-pointer"><p className="text-[10px] font-bold text-slate-500">MALE ↗</p><p className="text-xl font-black">{diagStats.male}</p></button>
+                  <button onClick={()=>openDiagnosisRecords("female")} className="bg-pink-50 rounded-xl p-2 hover:ring-2 hover:ring-pink-500 cursor-pointer"><p className="text-[10px] font-bold text-slate-500">FEMALE ↗</p><p className="text-xl font-black">{diagStats.female}</p></button>
+                  <button onClick={()=>openDiagnosisRecords("children")} className="bg-amber-50 rounded-xl p-2 hover:ring-2 hover:ring-amber-500 cursor-pointer"><p className="text-[10px] font-bold text-slate-500">CHILDREN ↗</p><p className="text-xl font-black">{diagStats.children}</p></button>
+                  <button onClick={()=>openDiagnosisRecords("boys")} className="bg-blue-50 rounded-xl p-2 hover:ring-2 hover:ring-blue-500 cursor-pointer"><p className="text-[10px] font-bold text-slate-500">BOYS ↗</p><p className="text-xl font-black">{diagStats.boys}</p></button>
+                  <button onClick={()=>openDiagnosisRecords("girls")} className="bg-pink-50 rounded-xl p-2 hover:ring-2 hover:ring-pink-500 cursor-pointer"><p className="text-[10px] font-bold text-slate-500">GIRLS ↗</p><p className="text-xl font-black">{diagStats.girls}</p></button>
+                </div>
+                {/* Trending Diagnoses */}
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-black text-slate-600">🔥 Trending Diagnoses:</span>
+                  {trendingDx.length===0 && <span className="text-[11px] text-slate-400">No diagnoses yet — save one below.</span>}
+                  {trendingDx.map((t:any)=>(<button key={t.name} onClick={()=>openDiagnosisRecords("all")} className="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 px-2 py-1 rounded-full">{t.name} • {t.count}</button>))}
+                  <button onClick={()=>openDiagnosisRecords("antenatal")} className="text-[11px] font-black bg-pink-100 text-pink-700 px-2 py-1 rounded-full">🤰 Antenatal →</button>
+                  <button onClick={()=>openDiagnosisRecords("all")} className="text-[11px] font-black bg-blue-600 text-white px-2 py-1 rounded-full">View All Records →</button>
                 </div>
               </CardContent>
             </Card>
@@ -492,25 +597,54 @@ function DoctorBeautifulDashboard() {
                     </div>
                   </div>
 
-                  {/* PRESCRIPTIONS + AI TOGGLE */}
+                  {/* PRESCRIPTIONS — FORMAL TABLE. Manual vs AI: table only changes on toggle, selected stays */}
                   <div className="p-4 border-t bg-white space-y-3">
                     <div className="flex flex-wrap justify-between items-center gap-2">
-                      <Label className="text-[11px] font-black flex items-center gap-2"><Pill className="w-4 h-4 text-[#0056D2]"/> Prescriptions</Label>
+                      <Label className="text-[11px] font-black flex items-center gap-2"><Pill className="w-4 h-4 text-[#0056D2]"/> Prescriptions — {aiRxEnabled ? "AI Prescription" : "Manual Prescription"}</Label>
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-bold">AI Prescription</span>
-                        <button onClick={()=>setAiRxEnabled(!aiRxEnabled)} className={`px-3 py-1 rounded-full text-[11px] font-black ${aiRxEnabled?"bg-violet-600 text-white":"bg-slate-200 text-slate-600"}`}>{aiRxEnabled?"ON":"OFF"}</button>
+                        <span className="text-[11px] font-bold">Manual</span>
+                        <button onClick={()=>{ setAiRxEnabled(!aiRxEnabled); if(aiRxEnabled){ setAiSuggestions([]); } }} className={`px-3 py-1 rounded-full text-[11px] font-black ${aiRxEnabled?"bg-violet-600 text-white":"bg-slate-200 text-slate-600"}`}>{aiRxEnabled?"AI ON":"AI OFF"}</button>
+                        <span className="text-[11px] font-bold">AI</span>
                         {aiRxEnabled && <Button size="sm" className="rounded-full h-8 text-[11px] bg-violet-600" disabled={aiRxLoading} onClick={runAiPrescription}>{aiRxLoading?"Thinking...":"Suggest with AI"}</Button>}
                       </div>
                     </div>
-                    {aiRxEnabled && aiRxSuggestion && (
-                      <div className="border border-violet-200 bg-violet-50 rounded-xl p-3 flex flex-wrap justify-between gap-2">
-                        <div className="text-[12px]"><p className="font-black text-violet-800">AI Suggestion (Doctor must approve)</p><p><b>{aiRxSuggestion.drug}</b> — {aiRxSuggestion.dose} {aiRxSuggestion.freq} × {aiRxSuggestion.days} days = {aiRxSuggestion.total}</p><p className="text-[11px] text-slate-500 italic">{aiRxSuggestion.note}</p></div>
-                        <Button size="sm" className="rounded-full bg-violet-600 text-white text-[11px]" onClick={()=>{ setPrescriptionRows(prev=>[...prev, { id: Math.random().toString(36).slice(2), drug_code: aiRxSuggestion.drug.slice(0,6).toUpperCase(), drug_description: aiRxSuggestion.drug, price: 0, percentage: 10, source: "AI", hmo: "", qty_once: aiRxSuggestion.dose, time_freq: aiRxSuggestion.freq, freq_period: "Day", presc_period: aiRxSuggestion.days, total_qty: aiRxSuggestion.total, remarks: "AI suggestion approved by doctor", route: "oral" }]); setAiRxSuggestion(null); toast.success("AI suggestion added — review dose then Send"); }}>Use This Suggestion</Button>
+
+                    {/* MANUAL MODE ONLY: search + tariff results */}
+                    {!aiRxEnabled && (
+                      <>
+                        <div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={drugSearch} onChange={e=>searchDrugs(e.target.value)} placeholder="Search drug — Manual..." className="pl-10 h-9 text-xs rounded-xl" /></div>
+                        {drugResults.length>0 && <div className="border rounded-xl max-h-[180px] overflow-auto bg-white text-xs">{drugResults.map((d:any,i:number)=>(<div key={i} className="p-2 hover:bg-blue-50 flex justify-between cursor-pointer border-b" onClick={()=>addPrescriptionRow(d)}><span>{d.name} — ₦{d.price}</span><Plus className="w-4 h-4 text-blue-600"/></div>))}</div>}
+                      </>
+                    )}
+
+                    {/* AI MODE ONLY: full AI table — ALL related drugs */}
+                    {aiRxEnabled && (
+                      <div className="border border-violet-200 rounded-xl overflow-hidden">
+                        <div className="bg-violet-50 px-3 py-2 flex flex-wrap justify-between gap-2"><p className="text-[12px] font-black text-violet-800">AI Suggestions — Doctor must approve each drug</p><Button size="sm" className="rounded-full bg-violet-600 text-white text-[11px] h-7" onClick={addAllAi} disabled={!aiSuggestions.length}>Add All ({aiSuggestions.length})</Button></div>
+                        {aiWarning && <p className="px-3 py-2 text-[11px] text-amber-700 bg-amber-50">⚠️ {aiWarning}</p>}
+                        {aiSuggestions.length===0 ? <p className="p-3 text-[12px] text-slate-500">Click <b>Suggest with AI</b> — it will bring ALL drugs for the diagnosis (e.g. Malaria = 7 drugs). Nothing is auto-added.</p> : (
+                          <div className="overflow-x-auto"><table className="w-full text-[11px]"><thead><tr className="bg-slate-50 text-left"><th className="p-2">Drug</th><th className="p-2">Dose</th><th className="p-2">Freq</th><th className="p-2">Days</th><th className="p-2">Total</th><th className="p-2">Why</th><th className="p-2">Action</th></tr></thead><tbody>
+                            {aiSuggestions.map((s,i)=>(<tr key={i} className="border-t"><td className="p-2 font-bold">{s.drug}</td><td className="p-2">{s.dose}</td><td className="p-2">{s.freq}</td><td className="p-2">{s.days}</td><td className="p-2 font-black">{s.total}</td><td className="p-2 text-slate-500">{s.reason}<br/><span className="italic">{s.note}</span></td><td className="p-2"><Button size="sm" className="rounded-full bg-violet-600 text-white text-[11px] h-7" onClick={()=>addAiDrug(s)}>Add</Button></td></tr>))}
+                          </tbody></table></div>
+                        )}
                       </div>
                     )}
-                    <div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={drugSearch} onChange={e=>searchDrugs(e.target.value)} placeholder="Search drug..." className="pl-10 h-9 text-xs rounded-xl" /></div>
-                    {drugResults.length>0 && <div className="border rounded-xl max-h-[180px] overflow-auto bg-white text-xs">{drugResults.map((d:any,i:number)=>(<div key={i} className="p-2 hover:bg-blue-50 flex justify-between cursor-pointer border-b" onClick={()=>addPrescriptionRow(d)}><span>{d.name} — ₦{d.price}</span><Plus className="w-4 h-4 text-blue-600"/></div>))}</div>}
-                    {prescriptionRows.length>0 && <div className="space-y-2">{prescriptionRows.map(r=>(<div key={r.id} className="flex flex-wrap gap-2 items-center border rounded-xl p-2 bg-slate-50 text-[11px]"><span className="font-bold flex-1 min-w-[140px]">{r.drug_description}</span><Select value={r.qty_once} onValueChange={v=>updateRow(r.id,"qty_once",v)}><SelectTrigger className="h-8 w-[70px] text-[11px]"><SelectValue/></SelectTrigger><SelectContent>{QTY_ONCE_OPTIONS.map(o=><SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select><Select value={r.time_freq} onValueChange={v=>updateRow(r.id,"time_freq",v)}><SelectTrigger className="h-8 w-[70px] text-[11px]"><SelectValue/></SelectTrigger><SelectContent>{TIME_FREQ_OPTIONS.map(o=><SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select><Select value={r.presc_period} onValueChange={v=>updateRow(r.id,"presc_period",v)}><SelectTrigger className="h-8 w-[70px] text-[11px]"><SelectValue/></SelectTrigger><SelectContent>{PRESC_PERIOD_OPTIONS.map(o=><SelectItem key={o} value={o}>{o} days</SelectItem>)}</SelectContent></Select><span>Total: <b>{r.total_qty}</b></span><Button size="icon" variant="ghost" className="h-7 w-7" onClick={()=>setPrescriptionRows(prescriptionRows.filter(x=>x.id!==r.id))}><Trash2 className="w-3.5 h-3.5"/></Button></div>))}<Button size="sm" className="rounded-full bg-[#00A69C] text-white text-[11px] font-black" disabled={savingRx} onClick={sendPrescriptionsToPharmacy}>{savingRx?"Sending...":"Send Prescriptions to Pharmacy"}</Button></div>}
+
+                    {/* SELECTED PRESCRIPTIONS — ALWAYS VISIBLE, in both Manual and AI */}
+                    <div className="border rounded-xl overflow-hidden">
+                      <div className="bg-slate-50 px-3 py-2 flex justify-between"><p className="text-[11px] font-black">Selected Prescriptions ({prescriptionRows.length}) — stays when you switch Manual / AI</p><span className="text-[11px] text-slate-500">Edit Qty / Freq / Days below</span></div>
+                      {prescriptionRows.length===0 ? <p className="p-3 text-[12px] text-slate-500">No drugs yet — add from Manual search or AI table above.</p> : (
+                        <div className="overflow-x-auto"><table className="w-full text-[11px] min-w-[720px]"><thead><tr className="bg-slate-50 text-left"><th className="p-2">Drug Code</th><th className="p-2">Drug Description</th><th className="p-2">Type</th><th className="p-2">Qty Once</th><th className="p-2">Time Freq</th><th className="p-2">Freq Period</th><th className="p-2">Presc Period</th><th className="p-2">Total Qty</th><th className="p-2">Price ₦</th><th className="p-2">Action</th></tr></thead><tbody>
+                          {prescriptionRows.map(r=>(<tr key={r.id} className="border-t"><td className="p-2 font-bold">{r.drug_code}</td><td className="p-2 font-bold">{r.drug_description}<br/><span className="text-[10px] font-normal text-slate-400">{r.source}</span></td><td className="p-2">{r.route}</td>
+                          <td className="p-2"><Select value={r.qty_once} onValueChange={v=>updateRow(r.id,"qty_once",v)}><SelectTrigger className="h-8 w-[70px] text-[11px]"><SelectValue/></SelectTrigger><SelectContent>{QTY_ONCE_OPTIONS.map(o=><SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select></td>
+                          <td className="p-2"><Select value={r.time_freq} onValueChange={v=>updateRow(r.id,"time_freq",v)}><SelectTrigger className="h-8 w-[70px] text-[11px]"><SelectValue/></SelectTrigger><SelectContent>{TIME_FREQ_OPTIONS.map(o=><SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select></td>
+                          <td className="p-2"><Select value={r.freq_period} onValueChange={v=>updateRow(r.id,"freq_period",v)}><SelectTrigger className="h-8 w-[70px] text-[11px]"><SelectValue/></SelectTrigger><SelectContent>{FREQ_PERIOD_OPTIONS.map(o=><SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select></td>
+                          <td className="p-2"><Select value={r.presc_period} onValueChange={v=>updateRow(r.id,"presc_period",v)}><SelectTrigger className="h-8 w-[70px] text-[11px]"><SelectValue/></SelectTrigger><SelectContent>{PRESC_PERIOD_OPTIONS.map(o=><SelectItem key={o} value={o}>{o} days</SelectItem>)}</SelectContent></Select></td>
+                          <td className="p-2 font-black">{r.total_qty}</td><td className="p-2">₦{r.price}</td><td className="p-2"><Button size="icon" variant="ghost" className="h-7 w-7" onClick={()=>setPrescriptionRows(prescriptionRows.filter(x=>x.id!==r.id))}><Trash2 className="w-3.5 h-3.5"/></Button></td></tr>))}
+                        </tbody></table></div>
+                      )}
+                      {prescriptionRows.length>0 && <div className="p-2 bg-slate-50"><Button size="sm" className="rounded-full bg-[#00A69C] text-white text-[11px] font-black" disabled={savingRx} onClick={sendPrescriptionsToPharmacy}>{savingRx?"Sending...":"Send Prescriptions to Pharmacy"}</Button></div>}
+                    </div>
 
                     {/* LABS / SCANS */}
                     <div className="grid md:grid-cols-2 gap-3 pt-2">
