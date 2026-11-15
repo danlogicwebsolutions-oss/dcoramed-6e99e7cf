@@ -8,6 +8,9 @@ describe("pharmacy availability and insurance rules", () => {
     expect(canDispensePrescription({ status: "pending_dispensing", release_status: "awaiting_payment" }, "pharmacy")).toBe(false);
     expect(canDispensePrescription({ status: "pending_dispensing", release_status: "paid" }, "pharmacy")).toBe(true);
   });
+  it.each(["awaiting_payment", "vetted"])("does not treat %s as payment clearance", (release_status) => {
+    expect(canDispensePrescription({ status: "pending_dispensing", release_status, pharmacy_vetted_at: "2026-11-15T08:55:00Z" }, "pharmacy")).toBe(false);
+  });
   it("combines two visits for the same patient and day but not another patient or day", () => {
     const grouped = groupInsuranceVisits([{ id: "1", hospital_patient_id: "A", created_at: "2026-10-20T08:00:00Z" }, { id: "2", hospital_patient_id: "A", created_at: "2026-10-20T10:00:00Z" }, { id: "3", hospital_patient_id: "B", created_at: "2026-10-20T10:00:00Z" }, { id: "4", hospital_patient_id: "A", created_at: "2026-10-21T10:00:00Z" }]);
     expect(grouped.map((g) => g.map((v) => v.id))).toEqual([["1", "2"], ["3"], ["4"]]);
