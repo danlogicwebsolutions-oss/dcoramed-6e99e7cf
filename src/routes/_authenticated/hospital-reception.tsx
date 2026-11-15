@@ -249,7 +249,7 @@ function Reception() {
     if (isPrivate && totalSelectedKobo === 0 && servicePrices.length > 0) { toast.error("Select at least one fee - Registration / Consultation"); return; }
     setBusy(true);
     const { data: encData, error } = await supabase.from("hospital_encounters").insert({
-      hospital_id: hospitalId, hospital_patient_id: visitPatient, chief_complaint: complaint.trim() || null, visit_type: visitType, stage: "reception", payer_type: selectedPatient.payer_type || null, opened_by: user?.id ?? null, encounter_code: isHmo ? encounterCode.trim() : null, checked_in_at: new Date().toISOString(), checked_in_by: user?.id ?? null
+      hospital_id: hospitalId, hospital_patient_id: visitPatient, chief_complaint: complaint.trim() || null, visit_type: visitType, stage: "reception", payer_type: selectedPatient.payer_type || null, opened_by: user?.id ?? null
     }).select("id").single();
     if (error) { setBusy(false); toast.error(error.message); return; }
     if (encData?.id) {

@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { recordCashierPayment } from "@/lib/hospital-cashier-payment";
 import { useHospital, type Stage } from "@/hooks/use-hospital";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,7 +13,17 @@ import { toast } from "sonner";
 import { Search, RefreshCw, Wallet, CreditCard, Banknote, Smartphone, Printer } from "lucide-react";
 import { PrintReceipt, PrinterSelector, getPrinter, type ReceiptData, type ReceiptItem } from "@/components/hospital/print-receipt";
 
-export const Route = createFileRoute("/_authenticated/hospital-cashier")({ component: Cashier });
+export const Route = createFileRoute("/_authenticated/hospital-cashier")({
+  component: Cashier,
+  head: () => ({ meta: [
+    { title: "Hospital Cashier | D-Coramed" },
+    { name: "description", content: "Hospital invoice collection and patient payment receipts." },
+    { property: "og:title", content: "Hospital Cashier | D-Coramed" },
+    { property: "og:description", content: "Hospital invoice collection and patient payment receipts." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+});
 
 type Patient = { id: string; full_name: string; phone: string | null; hospital_file_number?: string | null; mrn?: string; payer_type?: string; hmo_name?: string | null; nhis_id?: string | null; hmo_enrollee_id?: string | null };
 type Encounter = { id: string; hospital_patient_id: string; stage: Stage; status: string; chief_complaint: string | null; visit_type: string; created_at: string; payer_type?: string };
@@ -213,12 +224,10 @@ function Cashier() {
     const balance = inv.total_kobo - (inv.amount_paid_kobo ?? 0);
     if (balance <= 0) { toast.error("Already paid"); return; }
     setBusyId(enc.id);
-    const { error } = await supabase.rpc("hms_record_invoice_collection", { _hospital_id: hospitalId, _invoice_id: inv.id, _amount_kobo: balance, _method: payMethod });
+    const { error } = await recordCashierPayment(hospitalId, inv.id, balance, payMethod);
     if (error) { setBusyId(""); toast.error(error.message); return; }
-    const { error: e2 } = await supabase.from("hospital_encounters").update({ stage: "triage" }).eq("id", enc.id).eq("hospital_id", hospitalId);
     setBusyId("");
-    if (e2) { toast.error(e2.message); return; }
-    toast.success(`Paid ${naira(balance)} (${payMethod}) - Sent to Triage`);
+    toast.success(`Paid ${naira(balance)} (${payMethod})`);
     setReceipt(buildReceipt(enc, inv, payMethod, balance));
     await load();
   }
@@ -226,7 +235,7 @@ function Cashier() {
   const selBalance = selectedInvoice ? selectedInvoice.total_kobo - (selectedInvoice.amount_paid_kobo ?? 0) : 0;
 
   return (
-    <HospitalPortalShell module="private_emr" ctx={ctx} title="Cashier" referenceLayout="reception" description="Cashier - collect payments, print receipts, send to triage." allowed={["cashier", "billing_officer", "receptionist", "records_officer", "hospital_admin"]}>
+    <HospitalPortalShell module="private_emr" ctx={ctx} title="Cashier" referenceLayout="reception" description="Cashier - collect payments and print receipts." allowed={["cashier", "billing_officer", "receptionist", "records_officer", "hospital_admin"]}>
       <div className="space-y-3 text-[13px]">
         <div className="bg-white border rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs"><Printer className="h-4 w-4 text-[#0e7a7a]" /><span className="font-bold">Receipt Printer:</span><span className="text-slate-500">Select once - saved for this computer</span></div>
@@ -292,7 +301,7 @@ function Cashier() {
               ))}
             </div>
             <div className="text-[12px] flex justify-between"><span>Copay Due</span><b>{naira(selBalance)}</b></div>
-            <Button disabled={!selectedEnc || busyId === selectedEnc.id || selBalance <= 0} onClick={() => selectedEnc && void collect(selectedEnc, method)} className="w-full bg-[#0e7a7a] hover:bg-[#0a5c5c] h-11 text-[15px] font-bold">{busyId ? "Processing..." : `Process Payment • ${naira(selBalance)} → Triage`}</Button>
+            <Button disabled={!selectedEnc || busyId === selectedEnc.id || selBalance <= 0} onClick={() => selectedEnc && void collect(selectedEnc, method)} className="w-full bg-[#0e7a7a] hover:bg-[#0a5c5c] h-11 text-[15px] font-bold">{busyId ? "Processing..." : `Process Payment • ${naira(selBalance)}`}</Button>
             <Button variant="outline" className="w-full" onClick={() => { if (selectedInvoice && selectedEnc) setReceipt(buildReceipt(selectedEnc, selectedInvoice, method, selectedInvoice.amount_paid_kobo || selectedInvoice.total_kobo)); else toast.error("Select a patient with invoice first"); }}><Printer className="h-4 w-4 mr-1" /> Print Receipt — {getPrinter() === "XP-Q200-80MM" ? "XP-Q200 80mm" : getPrinter()}</Button>
             <div className="bg-blue-50 border rounded-lg p-2 text-[11px]"><b>Analytical Insights (Daily)</b><div className="mt-1">• {pending.length} pending • {claimPaid} paid • Collection rate {invoices.length ? Math.round((claimPaid / invoices.length) * 100) : 0}%</div><div>Copay History: {naira(cashInHand)} collected today</div></div>
           </CardContent></Card>

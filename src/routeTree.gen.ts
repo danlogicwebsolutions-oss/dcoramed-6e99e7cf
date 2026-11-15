@@ -129,6 +129,7 @@ import { Route as AuthenticatedPharmacyCompletedRouteImport } from './routes/_au
 import { Route as AuthenticatedPharmacyNewRouteImport } from './routes/_authenticated/pharmacy.new'
 import { Route as AuthenticatedPharmacyPendingRouteImport } from './routes/_authenticated/pharmacy.pending'
 import { Route as AuthenticatedReportsWalletsRouteImport } from './routes/_authenticated/reports.wallets'
+import { Route as AuthenticatedSuperAdminApiIntegrationsRouteImport } from './routes/_authenticated/super-admin/api-integrations'
 import { Route as ApiPublicCspReportRouteImport } from './routes/api/public/csp-report'
 import { Route as ApiPublicPaystackWebhookRouteImport } from './routes/api/public/paystack-webhook'
 import { Route as HospitalPatientPortalRouteImport } from './routes/hospital.patient.portal'
@@ -811,6 +812,12 @@ const AuthenticatedReportsWalletsRoute =
     path: '/reports/wallets',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedSuperAdminApiIntegrationsRoute =
+  AuthenticatedSuperAdminApiIntegrationsRouteImport.update({
+    id: '/super-admin/api-integrations',
+    path: '/super-admin/api-integrations',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiPublicCspReportRoute = ApiPublicCspReportRouteImport.update({
   id: '/api/public/csp-report',
   path: '/api/public/csp-report',
@@ -993,6 +1000,7 @@ export interface FileRoutesByFullPath {
   '/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
   '/reports/wallets': typeof AuthenticatedReportsWalletsRoute
+  '/super-admin/api-integrations': typeof AuthenticatedSuperAdminApiIntegrationsRoute
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/hospital/patient/portal': typeof HospitalPatientPortalRoute
@@ -1125,6 +1133,7 @@ export interface FileRoutesByTo {
   '/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
   '/reports/wallets': typeof AuthenticatedReportsWalletsRoute
+  '/super-admin/api-integrations': typeof AuthenticatedSuperAdminApiIntegrationsRoute
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/hospital/patient/portal': typeof HospitalPatientPortalRoute
@@ -1259,6 +1268,7 @@ export interface FileRoutesById {
   '/_authenticated/pharmacy/new': typeof AuthenticatedPharmacyNewRoute
   '/_authenticated/pharmacy/pending': typeof AuthenticatedPharmacyPendingRoute
   '/_authenticated/reports/wallets': typeof AuthenticatedReportsWalletsRoute
+  '/_authenticated/super-admin/api-integrations': typeof AuthenticatedSuperAdminApiIntegrationsRoute
   '/api/public/csp-report': typeof ApiPublicCspReportRoute
   '/api/public/paystack-webhook': typeof ApiPublicPaystackWebhookRoute
   '/hospital/patient/portal': typeof HospitalPatientPortalRoute
@@ -1393,6 +1403,7 @@ export interface FileRouteTypes {
     | '/pharmacy/new'
     | '/pharmacy/pending'
     | '/reports/wallets'
+    | '/super-admin/api-integrations'
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
     | '/hospital/patient/portal'
@@ -1525,6 +1536,7 @@ export interface FileRouteTypes {
     | '/pharmacy/new'
     | '/pharmacy/pending'
     | '/reports/wallets'
+    | '/super-admin/api-integrations'
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
     | '/hospital/patient/portal'
@@ -1658,6 +1670,7 @@ export interface FileRouteTypes {
     | '/_authenticated/pharmacy/new'
     | '/_authenticated/pharmacy/pending'
     | '/_authenticated/reports/wallets'
+    | '/_authenticated/super-admin/api-integrations'
     | '/api/public/csp-report'
     | '/api/public/paystack-webhook'
     | '/hospital/patient/portal'
@@ -2558,6 +2571,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedReportsWalletsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/super-admin/api-integrations': {
+      id: '/_authenticated/super-admin/api-integrations'
+      path: '/super-admin/api-integrations'
+      fullPath: '/super-admin/api-integrations'
+      preLoaderRoute: typeof AuthenticatedSuperAdminApiIntegrationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/public/csp-report': {
       id: '/api/public/csp-report'
       path: '/api/public/csp-report'
@@ -2768,6 +2788,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedWalletReportsRoute: typeof AuthenticatedWalletReportsRoute
   AuthenticatedWorkflowGuideRoute: typeof AuthenticatedWorkflowGuideRoute
   AuthenticatedReportsWalletsRoute: typeof AuthenticatedReportsWalletsRoute
+  AuthenticatedSuperAdminApiIntegrationsRoute: typeof AuthenticatedSuperAdminApiIntegrationsRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -2860,6 +2881,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedWalletReportsRoute: AuthenticatedWalletReportsRoute,
   AuthenticatedWorkflowGuideRoute: AuthenticatedWorkflowGuideRoute,
   AuthenticatedReportsWalletsRoute: AuthenticatedReportsWalletsRoute,
+  AuthenticatedSuperAdminApiIntegrationsRoute:
+    AuthenticatedSuperAdminApiIntegrationsRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

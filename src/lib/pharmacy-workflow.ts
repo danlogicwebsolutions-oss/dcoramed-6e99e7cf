@@ -17,13 +17,10 @@ export function pharmacyTab(rx: PharmacyState) {
   return needsPharmacyVetting(rx) ? "new" : "pending";
 }
 export function canDispensePrescription(rx: PharmacyState, stage: string) {
-  // FIX: Do NOT block on stage === "pharmacy" — Cashier moves encounter to "triage" after payment.
-  // If we require pharmacy stage, Dispense can never show. Payment is the gate, not the stage.
+  // Collection preserves the clinical stage. Prescription release, not payment alone,
+  // gates dispensing; the server also enforces authorization and stock movement.
   void stage;
   if (["pending_vetting", "pending_nhis_approval", "rejected_nhis", "dispensed", "requires_doctor_review"].includes(rx.status)) return false;
   if (needsPharmacyVetting(rx)) return false;
-  // FIX: Allow awaiting_payment / vetted too — Pharmacy syncs paid status from invoice in load()
-  // A drug that is vetted + invoice paid will be in released/paid, but we also allow awaiting_payment
-  // here so a vetted drug that was just paid doesn't get stuck if invoice sync hasn't run yet.
-  return ["paid", "partial", "released", "awaiting_payment", "vetted"].includes(rx.release_status);
+  return ["paid", "partial", "released"].includes(rx.release_status);
 }
