@@ -12,8 +12,17 @@ import {
 } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { QuickLabRequest } from "@/components/hospital/doctor-dashboard-panels";
 
 export const Route = createFileRoute("/_authenticated/hospital-doctor")({
+  head: () => ({ meta: [
+    { title: "Doctor Workstation | D-Coramed" },
+    { name: "description", content: "Hospital doctor consultations, patient records and diagnostic requests in D-Coramed." },
+    { property: "og:title", content: "Doctor Workstation | D-Coramed" },
+    { property: "og:description", content: "Hospital doctor consultations, patient records and diagnostic requests in D-Coramed." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: HospitalDoctor,
 });
 
@@ -149,10 +158,6 @@ function SelectOrCustom({ value, onChange, items, placeholder, ariaLabel, inputM
     </div>
   );
 }
-function QuickLabRequest({ hospitalId, encounterId, userId, onSent }: Any) {
-  return <div id="quick-lab" className="rounded-2xl border border-border bg-card/80 shadow-sm min-w-0 overflow-hidden p-4"><p className="font-semibold uppercase tracking-wide text-sm">Lab Request</p><p className="text-xs text-muted-foreground mt-1">{encounterId ? "Send a lab order for the selected patient." : "Select a patient first."}</p><button onClick={() => { if (!encounterId) return toast.error("Select a patient first"); onSent?.(); toast.success("Lab request opened"); }} className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">New Lab Request</button></div>;
-}
-
 function HospitalDoctor() {
   const ctx = useHospital();
   const { user } = useAuth();

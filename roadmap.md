@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Restore the doctor’s shared lab request control and verify real order saving; signed-in hospital doctor verification requires an authorized hospital account.
 - [x] Repair cashier drug-payment handoff without resetting clinical visits to triage; 21 collection, release and settlement regression tests pass; automatic build OK.
 - [ ] Verify cashier payment in a real hospital cashier session; available requesting-user account is an independent doctor and is correctly redirected to /dashboard.
 - [ ] Correct hospital patient numbers to hospital-prefix/five-digit format, repair registration/number lookup and staff destination regressions; check current workflows without redesign. Production sign-off depends on real hospital-account and external-deployment verification.
