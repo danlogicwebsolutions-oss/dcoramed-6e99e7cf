@@ -46,7 +46,6 @@ const FREQ_PERIOD_OPTIONS=["Hour","Day","Week"];
 const PRESC_PERIOD_OPTIONS=["1","3","5","7","10","14","21","30","60","90"];
 const QTY_ONCE_OPTIONS=["0.5","1","2","1 tab","2 tabs","5ml","10ml"];
 
-// ===== AI KNOWLEDGE BASE — ALL related drugs, doctor must approve =====
 const AI_RX_KB: Record<string, { warning:string; meds: AiSug[] }> = {
   malaria: { warning: "Confirm with malaria test. Do not give if allergic to artemisinin. Check pregnancy.", meds: [
     { drug:"Artemether / Lumefantrine 80/480mg", dose:"1 tab", freq:"BD", days:"3", total:"6", route:"oral", price:0, reason:"First-line for uncomplicated malaria", note:"Review dose for age/weight" },
@@ -130,7 +129,6 @@ function getAiSuggestionsForDx(text:string): { meds: AiSug[]; warning:string; ma
   if (!out.length && (t.includes("fever") || t.includes("r50"))) { push("pain","Fever"); }
   return { meds: out, warning: warnings.join(" | "), matched };
 }
-
 function calcAge(p:any){
   if(p?.age) return Number(p.age);
   if(p?.date_of_birth){
@@ -140,8 +138,6 @@ function calcAge(p:any){
 }
 function ageGroup(age:any){ if(age===null||age===undefined) return "unknown"; return age < 18 ? "child" : "adult"; }
 function genderGroup(g:any){ const s=String(g||"").toLowerCase(); if(s.startsWith("f")) return "female"; if(s.startsWith("m")) return "male"; return "unknown"; }
-
-// FIX: Dropdown + Type-in for Prescription Type / Route — doctor can pick OR type custom
 function RouteSelectOrCustom({ value, onChange }: { value:string; onChange:(v:string)=>void }){
   const isPreset = MED_TYPE_OPTIONS.some(([v])=> v===value);
   return (
@@ -179,7 +175,6 @@ function DoctorBeautifulDashboard() {
   const [showProfile, setShowProfile]=useState(false);
   const hospitalName = (fullProfile as any)?.hospital_name || "Dcoramed Hospital";
   const doctorName = (fullProfile as any)?.doctor_name || "Doctor";
-
   const [statsTab, setStatsTab] = useState<"patient"|"hospital"|"dcoramed">("hospital");
   const [diagStats, setDiagStats] = useState({patient:0,hospital:0,dcoramed:0,male:0,female:0,children:0,boys:0,girls:0});
   const [trendingDx, setTrendingDx] = useState<any[]>([]);
@@ -188,7 +183,6 @@ function DoctorBeautifulDashboard() {
   const [aiRxSuggestion, setAiRxSuggestion] = useState<any>(null);
   const [aiSuggestions, setAiSuggestions] = useState<AiSug[]>([]);
   const [aiWarning, setAiWarning] = useState("");
-
   useEffect(()=>{ if (!selected) { setFullProfile(null); setShowProfile(false); } }, [selected]);
   const [analytics, setAnalytics]=useState({queue:0, todaySeen:0, totalSeen:0, diagnoses:0, prescriptions:0, labs:0, scans:0, procedures:0, privateQueue:0, hmoQueue:0, nhisQueue:0, avgWait:0, topDiagnosis:"-", review:0});
   const [icdLoading, setIcdLoading]=useState(false);
@@ -202,9 +196,7 @@ function DoctorBeautifulDashboard() {
   const [addDiagText, setAddDiagText]=useState("");
   const [planText, setPlanText]=useState("");
   const [followupText, setFollowupText]=useState("");
-
   const toggleSymptom = (s:string) => { setSymptoms(prev => prev.includes(s) ? prev.filter(x=>x!==s) : [...prev, s]); };
-
   const attachedResults = useMemo(() => {
     if (!fullProfile) return { labs: [], scans: [], all: [] };
     const diag = fullProfile.diagnosticOrders || fullProfile.labs || [];
@@ -216,7 +208,6 @@ function DoctorBeautifulDashboard() {
     const scansOnly = all.filter((o:any) => o.order_kind === 'scan' || o.scan_type || o.image_url);
     return { labs: labsOnly.length ? labsOnly : diag, scans: scansOnly, all: all.length ? all : diag };
   }, [fullProfile]);
-
   const loadDiagStats = useCallback(async (patientId?:string)=>{
     try{
       const { data: hosp } = await supabase.from("hospital_diagnoses").select("patient_gender,gender_group,age_group,patient_age,hospital_patient_id,diagnosis_name,description,category").eq("hospital_id", hospitalId).limit(2000);
@@ -237,15 +228,12 @@ function DoctorBeautifulDashboard() {
       setTrendingDx(Object.entries(counts).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([name,count])=>({ name, count })));
     }catch{}
   }, [hospitalId, statsTab]);
-
   useEffect(()=>{ if(hospitalId) loadDiagStats(selected?.patient?.id); }, [hospitalId, statsTab, selected?.patient?.id]);
-
-  const openDiagnosisRecords = (filter:string) => {
+  const openDiagnosisRecords = () => {
     const scope = statsTab;
     const patientId = scope==="patient" ? (selected?.patient?.id || "") : "";
-    window.location.href = `/hospital-diagnosis-records?scope=${scope}&filter=${filter}${patientId ? `&patient=${patientId}` : ""}`;
+    window.location.href = `/hospital-diagnosis-records?scope=${scope}&filter=all${patientId ? `&patient=${patientId}` : ""}`;
   };
-
   const load = useCallback(async () => {
     if (!hospitalId) { setLoading(false); return; }
     setLoading(true);
@@ -316,7 +304,6 @@ function DoctorBeautifulDashboard() {
     } catch(e:any){ toast.error(e.message); } finally { setLoading(false); }
   }, [hospitalId, reviewQueue.length, loadDiagStats, selected?.patient?.id]);
   useEffect(()=>{ void load(); }, [load]);
-
   const getTariff = () => {
     const pat: any = (selected as any)?.patient || selected || {};
     const rawHmo = pat.hmo_name || pat.hmo_label || pat.hmo_provider || pat.hmo_company || pat.hmo || (selected as any)?.hmo_name || "";
@@ -327,7 +314,6 @@ function DoctorBeautifulDashboard() {
     const displayType = isPrivate ? "Private" : isNhis ? "NHIS" : hmo || "Private";
     return { hmo, isPrivate, isNhis, payerType: isNhis ? 'nhis' : pay, displayType };
   };
-
   const handleOpenPatient = async (item:any) => {
     if (myStaffId && !item.assigned_doctor_staff_id) { await supabase.from('hospital_encounters').update({ assigned_doctor_staff_id: myStaffId } as never).eq('id', item.id); item = { ...item, assigned_doctor_staff_id: myStaffId }; }
     setSelected(item); setShowProfile(false); setView("consult"); setRxSent(false);
@@ -341,7 +327,6 @@ function DoctorBeautifulDashboard() {
   const pharmacyAccept = async (rx:any) => { setPharmacyBusy(rx.id); try{ const { error } = await supabase.rpc("doctor_accept_pharmacy_review", { p_rx_id: rx.id }); if(error) throw error; toast.success(`Accepted — ${rx.medication} back to Pharmacy for re-check`); await load(); }catch(e:any){ toast.error(e.message); } finally { setPharmacyBusy(null); } };
   const pharmacyCancel = async (rx:any) => { if(!confirm(`Cancel ${rx.medication}? Visit will continue without it.`)) return; setPharmacyBusy(rx.id); try{ const { error } = await supabase.rpc("doctor_cancel_pharmacy_review", { p_rx_id: rx.id }); if(error) throw error; toast.success(`Cancelled — ${rx.medication}`); await load(); }catch(e:any){ toast.error(e.message); } finally { setPharmacyBusy(null); } };
   const pharmacyOpenPatient = async (rx:any) => { const enc = queue.find((e:any)=>e.id===rx.encounter_id) || reviewQueue.find((e:any)=>e.id===rx.encounter_id); if(enc){ await handleOpenPatient(enc); return; } const { data: e2 } = await supabase.from("hospital_encounters").select("*").eq("id", rx.encounter_id).single(); if(e2) await handleOpenPatient({ ...e2, patient: rx.patient }); else toast.error("Encounter not found — use Accept / Cancel here"); };
-
   const loadFullProfile = async (patient:any, encounterId?:string) => {
     try{
       const pid=patient.id;
@@ -361,7 +346,6 @@ function DoctorBeautifulDashboard() {
       setFullProfile({patient: patientFull, vitals, encounters, prescriptions: pres, labs: diagnosticOrders, diagnosticOrders, labResults, scanResults, scanOrders: scanResults, notes, admissions});
     }catch(e){ console.error("loadFullProfile failed", e); }
   };
-
   const searchICD = async (q:string) => {
     setIcdSearch(q); if(q.length<1){ setIcdResults([]); return; } setIcdLoading(true);
     try{
@@ -374,7 +358,6 @@ function DoctorBeautifulDashboard() {
       } else setIcdResults([]);
     }catch(e:any){ console.error("WHO ICD search failed:", e); toast.error("WHO ICD API failed - check function logs"); setIcdResults([]); } finally { setIcdLoading(false); }
   };
-
   const tariffSearch = async (kind:"drug"|"lab"|"scan"|"procedure", q:string) => {
     if(!selected||!hospitalId) return [] as any[];
     const {hmo, isPrivate}=getTariff(); const term=q.trim(); const low=term.toLowerCase();
@@ -401,7 +384,6 @@ function DoctorBeautifulDashboard() {
   const updateRow = (id:string, field:keyof PrescriptionRow, value:string) => { setPrescriptionRows(rows=>rows.map(r=>{ if(r.id!==id) return r; const updated={...r, [field]:value}; if(["qty_once","time_freq","presc_period"].includes(field)){ const qty=parseFloat(updated.qty_once)||1; const freqMap:Record<string,number>={OD:1,BD:2,TDS:3,QID:4,QDS:4}; const freq=freqMap[updated.time_freq]||2; const days=parseInt(updated.presc_period)||5; updated.total_qty=Math.ceil(qty*freq*days).toString(); } return updated; })); };
   const voiceRef = useRef<any>(null);
   const toggleVoice = () => { if(listening){ try{ voiceRef.current?.stop(); }catch{} setListening(false); return; } const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition; if(!SR){ toast.error("Voice typing needs Chrome / Edge"); return; } const rec=new SR(); rec.continuous=true; rec.interimResults=false; rec.lang="en-NG"; rec.onstart=()=>setListening(true); rec.onend=()=>setListening(false); rec.onerror=()=>setListening(false); rec.onresult=(e:any)=>{ let txt=""; for(let i=e.resultIndex;i<e.results.length;i++){ if(e.results[i].isFinal) txt+=e.results[i][0].transcript+" "; } txt=txt.trim(); if(!txt) return; setNote(prev=> prev ? (prev.endsWith(" ")||prev.endsWith("\n") ? prev+txt : prev+" "+txt) : txt); }; voiceRef.current=rec; try{ rec.start(); }catch{ setListening(false); } };
-
   const runAiSuggest = async () => {
     if(!selected) return; setAiLoading(true);
     try{
@@ -421,7 +403,6 @@ function DoctorBeautifulDashboard() {
       toast.success(`AI: ${out.map(d=>d.description).join(", ")} - review + approve before saving`);
     } finally { setAiLoading(false); }
   };
-
   const runAiPrescription = async () => {
     if(!aiRxEnabled){ toast.error("Turn AI Prescription ON first"); return; }
     if(!diagnoses.length && !chiefComplaint.trim() && !selected?.chief_complaint){ toast.error("Add a diagnosis first"); return; }
@@ -440,11 +421,9 @@ function DoctorBeautifulDashboard() {
     toast.success(`${s.drug} added — review dose then Send`);
   };
   const addAllAi = () => { let added=0; setPrescriptionRows(prev=>{ const existing = new Set(prev.map(r=>r.drug_description)); const next=[...prev]; aiSuggestions.forEach(s=>{ if(!existing.has(s.drug)){ next.push({ id: Math.random().toString(36).slice(2), drug_code: s.drug.slice(0,6).toUpperCase(), drug_description: s.drug, price: s.price||0, percentage: 10, source: "AI", hmo: "", qty_once: s.dose, time_freq: s.freq, freq_period: "Day", presc_period: s.days, total_qty: s.total, remarks: "AI suggestion approved by doctor — "+s.reason, route: s.route||"oral" }); added++; } }); return next; }); toast.success(`${added} AI drug(s) added`); };
-
   const checkStock = async () => { if(prescriptionRows.length===0) return true; try{ for(const row of prescriptionRows){ const {data}=await supabase.from("hospital_pharmacy_stock").select("drug_name, quantity_available").ilike("drug_name", `%${row.drug_description.split(" ")[0]}%`).limit(1); if(data?.[0] && Number(data[0].quantity_available) < Number(row.total_qty)){ toast.error(`NOT AVAILABLE: ${row.drug_description} - Need ${row.total_qty}, Available ${data[0].quantity_available}`, {duration:6000}); return false; } } return true; }catch{ return true; } };
   const sendPrescriptionsToPharmacy = async () => { if(prescriptionRows.length===0){ toast.error("Add drugs first"); return; } setSavingRx(true); try{ const ok=await checkStock(); if(!ok){ setSavingRx(false); return; } const tariff = getTariff(); const hmo=tariff.hmo||"Private"; const isPrivate=tariff.isPrivate; const { data: authData } = await supabase.auth.getUser(); const batch=`RX-${Date.now().toString(36).toUpperCase()}`; const payerType = tariff.isNhis ? "nhis" : isPrivate ? "private" : "hmo";
       const bulk=prescriptionRows.map(r=>{ const unitKobo=Math.round((Number(r.price)||0)*100); const qty=Number(r.total_qty)||1; const isNhis=tariff.isNhis; const copayPct=isNhis?Number((r as any).percentage ?? 10):0; const due=isNhis?Math.round(unitKobo*qty*(copayPct/100)):unitKobo*qty; return { encounter_id:selected.id, hospital_id:hospitalId, hospital_patient_id: selected.patient?.id, prescribed_by:authData.user?.id ?? null, medication:r.drug_description, dosage:r.qty_once, frequency:`${r.time_freq} / ${r.freq_period}`, duration:`${r.presc_period} days`, quantity:qty, route:r.route||"oral", instructions:r.remarks||null, batch_number:batch, unit_price_kobo:unitKobo, payer_type: payerType, copay_percent:copayPct, amount_due_kobo:due, amount_paid_kobo:0, status: "pending_vetting", release_status: "awaiting_vetting", pharmacy_vetted_at: null, ai_suggested: aiRxEnabled, ai_diagnosis: diagnoses.map((d:any)=>d.description).join(", ") } as any; }); const {error}=await supabase.from("hospital_prescriptions").insert(bulk as any); if(error) throw error; await supabase.from("hospital_encounters").update({ stage: "pharmacy" } as never).eq("id", selected.id).eq("hospital_id", hospitalId); toast.success(`✅ ${prescriptionRows.length} drugs sent to Pharmacy`); setRxSent(true); }catch(e:any){ toast.error(e.message); } finally { setSavingRx(false); } };
-
   const [diagSent, setDiagSent] = useState(false);
   const [sendingDiag, setSendingDiag] = useState<string|null>(null);
   const sendDiagnostics = async (kind:"lab"|"radiology"|"procedure", items:any[]) => {
@@ -457,12 +436,10 @@ function DoctorBeautifulDashboard() {
     const items = kind==="lab" ? [...labs, ...procedures] : scans; if(items.length===0){ toast.error(kind==="lab" ? "Add lab tests first" : "Add scans first"); return; } setSendingDiag(kind);
     try{ await sendDiagnostics(kind, items); await supabase.from("hospital_encounters").update({ stage: "diagnostics" } as never).eq("id", selected.id).eq("hospital_id", hospitalId); toast.success(`${items.length} ${kind==="lab"?"lab test(s)":"scan(s)"} sent`); if(kind==="lab"){ setLabs([]); setProcedures([]); } else setScans([]); setDiagSent(true); }catch(e:any){ toast.error(e.message); } finally { setSendingDiag(null); }
   };
-  // FIX: Procedure — separate send, so doctor can send procedures alone
   const sendProceduresNow = async () => {
     if(!procedures.length){ toast.error("Add a procedure first"); return; } setSendingDiag("procedure");
     try{ await sendDiagnostics("procedure", procedures); toast.success(`${procedures.length} procedure(s) sent`); setProcedures([]); setDiagSent(true); }catch(e:any){ toast.error(e.message); } finally { setSendingDiag(null); }
   };
-
   const finishConsultation = async () => {
     if(!selected) return;
     if(!rxSent && prescriptionRows.length>0){ toast.error("Send prescriptions first"); return; }
@@ -498,44 +475,21 @@ function DoctorBeautifulDashboard() {
       await load(); await loadDiagStats();
     }catch(e:any){ console.error(e); toast.error(e.message || "Failed to finish consultation"); } finally { setSaving(false); }
   };
-
   if(loading) return (<HospitalPortalShell ctx={ctx} title="Doctor Work Station" allowed={["hospital_admin","doctor"]}><div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-6 w-6 animate-spin"/></div></HospitalPortalShell>);
   const filteredQueue=queue.filter((q:any)=> (q.patient?.full_name||"").toLowerCase().includes(search.toLowerCase()));
   const filteredReview=reviewQueue.filter((q:any)=> (q.patient?.full_name||"").toLowerCase().includes(search.toLowerCase()));
-  const statsTotal = statsTab==="patient" ? diagStats.patient : statsTab==="hospital" ? diagStats.hospital : diagStats.dcoramed;
 
   return (
     <HospitalPortalShell ctx={ctx} title="Doctor Dashboard" description="Clinical consultations and patient care" allowed={["hospital_admin","hospital_it","doctor","hospital_doctor"]}>
       <div className="min-h-[70vh]">
         <div className="bg-[#FFFFFF] min-w-0 rounded-[26px]">
           <div className="p-4 lg:p-5 space-y-5">
-            {/* Diagnosis Statistics Bar — CLICKABLE */}
-            <Card className="rounded-[20px] border-blue-200">
-              <CardContent className="p-4">
-                <div className="flex flex-wrap justify-between items-center gap-2">
-                  <p className="font-black text-sm flex items-center gap-2"><BarChart3 className="w-4 h-4 text-[#0056D2]"/> Diagnosis Statistics</p>
-                  <div className="flex gap-1 bg-slate-100 rounded-full p-1">
-                    {(["patient","hospital","dcoramed"] as const).map(t=>(<button key={t} onClick={()=>setStatsTab(t)} className={`px-3 py-1 rounded-full text-[11px] font-black ${statsTab===t?"bg-[#0056D2] text-white":"text-slate-600"}`}>{t==="patient"?"This Patient":t==="hospital"?"This Hospital":"Dcoramed Total"}</button>))}
-                  </div>
-                </div>
-                <div className="grid grid-cols-3 md:grid-cols-6 gap-2 mt-3 text-center">
-                  <button onClick={()=>openDiagnosisRecords("all")} className="bg-blue-50 rounded-xl p-2 hover:ring-2 hover:ring-blue-500 cursor-pointer"><p className="text-[10px] font-bold text-slate-500">TOTAL ↗</p><p className="text-xl font-black">{statsTotal}</p></button>
-                  <button onClick={()=>openDiagnosisRecords("male")} className="bg-blue-50 rounded-xl p-2 hover:ring-2 hover:ring-blue-500 cursor-pointer"><p className="text-[10px] font-bold text-slate-500">MALE ↗</p><p className="text-xl font-black">{diagStats.male}</p></button>
-                  <button onClick={()=>openDiagnosisRecords("female")} className="bg-pink-50 rounded-xl p-2 hover:ring-2 hover:ring-pink-500 cursor-pointer"><p className="text-[10px] font-bold text-slate-500">FEMALE ↗</p><p className="text-xl font-black">{diagStats.female}</p></button>
-                  <button onClick={()=>openDiagnosisRecords("children")} className="bg-amber-50 rounded-xl p-2 hover:ring-2 hover:ring-amber-500 cursor-pointer"><p className="text-[10px] font-bold text-slate-500">CHILDREN ↗</p><p className="text-xl font-black">{diagStats.children}</p></button>
-                  <button onClick={()=>openDiagnosisRecords("boys")} className="bg-blue-50 rounded-xl p-2 hover:ring-2 hover:ring-blue-500 cursor-pointer"><p className="text-[10px] font-bold text-slate-500">BOYS ↗</p><p className="text-xl font-black">{diagStats.boys}</p></button>
-                  <button onClick={()=>openDiagnosisRecords("girls")} className="bg-pink-50 rounded-xl p-2 hover:ring-2 hover:ring-pink-500 cursor-pointer"><p className="text-[10px] font-bold text-slate-500">GIRLS ↗</p><p className="text-xl font-black">{diagStats.girls}</p></button>
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-black text-slate-600">🔥 Trending Diagnoses:</span>
-                  {trendingDx.length===0 && <span className="text-[11px] text-slate-400">No diagnoses yet — save one below.</span>}
-                  {trendingDx.map((t:any)=>(<button key={t.name} onClick={()=>openDiagnosisRecords("all")} className="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 px-2 py-1 rounded-full">{t.name} • {t.count}</button>))}
-                  <button onClick={()=>openDiagnosisRecords("antenatal")} className="text-[11px] font-black bg-pink-100 text-pink-700 px-2 py-1 rounded-full">🤰 Antenatal →</button>
-                  <button onClick={()=>openDiagnosisRecords("all")} className="text-[11px] font-black bg-blue-600 text-white px-2 py-1 rounded-full">View All Records →</button>
-                </div>
-              </CardContent>
-            </Card>
-
+            {/* ===== DIAGNOSIS STATISTICS — BUTTON ALONE (OPTIONAL) ===== */}
+            <div className="flex justify-end">
+              <button onClick={openDiagnosisRecords} className="flex items-center gap-2 bg-[#0056D2] hover:bg-[#0046B0] text-white font-black text-[13px] px-5 py-2.5 rounded-full shadow-lg">
+                <BarChart3 className="w-4 h-4" /> 📊 Diagnosis Statistics & AI Health Predict →
+              </button>
+            </div>
             {view!=="consult" && (
               <div className="rounded-[22px] p-[1.5px] bg-gradient-to-r from-blue-600 via-blue-600 to-cyan-600 shadow-xl">
                 <div className="rounded-[20px] bg-gradient-to-br from-[#0056D2] via-[#0056D2] to-[#0056D2] p-5 text-white">
@@ -586,8 +540,6 @@ function DoctorBeautifulDashboard() {
                       <div className="rounded-xl border border-blue-100 p-3 bg-blue-50"><Label className="text-[10px] font-black uppercase">Additional Diagnosis / Plan</Label><Textarea value={addDiagText} onChange={e=>setAddDiagText(e.target.value)} placeholder="Additional impression..." className="min-h-[60px] text-[11px] mt-2 bg-white rounded-lg" /><Textarea value={planText} onChange={e=>setPlanText(e.target.value)} placeholder="Plan..." className="min-h-[50px] text-[11px] mt-2 bg-white rounded-lg" /><Textarea value={followupText} onChange={e=>setFollowupText(e.target.value)} placeholder="Follow-up..." className="min-h-[40px] text-[11px] mt-2 bg-white rounded-lg" /></div>
                     </div>
                   </div>
-
-                  {/* PRESCRIPTIONS — FORMAL TABLE. NO PRICES FOR DOCTOR. Manual vs AI: table only changes on toggle, selected stays */}
                   <div className="p-4 border-t bg-white space-y-3">
                     <div className="flex flex-wrap justify-between items-center gap-2">
                       <Label className="text-[11px] font-black flex items-center gap-2"><Pill className="w-4 h-4 text-[#0056D2]"/> Prescriptions — {aiRxEnabled ? "AI Prescription" : "Manual Prescription"}</Label>
@@ -598,16 +550,12 @@ function DoctorBeautifulDashboard() {
                         {aiRxEnabled && <Button size="sm" className="rounded-full h-8 text-[11px] bg-violet-600" disabled={aiRxLoading} onClick={runAiPrescription}>{aiRxLoading?"Thinking...":"Suggest with AI"}</Button>}
                       </div>
                     </div>
-
-                    {/* MANUAL MODE ONLY: search + tariff results — NO PRICE SHOWN */}
                     {!aiRxEnabled && (
                       <>
                         <div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={drugSearch} onChange={e=>searchDrugs(e.target.value)} placeholder={`Search drug — ${getTariff().displayType} tariff`} className="pl-10 h-10 text-sm rounded-xl bg-slate-50 border-slate-200" /></div>
                         {drugResults.length>0 && <div className="border rounded-xl max-h-[220px] overflow-auto bg-white shadow text-sm">{drugResults.map((d:any,i:number)=>(<div key={i} className="p-2.5 hover:bg-blue-50 flex justify-between border-b cursor-pointer" onClick={()=>addPrescriptionRow(d)}><span><b>{d.name}</b> <span className="text-[10px] text-slate-400">{d.code} • {d.source}</span></span><Plus className="w-4 h-4 text-blue-600"/></div>))}</div>}
                       </>
                     )}
-
-                    {/* AI MODE ONLY: AI table — NO PRICE */}
                     {aiRxEnabled && aiSuggestions.length>0 && (
                       <div className="rounded-xl border border-violet-200 overflow-hidden">
                         <div className="flex justify-between items-center bg-violet-50 px-3 py-2"><p className="text-[11px] font-black text-violet-800">{aiSuggestions.length} suggestion(s) — tap Add for each drug you approve</p><Button size="sm" className="h-7 text-[11px] bg-violet-600" onClick={addAllAi}>Add All</Button></div>
@@ -615,8 +563,6 @@ function DoctorBeautifulDashboard() {
                         <div className="overflow-x-auto"><table className="w-full text-[11px]"><thead className="bg-slate-50"><tr><th className="text-left p-2">Drug</th><th className="text-left p-2">Dose</th><th className="text-left p-2">Freq</th><th className="text-left p-2">Days</th><th className="text-left p-2">Total</th><th className="text-left p-2">Type</th><th className="text-left p-2"></th></tr></thead><tbody>{aiSuggestions.map((s,i)=>(<tr key={i} className="border-t"><td className="p-2 font-bold">{s.drug}<p className="font-normal text-slate-500 text-[10px]">{s.reason}</p></td><td className="p-2">{s.dose}</td><td className="p-2">{s.freq}</td><td className="p-2">{s.days}</td><td className="p-2">{s.total}</td><td className="p-2">{s.route}</td><td className="p-2"><Button size="sm" className="h-7 text-[11px] bg-violet-600" onClick={()=>addAiDrug(s)}>Add</Button></td></tr>))}</tbody></table></div>
                       </div>
                     )}
-
-                    {/* SELECTED PRESCRIPTIONS — ALWAYS VISIBLE, NO PRICE */}
                     <div className="rounded-xl border overflow-hidden">
                       <p className="bg-slate-50 px-3 py-2 text-[11px] font-black">Selected Prescriptions ({prescriptionRows.length}) — stays when you switch Manual / AI</p>
                       {prescriptionRows.length===0 ? <p className="p-3 text-[12px] text-slate-500">No drugs selected yet. Search above (Manual) or Suggest with AI.</p> : (
@@ -640,8 +586,6 @@ function DoctorBeautifulDashboard() {
                     <div className="flex gap-2"><Button className="flex-1 rounded-full bg-[#0056D2] h-10 text-xs font-black" disabled={savingRx || !prescriptionRows.length} onClick={sendPrescriptionsToPharmacy}>{savingRx?"Sending...":`Send ${prescriptionRows.length} Drug(s) to Pharmacy →`}</Button></div>
                     {rxSent && <p className="text-[11px] text-green-700 font-bold">✓ Sent to Pharmacy — pharmacy will vet and price it.</p>}
                   </div>
-
-                  {/* LABS */}
                   <div className="p-4 border-t bg-white space-y-3">
                     <Label className="text-[11px] font-black flex items-center gap-2"><FlaskConical className="w-4 h-4 text-[#0056D2]"/> Lab Tests — {getTariff().displayType}</Label>
                     <div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={labSearch} onChange={e=>searchLabs(e.target.value)} placeholder="Search lab test…" className="pl-10 h-10 text-sm rounded-xl bg-slate-50" /></div>
@@ -649,8 +593,6 @@ function DoctorBeautifulDashboard() {
                     <div className="flex flex-wrap gap-2">{labs.map((l:any,i:number)=>(<Badge key={i} className="bg-blue-600 text-white gap-1">{l.name} <X className="w-3 h-3 cursor-pointer" onClick={()=>setLabs(labs.filter((_,idx)=>idx!==i))}/></Badge>))}</div>
                     {labs.length>0 && <Button size="sm" className="rounded-full bg-blue-600 h-9 text-xs font-black" disabled={sendingDiag==="lab"} onClick={()=>sendLabsNow("lab")}>{sendingDiag==="lab"?"Sending...":`Send ${labs.length} Lab Test(s)`}</Button>}
                   </div>
-
-                  {/* SCANS */}
                   <div className="p-4 border-t bg-white space-y-3">
                     <Label className="text-[11px] font-black flex items-center gap-2"><Scan className="w-4 h-4 text-[#0056D2]"/> Scans / Radiology — {getTariff().displayType}</Label>
                     <div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={scanSearch} onChange={e=>searchScans(e.target.value)} placeholder="Search scan…" className="pl-10 h-10 text-sm rounded-xl bg-slate-50" /></div>
@@ -658,8 +600,6 @@ function DoctorBeautifulDashboard() {
                     <div className="flex flex-wrap gap-2">{scans.map((l:any,i:number)=>(<Badge key={i} className="bg-teal-600 text-white gap-1">{l.name} <X className="w-3 h-3 cursor-pointer" onClick={()=>setScans(scans.filter((_,idx)=>idx!==i))}/></Badge>))}</div>
                     {scans.length>0 && <Button size="sm" className="rounded-full bg-teal-600 h-9 text-xs font-black" disabled={sendingDiag==="radiology"} onClick={()=>sendLabsNow("radiology")}>{sendingDiag==="radiology"?"Sending...":`Send ${scans.length} Scan(s)`}</Button>}
                   </div>
-
-                  {/* PROCEDURES — RESTORED. Doctor picks from patient procedure tariff */}
                   <div className="p-4 border-t bg-white space-y-3">
                     <Label className="text-[11px] font-black flex items-center gap-2"><ClipboardList className="w-4 h-4 text-[#0056D2]"/> Procedures — {getTariff().displayType} Tariff</Label>
                     <p className="text-[11px] text-slate-500">Search and add a procedure for this patient. It uses the same {getTariff().displayType} tariff as drugs / labs.</p>
@@ -669,8 +609,6 @@ function DoctorBeautifulDashboard() {
                     <div className="flex flex-wrap gap-2">{procedures.map((l:any,i:number)=>(<Badge key={i} className="bg-violet-600 text-white gap-1">{l.name} <X className="w-3 h-3 cursor-pointer" onClick={()=>setProcedures(procedures.filter((_,idx)=>idx!==i))}/></Badge>))}{procedures.length===0 && <span className="text-[11px] text-slate-400 italic">No procedure selected yet.</span>}</div>
                     {procedures.length>0 && <Button size="sm" className="rounded-full bg-violet-600 h-9 text-xs font-black" disabled={sendingDiag==="procedure"} onClick={sendProceduresNow}>{sendingDiag==="procedure"?"Sending...":`Send ${procedures.length} Procedure(s)`}</Button>}
                   </div>
-
-                  {/* FINISH */}
                   <div className="p-4 border-t bg-slate-50 flex flex-col md:flex-row gap-2 justify-between items-center">
                     <p className="text-[11px] text-slate-500">Doctor sees NO prices. Pharmacy / Billing will price from tariff.</p>
                     <Button className="rounded-full bg-green-600 hover:bg-green-700 h-11 px-6 text-sm font-black w-full md:w-auto" disabled={saving} onClick={finishConsultation}>{saving?"Saving...":"✓ Finish Consultation"}</Button>
