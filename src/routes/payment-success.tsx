@@ -10,9 +10,12 @@ import { getBookingPaymentStatus } from "@/lib/payment-status.functions";
 import { initPaystackTransaction, verifyPaystackTransaction } from "@/lib/paystack.functions";
 import { supabase } from "@/integrations/supabase/client";
 
-export const Route = createFileRoute("/_authenticated/payment-status")({
+// PUBLIC ROUTE — works for visitor, hospital-patient, hospital-visit
+// NO _authenticated — Paystack callback must land here without login
+export const Route = createFileRoute("/payment-success")({
   validateSearch: (search: Record<string, unknown>) => ({
     booking: typeof search.booking === "string" ? search.booking : undefined,
+    reference: typeof search.reference === "string" ? search.reference : typeof search.trxref === "string" ? search.trxref : undefined,
   }),
   head: () => ({
     meta: [
@@ -29,7 +32,7 @@ type Status = Awaited<ReturnType<typeof getBookingPaymentStatus>>;
 const NGN = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 });
 
 function PaymentStatus() {
-  const { booking: bookingId } = Route.useSearch();
+  const { booking: bookingId, reference: referenceFromUrl } = Route.useSearch();
   const navigate = useNavigate();
   const load = useServerFn(getBookingPaymentStatus);
   const initPaystack = useServerFn(initPaystackTransaction);
@@ -39,6 +42,7 @@ function PaymentStatus() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [verifyingRef, setVerifyingRef] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!bookingId) { setLoading(false); return; }
@@ -48,6 +52,8 @@ function PaymentStatus() {
       setState(res);
       setError(null);
     } catch (e: any) {
+      // For public visitors, getBookingPaymentStatus may fail if it requires auth.
+      // We still show reference verification below, so don't block the page.
       setError(e?.message ?? "Could not load this payment");
     } finally {
       setLoading(false);
@@ -56,11 +62,37 @@ function PaymentStatus() {
 
   useEffect(() => { refresh(); }, [refresh]);
 
+  // NEW: If Paystack redirected with ?reference= (all 3 payer types),
+  // verify it directly — even without bookingId or login.
+  useEffect(() => {
+    async function verifyFromUrl() {
+      if (!referenceFromUrl) return;
+      setVerifyingRef(true);
+      try {
+        const res = await verify({ data: { reference: referenceFromUrl } });
+        if (res.paid) {
+          toast.success("Payment confirmed.");
+          // If verify returned a booking, refresh status for it
+          if (bookingId) refresh();
+        } else {
+          toast.message(`Paystack reports: ${res.status}`);
+        }
+      } catch (e: any) {
+        // Don't block — webhook + re-check button will still confirm
+        console.warn("verifyFromUrl failed", e?.message);
+      } finally {
+        setVerifyingRef(false);
+      }
+    }
+    verifyFromUrl();
+  }, [referenceFromUrl]);
+
   async function recheck() {
-    if (!state?.booking.reference) return refresh();
+    const ref = state?.booking.reference || referenceFromUrl;
+    if (!ref) return refresh();
     setBusy(true);
     try {
-      const res = await verify({ data: { reference: state.booking.reference } });
+      const res = await verify({ data: { reference: ref } });
       toast[res.paid ? "success" : "message"](res.paid ? "Payment confirmed." : `Paystack reports: ${res.status}`);
     } catch (e: any) {
       toast.error(e?.message ?? "Could not confirm payment with Paystack");
@@ -74,8 +106,6 @@ function PaymentStatus() {
     if (!state || !bookingId) return;
     setBusy(true);
     try {
-      // Re-run the server guard first: a retry is only safe while the provider
-      // still passes every precondition and the booking is genuinely unpaid.
       const fresh = await load({ data: { bookingId } });
       setState(fresh);
       if (fresh.paid) { toast.success("This booking is already paid — no retry needed."); return; }
@@ -87,12 +117,14 @@ function PaymentStatus() {
         data: {
           bookingId,
           email: fresh.patientEmail ?? "",
-          callbackUrl: `${window.location.origin}/payment-status?booking=${bookingId}`,
+          // FIXED: public callback — works for visitor + patient + hospital-visit
+          callbackUrl: `${window.location.origin}/payment-success?booking=${bookingId}`,
         },
       });
+      const { data: { user } } = await supabase.auth.getUser();
       await supabase.from("payment_attempts").insert({
         booking_id: bookingId,
-        patient_user_id: (await supabase.auth.getUser()).data.user?.id ?? "",
+        patient_user_id: user?.id ?? null,
         reference: `retry-${Date.now()}`,
         amount_kobo: fresh.booking.feeKobo ?? 0,
         status: "initialized",
@@ -121,7 +153,21 @@ function PaymentStatus() {
           </div>
         </div>
 
-        {!bookingId ? (
+        {/* NEW: Show reference from Paystack for ALL payers, even without bookingId */}
+        {referenceFromUrl && (
+          <Card className="glass-panel border-none">
+            <CardContent className="p-6 space-y-1 text-sm">
+              <div className="flex items-center gap-2 font-medium text-primary">
+                {verifyingRef ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-5 w-5 text-accent" />}
+                {verifyingRef ? "Verifying your payment with Paystack..." : "Payment received — verifying..."}
+              </div>
+              <div className="text-muted-foreground">Reference: <code className="text-xs">{referenceFromUrl}</code></div>
+              <div className="text-muted-foreground">Your booking has been saved. The doctor / hospital will see it. Check email / SMS for confirmation.</div>
+            </CardContent>
+          </Card>
+        )}
+
+        {!bookingId && !referenceFromUrl ? (
           <Card className="glass-panel border-none">
             <CardContent className="p-6 text-sm text-muted-foreground">
               Open this page from an appointment to track its payment.{" "}
@@ -130,7 +176,7 @@ function PaymentStatus() {
           </Card>
         ) : loading ? (
           <Card className="glass-panel border-none"><CardContent className="p-6 text-sm text-muted-foreground">Loading payment steps…</CardContent></Card>
-        ) : error ? (
+        ) : error && !referenceFromUrl ? (
           <Card className="glass-panel border-none">
             <CardContent className="p-6 space-y-3">
               <div className="text-sm text-destructive">{error}</div>
@@ -211,6 +257,12 @@ function PaymentStatus() {
             )}
           </>
         ) : null}
+
+        {/* Public visitors have no /appointments — give them a home button */}
+        <div className="flex flex-wrap gap-3">
+          <Button variant="outline" asChild><Link to="/">Go Home</Link></Button>
+          <Button variant="outline" asChild><Link to="/hospital-patients">My Bookings</Link></Button>
+        </div>
       </div>
     </div>
   );
