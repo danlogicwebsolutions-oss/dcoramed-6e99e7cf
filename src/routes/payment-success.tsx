@@ -44,25 +44,24 @@ function PaymentStatus() {
   const [loading, setLoading] = useState(true);
   const [verifyingRef, setVerifyingRef] = useState(false);
 
+  // FIXED: Load by bookingId OR reference. Visitor has only reference.
   const refresh = useCallback(async () => {
-    if (!bookingId) { setLoading(false); return; }
+    if (!bookingId && !referenceFromUrl) { setLoading(false); return; }
     setLoading(true);
     try {
-      const res = await load({ data: { bookingId } });
+      const res = await load({ data: { bookingId, reference: referenceFromUrl } });
       setState(res);
       setError(null);
     } catch (e: any) {
-      // For public visitors, getBookingPaymentStatus may fail if it requires auth.
-      // We still show reference verification below, so don't block the page.
       setError(e?.message ?? "Could not load this payment");
     } finally {
       setLoading(false);
     }
-  }, [bookingId]);
+  }, [bookingId, referenceFromUrl]);
 
   useEffect(() => { refresh(); }, [refresh]);
 
-  // NEW: If Paystack redirected with ?reference= (all 3 payer types),
+  // If Paystack redirected with ?reference= (all 3 payer types),
   // verify it directly — even without bookingId or login.
   useEffect(() => {
     async function verifyFromUrl() {
@@ -72,19 +71,19 @@ function PaymentStatus() {
         const res = await verify({ data: { reference: referenceFromUrl } });
         if (res.paid) {
           toast.success("Payment confirmed.");
-          // If verify returned a booking, refresh status for it
-          if (bookingId) refresh();
+          // Reload booking details now that verify succeeded
+          await refresh();
         } else {
           toast.message(`Paystack reports: ${res.status}`);
         }
       } catch (e: any) {
-        // Don't block — webhook + re-check button will still confirm
         console.warn("verifyFromUrl failed", e?.message);
       } finally {
         setVerifyingRef(false);
       }
     }
     verifyFromUrl();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [referenceFromUrl]);
 
   async function recheck() {
@@ -106,7 +105,7 @@ function PaymentStatus() {
     if (!state || !bookingId) return;
     setBusy(true);
     try {
-      const fresh = await load({ data: { bookingId } });
+      const fresh = await load({ data: { bookingId, reference: referenceFromUrl } });
       setState(fresh);
       if (fresh.paid) { toast.success("This booking is already paid — no retry needed."); return; }
       if (!fresh.canRetry) {
@@ -153,7 +152,6 @@ function PaymentStatus() {
           </div>
         </div>
 
-        {/* NEW: Show reference from Paystack for ALL payers, even without bookingId */}
         {referenceFromUrl && (
           <Card className="glass-panel border-none">
             <CardContent className="p-6 space-y-1 text-sm">
@@ -176,7 +174,7 @@ function PaymentStatus() {
           </Card>
         ) : loading ? (
           <Card className="glass-panel border-none"><CardContent className="p-6 text-sm text-muted-foreground">Loading payment steps…</CardContent></Card>
-        ) : error && !referenceFromUrl ? (
+        ) : error && !state ? (
           <Card className="glass-panel border-none">
             <CardContent className="p-6 space-y-3">
               <div className="text-sm text-destructive">{error}</div>
@@ -258,7 +256,6 @@ function PaymentStatus() {
           </>
         ) : null}
 
-        {/* Public visitors have no /appointments — give them a home button */}
         <div className="flex flex-wrap gap-3">
           <Button variant="outline" asChild><Link to="/">Go Home</Link></Button>
           <Button variant="outline" asChild><Link to="/hospital-patients">My Bookings</Link></Button>
