@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Stethoscope, FileText, Activity, Search, Play, Eye, Pill, FlaskConical, Scan, Plus, Trash2, X, Mic, MicOff, Brain, PackageCheck, ClipboardList, ImageIcon, ClipboardCheck, History, ArrowRight, Users, BarChart3, CheckCircle, Award, LayoutDashboard, EyeIcon, Send } from "lucide-react";
+import { Loader2, Stethoscope, FileText, Activity, Search, Play, Eye, Pill, FlaskConical, Scan, Plus, Trash2, X, Mic, MicOff, Brain, PackageCheck, ClipboardList, ImageIcon, ClipboardCheck, History, ArrowRight, Users, BarChart3, CheckCircle, Award, LayoutDashboard, EyeIcon, Send, Bell } from "lucide-react";
 import { toast } from "sonner";
 
 const MED_TYPE_OPTIONS: [string,string][] = [["oral","Oral tablet/capsule"],["syrup","Oral syrup/suspension"],["iv","IV injection"],["im","IM injection"],["sc","Subcutaneous (SC)"],["id","Intradermal (ID)"],["infusion","IV infusion/drip"],["sublingual","Sublingual"],["topical","Topical cream/ointment"],["inhalation","Inhaler/Nebuliser"],["eye","Eye drops"],["ear","Ear drops"],["nasal","Nasal spray/drops"],["rectal","Rectal/Suppository"],["vaginal","Vaginal pessary"],["transdermal","Transdermal patch"]];
@@ -37,15 +37,12 @@ export function parseLabReport(result_notes?: string|null){
 }
 
 export const Route = createFileRoute("/_authenticated/hospital-doctor-dashboard")({ component: DoctorBeautifulDashboard });
-
 type PrescriptionRow = { id:string; drug_code:string; drug_description:string; price:number; percentage?:number; source:string; hmo:string; qty_once:string; time_freq:string; freq_period:string; presc_period:string; total_qty:string; remarks:string; route:string; };
 type AiSug = { drug:string; dose:string; freq:string; days:string; total:string; route:string; price:number; reason:string; note:string };
-
 const TIME_FREQ_OPTIONS=["OD","BD","TDS","QID","QDS","PRN","STAT","Nocte","Mane"];
 const FREQ_PERIOD_OPTIONS=["Hour","Day","Week"];
 const PRESC_PERIOD_OPTIONS=["1","3","5","7","10","14","21","30","60","90"];
 const QTY_ONCE_OPTIONS=["0.5","1","2","1 tab","2 tabs","5ml","10ml"];
-
 const AI_RX_KB: Record<string, { warning:string; meds: AiSug[] }> = {
   malaria: { warning: "Confirm with malaria test. Do not give if allergic to artemisinin. Check pregnancy.", meds: [
     { drug:"Artemether / Lumefantrine 80/480mg", dose:"1 tab", freq:"BD", days:"3", total:"6", route:"oral", price:0, reason:"First-line for uncomplicated malaria", note:"Review dose for age/weight" },
@@ -183,8 +180,15 @@ function DoctorBeautifulDashboard() {
   const [aiRxSuggestion, setAiRxSuggestion] = useState<any>(null);
   const [aiSuggestions, setAiSuggestions] = useState<AiSug[]>([]);
   const [aiWarning, setAiWarning] = useState("");
-  useEffect(()=>{ if (!selected) { setFullProfile(null); setShowProfile(false); } }, [selected]);
-  const [analytics, setAnalytics]=useState({queue:0, todaySeen:0, totalSeen:0, diagnoses:0, prescriptions:0, labs:0, scans:0, procedures:0, privateQueue:0, hmoQueue:0, nhisQueue:0, avgWait:0, topDiagnosis:"-", review:0});
+  // REVIEW PERSISTENCE - previous diagnosis + orders for THIS patient/encounter only
+  const [prevDiagnoses, setPrevDiagnoses] = useState<any[]>([]);
+  const [prevOrders, setPrevOrders] = useState<any[]>([]);
+  const [prevNotes, setPrevNotes] = useState<any[]>([]);
+  // RESULTS READY - for Doctor Analytics count box
+  const [resultsReady, setResultsReady] = useState<any[]>([]);
+  const [resultsReadyNames, setResultsReadyNames] = useState<string[]>([]);
+  useEffect(()=>{ if (!selected) { setFullProfile(null); setShowProfile(false); setPrevDiagnoses([]); setPrevOrders([]); setPrevNotes([]); } }, [selected]);
+  const [analytics, setAnalytics]=useState({queue:0, todaySeen:0, totalSeen:0, diagnoses:0, prescriptions:0, labs:0, scans:0, procedures:0, privateQueue:0, hmoQueue:0, nhisQueue:0, avgWait:0, topDiagnosis:"-", review:0, resultsReady:0});
   const [icdLoading, setIcdLoading]=useState(false);
   const [chiefComplaint, setChiefComplaint]=useState("");
   const [duration, setDuration]=useState("");
@@ -229,11 +233,75 @@ function DoctorBeautifulDashboard() {
     }catch{}
   }, [hospitalId, statsTab]);
   useEffect(()=>{ if(hospitalId) loadDiagStats(selected?.patient?.id); }, [hospitalId, statsTab, selected?.patient?.id]);
-  const openDiagnosisRecords = () => {
-    const scope = statsTab;
-    const patientId = scope==="patient" ? (selected?.patient?.id || "") : "";
-    window.location.href = `/hospital-diagnosis-records?scope=${scope}&filter=all${patientId ? `&patient=${patientId}` : ""}`;
-  };
+
+  // LOAD PREVIOUS DIAGNOSIS + ORDERS + NOTES FOR THIS PATIENT / ENCOUNTER ONLY
+  const loadPreviousForReview = useCallback(async (encounterId:string, patientId:string)=>{
+    if(!encounterId || !patientId) { setPrevDiagnoses([]); setPrevOrders([]); setPrevNotes([]); return; }
+    try{
+      // 1. Previous diagnosis - from THIS encounter first, then this patient (latest)
+      const { data: dxByEnc } = await supabase.from("hospital_diagnoses").select("*").eq("encounter_id", encounterId).order("created_at",{ascending:false});
+      let dx = dxByEnc||[];
+      if(!dx.length){
+        const { data: dxByPat } = await supabase.from("hospital_diagnoses").select("*").eq("hospital_patient_id", patientId).eq("hospital_id", hospitalId).order("created_at",{ascending:false}).limit(10);
+        dx = dxByPat||[];
+      }
+      setPrevDiagnoses(dx);
+      // If this is a Review open, pre-fill diagnoses so doctor sees what he did in Live Queue
+      if(dx.length){
+        const mapped = dx.map((d:any)=>({ code: d.icd10_code||"", description: d.diagnosis_name||d.description||"", source: "Previous" }));
+        setDiagnoses((prev)=>{
+          const seen = new Set(prev.map((x:any)=>x.code+"|"+x.description));
+          const add = mapped.filter((m:any)=>!seen.has(m.code+"|"+m.description));
+          return [...prev, ...add];
+        });
+      }
+      // 2. Previous orders - ONLY this encounter + this patient
+      const { data: ordByEnc } = await supabase.from("hospital_diagnostic_orders").select("*").eq("encounter_id", encounterId).order("created_at",{ascending:false});
+      let orders = ordByEnc||[];
+      // Also include orders for same patient in same hospital, but filter to only this patient - already patient-scoped via encounter
+      // If encounter has no orders, try patient orders via encounters of this patient
+      if(!orders.length){
+        const { data: encs } = await supabase.from("hospital_encounters").select("id").eq("hospital_patient_id", patientId).eq("hospital_id", hospitalId);
+        const ids = (encs||[]).map((e:any)=>e.id);
+        if(ids.length){
+          const { data: ordByPat } = await supabase.from("hospital_diagnostic_orders").select("*").in("encounter_id", ids).order("created_at",{ascending:false}).limit(50);
+          orders = ordByPat||[];
+        }
+      }
+      setPrevOrders(orders);
+      // Pre-fill labs/scans/procedures from previous orders so doctor sees what he requested
+      const labNames = new Set<string>(); const scanNames = new Set<string>(); const procNames = new Set<string>();
+      orders.forEach((o:any)=>{
+        (o.tests||[]).forEach((t:string)=>{
+          if(o.order_kind==="lab") labNames.add(t);
+          if(o.order_kind==="scan"||o.order_kind==="radiology"||o.order_kind==="imaging") scanNames.add(t);
+          if(o.order_kind==="procedure") procNames.add(t);
+        });
+        if(o.test_name) labNames.add(o.test_name);
+        if(o.scan_type) scanNames.add(o.scan_type);
+      });
+      if(labNames.size) setLabs((prev)=>{ const seen=new Set(prev.map((x:any)=>x.name)); return [...prev, ...[...labNames].filter(n=>!seen.has(n)).map(n=>({name:n, source:"Previous"}))]; });
+      if(scanNames.size) setScans((prev)=>{ const seen=new Set(prev.map((x:any)=>x.name)); return [...prev, ...[...scanNames].filter(n=>!seen.has(n)).map(n=>({name:n, source:"Previous"}))]; });
+      if(procNames.size) setProcedures((prev)=>{ const seen=new Set(prev.map((x:any)=>x.name)); return [...prev, ...[...procNames].filter(n=>!seen.has(n)).map(n=>({name:n, source:"Previous"}))]; });
+
+      // 3. Previous clinical notes for this encounter/patient
+      const { data: notesByEnc } = await supabase.from("hospital_clinical_notes").select("*").eq("encounter_id", encounterId).order("created_at",{ascending:false}).limit(5);
+      let notes = notesByEnc||[];
+      if(!notes.length){
+        const { data: notesByPat } = await supabase.from("hospital_clinical_notes").select("*").eq("hospital_patient_id", patientId).order("created_at",{ascending:false}).limit(5);
+        notes = notesByPat||[];
+      }
+      setPrevNotes(notes);
+      if(notes[0]){
+        if(notes[0].presenting_complaint) setChiefComplaint(notes[0].presenting_complaint);
+        if(notes[0].history) setHistoryText(notes[0].history);
+        if(notes[0].examination_findings) setExamText(notes[0].examination_findings);
+        if(notes[0].plan) setPlanText(notes[0].plan);
+        if(notes[0].assessment) setNote(notes[0].assessment);
+      }
+    }catch(e){ console.error("loadPreviousForReview", e); }
+  },[hospitalId]);
+
   const load = useCallback(async () => {
     if (!hospitalId) { setLoading(false); return; }
     setLoading(true);
@@ -264,6 +332,25 @@ function DoctorBeautifulDashboard() {
         }
         setReviewQueue(reviewEnriched);
       }catch{}
+      // RESULTS READY - diagnostic orders with result published, for this hospital
+      try{
+        const { data: readyOrders } = await supabase.from("hospital_diagnostic_orders").select("id, encounter_id, order_kind, tests, test_name, scan_type, status, result_notes, created_at, updated_at").eq("hospital_id", hospitalId).in("status", ["completed","result_ready","ready","result_published","published","verified"]).order("updated_at",{ascending:false}).limit(100);
+        const ready = readyOrders||[];
+        setResultsReady(ready);
+        // Get patient names for those encounters - only for notification
+        if(ready.length){
+          const encIds = [...new Set(ready.map((r:any)=>r.encounter_id))].filter(Boolean);
+          const { data: encsForReady } = await supabase.from("hospital_encounters").select("id, hospital_patient_id").in("id", encIds);
+          const patIds = [...new Set((encsForReady||[]).map((e:any)=>e.hospital_patient_id))].filter(Boolean);
+          if(patIds.length){
+            const { data: pats } = await supabase.from("hospital_patients").select("id, full_name").in("id", patIds);
+            const byId = new Map((pats||[]).map((p:any)=>[p.id, p.full_name]));
+            const encToPat = new Map((encsForReady||[]).map((e:any)=>[e.id, e.hospital_patient_id]));
+            const names = ready.map((r:any)=> byId.get(encToPat.get(r.encounter_id)) || "Patient").filter(Boolean);
+            setResultsReadyNames([...new Set(names)]);
+          } else setResultsReadyNames([]);
+        } else setResultsReadyNames([]);
+      }catch(e){ console.error("results ready", e); }
       try{
         const { data: pr } = await supabase.from("hospital_prescriptions").select("*").eq("hospital_id", hospitalId).eq("status", "requires_doctor_review").order("created_at", {ascending:true}).limit(100);
         let prEnriched:any[] = pr||[];
@@ -298,11 +385,11 @@ function DoctorBeautifulDashboard() {
             topDiag=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0]?.[0]?.substring(0,20) || "-";
           }
         }catch{}
-        setAnalytics({ queue: enriched.length, todaySeen: todayEncounters.count||0, totalSeen: allDoctorEncounters.count||0, diagnoses: diagnosesCount.count||0, prescriptions: prescriptionsCount.count||0, labs: labsToday, scans: scansToday, procedures: procToday, privateQueue, hmoQueue, nhisQueue, avgWait: enriched.length>0 ? Math.round(enriched.reduce((acc:any, e:any)=> acc + (Date.now() - new Date(e.created_at).getTime())/60000, 0)/enriched.length) : 0, topDiagnosis: topDiag, review: reviewQueue.length });
+        setAnalytics({ queue: enriched.length, todaySeen: todayEncounters.count||0, totalSeen: allDoctorEncounters.count||0, diagnoses: diagnosesCount.count||0, prescriptions: prescriptionsCount.count||0, labs: labsToday, scans: scansToday, procedures: procToday, privateQueue, hmoQueue, nhisQueue, avgWait: enriched.length>0 ? Math.round(enriched.reduce((acc:any, e:any)=> acc + (Date.now() - new Date(e.created_at).getTime())/60000, 0)/enriched.length) : 0, topDiagnosis: topDiag, review: reviewQueue.length, resultsReady: resultsReady.length });
       }catch(e){ console.error("analytics error", e); }
       await loadDiagStats(selected?.patient?.id);
     } catch(e:any){ toast.error(e.message); } finally { setLoading(false); }
-  }, [hospitalId, reviewQueue.length, loadDiagStats, selected?.patient?.id]);
+  }, [hospitalId, reviewQueue.length, loadDiagStats, selected?.patient?.id, resultsReady.length]);
   useEffect(()=>{ void load(); }, [load]);
   const getTariff = () => {
     const pat: any = (selected as any)?.patient || selected || {};
@@ -319,7 +406,10 @@ function DoctorBeautifulDashboard() {
     setSelected(item); setShowProfile(false); setView("consult"); setRxSent(false);
     setPrescriptionRows([]); setLabs([]); setScans([]); setProcedures([]); setDiagnoses([]); setNote(""); setAiRxSuggestion(null); setAiSuggestions([]); setAiWarning("");
     setChiefComplaint(item.chief_complaint||""); setDuration(""); setSymptoms([]); setHistoryText(""); setExamText(""); setAddDiagText(""); setPlanText(""); setFollowupText("");
+    setPrevDiagnoses([]); setPrevOrders([]); setPrevNotes([]);
     await loadFullProfile(item.patient, item.id);
+    // CRITICAL: load previous diagnosis + orders + results for THIS patient/encounter - so Review shows what doctor did in Live Queue
+    await loadPreviousForReview(item.id, item.patient?.id || item.hospital_patient_id);
     await loadDiagStats(item.patient?.id);
     window.scrollTo({top:0, behavior:"smooth"});
   };
@@ -341,6 +431,7 @@ function DoctorBeautifulDashboard() {
       const encIds = (encounters||[]).map((e:any)=>e.id).filter(Boolean);
       let diagnosticOrders:any[] = [];
       if(encIds.length){ const { data, error } = await supabase.from("hospital_diagnostic_orders").select("*").in("encounter_id", encIds).order("created_at", {ascending:false}).limit(100); if(error) console.error("diagnostic_orders ERROR:", error); diagnosticOrders = data||[]; }
+      // Filter to ONLY this patient - diagnosticOrders already via encIds of this patient, so safe
       const labResults = diagnosticOrders.filter((d:any)=> d.order_kind==="lab").map((d:any)=>({ ...d, parsed: parseLabReport(d.result_notes) }));
       const scanResults = diagnosticOrders.filter((d:any)=> d.order_kind==="scan" || d.order_kind==="radiology" || d.order_kind==="imaging");
       setFullProfile({patient: patientFull, vitals, encounters, prescriptions: pres, labs: diagnosticOrders, diagnosticOrders, labResults, scanResults, scanOrders: scanResults, notes, admissions});
@@ -353,7 +444,7 @@ function DoctorBeautifulDashboard() {
       if(error) throw error;
       if(data?.results?.length){
         const mapped = data.results.map((d:any)=>({ code: d.code || d.id?.split('/').pop() || "", description: (d.title || d.description || "").replace(/<[^>]*>/g, ""), source: "WHO ICD-10" })).filter((r:any)=> r.code);
-        const unique = Array.from(new Map(mapped.map((r:any)=>[r.code, r])).values());
+        const unique = Array.from(new Map(mapped.map((r:any)=>[r.code, r])).values();
         setIcdResults(unique.slice(0,30));
       } else setIcdResults([]);
     }catch(e:any){ console.error("WHO ICD search failed:", e); toast.error("WHO ICD API failed - check function logs"); setIcdResults([]); } finally { setIcdLoading(false); }
@@ -459,11 +550,16 @@ function DoctorBeautifulDashboard() {
       if(diagnoses.length){
         const age = calcAge(patient);
         const gender = patient?.gender || patient?.sex || "unknown";
-        const rows = diagnoses.map((d:any)=>({
+        // Avoid duplicate diagnosis on Finish if it was already saved in Live Queue (same encounter + same code)
+        const { data: existingDx } = await supabase.from("hospital_diagnoses").select("icd10_code,diagnosis_name").eq("encounter_id", selected.id);
+        const existingKeys = new Set((existingDx||[]).map((d:any)=> (d.icd10_code||"")+"|"+(d.diagnosis_name||"")));
+        const newRows = diagnoses.filter((d:any)=> !existingKeys.has((d.code||"")+"|"+(d.description||""))).map((d:any)=>({
           hospital_id: hospitalId, hospital_patient_id: patient?.id, encounter_id: selected.id, diagnosis_name: d.description, description: d.description, icd10_code: d.code, category: d.description, severity: severity || "Moderate", notes: addDiagText || null, patient_age: age, patient_gender: String(gender).toLowerCase(), age_group: ageGroup(age), gender_group: genderGroup(gender), diagnosed_by: authData.user?.id ?? null, ai_assisted: false,
         }));
-        const { error: dxErr } = await supabase.from("hospital_diagnoses").insert(rows as any);
-        if(dxErr){ console.error("diagnoses save error", dxErr); toast.error("Note saved but diagnosis stats failed: "+dxErr.message); } else { toast.success(`Diagnosis saved — ${rows.length} diagnosis(es) recorded`); }
+        if(newRows.length){
+          const { error: dxErr } = await supabase.from("hospital_diagnoses").insert(newRows as any);
+          if(dxErr){ console.error("diagnoses save error", dxErr); toast.error("Note saved but diagnosis stats failed: "+dxErr.message); } else { toast.success(`Diagnosis saved — ${newRows.length} diagnosis(es) recorded`); }
+        }
       }
       const upd:any = { stage: nextStage, updated_at: new Date().toISOString(), assigned_doctor_staff_id: myStaffId || selected.assigned_doctor_staff_id || null };
       if(nextStage==="diagnostics"){ upd.status = "awaiting_lab_result"; }
@@ -472,12 +568,26 @@ function DoctorBeautifulDashboard() {
       if(encError) throw encError;
       toast.success(hasLabServices ? "Consultation saved — tests sent" : `Consultation completed: ${patient.full_name}`);
       setSelected(null); setView("queue"); setFullProfile(null); setPrescriptionRows([]); setLabs([]); setScans([]); setProcedures([]); setDiagnoses([]); setNote(""); setChiefComplaint(""); setDuration(""); setSymptoms([]); setHistoryText(""); setExamText(""); setAddDiagText(""); setPlanText(""); setFollowupText(""); setRxSent(false); setDiagSent(false); setAiRxSuggestion(null); setAiSuggestions([]);
+      setPrevDiagnoses([]); setPrevOrders([]); setPrevNotes([]);
       await load(); await loadDiagStats();
     }catch(e:any){ console.error(e); toast.error(e.message || "Failed to finish consultation"); } finally { setSaving(false); }
   };
   if(loading) return (<HospitalPortalShell ctx={ctx} title="Doctor Work Station" allowed={["hospital_admin","doctor"]}><div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="h-6 w-6 animate-spin"/></div></HospitalPortalShell>);
   const filteredQueue=queue.filter((q:any)=> (q.patient?.full_name||"").toLowerCase().includes(search.toLowerCase()));
   const filteredReview=reviewQueue.filter((q:any)=> (q.patient?.full_name||"").toLowerCase().includes(search.toLowerCase()));
+  // Patient header full info - Edwin Gabriel example
+  const pat = selected?.patient || {};
+  const patAge = calcAge(pat);
+  const patHmo = pat.hmo_name || pat.hmo_label || pat.hmo_provider || pat.hmo_company || pat.hmo || "Private";
+  const patMRN = pat.mrn || pat.patient_code || pat.file_number || pat.id?.slice(0,8) || "";
+  const patPhone = pat.phone || pat.phone_number || pat.contact || "";
+  const patGender = pat.gender || pat.sex || "";
+  const patHeader = selected ? `${pat.full_name || "Patient"} • ${patHmo}` : "";
+  const openDiagnosisRecords = () => {
+    const scope = statsTab;
+    const patientId = scope==="patient" ? (selected?.patient?.id || "") : "";
+    window.location.href = `/hospital-diagnosis-records?scope=${scope}&filter=all${patientId ? `&patient=${patientId}` : ""}`;
+  };
 
   return (
     <HospitalPortalShell ctx={ctx} title="Doctor Dashboard" description="Clinical consultations and patient care" allowed={["hospital_admin","hospital_it","doctor","hospital_doctor"]}>
@@ -494,12 +604,21 @@ function DoctorBeautifulDashboard() {
               <div className="rounded-[22px] p-[1.5px] bg-gradient-to-r from-blue-600 via-blue-600 to-cyan-600 shadow-xl">
                 <div className="rounded-[20px] bg-gradient-to-br from-[#0056D2] via-[#0056D2] to-[#0056D2] p-5 text-white">
                   <div className="flex flex-col md:flex-row justify-between gap-3"><div><div className="text-blue-100 text-[11px] font-black uppercase flex items-center gap-2"><BarChart3 className="w-4 h-4"/> Doctor Analytics</div><h1 className="text-[20px] font-black mt-1 flex items-center gap-2"><Stethoscope className="w-5 h-5 text-yellow-300"/> {view==="review" ? "Waiting for Review" : "Doctor Dashboard"}</h1></div><Button onClick={load} size="sm" className="rounded-full bg-white text-[#0056D2] font-black h-9 text-xs"><BarChart3 className="w-3 h-3 mr-1"/> Refresh</Button></div>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">
+                  {/* COUNT BOXES - Results Ready notifies doctor */}
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-5">
                     <div onClick={()=>{ setView("queue"); setSelected(null); }} className="rounded-2xl bg-white/10 backdrop-blur border border-white/20 p-4 cursor-pointer hover:bg-white/20 transition"><div className="flex justify-between"><p className="text-[11px] text-blue-100 font-bold uppercase">Live Queue</p><Users className="w-4 h-4 text-yellow-300"/></div><p className="text-[32px] font-black mt-1">{analytics.queue}</p></div>
+                    <div onClick={()=>{ setView("review"); setSelected(null); }} className={`rounded-2xl backdrop-blur border p-4 cursor-pointer transition ${resultsReady.length>0 ? "bg-green-500/30 border-green-300/50 hover:bg-green-500/40 animate-pulse" : "bg-white/10 border-white/20 hover:bg-white/20"}`}><div className="flex justify-between"><p className="text-[11px] text-green-100 font-bold uppercase flex items-center gap-1"><Bell className="w-3.5 h-3.5"/> Results Ready</p><CheckCircle className="w-4 h-4 text-green-300"/></div><p className="text-[32px] font-black mt-1">{resultsReady.length}</p><p className="text-[10px] text-green-100 mt-1 leading-tight">{resultsReady.length>0 ? `🔔 ${resultsReadyNames.slice(0,2).join(", ")}${resultsReadyNames.length>2 ? ` +${resultsReadyNames.length-2} more` : ""} — result ready for review` : "No result ready yet"}</p></div>
                     <div onClick={()=>{ setView("review"); setSelected(null); }} className="rounded-2xl bg-amber-500/20 backdrop-blur border border-amber-300/30 p-4 cursor-pointer hover:bg-amber-500/30 transition"><div className="flex justify-between"><p className="text-[11px] text-amber-200 font-bold uppercase">Waiting Review</p><EyeIcon className="w-4 h-4 text-amber-300"/></div><p className="text-[32px] font-black mt-1">{reviewQueue.length}</p></div>
                     <div className="rounded-2xl bg-white/10 backdrop-blur border border-white/20 p-4"><div className="flex justify-between"><p className="text-[11px] text-blue-100 font-bold uppercase">Today Seen</p><CheckCircle className="w-4 h-4 text-blue-200"/></div><p className="text-[32px] font-black mt-1">{analytics.todaySeen}</p></div>
                     <div className="rounded-2xl bg-white/10 backdrop-blur border border-white/20 p-4"><div className="flex justify-between"><p className="text-[11px] text-blue-100 font-bold uppercase">Diagnoses Today</p><ClipboardList className="w-4 h-4 text-cyan-300"/></div><p className="text-[32px] font-black mt-1">{analytics.diagnoses}</p></div>
                   </div>
+                  {resultsReady.length>0 && (
+                    <div className="mt-3 bg-white text-slate-800 rounded-xl px-3 py-2 text-[12px] font-bold flex flex-wrap gap-2 items-center">
+                      <span className="text-green-700">🔔 Result Ready:</span>
+                      {resultsReadyNames.slice(0,5).map((n:string,i:number)=>(<span key={i} className="bg-green-100 text-green-800 px-2 py-0.5 rounded-full text-[11px]">{n} — result ready</span>))}
+                      <button onClick={()=>setView("review")} className="ml-auto bg-[#0056D2] text-white px-3 py-1 rounded-full text-[11px] font-black">Go to Review →</button>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -510,15 +629,63 @@ function DoctorBeautifulDashboard() {
               <Card className="rounded-[22px] border-slate-200 shadow-xl"><CardHeader className="bg-slate-50 border-b flex flex-row justify-between py-3"><CardTitle className="text-sm font-black flex items-center gap-2"><Play className="w-4 h-4 fill-blue-600"/> Live Queue ({filteredQueue.length})</CardTitle><div className="relative"><Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search..." className="h-8 w-40 rounded-full pl-8 text-xs"/></div></CardHeader><CardContent className="p-0 max-h-[600px] overflow-auto">{filteredQueue.length===0?<div className="p-16 text-center"><Stethoscope className="w-10 h-10 mx-auto text-slate-300 mb-3"/><p className="text-sm text-slate-500 font-bold">No patients in queue</p></div>:<div className="divide-y">{filteredQueue.map((item:any)=>{ const name=item.patient?.full_name||"Patient"; const hmo=item.patient?.hmo_name||"Private"; return (<div key={item.id} className="p-4 flex justify-between items-center hover:bg-[#00A69C]/50 transition"><div className="flex gap-3 items-center"><div className="h-10 w-10 rounded-xl overflow-hidden bg-[#00A69C] text-white grid place-items-center font-bold text-xs">{name.charAt(0)}</div><div><p className="text-sm font-black">{name} <Badge variant="outline" className="text-[9px]">{hmo}</Badge></p><p className="text-[11px] text-slate-500">{item.chief_complaint||"Consult"}</p></div></div><Button size="sm" className="rounded-full bg-[#00A69C] hover:bg-[#00857D] text-white text-xs font-black h-9 px-5 shadow" onClick={()=>handleOpenPatient(item)}><Eye className="w-3.5 h-3.5 mr-1.5"/> OPEN</Button></div>); })}</div>}</CardContent></Card>
             )}
             {view==="review" && !selected && (
-              <Card className="rounded-[22px] border-amber-200 shadow-xl"><CardHeader className="bg-amber-50 border-b flex flex-row justify-between py-3"><CardTitle className="text-sm font-black flex items-center gap-2"><EyeIcon className="w-4 h-4 text-amber-600"/> Waiting for Review ({filteredReview.length})</CardTitle><Button size="sm" variant="outline" className="rounded-full h-8 text-xs" onClick={()=>setView("queue")}>Back to Queue</Button></CardHeader><CardContent className="p-0 max-h-[600px] overflow-auto">{filteredReview.length===0?<div className="p-16 text-center"><ClipboardList className="w-10 h-10 mx-auto text-amber-300 mb-3"/><p className="text-sm text-slate-600 font-bold">No patients waiting for review</p></div>:<div className="divide-y">{filteredReview.map((item:any)=>{ const name=item.patient?.full_name||"Patient"; return (<div key={item.id} className="p-4 flex justify-between items-center hover:bg-amber-50/50"><div className="flex gap-3 items-center"><div className="h-10 w-10 rounded-xl bg-amber-500 text-white grid place-items-center font-bold text-xs">{name.charAt(0)}</div><div><p className="text-sm font-black">{name}</p><p className="text-[11px] text-slate-500">{item.chief_complaint||"Review"}</p></div></div><div className="flex gap-1.5"><Button size="sm" className="rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-black h-9 px-5 shadow" onClick={()=>handleOpenPatient(item)}><EyeIcon className="w-3.5 h-3.5 mr-1.5"/> REVIEW</Button><Button size="sm" variant="outline" className="rounded-full text-[11px] h-8 px-4 font-bold" onClick={()=>window.location.href=`/hospital-patients?patient=${item.hospital_patient_id||item.patient?.id}`}>👤 View Patient Profile</Button></div></div>); })}</div>}</CardContent></Card>
+              <Card className="rounded-[22px] border-amber-200 shadow-xl"><CardHeader className="bg-amber-50 border-b flex flex-row justify-between py-3"><CardTitle className="text-sm font-black flex items-center gap-2"><EyeIcon className="w-4 h-4 text-amber-600"/> Waiting for Review ({filteredReview.length}) {resultsReady.length>0 && <span className="bg-green-600 text-white text-[10px] px-2 py-0.5 rounded-full">🔔 {resultsReady.length} Result(s) Ready</span>}</CardTitle><Button size="sm" variant="outline" className="rounded-full h-8 text-xs" onClick={()=>setView("queue")}>Back to Queue</Button></CardHeader><CardContent className="p-0 max-h-[600px] overflow-auto">{filteredReview.length===0?<div className="p-16 text-center"><ClipboardList className="w-10 h-10 mx-auto text-amber-300 mb-3"/><p className="text-sm text-slate-600 font-bold">No patients waiting for review</p></div>:<div className="divide-y">{filteredReview.map((item:any)=>{ const name=item.patient?.full_name||"Patient"; const isReady = resultsReady.some((r:any)=> r.encounter_id===item.id); return (<div key={item.id} className="p-4 flex justify-between items-center hover:bg-amber-50/50"><div className="flex gap-3 items-center"><div className="h-10 w-10 rounded-xl bg-amber-500 text-white grid place-items-center font-bold text-xs">{name.charAt(0)}</div><div><p className="text-sm font-black">{name} {isReady && <span className="bg-green-600 text-white text-[9px] px-1.5 py-0.5 rounded-full">🔔 RESULT READY</span>}</p><p className="text-[11px] text-slate-500">{item.chief_complaint||"Review"} {isReady && "• Lab / Scan result published"}</p></div></div><div className="flex gap-1.5"><Button size="sm" className="rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-black h-9 px-5 shadow" onClick={()=>handleOpenPatient(item)}><EyeIcon className="w-3.5 h-3.5 mr-1.5"/> REVIEW</Button><Button size="sm" variant="outline" className="rounded-full text-[11px] h-8 px-4 font-bold" onClick={()=>window.location.href=`/hospital-patients?patient=${item.hospital_patient_id||item.patient?.id}`}>👤 View Patient Profile</Button></div></div>); })}</div>}</CardContent></Card>
             )}
             {view==="consult" && selected && (
               <Card className="rounded-[22px] border-blue-200 shadow-2xl bg-white border-2 overflow-hidden">
                 <CardHeader className="bg-gradient-to-r from-blue-50 to-blue-50 border-b py-3 flex flex-row justify-between">
-                  <div className="flex gap-3 items-center"><Button size="sm" variant="outline" className="rounded-full h-8 px-3 text-xs font-bold mr-1" onClick={handleBackToQueue}>← Go Back</Button><div className="h-14 w-14 rounded-2xl overflow-hidden bg-blue-600 text-white grid place-items-center font-black text-lg border-2 border-white shadow">{selected.patient?.full_name?.charAt(0)}</div><div><CardTitle className="text-sm font-black">{selected.patient?.full_name} • {getTariff().displayType}</CardTitle><p className="text-[11px] text-slate-600 mt-1">Complaint: {chiefComplaint || selected.chief_complaint||"General"}</p></div></div>
+                  <div className="flex gap-3 items-center"><Button size="sm" variant="outline" className="rounded-full h-8 px-3 text-xs font-bold mr-1" onClick={handleBackToQueue}>← Go Back</Button><div className="h-14 w-14 rounded-2xl overflow-hidden bg-blue-600 text-white grid place-items-center font-black text-lg border-2 border-white shadow">{selected.patient?.full_name?.charAt(0)}</div>
+                  <div>
+                    {/* FULL PATIENT INFO - Edwin Gabriel • Leadway Health */}
+                    <CardTitle className="text-[15px] font-black">{patHeader}</CardTitle>
+                    <p className="text-[11px] text-slate-600 mt-0.5">MRN: {patMRN} • Age: {patAge ?? "—"} • Gender: {patGender || "—"} • Phone: {patPhone || "—"} • HMO: {patHmo} • {pat.blood_group ? `Blood: ${pat.blood_group} • ` : ""}Visit: {selected.id?.slice(0,8)}</p>
+                    <p className="text-[11px] text-slate-600">Complaint: {chiefComplaint || selected.chief_complaint||"General"} {selected?.vital ? `• BP: ${selected.vital.systolic_bp||"—"}/${selected.vital.diastolic_bp||"—"} • Temp: ${selected.vital.temperature_c||"—"}°C • Pulse: ${selected.vital.pulse_bpm||"—"}` : ""}</p>
+                  </div></div>
                   <div className="flex gap-2 items-center"><Button size="sm" variant="outline" className="rounded-full h-8 px-3 text-xs font-bold border-blue-300" onClick={()=>setShowProfile(true)}>👤 View Patient Profile</Button><Button size="icon" variant="ghost" className="rounded-full" onClick={handleBackToQueue}><X className="w-4 h-4"/></Button></div>
                 </CardHeader>
                 <CardContent className="p-0 space-y-0">
+                  {/* REVIEW BANNER - Previous diagnosis + tests + results for THIS patient only */}
+                  {(prevDiagnoses.length>0 || prevOrders.length>0) && (
+                    <div className="p-4 bg-blue-50 border-b border-blue-100 space-y-3">
+                      <p className="font-black text-[13px] text-[#0056D2]">📋 Review — This Patient ({pat.full_name}) — What you did in Live Queue + Results Published Back</p>
+                      {prevDiagnoses.length>0 && (
+                        <div className="bg-white rounded-xl border border-blue-200 p-3">
+                          <p className="text-[11px] font-black text-blue-800">Previous Diagnosis from Live Queue (still here):</p>
+                          <div className="flex flex-wrap gap-1.5 mt-1.5">{prevDiagnoses.map((d:any,i:number)=>(<Badge key={i} className="bg-[#0056D2] text-white text-[11px]">{d.icd10_code} {d.diagnosis_name||d.description} • {new Date(d.created_at).toLocaleDateString()}</Badge>))}</div>
+                        </div>
+                      )}
+                      {prevOrders.length>0 && (
+                        <div className="bg-white rounded-xl border p-3 space-y-2">
+                          <p className="text-[11px] font-black">Tests You Requested + Results Published Back — ONLY for {pat.full_name}:</p>
+                          {prevOrders.map((o:any,i:number)=>{
+                            const isReady = ["completed","result_ready","ready","result_published","published","verified"].includes(String(o.status||"").toLowerCase());
+                            return (
+                              <div key={o.id||i} className={`rounded-lg border p-2.5 text-[12px] ${isReady?"border-green-300 bg-green-50":"border-slate-200 bg-slate-50"}`}>
+                                <div className="flex justify-between gap-2"><p className="font-bold">{(o.tests||[]).join(", ") || o.test_name || o.scan_type || o.order_kind} <span className="font-normal text-slate-500">• {o.order_kind} • {o.status}</span></p>{isReady ? <span className="bg-green-600 text-white text-[10px] px-2 py-0.5 rounded-full shrink-0">✅ RESULT READY</span> : <span className="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded-full shrink-0">⏳ Awaiting Result</span>}</div>
+                                {o.result_notes ? (
+                                  <div className="mt-1.5 bg-white rounded-lg border p-2">
+                                    <p className="text-[10px] font-black text-green-700">Lab / Radiology Result:</p>
+                                    <p className="text-[11px] whitespace-pre-wrap">{o.result_notes}</p>
+                                    {parseLabReport(o.result_notes).map((t:any,ti:number)=>(
+                                      <div key={ti} className="mt-1"><p className="font-bold text-[11px]">{t.test}</p>{t.params.map((p:any,pi:number)=>(<p key={pi} className="text-[11px] ml-2">• {p.name}: <b>{p.value}</b></p>))}{t.remarks && <p className="text-[11px] italic text-slate-600 ml-2">Remarks: {t.remarks}</p>}</div>
+                                    ))}
+                                  </div>
+                                ) : <p className="text-[11px] text-slate-500 mt-1">No result yet — lab / radiology has not published back.</p>}
+                                {o.image_url && <a href={o.image_url} target="_blank" rel="noreferrer" className="text-[11px] text-[#0056D2] font-bold underline">View Scan Image →</a>}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {prevNotes.length>0 && (
+                        <div className="bg-white rounded-xl border p-3">
+                          <p className="text-[11px] font-black">Previous Note from Live Queue:</p>
+                          <p className="text-[11px] text-slate-600 mt-1 whitespace-pre-wrap">{prevNotes[0].assessment || prevNotes[0].diagnosis || ""}</p>
+                          {prevNotes[0].plan && <p className="text-[11px] mt-1"><b>Plan:</b> {prevNotes[0].plan}</p>}
+                        </div>
+                      )}
+                    </div>
+                  )}
                   <div className="p-3 flex flex-wrap gap-2 bg-gradient-to-r from-indigo-50 to-blue-50 border-b">
                     <Button size="sm" className={`rounded-full h-9 px-4 text-xs font-black gap-1 shadow ${listening?"bg-red-600 text-white":"bg-[#0056D2] hover:bg-[#0056D2] text-white"}`} onClick={toggleVoice}>{listening?<><MicOff className="w-3 h-3"/> Stop</>:<><Mic className="w-3 h-3"/> Voice Fill</>}</Button>
                     <Button size="sm" variant="outline" className="rounded-full h-9 px-4 text-xs font-black gap-1 bg-violet-600 hover:bg-violet-700 text-white shadow" disabled={aiLoading} onClick={runAiSuggest}><Brain className="w-3 h-3"/> AI Assist</Button>
@@ -527,7 +694,7 @@ function DoctorBeautifulDashboard() {
                     <Label className="text-[11px] font-black flex items-center gap-2"><ClipboardList className="w-4 h-4 text-[#0056D2]"/> Diagnosis - WHO ICD-10 {icdLoading && <Loader2 className="w-3.5 h-3.5 animate-spin"/>}</Label>
                     <div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={icdSearch} onChange={e=>searchICD(e.target.value)} placeholder="Search WHO ICD-10 - e.g. Typhoid A01.0, Malaria B54" className="pl-10 h-10 text-sm rounded-xl bg-white border-blue-200 border-2 shadow-sm" /></div>
                     {icdResults.length>0 && (<div className="border-2 border-blue-200 rounded-xl max-h-[240px] overflow-auto bg-white shadow-xl text-sm"><div className="p-2 bg-blue-50 text-[11px] font-black text-[#0056D2] border-b sticky top-0">{icdResults.length} WHO results</div>{icdResults.map((icd:any)=>(<div key={icd.code} className="p-3 hover:bg-blue-50 flex justify-between border-b cursor-pointer group" onClick={()=>{ if(!diagnoses.find(d=>d.code===icd.code)) setDiagnoses([...diagnoses, icd]); setIcdSearch(""); setIcdResults([]); }}><span className="font-medium"><b className="text-[#0056D2]">{icd.code}</b> {icd.description}</span><Plus className="w-4 h-4 text-blue-600"/></div>))}</div>)}
-                    <div className="flex flex-wrap gap-2 pt-1">{diagnoses.map((d,i)=><Badge key={i} className="bg-[#0056D2] text-white text-[11px] gap-1.5 pr-1 py-1 px-2.5 rounded-full">{d.code} {d.description} <Button size="icon" variant="ghost" className="h-4 w-4 rounded-full hover:bg-white/20" onClick={()=>setDiagnoses(diagnoses.filter((_,idx)=>idx!==i))}><X className="w-3 h-3"/></Button></Badge>)}{diagnoses.length===0 && <span className="text-[11px] text-slate-500 italic py-1">Type to search WHO ICD-10</span>}</div>
+                    <div className="flex flex-wrap gap-2 pt-1">{diagnoses.map((d,i)=><Badge key={i} className="bg-[#0056D2] text-white text-[11px] gap-1.5 pr-1 py-1 px-2.5 rounded-full">{d.code} {d.description} <Button size="icon" variant="ghost" className="h-4 w-4 rounded-full hover:bg-white/20" onClick={()=>setDiagnoses(diagnoses.filter((_,idx)=>idx!==i))}><X className="w-3 h-3"/></Button></Badge>)}{diagnoses.length===0 && <span className="text-[11px] text-slate-500 italic py-1">Type to search WHO ICD-10 — previous diagnosis from Live Queue is already loaded above.</span>}</div>
                   </div>
                   <div className="p-4 space-y-4">
                     <div className="grid md:grid-cols-12 gap-3">
@@ -537,7 +704,10 @@ function DoctorBeautifulDashboard() {
                     <div className="grid md:grid-cols-3 gap-3">
                       <div className="rounded-xl border p-3 bg-slate-50/50"><Label className="text-[10px] font-black uppercase">History & Symptoms</Label><Textarea value={historyText} onChange={e=>setHistoryText(e.target.value)} placeholder="HPI, PMH, Allergies..." className="min-h-[110px] text-[11px] mt-2 bg-white rounded-lg" /></div>
                       <div className="rounded-xl border p-3 bg-white"><Label className="text-[10px] font-black uppercase">Physical Examination</Label><Textarea value={examText} onChange={e=>setExamText(e.target.value)} placeholder="O/E: Chest clear..." className="min-h-[110px] text-[11px] mt-2 bg-slate-50 rounded-lg" /><div className="grid grid-cols-3 gap-1 mt-2"><Input placeholder="BP" className="h-7 text-[10px]" defaultValue={selected?.vital?.systolic_bp ? `${selected.vital.systolic_bp}/${selected.vital.diastolic_bp}` : ""} /><Input placeholder="Temp" className="h-7 text-[10px]" defaultValue={selected?.vital?.temperature_c || ""} /><Input placeholder="Pulse" className="h-7 text-[10px]" defaultValue={selected?.vital?.pulse_bpm || ""} /></div></div>
-                      <div className="rounded-xl border border-blue-100 p-3 bg-blue-50"><Label className="text-[10px] font-black uppercase">Additional Diagnosis / Plan</Label><Textarea value={addDiagText} onChange={e=>setAddDiagText(e.target.value)} placeholder="Additional impression..." className="min-h-[60px] text-[11px] mt-2 bg-white rounded-lg" /><Textarea value={planText} onChange={e=>setPlanText(e.target.value)} placeholder="Plan..." className="min-h-[50px] text-[11px] mt-2 bg-white rounded-lg" /><Textarea value={followupText} onChange={e=>setFollowupText(e.target.value)} placeholder="Follow-up..." className="min-h-[40px] text-[11px] mt-2 bg-white rounded-lg" /></div>
+                      <div className="rounded-xl border border-blue-100 p-3 bg-blue-50"><Label className="text-[10px] font-black uppercase">Additional Diagnosis / Plan</Label><Textarea value={addDiagText} onChange={e=>setAddDiagText(e.target.value)} placeholder="Additional impression..." className="min-h-[60px] text-[11px] mt-2 bg-white rounded-lg" /><Continuing from where it cut off — paste this **after** the last line you have, it completes the file. Do not paste from the top again.
+
+```tsx
+<Textarea value={planText} onChange={e=>setPlanText(e.target.value)} placeholder="Plan..." className="min-h-[50px] text-[11px] mt-2 bg-white rounded-lg" /><Textarea value={followupText} onChange={e=>setFollowupText(e.target.value)} placeholder="Follow-up..." className="min-h-[40px] text-[11px] mt-2 bg-white rounded-lg" /></div>
                     </div>
                   </div>
                   <div className="p-4 border-t bg-white space-y-3">
@@ -583,7 +753,7 @@ function DoctorBeautifulDashboard() {
                         </tbody></table></div>
                       )}
                     </div>
-                    <div className="flex gap-2"><Button className="flex-1 rounded-full bg-[#0056D2] h-10 text-xs font-black" disabled={savingRx || !prescriptionRows.length} onClick={sendPrescriptionsToPharmacy}>{savingRx?"Sending...":`Send ${prescriptionRows.length} Drug(s) to Pharmacy →`}</Button></div>
+                    <div className="flex gap-2"><Button className="flex-1 rounded-full bg-[#0056D2] h-10 text-xs font-black text-white" disabled={savingRx || !prescriptionRows.length} onClick={sendPrescriptionsToPharmacy}>{savingRx?"Sending...":`Send ${prescriptionRows.length} Drug(s) to Pharmacy →`}</Button></div>
                     {rxSent && <p className="text-[11px] text-green-700 font-bold">✓ Sent to Pharmacy — pharmacy will vet and price it.</p>}
                   </div>
                   <div className="p-4 border-t bg-white space-y-3">
@@ -591,14 +761,14 @@ function DoctorBeautifulDashboard() {
                     <div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={labSearch} onChange={e=>searchLabs(e.target.value)} placeholder="Search lab test…" className="pl-10 h-10 text-sm rounded-xl bg-slate-50" /></div>
                     {labResults.length>0 && <div className="border rounded-xl max-h-[180px] overflow-auto bg-white shadow text-sm">{labResults.map((d:any,i:number)=>(<div key={i} className="p-2.5 hover:bg-blue-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!labs.find((x:any)=>x.name===d.name)) setLabs([...labs,d]); setLabSearch(""); setLabResults([]); }}><span><b>{d.name}</b> <span className="text-[10px] text-slate-400">{d.code}</span></span><Plus className="w-4 h-4 text-blue-600"/></div>))}</div>}
                     <div className="flex flex-wrap gap-2">{labs.map((l:any,i:number)=>(<Badge key={i} className="bg-blue-600 text-white gap-1">{l.name} <X className="w-3 h-3 cursor-pointer" onClick={()=>setLabs(labs.filter((_,idx)=>idx!==i))}/></Badge>))}</div>
-                    {labs.length>0 && <Button size="sm" className="rounded-full bg-blue-600 h-9 text-xs font-black" disabled={sendingDiag==="lab"} onClick={()=>sendLabsNow("lab")}>{sendingDiag==="lab"?"Sending...":`Send ${labs.length} Lab Test(s)`}</Button>}
+                    {labs.length>0 && <Button size="sm" className="rounded-full bg-blue-600 h-9 text-xs font-black text-white" disabled={sendingDiag==="lab"} onClick={()=>sendLabsNow("lab")}>{sendingDiag==="lab"?"Sending...":`Send ${labs.length} Lab Test(s)`}</Button>}
                   </div>
                   <div className="p-4 border-t bg-white space-y-3">
                     <Label className="text-[11px] font-black flex items-center gap-2"><Scan className="w-4 h-4 text-[#0056D2]"/> Scans / Radiology — {getTariff().displayType}</Label>
                     <div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={scanSearch} onChange={e=>searchScans(e.target.value)} placeholder="Search scan…" className="pl-10 h-10 text-sm rounded-xl bg-slate-50" /></div>
                     {scanResults.length>0 && <div className="border rounded-xl max-h-[180px] overflow-auto bg-white shadow text-sm">{scanResults.map((d:any,i:number)=>(<div key={i} className="p-2.5 hover:bg-blue-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!scans.find((x:any)=>x.name===d.name)) setScans([...scans,d]); setScanSearch(""); setScanResults([]); }}><span><b>{d.name}</b> <span className="text-[10px] text-slate-400">{d.code}</span></span><Plus className="w-4 h-4 text-blue-600"/></div>))}</div>}
                     <div className="flex flex-wrap gap-2">{scans.map((l:any,i:number)=>(<Badge key={i} className="bg-teal-600 text-white gap-1">{l.name} <X className="w-3 h-3 cursor-pointer" onClick={()=>setScans(scans.filter((_,idx)=>idx!==i))}/></Badge>))}</div>
-                    {scans.length>0 && <Button size="sm" className="rounded-full bg-teal-600 h-9 text-xs font-black" disabled={sendingDiag==="radiology"} onClick={()=>sendLabsNow("radiology")}>{sendingDiag==="radiology"?"Sending...":`Send ${scans.length} Scan(s)`}</Button>}
+                    {scans.length>0 && <Button size="sm" className="rounded-full bg-teal-600 h-9 text-xs font-black text-white" disabled={sendingDiag==="radiology"} onClick={()=>sendLabsNow("radiology")}>{sendingDiag==="radiology"?"Sending...":`Send ${scans.length} Scan(s)`}</Button>}
                   </div>
                   <div className="p-4 border-t bg-white space-y-3">
                     <Label className="text-[11px] font-black flex items-center gap-2"><ClipboardList className="w-4 h-4 text-[#0056D2]"/> Procedures — {getTariff().displayType} Tariff</Label>
@@ -607,11 +777,10 @@ function DoctorBeautifulDashboard() {
                     {procedureResults.length>0 && <div className="border rounded-xl max-h-[220px] overflow-auto bg-white shadow text-sm">{procedureResults.map((d:any,i:number)=>(<div key={i} className="p-2.5 hover:bg-blue-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!procedures.find((x:any)=>x.name===d.name)) setProcedures([...procedures,d]); setProcedureSearch(""); setProcedureResults([]); toast.success(`${d.name} added`); }}><span><b>{d.name}</b> <span className="text-[10px] text-slate-400">{d.code} • {d.source}</span></span><Plus className="w-4 h-4 text-blue-600"/></div>))}</div>}
                     {procedureResults.length===0 && procedureSearch.trim().length>1 && <p className="text-[11px] text-slate-400">No procedure found for “{procedureSearch}” in {getTariff().displayType} tariff — try a shorter word.</p>}
                     <div className="flex flex-wrap gap-2">{procedures.map((l:any,i:number)=>(<Badge key={i} className="bg-violet-600 text-white gap-1">{l.name} <X className="w-3 h-3 cursor-pointer" onClick={()=>setProcedures(procedures.filter((_,idx)=>idx!==i))}/></Badge>))}{procedures.length===0 && <span className="text-[11px] text-slate-400 italic">No procedure selected yet.</span>}</div>
-                    {procedures.length>0 && <Button size="sm" className="rounded-full bg-violet-600 h-9 text-xs font-black" disabled={sendingDiag==="procedure"} onClick={sendProceduresNow}>{sendingDiag==="procedure"?"Sending...":`Send ${procedures.length} Procedure(s)`}</Button>}
+                    {procedures.length>0 && <Button size="sm" className="rounded-full bg-violet-600 h-9 text-xs font-black text-white" disabled={sendingDiag==="procedure"} onClick={sendProceduresNow}>{sendingDiag==="procedure"?"Sending...":`Send ${procedures.length} Procedure(s)`}</Button>}
                   </div>
-                  <div className="p-4 border-t bg-slate-50 flex flex-col md:flex-row gap-2 justify-between items-center">
-                    <p className="text-[11px] text-slate-500">Doctor sees NO prices. Pharmacy / Billing will price from tariff.</p>
-                    <Button className="rounded-full bg-green-600 hover:bg-green-700 h-11 px-6 text-sm font-black w-full md:w-auto" disabled={saving} onClick={finishConsultation}>{saving?"Saving...":"✓ Finish Consultation"}</Button>
+                  <div className="p-4 border-t bg-slate-50 flex flex-col md:flex-row gap-2 justify-end items-center">
+                    <Button className="rounded-full bg-[#0056D2] hover:bg-[#0046B0] text-white h-11 px-6 text-sm font-black w-full md:w-auto shadow-lg" disabled={saving} onClick={finishConsultation}>{saving?"Saving...":"✓ Finish Consultation"}</Button>
                   </div>
                 </CardContent>
               </Card>
