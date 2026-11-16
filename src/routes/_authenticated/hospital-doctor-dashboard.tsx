@@ -46,7 +46,7 @@ const FREQ_PERIOD_OPTIONS=["Hour","Day","Week"];
 const PRESC_PERIOD_OPTIONS=["1","3","5","7","10","14","21","30","60","90"];
 const QTY_ONCE_OPTIONS=["0.5","1","2","1 tab","2 tabs","5ml","10ml"];
 
-// ===== ADD ONLY: AI KNOWLEDGE BASE — ALL related drugs, doctor must approve =====
+// ===== AI KNOWLEDGE BASE — ALL related drugs, doctor must approve =====
 const AI_RX_KB: Record<string, { warning:string; meds: AiSug[] }> = {
   malaria: { warning: "Confirm with malaria test. Do not give if allergic to artemisinin. Check pregnancy.", meds: [
     { drug:"Artemether / Lumefantrine 80/480mg", dose:"1 tab", freq:"BD", days:"3", total:"6", route:"oral", price:0, reason:"First-line for uncomplicated malaria", note:"Review dose for age/weight" },
@@ -131,7 +131,6 @@ function getAiSuggestionsForDx(text:string): { meds: AiSug[]; warning:string; ma
   return { meds: out, warning: warnings.join(" | "), matched };
 }
 
-// Helpers for stats
 function calcAge(p:any){
   if(p?.age) return Number(p.age);
   if(p?.date_of_birth){
@@ -139,15 +138,21 @@ function calcAge(p:any){
   }
   return null;
 }
-function ageGroup(age:any){
-  if(age===null||age===undefined) return "unknown";
-  return age < 18 ? "child" : "adult";
-}
-function genderGroup(g:any){
-  const s=String(g||"").toLowerCase();
-  if(s.startsWith("f")) return "female";
-  if(s.startsWith("m")) return "male";
-  return "unknown";
+function ageGroup(age:any){ if(age===null||age===undefined) return "unknown"; return age < 18 ? "child" : "adult"; }
+function genderGroup(g:any){ const s=String(g||"").toLowerCase(); if(s.startsWith("f")) return "female"; if(s.startsWith("m")) return "male"; return "unknown"; }
+
+// FIX: Dropdown + Type-in for Prescription Type / Route — doctor can pick OR type custom
+function RouteSelectOrCustom({ value, onChange }: { value:string; onChange:(v:string)=>void }){
+  const isPreset = MED_TYPE_OPTIONS.some(([v])=> v===value);
+  return (
+    <div className="flex gap-1 min-w-[150px]">
+      <select value={isPreset ? value : ""} onChange={e=>{ if(e.target.value) onChange(e.target.value); }} className="h-8 flex-1 rounded-md border bg-white px-1 text-[11px]">
+        <option value="">Select type…</option>
+        {MED_TYPE_OPTIONS.map(([v,label])=><option key={v} value={v}>{label}</option>)}
+      </select>
+      <input value={value} onChange={e=>onChange(e.target.value)} placeholder="Or type: IV, IM…" className="h-8 w-[90px] rounded-md border bg-white px-2 text-[11px]" />
+    </div>
+  );
 }
 
 function DoctorBeautifulDashboard() {
@@ -175,7 +180,6 @@ function DoctorBeautifulDashboard() {
   const hospitalName = (fullProfile as any)?.hospital_name || "Dcoramed Hospital";
   const doctorName = (fullProfile as any)?.doctor_name || "Doctor";
 
-  // Diagnosis Statistics + AI Prescription
   const [statsTab, setStatsTab] = useState<"patient"|"hospital"|"dcoramed">("hospital");
   const [diagStats, setDiagStats] = useState({patient:0,hospital:0,dcoramed:0,male:0,female:0,children:0,boys:0,girls:0});
   const [trendingDx, setTrendingDx] = useState<any[]>([]);
@@ -213,7 +217,6 @@ function DoctorBeautifulDashboard() {
     return { labs: labsOnly.length ? labsOnly : diag, scans: scansOnly, all: all.length ? all : diag };
   }, [fullProfile]);
 
-  // Load diagnosis stats for Patient / Hospital / Dcoramed + Trending
   const loadDiagStats = useCallback(async (patientId?:string)=>{
     try{
       const { data: hosp } = await supabase.from("hospital_diagnoses").select("patient_gender,gender_group,age_group,patient_age,hospital_patient_id,diagnosis_name,description,category").eq("hospital_id", hospitalId).limit(2000);
@@ -229,7 +232,6 @@ function DoctorBeautifulDashboard() {
       const h = calc(hosp||[]); const a = calc(all||[]);
       const patientCount = patientId ? (hosp||[]).filter(r=> r.hospital_patient_id===patientId).length : 0;
       setDiagStats({ patient: patientCount, hospital: (hosp||[]).length, dcoramed: (all||[]).length, male: statsTab==="dcoramed"? a.male : h.male, female: statsTab==="dcoramed"? a.female : h.female, children: statsTab==="dcoramed"? a.children : h.children, boys: statsTab==="dcoramed"? a.boys : h.boys, girls: statsTab==="dcoramed"? a.girls : h.girls });
-      // Trending: top 5 diagnoses in this hospital
       const counts: Record<string, number> = {};
       (hosp||[]).forEach((r:any)=>{ const k = r.diagnosis_name || r.description || "Unknown"; counts[k]=(counts[k]||0)+1; });
       setTrendingDx(Object.entries(counts).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([name,count])=>({ name, count })));
@@ -238,7 +240,6 @@ function DoctorBeautifulDashboard() {
 
   useEffect(()=>{ if(hospitalId) loadDiagStats(selected?.patient?.id); }, [hospitalId, statsTab, selected?.patient?.id]);
 
-  // ADD ONLY: open global diagnosis records page — stats are clickable
   const openDiagnosisRecords = (filter:string) => {
     const scope = statsTab;
     const patientId = scope==="patient" ? (selected?.patient?.id || "") : "";
@@ -421,7 +422,6 @@ function DoctorBeautifulDashboard() {
     } finally { setAiLoading(false); }
   };
 
-  // ===== AI PRESCRIPTION — ALL related drugs, doctor must approve each =====
   const runAiPrescription = async () => {
     if(!aiRxEnabled){ toast.error("Turn AI Prescription ON first"); return; }
     if(!diagnoses.length && !chiefComplaint.trim() && !selected?.chief_complaint){ toast.error("Add a diagnosis first"); return; }
@@ -443,11 +443,11 @@ function DoctorBeautifulDashboard() {
 
   const checkStock = async () => { if(prescriptionRows.length===0) return true; try{ for(const row of prescriptionRows){ const {data}=await supabase.from("hospital_pharmacy_stock").select("drug_name, quantity_available").ilike("drug_name", `%${row.drug_description.split(" ")[0]}%`).limit(1); if(data?.[0] && Number(data[0].quantity_available) < Number(row.total_qty)){ toast.error(`NOT AVAILABLE: ${row.drug_description} - Need ${row.total_qty}, Available ${data[0].quantity_available}`, {duration:6000}); return false; } } return true; }catch{ return true; } };
   const sendPrescriptionsToPharmacy = async () => { if(prescriptionRows.length===0){ toast.error("Add drugs first"); return; } setSavingRx(true); try{ const ok=await checkStock(); if(!ok){ setSavingRx(false); return; } const tariff = getTariff(); const hmo=tariff.hmo||"Private"; const isPrivate=tariff.isPrivate; const { data: authData } = await supabase.auth.getUser(); const batch=`RX-${Date.now().toString(36).toUpperCase()}`; const payerType = tariff.isNhis ? "nhis" : isPrivate ? "private" : "hmo";
-      const bulk=prescriptionRows.map(r=>{ const unitKobo=Math.round((Number(r.price)||0)*100); const qty=Number(r.total_qty)||1; const isNhis=tariff.isNhis; const copayPct=isNhis?Number((r as any).percentage ?? 10):0; const due=isNhis?Math.round(unitKobo*qty*(copayPct/100)):unitKobo*qty; return { encounter_id:selected.id, hospital_id:hospitalId, hospital_patient_id: selected.patient?.id, prescribed_by:authData.user?.id ?? null, medication:r.drug_description, dosage:r.qty_once, frequency:`${r.time_freq} / ${r.freq_period}`, duration:`${r.presc_period} days`, quantity:qty, route:r.route||"oral", instructions:r.remarks||null, batch_number:batch, unit_price_kobo:unitKobo, payer_type: payerType, copay_percent:copayPct, amount_due_kobo:due, amount_paid_kobo:0, status: "pending_vetting", release_status: "awaiting_vetting", pharmacy_vetted_at: null, ai_suggested: aiRxEnabled, ai_diagnosis: diagnoses.map((d:any)=>d.description).join(", ") } as any; }); const {error}=await supabase.from("hospital_prescriptions").insert(bulk as any); if(error) throw error; await supabase.from("hospital_encounters").update({ stage: "pharmacy" } as never).eq("id", selected.id).eq("hospital_id", hospitalId); toast.success(isPrivate ? `✅ ${prescriptionRows.length} drugs sent to Pharmacy` : `✅ ${prescriptionRows.length} drugs sent to Pharmacy`); setRxSent(true); }catch(e:any){ toast.error(e.message); } finally { setSavingRx(false); } };
+      const bulk=prescriptionRows.map(r=>{ const unitKobo=Math.round((Number(r.price)||0)*100); const qty=Number(r.total_qty)||1; const isNhis=tariff.isNhis; const copayPct=isNhis?Number((r as any).percentage ?? 10):0; const due=isNhis?Math.round(unitKobo*qty*(copayPct/100)):unitKobo*qty; return { encounter_id:selected.id, hospital_id:hospitalId, hospital_patient_id: selected.patient?.id, prescribed_by:authData.user?.id ?? null, medication:r.drug_description, dosage:r.qty_once, frequency:`${r.time_freq} / ${r.freq_period}`, duration:`${r.presc_period} days`, quantity:qty, route:r.route||"oral", instructions:r.remarks||null, batch_number:batch, unit_price_kobo:unitKobo, payer_type: payerType, copay_percent:copayPct, amount_due_kobo:due, amount_paid_kobo:0, status: "pending_vetting", release_status: "awaiting_vetting", pharmacy_vetted_at: null, ai_suggested: aiRxEnabled, ai_diagnosis: diagnoses.map((d:any)=>d.description).join(", ") } as any; }); const {error}=await supabase.from("hospital_prescriptions").insert(bulk as any); if(error) throw error; await supabase.from("hospital_encounters").update({ stage: "pharmacy" } as never).eq("id", selected.id).eq("hospital_id", hospitalId); toast.success(`✅ ${prescriptionRows.length} drugs sent to Pharmacy`); setRxSent(true); }catch(e:any){ toast.error(e.message); } finally { setSavingRx(false); } };
 
   const [diagSent, setDiagSent] = useState(false);
   const [sendingDiag, setSendingDiag] = useState<string|null>(null);
-  const sendDiagnostics = async (kind:"lab"|"radiology", items:any[]) => {
+  const sendDiagnostics = async (kind:"lab"|"radiology"|"procedure", items:any[]) => {
     if(!selected || items.length===0) return false;
     const { data: authData } = await supabase.auth.getUser(); const tariff = getTariff(); const totalKobo = Math.round(items.reduce((s:number, i:any)=> s + (Number(i.price)||0), 0) * 100); const payer = tariff.isNhis ? 'nhis' : tariff.isPrivate ? 'private' : 'hmo';
     const { error } = await supabase.from("hospital_diagnostic_orders").insert({ hospital_id: hospitalId, encounter_id: selected.id, order_kind: kind, tests: items.map((i:any)=>i.name), status: "requested", ordered_by: authData.user?.id ?? null, price_kobo: totalKobo, payer_type: payer, release_status: tariff.isPrivate ? "awaiting_payment" : "awaiting_vetting" } as any);
@@ -456,6 +456,11 @@ function DoctorBeautifulDashboard() {
   const sendLabsNow = async (kind:"lab"|"radiology") => {
     const items = kind==="lab" ? [...labs, ...procedures] : scans; if(items.length===0){ toast.error(kind==="lab" ? "Add lab tests first" : "Add scans first"); return; } setSendingDiag(kind);
     try{ await sendDiagnostics(kind, items); await supabase.from("hospital_encounters").update({ stage: "diagnostics" } as never).eq("id", selected.id).eq("hospital_id", hospitalId); toast.success(`${items.length} ${kind==="lab"?"lab test(s)":"scan(s)"} sent`); if(kind==="lab"){ setLabs([]); setProcedures([]); } else setScans([]); setDiagSent(true); }catch(e:any){ toast.error(e.message); } finally { setSendingDiag(null); }
+  };
+  // FIX: Procedure — separate send, so doctor can send procedures alone
+  const sendProceduresNow = async () => {
+    if(!procedures.length){ toast.error("Add a procedure first"); return; } setSendingDiag("procedure");
+    try{ await sendDiagnostics("procedure", procedures); toast.success(`${procedures.length} procedure(s) sent`); setProcedures([]); setDiagSent(true); }catch(e:any){ toast.error(e.message); } finally { setSendingDiag(null); }
   };
 
   const finishConsultation = async () => {
@@ -478,21 +483,7 @@ function DoctorBeautifulDashboard() {
         const age = calcAge(patient);
         const gender = patient?.gender || patient?.sex || "unknown";
         const rows = diagnoses.map((d:any)=>({
-          hospital_id: hospitalId,
-          hospital_patient_id: patient?.id,
-          encounter_id: selected.id,
-          diagnosis_name: d.description,
-          description: d.description,
-          icd10_code: d.code,
-          category: d.description,
-          severity: severity || "Moderate",
-          notes: addDiagText || null,
-          patient_age: age,
-          patient_gender: String(gender).toLowerCase(),
-          age_group: ageGroup(age),
-          gender_group: genderGroup(gender),
-          diagnosed_by: authData.user?.id ?? null,
-          ai_assisted: false,
+          hospital_id: hospitalId, hospital_patient_id: patient?.id, encounter_id: selected.id, diagnosis_name: d.description, description: d.description, icd10_code: d.code, category: d.description, severity: severity || "Moderate", notes: addDiagText || null, patient_age: age, patient_gender: String(gender).toLowerCase(), age_group: ageGroup(age), gender_group: genderGroup(gender), diagnosed_by: authData.user?.id ?? null, ai_assisted: false,
         }));
         const { error: dxErr } = await supabase.from("hospital_diagnoses").insert(rows as any);
         if(dxErr){ console.error("diagnoses save error", dxErr); toast.error("Note saved but diagnosis stats failed: "+dxErr.message); } else { toast.success(`Diagnosis saved — ${rows.length} diagnosis(es) recorded`); }
@@ -518,11 +509,11 @@ function DoctorBeautifulDashboard() {
       <div className="min-h-[70vh]">
         <div className="bg-[#FFFFFF] min-w-0 rounded-[26px]">
           <div className="p-4 lg:p-5 space-y-5">
-            {/* Diagnosis Statistics Bar — CLICKABLE, routes to global records page */}
+            {/* Diagnosis Statistics Bar — CLICKABLE */}
             <Card className="rounded-[20px] border-blue-200">
               <CardContent className="p-4">
                 <div className="flex flex-wrap justify-between items-center gap-2">
-                  <p className="font-black text-sm flex items-center gap-2"><BarChart3 className="w-4 h-4 text-[#0056D2]"/> Diagnosis Statistics <span className="text-[10px] font-bold text-slate-400">— Click any number to open full records →</span></p>
+                  <p className="font-black text-sm flex items-center gap-2"><BarChart3 className="w-4 h-4 text-[#0056D2]"/> Diagnosis Statistics</p>
                   <div className="flex gap-1 bg-slate-100 rounded-full p-1">
                     {(["patient","hospital","dcoramed"] as const).map(t=>(<button key={t} onClick={()=>setStatsTab(t)} className={`px-3 py-1 rounded-full text-[11px] font-black ${statsTab===t?"bg-[#0056D2] text-white":"text-slate-600"}`}>{t==="patient"?"This Patient":t==="hospital"?"This Hospital":"Dcoramed Total"}</button>))}
                   </div>
@@ -535,7 +526,6 @@ function DoctorBeautifulDashboard() {
                   <button onClick={()=>openDiagnosisRecords("boys")} className="bg-blue-50 rounded-xl p-2 hover:ring-2 hover:ring-blue-500 cursor-pointer"><p className="text-[10px] font-bold text-slate-500">BOYS ↗</p><p className="text-xl font-black">{diagStats.boys}</p></button>
                   <button onClick={()=>openDiagnosisRecords("girls")} className="bg-pink-50 rounded-xl p-2 hover:ring-2 hover:ring-pink-500 cursor-pointer"><p className="text-[10px] font-bold text-slate-500">GIRLS ↗</p><p className="text-xl font-black">{diagStats.girls}</p></button>
                 </div>
-                {/* Trending Diagnoses */}
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <span className="text-[11px] font-black text-slate-600">🔥 Trending Diagnoses:</span>
                   {trendingDx.length===0 && <span className="text-[11px] text-slate-400">No diagnoses yet — save one below.</span>}
@@ -597,7 +587,7 @@ function DoctorBeautifulDashboard() {
                     </div>
                   </div>
 
-                  {/* PRESCRIPTIONS — FORMAL TABLE. Manual vs AI: table only changes on toggle, selected stays */}
+                  {/* PRESCRIPTIONS — FORMAL TABLE. NO PRICES FOR DOCTOR. Manual vs AI: table only changes on toggle, selected stays */}
                   <div className="p-4 border-t bg-white space-y-3">
                     <div className="flex flex-wrap justify-between items-center gap-2">
                       <Label className="text-[11px] font-black flex items-center gap-2"><Pill className="w-4 h-4 text-[#0056D2]"/> Prescriptions — {aiRxEnabled ? "AI Prescription" : "Manual Prescription"}</Label>
@@ -609,58 +599,86 @@ function DoctorBeautifulDashboard() {
                       </div>
                     </div>
 
-                    {/* MANUAL MODE ONLY: search + tariff results */}
+                    {/* MANUAL MODE ONLY: search + tariff results — NO PRICE SHOWN */}
                     {!aiRxEnabled && (
                       <>
-                        <div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={drugSearch} onChange={e=>searchDrugs(e.target.value)} placeholder="Search drug — Manual..." className="pl-10 h-9 text-xs rounded-xl" /></div>
-                        {drugResults.length>0 && <div className="border rounded-xl max-h-[180px] overflow-auto bg-white text-xs">{drugResults.map((d:any,i:number)=>(<div key={i} className="p-2 hover:bg-blue-50 flex justify-between cursor-pointer border-b" onClick={()=>addPrescriptionRow(d)}><span>{d.name} — ₦{d.price}</span><Plus className="w-4 h-4 text-blue-600"/></div>))}</div>}
+                        <div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={drugSearch} onChange={e=>searchDrugs(e.target.value)} placeholder={`Search drug — ${getTariff().displayType} tariff`} className="pl-10 h-10 text-sm rounded-xl bg-slate-50 border-slate-200" /></div>
+                        {drugResults.length>0 && <div className="border rounded-xl max-h-[220px] overflow-auto bg-white shadow text-sm">{drugResults.map((d:any,i:number)=>(<div key={i} className="p-2.5 hover:bg-blue-50 flex justify-between border-b cursor-pointer" onClick={()=>addPrescriptionRow(d)}><span><b>{d.name}</b> <span className="text-[10px] text-slate-400">{d.code} • {d.source}</span></span><Plus className="w-4 h-4 text-blue-600"/></div>))}</div>}
                       </>
                     )}
 
-                    {/* AI MODE ONLY: full AI table — ALL related drugs */}
-                    {aiRxEnabled && (
-                      <div className="border border-violet-200 rounded-xl overflow-hidden">
-                        <div className="bg-violet-50 px-3 py-2 flex flex-wrap justify-between gap-2"><p className="text-[12px] font-black text-violet-800">AI Suggestions — Doctor must approve each drug</p><Button size="sm" className="rounded-full bg-violet-600 text-white text-[11px] h-7" onClick={addAllAi} disabled={!aiSuggestions.length}>Add All ({aiSuggestions.length})</Button></div>
-                        {aiWarning && <p className="px-3 py-2 text-[11px] text-amber-700 bg-amber-50">⚠️ {aiWarning}</p>}
-                        {aiSuggestions.length===0 ? <p className="p-3 text-[12px] text-slate-500">Click <b>Suggest with AI</b> — it will bring ALL drugs for the diagnosis (e.g. Malaria = 7 drugs). Nothing is auto-added.</p> : (
-                          <div className="overflow-x-auto"><table className="w-full text-[11px]"><thead><tr className="bg-slate-50 text-left"><th className="p-2">Drug</th><th className="p-2">Dose</th><th className="p-2">Freq</th><th className="p-2">Days</th><th className="p-2">Total</th><th className="p-2">Why</th><th className="p-2">Action</th></tr></thead><tbody>
-                            {aiSuggestions.map((s,i)=>(<tr key={i} className="border-t"><td className="p-2 font-bold">{s.drug}</td><td className="p-2">{s.dose}</td><td className="p-2">{s.freq}</td><td className="p-2">{s.days}</td><td className="p-2 font-black">{s.total}</td><td className="p-2 text-slate-500">{s.reason}<br/><span className="italic">{s.note}</span></td><td className="p-2"><Button size="sm" className="rounded-full bg-violet-600 text-white text-[11px] h-7" onClick={()=>addAiDrug(s)}>Add</Button></td></tr>))}
-                          </tbody></table></div>
-                        )}
+                    {/* AI MODE ONLY: AI table — NO PRICE */}
+                    {aiRxEnabled && aiSuggestions.length>0 && (
+                      <div className="rounded-xl border border-violet-200 overflow-hidden">
+                        <div className="flex justify-between items-center bg-violet-50 px-3 py-2"><p className="text-[11px] font-black text-violet-800">{aiSuggestions.length} suggestion(s) — tap Add for each drug you approve</p><Button size="sm" className="h-7 text-[11px] bg-violet-600" onClick={addAllAi}>Add All</Button></div>
+                        {aiWarning && <p className="px-3 py-1.5 text-[11px] text-amber-700 bg-amber-50">⚠️ {aiWarning}</p>}
+                        <div className="overflow-x-auto"><table className="w-full text-[11px]"><thead className="bg-slate-50"><tr><th className="text-left p-2">Drug</th><th className="text-left p-2">Dose</th><th className="text-left p-2">Freq</th><th className="text-left p-2">Days</th><th className="text-left p-2">Total</th><th className="text-left p-2">Type</th><th className="text-left p-2"></th></tr></thead><tbody>{aiSuggestions.map((s,i)=>(<tr key={i} className="border-t"><td className="p-2 font-bold">{s.drug}<p className="font-normal text-slate-500 text-[10px]">{s.reason}</p></td><td className="p-2">{s.dose}</td><td className="p-2">{s.freq}</td><td className="p-2">{s.days}</td><td className="p-2">{s.total}</td><td className="p-2">{s.route}</td><td className="p-2"><Button size="sm" className="h-7 text-[11px] bg-violet-600" onClick={()=>addAiDrug(s)}>Add</Button></td></tr>))}</tbody></table></div>
                       </div>
                     )}
 
-                    {/* SELECTED PRESCRIPTIONS — ALWAYS VISIBLE, in both Manual and AI */}
-                    <div className="border rounded-xl overflow-hidden">
-                      <div className="bg-slate-50 px-3 py-2 flex justify-between"><p className="text-[11px] font-black">Selected Prescriptions ({prescriptionRows.length}) — stays when you switch Manual / AI</p><span className="text-[11px] text-slate-500">Edit Qty / Freq / Days below</span></div>
-                      {prescriptionRows.length===0 ? <p className="p-3 text-[12px] text-slate-500">No drugs yet — add from Manual search or AI table above.</p> : (
-                        <div className="overflow-x-auto"><table className="w-full text-[11px] min-w-[720px]"><thead><tr className="bg-slate-50 text-left"><th className="p-2">Drug Code</th><th className="p-2">Drug Description</th><th className="p-2">Type</th><th className="p-2">Qty Once</th><th className="p-2">Time Freq</th><th className="p-2">Freq Period</th><th className="p-2">Presc Period</th><th className="p-2">Total Qty</th><th className="p-2">Price ₦</th><th className="p-2">Action</th></tr></thead><tbody>
-                          {prescriptionRows.map(r=>(<tr key={r.id} className="border-t"><td className="p-2 font-bold">{r.drug_code}</td><td className="p-2 font-bold">{r.drug_description}<br/><span className="text-[10px] font-normal text-slate-400">{r.source}</span></td><td className="p-2">{r.route}</td>
-                          <td className="p-2"><Select value={r.qty_once} onValueChange={v=>updateRow(r.id,"qty_once",v)}><SelectTrigger className="h-8 w-[70px] text-[11px]"><SelectValue/></SelectTrigger><SelectContent>{QTY_ONCE_OPTIONS.map(o=><SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select></td>
-                          <td className="p-2"><Select value={r.time_freq} onValueChange={v=>updateRow(r.id,"time_freq",v)}><SelectTrigger className="h-8 w-[70px] text-[11px]"><SelectValue/></SelectTrigger><SelectContent>{TIME_FREQ_OPTIONS.map(o=><SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select></td>
-                          <td className="p-2"><Select value={r.freq_period} onValueChange={v=>updateRow(r.id,"freq_period",v)}><SelectTrigger className="h-8 w-[70px] text-[11px]"><SelectValue/></SelectTrigger><SelectContent>{FREQ_PERIOD_OPTIONS.map(o=><SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select></td>
-                          <td className="p-2"><Select value={r.presc_period} onValueChange={v=>updateRow(r.id,"presc_period",v)}><SelectTrigger className="h-8 w-[70px] text-[11px]"><SelectValue/></SelectTrigger><SelectContent>{PRESC_PERIOD_OPTIONS.map(o=><SelectItem key={o} value={o}>{o} days</SelectItem>)}</SelectContent></Select></td>
-                          <td className="p-2 font-black">{r.total_qty}</td><td className="p-2">₦{r.price}</td><td className="p-2"><Button size="icon" variant="ghost" className="h-7 w-7" onClick={()=>setPrescriptionRows(prescriptionRows.filter(x=>x.id!==r.id))}><Trash2 className="w-3.5 h-3.5"/></Button></td></tr>))}
+                    {/* SELECTED PRESCRIPTIONS — ALWAYS VISIBLE, NO PRICE */}
+                    <div className="rounded-xl border overflow-hidden">
+                      <p className="bg-slate-50 px-3 py-2 text-[11px] font-black">Selected Prescriptions ({prescriptionRows.length}) — stays when you switch Manual / AI</p>
+                      {prescriptionRows.length===0 ? <p className="p-3 text-[12px] text-slate-500">No drugs selected yet. Search above (Manual) or Suggest with AI.</p> : (
+                        <div className="overflow-x-auto"><table className="w-full text-[11px]"><thead className="bg-slate-50"><tr><th className="text-left p-2">Drug Code</th><th className="text-left p-2">Drug Description</th><th className="text-left p-2">Type</th><th className="text-left p-2">Qty Once</th><th className="text-left p-2">Time Freq</th><th className="text-left p-2">Freq Period</th><th className="text-left p-2">Presc Period (days)</th><th className="text-left p-2">Total Qty</th><th className="text-left p-2"></th></tr></thead><tbody>
+                        {prescriptionRows.map(row=>(
+                          <tr key={row.id} className="border-t align-top">
+                            <td className="p-1.5 font-mono">{row.drug_code}</td>
+                            <td className="p-1.5 font-bold min-w-[140px]">{row.drug_description}</td>
+                            <td className="p-1.5"><RouteSelectOrCustom value={row.route} onChange={v=>updateRow(row.id,"route",v)} /></td>
+                            <td className="p-1.5"><select value={row.qty_once} onChange={e=>updateRow(row.id,"qty_once",e.target.value)} className="h-8 w-[70px] border rounded-md bg-white px-1 text-[11px]"><option value="">Qty</option>{QTY_ONCE_OPTIONS.map(o=><option key={o} value={o}>{o}</option>)}</select><Input value={row.qty_once} onChange={e=>updateRow(row.id,"qty_once",e.target.value)} className="h-8 w-[70px] mt-1 text-[11px]" placeholder="Type qty" /></td>
+                            <td className="p-1.5"><select value={row.time_freq} onChange={e=>updateRow(row.id,"time_freq",e.target.value)} className="h-8 w-[70px] border rounded-md bg-white px-1 text-[11px]">{TIME_FREQ_OPTIONS.map(o=><option key={o} value={o}>{o}</option>)}</select></td>
+                            <td className="p-1.5"><select value={row.freq_period} onChange={e=>updateRow(row.id,"freq_period",e.target.value)} className="h-8 w-[70px] border rounded-md bg-white px-1 text-[11px]">{FREQ_PERIOD_OPTIONS.map(o=><option key={o} value={o}>{o}</option>)}</select></td>
+                            <td className="p-1.5"><select value={row.presc_period} onChange={e=>updateRow(row.id,"presc_period",e.target.value)} className="h-8 w-[70px] border rounded-md bg-white px-1 text-[11px]">{PRESC_PERIOD_OPTIONS.map(o=><option key={o} value={o}>{o}</option>)}</select></td>
+                            <td className="p-1.5 font-black">{row.total_qty}</td>
+                            <td className="p-1.5"><Button size="icon" variant="ghost" className="h-7 w-7 text-red-500" onClick={()=>setPrescriptionRows(prescriptionRows.filter(r=>r.id!==row.id))}><Trash2 className="w-3.5 h-3.5"/></Button></td>
+                          </tr>
+                        ))}
                         </tbody></table></div>
                       )}
-                      {prescriptionRows.length>0 && <div className="p-2 bg-slate-50"><Button size="sm" className="rounded-full bg-[#00A69C] text-white text-[11px] font-black" disabled={savingRx} onClick={sendPrescriptionsToPharmacy}>{savingRx?"Sending...":"Send Prescriptions to Pharmacy"}</Button></div>}
                     </div>
+                    <div className="flex gap-2"><Button className="flex-1 rounded-full bg-[#0056D2] h-10 text-xs font-black" disabled={savingRx || !prescriptionRows.length} onClick={sendPrescriptionsToPharmacy}>{savingRx?"Sending...":`Send ${prescriptionRows.length} Drug(s) to Pharmacy →`}</Button></div>
+                    {rxSent && <p className="text-[11px] text-green-700 font-bold">✓ Sent to Pharmacy — pharmacy will vet and price it.</p>}
+                  </div>
 
-                    {/* LABS / SCANS */}
-                    <div className="grid md:grid-cols-2 gap-3 pt-2">
-                      <div className="border rounded-xl p-3"><Label className="text-[11px] font-black flex items-center gap-1"><FlaskConical className="w-3.5 h-3.5"/> Labs</Label><Input value={labSearch} onChange={e=>searchLabs(e.target.value)} placeholder="Search lab..." className="h-8 text-xs mt-2" />{labResults.length>0 && <div className="border rounded-lg mt-1 max-h-[120px] overflow-auto text-xs">{labResults.map((x:any,i:number)=>(<div key={i} className="p-2 hover:bg-slate-50 cursor-pointer flex justify-between" onClick={()=>{ setLabs([...labs,x]); setLabSearch(""); setLabResults([]); }}><span>{x.name}</span><Plus className="w-3.5 h-3.5"/></div>))}</div>}<div className="flex flex-wrap gap-1 mt-2">{labs.map((x:any,i:number)=>(<Badge key={i} variant="outline" className="text-[10px]">{x.name} <X className="w-3 h-3 ml-1 cursor-pointer" onClick={()=>setLabs(labs.filter((_,j)=>j!==i))}/></Badge>))}</div>{labs.length>0 && <Button size="sm" className="mt-2 rounded-full h-7 text-[11px]" disabled={sendingDiag==="lab"} onClick={()=>sendLabsNow("lab")}>Send Labs</Button>}</div>
-                      <div className="border rounded-xl p-3"><Label className="text-[11px] font-black flex items-center gap-1"><Scan className="w-3.5 h-3.5"/> Scans</Label><Input value={scanSearch} onChange={e=>searchScans(e.target.value)} placeholder="Search scan..." className="h-8 text-xs mt-2" />{scanResults.length>0 && <div className="border rounded-lg mt-1 max-h-[120px] overflow-auto text-xs">{scanResults.map((x:any,i:number)=>(<div key={i} className="p-2 hover:bg-slate-50 cursor-pointer flex justify-between" onClick={()=>{ setScans([...scans,x]); setScanSearch(""); setScanResults([]); }}><span>{x.name}</span><Plus className="w-3.5 h-3.5"/></div>))}</div>}<div className="flex flex-wrap gap-1 mt-2">{scans.map((x:any,i:number)=>(<Badge key={i} variant="outline" className="text-[10px]">{x.name} <X className="w-3 h-3 ml-1 cursor-pointer" onClick={()=>setScans(scans.filter((_,j)=>j!==i))}/></Badge>))}</div>{scans.length>0 && <Button size="sm" className="mt-2 rounded-full h-7 text-[11px]" disabled={sendingDiag==="radiology"} onClick={()=>sendLabsNow("radiology")}>Send Scans</Button>}</div>
-                    </div>
+                  {/* LABS */}
+                  <div className="p-4 border-t bg-white space-y-3">
+                    <Label className="text-[11px] font-black flex items-center gap-2"><FlaskConical className="w-4 h-4 text-[#0056D2]"/> Lab Tests — {getTariff().displayType}</Label>
+                    <div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={labSearch} onChange={e=>searchLabs(e.target.value)} placeholder="Search lab test…" className="pl-10 h-10 text-sm rounded-xl bg-slate-50" /></div>
+                    {labResults.length>0 && <div className="border rounded-xl max-h-[180px] overflow-auto bg-white shadow text-sm">{labResults.map((d:any,i:number)=>(<div key={i} className="p-2.5 hover:bg-blue-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!labs.find((x:any)=>x.name===d.name)) setLabs([...labs,d]); setLabSearch(""); setLabResults([]); }}><span><b>{d.name}</b> <span className="text-[10px] text-slate-400">{d.code}</span></span><Plus className="w-4 h-4 text-blue-600"/></div>))}</div>}
+                    <div className="flex flex-wrap gap-2">{labs.map((l:any,i:number)=>(<Badge key={i} className="bg-blue-600 text-white gap-1">{l.name} <X className="w-3 h-3 cursor-pointer" onClick={()=>setLabs(labs.filter((_,idx)=>idx!==i))}/></Badge>))}</div>
+                    {labs.length>0 && <Button size="sm" className="rounded-full bg-blue-600 h-9 text-xs font-black" disabled={sendingDiag==="lab"} onClick={()=>sendLabsNow("lab")}>{sendingDiag==="lab"?"Sending...":`Send ${labs.length} Lab Test(s)`}</Button>}
+                  </div>
 
-                    <div className="flex flex-wrap gap-2 pt-2"><Textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="Doctor notes..." className="min-h-[60px] text-xs flex-1" /><Button className="rounded-full bg-[#0056D2] text-white font-black px-6" disabled={saving} onClick={finishConsultation}>{saving?"Saving...":"Finish Consultation — Save Diagnosis"}</Button></div>
-                    <p className="text-[10px] text-slate-500">Finish will save diagnoses to hospital_diagnoses for stats + clinical note + update encounter.</p>
+                  {/* SCANS */}
+                  <div className="p-4 border-t bg-white space-y-3">
+                    <Label className="text-[11px] font-black flex items-center gap-2"><Scan className="w-4 h-4 text-[#0056D2]"/> Scans / Radiology — {getTariff().displayType}</Label>
+                    <div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={scanSearch} onChange={e=>searchScans(e.target.value)} placeholder="Search scan…" className="pl-10 h-10 text-sm rounded-xl bg-slate-50" /></div>
+                    {scanResults.length>0 && <div className="border rounded-xl max-h-[180px] overflow-auto bg-white shadow text-sm">{scanResults.map((d:any,i:number)=>(<div key={i} className="p-2.5 hover:bg-blue-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!scans.find((x:any)=>x.name===d.name)) setScans([...scans,d]); setScanSearch(""); setScanResults([]); }}><span><b>{d.name}</b> <span className="text-[10px] text-slate-400">{d.code}</span></span><Plus className="w-4 h-4 text-blue-600"/></div>))}</div>}
+                    <div className="flex flex-wrap gap-2">{scans.map((l:any,i:number)=>(<Badge key={i} className="bg-teal-600 text-white gap-1">{l.name} <X className="w-3 h-3 cursor-pointer" onClick={()=>setScans(scans.filter((_,idx)=>idx!==i))}/></Badge>))}</div>
+                    {scans.length>0 && <Button size="sm" className="rounded-full bg-teal-600 h-9 text-xs font-black" disabled={sendingDiag==="radiology"} onClick={()=>sendLabsNow("radiology")}>{sendingDiag==="radiology"?"Sending...":`Send ${scans.length} Scan(s)`}</Button>}
+                  </div>
+
+                  {/* PROCEDURES — RESTORED. Doctor picks from patient procedure tariff */}
+                  <div className="p-4 border-t bg-white space-y-3">
+                    <Label className="text-[11px] font-black flex items-center gap-2"><ClipboardList className="w-4 h-4 text-[#0056D2]"/> Procedures — {getTariff().displayType} Tariff</Label>
+                    <p className="text-[11px] text-slate-500">Search and add a procedure for this patient. It uses the same {getTariff().displayType} tariff as drugs / labs.</p>
+                    <div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><Input value={procedureSearch} onChange={e=>searchProcedures(e.target.value)} placeholder={`Search procedure — ${getTariff().displayType} e.g. Wound dressing, Suturing, IV Fluids…`} className="pl-10 h-10 text-sm rounded-xl bg-slate-50" /></div>
+                    {procedureResults.length>0 && <div className="border rounded-xl max-h-[220px] overflow-auto bg-white shadow text-sm">{procedureResults.map((d:any,i:number)=>(<div key={i} className="p-2.5 hover:bg-blue-50 flex justify-between border-b cursor-pointer" onClick={()=>{ if(!procedures.find((x:any)=>x.name===d.name)) setProcedures([...procedures,d]); setProcedureSearch(""); setProcedureResults([]); toast.success(`${d.name} added`); }}><span><b>{d.name}</b> <span className="text-[10px] text-slate-400">{d.code} • {d.source}</span></span><Plus className="w-4 h-4 text-blue-600"/></div>))}</div>}
+                    {procedureResults.length===0 && procedureSearch.trim().length>1 && <p className="text-[11px] text-slate-400">No procedure found for “{procedureSearch}” in {getTariff().displayType} tariff — try a shorter word.</p>}
+                    <div className="flex flex-wrap gap-2">{procedures.map((l:any,i:number)=>(<Badge key={i} className="bg-violet-600 text-white gap-1">{l.name} <X className="w-3 h-3 cursor-pointer" onClick={()=>setProcedures(procedures.filter((_,idx)=>idx!==i))}/></Badge>))}{procedures.length===0 && <span className="text-[11px] text-slate-400 italic">No procedure selected yet.</span>}</div>
+                    {procedures.length>0 && <Button size="sm" className="rounded-full bg-violet-600 h-9 text-xs font-black" disabled={sendingDiag==="procedure"} onClick={sendProceduresNow}>{sendingDiag==="procedure"?"Sending...":`Send ${procedures.length} Procedure(s)`}</Button>}
+                  </div>
+
+                  {/* FINISH */}
+                  <div className="p-4 border-t bg-slate-50 flex flex-col md:flex-row gap-2 justify-between items-center">
+                    <p className="text-[11px] text-slate-500">Doctor sees NO prices. Pharmacy / Billing will price from tariff.</p>
+                    <Button className="rounded-full bg-green-600 hover:bg-green-700 h-11 px-6 text-sm font-black w-full md:w-auto" disabled={saving} onClick={finishConsultation}>{saving?"Saving...":"✓ Finish Consultation"}</Button>
                   </div>
                 </CardContent>
               </Card>
             )}
-            {(view==="review" || view==="consult") && selected && fullProfile && showProfile && (
-              <div className="fixed inset-0 z-50 flex justify-end"><div className="absolute inset-0 bg-black/40" onClick={()=>setShowProfile(false)} /><div className="relative w-full max-w-[560px] h-full bg-white shadow-2xl overflow-y-auto"><div className="sticky top-0 z-10 bg-white border-b px-3 py-2 flex justify-between items-center"><button onClick={()=>setShowProfile(false)} className="text-xs font-bold bg-slate-100 px-3 py-2 rounded-full">← Back to Consultation</button><button onClick={()=>setShowProfile(false)} className="text-xs font-bold px-3 py-2 rounded-full border">✕ Close</button></div><PatientProfilePremium patient={{ ...(fullProfile as any), ...(selected as any), full_name: (fullProfile as any)?.full_name || (selected as any)?.full_name || (selected as any)?.name, hospital_number: (fullProfile as any)?.hospital_number || (fullProfile as any)?.hospital_no || (selected as any)?.hospital_number, phone: (fullProfile as any)?.phone || (selected as any)?.phone }} hospitalName={hospitalName} doctorName={doctorName} onClose={()=>{ setShowProfile(false); }} /></div></div>
-            )}
+            {showProfile && selected && <PatientProfilePremium patient={selected.patient} onClose={()=>setShowProfile(false)} />}
           </div>
         </div>
       </div>
