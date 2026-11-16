@@ -92,7 +92,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-title", content: "D-Coramed" },
       { name: "google-site-verification", content: "zF9hqNRNjwiBg7K8DxXSTCWWmPuEOofjbYUfyZk9HYM" },
       { name: "google-site-verification", content: "LOe5VyDMdeyDBSN5MIz4I7AZPBUBMericf9oMubwS3w" },
-      // ✅ SOCIAL MEDIA PHOTO FIX - using Supabase public URL (dcoramed.com/og-team.jpg was 404)
       { property: "og:title", content: "D-Coramed Telemedicine — Nigeria's NDPA-Compliant Care Marketplace" },
       { property: "og:description", content: "Book NDPA-compliant online consultations with MDCN-verified Nigerian doctors and licensed hospitals. Secure Paystack payments. Operated by Dan Logic Web Solutions." },
       { property: "og:type", content: "website" },
@@ -122,6 +121,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" },
     ],
+    // ✅ PAYSTACK - loads on every page so patient Pay works
+    scripts: [
+      { src: "https://js.paystack.co/v1/inline.js" },
+    ],
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -134,6 +137,8 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
+        {/* ✅ PAYSTACK INLINE - direct script tag, backup if head scripts don't load */}
+        <script src="https://js.paystack.co/v1/inline.js"></script>
       </head>
       <body>
         {children}
@@ -157,6 +162,16 @@ function RootComponent() {
     mainRef.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [pathname]);
+
+  // ✅ PAYSTACK - ensure it is loaded even if head script was blocked
+  useEffect(() => {
+    if ((window as any).PaystackPop) return;
+    if (document.querySelector('script[src="https://js.paystack.co/v1/inline.js"]')) return;
+    const s = document.createElement("script");
+    s.src = "https://js.paystack.co/v1/inline.js";
+    s.async = true;
+    document.head.appendChild(s);
+  }, []);
 
   // Manifest-only installability needs no worker; retire the old app-shell worker.
   useEffect(() => {
