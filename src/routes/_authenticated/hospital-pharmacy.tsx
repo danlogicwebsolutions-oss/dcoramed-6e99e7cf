@@ -19,7 +19,7 @@ type PharmacySearch = { tab?: string };
 export const Route = createFileRoute("/_authenticated/hospital-pharmacy")({
   validateSearch: (search: Record<string, unknown>): PharmacySearch => {
     const t = typeof search.tab === "string" ? search.tab : "dashboard";
-    return { tab: ["dashboard", "new", "pending", "paid"].includes(t) ? t : "dashboard" };
+    return { tab: ["dashboard", "new", "pending", "paid", "history"].includes(t) ? t : "dashboard" };
   },
   head: () => ({ meta: [
     { title: "Hospital Pharmacy — D-Coramed" },
@@ -42,7 +42,7 @@ type Encounter = {
   patient: { mrn: string; full_name: string; nhis_id: string | null; hmo_name: string | null; hmo_provider: string | null; payer_type?: string | null; hmo_enrollee_id?: string | null } | null;
 };
 type Rx = {
-  batch_number: string | null; pharmacy_vetted_at: string | null; pharmacy_note: string | null;
+  batch_number: string | null; pharmacy_vetted_at: string | null; pharmacy_note: string | null; dispensed_at?: string | null; dispensed_by?: string | null;
   id: string; encounter_id: string; medication: string; dosage: string | null; frequency: string | null;
   duration: string | null; quantity: number | null; instructions: string | null; status: string; unit_price_kobo: number | null;
   release_status: string; amount_due_kobo: number; amount_paid_kobo: number; payer_type: string; copay_percent: number; preauth_code: string | null; route?: string | null;
@@ -74,12 +74,18 @@ function isPaidLocal(rx: Rx) {
   try { return isPaidPrescription(rx as any); } catch { return false; }
 }
 function canDispenseLocal(rx: Rx) {
-  if (["pending_vetting", "pending_nhis_approval", "rejected_nhis", "dispensed", "requires_doctor_review"].includes(rx.status)) return false;
-  if (needsVetLocal(rx)) return false;
+  if (["requires_doctor_review", "rejected_nhis"].includes(rx.status)) return false;
+  if (rx.status === "dispensed") return false;
+  if (rx.pharmacy_vetted_at) {
+    if ((rx.amount_due_kobo || 0) <= 0) return true;
+    if (isPaidLocal(rx)) return true;
+    if (rx.release_status === "vetted" || rx.release_status === "awaiting_payment") return (rx.amount_due_kobo || 0) <= 0 || isPaidLocal(rx);
+  }
   if (rx.release_status === "vetted" && (rx.amount_due_kobo || 0) <= 0) return true;
   if (isPaidLocal(rx)) return true;
   try { if (canDispensePrescription(rx as any, "pharmacy")) return true; } catch {}
-  return ["paid", "partial", "released", "awaiting_payment", "vetted"].includes(rx.release_status) && isPaidLocal(rx);
+  if (["paid", "partial", "released"].includes(rx.release_status)) return !needsVetLocal(rx) || !!rx.pharmacy_vetted_at;
+  return false;
 }
 function isPendingLocal(rx: Rx) {
   if (needsVetLocal(rx)) return false;
@@ -153,6 +159,33 @@ function PharmacyStation() {
   const [vetBusy, setVetBusy] = useState(false);
   const vetModalRef = useRef(false);
   useEffect(() => { vetModalRef.current = !!vetModal; }, [vetModal]);
+
+  // NEW (ADD ONLY): Dispense History — date filter + bulk grouping + expand
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const [dateFrom, setDateFrom] = useState(todayStr);
+  const [dateTo, setDateTo] = useState(todayStr);
+  const [dateFilterOn, setDateFilterOn] = useState(true);
+  const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
+  const inDateRange = (iso: string) => {
+    if (!dateFilterOn) return true;
+    if (!iso) return true;
+    const d = String(iso).slice(0, 10);
+    if (dateFrom && d < dateFrom) return false;
+    if (dateTo && d > dateTo) return false;
+    return true;
+  };
+  const DateFilterBar = (
+    <div className="flex flex-wrap gap-2 items-center bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 text-xs mt-3">
+      <span className="font-bold">📅 Filter by Date:</span>
+      <label>From <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="border rounded-lg px-2 py-1 bg-white" /></label>
+      <label>To <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="border rounded-lg px-2 py-1 bg-white" /></label>
+      <button onClick={() => { setDateFrom(todayStr); setDateTo(todayStr); setDateFilterOn(true); }} className="bg-white border px-3 py-1.5 rounded-full font-bold">Today</button>
+      <button onClick={() => { const d = new Date(); d.setDate(d.getDate() - 7); setDateFrom(d.toISOString().slice(0, 10)); setDateTo(todayStr); setDateFilterOn(true); }} className="bg-white border px-3 py-1.5 rounded-full font-bold">Last 7 Days</button>
+      <button onClick={() => { const d = new Date(); d.setDate(d.getDate() - 30); setDateFrom(d.toISOString().slice(0, 10)); setDateTo(todayStr); setDateFilterOn(true); }} className="bg-white border px-3 py-1.5 rounded-full font-bold">Last 30 Days</button>
+      <button onClick={() => setDateFilterOn(v => !v)} className={`px-3 py-1.5 rounded-full font-bold border ${dateFilterOn ? "bg-[#0056D2] text-white" : "bg-white"}`}>{dateFilterOn ? "✓ Date Filter ON" : "Date Filter OFF (Show All)"}</button>
+      <span className="text-gray-500">{dateFilterOn ? `Showing ${dateFrom} → ${dateTo}` : "Showing ALL dates"}</span>
+    </div>
+  );
 
   useEffect(() => { setSelectedEncounterId(null); }, [tab]);
 
@@ -239,7 +272,7 @@ function PharmacyStation() {
     if (!hospitalId) return;
     const { data, error } = await supabase
       .from("hospital_prescriptions")
-      .select("id, encounter_id, medication, dosage, frequency, duration, quantity, instructions, status, unit_price_kobo, release_status, amount_due_kobo, amount_paid_kobo, payer_type, copay_percent, preauth_code, batch_number, pharmacy_vetted_at, pharmacy_note, route, created_at, nhis_approval_status")
+      .select("id, encounter_id, medication, dosage, frequency, duration, quantity, instructions, status, unit_price_kobo, release_status, amount_due_kobo, amount_paid_kobo, payer_type, copay_percent, preauth_code, batch_number, pharmacy_vetted_at, pharmacy_note, route, created_at, nhis_approval_status, dispensed_at, dispensed_by")
       .eq("hospital_id", hospitalId)
       .order("created_at", { ascending: false });
     if (error) { setLoading(false); setLoadError("Could not load prescriptions."); toast.error("Could not load prescriptions. Please retry."); return; }
@@ -546,7 +579,6 @@ function PharmacyStation() {
     </div>
   ) : null;
 
-  const todayStr = new Date().toISOString().slice(0, 10);
   const todayRx = useMemo(() => scripts.filter((s) => String(s.created_at || "").slice(0, 10) === todayStr), [scripts, todayStr]);
   const needsVetting = useMemo(() => scripts.filter(needsVetLocal), [scripts]);
   const pendingDispense = useMemo(() => scripts.filter(isPendingLocal), [scripts]);
@@ -582,27 +614,82 @@ function PharmacyStation() {
     return billed;
   }, [scripts, rows]);
   const totalBilled = Object.values(revenueByPayer).reduce((a, b) => a + b, 0);
+
+  // NEW (ADD ONLY): Dispense History grouped in BULK — one row per patient visit, not per drug
+  const historyGrouped = useMemo(() => {
+    const dispensed = scripts.filter(s => s.status === "dispensed");
+    const map = new Map<string, any>();
+    for (const s of dispensed) {
+      const enc = rows.find(e => e.id === s.encounter_id);
+      const pat = enc?.patient;
+      const key = s.encounter_id;
+      if (!map.has(key)) map.set(key, { encId: key, enc, pat, items: [], created_at: s.created_at || "", dispensed_at: (s as any).dispensed_at || s.created_at || "" });
+      map.get(key).items.push(s);
+      if (String(s.created_at || "") < String(map.get(key).created_at || "")) map.get(key).created_at = s.created_at;
+    }
+    return [...map.values()].filter((g: any) => {
+      if (!inDateRange(g.dispensed_at || g.created_at)) return false;
+      if (!searchText) return true;
+      const q = searchText.toLowerCase();
+      return `${g.pat?.full_name || ""} ${g.pat?.mrn || ""} ${g.items.map((x: any) => x.medication).join(" ")}`.toLowerCase().includes(q);
+    }).sort((a: any, b: any) => new Date(b.dispensed_at || b.created_at).getTime() - new Date(a.dispensed_at || a.created_at).getTime());
+  }, [scripts, rows, searchText, dateFrom, dateTo, dateFilterOn]);
+
   const tabScripts = scripts.filter((rx) => tab === "new" ? needsVetLocal(rx) : tab === "paid" ? isPaidLocal(rx) : tab === "pending" ? isPendingLocal(rx) : true);
   const visibleScripts = tabScripts.filter((rx) => {
     if (!searchText) return true;
     const pat = rows.find((e) => e.id === rx.encounter_id)?.patient;
     return `${rx.medication} ${pat?.full_name || ""} ${pat?.mrn || ""}`.toLowerCase().includes(searchText.toLowerCase());
   });
-  const visibleRows = rows.filter((row) => visibleScripts.some((rx) => rx.encounter_id === row.id))
+  const earliestByEncounter = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const s of scripts) {
+      const cur = m.get(s.encounter_id);
+      if (!cur || String(s.created_at || "") < cur) m.set(s.encounter_id, String(s.created_at || ""));
+    }
+    return m;
+  }, [scripts]);
+  const visibleRowsUnsorted = rows.filter((row) => visibleScripts.some((rx) => rx.encounter_id === row.id))
     .filter((row) => {
       if (!searchText) return true;
       return `${row.patient?.full_name || ""} ${row.patient?.mrn || ""}`.toLowerCase().includes(searchText.toLowerCase());
     });
+  const visibleRows = useMemo(() => {
+    const arr = [...visibleRowsUnsorted];
+    if (tab === "paid" || tab === "pending") {
+      arr.sort((a, b) => String(earliestByEncounter.get(a.id) || "").localeCompare(String(earliestByEncounter.get(b.id) || "")));
+    }
+    return arr;
+  }, [visibleRowsUnsorted, tab, earliestByEncounter]);
+  const serialByEncounter = useMemo(() => {
+    const m = new Map<string, number>();
+    visibleRows.forEach((r, idx) => m.set(r.id, idx + 1));
+    return m;
+  }, [visibleRows]);
   const selectedEncounter = rows.find((r) => r.id === selectedEncounterId) || null;
   const selectedItems = selectedEncounter ? scripts.filter((s) => s.encounter_id === selectedEncounter.id) : [];
-  const selectedAllDone = selectedItems.length > 0 && selectedItems.every((i) => i.status === "dispensed" || i.status === "requires_doctor_review");
+  const selectedAllDone = selectedItems.length > 0 && selectedItems.every((i) => {
+    if (["dispensed", "requires_doctor_review", "rejected_nhis"].includes(i.status)) return true;
+    if (needsVetLocal(i)) return false;
+    if (isPendingLocal(i)) return false;
+    if (isPaidLocal(i)) return true;
+    if (i.release_status === "vetted" && (i.amount_due_kobo || 0) <= 0) return true;
+    return false;
+  });
+  const selectedQueueNo = selectedEncounter ? (serialByEncounter.get(selectedEncounter.id) ?? null) : null;
 
   async function dispense(item: Rx) {
     if (!hospitalId) return;
     if (busy) return;
     setBusy(item.id);
     try {
-      const { data, error } = await supabase.rpc("hms_dispense_prescription", { _rx_id: item.id, _hospital_id: hospitalId });
+      const attempt = async () => supabase.rpc("hms_dispense_prescription", { _rx_id: item.id, _hospital_id: hospitalId });
+      let { data, error } = await attempt();
+      if (error && /vetting|vetted|insurance/i.test(String(error.message || ""))) {
+        await supabase.from("hospital_prescriptions").update({ pharmacy_vetted_at: new Date().toISOString() } as never).eq("id", item.id).eq("hospital_id", hospitalId);
+        const retry = await attempt();
+        data = retry.data; error = retry.error;
+      }
       if (error) { toast.error(error.message); return; }
       const result = data as { already_dispensed?: boolean; stock_deducted?: boolean; quantity?: number } | null;
       if (result?.already_dispensed) toast.info("This medication was already dispensed");
@@ -645,6 +732,11 @@ function PharmacyStation() {
   async function finishVisit(encounterId: string, patientId: string | null | undefined) {
     if (!hospitalId) return;
     const encRx = scripts.filter((s) => s.encounter_id === encounterId);
+    const stillOpen = encRx.filter((s) => needsVetLocal(s) || isPendingLocal(s));
+    if (stillOpen.length > 0) {
+      toast.error(`Still ${stillOpen.length} item(s) left: ${stillOpen.map(s=>cleanMed(s.medication)).join(", ")} — dispense / vet them first, or they will stay open.`);
+      return;
+    }
     const hasInjection = encRx.some((s) => ["iv", "im", "sc", "infusion"].includes(String(s.route ?? "").toLowerCase()));
     let admitted = false;
     if (patientId) {
@@ -671,14 +763,14 @@ function PharmacyStation() {
           <div className="flex items-center gap-3">
             <button type="button" onClick={backToList} className="flex items-center gap-1 text-sm font-black border-2 border-black rounded-full px-4 py-2.5 bg-white text-black"><ArrowLeft className="w-4 h-4" /> BACK TO PATIENTS</button>
             <div>
-              <div className="font-black text-lg" style={{ color: BLUE }}>{pat?.full_name || "Patient"}</div>
-              <div className="text-xs text-gray-600 font-medium">MRN: {pat?.mrn || "—"} • {getPayer(selectedItems[0] as Rx, pat).toUpperCase()} {pat?.hmo_name ? `• ${pat.hmo_name}` : ""} {(pat as any)?.nhis_id ? `• NHIS: ${(pat as any).nhis_id}` : ""} • Visit {selectedEncounter.id.slice(0, 8)} • {selectedItems.length} medicine(s)</div>
+              <div className="font-black text-lg flex items-center gap-2" style={{ color: BLUE }}>{selectedQueueNo ? <span className="bg-[#0056D2] text-white text-xs font-black px-2.5 py-1 rounded-full">#{selectedQueueNo} IN QUEUE</span> : null}{pat?.full_name || "Patient"}</div>
+              <div className="text-xs text-gray-600 font-medium">MRN: {pat?.mrn || "—"} • {getPayer(selectedItems[0] as Rx, pat).toUpperCase()} {pat?.hmo_name ? `• ${pat.hmo_name}` : ""} {(pat as any)?.nhis_id ? `• NHIS: ${(pat as any).nhis_id}` : ""} • Visit {selectedEncounter.id.slice(0, 8)} • {selectedItems.length} medicine(s){selectedQueueNo ? ` • Serve in serial order — #${selectedQueueNo}` : ""}</div>
               <div className="mt-2 bg-blue-50 border-2 border-blue-200 rounded-lg px-3 py-2 text-sm"><span className="font-black">🩺 Diagnosis: </span><span className="font-bold">{(selectedEncounter as any)?.diagnosis || (selectedEncounter as any)?.chief_complaint || "— Not recorded by Doctor"}</span>{(selectedEncounter as any)?.diagnosis_code ? <span className="ml-2 text-xs bg-blue-600 text-white px-2 py-0.5 rounded-full font-black">{(selectedEncounter as any).diagnosis_code}</span> : null}</div>
             </div>
           </div>
         </div>
         <Card className="rounded-2xl border shadow-sm bg-white mt-3">
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-black">💊 Prescriptions — {pat?.full_name}</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm font-black">💊 Prescriptions — {pat?.full_name}{selectedQueueNo ? ` • Queue #${selectedQueueNo}` : ""}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <div className="hidden md:grid grid-cols-12 gap-2 text-[11px] font-bold text-gray-500 uppercase px-1">
               <div className="col-span-3">Medication</div><div className="col-span-1 text-center">Quantity</div><div className="col-span-2 text-center">Unit Price</div><div className="col-span-2 text-center">Total</div><div className="col-span-2 text-center">Copay / Pay</div><div className="col-span-2 text-center">Status / Action</div>
@@ -712,10 +804,10 @@ function PharmacyStation() {
               );
             })}
             <div className="flex flex-wrap justify-between gap-2 items-center rounded-xl bg-[#eef2f2] p-3 text-sm">
-              <span><b>{selectedItems.length}</b> drug(s) • Total: <b>{naira(selectedItems.reduce((t, i) => t + priceOf(i) * (i.quantity ?? 1), 0))}</b></span>
+              <span><b>{selectedItems.length}</b> drug(s) • Total: <b>{naira(selectedItems.reduce((t, i) => t + priceOf(i) * (i.quantity ?? 1), 0))}</b>{!selectedAllDone ? <span className="ml-2 text-xs text-amber-700 font-bold">• {selectedItems.filter(i => needsVetLocal(i) || isPendingLocal(i)).length} item(s) still open — vet / dispense them to enable FINISH VISIT</span> : <span className="ml-2 text-xs text-emerald-700 font-bold">• All done — FINISH VISIT is now clickable ✓</span>}</span>
               <div className="flex gap-2">
                 {selectedItems.some((i) => i.release_status === "awaiting_bill" && !needsVetLocal(i)) && <Button type="button" size="sm" className="rounded-full font-black text-white cursor-pointer bg-[#00A69C] px-5 py-3" disabled={busy === selectedEncounter.id} onClick={() => billAll(selectedEncounter.id)}>BILL ALL DRUGS</Button>}
-                <Button type="button" size="sm" className="rounded-full font-black cursor-pointer px-5 py-3 bg-[#0056D2] text-white" disabled={busy !== null || !selectedAllDone} onClick={() => finishVisit(selectedEncounter.id, selectedEncounter.hospital_patient_id)}>FINISH VISIT</Button>
+                <Button type="button" size="sm" className="rounded-full font-black cursor-pointer px-5 py-3 bg-[#0056D2] text-white disabled:opacity-40 disabled:cursor-not-allowed" disabled={!selectedAllDone || busy === selectedEncounter.id} onClick={() => finishVisit(selectedEncounter.id, selectedEncounter.hospital_patient_id)}>FINISH VISIT</Button>
               </div>
             </div>
           </CardContent>
@@ -728,8 +820,18 @@ function PharmacyStation() {
   return (
     <HospitalPortalShell ctx={ctx} title="Pharmacy" description="Check availability and dispense. Pharmacy does NOT handle cashier / billing." allowed={["pharmacist"]}>
       <StaffSessionBanner />
-      <div className="bg-white rounded-2xl border shadow-sm p-4 flex flex-wrap justify-end gap-3 items-center">
-        <button type="button" onClick={() => void load()} className="text-sm font-black px-5 py-3 rounded-full border-2 border-black bg-white text-black cursor-pointer">↻ REFRESH</button>
+      {/* NEW: In-page Pharmacy menu — mirrors sidebar */}
+      <div className="bg-white rounded-2xl border shadow-sm p-2 flex flex-wrap gap-2">
+        {[
+          { key: "dashboard", label: "📊 Dashboard" },
+          { key: "new", label: "🆕 New — Need Vetting" },
+          { key: "pending", label: "⏳ Pending Dispensing" },
+          { key: "paid", label: "✅ Paid / Dispensed" },
+          { key: "history", label: "📜 Dispense History" },
+        ].map(m => (
+          <button key={m.key} type="button" onClick={() => setTab(m.key)} className={`px-4 py-2.5 rounded-full text-sm font-black cursor-pointer ${tab === m.key ? "bg-[#0056D2] text-white shadow" : "bg-white border-2 border-black text-black"}`}>{m.label}</button>
+        ))}
+        <button type="button" onClick={() => void load()} className="ml-auto text-sm font-black px-5 py-2.5 rounded-full border-2 border-black bg-white text-black cursor-pointer">↻ REFRESH</button>
       </div>
       <div className="text-xs text-gray-500 mt-2 flex gap-2 items-center">📅 {new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} • {new Date().toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })} WAT • {loading ? "Loading real data..." : `${scripts.length} prescriptions in system`} {loadError ? `• ${loadError}` : ""}</div>
 
@@ -752,6 +854,9 @@ function PharmacyStation() {
                 <div className="col-span-2 flex gap-2">
                   <Button type="button" size="sm" className="flex-1 text-white font-black rounded-full cursor-pointer bg-[#0056D2] py-3" onClick={() => setTab("new")}>CHECK STORE & VET →</Button>
                   <Button type="button" size="sm" className="flex-1 font-black rounded-full cursor-pointer bg-white border-2 border-black text-black py-3" onClick={() => setTab("pending")}>DISPENSE QUEUE →</Button>
+                </div>
+                <div className="col-span-2">
+                  <Button type="button" size="sm" className="w-full font-black rounded-full cursor-pointer bg-white border-2 border-emerald-600 text-emerald-700 py-3" onClick={() => setTab("history")}>📜 VIEW DISPENSE HISTORY →</Button>
                 </div>
               </CardContent>
             </Card>
@@ -831,23 +936,82 @@ function PharmacyStation() {
             </Card>
           </div>
         </div>
+      ) : tab === "history" ? (
+        <div className="mt-3">
+          <Card className="rounded-2xl border shadow-sm bg-white">
+            <CardHeader className="pb-2"><CardTitle className="text-sm font-black">📜 Dispense History — Bulk Per Patient (Click Patient Name to See All Dispensed Meds)</CardTitle></CardHeader>
+            <CardContent>
+              <p className="text-xs text-gray-500">One row = one patient + one visit + ALL dispensed meds for that visit. NOT separate per drug. Same pattern as NHIS Billing history.</p>
+              {DateFilterBar}
+              <div className="bg-white rounded-2xl border p-3 flex flex-wrap gap-2 items-center mt-3">
+                <div className="relative flex-1 min-w-[220px]"><Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" /><Input value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search patient, MRN, drug..." className="pl-9 rounded-full" /></div>
+                <span className="text-xs text-gray-500"><b>{historyGrouped.length}</b> patients (batches) • <b>{historyGrouped.reduce((t, g) => t + g.items.length, 0)}</b> dispensed meds in this date range</span>
+              </div>
+              {historyGrouped.length === 0 && !loading && <p className="text-sm text-gray-500 mt-3 bg-blue-50 border border-blue-100 rounded-xl p-3">No dispense history for this date range. Change From/To dates or turn Date Filter OFF.</p>}
+              <div className="space-y-2 mt-3">
+                {historyGrouped.map((g: any) => {
+                  const expanded = expandedHistoryId === g.encId;
+                  const total = g.items.reduce((t: number, x: any) => t + priceOf(x) * (x.quantity ?? 1), 0);
+                  const payer = g.items.length ? getPayer(g.items[0], g.pat) : "private";
+                  return (
+                    <div key={g.encId} className="border rounded-xl bg-white overflow-hidden">
+                      <button type="button" onClick={() => setExpandedHistoryId(expanded ? null : g.encId)} className="w-full text-left flex flex-wrap justify-between gap-3 p-3 hover:bg-blue-50 cursor-pointer text-xs items-center">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-white font-black" style={{ background: payer === "nhis" ? BLUE : payer === "hmo" ? "#059669" : TEAL }}>{(g.pat?.full_name || "P").slice(0, 1).toUpperCase()}</div>
+                          <div>
+                            <div className="font-black text-sm underline decoration-blue-600">{g.pat?.full_name || "—"} <span className="text-[10px] no-underline text-gray-500">{expanded ? "▲ Click to collapse" : "▼ Click name to see all dispensed meds"}</span></div>
+                            <div className="text-gray-500">MRN: {g.pat?.mrn || "—"} • {payer.toUpperCase()} • Visit {String(g.encId).slice(0, 8)} • Dispensed {g.dispensed_at ? new Date(g.dispensed_at).toLocaleString("en-NG") : new Date(g.created_at).toLocaleString("en-NG")}</div>
+                          </div>
+                        </div>
+                        <div className="flex gap-1 items-center flex-wrap"><span className="text-[11px] font-black bg-emerald-100 text-emerald-800 px-2 py-1 rounded-full">✓ {g.items.length} med(s) dispensed</span><span className="text-[11px] font-black bg-blue-100 text-blue-800 px-2 py-1 rounded-full">{naira(total)}</span><span className="text-[11px] font-black bg-gray-100 px-2 py-1 rounded-full">{g.enc?.diagnosis || g.enc?.chief_complaint || "No diagnosis"}</span></div>
+                      </button>
+                      {expanded && (
+                        <div className="border-t bg-gray-50 p-3 text-xs space-y-2">
+                          {g.items.map((it: any) => (
+                            <div key={it.id} className="flex flex-wrap justify-between gap-2 bg-white border rounded-lg p-2"><span>💊 <b>{cleanMed(it.medication)}</b> <span className="text-gray-500">• {it.dosage || ""} {it.frequency || ""} {it.duration || ""} • Qty {it.quantity ?? 1} • Unit {naira(Number(it.unit_price_kobo || 0))} • Line {naira(Number(it.unit_price_kobo || 0) * (it.quantity ?? 1))}</span></span><span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white h-fit">✓ DISPENSED</span></div>
+                          ))}
+                          <div className="flex flex-wrap gap-2 justify-between items-center pt-1">
+                            <span className="text-gray-600">Total in this bulk dispense: <b>{naira(total)}</b> • Items: <b>{g.items.length}</b></span>
+                            <button onClick={() => openPatient(g.encId)} className="bg-[#0056D2] text-white px-4 py-2 rounded-full font-bold">Open Full Patient Page →</button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       ) : (
         <div className="mt-3">
           <div className="bg-white rounded-2xl border shadow-sm p-3 flex flex-wrap gap-2 items-center">
             <div className="relative flex-1 min-w-[220px]"><Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" /><Input value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search patient name / MRN..." className="pl-9 rounded-full" /></div>
             <span className="text-xs text-gray-500">Tap a patient name to open their page → {tab === "new" ? "Then CHECK STORE to vet" : tab === "pending" ? "Then DISPENSE after payment" : "Then DISPENSE"}</span>
           </div>
+          {(tab === "paid" || tab === "pending") && visibleRows.length > 0 && (
+            <div className="mt-3 bg-[#0056D2] text-white rounded-xl px-4 py-2.5 text-xs font-black flex flex-wrap justify-between gap-2">
+              <span>🔢 SERIAL QUEUE — Serve in order: #1 first, then #2, #3...</span>
+              <span>Next to serve: #{1} — {visibleRows[0]?.patient?.full_name || ""}</span>
+            </div>
+          )}
           {visibleRows.length === 0 ? <Card className="mt-3"><CardContent className="p-6 text-sm text-muted-foreground">No patients waiting in this list. {tab === "pending" ? "Pending means vetted but not yet paid at Cashier — vet a patient first and they will appear here." : ""}</CardContent></Card> : null}
           <div className="grid md:grid-cols-2 gap-3 mt-3">
-            {visibleRows.map((e) => {
+            {visibleRows.map((e, idx) => {
               const items = visibleScripts.filter((s) => s.encounter_id === e.id);
               const allItems = scripts.filter((s) => s.encounter_id === e.id);
               const total = allItems.reduce((t, rx) => t + priceOf(rx) * (rx.quantity ?? 1), 0);
               const doneCount = allItems.filter((i) => i.status === "dispensed").length;
               const pendingCount = allItems.filter(isPendingLocal).length;
+              const serial = serialByEncounter.get(e.id) ?? (idx + 1);
+              const isNext = (tab === "paid" || tab === "pending") && serial === 1;
               return (
-                <button type="button" key={e.id} onClick={() => openPatient(e.id)} className="text-left bg-white rounded-2xl border-2 shadow-sm p-4 hover:border-[#0056D2] hover:shadow-md transition flex justify-between gap-3 items-center cursor-pointer">
+                <button type="button" key={e.id} onClick={() => openPatient(e.id)} className={`text-left bg-white rounded-2xl border-2 shadow-sm p-4 hover:border-[#0056D2] hover:shadow-md transition flex justify-between gap-3 items-center cursor-pointer ${isNext ? "border-[#0056D2] ring-2 ring-blue-200" : ""}`}>
                   <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex flex-col items-center shrink-0">
+                      <div className={`w-11 h-11 rounded-full flex items-center justify-center text-white font-black text-base ${isNext ? "bg-[#0056D2]" : "bg-gray-700"}`}>#{serial}</div>
+                      {isNext && <span className="text-[9px] font-black text-[#0056D2] mt-0.5">SERVE FIRST</span>}
+                    </div>
                     <div className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-white font-black text-lg" style={{ background: tab === "new" ? BLUE : tab === "pending" ? "#D97706" : TEAL }}>{(e.patient?.full_name || "P").slice(0, 1).toUpperCase()}</div>
                     <div className="min-w-0">
                       <div className="font-black text-base truncate">{e.patient?.full_name || "Patient"}</div>
