@@ -1,4 +1,3 @@
-
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client"
@@ -7,7 +6,23 @@ export const Route = createFileRoute("/_authenticated/hospital-billing")({ compo
 function num(v:any){ const n=Number(v); return Number.isFinite(n)?n:0; }
 function fmt(n:any){ return "₦"+num(n).toLocaleString(); }
 function isDrugCategory(c:any){ const s=String(c||"").toLowerCase().trim(); return ["drug","drugs","medication","medications","pharmacy","medicine","medicines"].includes(s); }
-function isNhisHmoPatient(sel:any, payMode:string){ const payer=String(sel?.payer||sel?.raw?.payer_type||"").toLowerCase(); const hmo=String(sel?.hmo||"").toLowerCase(); if(["nhis","hmo","nhia"].includes(payer)) return true; if(hmo && hmo!=="-" && hmo!=="private" && hmo!=="cash") return true; if(payMode==="Claim") return true; return false; }
+
+// ===== FIX: Split NHIS vs HMO - they are NOT the same =====
+// NHIS: drugs 10% copay, labs/scan 0% (covered, needs vetting)
+// HMO: 0% for EVERYTHING - HMO covers 100%
+// Private: 100% - patient pays full
+function getPayerType(sel:any, payMode:string){
+  const payer=String(sel?.payer||sel?.raw?.payer_type||"").toLowerCase().trim();
+  const hmoName=String(sel?.hmo||sel?.raw?.hmo_name||sel?.raw?.hmo_provider||"").toLowerCase().trim();
+  if(payer==="nhis"||payer==="nhia"||payer.includes("nhis")||payer.includes("nhia")) return "nhis";
+  if(payer==="hmo") return "hmo";
+  // HMO name present but payer_type empty / private -> treat as HMO if HMO name is not NHIS/private
+  if(hmoName && hmoName!=="-" && hmoName!=="private" && hmoName!=="cash" && !hmoName.includes("nhis") && !hmoName.includes("nhia")) return "hmo";
+  if(payer==="private"||payer==="cash") return "private";
+  if(payMode==="Claim") return "hmo"; // Claim without payer info defaults to HMO claim, NOT NHIS 10%
+  return "private";
+}
+function isNhisHmoPatient(sel:any, payMode:string){ return getPayerType(sel,payMode)!=="private"; }
 
 function BillingDashboard(){
   const navigate=useNavigate();
@@ -18,7 +33,6 @@ function BillingDashboard(){
   const [msg,setMsg]=useState("");
 
   const loadTxns = async()=>{
-    // REAL: hospital_invoices + payments
     const { data: inv } = await supabase.from("hospital_invoices").select("*").order("created_at",{ascending:false}).limit(50);
     const { data: pay } = await supabase.from("payments").select("*").order("created_at",{ascending:false}).limit(50);
     const rows:any[]=[];
@@ -47,12 +61,20 @@ function BillingDashboard(){
   },[txns,cart,patients]);
 
   const cartTotal=cart.reduce((s,c)=>s+num(c.amount),0);
+  // ===== FIXED COPAY LOGIC =====
+  const payerType = getPayerType(selected, payMode); // "nhis" | "hmo" | "private"
   const isHmoPatient = isNhisHmoPatient(selected, payMode);
+  const isNhis = payerType==="nhis";
+  const isHmo = payerType==="hmo";
   const drugTotal = cart.filter((c:any)=>isDrugCategory(c.type)).reduce((s,c)=>s+num(c.amount),0);
   const nonDrugTotal = cart.filter((c:any)=>!isDrugCategory(c.type)).reduce((s,c)=>s+num(c.amount),0);
-  // RULE: Drugs only = 10%. Non-drugs for NHIS/HMO = 0 now, needs approval first.
-  const coverage = isHmoPatient ? Math.round(drugTotal*0.9) : 0;
-  const copayDue = isHmoPatient ? Math.round(drugTotal*0.10) : cartTotal;
+
+  // NHIS: Drugs 10% copay, Non-drugs 0% (covered, blocked pending vetting)
+  // HMO: 0% for ALL - HMO covers 100%, patient pays ₦0
+  // Private: 100% - pays full cart
+  const coverage = isNhis ? Math.round(drugTotal*0.9 + nonDrugTotal) : isHmo ? Math.round(cartTotal) : 0;
+  const copayDue = isNhis ? Math.round(drugTotal*0.10) : isHmo ? 0 : cartTotal;
+  // Blocked = non-drug for NHIS/HMO that needs vetting first (HMO drugs also need vetting in vetting page, but billing does NOT charge for them)
   const blockedTotal = isHmoPatient ? nonDrugTotal : 0;
   const maxTxn=Math.max(1,...txns.map(t=>num(t.total)));
   const pendingVetting=txns.filter(t=>/vetting|pending/i.test(String(t.status))).length;
@@ -62,70 +84,67 @@ function BillingDashboard(){
     const name=prompt("Service name:"); if(!name) return;
     const type=prompt("Category: Drug / Lab / Consultation / Scan / Procedure","Drug")||"Service";
     const price=num(prompt("Unit Price (NGN):","5000")||0);
-    const hmo = isDrugCategory(type) ? 10 : 0;
-    // If NHIS/HMO + not a drug, warn that approval is needed
+    // FIX: Copay % per payer - HMO is 0, NHIS drug is 10, NHIS non-drug 0, Private 100 (stored as 0 in old field, amount is full)
+    const copayPct = isDrugCategory(type) ? (isNhis ? 10 : 0) : 0;
     if(isNhisHmoPatient(selected, payMode) && !isDrugCategory(type)){
-      alert(`This ${type} requires HMO approval before it can be processed. It will be added as PENDING APPROVAL - patient pays 0 now.`);
+      alert(`This ${type} requires ${isNhis?"NHIS":"HMO"} approval before it can be processed. It will be added as PENDING APPROVAL - patient pays 0 now.`);
     }
-    setCart([...cart,{item:name,sub:selected?.name||"General",type,price,hmo,paid:0,amount:price}]);
+    setCart([...cart,{item:name,sub:selected?.name||"General",type,price,hmo:copayPct,paid:0,amount:price}]);
   };
-  const applyCopay=()=>{ if(!cart.length) return alert("Cart is empty"); if(blockedTotal>0) alert(`BLOCKED: ${fmt(blockedTotal)} in non-drug services needs HMO approval first. Drugs copay: ${fmt(copayDue)} due. NHIA covers ${fmt(coverage)}.`); else alert(`Copay: ${fmt(copayDue)} due. NHIA covers ${fmt(coverage)}.`); };
+  const applyCopay=()=>{ if(!cart.length) return alert("Cart is empty"); if(isHmo) return alert(`HMO patient — Copay: ₦0 due. HMO covers 100% (${fmt(coverage)}). No payment needed.`); if(blockedTotal>0) alert(`BLOCKED: ${fmt(blockedTotal)} in non-drug services needs ${isNhis?"NHIS":"HMO"} approval first. Drugs copay: ${fmt(copayDue)} due. ${isNhis?"NHIA":"HMO"} covers ${fmt(coverage)}.`); else alert(`Copay: ${fmt(copayDue)} due. ${isNhis?"NHIA covers "+fmt(coverage)+".":"HMO covers 100%."}`); };
 
-  // --- REAL SAVE: Payment -> hospital_invoices + items + payments + ledger + log ---
   const processPayment=async()=>{
     if(!cart.length) return alert("Cart is empty");
+    // FIX: HMO non-drugs still need vetting, but HMO drugs are ₦0 - do NOT block payment for HMO drugs
     if(blockedTotal>0 && isHmoPatient){
-      // Create approval requests for non-drug items, then stop
       try{
-        const reqs = cart.filter((c:any)=>!isDrugCategory(c.type)).map((c:any)=>({ hospital_id: selected?.raw?.hospital_id||null, patient_id: selected?.id||null, patient_name: selected?.name||"", hmo_id: selected?.hmo||"", hmo_name: selected?.hmo||"", service_name: c.item, category: c.type, total_price: num(c.amount), patient_to_pay: 0, status: "pending", reason: "NHIS/HMO non-drug service requires pre-authorization" }));
+        const reqs = cart.filter((c:any)=>!isDrugCategory(c.type)).map((c:any)=>({ hospital_id: selected?.raw?.hospital_id||null, patient_id: selected?.id||null, patient_name: selected?.name||"", hmo_id: selected?.hmo||"", hmo_name: selected?.hmo||"", service_name: c.item, category: c.type, total_price: num(c.amount), patient_to_pay: 0, status: "pending", reason: `${payerType.toUpperCase()} non-drug service requires pre-authorization` }));
         if(reqs.length) await (supabase as any).from("hmo_approval_requests").insert(reqs as any);
       }catch(e){ console.warn("approval req warn", e); }
-      alert(`STOP: ${fmt(blockedTotal)} in non-drug services (Lab / Scan / Consultation) requires HMO approval first. Approval request sent. Only drugs can be paid now.`);
+      alert(`STOP: ${fmt(blockedTotal)} in non-drug services (Lab / Scan / Consultation) requires ${payerType.toUpperCase()} approval first. Approval request sent. Only drugs can be paid now.`);
       return;
     }
     if(!selected){ if(!confirm("No patient selected. Bill as Walk-in?")) return; }
     setSaving(true); setMsg("");
     try{
-      const totalKobo = isHmoPatient ? Math.round(copayDue*100) : Math.round(cartTotal*100);
+      // FIX: Invoice total = copayDue, NOT cartTotal for insurance
+      // NHIS: 10% of drugs | HMO: ₦0 | Private: full cart
+      const totalKobo = Math.round(copayDue*100);
       const paidKobo = payMode==="Claim" ? 0 : totalKobo;
       const invNo = "INV-"+Date.now().toString().slice(-8);
-      // 1. Invoice - ONLY real columns
       const { data: inv, error: invErr } = await supabase.from("hospital_invoices").insert({
         hospital_id: selected?.raw?.hospital_id || null,
         encounter_id: null as any,
         invoice_number: invNo,
-        status: payMode==="Claim" ? "pending_vetting" : "paid",
+        status: payMode==="Claim" ? "pending_vetting" : (copayDue===0 ? "paid" : "paid"),
         total_kobo: totalKobo,
         amount_paid_kobo: paidKobo,
         payment_method: payMode,
-        payer_type: selected?.payer || (payMode==="Claim"?"hmo":"cash"),
+        payer_type: selected?.payer || (payMode==="Claim"? payerType : "cash"),
         nhis_covered_kobo: Math.round(coverage*100),
         invoice_kind: payMode==="Claim" ? "hmo_claim" : "cash",
         paid_at: payMode==="Claim" ? null : new Date().toISOString(),
       }).select().single();
       if(invErr) throw invErr;
-      // 2. Items - ONLY real columns
       const items = cart.map((c:any)=>({ hospital_id: selected?.raw?.hospital_id || null, invoice_id: inv.id, description: c.item, category: c.type||"Service", quantity: 1, unit_price_kobo: Math.round(num(c.price)*100) }));
       const { error: itemErr } = await supabase.from("hospital_invoice_items").insert(items);
       if(itemErr) console.warn("items warn:", itemErr.message);
-      // 3. Payment + log + ledger (only if not Claim)
       if(payMode!=="Claim" && selected?.id){
         const ref = "TX-"+Date.now();
-        await (supabase as any).from("payments").insert({ patient_id: selected.id, amount: Math.round(cartTotal), amount_ngn: cartTotal, method: payMode, channel: payMode, status: "paid", paid_at: new Date().toISOString(), cashier_id: null });
+        // FIX: payments table should store copayDue, not cartTotal, for NHIS/HMO
+        await (supabase as any).from("payments").insert({ patient_id: selected.id, amount: Math.round(copayDue), amount_ngn: copayDue, method: payMode, channel: payMode, status: "paid", paid_at: new Date().toISOString(), cashier_id: null });
         await (supabase as any).from("hospital_payments_log").insert({ hospital_id: selected?.raw?.hospital_id || null, type: "payment", amount_kobo: totalKobo, status: "paid", reference: ref });
-        await (supabase as any).from("hospital_transaction_ledger").insert({ patient_id: selected.id, amount: cartTotal, status: "paid", reference: ref });
+        await (supabase as any).from("hospital_transaction_ledger").insert({ patient_id: selected.id, amount: copayDue, status: "paid", reference: ref });
       }
-      // 4. If Claim, also create hmo_claims row
       if(payMode==="Claim" && selected?.id){
         await supabase.from("hmo_claims").insert({ patient_user_id: selected?.raw?.user_id || selected?.raw?.patient_user_id || selected.id, hmo_provider: selected.hmo||"HMO", member_number: selected.hmoId||null, amount_ngn: cartTotal, status: "pending_vetting", notes: cart.map((c:any)=>c.item).join(", ") + " | Invoice " + invNo });
       }
-      setMsg(`✅ Saved! Invoice ${invNo} • ${fmt(cartTotal)} • ${payMode==="Claim"?"Sent to Vetting":"Paid"}`);
+      setMsg(`✅ Saved! Invoice ${invNo} • Copay Due: ${fmt(copayDue)} (Cart: ${fmt(cartTotal)}, Covered: ${fmt(coverage)}) • ${payMode==="Claim"?"Sent to Vetting":"Paid"}`);
       setCart([]); await loadTxns();
     }catch(e:any){ console.error(e); alert("Save failed: "+(e.message||e)); setMsg("❌ Save failed: "+(e.message||e)); }
     setSaving(false);
   };
 
-  // --- REAL SAVE: Claim -> hmo_claims (this is what /pending reads) ---
   const submitClaim=async()=>{
     if(!cart.length) return alert("Add services first");
     if(!selected) return alert("Select a patient first - HMO claim needs a patient + HMO No");
@@ -153,6 +172,8 @@ function BillingDashboard(){
     <div className="w-full bg-[#eef2f2] p-2 sm:p-3 text-[13px]">
       <div className="flex justify-between bg-white rounded-xl px-4 py-3 border"><div className="font-bold">DCoramed | Healthcare Services Billing</div><button onClick={()=>{loadTxns(); loadPatients();}} className="text-xs border rounded-lg px-3 py-1.5">↻ Refresh Data</button></div>
       {msg && <div className="mt-3 bg-white border rounded-xl p-3 text-sm">{msg}</div>}
+      {/* FIX: Show payer badge so cashier sees NHIS vs HMO clearly */}
+      {selected && <div className={`mt-3 rounded-xl p-3 text-sm font-bold border ${isHmo?"bg-green-50 border-green-200 text-green-800":isNhis?"bg-blue-50 border-blue-200 text-blue-800":"bg-gray-50 border-gray-200"}`}>Payer: {payerType.toUpperCase()} — {isHmo?"HMO covers 100% • Patient pays ₦0":isNhis?"NHIS: Drugs 10% copay • Labs/Scan 0% (needs vetting)":"Private: Pays 100%"}</div>}
       <div className="grid grid-cols-2 xl:grid-cols-5 gap-3 mt-3">
         {"Patient Flow|Total Billings|Paid Today|PENDING HMO Claims|Total Copay Due".split("|").map((l,i)=>(
           <div key={l} className="bg-white rounded-xl p-4 border"><div className="text-[11px] text-gray-500">{l}</div><div className="font-black text-xl">{[`${stats.flow} Today`,fmt(stats.total),fmt(stats.paidToday),`${stats.pendingHMO}`,fmt(stats.copayDue)][i]}</div></div>
@@ -161,13 +182,13 @@ function BillingDashboard(){
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 mt-3">
         <div className="lg:col-span-8 space-y-3">
           <section className="bg-white rounded-xl p-4 border"><div className="font-bold">Patient & Claim Entry</div>
-            <div className="flex gap-2 mt-2"><input value={q} onChange={e=>searchPatients(e.target.value)} placeholder="Search by MRN, Name, HMO ID..." className="flex-1 border rounded-lg px-3 py-2.5 text-xs" /><button onClick={()=>searchPatients(q)} className="bg-[#0056D2] text-white px-4 rounded-lg">🔍</button></div>
+            <div className="flex gap-2 mt-2"><input value={q} onChange={e=>searchPatients(e.target.value)} placeholder="Search by MRN, Name, HMO ID..." className="flex-1 border rounded-lg px-3 py-2.5 text-xs" /><button onClick={()=>searchPatients(q)} className="text-xs border rounded-lg px-3 py-1.5">🔍</button></div>
             {patients.length>0 && <div className="border rounded-lg mt-2 max-h-[140px] overflow-auto">{patients.slice(0,8).map((p:any,i:number)=>(<button key={i} onClick={()=>{setSelected(p); setPatients([]);}} className="w-full text-left px-3 py-2 hover:bg-gray-50 text-xs">{p.name} — {p.mrn} — {p.hmo||""} — {p.hmoId||""}</button>))}</div>}
-            <div className="flex gap-3 mt-3 bg-gray-50 p-3 rounded-xl"><div className="w-10 h-10 rounded-full bg-[#0056D2] text-white flex items-center justify-center font-bold">{selected?(selected.name||"P").slice(0,2).toUpperCase():"—"}</div><div><div className="font-bold text-xs">Patient Selected</div><div className="text-xs">{selected?`${selected.name} MRN: ${selected.mrn} HMO: ${selected.hmo||"-"} • Enrollee: ${selected.hmoId||"-"}`:"Search and select a real patient above"}</div></div></div>
+            <div className="flex gap-3 mt-3 bg-gray-50 p-3 rounded-xl"><div className="w-10 h-10 rounded-full bg-[#0056D2] text-white flex items-center justify-center font-bold">{selected?(selected.name||"P").slice(0,2).toUpperCase():"—"}</div><div><div className="font-bold text-xs">Patient Selected</div><div className="text-xs">{selected?`${selected.name} MRN: ${selected.mrn} HMO: ${selected.hmo||"-"} • Enrollee: ${selected.hmoId||"-"} • Payer: ${payerType.toUpperCase()}`:"Search and select a real patient above"}</div></div></div>
           </section>
           <section className="bg-white rounded-xl p-4 border"><div className="font-bold">Billing Cart</div>
-            {cart.length===0 ? <p className="text-xs text-gray-500 mt-3 py-4 text-center bg-gray-50 rounded-lg">No items yet — click ADD SERVICE</p> : <table className="w-full text-xs mt-2"><tbody>{cart.map((c,i)=>(<tr key={i} className="border-b"><td className="py-2 font-semibold">{c.item}</td><td>{c.type}</td><td>{fmt(c.price)}</td><td>{c.hmo}%</td><td className="font-bold">{fmt(c.amount)}</td><td><button onClick={()=>setCart(cart.filter((_,j)=>j!==i))} className="text-red-500">✕</button></td></tr>))}</tbody></table>}
-            <div className="text-right mt-3 text-xs bg-gray-50 p-3 rounded-lg"><div>Cart Total: <b>{fmt(cartTotal)}</b></div><div>Drugs Total: <b>{fmt(drugTotal)}</b></div><div>Non-Drug (Needs Approval): <b>{fmt(blockedTotal)}</b></div><div>NHIA Coverage: <b>{fmt(coverage)}</b></div><div>Copay Due (Drugs 10% Only): <b>{fmt(copayDue)}</b></div></div>
+            {cart.length===0 ? <p className="text-xs text-gray-500 mt-3 py-4 text-center bg-gray-50 rounded-lg">No items yet — click ADD SERVICE</p> : <table className="w-full text-xs mt-2"><tbody>{cart.map((c,i)=>(<tr key={i} className="border-b"><td className="py-2 font-semibold">{c.item}</td><td>{c.type}</td><td>{fmt(c.price)}</td><td>{c.hmo}% copay</td><td className="font-bold">{fmt(c.amount)}</td><td><button onClick={()=>setCart(cart.filter((_,j)=>j!==i))} className="text-red-500">✕</button></td></tr>))}</tbody></table>}
+            <div className="text-right mt-3 text-xs bg-gray-50 p-3 rounded-lg"><div>Cart Total: <b>{fmt(cartTotal)}</b></div><div>Drugs Total: <b>{fmt(drugTotal)}</b></div><div>Non-Drug (Needs Approval): <b>{fmt(blockedTotal)}</b></div><div>{isNhis?"NHIA Coverage":isHmo?"HMO Coverage":"Coverage"}: <b>{fmt(coverage)}</b></div><div>Copay Due {isNhis?"(Drugs 10% Only)":isHmo?"(HMO 0% - FREE)":""}: <b>{fmt(copayDue)}</b></div></div>
           </section>
           <section className="bg-white rounded-xl p-4 border"><div className="font-bold">Recent Transactions (Real Supabase Data)</div>
             {txns.length===0 ? <p className="text-xs text-gray-500 mt-2 py-4 text-center bg-gray-50 rounded-lg">No transactions yet — new payments will appear here and stay saved after refresh</p> : <table className="w-full text-xs mt-2"><thead><tr className="text-left text-gray-500 border-b"><th>Tx ID</th><th>Date</th><th>Patient</th><th>Total</th><th>Mode</th><th>Status</th></tr></thead><tbody>{txns.slice(0,20).map((t,i)=>(<tr key={i} className="border-b"><td className="truncate max-w-[90px]">{String(t.invoice_no||t.id).slice(0,10)}</td><td>{new Date(t.date).toLocaleString()}</td><td>{t.patient}</td><td>{fmt(t.total)}</td><td>{t.mode}</td><td className={String(t.status).toLowerCase()==="paid"?"text-blue-600 font-bold":"text-amber-600 font-bold"}>{t.status}</td></tr>))}</tbody></table>}
