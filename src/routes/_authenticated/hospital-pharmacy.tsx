@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital";
@@ -9,13 +9,19 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Pill, Search, ChevronRight, ArrowLeft } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isPaidPrescription } from "@/lib/hospital-display";
 import { needsPharmacyVetting, canDispensePrescription } from "@/lib/pharmacy-workflow";
 import { ClipboardCheck, Clock3, CheckCircle2, Users, AlertTriangle, Package, TrendingUp, Wallet, ArrowRight } from "lucide-react";
 import StaffSessionBanner from "@/components/StaffSessionBanner";
 
+type PharmacySearch = { tab?: string };
+
 export const Route = createFileRoute("/_authenticated/hospital-pharmacy")({
+  // FIX: Declare ?tab= so TanStack Router keeps it and useSearch() updates on sidebar click
+  validateSearch: (search: Record<string, unknown>): PharmacySearch => {
+    const t = typeof search.tab === "string" ? search.tab : "dashboard";
+    return { tab: ["dashboard", "new", "pending", "paid"].includes(t) ? t : "dashboard" };
+  },
   head: () => ({ meta: [
     { title: "Hospital Pharmacy — D-Coramed" },
     { name: "description", content: "Hospital pharmacy station: view doctor prescriptions per visit, dispense medication and send the patient to billing." },
@@ -80,7 +86,6 @@ function isPendingLocal(rx: Rx) {
   return true;
 }
 
-// ===== FIXED: NHIS != HMO =====
 function getPayer(rx: Rx, pat: any) {
   const p = String(rx?.payer_type || pat?.payer_type || "").toLowerCase().trim();
   if (p === "nhis" || p === "nhia" || p.includes("nhis") || p.includes("nhia")) return "nhis";
@@ -122,35 +127,23 @@ function cleanMed(s: string) {
 function PharmacyStation() {
   const ctx = useHospital();
   const navigate = useNavigate();
+  // FIX: Single source of truth for tab = URL ?tab=. Sidebar is the ONLY menu.
+  const search = useSearch({ from: "/_authenticated/hospital-pharmacy" });
+  const tab = (search as PharmacySearch).tab || "dashboard";
+  const setTab = (next: string) => {
+    if (next === tab) return;
+    setSelectedEncounterId(null);
+    // FIX: Update URL so sidebar highlight + page stay in sync. No reload, no polling.
+    navigate({ to: "/hospital-pharmacy" as never, search: { tab: next } as never });
+  };
   const hospitalId = ctx.hospital?.id ?? null;
   const hospitalName = (ctx.hospital as any)?.name || "Hospital Pharmacy";
   const [rows, setRows] = useState<Encounter[]>([]);
   const [scripts, setScripts] = useState<Rx[]>([]);
   const [drugs, setDrugs] = useState<Drug[]>([]);
   const [tariff, setTariff] = useState<Map<string, number>>(new Map());
-  const [search, setSearch] = useState("");
+  const [searchText, setSearchText] = useState("");
   const [filterDept, setFilterDept] = useState<"ALL" | "NEW" | "PENDING" | "PAID">("ALL");
-  // ===== FIX ONLY: Read ?tab= from sidebar (dashboard / new / pending / paid) =====
-  const getTabFromUrl = () => {
-    try {
-      const t = new URLSearchParams(window.location.search).get("tab");
-      if (t && ["dashboard", "new", "pending", "paid"].includes(t)) return t;
-    } catch {}
-    return "dashboard";
-  };
-  const [tab, setTab] = useState(getTabFromUrl());
-  // Sync when sidebar is clicked while already on Pharmacy page (no full reload)
-  useEffect(() => {
-    const syncTab = () => {
-      const t = getTabFromUrl();
-      setTab((prev) => (prev === t ? prev : t));
-      // If a patient detail is open, go back to list so the new tab shows
-      if (t && ["dashboard", "new", "pending", "paid"].includes(t)) setSelectedEncounterId(null);
-    };
-    window.addEventListener("popstate", syncTab);
-    const id = setInterval(syncTab, 300);
-    return () => { window.removeEventListener("popstate", syncTab); clearInterval(id); };
-  }, []);
   const [selectedEncounterId, setSelectedEncounterId] = useState<string | null>(null);
   const [vetModal, setVetModal] = useState<{ rx: Rx; items: Rx[]; priced: { it: Rx; unit: number; qty: number; stock: number }[]; payer: string; pat: any } | null>(null);
   const [vetEdits, setVetEdits] = useState<Record<string, VetEdit>>({});
@@ -158,6 +151,9 @@ function PharmacyStation() {
   const [vetBusy, setVetBusy] = useState(false);
   const vetModalRef = useRef(false);
   useEffect(() => { vetModalRef.current = !!vetModal; }, [vetModal]);
+
+  // When sidebar changes ?tab= while a patient detail is open, go back to list so new tab shows
+  useEffect(() => { setSelectedEncounterId(null); }, [tab]);
 
   useEffect(() => {
     const role = String((ctx as any)?.staff?.role || (ctx as any)?.role || (ctx as any)?.userRole || "").toLowerCase();
@@ -213,7 +209,6 @@ function PharmacyStation() {
     }
     return null;
   };
-  // ===== FIXED STOCK MATCHING: Lonart / Artemether / Paracetamol now match even with long names =====
   const stockOfDrug = (med: string) => {
     const target = normName(med);
     const targetWords = target.split(" ").filter(w => w.length > 3 && !["tablet","capsule","syrup","and"].includes(w));
@@ -293,7 +288,6 @@ function PharmacyStation() {
     setDrugs((drugRows ?? []) as Drug[]);
     const ids = [...new Set(prescriptions.map((p) => p.encounter_id))];
     if (!ids.length) { setRows([]); setScripts([]); setLoading(false); setLoadError(null); return; }
-    // ===== FIXED: Fetch diagnosis with encounter so Pharmacy shows it =====
     const { data: enc, error: encounterError } = await supabase.from("hospital_encounters")
       .select("id, stage, hospital_patient_id, diagnosis, diagnosis_code, chief_complaint, patient:hospital_patients(mrn, full_name, nhis_id, hmo_name, hmo_provider, payer_type, hmo_enrollee_id)").eq("hospital_id", hospitalId)
       .in("id", ids).order("created_at", { ascending: false });
@@ -346,8 +340,6 @@ function PharmacyStation() {
     if (missingPrice.length) { toast.error(`No price for: ${missingPrice.map(x=>cleanMed(x.it.medication)).join(", ")} - Check spelling in drug store / tariff.`); return; }
     const edits: Record<string, VetEdit> = {};
     for (const p of priced) {
-      // FIXED: Always default to AVAILABLE - pharmacist can change to Out of Stock.
-      // Never force Out of Stock just because name matching returned 0.
       const s: VetEdit["stock_status"] = p.stock <= 0 ? "available" : p.stock < p.qty ? "low_stock" : "available";
       edits[p.it.id] = { stock_status: s, substitute: "", quantity: p.qty, unit: p.unit };
     }
@@ -379,7 +371,6 @@ function PharmacyStation() {
     for (const p of priced) {
       const e = vetEdits[p.it.id];
       if (!e) continue;
-      // FIXED: Don't block Available when system stock shows 0. Ask to confirm, then allow.
       if (p.stock <= 0 && (e.stock_status === "available" || e.stock_status === "low_stock")) {
         const ok = confirm(`${cleanMed(p.it.medication)} shows 0 in system stock.\n\nAre you SURE it is physically available in store?\n\nOK = Send to Cashier anyway\nCancel = Change it to Out of Stock`);
         if (!ok) return;
@@ -457,6 +448,8 @@ function PharmacyStation() {
       }
       setVetModal(null);
       await load();
+      // After vetting, go to Pending (where the patient now waits for payment)
+      if (sentCount > 0) setTab("pending");
     } catch (e: any) {
       toast.error(e.message);
     } finally { setVetBusy(false); }
@@ -470,7 +463,6 @@ function PharmacyStation() {
             <div>
               <div className="font-black text-base">Pharmacy Vetting Desk — Check Store, Price & Availability</div>
               <div className="text-sm font-bold mt-1">{vetModal.pat?.full_name} • MRN: {vetModal.pat?.mrn || "—"} • {vetModal.payer.toUpperCase()} {(vetModal.pat as any)?.nhis_id ? `• NHIS ID: ${(vetModal.pat as any).nhis_id}` : ""} {vetModal.pat?.hmo_name ? `• ${vetModal.pat.hmo_name}` : ""}</div>
-              {/* ===== DIAGNOSIS IN VET MODAL ===== */}
               <div className="mt-2 bg-white text-black rounded-lg px-3 py-2 text-sm">
                 <span className="font-bold">🩺 Diagnosis: </span>
                 <span className="font-black">{(rows.find(r=>r.id===vetModal.rx.encounter_id) as any)?.diagnosis || (rows.find(r=>r.id===vetModal.rx.encounter_id) as any)?.chief_complaint || "— Not recorded by Doctor"}</span>
@@ -504,7 +496,6 @@ function PharmacyStation() {
                   <div className="grid md:grid-cols-4 gap-3 mt-4">
                     <div>
                       <label className="text-[12px] font-black text-gray-700 uppercase">Availability *</label>
-                      {/* ===== AVAILABLE ALWAYS VISIBLE ===== */}
                       <select value={e.stock_status} onChange={(ev) => setVetEdit(it.id, "stock_status", ev.target.value)} className="w-full mt-1 rounded-lg border-2 border-blue-300 bg-white p-3 text-sm font-black">
                         <option value="available">✅ Available — Send to Cashier</option>
                         <option value="low_stock">⚠️ Low Stock — Still Dispense</option>
@@ -598,16 +589,18 @@ function PharmacyStation() {
     return billed;
   }, [scripts, rows]);
   const totalBilled = Object.values(revenueByPayer).reduce((a, b) => a + b, 0);
+  // FIX: Worklist filter now uses URL tab directly. No TabsContent mismatch.
+  // dashboard = show Dashboard ONLY. new/pending/paid = show worklist filtered to that tab.
   const tabScripts = scripts.filter((rx) => tab === "new" ? needsVetLocal(rx) : tab === "paid" ? isPaidLocal(rx) : tab === "pending" ? isPendingLocal(rx) : true);
   const visibleScripts = tabScripts.filter((rx) => {
-    if (!search) return true;
+    if (!searchText) return true;
     const pat = rows.find((e) => e.id === rx.encounter_id)?.patient;
-    return `${rx.medication} ${pat?.full_name || ""} ${pat?.mrn || ""}`.toLowerCase().includes(search.toLowerCase());
+    return `${rx.medication} ${pat?.full_name || ""} ${pat?.mrn || ""}`.toLowerCase().includes(searchText.toLowerCase());
   });
   const visibleRows = rows.filter((row) => visibleScripts.some((rx) => rx.encounter_id === row.id))
     .filter((row) => {
-      if (!search) return true;
-      return `${row.patient?.full_name || ""} ${row.patient?.mrn || ""}`.toLowerCase().includes(search.toLowerCase());
+      if (!searchText) return true;
+      return `${row.patient?.full_name || ""} ${row.patient?.mrn || ""}`.toLowerCase().includes(searchText.toLowerCase());
     });
   const selectedEncounter = rows.find((r) => r.id === selectedEncounterId) || null;
   const selectedItems = selectedEncounter ? scripts.filter((s) => s.encounter_id === selectedEncounter.id) : [];
@@ -689,11 +682,9 @@ function PharmacyStation() {
             <div>
               <div className="font-black text-lg" style={{ color: BLUE }}>{pat?.full_name || "Patient"}</div>
               <div className="text-xs text-gray-600 font-medium">MRN: {pat?.mrn || "—"} • {getPayer(selectedItems[0] as Rx, pat).toUpperCase()} {pat?.hmo_name ? `• ${pat.hmo_name}` : ""} {(pat as any)?.nhis_id ? `• NHIS: ${(pat as any).nhis_id}` : ""} • Visit {selectedEncounter.id.slice(0, 8)} • {selectedItems.length} medicine(s)</div>
-              {/* ===== DIAGNOSIS ON PATIENT PAGE ===== */}
               <div className="mt-2 bg-blue-50 border-2 border-blue-200 rounded-lg px-3 py-2 text-sm"><span className="font-black">🩺 Diagnosis: </span><span className="font-bold">{(selectedEncounter as any)?.diagnosis || (selectedEncounter as any)?.chief_complaint || "— Not recorded by Doctor"}</span>{(selectedEncounter as any)?.diagnosis_code ? <span className="ml-2 text-xs bg-blue-600 text-white px-2 py-0.5 rounded-full font-black">{(selectedEncounter as any).diagnosis_code}</span> : null}</div>
             </div>
           </div>
-          {/* REMOVED: NHIS Vetting → / Billing → buttons — Pharmacy does not do billing */}
         </div>
         <Card className="rounded-2xl border shadow-sm bg-white mt-3">
           <CardHeader className="pb-2"><CardTitle className="text-sm font-black">💊 Prescriptions — {pat?.full_name}</CardTitle></CardHeader>
@@ -749,21 +740,17 @@ function PharmacyStation() {
         <div>
           <div className="font-black text-lg" style={{ color: BLUE }}>{hospitalName} <span className="font-normal text-gray-500 text-sm">| HOSPITAL PHARMACY COMMAND CENTER</span></div>
           <div className="text-xs text-gray-600 font-medium">Doctor → Pharmacy (Store + Cost) → NHIS Drugs: Cashier 10% | HMO: NHIS Desk | Private: Cashier 100% → Dispense. NHIS Drugs NEVER go to NHIS Desk.</div>
+          <div className="text-xs font-black mt-2">Now showing: <span className="bg-[#0056D2] text-white px-2 py-0.5 rounded-full">{tab === "dashboard" ? "📊 Dashboard" : tab === "new" ? "🆕 New — Need Vetting" : tab === "pending" ? "⏳ Pending Dispensing" : "✅ Paid / Dispensed"}</span> <span className="text-gray-500 font-medium">— Use the left sidebar to switch. No duplicate tabs in page.</span></div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {/* REMOVED: NHIS Vetting → / Billing → / NHIS Desk — Pharmacy page has no billing buttons */}
           <button type="button" onClick={() => void load()} className="text-sm font-black px-5 py-3 rounded-full border-2 border-black bg-white text-black cursor-pointer">↻ REFRESH</button>
         </div>
       </div>
       <div className="text-xs text-gray-500 mt-2 flex gap-2 items-center">📅 {new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} • {new Date().toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })} WAT • {loading ? "Loading real data..." : `${scripts.length} prescriptions in system`} {loadError ? `• ${loadError}` : ""}</div>
-      <Tabs value={tab} onValueChange={(v) => { setTab(v); setSelectedEncounterId(null); }}>
-        <TabsList className="mt-3 bg-white border rounded-full p-1 flex flex-wrap h-auto">
-          <TabsTrigger value="dashboard" className="rounded-full text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white cursor-pointer">📊 Dashboard</TabsTrigger>
-          <TabsTrigger value="new" className="rounded-full text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white cursor-pointer">🆕 New — Need Vetting ({needsVetting.length})</TabsTrigger>
-          <TabsTrigger value="pending" className="rounded-full text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white cursor-pointer">⏳ Pending Dispensing ({pendingDispense.length})</TabsTrigger>
-          <TabsTrigger value="paid" className="rounded-full text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white cursor-pointer">✅ Paid / Dispensed ({paidDispensed.length})</TabsTrigger>
-        </TabsList>
-        <TabsContent value="dashboard" className="mt-3 space-y-3">
+
+      {/* FIX: NO in-page TabsList anymore. Sidebar is the ONLY menu. Render by URL tab only. */}
+      {tab === "dashboard" ? (
+        <div className="mt-3 space-y-3">
           <div className="grid lg:grid-cols-3 gap-3">
             <Card className="rounded-2xl border shadow-sm bg-white">
               <CardHeader className="pb-2"><CardTitle className="text-sm font-black">💊 Pharmacy Operations Overview</CardTitle></CardHeader>
@@ -856,7 +843,6 @@ function PharmacyStation() {
                 <div className="flex justify-between border rounded-xl p-2 bg-red-50"><span>⛔ Out of stock</span><b>{outOfStock.length} items</b></div>
                 <div className="flex justify-between border rounded-xl p-2 bg-amber-50"><span>📅 Expiring Soon</span><b>{expiring.length} items</b></div>
                 <div className="flex justify-between border rounded-xl p-2 bg-blue-50"><span>💊 High-alert: IV / IM doses in queue</span><b>{statOrders}</b></div>
-                {/* REMOVED: Open NHIS Vetting → button */}
               </CardContent>
             </Card>
           </div>
@@ -869,11 +855,12 @@ function PharmacyStation() {
             <span className="bg-emerald-100 rounded-full px-2 py-1 font-bold">5. Pharmacy dispenses</span>
             <span className="ml-auto text-gray-500">Patients waiting: <b className="text-black">{new Set(needsVetting.map((r) => r.encounter_id)).size}</b> • Outstanding partial: <b className="text-black">{naira(scripts.filter((s) => s.release_status === "partial").reduce((t, s) => t + (s.amount_due_kobo - s.amount_paid_kobo), 0))}</b></span>
           </div>
-        </TabsContent>
-        <TabsContent value={tab === "dashboard" ? "worklist" : tab} className="mt-3">
+        </div>
+      ) : (
+        <div className="mt-3">
           <div className="bg-white rounded-2xl border shadow-sm p-3 flex flex-wrap gap-2 items-center">
-            <div className="relative flex-1 min-w-[220px]"><Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" /><Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search patient name / MRN..." className="pl-9 rounded-full" /></div>
-            <span className="text-xs text-gray-500">Tap a patient name to open their page →</span>
+            <div className="relative flex-1 min-w-[220px]"><Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" /><Input value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search patient name / MRN..." className="pl-9 rounded-full" /></div>
+            <span className="text-xs text-gray-500">Tap a patient name to open their page → {tab === "new" ? "Then CHECK STORE to vet" : tab === "pending" ? "Then DISPENSE after payment" : "Then DISPENSE"}</span>
           </div>
           {visibleRows.length === 0 ? <Card className="mt-3"><CardContent className="p-6 text-sm text-muted-foreground">No patients waiting in this list. {tab === "pending" ? "Pending means vetted but not yet paid at Cashier — vet a patient first and they will appear here." : ""}</CardContent></Card> : null}
           <div className="grid md:grid-cols-2 gap-3 mt-3">
@@ -902,8 +889,8 @@ function PharmacyStation() {
               );
             })}
           </div>
-        </TabsContent>
-      </Tabs>
+        </div>
+      )}
       {(() => {
         const owing = scripts.filter((s) => s.release_status === "partial" && s.status !== "dispensed" || (s.release_status === "partial" && s.amount_paid_kobo < s.amount_due_kobo));
         if (!owing.length) return null;
