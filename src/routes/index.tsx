@@ -95,7 +95,7 @@ function Landing() {
   const [demo, setDemo] = useState(false);
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
-      <PublicNav brandName="D-Coramed" clientLabel="Vicar Hospital, Abuja" />
+      <PublicNav brandName="D-Coramed" />
       <Hero />
       <VideoSection />
       <MetricsTicker />

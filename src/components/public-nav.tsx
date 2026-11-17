@@ -14,7 +14,7 @@ export const PUBLIC_NAV = [
   { label: "Compliance", to: "/privacy-and-terms-and-compliance" as const },
 ];
 
-export function PublicNav({ clientLabel, brandName = "D-CORAMED" }: { clientLabel?: string; brandName?: string }) {
+export function PublicNav({ brandName = "D-CORAMED" }: { brandName?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <header className="sticky top-0 z-40 bg-brand-cream/90 backdrop-blur-xl text-brand-cream-foreground border-b border-brand-cream-foreground/10">
@@ -60,8 +60,6 @@ export function PublicNav({ clientLabel, brandName = "D-CORAMED" }: { clientLabe
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </Button>
       </div>
-
-      {clientLabel && <div className="border-t border-border bg-secondary/40 px-4 py-2 text-center text-xs font-medium text-primary">Client: {clientLabel}</div>}
 
       {open && (
         <div className="lg:hidden border-t border-brand-cream-foreground/10 px-4 pb-4 pt-2 space-y-1">
