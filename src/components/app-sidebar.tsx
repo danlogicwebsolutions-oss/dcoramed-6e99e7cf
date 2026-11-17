@@ -12,7 +12,7 @@ import { BookOpen, LayoutDashboard, CalendarDays, Users, FlaskConical, Pill, Shi
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { useHospitalAccount } from "@/hooks/use-hospital-account";
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useWorkspaceNavigation } from "@/components/workspace-navigation";
 import { useHospital } from "@/hooks/use-hospital";
 
@@ -210,6 +210,8 @@ const ROLE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
 
 function MenuItemWithDropdown({ item, active, collapsed, pathname }: { item: Item; active: boolean; collapsed: boolean; pathname: string }) {
   const [expanded, setExpanded] = useState(active);
+  // FIX: Sync expanded when active changes (sidebar click). Before it stayed stuck on first render.
+  useEffect(() => { if (active) setExpanded(true); }, [active]);
   if (item.isDropdown) return <SidebarMenuItem>
     <SidebarMenuButton onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent">
       {item.icon && <item.icon className="h-4 w-4" />}<span>{item.title}</span><ChevronDown className={`ml-auto h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
@@ -217,7 +219,6 @@ function MenuItemWithDropdown({ item, active, collapsed, pathname }: { item: Ite
     {expanded && !collapsed && <SidebarMenu className="ml-3 border-l border-sidebar-border pl-2">{item.options?.map((option) => <MenuItemWithDropdown key={option.title} item={option} active={pathname === option.to} collapsed={false} pathname={pathname} />)}</SidebarMenu>}
   </SidebarMenuItem>;
   const content = <>{item.icon && <item.icon className="h-4 w-4 shrink-0" />}<span className="whitespace-normal">{item.title}</span></>;
-  // FIXED: Was hard-coded to /hospital-billing for all search items. Now uses item.to + item.search
   return <SidebarMenuItem><SidebarMenuButton asChild isActive={active} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground">{item.search ? <Link to={item.to} search={item.search} className="flex gap-3 px-3">{content}</Link> : <Link to={item.to} className="flex gap-3 px-3">{content}</Link>}</SidebarMenuButton></SidebarMenuItem>;
 }
 
@@ -237,6 +238,7 @@ export function AppSidebar() {
   if (isHospital && (hospital.jobRole === "nhis_front_desk" || hospital.jobRole === "nhis_billing_officer")) key = "hospital_nhis";
   // ===== PHARMACY OVERRIDE (must be LAST so it wins): On /hospital-pharmacy show ONLY the 4 Pharmacy items =====
   if (pathname === "/hospital-pharmacy" || pathname.startsWith("/hospital-pharmacy")) key = "hospital_pharmacy";
+  const isPharmacy = key === "hospital_pharmacy";
   
   const allowedItem = () => true;
   const groups = MENUS[key].map(group => ({ ...group, items: group.items.filter(allowedItem).map(item => ({ ...item, options: item.options?.filter(allowedItem) })) })).filter(group => group.items.length > 0);
@@ -268,8 +270,25 @@ export function AppSidebar() {
         </Link>
       </SidebarHeader>
       <SidebarContent className="gap-1 py-2">
-        {key === "hospital_doctor" ? <SidebarGroup className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => <MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} />)}</SidebarMenu></SidebarGroupContent></SidebarGroup> : groups.map((group) => <SidebarGroup key={group.label} className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2"><MenuItemWithDropdown item={{ title: group.label, to: "", icon: ROLE_ICON[key], isDropdown: true, options: group.items }} active={group.items.some((item) => isActive(item))} collapsed={collapsed} pathname={pathname} /></SidebarMenu></SidebarGroupContent></SidebarGroup>)}
-        <div ref={workspaceNavigation?.setTarget} className="group-data-[collapsible=icon]:hidden" />
+        {/* FIX: Pharmacy = FLAT list, NO dropdown group, NO duplicate. Other pages = old grouped dropdowns. */}
+        {isPharmacy ? (
+          <SidebarGroup className="py-1.5">
+            <SidebarGroupLabel className="px-3 text-[11px] font-black uppercase tracking-widest">Pharmacy Workspace</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-1 px-2">
+                {groups.flatMap((g) => g.items).map((item) => (
+                  <MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} />
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ) : key === "hospital_doctor" ? (
+          <SidebarGroup className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => <MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} />)}</SidebarMenu></SidebarGroupContent></SidebarGroup>
+        ) : (
+          groups.map((group) => <SidebarGroup key={group.label} className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2"><MenuItemWithDropdown item={{ title: group.label, to: "", icon: ROLE_ICON[key], isDropdown: true, options: group.items }} active={group.items.some((item) => isActive(item))} collapsed={collapsed} pathname={pathname} /></SidebarMenu></SidebarGroupContent></SidebarGroup>)
+        )}
+        {/* FIX: Do NOT render workspaceNavigation target on Pharmacy — it injects the duplicate "Current workspace" menu seen in video. Other pages keep it. */}
+        {!isPharmacy && <div ref={workspaceNavigation?.setTarget} className="group-data-[collapsible=icon]:hidden" />}
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border/30 pt-2 pb-3">
         {!collapsed && user && (
