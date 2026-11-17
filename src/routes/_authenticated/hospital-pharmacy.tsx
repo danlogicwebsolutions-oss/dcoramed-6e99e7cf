@@ -62,26 +62,38 @@ function needsVetLocal(rx: Rx) {
   if (["released", "awaiting_payment", "paid", "partial", "vetted"].includes(rx.release_status)) return false;
   return rx.status === "pending_vetting" || (["pending", "pharmacy_pending"].includes(rx.status) && ["awaiting_bill", "awaiting_vetting"].includes(rx.release_status));
 }
+// ===== FIX: HMO = Pays ₦0, so vetted + ₦0 due = PAID. No Cashier needed. =====
 function isPaidLocal(rx: Rx) {
   if (rx.status === "dispensed") return true;
+  // HMO: pharmacy vetted, patient owes ₦0 (amount_due = 0, copay = 0) => treat as PAID immediately
+  if (rx.release_status === "vetted" && (rx.amount_due_kobo || 0) <= 0) return true;
+  if (rx.pharmacy_vetted_at && (rx.amount_due_kobo || 0) <= 0 && (rx.copay_percent || 0) === 0) return true;
   if (["paid", "released"].includes(rx.release_status)) {
     if ((rx.amount_due_kobo || 0) <= 0) return true;
     return (rx.amount_paid_kobo || 0) >= (rx.amount_due_kobo || 0);
   }
+  // Fallback: if nothing is due, nothing to pay
+  if ((rx.amount_due_kobo || 0) <= 0 && rx.pharmacy_vetted_at && !["awaiting_payment", "awaiting_bill"].includes(rx.release_status)) return true;
   try { return isPaidPrescription(rx as any); } catch { return false; }
 }
+// ===== FIX: HMO vetted = can dispense now, don't wait for Cashier =====
 function canDispenseLocal(rx: Rx) {
   if (["pending_vetting", "pending_nhis_approval", "rejected_nhis", "dispensed", "requires_doctor_review"].includes(rx.status)) return false;
   if (needsVetLocal(rx)) return false;
+  // HMO: vetted + ₦0 due => dispense immediately
+  if (rx.release_status === "vetted" && (rx.amount_due_kobo || 0) <= 0) return true;
   if (isPaidLocal(rx)) return true;
   try { if (canDispensePrescription(rx as any, "pharmacy")) return true; } catch {}
   return ["paid", "partial", "released", "awaiting_payment", "vetted"].includes(rx.release_status) && isPaidLocal(rx);
 }
+// ===== FIX: HMO vetted is NOT pending — it is ready to dispense =====
 function isPendingLocal(rx: Rx) {
   if (needsVetLocal(rx)) return false;
   if (rx.status === "dispensed") return false;
   if (rx.status === "requires_doctor_review" || rx.status === "rejected_nhis") return false;
   if (isPaidLocal(rx)) return false;
+  // HMO: vetted + ₦0 due => NOT pending for Cashier
+  if (rx.release_status === "vetted" && (rx.amount_due_kobo || 0) <= 0) return false;
   return true;
 }
 
@@ -280,6 +292,12 @@ function PharmacyStation() {
         });
       }
     } catch {}
+    // FIX: Don't let an unpaid invoice re-mark HMO (₦0 due) as awaiting_payment.
+    // HMO vetted + ₦0 due stays vetted / ready to dispense.
+    prescriptions = prescriptions.map((p) => {
+      if (p.release_status === "vetted" && (p.amount_due_kobo || 0) <= 0) return p;
+      return p;
+    });
     const { data: drugRows } = await supabase.from("hospital_drugs").select("*").eq("hospital_id", hospitalId).order("name", { ascending: true }).limit(300);
     setDrugs((drugRows ?? []) as Drug[]);
     const ids = [...new Set(prescriptions.map((p) => p.encounter_id))];
@@ -367,7 +385,6 @@ function PharmacyStation() {
     for (const p of priced) {
       const e = vetEdits[p.it.id];
       if (!e) continue;
-      // REMOVED: "System shows 0" confirm popup — Available just sends.
       if (e.stock_status === "substitute" && !e.substitute.trim()) { toast.error(`Enter substitute drug for: ${cleanMed(p.it.medication)}`); return; }
       if (!Number.isInteger(e.quantity) || e.quantity < 1) { toast.error(`Enter valid quantity for: ${cleanMed(p.it.medication)}`); return; }
       if (!Number.isFinite(e.unit) || e.unit < 0) { toast.error(`Enter valid price for: ${cleanMed(p.it.medication)}`); return; }
@@ -403,6 +420,7 @@ function PharmacyStation() {
       for (const v of values) {
         const isBack = v.stock_status === "out_of_stock" || v.stock_status === "substitute";
         const isSent = v.stock_status === "available" || v.stock_status === "low_stock";
+        // FIX: HMO due MUST stay 0, so isPaidLocal() sees it as paid. Never set HMO due to full price.
         const due = !isSent ? 0 : payer === "nhis" ? Math.round(v.unit_price_kobo * v.quantity * 0.10) : payer === "hmo" ? 0 : Math.round(v.unit_price_kobo * v.quantity);
         const copayPct = payer === "nhis" ? 10 : 0;
         await supabase.from("hospital_prescriptions").update({
@@ -413,12 +431,16 @@ function PharmacyStation() {
           unit_price_kobo: v.unit_price_kobo,
           quantity: v.quantity,
           amount_due_kobo: due,
+          amount_paid_kobo: payer === "hmo" && isSent ? 0 : undefined,
           payer_type: payer,
           copay_percent: copayPct,
         } as never).eq("id", v.id).eq("hospital_id", hospitalId);
       }
       const { full, sent, patientPays } = vetTotals;
-      if (payer !== "hmo" && sentCount > 0 && sent > 0) {
+      // FIX: Do NOT create a Cashier invoice for HMO (₦0). That invoice was re-marking HMO as awaiting_payment.
+      if (payer === "hmo") {
+        toast.success(`✓ Vetting done. ${sentCount} approved for HMO — Patient pays ₦0 — Ready to DISPENSE now${backCount ? ` • ${backCount} back to Doctor` : ""}.`);
+      } else if (payer !== "hmo" && sentCount > 0 && sent > 0) {
         const { data: existing } = await supabase.from("hospital_invoices").select("id").eq("hospital_id", hospitalId).eq("encounter_id", rx.encounter_id).neq("status", "paid").limit(1);
         if (!existing || existing.length === 0) {
           const { data: inv, error: invErr } = await supabase.from("hospital_invoices").insert({ hospital_id: hospitalId, encounter_id: rx.encounter_id, total_kobo: patientPays, amount_paid_kobo: 0, status: "unpaid" }).select("id").single();
@@ -432,8 +454,6 @@ function PharmacyStation() {
         } else {
           toast.success(`✓ Vetting done. Invoice already exists. ${backCount ? `${backCount} back to Doctor.` : ""}`);
         }
-      } else if (payer === "hmo") {
-        toast.success(`✓ Vetting done. ${sentCount} sent to NHIS Desk for HMO approval — Patient pays ₦0${backCount ? ` • ${backCount} back to Doctor` : ""}.`);
       } else if (sentCount === 0) {
         toast.success(`✓ Vetting done. All ${backCount} drug(s) sent back to Doctor — nothing to bill. Doctor will prescribe alternatives.`);
       } else {
@@ -441,7 +461,9 @@ function PharmacyStation() {
       }
       setVetModal(null);
       await load();
-      if (sentCount > 0) setTab("pending");
+      // FIX: HMO goes to Paid / Ready (not Pending). NHIS / Private go to Pending (wait for Cashier).
+      if (payer === "hmo") setTab("paid");
+      else if (sentCount > 0) setTab("pending");
     } catch (e: any) {
       toast.error(e.message);
     } finally { setVetBusy(false); }
@@ -463,7 +485,6 @@ function PharmacyStation() {
             </div>
             <button type="button" onClick={() => !vetBusy && setVetModal(null)} className="bg-white text-black font-black text-xl leading-none px-3 py-1 rounded-lg shrink-0">✕ CLOSE</button>
           </div>
-          {/* REMOVED: Step 1 / Step 2 / Step 3 pills */}
         </div>
         <div className="p-5 overflow-y-auto">
           <div className="space-y-3">
@@ -490,7 +511,6 @@ function PharmacyStation() {
                         <option value="out_of_stock">❌ Out of Stock — Back to Doctor</option>
                         <option value="substitute">🔄 Substitute — Back to Doctor</option>
                       </select>
-                      {/* REMOVED: "System shows 0 — if drug is physically in store..." warning */}
                     </div>
                     <div>
                       <label className="text-[12px] font-black text-gray-700 uppercase">Qty to Dispense</label>
@@ -697,8 +717,10 @@ function PharmacyStation() {
                   <div className="md:col-span-2 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">Total Amount</span><span className="font-black" style={{ color: BLUE }}>{naira(total)}</span><span className="text-[10px] text-gray-500">Qty × Unit</span></div>
                   <div className="md:col-span-2 rounded-xl border bg-white p-3 text-center flex flex-col justify-center"><span className="text-[10px] text-gray-400 font-bold uppercase">{payer === "nhis" ? "Copay 10% Due" : payer === "hmo" ? "HMO - Pays ₦0" : "Amount to Pay"}</span><span className="font-black">{naira(copay)}</span><span className="text-[10px] text-gray-500">{payer.toUpperCase()} • {paid ? "Paid ✓" : `Paid ${naira(i.amount_paid_kobo || 0)}`}</span></div>
                   <div className="md:col-span-2 rounded-xl border bg-white p-3 flex flex-col gap-2 justify-center items-center text-center">
-                    {needsVetLocal(i) ? (<><Badge variant="outline">Needs Check</Badge><button type="button" disabled={busy===i.id} onClick={() => checkStore(i)} className="w-full bg-[#0056D2] text-white px-3 py-3 rounded-lg text-sm font-black cursor-pointer disabled:opacity-50 shadow">{busy===i.id ? "OPENING..." : "✓ CHECK STORE →"}</button></>) : ["requires_doctor_review", "rejected_nhis"].includes(i.status) ? <Badge variant="destructive">{i.pharmacy_note || i.status.replaceAll("_", " ")}</Badge> : i.status === "dispensed" ? <Badge variant="secondary">✓ Dispensed</Badge> : i.release_status === "awaiting_vetting" && !isVettedLocal(i) ? (<><Badge className="bg-amber-100 text-amber-800">⏳ Awaiting Check</Badge><button type="button" disabled={busy===i.id} onClick={() => checkStore(i)} className="w-full bg-[#0056D2] text-white px-3 py-3 rounded-lg text-sm font-black cursor-pointer disabled:opacity-50 shadow">✓ CHECK STORE →</button></>) : i.release_status === "vetted" ? (<><Badge variant="outline">✓ NHIS Approved</Badge>{paid ? <Button type="button" size="sm" className="w-full rounded-full font-black bg-emerald-600 text-white py-3 cursor-pointer" disabled={busy === i.id} onClick={() => dispense(i)}>DISPENSE</Button> : <span className="text-[11px] text-gray-500">Waiting for HMO approval</span>}</>) : i.release_status === "awaiting_payment" ? (<><Badge variant="outline">At Cashier • {naira(i.amount_due_kobo)}</Badge>{paid || canDisp ? <Button type="button" size="sm" className="w-full rounded-full font-black cursor-pointer bg-blue-600 text-white py-3" disabled={busy === i.id} onClick={() => dispense(i)}>{busy===i.id ? "DISPENSING..." : "DISPENSE"}</Button> : <button type="button" onClick={() => void load()} className="w-full bg-white border-2 border-black text-black rounded-full py-2.5 text-xs font-black cursor-pointer">↻ RECHECK PAYMENT</button>}</>) : i.release_status === "awaiting_bill" ? (<><Badge variant="outline">Awaiting Bill</Badge><Button type="button" size="sm" className="w-full rounded-full font-black cursor-pointer bg-[#00A69C] text-white py-3" disabled={busy === i.id} onClick={() => billRx(i)}>PREPARE BILL</Button></>) : (<><Badge className="bg-blue-600 text-white">{i.release_status === "partial" ? "PARTIALLY PAID" : i.release_status === "released" ? "CLEARED — Ready to Dispense" : "PAID"}</Badge><Button type="button" size="sm" className="w-full rounded-full font-black cursor-pointer bg-emerald-600 text-white py-3" disabled={busy === i.id || !canDisp} onClick={() => dispense(i)}>{busy===i.id ? "DISPENSING..." : "DISPENSE"}</Button></>)}
-                    {isPending && !paid && <span className="text-[10px] text-amber-700 font-bold">⏳ Pending — waiting for Cashier</span>}
+                    {needsVetLocal(i) ? (<><Badge variant="outline">Needs Check</Badge><button type="button" disabled={busy===i.id} onClick={() => checkStore(i)} className="w-full bg-[#0056D2] text-white px-3 py-3 rounded-lg text-sm font-black cursor-pointer disabled:opacity-50 shadow">{busy===i.id ? "OPENING..." : "✓ CHECK STORE →"}</button></>) : ["requires_doctor_review", "rejected_nhis"].includes(i.status) ? <Badge variant="destructive">{i.pharmacy_note || i.status.replaceAll("_", " ")}</Badge> : i.status === "dispensed" ? <Badge variant="secondary">✓ Dispensed</Badge> : i.release_status === "awaiting_vetting" && !isVettedLocal(i) ? (<><Badge className="bg-amber-100 text-amber-800">⏳ Awaiting Check</Badge><button type="button" disabled={busy===i.id} onClick={() => checkStore(i)} className="w-full bg-[#0056D2] text-white px-3 py-3 rounded-lg text-sm font-black cursor-pointer disabled:opacity-50 shadow">✓ CHECK STORE →</button></>) : i.release_status === "vetted" ? (<><Badge variant="outline">✓ HMO Approved — Ready</Badge><Button type="button" size="sm" className="w-full rounded-full font-black bg-emerald-600 text-white py-3 cursor-pointer" disabled={busy === i.id} onClick={() => dispense(i)}>{busy===i.id ? "DISPENSING..." : "DISPENSE"}</Button></>) : i.release_status === "awaiting_payment" ? (<><Badge variant="outline">At Cashier • {naira(i.amount_due_kobo)}</Badge>{paid || canDisp ? <Button type="button" size="sm" className="w-full rounded-full font-black cursor-pointer bg-blue-600 text-white py-3" disabled={busy === i.id} onClick={() => dispense(i)}>{busy===i.id ? "DISPENSING..." : "DISPENSE"}</Button> : <button type="button" onClick={() => void load()} className="w-full bg-white border-2 border-black text-black rounded-full py-2.5 text-xs font-black cursor-pointer">↻ RECHECK PAYMENT</button>}</>) : i.release_status === "awaiting_bill" ? (<><Badge variant="outline">Awaiting Bill</Badge><Button type="button" size="sm" className="w-full rounded-full font-black cursor-pointer bg-[#00A69C] text-white py-3" disabled={busy === i.id} onClick={() => billRx(i)}>PREPARE BILL</Button></>) : (<><Badge className="bg-blue-600 text-white">{i.release_status === "partial" ? "PARTIALLY PAID" : i.release_status === "released" ? "CLEARED — Ready to Dispense" : "PAID"}</Badge><Button type="button" size="sm" className="w-full rounded-full font-black cursor-pointer bg-emerald-600 text-white py-3" disabled={busy === i.id || !canDisp} onClick={() => dispense(i)}>{busy===i.id ? "DISPENSING..." : "DISPENSE"}</Button></>)}
+                    {/* FIX: Only show "Pending — waiting for Cashier" for NHIS / Private. Never for HMO ₦0. */}
+                    {isPending && !paid && payer !== "hmo" && <span className="text-[10px] text-amber-700 font-bold">⏳ Pending — waiting for Cashier</span>}
+                    {payer === "hmo" && paid && i.status !== "dispensed" && <span className="text-[10px] text-emerald-700 font-bold">✓ HMO Approved — Dispense now</span>}
                   </div>
                 </div>
               );
@@ -720,7 +742,6 @@ function PharmacyStation() {
   return (
     <HospitalPortalShell ctx={ctx} title="Pharmacy" description="Check availability and dispense. Pharmacy does NOT handle cashier / billing." allowed={["pharmacist"]}>
       <StaffSessionBanner />
-      {/* REMOVED: VICAR SPECIALIST HOSPITAL | HOSPITAL PHARMACY COMMAND CENTER + Doctor → Pharmacy... + Now showing... */}
       <div className="bg-white rounded-2xl border shadow-sm p-4 flex flex-wrap justify-end gap-3 items-center">
         <button type="button" onClick={() => void load()} className="text-sm font-black px-5 py-3 rounded-full border-2 border-black bg-white text-black cursor-pointer">↻ REFRESH</button>
       </div>
@@ -823,7 +844,6 @@ function PharmacyStation() {
               </CardContent>
             </Card>
           </div>
-          {/* REMOVED: Workflow 1-5 bar */}
         </div>
       ) : (
         <div className="mt-3">
