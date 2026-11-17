@@ -49,11 +49,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
   ],
-  nurse: [
-    { label: "Care", items: [
-      { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
-    ]},
-  ],
+  nurse: [ { label: "Care", items: [ { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard }, ]}, ],
   hmo: [
     { label: "Health plan", items: [
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
@@ -61,18 +57,19 @@ const MENUS: Record<string, Group[]> = {
       { title: "Payments & Receipts", to: "/payments", icon: Receipt },
     ]},
   ],
-  // ===== PHARMACY WORKSPACE — ONLY these 4 show when on /hospital-pharmacy =====
   hospital_pharmacy: [
     { label: "Pharmacy Workspace", items: [
       { title: "📊 Dashboard", to: "/hospital-pharmacy", search: { tab: "dashboard" }, icon: LayoutDashboard },
       { title: "🆕 New — Need Vetting", to: "/hospital-pharmacy", search: { tab: "new" }, icon: Pill },
       { title: "⏳ Pending Dispensing", to: "/hospital-pharmacy", search: { tab: "pending" }, icon: ClipboardList },
       { title: "✅ Paid / Dispensed", to: "/hospital-pharmacy", search: { tab: "paid" }, icon: CheckCircle2 },
+      { title: "📜 Dispense History", to: "/hospital-pharmacy", search: { tab: "history" }, icon: ScrollText },
     ]},
   ],
-  // ===== NHIS WORKSPACE — ONLY these show when on /hospital-nhis-desk =====
+  // ===== NHIS WORKSPACE — Front Desk + Billing + Patients + Captured + Register ALL TOGETHER =====
   hospital_nhis_workspace: [
     { label: "NHIS / HMO Workspace", items: [
+      { title: "🏥 NHIS Front Desk", to: "/hospital-nhis-desk", search: { tab: "frontdesk" }, icon: ClipboardList },
       { title: "📊 Dashboard", to: "/hospital-nhis-desk", search: { tab: "dashboard" }, icon: LayoutDashboard },
       { title: "🔍 Vetting (Real Queue)", to: "/hospital-nhis-desk", search: { tab: "vetting" }, icon: ShieldCheck },
       { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" }, icon: Users },
@@ -108,6 +105,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Surgical OT WHO", to: "/hospital-surgical-ot", icon: Scissors },
       { title: "Equipment", to: "/hospital-equipment", icon: Wrench },
       { title: "Pharmacy", to: "/hospital-pharmacy", icon: Pill },
+      { title: "📜 Pharmacy Dispense History", to: "/hospital-pharmacy", search: { tab: "history" }, icon: ScrollText },
       { title: "Pharmacy POS", to: "/hospital-pos", icon: Pill },
       { title: "Inventory", to: "/hospital-inventory", icon: Boxes },
       { title: "Telemedicine", to: "/hospital-telemedicine", icon: Video },
@@ -127,6 +125,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Drug Store", to: "/hospital-inventory", icon: Boxes },
       { title: "Accounts & Finance", to: "/hospital-accounts", icon: Calculator },
       { title: "Billing Dashboard", to: "/hospital-billing", icon: LayoutDashboard },
+      { title: "🏥 NHIS Front Desk", to: "/hospital-nhis-desk", search: { tab: "frontdesk" }, icon: ClipboardList },
       { title: "NHIS Desk", to: "/hospital-nhis-desk", icon: LayoutDashboard },
       { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" }, icon: Users },
       { title: "📜 Approval History", to: "/hospital-nhis-desk", search: { tab: "history" }, icon: ScrollText },
@@ -145,11 +144,13 @@ const MENUS: Record<string, Group[]> = {
       { title: "Patient Monitoring", to: "/hospital-icu", icon: HeartPulse },
       { title: "Billing", to: "/hospital-billing", icon: Calculator, isDropdown: true, options: [
         { title: "Billing Dashboard", to: "/hospital-billing" },
+        { title: "🏥 NHIS Front Desk", to: "/hospital-nhis-desk", search: { tab: "frontdesk" } },
         { title: "NHIS & HMO Vetting", to: "/hospital-nhis-vetting" },
         { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" } },
         { title: "📜 Approval History", to: "/hospital-nhis-desk", search: { tab: "history" } },
         { title: "🧾 Captured Bills", to: "/hospital-nhis-desk", search: { tab: "captured" } },
         { title: "➕ Register Patient", to: "/hospital-nhis-desk", search: { tab: "register" } },
+        { title: "📜 Pharmacy Dispense History", to: "/hospital-pharmacy", search: { tab: "history" } },
         { title: "Vetting Queue", to: "/hospital-billing" },
         { title: "Pending Review", to: "/hospital-billing/pending" },
         { title: "Rejected Claims", to: "/hospital-billing/rejected" },
@@ -161,13 +162,14 @@ const MENUS: Record<string, Group[]> = {
   ],
   hospital_nhis: [
     { label: "NHIS / HMO", items: [
+      { title: "🏥 NHIS Front Desk", to: "/hospital-nhis-desk", search: { tab: "frontdesk" }, icon: ClipboardList },
       { title: "📊 NHIS Desk Dashboard", to: "/hospital-nhis-desk", search: { tab: "dashboard" }, icon: LayoutDashboard },
       { title: "🔍 Vetting (Real Queue)", to: "/hospital-nhis-desk", search: { tab: "vetting" }, icon: ShieldCheck },
       { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" }, icon: Users },
       { title: "📜 Approval History", to: "/hospital-nhis-desk", search: { tab: "history" }, icon: ScrollText },
       { title: "🧾 Captured Bills", to: "/hospital-nhis-desk", search: { tab: "captured" }, icon: Receipt },
       { title: "➕ Register Patient", to: "/hospital-nhis-desk", search: { tab: "register" }, icon: Users },
-      { title: "NHIS Front Desk", to: "/hospital-reception", icon: ClipboardList },
+      { title: "NHIS Front Desk (Reception)", to: "/hospital-reception", icon: ClipboardList },
       { title: "NHIS & HMO Vetting", to: "/hospital-nhis-vetting", icon: Calculator },
       { title: "Pending Vetting", to: "/hospital-nhis-vetting", icon: Receipt },
       { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
@@ -238,7 +240,6 @@ const ROLE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   hospital_pharmacy: Pill, hospital_nhis_workspace: ClipboardList,
 };
 
-// FIX: Dropdown children now also respect ?tab= for active state.
 function isItemActive(item: Item, pathname: string, searchTab: string | undefined) {
   if (pathname !== item.to) return false;
   if (!item.search) return true;
@@ -268,7 +269,6 @@ export function AppSidebar() {
   const { primaryRole, profile, user, signOut } = useAuth();
   const { isHospital } = useHospitalAccount();
   const hospital = useHospital();
-
   let key = menuKeyFor(primaryRole);
   if (isHospital && key === "doctor") key = "hospital_doctor";
   if (isHospital && key === "nurse") key = "hospital_nurse";
@@ -278,42 +278,21 @@ export function AppSidebar() {
   const isPharmacy = key === "hospital_pharmacy";
   const isNhis = key === "hospital_nhis_workspace";
   const isFlatWorkspace = isPharmacy || isNhis;
-  
   const allowedItem = () => true;
   const groups = MENUS[key].map(group => ({ ...group, items: group.items.filter(allowedItem).map(item => ({ ...item, options: item.options?.filter(allowedItem) })) })).filter(group => group.items.length > 0);
   const RoleIcon = ROLE_ICON[key];
   const isActive = (item: Item) => isItemActive(item, pathname, searchTab);
-
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border/40">
       <SidebarHeader className="border-b border-sidebar-border/30 pb-3">
         <Link to={isHospital && hospital.jobRole === "hospital_admin" ? "/hospital" : "/dashboard"} className="flex items-center gap-3 px-2 py-2.5">
-          <div className="relative shrink-0 rounded-lg bg-sidebar-accent/60 p-1.5 backdrop-blur-sm">
-            <img src={logo} alt="" className="relative h-7 w-7" />
-          </div>
-          {!collapsed && (
-            <div className="leading-tight min-w-0">
-              <div className="font-bold text-sidebar-foreground text-sm tracking-wide truncate">{hospital.hospital?.name?.toUpperCase() || "VICAR SPECIALIST HOSPITAL"}</div>
-              <div className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-sidebar-foreground/80">
-                <RoleIcon className="h-3 w-3" />
-                {primaryRole ? ROLE_LABEL[primaryRole] : "Account"}
-              </div>
-            </div>
-          )}
+          <div className="relative shrink-0 rounded-lg bg-sidebar-accent/60 p-1.5 backdrop-blur-sm"><img src={logo} alt="" className="relative h-7 w-7" /></div>
+          {!collapsed && (<div className="leading-tight min-w-0"><div className="font-bold text-sidebar-foreground text-sm tracking-wide truncate">{hospital.hospital?.name?.toUpperCase() || "VICAR SPECIALIST HOSPITAL"}</div><div className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-sidebar-foreground/80"><RoleIcon className="h-3 w-3" />{primaryRole ? ROLE_LABEL[primaryRole] : "Account"}</div></div>)}
         </Link>
       </SidebarHeader>
       <SidebarContent className="gap-1 py-2">
         {isFlatWorkspace ? (
-          <SidebarGroup className="py-1.5">
-            <SidebarGroupLabel className="px-3 text-[11px] font-black uppercase tracking-widest">{isNhis ? "NHIS / HMO Workspace" : "Pharmacy Workspace"}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu className="gap-1 px-2">
-                {groups.flatMap((g) => g.items).map((item) => (
-                  <MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} searchTab={searchTab} />
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
+          <SidebarGroup className="py-1.5"><SidebarGroupLabel className="px-3 text-[11px] font-black uppercase tracking-widest">{isNhis ? "NHIS / HMO Workspace" : "Pharmacy Workspace"}</SidebarGroupLabel><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => (<MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} searchTab={searchTab} />))}</SidebarMenu></SidebarGroupContent></SidebarGroup>
         ) : key === "hospital_doctor" ? (
           <SidebarGroup className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => <MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} searchTab={searchTab} />)}</SidebarMenu></SidebarGroupContent></SidebarGroup>
         ) : (
@@ -322,15 +301,8 @@ export function AppSidebar() {
         {!isFlatWorkspace && <div ref={workspaceNavigation?.setTarget} className="group-data-[collapsible=icon]:hidden" />}
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border/30 pt-2 pb-3">
-        {!collapsed && user && (
-          <div className="px-3 pb-2 text-[11px] text-sidebar-foreground/70 truncate">
-            {profile?.full_name ?? user.email}
-          </div>
-        )}
-        <Button variant="ghost" size="sm" onClick={signOut} className="justify-start h-9 px-3 mx-2">
-          <LogOut className="h-4 w-4" />
-          {!collapsed && <span className="ml-2 text-[13px]">Sign out</span>}
-        </Button>
+        {!collapsed && user && (<div className="px-3 pb-2 text-[11px] text-sidebar-foreground/70 truncate">{profile?.full_name ?? user.email}</div>)}
+        <Button variant="ghost" size="sm" onClick={signOut} className="justify-start h-9 px-3 mx-2"><LogOut className="h-4 w-4" />{!collapsed && <span className="ml-2 text-[13px]">Sign out</span>}</Button>
       </SidebarFooter>
     </Sidebar>
   );
