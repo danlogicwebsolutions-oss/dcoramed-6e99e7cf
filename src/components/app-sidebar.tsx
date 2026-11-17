@@ -70,6 +70,22 @@ const MENUS: Record<string, Group[]> = {
       { title: "✅ Paid / Dispensed", to: "/hospital-pharmacy", search: { tab: "paid" }, icon: CheckCircle2 },
     ]},
   ],
+  // ===== NHIS WORKSPACE — ONLY these show when on /hospital-nhis-desk =====
+  // FIX: Patients + History were missing from the sidebar, so the officer could never click them.
+  hospital_nhis_workspace: [
+    { label: "NHIS / HMO Workspace", items: [
+      { title: "📊 Dashboard", to: "/hospital-nhis-desk", search: { tab: "dashboard" }, icon: LayoutDashboard },
+      { title: "🔍 Vetting (Real Queue)", to: "/hospital-nhis-desk", search: { tab: "vetting" }, icon: ShieldCheck },
+      { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" }, icon: Users },
+      { title: "📜 Approval History", to: "/hospital-nhis-desk", search: { tab: "history" }, icon: ScrollText },
+      { title: "✅ Eligibility", to: "/hospital-nhis-desk", search: { tab: "eligibility" }, icon: BadgeCheck },
+      { title: "📝 Pre-Auth", to: "/hospital-nhis-desk", search: { tab: "preauth" }, icon: FileText },
+      { title: "📋 Claims", to: "/hospital-nhis-desk", search: { tab: "claims" }, icon: Receipt },
+      { title: "🏥 HMO List", to: "/hospital-nhis-desk", search: { tab: "hmo" }, icon: Building2 },
+      { title: "💳 Copay", to: "/hospital-nhis-desk", search: { tab: "copay" }, icon: Wallet },
+      { title: "📈 Reports", to: "/hospital-nhis-desk", search: { tab: "reports" }, icon: BarChart3 },
+    ]},
+  ],
   hospital: [
     { label: "Hospital Core - 26 Modules OPEN", items: [
       { title: "Workflow Hub", to: "/hospital", icon: Building2 },
@@ -112,6 +128,8 @@ const MENUS: Record<string, Group[]> = {
       { title: "Accounts & Finance", to: "/hospital-accounts", icon: Calculator },
       { title: "Billing Dashboard", to: "/hospital-billing", icon: LayoutDashboard },
       { title: "NHIS Desk", to: "/hospital-nhis-desk", icon: LayoutDashboard },
+      { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" }, icon: Users },
+      { title: "📜 Approval History", to: "/hospital-nhis-desk", search: { tab: "history" }, icon: ScrollText },
       { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
     ]},
     { label: "Hospital settings", items: [
@@ -126,6 +144,8 @@ const MENUS: Record<string, Group[]> = {
       { title: "Billing", to: "/hospital-billing", icon: Calculator, isDropdown: true, options: [
         { title: "Billing Dashboard", to: "/hospital-billing" },
         { title: "NHIS & HMO Vetting", to: "/hospital-nhis-vetting" },
+        { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" } },
+        { title: "📜 Approval History", to: "/hospital-nhis-desk", search: { tab: "history" } },
         { title: "Vetting Queue", to: "/hospital-billing" },
         { title: "Pending Review", to: "/hospital-billing/pending" },
         { title: "Rejected Claims", to: "/hospital-billing/rejected" },
@@ -137,6 +157,10 @@ const MENUS: Record<string, Group[]> = {
   ],
   hospital_nhis: [
     { label: "NHIS / HMO", items: [
+      { title: "📊 NHIS Desk Dashboard", to: "/hospital-nhis-desk", search: { tab: "dashboard" }, icon: LayoutDashboard },
+      { title: "🔍 Vetting (Real Queue)", to: "/hospital-nhis-desk", search: { tab: "vetting" }, icon: ShieldCheck },
+      { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" }, icon: Users },
+      { title: "📜 Approval History", to: "/hospital-nhis-desk", search: { tab: "history" }, icon: ScrollText },
       { title: "NHIS Front Desk", to: "/hospital-reception", icon: ClipboardList },
       { title: "NHIS & HMO Vetting", to: "/hospital-nhis-vetting", icon: Calculator },
       { title: "Pending Vetting", to: "/hospital-nhis-vetting", icon: Receipt },
@@ -205,7 +229,7 @@ const ROLE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   patient: HeartPulse, doctor: Stethoscope, facility: Building2, lab: FlaskConical, admin: ShieldCheck,
   hospital: Building2, hospital_desk: ClipboardList, nurse: HeartPulse, hmo: ShieldCheck,
   hospital_doctor: Stethoscope, hospital_nurse: HeartPulse, hospital_nhis: ClipboardList,
-  hospital_pharmacy: Pill,
+  hospital_pharmacy: Pill, hospital_nhis_workspace: ClipboardList,
 };
 
 function MenuItemWithDropdown({ item, active, collapsed, pathname }: { item: Item; active: boolean; collapsed: boolean; pathname: string }) {
@@ -238,12 +262,18 @@ export function AppSidebar() {
   if (isHospital && (hospital.jobRole === "nhis_front_desk" || hospital.jobRole === "nhis_billing_officer")) key = "hospital_nhis";
   // ===== PHARMACY OVERRIDE (must be LAST so it wins): On /hospital-pharmacy show ONLY the 4 Pharmacy items =====
   if (pathname === "/hospital-pharmacy" || pathname.startsWith("/hospital-pharmacy")) key = "hospital_pharmacy";
+  // ===== NHIS OVERRIDE (same pattern): On /hospital-nhis-desk show ONLY the NHIS workspace =====
+  // Before: NHIS officer saw the generic hospital menu and could never find Patients / History.
+  if (pathname === "/hospital-nhis-desk" || pathname.startsWith("/hospital-nhis-desk")) key = "hospital_nhis_workspace";
   const isPharmacy = key === "hospital_pharmacy";
+  const isNhis = key === "hospital_nhis_workspace";
+  const isFlatWorkspace = isPharmacy || isNhis;
   
   const allowedItem = () => true;
   const groups = MENUS[key].map(group => ({ ...group, items: group.items.filter(allowedItem).map(item => ({ ...item, options: item.options?.filter(allowedItem) })) })).filter(group => group.items.length > 0);
   const RoleIcon = ROLE_ICON[key];
   // Active = pathname matches AND (if item has ?tab=, it must match current ?tab=). Default tab = dashboard when no ?tab=
+  // FIX: For NHIS workspace, default tab is also dashboard, but Patients/History need exact ?tab= match.
   const isActive = (item: Item) => {
     if (pathname !== item.to) return false;
     if (!item.search) return true;
@@ -270,10 +300,10 @@ export function AppSidebar() {
         </Link>
       </SidebarHeader>
       <SidebarContent className="gap-1 py-2">
-        {/* FIX: Pharmacy = FLAT list, NO dropdown group, NO duplicate. Other pages = old grouped dropdowns. */}
-        {isPharmacy ? (
+        {/* FIX: Pharmacy + NHIS = FLAT list, NO dropdown group, NO duplicate. Other pages = old grouped dropdowns. */}
+        {isFlatWorkspace ? (
           <SidebarGroup className="py-1.5">
-            <SidebarGroupLabel className="px-3 text-[11px] font-black uppercase tracking-widest">Pharmacy Workspace</SidebarGroupLabel>
+            <SidebarGroupLabel className="px-3 text-[11px] font-black uppercase tracking-widest">{isNhis ? "NHIS / HMO Workspace" : "Pharmacy Workspace"}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu className="gap-1 px-2">
                 {groups.flatMap((g) => g.items).map((item) => (
@@ -287,8 +317,8 @@ export function AppSidebar() {
         ) : (
           groups.map((group) => <SidebarGroup key={group.label} className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2"><MenuItemWithDropdown item={{ title: group.label, to: "", icon: ROLE_ICON[key], isDropdown: true, options: group.items }} active={group.items.some((item) => isActive(item))} collapsed={collapsed} pathname={pathname} /></SidebarMenu></SidebarGroupContent></SidebarGroup>)
         )}
-        {/* FIX: Do NOT render workspaceNavigation target on Pharmacy — it injects the duplicate "Current workspace" menu seen in video. Other pages keep it. */}
-        {!isPharmacy && <div ref={workspaceNavigation?.setTarget} className="group-data-[collapsible=icon]:hidden" />}
+        {/* FIX: Do NOT render workspaceNavigation target on Pharmacy / NHIS — it injects the duplicate "Current workspace" menu seen in video. Other pages keep it. */}
+        {!isFlatWorkspace && <div ref={workspaceNavigation?.setTarget} className="group-data-[collapsible=icon]:hidden" />}
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border/30 pt-2 pb-3">
         {!collapsed && user && (
