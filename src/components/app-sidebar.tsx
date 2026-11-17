@@ -8,7 +8,7 @@ import { BookOpen, LayoutDashboard, CalendarDays, Users, FlaskConical, Pill, Shi
   Settings, LogOut, FileText, Wallet, MessageSquare, ClipboardList, Package,
   CheckCircle2, Receipt, Download, Stethoscope, Building2, HeartPulse, BadgeCheck, Inbox, ShieldAlert,
   ScrollText, Activity, BellRing, Rocket, ChevronDown, Droplets, Wrench, Bed, Ambulance, BarChart3, Server, HardDrive, Video, Snowflake, ChefHat, Shirt, Microscope, Scissors,
-  Star, ShieldQuestion, Boxes, Calculator, Banknote, Syringe, Wind, Globe2, BedDouble, } from "lucide-react";
+  Star, ShieldQuestion, Boxes, Calculator, Syringe, Wind, Globe2, BedDouble, } from "lucide-react";
 import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
 import { useHospitalAccount } from "@/hooks/use-hospital-account";
 import { Button } from "@/components/ui/button";
@@ -61,22 +61,22 @@ const MENUS: Record<string, Group[]> = {
       { title: "Payments & Receipts", to: "/payments", icon: Receipt },
     ]},
   ],
+  // ===== PHARMACY WORKSPACE — ONLY these 4 show when on /hospital-pharmacy =====
+  hospital_pharmacy: [
+    { label: "Pharmacy Workspace", items: [
+      { title: "📊 Dashboard", to: "/hospital-pharmacy", search: { tab: "dashboard" }, icon: LayoutDashboard },
+      { title: "🆕 New — Need Vetting", to: "/hospital-pharmacy", search: { tab: "new" }, icon: Pill },
+      { title: "⏳ Pending Dispensing", to: "/hospital-pharmacy", search: { tab: "pending" }, icon: ClipboardList },
+      { title: "✅ Paid / Dispensed", to: "/hospital-pharmacy", search: { tab: "paid" }, icon: CheckCircle2 },
+    ]},
+  ],
   hospital: [
     { label: "Hospital Core - 26 Modules OPEN", items: [
       { title: "Workflow Hub", to: "/hospital", icon: Building2 },
       { title: "Hospital Modules", to: "/hospital-modules", icon: Boxes },
       { title: "IT Dashboard", to: "/hospital-it-dashboard", icon: Server },
       { title: "Hospital Admin", to: "/hospital-admin", icon: ShieldCheck },
-      { title: "Cashier", to: "/hospital-cashier", icon: Banknote, isDropdown: true, options: [
-        { title: "Cashier Dashboard", to: "/hospital-cashier" },
-        { title: "Collect Payment", to: "/hospital-cashier" },
-        { title: "Add Service", to: "/hospital-cashier" },
-        { title: "Apply to NHIS", to: "/hospital-billing" },
-        { title: "Claim Services", to: "/hospital-billing" },
-        { title: "NHIS Vetting Queue", to: "/hospital-billing" },
-        { title: "Billing Dashboard", to: "/hospital-billing" },
-        { title: "Recent Transactions", to: "/hospital-cashier" },
-      ] },
+      // REMOVED: Cashier dropdown — not in Pharmacy workspace
       { title: "Reception & Billing", to: "/hospital-reception", icon: ClipboardList },
       { title: "Doctor Workstation", to: "/hospital-doctor-dashboard", icon: Stethoscope },
       { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
@@ -124,7 +124,6 @@ const MENUS: Record<string, Group[]> = {
       { title: "Dashboard", to: "/hospital-reception", icon: LayoutDashboard },
       { title: "Patient Monitoring", to: "/hospital-icu", icon: HeartPulse },
       { title: "Billing", to: "/hospital-billing", icon: Calculator, isDropdown: true, options: [
-        { title: "Cashier Billing", to: "/hospital-cashier" },
         { title: "Billing Dashboard", to: "/hospital-billing" },
         { title: "NHIS & HMO Vetting", to: "/hospital-nhis-vetting" },
         { title: "Vetting Queue", to: "/hospital-billing" },
@@ -206,6 +205,7 @@ const ROLE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   patient: HeartPulse, doctor: Stethoscope, facility: Building2, lab: FlaskConical, admin: ShieldCheck,
   hospital: Building2, hospital_desk: ClipboardList, nurse: HeartPulse, hmo: ShieldCheck,
   hospital_doctor: Stethoscope, hospital_nurse: HeartPulse, hospital_nhis: ClipboardList,
+  hospital_pharmacy: Pill,
 };
 
 function MenuItemWithDropdown({ item, active, collapsed, pathname }: { item: Item; active: boolean; collapsed: boolean; pathname: string }) {
@@ -217,7 +217,8 @@ function MenuItemWithDropdown({ item, active, collapsed, pathname }: { item: Ite
     {expanded && !collapsed && <SidebarMenu className="ml-3 border-l border-sidebar-border pl-2">{item.options?.map((option) => <MenuItemWithDropdown key={option.title} item={option} active={pathname === option.to} collapsed={false} pathname={pathname} />)}</SidebarMenu>}
   </SidebarMenuItem>;
   const content = <>{item.icon && <item.icon className="h-4 w-4 shrink-0" />}<span className="whitespace-normal">{item.title}</span></>;
-  return <SidebarMenuItem><SidebarMenuButton asChild isActive={active} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground">{item.search ? <Link to="/hospital-billing" search={{ tab: item.search.tab }} className="flex gap-3 px-3">{content}</Link> : <Link to={item.to} className="flex gap-3 px-3">{content}</Link>}</SidebarMenuButton></SidebarMenuItem>;
+  // FIXED: Was hard-coded to /hospital-billing for all search items. Now uses item.to + item.search
+  return <SidebarMenuItem><SidebarMenuButton asChild isActive={active} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground">{item.search ? <Link to={item.to} search={item.search} className="flex gap-3 px-3">{content}</Link> : <Link to={item.to} className="flex gap-3 px-3">{content}</Link>}</SidebarMenuButton></SidebarMenuItem>;
 }
 
 export function AppSidebar() {
@@ -225,6 +226,7 @@ export function AppSidebar() {
   const workspaceNavigation = useWorkspaceNavigation();
   const collapsed = state === "collapsed";
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const searchTab = useRouterState({ select: (s) => (s.location.search as any)?.tab as string | undefined });
   const { primaryRole, profile, user, signOut } = useAuth();
   const { isHospital } = useHospitalAccount();
   const hospital = useHospital();
@@ -233,10 +235,19 @@ export function AppSidebar() {
   if (isHospital && key === "doctor") key = "hospital_doctor";
   if (isHospital && key === "nurse") key = "hospital_nurse";
   if (isHospital && (hospital.jobRole === "nhis_front_desk" || hospital.jobRole === "nhis_billing_officer")) key = "hospital_nhis";
+  // ===== PHARMACY OVERRIDE (must be LAST so it wins): On /hospital-pharmacy show ONLY the 4 Pharmacy items =====
+  if (pathname === "/hospital-pharmacy" || pathname.startsWith("/hospital-pharmacy")) key = "hospital_pharmacy";
   
   const allowedItem = () => true;
   const groups = MENUS[key].map(group => ({ ...group, items: group.items.filter(allowedItem).map(item => ({ ...item, options: item.options?.filter(allowedItem) })) })).filter(group => group.items.length > 0);
   const RoleIcon = ROLE_ICON[key];
+  // Active = pathname matches AND (if item has ?tab=, it must match current ?tab=). Default tab = dashboard when no ?tab=
+  const isActive = (item: Item) => {
+    if (pathname !== item.to) return false;
+    if (!item.search) return true;
+    const current = searchTab || "dashboard";
+    return current === item.search.tab;
+  };
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border/40">
@@ -257,7 +268,7 @@ export function AppSidebar() {
         </Link>
       </SidebarHeader>
       <SidebarContent className="gap-1 py-2">
-        {key === "hospital_doctor" ? <SidebarGroup className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => <MenuItemWithDropdown key={item.title} item={item} active={pathname === item.to} collapsed={collapsed} pathname={pathname} />)}</SidebarMenu></SidebarGroupContent></SidebarGroup> : groups.map((group) => <SidebarGroup key={group.label} className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2"><MenuItemWithDropdown item={{ title: group.label, to: "", icon: ROLE_ICON[key], isDropdown: true, options: group.items }} active={group.items.some((item) => pathname === item.to)} collapsed={collapsed} pathname={pathname} /></SidebarMenu></SidebarGroupContent></SidebarGroup>)}
+        {key === "hospital_doctor" ? <SidebarGroup className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => <MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} />)}</SidebarMenu></SidebarGroupContent></SidebarGroup> : groups.map((group) => <SidebarGroup key={group.label} className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2"><MenuItemWithDropdown item={{ title: group.label, to: "", icon: ROLE_ICON[key], isDropdown: true, options: group.items }} active={group.items.some((item) => isActive(item))} collapsed={collapsed} pathname={pathname} /></SidebarMenu></SidebarGroupContent></SidebarGroup>)}
         <div ref={workspaceNavigation?.setTarget} className="group-data-[collapsible=icon]:hidden" />
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border/30 pt-2 pb-3">
