@@ -130,7 +130,27 @@ function PharmacyStation() {
   const [tariff, setTariff] = useState<Map<string, number>>(new Map());
   const [search, setSearch] = useState("");
   const [filterDept, setFilterDept] = useState<"ALL" | "NEW" | "PENDING" | "PAID">("ALL");
-  const [tab, setTab] = useState("dashboard");
+  // ===== FIX ONLY: Read ?tab= from sidebar (dashboard / new / pending / paid) =====
+  const getTabFromUrl = () => {
+    try {
+      const t = new URLSearchParams(window.location.search).get("tab");
+      if (t && ["dashboard", "new", "pending", "paid"].includes(t)) return t;
+    } catch {}
+    return "dashboard";
+  };
+  const [tab, setTab] = useState(getTabFromUrl());
+  // Sync when sidebar is clicked while already on Pharmacy page (no full reload)
+  useEffect(() => {
+    const syncTab = () => {
+      const t = getTabFromUrl();
+      setTab((prev) => (prev === t ? prev : t));
+      // If a patient detail is open, go back to list so the new tab shows
+      if (t && ["dashboard", "new", "pending", "paid"].includes(t)) setSelectedEncounterId(null);
+    };
+    window.addEventListener("popstate", syncTab);
+    const id = setInterval(syncTab, 300);
+    return () => { window.removeEventListener("popstate", syncTab); clearInterval(id); };
+  }, []);
   const [selectedEncounterId, setSelectedEncounterId] = useState<string | null>(null);
   const [vetModal, setVetModal] = useState<{ rx: Rx; items: Rx[]; priced: { it: Rx; unit: number; qty: number; stock: number }[]; payer: string; pat: any } | null>(null);
   const [vetEdits, setVetEdits] = useState<Record<string, VetEdit>>({});
