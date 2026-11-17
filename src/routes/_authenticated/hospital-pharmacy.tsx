@@ -17,7 +17,6 @@ import StaffSessionBanner from "@/components/StaffSessionBanner";
 type PharmacySearch = { tab?: string };
 
 export const Route = createFileRoute("/_authenticated/hospital-pharmacy")({
-  // FIX: Declare ?tab= so TanStack Router keeps it and useSearch() updates on sidebar click
   validateSearch: (search: Record<string, unknown>): PharmacySearch => {
     const t = typeof search.tab === "string" ? search.tab : "dashboard";
     return { tab: ["dashboard", "new", "pending", "paid"].includes(t) ? t : "dashboard" };
@@ -127,13 +126,11 @@ function cleanMed(s: string) {
 function PharmacyStation() {
   const ctx = useHospital();
   const navigate = useNavigate();
-  // FIX: Single source of truth for tab = URL ?tab=. Sidebar is the ONLY menu.
   const search = useSearch({ from: "/_authenticated/hospital-pharmacy" });
   const tab = (search as PharmacySearch).tab || "dashboard";
   const setTab = (next: string) => {
     if (next === tab) return;
     setSelectedEncounterId(null);
-    // FIX: Update URL so sidebar highlight + page stay in sync. No reload, no polling.
     navigate({ to: "/hospital-pharmacy" as never, search: { tab: next } as never });
   };
   const hospitalId = ctx.hospital?.id ?? null;
@@ -152,7 +149,6 @@ function PharmacyStation() {
   const vetModalRef = useRef(false);
   useEffect(() => { vetModalRef.current = !!vetModal; }, [vetModal]);
 
-  // When sidebar changes ?tab= while a patient detail is open, go back to list so new tab shows
   useEffect(() => { setSelectedEncounterId(null); }, [tab]);
 
   useEffect(() => {
@@ -371,10 +367,7 @@ function PharmacyStation() {
     for (const p of priced) {
       const e = vetEdits[p.it.id];
       if (!e) continue;
-      if (p.stock <= 0 && (e.stock_status === "available" || e.stock_status === "low_stock")) {
-        const ok = confirm(`${cleanMed(p.it.medication)} shows 0 in system stock.\n\nAre you SURE it is physically available in store?\n\nOK = Send to Cashier anyway\nCancel = Change it to Out of Stock`);
-        if (!ok) return;
-      }
+      // REMOVED: "System shows 0" confirm popup — Available just sends.
       if (e.stock_status === "substitute" && !e.substitute.trim()) { toast.error(`Enter substitute drug for: ${cleanMed(p.it.medication)}`); return; }
       if (!Number.isInteger(e.quantity) || e.quantity < 1) { toast.error(`Enter valid quantity for: ${cleanMed(p.it.medication)}`); return; }
       if (!Number.isFinite(e.unit) || e.unit < 0) { toast.error(`Enter valid price for: ${cleanMed(p.it.medication)}`); return; }
@@ -448,7 +441,6 @@ function PharmacyStation() {
       }
       setVetModal(null);
       await load();
-      // After vetting, go to Pending (where the patient now waits for payment)
       if (sentCount > 0) setTab("pending");
     } catch (e: any) {
       toast.error(e.message);
@@ -471,11 +463,7 @@ function PharmacyStation() {
             </div>
             <button type="button" onClick={() => !vetBusy && setVetModal(null)} className="bg-white text-black font-black text-xl leading-none px-3 py-1 rounded-lg shrink-0">✕ CLOSE</button>
           </div>
-          <div className="flex flex-wrap gap-2 mt-3 text-[12px] font-bold">
-            <span className="bg-white text-[#0056D2] rounded-full px-3 py-1">Step 1: Check each drug below</span>
-            <span className="bg-white text-[#0056D2] rounded-full px-3 py-1">Step 2: Mark Available / Out of Stock / Substitute</span>
-            <span className="bg-white text-[#0056D2] rounded-full px-3 py-1">Step 3: Confirm — Available goes to Cashier, others go back to Doctor</span>
-          </div>
+          {/* REMOVED: Step 1 / Step 2 / Step 3 pills */}
         </div>
         <div className="p-5 overflow-y-auto">
           <div className="space-y-3">
@@ -489,7 +477,7 @@ function PharmacyStation() {
                     <div className="min-w-[220px] flex-1">
                       <div className="font-black text-base">{cleanMed(it.medication)}</div>
                       <div className="text-[12px] text-gray-600 font-medium">{[it.dosage, it.frequency, it.duration, it.instructions].filter(Boolean).join(" • ") || "—"}</div>
-                      <div className="text-[12px] mt-1">Store stock: <b className={stock <= 0 ? "text-amber-700" : stock < e.quantity ? "text-amber-600" : "text-emerald-600"}>{stock <= 0 ? `System shows 0 — check physically` : `${stock} in store`}</b> • Doctor ordered: <b>{it.quantity ?? 1}</b></div>
+                      <div className="text-[12px] mt-1">Store stock: <b>{stock} in store</b> • Doctor ordered: <b>{it.quantity ?? 1}</b></div>
                     </div>
                     <span className={`text-xs font-black px-3 py-1.5 rounded-full ${e.stock_status === "available" ? "bg-emerald-600 text-white" : e.stock_status === "low_stock" ? "bg-amber-500 text-white" : "bg-red-600 text-white"}`}>{e.stock_status === "available" ? "✓ WILL GO TO CASHIER" : e.stock_status === "low_stock" ? "⚠️ LOW STOCK — WILL GO TO CASHIER" : e.stock_status === "out_of_stock" ? "↩ BACK TO DOCTOR" : "🔄 SUBSTITUTE — BACK TO DOCTOR"}</span>
                   </div>
@@ -502,9 +490,7 @@ function PharmacyStation() {
                         <option value="out_of_stock">❌ Out of Stock — Back to Doctor</option>
                         <option value="substitute">🔄 Substitute — Back to Doctor</option>
                       </select>
-                      {stock <= 0 && (e.stock_status === "available" || e.stock_status === "low_stock") && (
-                        <p className="text-[12px] text-amber-700 font-bold mt-1">⚠️ System shows 0 — if drug is physically in store, you can still send it. Confirm on next step.</p>
-                      )}
+                      {/* REMOVED: "System shows 0 — if drug is physically in store..." warning */}
                     </div>
                     <div>
                       <label className="text-[12px] font-black text-gray-700 uppercase">Qty to Dispense</label>
@@ -589,8 +575,6 @@ function PharmacyStation() {
     return billed;
   }, [scripts, rows]);
   const totalBilled = Object.values(revenueByPayer).reduce((a, b) => a + b, 0);
-  // FIX: Worklist filter now uses URL tab directly. No TabsContent mismatch.
-  // dashboard = show Dashboard ONLY. new/pending/paid = show worklist filtered to that tab.
   const tabScripts = scripts.filter((rx) => tab === "new" ? needsVetLocal(rx) : tab === "paid" ? isPaidLocal(rx) : tab === "pending" ? isPendingLocal(rx) : true);
   const visibleScripts = tabScripts.filter((rx) => {
     if (!searchText) return true;
@@ -736,19 +720,12 @@ function PharmacyStation() {
   return (
     <HospitalPortalShell ctx={ctx} title="Pharmacy" description="Check availability and dispense. Pharmacy does NOT handle cashier / billing." allowed={["pharmacist"]}>
       <StaffSessionBanner />
-      <div className="bg-white rounded-2xl border shadow-sm p-4 flex flex-wrap justify-between gap-3 items-center">
-        <div>
-          <div className="font-black text-lg" style={{ color: BLUE }}>{hospitalName} <span className="font-normal text-gray-500 text-sm">| HOSPITAL PHARMACY COMMAND CENTER</span></div>
-          <div className="text-xs text-gray-600 font-medium">Doctor → Pharmacy (Store + Cost) → NHIS Drugs: Cashier 10% | HMO: NHIS Desk | Private: Cashier 100% → Dispense. NHIS Drugs NEVER go to NHIS Desk.</div>
-          <div className="text-xs font-black mt-2">Now showing: <span className="bg-[#0056D2] text-white px-2 py-0.5 rounded-full">{tab === "dashboard" ? "📊 Dashboard" : tab === "new" ? "🆕 New — Need Vetting" : tab === "pending" ? "⏳ Pending Dispensing" : "✅ Paid / Dispensed"}</span> <span className="text-gray-500 font-medium">— Use the left sidebar to switch. No duplicate tabs in page.</span></div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void load()} className="text-sm font-black px-5 py-3 rounded-full border-2 border-black bg-white text-black cursor-pointer">↻ REFRESH</button>
-        </div>
+      {/* REMOVED: VICAR SPECIALIST HOSPITAL | HOSPITAL PHARMACY COMMAND CENTER + Doctor → Pharmacy... + Now showing... */}
+      <div className="bg-white rounded-2xl border shadow-sm p-4 flex flex-wrap justify-end gap-3 items-center">
+        <button type="button" onClick={() => void load()} className="text-sm font-black px-5 py-3 rounded-full border-2 border-black bg-white text-black cursor-pointer">↻ REFRESH</button>
       </div>
       <div className="text-xs text-gray-500 mt-2 flex gap-2 items-center">📅 {new Date().toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} • {new Date().toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })} WAT • {loading ? "Loading real data..." : `${scripts.length} prescriptions in system`} {loadError ? `• ${loadError}` : ""}</div>
 
-      {/* FIX: NO in-page TabsList anymore. Sidebar is the ONLY menu. Render by URL tab only. */}
       {tab === "dashboard" ? (
         <div className="mt-3 space-y-3">
           <div className="grid lg:grid-cols-3 gap-3">
@@ -846,15 +823,7 @@ function PharmacyStation() {
               </CardContent>
             </Card>
           </div>
-          <div className="bg-white rounded-2xl border shadow-sm p-3 flex flex-wrap gap-2 items-center justify-between text-xs">
-            <span className="font-bold">Workflow:</span>
-            <span className="bg-[#eef2f2] rounded-full px-2 py-1">1. Doctor prescribes</span><ArrowRight className="w-3 h-3" />
-            <span className="bg-blue-100 text-blue-800 rounded-full px-2 py-1 font-bold">2. Pharmacy checks store + cost</span><ArrowRight className="w-3 h-3" />
-            <span className="bg-amber-100 rounded-full px-2 py-1 font-bold">3. NHIS Drugs: Cashier 10% | HMO: NHIS Desk</span><ArrowRight className="w-3 h-3" />
-            <span className="bg-teal-100 rounded-full px-2 py-1 font-bold">4. Billing collects</span><ArrowRight className="w-3 h-3" />
-            <span className="bg-emerald-100 rounded-full px-2 py-1 font-bold">5. Pharmacy dispenses</span>
-            <span className="ml-auto text-gray-500">Patients waiting: <b className="text-black">{new Set(needsVetting.map((r) => r.encounter_id)).size}</b> • Outstanding partial: <b className="text-black">{naira(scripts.filter((s) => s.release_status === "partial").reduce((t, s) => t + (s.amount_due_kobo - s.amount_paid_kobo), 0))}</b></span>
-          </div>
+          {/* REMOVED: Workflow 1-5 bar */}
         </div>
       ) : (
         <div className="mt-3">
