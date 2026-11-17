@@ -71,13 +71,14 @@ const MENUS: Record<string, Group[]> = {
     ]},
   ],
   // ===== NHIS WORKSPACE — ONLY these show when on /hospital-nhis-desk =====
-  // FIX: Patients + History were missing from the sidebar, so the officer could never click them.
   hospital_nhis_workspace: [
     { label: "NHIS / HMO Workspace", items: [
       { title: "📊 Dashboard", to: "/hospital-nhis-desk", search: { tab: "dashboard" }, icon: LayoutDashboard },
       { title: "🔍 Vetting (Real Queue)", to: "/hospital-nhis-desk", search: { tab: "vetting" }, icon: ShieldCheck },
       { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" }, icon: Users },
       { title: "📜 Approval History", to: "/hospital-nhis-desk", search: { tab: "history" }, icon: ScrollText },
+      { title: "🧾 Captured Bills", to: "/hospital-nhis-desk", search: { tab: "captured" }, icon: Receipt },
+      { title: "➕ Register Patient", to: "/hospital-nhis-desk", search: { tab: "register" }, icon: Users },
       { title: "✅ Eligibility", to: "/hospital-nhis-desk", search: { tab: "eligibility" }, icon: BadgeCheck },
       { title: "📝 Pre-Auth", to: "/hospital-nhis-desk", search: { tab: "preauth" }, icon: FileText },
       { title: "📋 Claims", to: "/hospital-nhis-desk", search: { tab: "claims" }, icon: Receipt },
@@ -92,7 +93,6 @@ const MENUS: Record<string, Group[]> = {
       { title: "Hospital Modules", to: "/hospital-modules", icon: Boxes },
       { title: "IT Dashboard", to: "/hospital-it-dashboard", icon: Server },
       { title: "Hospital Admin", to: "/hospital-admin", icon: ShieldCheck },
-      // REMOVED: Cashier dropdown — not in Pharmacy workspace
       { title: "Reception & Billing", to: "/hospital-reception", icon: ClipboardList },
       { title: "Doctor Workstation", to: "/hospital-doctor-dashboard", icon: Stethoscope },
       { title: "Admissions & Wards", to: "/hospital-admissions", icon: BedDouble },
@@ -130,6 +130,8 @@ const MENUS: Record<string, Group[]> = {
       { title: "NHIS Desk", to: "/hospital-nhis-desk", icon: LayoutDashboard },
       { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" }, icon: Users },
       { title: "📜 Approval History", to: "/hospital-nhis-desk", search: { tab: "history" }, icon: ScrollText },
+      { title: "🧾 Captured Bills", to: "/hospital-nhis-desk", search: { tab: "captured" }, icon: Receipt },
+      { title: "➕ Register Patient", to: "/hospital-nhis-desk", search: { tab: "register" }, icon: Users },
       { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
     ]},
     { label: "Hospital settings", items: [
@@ -146,6 +148,8 @@ const MENUS: Record<string, Group[]> = {
         { title: "NHIS & HMO Vetting", to: "/hospital-nhis-vetting" },
         { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" } },
         { title: "📜 Approval History", to: "/hospital-nhis-desk", search: { tab: "history" } },
+        { title: "🧾 Captured Bills", to: "/hospital-nhis-desk", search: { tab: "captured" } },
+        { title: "➕ Register Patient", to: "/hospital-nhis-desk", search: { tab: "register" } },
         { title: "Vetting Queue", to: "/hospital-billing" },
         { title: "Pending Review", to: "/hospital-billing/pending" },
         { title: "Rejected Claims", to: "/hospital-billing/rejected" },
@@ -161,6 +165,8 @@ const MENUS: Record<string, Group[]> = {
       { title: "🔍 Vetting (Real Queue)", to: "/hospital-nhis-desk", search: { tab: "vetting" }, icon: ShieldCheck },
       { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" }, icon: Users },
       { title: "📜 Approval History", to: "/hospital-nhis-desk", search: { tab: "history" }, icon: ScrollText },
+      { title: "🧾 Captured Bills", to: "/hospital-nhis-desk", search: { tab: "captured" }, icon: Receipt },
+      { title: "➕ Register Patient", to: "/hospital-nhis-desk", search: { tab: "register" }, icon: Users },
       { title: "NHIS Front Desk", to: "/hospital-reception", icon: ClipboardList },
       { title: "NHIS & HMO Vetting", to: "/hospital-nhis-vetting", icon: Calculator },
       { title: "Pending Vetting", to: "/hospital-nhis-vetting", icon: Receipt },
@@ -232,15 +238,22 @@ const ROLE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   hospital_pharmacy: Pill, hospital_nhis_workspace: ClipboardList,
 };
 
-function MenuItemWithDropdown({ item, active, collapsed, pathname }: { item: Item; active: boolean; collapsed: boolean; pathname: string }) {
+// FIX: Dropdown children now also respect ?tab= for active state.
+function isItemActive(item: Item, pathname: string, searchTab: string | undefined) {
+  if (pathname !== item.to) return false;
+  if (!item.search) return true;
+  const current = searchTab || "dashboard";
+  return current === item.search.tab;
+}
+
+function MenuItemWithDropdown({ item, active, collapsed, pathname, searchTab }: { item: Item; active: boolean; collapsed: boolean; pathname: string; searchTab?: string }) {
   const [expanded, setExpanded] = useState(active);
-  // FIX: Sync expanded when active changes (sidebar click). Before it stayed stuck on first render.
   useEffect(() => { if (active) setExpanded(true); }, [active]);
   if (item.isDropdown) return <SidebarMenuItem>
     <SidebarMenuButton onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent">
       {item.icon && <item.icon className="h-4 w-4" />}<span>{item.title}</span><ChevronDown className={`ml-auto h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
     </SidebarMenuButton>
-    {expanded && !collapsed && <SidebarMenu className="ml-3 border-l border-sidebar-border pl-2">{item.options?.map((option) => <MenuItemWithDropdown key={option.title} item={option} active={pathname === option.to} collapsed={false} pathname={pathname} />)}</SidebarMenu>}
+    {expanded && !collapsed && <SidebarMenu className="ml-3 border-l border-sidebar-border pl-2">{item.options?.map((option) => <MenuItemWithDropdown key={option.title} item={option} active={isItemActive(option, pathname, searchTab)} collapsed={false} pathname={pathname} searchTab={searchTab} />)}</SidebarMenu>}
   </SidebarMenuItem>;
   const content = <>{item.icon && <item.icon className="h-4 w-4 shrink-0" />}<span className="whitespace-normal">{item.title}</span></>;
   return <SidebarMenuItem><SidebarMenuButton asChild isActive={active} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground">{item.search ? <Link to={item.to} search={item.search} className="flex gap-3 px-3">{content}</Link> : <Link to={item.to} className="flex gap-3 px-3">{content}</Link>}</SidebarMenuButton></SidebarMenuItem>;
@@ -260,10 +273,7 @@ export function AppSidebar() {
   if (isHospital && key === "doctor") key = "hospital_doctor";
   if (isHospital && key === "nurse") key = "hospital_nurse";
   if (isHospital && (hospital.jobRole === "nhis_front_desk" || hospital.jobRole === "nhis_billing_officer")) key = "hospital_nhis";
-  // ===== PHARMACY OVERRIDE (must be LAST so it wins): On /hospital-pharmacy show ONLY the 4 Pharmacy items =====
   if (pathname === "/hospital-pharmacy" || pathname.startsWith("/hospital-pharmacy")) key = "hospital_pharmacy";
-  // ===== NHIS OVERRIDE (same pattern): On /hospital-nhis-desk show ONLY the NHIS workspace =====
-  // Before: NHIS officer saw the generic hospital menu and could never find Patients / History.
   if (pathname === "/hospital-nhis-desk" || pathname.startsWith("/hospital-nhis-desk")) key = "hospital_nhis_workspace";
   const isPharmacy = key === "hospital_pharmacy";
   const isNhis = key === "hospital_nhis_workspace";
@@ -272,14 +282,7 @@ export function AppSidebar() {
   const allowedItem = () => true;
   const groups = MENUS[key].map(group => ({ ...group, items: group.items.filter(allowedItem).map(item => ({ ...item, options: item.options?.filter(allowedItem) })) })).filter(group => group.items.length > 0);
   const RoleIcon = ROLE_ICON[key];
-  // Active = pathname matches AND (if item has ?tab=, it must match current ?tab=). Default tab = dashboard when no ?tab=
-  // FIX: For NHIS workspace, default tab is also dashboard, but Patients/History need exact ?tab= match.
-  const isActive = (item: Item) => {
-    if (pathname !== item.to) return false;
-    if (!item.search) return true;
-    const current = searchTab || "dashboard";
-    return current === item.search.tab;
-  };
+  const isActive = (item: Item) => isItemActive(item, pathname, searchTab);
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border/40">
@@ -300,24 +303,22 @@ export function AppSidebar() {
         </Link>
       </SidebarHeader>
       <SidebarContent className="gap-1 py-2">
-        {/* FIX: Pharmacy + NHIS = FLAT list, NO dropdown group, NO duplicate. Other pages = old grouped dropdowns. */}
         {isFlatWorkspace ? (
           <SidebarGroup className="py-1.5">
             <SidebarGroupLabel className="px-3 text-[11px] font-black uppercase tracking-widest">{isNhis ? "NHIS / HMO Workspace" : "Pharmacy Workspace"}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu className="gap-1 px-2">
                 {groups.flatMap((g) => g.items).map((item) => (
-                  <MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} />
+                  <MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} searchTab={searchTab} />
                 ))}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
         ) : key === "hospital_doctor" ? (
-          <SidebarGroup className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => <MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} />)}</SidebarMenu></SidebarGroupContent></SidebarGroup>
+          <SidebarGroup className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => <MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} searchTab={searchTab} />)}</SidebarMenu></SidebarGroupContent></SidebarGroup>
         ) : (
-          groups.map((group) => <SidebarGroup key={group.label} className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2"><MenuItemWithDropdown item={{ title: group.label, to: "", icon: ROLE_ICON[key], isDropdown: true, options: group.items }} active={group.items.some((item) => isActive(item))} collapsed={collapsed} pathname={pathname} /></SidebarMenu></SidebarGroupContent></SidebarGroup>)
+          groups.map((group) => <SidebarGroup key={group.label} className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2"><MenuItemWithDropdown item={{ title: group.label, to: "", icon: ROLE_ICON[key], isDropdown: true, options: group.items }} active={group.items.some((item) => isActive(item))} collapsed={collapsed} pathname={pathname} searchTab={searchTab} /></SidebarMenu></SidebarGroupContent></SidebarGroup>)
         )}
-        {/* FIX: Do NOT render workspaceNavigation target on Pharmacy / NHIS — it injects the duplicate "Current workspace" menu seen in video. Other pages keep it. */}
         {!isFlatWorkspace && <div ref={workspaceNavigation?.setTarget} className="group-data-[collapsible=icon]:hidden" />}
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border/30 pt-2 pb-3">
