@@ -95,7 +95,11 @@ function isPendingLocal(rx: Rx) {
   if (rx.release_status === "vetted" && (rx.amount_due_kobo || 0) <= 0) return false;
   return true;
 }
-
+// FIX: A visit is only TRULY done when every drug is DISPENSED (or sent back / rejected).
+// Paid / Vetted / Cleared is NOT dispensed — that's what kept the patient stuck in Paid/Dispensed.
+function isTrulyDone(rx: Rx) {
+  return ["dispensed", "requires_doctor_review", "rejected_nhis"].includes(rx.status);
+}
 function getPayer(rx: Rx, pat: any) {
   const p = String(rx?.payer_type || pat?.payer_type || "").toLowerCase().trim();
   if (p === "nhis" || p === "nhia" || p.includes("nhis") || p.includes("nhia")) return "nhis";
@@ -160,7 +164,26 @@ function PharmacyStation() {
   const vetModalRef = useRef(false);
   useEffect(() => { vetModalRef.current = !!vetModal; }, [vetModal]);
 
-  // NEW (ADD ONLY): Dispense History — date filter + bulk grouping + expand
+  // NEW: Finished visits — hidden from active queues, shown in History.
+  // Stored in localStorage as backup in case encounter.stage is not "completed" in DB yet.
+  const finishedKey = `pharmacy_finished_${hospitalId || "no-hospital"}`;
+  const [finishedIds, setFinishedIds] = useState<string[]>([]);
+  useEffect(() => { try { const raw = localStorage.getItem(finishedKey); if (raw) setFinishedIds(JSON.parse(raw)); } catch {} }, [finishedKey]);
+  const markFinishedLocal = (encId: string) => {
+    setFinishedIds(prev => {
+      if (prev.includes(encId)) return prev;
+      const next = [encId, ...prev];
+      try { localStorage.setItem(finishedKey, JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+  const isFinishedEncounter = (enc: any) => {
+    if (!enc) return false;
+    if (String(enc.stage || "").toLowerCase() === "completed") return true;
+    if (finishedIds.includes(enc.id)) return true;
+    return false;
+  };
+
   const todayStr = new Date().toISOString().slice(0, 10);
   const [dateFrom, setDateFrom] = useState(todayStr);
   const [dateTo, setDateTo] = useState(todayStr);
@@ -582,7 +605,8 @@ function PharmacyStation() {
   const todayRx = useMemo(() => scripts.filter((s) => String(s.created_at || "").slice(0, 10) === todayStr), [scripts, todayStr]);
   const needsVetting = useMemo(() => scripts.filter(needsVetLocal), [scripts]);
   const pendingDispense = useMemo(() => scripts.filter(isPendingLocal), [scripts]);
-  const paidDispensed = useMemo(() => scripts.filter(isPaidLocal), [scripts]);
+  // FIX: Paid/Dispensed queue must NOT include finished visits
+  const paidDispensed = useMemo(() => scripts.filter((s) => isPaidLocal(s) && !finishedIds.includes(s.encounter_id) && !isFinishedEncounter(rows.find(e => e.id === s.encounter_id))), [scripts, finishedIds, rows]);
   const dispensedToday = useMemo(() => scripts.filter((s) => s.status === "dispensed" && String(s.created_at || "").slice(0, 10) === todayStr).length, [scripts, todayStr]);
   const statOrders = scripts.filter((s) => String(s.route || "").toLowerCase() === "iv" || String(s.route || "").toLowerCase() === "im").length;
   const stockOf = (d: Drug) => Number(d.quantity ?? d.stock_quantity ?? d.stock ?? 0);
@@ -615,7 +639,7 @@ function PharmacyStation() {
   }, [scripts, rows]);
   const totalBilled = Object.values(revenueByPayer).reduce((a, b) => a + b, 0);
 
-  // NEW (ADD ONLY): Dispense History grouped in BULK — one row per patient visit, not per drug
+  // Dispense History — BULK per patient visit. Includes finished visits even if encounter.stage = completed.
   const historyGrouped = useMemo(() => {
     const dispensed = scripts.filter(s => s.status === "dispensed");
     const map = new Map<string, any>();
@@ -627,13 +651,22 @@ function PharmacyStation() {
       map.get(key).items.push(s);
       if (String(s.created_at || "") < String(map.get(key).created_at || "")) map.get(key).created_at = s.created_at;
     }
+    // Also include finished visits where all items are back-to-doctor / rejected (no dispensed row) — so they still appear in History, not stuck in queue
+    for (const encId of finishedIds) {
+      if (map.has(encId)) continue;
+      const enc = rows.find(e => e.id === encId);
+      if (!enc) continue;
+      const items = scripts.filter(s => s.encounter_id === encId);
+      if (!items.length) continue;
+      map.set(encId, { encId, enc, pat: enc.patient, items, created_at: items[0]?.created_at || "", dispensed_at: items[0]?.created_at || "" });
+    }
     return [...map.values()].filter((g: any) => {
       if (!inDateRange(g.dispensed_at || g.created_at)) return false;
       if (!searchText) return true;
       const q = searchText.toLowerCase();
       return `${g.pat?.full_name || ""} ${g.pat?.mrn || ""} ${g.items.map((x: any) => x.medication).join(" ")}`.toLowerCase().includes(q);
     }).sort((a: any, b: any) => new Date(b.dispensed_at || b.created_at).getTime() - new Date(a.dispensed_at || a.created_at).getTime());
-  }, [scripts, rows, searchText, dateFrom, dateTo, dateFilterOn]);
+  }, [scripts, rows, searchText, dateFrom, dateTo, dateFilterOn, finishedIds]);
 
   const tabScripts = scripts.filter((rx) => tab === "new" ? needsVetLocal(rx) : tab === "paid" ? isPaidLocal(rx) : tab === "pending" ? isPendingLocal(rx) : true);
   const visibleScripts = tabScripts.filter((rx) => {
@@ -649,11 +682,14 @@ function PharmacyStation() {
     }
     return m;
   }, [scripts]);
-  const visibleRowsUnsorted = rows.filter((row) => visibleScripts.some((rx) => rx.encounter_id === row.id))
-    .filter((row) => {
-      if (!searchText) return true;
-      return `${row.patient?.full_name || ""} ${row.patient?.mrn || ""}`.toLowerCase().includes(searchText.toLowerCase());
-    });
+  // FIX: Hide finished visits from New / Pending / Paid queues — they belong in History only
+  const visibleRowsUnsorted = rows.filter((row) => {
+    if (tab !== "history" && tab !== "dashboard" && isFinishedEncounter(row)) return false;
+    return visibleScripts.some((rx) => rx.encounter_id === row.id);
+  }).filter((row) => {
+    if (!searchText) return true;
+    return `${row.patient?.full_name || ""} ${row.patient?.mrn || ""}`.toLowerCase().includes(searchText.toLowerCase());
+  });
   const visibleRows = useMemo(() => {
     const arr = [...visibleRowsUnsorted];
     if (tab === "paid" || tab === "pending") {
@@ -668,33 +704,30 @@ function PharmacyStation() {
   }, [visibleRows]);
   const selectedEncounter = rows.find((r) => r.id === selectedEncounterId) || null;
   const selectedItems = selectedEncounter ? scripts.filter((s) => s.encounter_id === selectedEncounter.id) : [];
-  const selectedAllDone = selectedItems.length > 0 && selectedItems.every((i) => {
-    if (["dispensed", "requires_doctor_review", "rejected_nhis"].includes(i.status)) return true;
-    if (needsVetLocal(i)) return false;
-    if (isPendingLocal(i)) return false;
-    if (isPaidLocal(i)) return true;
-    if (i.release_status === "vetted" && (i.amount_due_kobo || 0) <= 0) return true;
-    return false;
-  });
+  // FIX: FINISH VISIT = ONLY when EVERY drug is truly DISPENSED / Back / Rejected. Paid ≠ Dispensed.
+  const selectedAllDone = selectedItems.length > 0 && selectedItems.every((i) => isTrulyDone(i));
+  const selectedNotDispensed = selectedItems.filter(i => !isTrulyDone(i));
   const selectedQueueNo = selectedEncounter ? (serialByEncounter.get(selectedEncounter.id) ?? null) : null;
 
+  async function dispenseOne(item: Rx): Promise<boolean> {
+    if (!hospitalId) return false;
+    const attempt = async () => supabase.rpc("hms_dispense_prescription", { _rx_id: item.id, _hospital_id: hospitalId });
+    let { error } = await attempt();
+    if (error && /vetting|vetted|insurance/i.test(String(error.message || ""))) {
+      await supabase.from("hospital_prescriptions").update({ pharmacy_vetted_at: new Date().toISOString() } as never).eq("id", item.id).eq("hospital_id", hospitalId);
+      const retry = await attempt();
+      error = retry.error;
+    }
+    if (error) { toast.error(`${cleanMed(item.medication)}: ${error.message}`); return false; }
+    return true;
+  }
   async function dispense(item: Rx) {
     if (!hospitalId) return;
     if (busy) return;
     setBusy(item.id);
     try {
-      const attempt = async () => supabase.rpc("hms_dispense_prescription", { _rx_id: item.id, _hospital_id: hospitalId });
-      let { data, error } = await attempt();
-      if (error && /vetting|vetted|insurance/i.test(String(error.message || ""))) {
-        await supabase.from("hospital_prescriptions").update({ pharmacy_vetted_at: new Date().toISOString() } as never).eq("id", item.id).eq("hospital_id", hospitalId);
-        const retry = await attempt();
-        data = retry.data; error = retry.error;
-      }
-      if (error) { toast.error(error.message); return; }
-      const result = data as { already_dispensed?: boolean; stock_deducted?: boolean; quantity?: number } | null;
-      if (result?.already_dispensed) toast.info("This medication was already dispensed");
-      else if (result?.stock_deducted) toast.success(`Medication dispensed · ${result.quantity} deducted from the drug store`);
-      else toast.success("Medication dispensed (not found in the drug store, so stock was unchanged)");
+      const ok = await dispenseOne(item);
+      if (ok) toast.success("Medication dispensed");
       await load();
     } catch { toast.error("Could not confirm dispensing. Check the prescription before retrying."); }
     finally { setBusy(null); }
@@ -729,26 +762,59 @@ function PharmacyStation() {
     toast.success(`${priced.length} drugs billed together · ₦${(total / 100).toLocaleString()} sent to the cashier`);
     await load();
   }
+  // FIX: FINISH VISIT — auto-dispense any remaining CLEARED/Paid drugs first, then finish, then go to History.
   async function finishVisit(encounterId: string, patientId: string | null | undefined) {
     if (!hospitalId) return;
+    if (busy) return;
     const encRx = scripts.filter((s) => s.encounter_id === encounterId);
-    const stillOpen = encRx.filter((s) => needsVetLocal(s) || isPendingLocal(s));
-    if (stillOpen.length > 0) {
-      toast.error(`Still ${stillOpen.length} item(s) left: ${stillOpen.map(s=>cleanMed(s.medication)).join(", ")} — dispense / vet them first, or they will stay open.`);
+    const stillNeedsVet = encRx.filter((s) => needsVetLocal(s));
+    if (stillNeedsVet.length > 0) {
+      toast.error(`Still ${stillNeedsVet.length} item(s) need CHECK STORE first: ${stillNeedsVet.map(s=>cleanMed(s.medication)).join(", ")}`);
       return;
     }
-    const hasInjection = encRx.some((s) => ["iv", "im", "sc", "infusion"].includes(String(s.route ?? "").toLowerCase()));
-    let admitted = false;
-    if (patientId) {
-      const { data } = await supabase.from("hospital_admissions").select("id").eq("hospital_id", hospitalId).eq("hospital_patient_id", patientId).in("status", ["admitted", "observation"]).limit(1);
-      admitted = (data?.length ?? 0) > 0;
+    setBusy(encounterId);
+    try {
+      // 1) Auto-dispense anything still showing DISPENSE (Paid / Cleared / Vetted HMO) — this is what was missing in your screenshot
+      const toDispense = encRx.filter((s) => !isTrulyDone(s) && canDispenseLocal(s));
+      if (toDispense.length > 0) {
+        toast.info(`Dispensing ${toDispense.length} remaining drug(s) before finishing...`);
+        for (const item of toDispense) {
+          const ok = await dispenseOne(item);
+          if (!ok) { setBusy(null); await load(); return; }
+        }
+      }
+      // 2) Re-check — if anything is still not dispensed and not back/rejected, stop (don't fake-finish)
+      await load();
+      const fresh = scripts.filter((s) => s.encounter_id === encounterId);
+      // Use fresh load result via re-query instead of stale `scripts`
+      const { data: freshRows } = await supabase.from("hospital_prescriptions").select("id, status").eq("hospital_id", hospitalId).eq("encounter_id", encounterId);
+      const stillOpen = (freshRows || []).filter((r: any) => !["dispensed", "requires_doctor_review", "rejected_nhis"].includes(r.status));
+      if (stillOpen.length > 0) {
+        toast.error(`Still ${stillOpen.length} drug(s) not dispensed. Click DISPENSE on each one first, then FINISH VISIT.`);
+        setBusy(null);
+        return;
+      }
+      const hasInjection = encRx.some((s) => ["iv", "im", "sc", "infusion"].includes(String(s.route ?? "").toLowerCase()));
+      let admitted = false;
+      if (patientId) {
+        const { data } = await supabase.from("hospital_admissions").select("id").eq("hospital_id", hospitalId).eq("hospital_patient_id", patientId).in("status", ["admitted", "observation"]).limit(1);
+        admitted = (data?.length ?? 0) > 0;
+      }
+      const { error } = await supabase.from("hospital_encounters").update({ stage: "completed", status: "completed" } as never).eq("id", encounterId).eq("hospital_id", hospitalId);
+      if (error) { toast.error(error.message); setBusy(null); return; }
+      // 3) Hide from queues immediately (even if DB stage update is slow) + go to History
+      markFinishedLocal(encounterId);
+      setSelectedEncounterId(null);
+      setBusy(null);
+      await load();
+      if (hasInjection) toast.success("✓ All drugs dispensed · IV/infusion doses sent to Injection & IV · Visit finished — moved to Dispense History");
+      else if (admitted) toast.success("✓ All drugs dispensed · patient stays on admission · Visit finished — moved to Dispense History");
+      else toast.success("✓ All drugs dispensed · Visit finished — moved to Dispense History");
+      setTab("history");
+    } catch {
+      toast.error("Could not finish visit. Try again.");
+      setBusy(null);
     }
-    const { error } = await supabase.from("hospital_encounters").update({ stage: "completed", status: "completed" } as never).eq("id", encounterId).eq("hospital_id", hospitalId);
-    if (error) { toast.error(error.message); return; }
-    if (hasInjection) toast.success("Drugs dispensed · IV/infusion doses sent to Injection & IV");
-    else if (admitted) toast.success("Drugs dispensed · patient stays on the admission list for further care");
-    else toast.success("Drugs dispensed · visit ended");
-    await load();
   }
   const go = (to: string) => navigate({ to: to as never });
   const openPatient = (encounterId: string) => setSelectedEncounterId(encounterId);
@@ -798,18 +864,20 @@ function PharmacyStation() {
                   <div className="md:col-span-2 rounded-xl border bg-white p-3 flex flex-col gap-2 justify-center items-center text-center">
                     {needsVetLocal(i) ? (<><Badge variant="outline">Needs Check</Badge><button type="button" disabled={busy===i.id} onClick={() => checkStore(i)} className="w-full bg-[#0056D2] text-white px-3 py-3 rounded-lg text-sm font-black cursor-pointer disabled:opacity-50 shadow">{busy===i.id ? "OPENING..." : "✓ CHECK STORE →"}</button></>) : ["requires_doctor_review", "rejected_nhis"].includes(i.status) ? <Badge variant="destructive">{i.pharmacy_note || i.status.replaceAll("_", " ")}</Badge> : i.status === "dispensed" ? <span className="w-full text-center bg-emerald-600 text-white text-sm font-black px-3 py-3 rounded-full shadow">✓ DISPENSED</span> : i.release_status === "awaiting_vetting" && !isVettedLocal(i) ? (<><Badge className="bg-amber-100 text-amber-800">⏳ Awaiting Check</Badge><button type="button" disabled={busy===i.id} onClick={() => checkStore(i)} className="w-full bg-[#0056D2] text-white px-3 py-3 rounded-lg text-sm font-black cursor-pointer disabled:opacity-50 shadow">✓ CHECK STORE →</button></>) : i.release_status === "vetted" ? (<><Badge variant="outline">✓ HMO Approved — Ready</Badge><Button type="button" size="sm" className="w-full rounded-full font-black bg-[#0056D2] text-white py-3 cursor-pointer shadow-lg hover:bg-[#0040A0]" disabled={busy === i.id} onClick={() => dispense(i)}>{busy===i.id ? "DISPENSING..." : "DISPENSE"}</Button></>) : i.release_status === "awaiting_payment" ? (<><Badge variant="outline">At Cashier • {naira(i.amount_due_kobo)}</Badge>{paid || canDisp ? <Button type="button" size="sm" className="w-full rounded-full font-black cursor-pointer bg-[#0056D2] text-white py-3 shadow-lg hover:bg-[#0040A0]" disabled={busy === i.id} onClick={() => dispense(i)}>{busy===i.id ? "DISPENSING..." : "DISPENSE"}</Button> : <button type="button" onClick={() => void load()} className="w-full bg-white border-2 border-black text-black rounded-full py-2.5 text-xs font-black cursor-pointer">↻ RECHECK PAYMENT</button>}</>) : i.release_status === "awaiting_bill" ? (<><Badge variant="outline">Awaiting Bill</Badge><Button type="button" size="sm" className="w-full rounded-full font-black cursor-pointer bg-[#00A69C] text-white py-3" disabled={busy === i.id} onClick={() => billRx(i)}>PREPARE BILL</Button></>) : (<><Badge className="bg-blue-600 text-white">{i.release_status === "partial" ? "PARTIALLY PAID" : i.release_status === "released" ? "CLEARED — Ready to Dispense" : "PAID"}</Badge><Button type="button" size="sm" className="w-full rounded-full font-black cursor-pointer bg-[#0056D2] text-white py-3 shadow-lg hover:bg-[#0040A0]" disabled={busy === i.id || !canDisp} onClick={() => dispense(i)}>{busy===i.id ? "DISPENSING..." : "DISPENSE"}</Button></>)}
                     {isPending && !paid && payer !== "hmo" && <span className="text-[10px] text-amber-700 font-bold">⏳ Pending — waiting for Cashier</span>}
-                    {payer === "hmo" && paid && i.status !== "dispensed" && <span className="text-[10px] text-emerald-700 font-bold">✓ HMO Approved — Dispense now</span>}
+                    {payer === "hmo" && paid && i.status !== "dispensed" && <span className="text-[10px] text-amber-700 font-bold">⚠️ Not yet dispensed — click DISPENSE, then FINISH VISIT</span>}
                   </div>
                 </div>
               );
             })}
             <div className="flex flex-wrap justify-between gap-2 items-center rounded-xl bg-[#eef2f2] p-3 text-sm">
-              <span><b>{selectedItems.length}</b> drug(s) • Total: <b>{naira(selectedItems.reduce((t, i) => t + priceOf(i) * (i.quantity ?? 1), 0))}</b>{!selectedAllDone ? <span className="ml-2 text-xs text-amber-700 font-bold">• {selectedItems.filter(i => needsVetLocal(i) || isPendingLocal(i)).length} item(s) still open — vet / dispense them to enable FINISH VISIT</span> : <span className="ml-2 text-xs text-emerald-700 font-bold">• All done — FINISH VISIT is now clickable ✓</span>}</span>
+              <span><b>{selectedItems.length}</b> drug(s) • Total: <b>{naira(selectedItems.reduce((t, i) => t + priceOf(i) * (i.quantity ?? 1), 0))}</b>{!selectedAllDone ? <span className="ml-2 text-xs text-amber-700 font-bold">• {selectedNotDispensed.length} NOT YET DISPENSED: {selectedNotDispensed.map(s=>cleanMed(s.medication)).join(", ")} — click DISPENSE on each, or click FINISH VISIT to auto-dispense them</span> : <span className="ml-2 text-xs text-emerald-700 font-bold">• All {selectedItems.length} dispensed ✓ — FINISH VISIT will move patient to History</span>}</span>
               <div className="flex gap-2">
                 {selectedItems.some((i) => i.release_status === "awaiting_bill" && !needsVetLocal(i)) && <Button type="button" size="sm" className="rounded-full font-black text-white cursor-pointer bg-[#00A69C] px-5 py-3" disabled={busy === selectedEncounter.id} onClick={() => billAll(selectedEncounter.id)}>BILL ALL DRUGS</Button>}
-                <Button type="button" size="sm" className="rounded-full font-black cursor-pointer px-5 py-3 bg-[#0056D2] text-white disabled:opacity-40 disabled:cursor-not-allowed" disabled={!selectedAllDone || busy === selectedEncounter.id} onClick={() => finishVisit(selectedEncounter.id, selectedEncounter.hospital_patient_id)}>FINISH VISIT</Button>
+                {/* FINISH VISIT is now ALWAYS clickable (unless busy) — it auto-dispenses remaining Cleared/Paid drugs first. It no longer fake-finishes. */}
+                <Button type="button" size="sm" className="rounded-full font-black cursor-pointer px-5 py-3 bg-[#0056D2] text-white disabled:opacity-40 disabled:cursor-not-allowed" disabled={busy === selectedEncounter.id || selectedItems.some(i => needsVetLocal(i))} onClick={() => finishVisit(selectedEncounter.id, selectedEncounter.hospital_patient_id)}>{busy === selectedEncounter.id ? "FINISHING..." : selectedAllDone ? "FINISH VISIT → HISTORY" : `FINISH VISIT (Auto-dispense ${selectedNotDispensed.length})`}</Button>
               </div>
             </div>
+            {selectedItems.some(i => needsVetLocal(i)) && <p className="text-xs text-amber-700 font-bold">⚠️ FINISH VISIT is disabled because {selectedItems.filter(i=>needsVetLocal(i)).length} drug(s) still need CHECK STORE. Vet them first.</p>}
           </CardContent>
         </Card>
         {vetModalJSX}
@@ -820,7 +888,6 @@ function PharmacyStation() {
   return (
     <HospitalPortalShell ctx={ctx} title="Pharmacy" description="Check availability and dispense. Pharmacy does NOT handle cashier / billing." allowed={["pharmacist"]}>
       <StaffSessionBanner />
-      {/* NEW: In-page Pharmacy menu — mirrors sidebar */}
       <div className="bg-white rounded-2xl border shadow-sm p-2 flex flex-wrap gap-2">
         {[
           { key: "dashboard", label: "📊 Dashboard" },
@@ -941,7 +1008,7 @@ function PharmacyStation() {
           <Card className="rounded-2xl border shadow-sm bg-white">
             <CardHeader className="pb-2"><CardTitle className="text-sm font-black">📜 Dispense History — Bulk Per Patient (Click Patient Name to See All Dispensed Meds)</CardTitle></CardHeader>
             <CardContent>
-              <p className="text-xs text-gray-500">One row = one patient + one visit + ALL dispensed meds for that visit. NOT separate per drug. Same pattern as NHIS Billing history.</p>
+              <p className="text-xs text-gray-500">One row = one patient + one visit + ALL dispensed meds for that visit. Finished visits move here automatically and leave Paid / Dispensed free for others.</p>
               {DateFilterBar}
               <div className="bg-white rounded-2xl border p-3 flex flex-wrap gap-2 items-center mt-3">
                 <div className="relative flex-1 min-w-[220px]"><Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" /><Input value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search patient, MRN, drug..." className="pl-9 rounded-full" /></div>
@@ -995,7 +1062,7 @@ function PharmacyStation() {
               <span>Next to serve: #{1} — {visibleRows[0]?.patient?.full_name || ""}</span>
             </div>
           )}
-          {visibleRows.length === 0 ? <Card className="mt-3"><CardContent className="p-6 text-sm text-muted-foreground">No patients waiting in this list. {tab === "pending" ? "Pending means vetted but not yet paid at Cashier — vet a patient first and they will appear here." : ""}</CardContent></Card> : null}
+          {visibleRows.length === 0 ? <Card className="mt-3"><CardContent className="p-6 text-sm text-muted-foreground">No patients waiting in this list. {tab === "pending" ? "Pending means vetted but not yet paid at Cashier — vet a patient first and they will appear here." : "Finished patients have moved to 📜 Dispense History — they no longer block this queue."}</CardContent></Card> : null}
           <div className="grid md:grid-cols-2 gap-3 mt-3">
             {visibleRows.map((e, idx) => {
               const items = visibleScripts.filter((s) => s.encounter_id === e.id);
