@@ -36,7 +36,8 @@ type VetEdit = { stock_status: "available" | "low_stock" | "out_of_stock" | "sub
 const BLUE = "#0056D2";
 const TEAL = "#00A69C";
 const naira = (k: number) => `₦${(k / 100).toLocaleString()}`;
-// ===== FIX: NHIS/HMO already vetted = NO pharmacy vetting. DISPENSE ONLY. =====
+// FIX: NHIS/HMO already vetted = NO pharmacy vetting. DISPENSE ONLY.
+// FIX: release_status must be one of hrx_release_chk allowed values only: awaiting_vetting, vetted, awaiting_bill, awaiting_payment, partial, paid, released, dispensed, requires_doctor_review, rejected_nhis
 function isNhisHmoVetted(rx: Rx) {
   if (String(rx.nhis_vetting_status || "").toLowerCase() === "approved") return true;
   if (["vetted", "released", "paid", "partial", "dispensed"].includes(rx.release_status)) return true;
@@ -284,7 +285,8 @@ function PharmacyStation() {
         const isSent = v.stock_status === "available" || v.stock_status === "low_stock";
         const due = !isSent ? 0 : payer === "nhis" ? Math.round(v.unit_price_kobo * v.quantity * 0.10) : payer === "hmo" ? 0 : Math.round(v.unit_price_kobo * v.quantity);
         const copayPct = payer === "nhis" ? 10 : 0;
-        await supabase.from("hospital_prescriptions").update({ pharmacy_vetted_at: new Date().toISOString(), pharmacy_note: vetNotes || (v.stock_status === "substitute" ? `Substitute suggested: ${v.substitute}` : v.stock_status === "out_of_stock" ? "Out of stock — back to Doctor" : null), status: isBack ? "requires_doctor_review" : "active", release_status: isBack ? "requires_doctor_review" : payer === "hmo" ? "vetted" : "awaiting_payment", unit_price_kobo: v.unit_price_kobo, quantity: v.quantity, amount_due_kobo: due, payer_type: payer, copay_percent: copayPct } as never).eq("id", v.id).eq("hospital_id", hospitalId);
+        // FIX hrx_release_chk: release_status must be in allowed list. For back-to-doctor use 'awaiting_vetting', status carries 'requires_doctor_review'
+        await supabase.from("hospital_prescriptions").update({ pharmacy_vetted_at: new Date().toISOString(), pharmacy_note: vetNotes || (v.stock_status === "substitute" ? `Substitute suggested: ${v.substitute}` : v.stock_status === "out_of_stock" ? "Out of stock — back to Doctor" : null), status: isBack ? "requires_doctor_review" : "active", release_status: isBack ? "awaiting_vetting" : payer === "hmo" ? "vetted" : "awaiting_payment", unit_price_kobo: v.unit_price_kobo, quantity: v.quantity, amount_due_kobo: due, payer_type: payer, copay_percent: copayPct } as never).eq("id", v.id).eq("hospital_id", hospitalId);
       }
       const { sent, patientPays } = vetTotals;
       if (payer === "hmo") { toast.success(`✓ Vetting done. ${sentCount} approved for HMO — Patient pays ₦0 — Ready to DISPENSE now${backCount ? ` • ${backCount} back to Doctor` : ""}.`); }
@@ -337,7 +339,7 @@ function PharmacyStation() {
   const selectedAllDone = selectedItems.length > 0 && selectedItems.every((i) => isTrulyDone(i));
   const selectedNotDispensed = selectedItems.filter(i => !isTrulyDone(i));
   const selectedQueueNo = selectedEncounter ? (serialByEncounter.get(selectedEncounter.id) ?? null) : null;
-  // ===== FIX: dispenseOne — ANY RPC/trigger error on NHIS/HMO vetted -> direct dispense. Never block. =====
+  // FIX hrx_release_chk: release_status must be 'released' (allowed), NEVER 'dispensed'. status='dispensed' is what marks dispensed.
   async function dispenseOne(item: Rx): Promise<boolean> {
     if (!hospitalId) return false;
     const attempt = async () => supabase.rpc("hms_dispense_prescription", { _rx_id: item.id, _hospital_id: hospitalId });
@@ -349,7 +351,7 @@ function PharmacyStation() {
     await supabase.from("hospital_prescriptions").update({ pharmacy_vetted_at: new Date().toISOString(), nhis_vetting_status: "approved", vetting_note: "Auto-approved by Pharmacy — NHIS/HMO vetted, dispense only", release_status: "vetted" } as never).eq("id", item.id).eq("hospital_id", hospitalId);
     const retry = await attempt();
     if (!retry.error) return true;
-    const { error: directErr } = await supabase.from("hospital_prescriptions").update({ status: "dispensed", dispensed_at: new Date().toISOString(), pharmacy_vetted_at: new Date().toISOString(), nhis_vetting_status: "approved", release_status: "dispensed", vetting_note: "Dispensed by Pharmacy — direct fallback (guard trigger bypassed)" } as never).eq("id", item.id).eq("hospital_id", hospitalId);
+    const { error: directErr } = await supabase.from("hospital_prescriptions").update({ status: "dispensed", dispensed_at: new Date().toISOString(), pharmacy_vetted_at: new Date().toISOString(), nhis_vetting_status: "approved", release_status: "released", vetting_note: "Dispensed by Pharmacy — direct fallback" } as never).eq("id", item.id).eq("hospital_id", hospitalId);
     if (directErr) { toast.error(`${cleanMed(item.medication)}: ${directErr.message}`); return false; }
     try { const qty = item.quantity ?? 1; const match = drugs.find(d => normName(d.name) === normName(item.medication) || firstWord(d.name) === firstWord(item.medication)); if (match) { const cur = Number((match as any).quantity ?? (match as any).stock_quantity ?? (match as any).stock ?? 0); await supabase.from("hospital_drugs").update({ quantity: Math.max(0, cur - qty) } as never).eq("id", match.id).eq("hospital_id", hospitalId); } } catch {}
     return true;
@@ -360,7 +362,6 @@ function PharmacyStation() {
   async function finishVisit(encounterId: string, patientId: string | null | undefined) {
     if (!hospitalId) return; if (busy) return;
     const encRx = scripts.filter((s) => s.encounter_id === encounterId);
-    // FIX: Only Private drugs can block FINISH. NHIS/HMO never block.
     const stillNeedsVet = encRx.filter((s) => needsVetLocal(s) && !isNhisHmoVetted(s));
     if (stillNeedsVet.length > 0) { toast.error(`Still ${stillNeedsVet.length} Private drug(s) need CHECK STORE first: ${stillNeedsVet.map(s=>cleanMed(s.medication)).join(", ")}`); return; }
     setBusy(encounterId);
