@@ -451,7 +451,7 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
         status: "failed", failure_reason: reason,
       });
       toast.error(`${reason}. You can retry from your appointments list.`, { duration: 8000 });
-      navigate({ to: "/payment-success", search: { booking: booking.id } });
+      navigate({ to: "/payment-success", search: { booking: booking.id, reference: undefined } });
     }
   }
 

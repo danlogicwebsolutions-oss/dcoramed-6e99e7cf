@@ -105,7 +105,7 @@ function Appointments() {
                 )}
                 {!["successful", "paid"].includes(String(r.payment_status ?? "").toLowerCase()) && (
                   <Button size="sm" variant="outline" asChild>
-                    <Link to="/payment-success" search={{ booking: r.id }}>Payment status</Link>
+                    <Link to="/payment-success" search={{ booking: r.id, reference: undefined }}>Payment status</Link>
                   </Button>
                 )}
               </CardContent>
