@@ -1,9 +1,18 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital";
 import { needsPharmacyVetting } from "@/lib/pharmacy-workflow";
-export const Route = createFileRoute("/_authenticated/hospital-nhis-desk")({ component: NhisDesk });
+
+// FIX 1: Accept ?tab= from sidebar. Without this, ?tab=patients was ignored.
+type NhisDeskSearch = { tab?: string };
+export const Route = createFileRoute("/_authenticated/hospital-nhis-desk")({
+  validateSearch: (search: Record<string, unknown>): NhisDeskSearch => {
+    const t = typeof search.tab === "string" ? search.tab : "dashboard";
+    return { tab: ["vetting","dashboard","patients","history","eligibility","preauth","claims","hmo","copay","reports"].includes(t) ? t : "dashboard" };
+  },
+  component: NhisDesk,
+});
 
 // FINAL ROUTING - DO NOT CHANGE:
 // NHIS DRUGS -> Pharmacy -> Cashier (10% DRUG co-pay ONLY) -> Dispense. NEVER in this desk.
@@ -11,12 +20,14 @@ export const Route = createFileRoute("/_authenticated/hospital-nhis-desk")({ com
 // HMO (all) -> This Desk Approve -> Drops straight at Dept / Dispense. NO Billing, NO payment.
 // PRIVATE (all) -> Cashier (100%). NEVER in this desk.
 function getPayer(r: any, pat: any) {
-  const p = String(r?.payer_type || pat?.hmo_name || pat?.hmo_provider || "").toLowerCase();
-  if (p === "hmo") return "hmo";
-  if (p === "nhis" || p === "nhia" || p.includes("nhis") || p.includes("nhia")) return "nhis";
-  if (p === "private") return "private";
+  // FIX 3: Only trust r.payer_type when it is explicitly nhis/hmo. "private" on the Rx must NOT override a HMO patient.
+  const rp = String(r?.payer_type || "").toLowerCase().trim();
+  if (rp === "hmo" || rp === "insurance" || rp === "claim") return "hmo";
+  if (rp === "nhis" || rp === "nhia" || rp.includes("nhis") || rp.includes("nhia")) return "nhis";
   const h = String(pat?.hmo_name || pat?.hmo_provider || "").toLowerCase();
-  if (h && h !== "private" && !h.includes("nhis") && !h.includes("nhia")) return "hmo";
+  if (h.includes("nhis") || h.includes("nhia") || pat?.nhis_id) return "nhis";
+  if (h && h !== "private" && h !== "-" && h !== "") return "hmo";
+  if (pat?.hmo_enrollee_id) return "hmo";
   return "private";
 }
 function isInNhisDesk(r: any, pat: any, kind: "PHARMACY" | "DIAGNOSTIC") {
@@ -33,12 +44,24 @@ function NhisDesk(){
   const navigate=useNavigate();
   const ctx = useHospital();
   const hospitalId = ctx.hospital?.id ?? null;
-  const [tab,setTab]=useState("dashboard");
-  useEffect(()=>{ if(tab==="vetting") navigate({to:"/hospital-nhis-vetting"}); },[tab]);
+
+  // FIX 1 continued: Tab now lives in the URL (?tab=), so sidebar + in-page tabs stay in sync.
+  const search = useSearch({ from: "/_authenticated/hospital-nhis-desk" });
+  const urlTab = (search as NhisDeskSearch)?.tab || "dashboard";
+  const [tab,setTabState]=useState(urlTab);
+  useEffect(()=>{ setTabState(urlTab); },[urlTab]);
+  // FIX 2: Removed the old useEffect that bounced vetting -> /hospital-nhis-vetting. Vetting now stays in this page.
+  const setTab = (next: string) => {
+    if (next === tab) return;
+    setSelectedEncounterId(null);
+    setTabState(next);
+    navigate({ to: "/hospital-nhis-desk" as never, search: { tab: next } as never });
+  };
+
   const [rx,setRx]=useState<any[]>([]); const [encMap,setEncMap]=useState<Record<string,any>>({}); const [diag,setDiag]=useState<any[]>([]); const [patMap,setPatMap]=useState<Record<string,any>>({});
   const [loading,setLoading]=useState(true); const [busy,setBusy]=useState<string|null>(null); const [filterDept,setFilterDept]=useState("ALL");
 
-  // --- NEW: Patients + History state ---
+  // --- Patients + History state ---
   const [searchText,setSearchText]=useState("");
   const [payerFilter,setPayerFilter]=useState<"ALL"|"NHIS"|"HMO">("ALL");
   const [statusFilter,setStatusFilter]=useState<"ALL"|"APPROVED"|"PENDING"|"REJECTED">("ALL");
@@ -54,7 +77,6 @@ function NhisDesk(){
     setRx(pres||[]);
     const {data:d}=await supabase.from("hospital_diagnostic_orders").select("*").eq("hospital_id",hospitalId).order("created_at",{ascending:false}).limit(500);
     setDiag(d||[]);
-    // Invoices for the selected-patient detail view
     const {data:inv}=await supabase.from("hospital_invoices").select("id,encounter_id,total_kobo,amount_paid_kobo,status,created_at").eq("hospital_id",hospitalId).order("created_at",{ascending:false}).limit(500);
     setInvoices(inv||[]);
     setLoading(false);
@@ -72,20 +94,18 @@ function NhisDesk(){
   }),[rx, encMap, patMap]);
 
   const pendingDiag = useMemo(()=>diag.filter((d:any)=>{
-    const pat = patMap[d.hospital_patient_id] || patMap[d.patient_id];
+    const pat = patMap[d.hospital_patient_id] || patMap[d.patient_id] || encMap[d.encounter_id]?.patient;
     if (!isInNhisDesk(d, pat, "DIAGNOSTIC")) return false;
     return !isVetted(d) && ["requested","pending_vetting","pending","pending_nhis_approval","awaiting_vetting"].includes(String(d.status||"").toLowerCase());
-  }),[diag, patMap]);
+  }),[diag, patMap, encMap]);
 
   const pendingAll = useMemo(()=>[
     ...pendingRx.map((r:any)=>({...r,_kind:"PHARMACY",_dept:"PHARMACY",_service:r.medication})),
-    ...pendingDiag.map((d:any)=>{ const pat=patMap[d.hospital_patient_id]||patMap[d.patient_id]; return {...d,_kind:"DIAGNOSTIC",_dept:String(d.order_kind||"").toLowerCase()==="scan"?"RADIOLOGY":"LAB", _service:Array.isArray(d.tests)?d.tests.join(", "):(d.tests||d.test_name||d.service||"Diagnostic"), _patient:pat, _isPrivate:false}; })
-  ],[pendingRx,pendingDiag,patMap]);
+    ...pendingDiag.map((d:any)=>{ const pat=patMap[d.hospital_patient_id]||patMap[d.patient_id]||encMap[d.encounter_id]?.patient; return {...d,_kind:"DIAGNOSTIC",_dept:String(d.order_kind||"").toLowerCase()==="scan"?"RADIOLOGY":"LAB", _service:Array.isArray(d.tests)?d.tests.join(", "):(d.tests||d.test_name||d.service||"Diagnostic"), _patient:pat, _isPrivate:false}; })
+  ],[pendingRx,pendingDiag,patMap,encMap]);
   const filtered = filterDept==="ALL" ? pendingAll : pendingAll.filter((r:any)=>r._dept===filterDept);
 
-  // --- NEW: Batches — ONE row per patient visit, ALL orders in that batch ---
-  // A batch = one encounter. It contains BOTH pharmacy (HMO drugs) + diagnostics (NHIS labs + HMO labs)
-  // NHIS drugs are NOT in this desk for vetting, but they ARE shown here for full treatment history.
+  // --- Batches — ONE row per patient visit, ALL orders in that batch ---
   const batches = useMemo(()=>{
     const encIds = [...new Set([...rx.map((r:any)=>r.encounter_id), ...diag.map((d:any)=>d.encounter_id)])].filter(Boolean);
     return encIds.map((encId:string)=>{
@@ -93,7 +113,6 @@ function NhisDesk(){
       const pat = enc?.patient || patMap[enc?.hospital_patient_id];
       const itemsRx = rx.filter((r:any)=>r.encounter_id===encId);
       const itemsDiag = diag.filter((d:any)=>d.encounter_id===encId);
-      // Payer for the batch: prefer any HMO/NHIS item, else patient
       let payer = "private";
       for (const r of [...itemsRx, ...itemsDiag]) { const p = getPayer(r, pat); if (p === "hmo" || p === "nhis") { payer = p; break; } }
       if (payer === "private" && pat) {
@@ -101,7 +120,6 @@ function NhisDesk(){
         if (h.includes("nhis") || h.includes("nhia") || pat.nhis_id) payer = "nhis";
         else if (h && h !== "private") payer = "hmo";
       }
-      // Only NHIS/HMO batches belong in this Patients page
       if (payer !== "nhis" && payer !== "hmo") return null;
       const total = itemsRx.reduce((t:number,r:any)=>t + (Number(r.unit_price_kobo||0) * (r.quantity ?? 1)), 0);
       const due = itemsRx.reduce((t:number,r:any)=>t + (r.amount_due_kobo||0), 0);
@@ -124,11 +142,11 @@ function NhisDesk(){
   const selectedBatch = useMemo(()=> batches.find((b:any)=>b.encId===selectedEncounterId) || null, [batches, selectedEncounterId]);
   const selectedInvoices = useMemo(()=> selectedEncounterId ? invoices.filter((i:any)=>i.encounter_id===selectedEncounterId) : [], [invoices, selectedEncounterId]);
 
-  // --- NEW: Approval History — every approved / rejected / dispensed NHIS/HMO item ---
+  // --- Approval History ---
   const history = useMemo(()=>{
     const all = [
       ...rx.map((r:any)=>{ const enc=encMap[r.encounter_id]; const pat=enc?.patient||patMap[enc?.hospital_patient_id]; return { id:"rx-"+r.id, kind:"PHARMACY", rx:r, diag:null, enc, pat, payer:getPayer(r,pat), created_at:r.created_at, label:r.medication, status: r.status==="dispensed" ? "DISPENSED" : String(r.nhis_vetting_status||"").toLowerCase()==="approved" ? "APPROVED" : String(r.nhis_vetting_status||"").toLowerCase()==="rejected" ? "REJECTED" : r.status==="rejected_nhis" ? "REJECTED" : r.release_status==="vetted" ? "APPROVED" : "PENDING" }; }),
-      ...diag.map((d:any)=>{ const pat=patMap[d.hospital_patient_id]||patMap[d.patient_id]; return { id:"diag-"+d.id, kind:"DIAGNOSTIC", rx:null, diag:d, enc:encMap[d.encounter_id], pat, payer:getPayer(d,pat), created_at:d.created_at, label:Array.isArray(d.tests)?d.tests.join(", "):(d.tests||d.test_name||d.service||"Diagnostic"), status: String(d.nhis_vetting_status||"").toLowerCase()==="approved" ? "APPROVED" : String(d.nhis_vetting_status||"").toLowerCase()==="rejected" ? "REJECTED" : d.status==="approved" ? "APPROVED" : "PENDING" }; }),
+      ...diag.map((d:any)=>{ const pat=patMap[d.hospital_patient_id]||patMap[d.patient_id]||encMap[d.encounter_id]?.patient; return { id:"diag-"+d.id, kind:"DIAGNOSTIC", rx:null, diag:d, enc:encMap[d.encounter_id], pat, payer:getPayer(d,pat), created_at:d.created_at, label:Array.isArray(d.tests)?d.tests.join(", "):(d.tests||d.test_name||d.service||"Diagnostic"), status: String(d.nhis_vetting_status||"").toLowerCase()==="approved" ? "APPROVED" : String(d.nhis_vetting_status||"").toLowerCase()==="rejected" ? "REJECTED" : d.status==="approved" ? "APPROVED" : "PENDING" }; }),
     ].filter((h:any)=> h.payer==="nhis" || h.payer==="hmo")
      .filter((h:any)=> h.status==="APPROVED" || h.status==="REJECTED" || h.status==="DISPENSED")
      .filter((h:any)=>{
@@ -174,9 +192,6 @@ function NhisDesk(){
     return (await supabase.from("hospital_diagnostic_orders").update({ nhis_vetting_status: action === "approve" ? "approved" : "rejected", vetting_note: note } as never).eq("id",id)).error;
   }
 
-  // FIXED: Approve NEVER goes to Billing for NHIS/HMO diagnostics.
-  // NHIS Lab/Radiology -> Approve -> Drops at Lab/Radiology. NO 10%.
-  // HMO -> Approve -> Drops at Dept / Dispense. NO payment.
   const approveRx=async(r:any)=>{ setBusy(r.id); const error=await vetRx(r.id,"approve","Approved by NHIS Desk (HMO) - send to Pharmacy to DISPENSE. No payment needed."); if(error) alert(error.message); else await load(); setBusy(null); };
   const rejectRx=async(r:any)=>{ const reason=prompt("Reject reason? (shown to Doctor + Pharmacy)","Not covered by HMO"); if(!reason) return; setBusy(r.id); const error=await vetRx(r.id,"reject",reason); if(error) alert(error.message); else await load(); setBusy(null); };
   const approveDiag=async(r:any)=>{ 
@@ -187,7 +202,6 @@ function NhisDesk(){
   };
   const rejectDiag=async(r:any)=>{ const reason=prompt("Reject reason? (shown to Doctor + Lab/Radiology)","Not covered"); if(!reason) return; setBusy(r.id); const error=await vetDiag(r.id,"reject",reason); if(error) alert(error.message); else await load(); setBusy(null); };
 
-  // NEW: Approve whole batch from Patients detail page
   const approveBatch=async(batch:any)=>{
     if(!batch) return;
     setBusy(batch.encId);
@@ -211,7 +225,6 @@ function NhisDesk(){
   const tabs=[["vetting","🔍 Vetting (Real Queue)"],["dashboard","📊 Dashboard"],["patients","👥 NHIS / HMO Patients"],["history","📜 Approval History"],["eligibility","✅ Eligibility"],["preauth","📝 Pre-Auth"],["claims","📋 Claims"],["hmo","🏥 HMO List"],["copay","💳 Copay"],["reports","📈 Reports"]];
   const counts={ PHARMACY: pendingAll.filter((r:any)=>r._dept==="PHARMACY").length, LAB: pendingAll.filter((r:any)=>r._dept==="LAB").length, RADIOLOGY: pendingAll.filter((r:any)=>r._dept==="RADIOLOGY").length };
 
-  // --- NEW: DETAIL PAGE — One patient, full batch, full treatment + history ---
   if (selectedBatch) {
     const b:any = selectedBatch; const pat = b.pat; const enc = b.enc;
     return (
@@ -220,8 +233,6 @@ function NhisDesk(){
           <button type="button" onClick={()=>setSelectedEncounterId(null)} className="text-xs font-bold border-2 border-black rounded-full px-4 py-2 bg-white">← BACK TO PATIENTS</button>
           <span className="text-xs font-bold bg-[#0056D2] text-white px-3 py-1.5 rounded-full">{b.payer.toUpperCase()} • Visit {String(b.encId).slice(0,8)}</span>
         </div>
-
-        {/* PATIENT INFORMATION */}
         <div className="bg-white rounded-xl p-4 border shadow-sm mt-3">
           <div className="font-bold text-[15px]">👤 Patient Information</div>
           <div className="grid md:grid-cols-3 gap-3 mt-3 text-xs">
@@ -232,16 +243,12 @@ function NhisDesk(){
           <div className="mt-3 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 text-xs"><b>🩺 Diagnosis: </b>{enc?.diagnosis || enc?.chief_complaint || "— Not recorded"}{enc?.diagnosis_code ? <span className="ml-2 text-[10px] bg-blue-600 text-white px-2 py-0.5 rounded-full font-bold">{enc.diagnosis_code}</span> : null}<span className="ml-3 text-gray-600">Visit: {enc?.created_at ? new Date(enc.created_at).toLocaleString() : "—"} • Stage: {enc?.stage || "—"}</span></div>
           {pat?.address ? <div className="text-xs text-gray-600 mt-2">Address: {pat.address}</div> : null}
         </div>
-
-        {/* BATCH SUMMARY */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3 text-center">
           <div className="bg-white rounded-xl border p-3"><div className="text-[11px] text-gray-500 font-bold">Orders in Batch</div><div className="font-black text-lg">{b.count} ({b.itemsRx.length} drugs + {b.itemsDiag.length} diagnostics)</div></div>
           <div className="bg-white rounded-xl border p-3"><div className="text-[11px] text-gray-500 font-bold">Full Drug Cost</div><div className="font-black text-lg">{naira(b.total)}</div></div>
           <div className="bg-emerald-50 rounded-xl border border-emerald-300 p-3"><div className="text-[11px] text-gray-500 font-bold">{b.payer==="nhis" ? "Patient Copay (Drugs 10% only)" : "Patient Pays (HMO ₦0)"}</div><div className="font-black text-lg text-emerald-700">{naira(b.due)}</div></div>
           <div className="bg-blue-50 rounded-xl border border-blue-300 p-3"><div className="text-[11px] text-gray-500 font-bold">Approved / Dispensed</div><div className="font-black text-lg text-[#0056D2]">{b.approved} approved • {b.dispensed} dispensed</div></div>
         </div>
-
-        {/* FULL TREATMENT — ALL ORDERS IN BATCH */}
         <div className="bg-white rounded-xl p-4 border shadow-sm mt-3">
           <div className="flex flex-wrap justify-between gap-2 items-center"><div className="font-bold text-[15px]">💊 Full Treatment — All Orders in This Batch (Visit {String(b.encId).slice(0,8)})</div>{b.pending>0 && <button disabled={busy===b.encId} onClick={()=>approveBatch(b)} className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold">{busy===b.encId ? "APPROVING..." : `✓ APPROVE ALL ${b.pending} PENDING IN BATCH`}</button>}</div>
           <p className="text-xs text-gray-500 mt-1">NHIS Drugs in this batch are shown for full history only — they are vetted in Pharmacy, NOT in this desk. NHIS Labs/Radiology + all HMO orders are vetted here.</p>
@@ -261,8 +268,6 @@ function NhisDesk(){
             {b.count===0 && <p className="text-xs text-gray-500">No orders in this batch.</p>}
           </div>
         </div>
-
-        {/* INVOICES FOR THIS VISIT */}
         <div className="bg-white rounded-xl p-4 border shadow-sm mt-3">
           <div className="font-bold text-[15px]">🧾 Invoices / Payments for This Visit</div>
           {selectedInvoices.length===0 && <p className="text-xs text-gray-500 mt-2">{b.payer==="hmo" ? "HMO — No Cashier invoice (patient pays ₦0)." : "No invoice yet — NHIS Labs/Radiology need no invoice. NHIS Drugs invoice is created in Pharmacy → Cashier."}</p>}
@@ -342,7 +347,7 @@ function NhisDesk(){
           </div>
         </>)}
         {tab==="eligibility" && (<><div className="font-bold">✅ Eligibility</div><p className="text-xs text-gray-500 mt-1">Patient HMO comes from hospital_patients.hmo_name / nhis_id in the vetting rows above.</p></>)}
-        {tab==="preauth" && (<><div className="font-bold">📝 Pre-Authorization</div><p className="text-xs text-gray-500 mt-1">Pre-auth is the same vetting gate, before service. Approve here = pre-auth approved → goes to department.</p><button onClick={()=>navigate({to:"/hospital-nhis-vetting"})} className="mt-2 bg-[#0056D2] text-white px-4 py-2 rounded-lg text-xs font-bold">Go to Vetting →</button></>)}
+        {tab==="preauth" && (<><div className="font-bold">📝 Pre-Authorization</div><p className="text-xs text-gray-500 mt-1">Pre-auth is the same vetting gate, before service. Approve here = pre-auth approved → goes to department.</p><button onClick={()=>setTab("vetting")} className="mt-2 bg-[#0056D2] text-white px-4 py-2 rounded-lg text-xs font-bold">Go to Vetting →</button></>)}
         {tab==="claims" && (<><div className="font-bold">📋 Claims</div><p className="text-xs text-gray-500 mt-1">Claims are built from approved + dispensed / completed prescriptions & diagnostics. NHIS drug co-pay claims from Cashier paid invoices.</p></>)}
         {tab==="hmo" && (<><div className="font-bold">🏥 HMO List</div><div className="grid grid-cols-2 gap-2 mt-3 text-xs">{["NHIS / NHIA","Hygeia","Avon","Reliance","AXA Mansard","Leadway","Total Health Trust","Clearline"].map(h=>(<div key={h} className="border rounded-xl p-3"><div className="font-bold">{h}</div><div className="text-gray-500">{(() => { const isNHIS = h.toLowerCase().includes("nhis") || h.toLowerCase().includes("nhia"); return isNHIS ? "NHIS: Drugs → Cashier 10% | Labs/Radiology → This Desk, ₦0" : "HMO: All → This Desk — Requires Approval, Patient pays ₦0"; })()}</div></div>))}</div></>)}
         {tab==="copay" && (<><div className="font-bold">💳 Copay — NHIS Drugs ONLY</div><p className="text-xs text-gray-500 mt-1">Copay is ONLY 10% for NHIS DRUGS. NHIS Labs / Radiology / Procedures have NO copay — they go straight to the department after approval. HMO pays ₦0. Collected in Billing.</p><button onClick={()=>navigate({to:"/hospital-billing"})} className="mt-3 bg-[#0056D2] text-white px-4 py-2 rounded-lg text-xs font-bold">Open Billing →</button></>)}
