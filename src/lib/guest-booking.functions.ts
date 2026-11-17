@@ -206,7 +206,7 @@ export const createGuestBooking = createServerFn({ method: "POST" })
     const { authorizationUrl } = await initBookingTransaction({
       bookingId: booking.id as string,
       email,
-      callbackUrl: `${safeOrigin(data.callbackOrigin)}/payment-status?booking=${booking.id}`,
+      callbackUrl: `${safeOrigin(data.callbackOrigin)}/payment-success?booking=${booking.id}`,
     });
 
     return { bookingId: booking.id as string, authorizationUrl, totalNgn: quote.totalNgn };
