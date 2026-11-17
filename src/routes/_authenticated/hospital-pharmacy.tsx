@@ -69,8 +69,6 @@ function canDispenseLocal(rx: Rx) {
   try { if (canDispensePrescription(rx as any, "pharmacy")) return true; } catch {}
   return ["paid", "partial", "released", "awaiting_payment", "vetted"].includes(rx.release_status) && isPaidLocal(rx);
 }
-// FIX: Pending = vetted but NOT paid and NOT dispensed and NOT sent back to Doctor.
-// This is what was missing — previously back-to-doctor and paid were leaking into pending / paid.
 function isPendingLocal(rx: Rx) {
   if (needsVetLocal(rx)) return false;
   if (rx.status === "dispensed") return false;
@@ -79,21 +77,32 @@ function isPendingLocal(rx: Rx) {
   return true;
 }
 
+// ===== FIXED: NHIS != HMO =====
+// OLD BUG: `nhis_id || hmo_enrollee_id` -> any HMO enrollee ID made patient "nhis" -> 10%
+// NEW: Check payer_type FIRST, then hmo_name. hmo_enrollee_id alone NEVER means NHIS.
 function getPayer(rx: Rx, pat: any) {
-  const nhisId = String(pat?.nhis_id || pat?.hmo_enrollee_id || "").trim();
+  const p = String(rx?.payer_type || pat?.payer_type || "").toLowerCase().trim();
+  // 1) Explicit payer_type wins
+  if (p === "nhis" || p === "nhia" || p.includes("nhis") || p.includes("nhia")) return "nhis";
+  if (p === "hmo" || p === "insurance" || p === "claim") return "hmo";
+  if (p === "private" || p === "cash" || p === "self") return "private";
+  // 2) HMO name
+  const hmo = String(pat?.hmo_name || pat?.hmo_provider || "").toLowerCase().trim();
+  if (hmo.includes("nhis") || hmo.includes("nhia") || hmo.includes("national health") || hmo.includes("police nhis")) return "nhis";
+  if (hmo && hmo !== "private" && hmo !== "-" && hmo !== "cash" && hmo !== "none" && hmo !== "") return "hmo";
+  // 3) NHIS ID alone (only if no HMO name) -> NHIS. HMO enrollee ID alone -> HMO, NOT NHIS.
+  const nhisId = String(pat?.nhis_id || "").trim();
   if (nhisId && nhisId !== "-" && nhisId.length >= 3) return "nhis";
-  const hmo = String(pat?.hmo_name || pat?.hmo_provider || "").toLowerCase();
-  if (hmo.includes("nhis") || hmo.includes("nhia") || hmo.includes("police")) return "nhis";
-  const p = String(rx.payer_type || pat?.payer_type || "").toLowerCase();
-  if (p === "nhis" || p === "nhia" || p.includes("nhis")) return "nhis";
-  if (p === "hmo") return "hmo";
-  if (hmo && hmo !== "private" && hmo !== "-") return "hmo";
+  const hmoEnrollee = String(pat?.hmo_enrollee_id || "").trim();
+  if (hmoEnrollee && hmoEnrollee !== "-" && hmoEnrollee.length >= 3) return "hmo";
+  // 4) Copay on prescription as last resort: 10 = NHIS, 0 with insurance = HMO
+  if (Number(rx?.copay_percent) === 10) return "nhis";
   return "private";
 }
 function copayFor(rx: Rx, pat: any, total: number) {
   const payer = getPayer(rx, pat);
   if (payer === "nhis") return Math.round(total * 0.10);
-  if (payer === "hmo") return 0;
+  if (payer === "hmo") return 0; // HMO covers 100% - patient pays ₦0
   return total;
 }
 function normName(s: string) {
@@ -133,8 +142,6 @@ function PharmacyStation() {
   const vetModalRef = useRef(false);
   useEffect(() => { vetModalRef.current = !!vetModal; }, [vetModal]);
 
-  // FIX: Cashier must not stay on Pharmacy — if role is cashier/billing, send to Cashier dashboard.
-  // Pharmacy shell already allows only pharmacist, but this is a hard redirect for any cashier deep-link.
   useEffect(() => {
     const role = String((ctx as any)?.staff?.role || (ctx as any)?.role || (ctx as any)?.userRole || "").toLowerCase();
     if (role === "cashier" || role === "billing" || role === "accountant") {
@@ -214,8 +221,6 @@ function PharmacyStation() {
       .order("created_at", { ascending: false });
     if (error) { setLoading(false); setLoadError("Could not load prescriptions."); toast.error("Could not load prescriptions. Please retry."); return; }
     let prescriptions = (data ?? []) as Rx[];
-    // FIX: Only a PAID invoice that actually contains THIS drug counts as paid for THIS drug.
-    // Before: any paid invoice (e.g. Lab) marked all drugs as paid -> Pending looked empty.
     try {
       const { data: invs } = await supabase.from("hospital_invoices").select("id, encounter_id, status, total_kobo, amount_paid_kobo").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200);
       const invIds = (invs ?? []).map((x: any) => x.id);
@@ -239,7 +244,6 @@ function PharmacyStation() {
           const medNorm = normName(p.medication);
           const first = firstWord(p.medication);
           const matches = normNames.some((n: string) => n === medNorm || n.includes(medNorm) || medNorm.includes(n) || firstWord(n) === first);
-          // If invoice has no items (old invoices), fall back to encounter match for that invoice's total
           const fallback = names.length === 0;
           if (!matches && !fallback) continue;
           if (inv.status === "paid") { paidDrugEncs.add(inv.encounter_id); paidDrugRxIds.add(p.id); }
@@ -273,7 +277,6 @@ function PharmacyStation() {
 
   useEffect(() => { void load(); }, [load]);
 
-  // AUTO-UPDATE: Realtime only — no 30s interval.
   useEffect(() => {
     if (!hospitalId) return;
     let timer: any = null;
@@ -336,6 +339,7 @@ function PharmacyStation() {
       if (e.stock_status === "available" || e.stock_status === "low_stock") sent += line;
       else back += line;
     }
+    // FIXED: NHIS 10%, HMO 0%, Private 100%
     const patientPays = vetModal.payer === "nhis" ? Math.round(sent * 0.10) : vetModal.payer === "hmo" ? 0 : sent;
     return { full, sent, back, patientPays };
   }, [vetModal, vetEdits]);
@@ -385,7 +389,11 @@ function PharmacyStation() {
       for (const v of values) {
         const isBack = v.stock_status === "out_of_stock" || v.stock_status === "substitute";
         const isSent = v.stock_status === "available" || v.stock_status === "low_stock";
-        const due = isSent ? Math.round(vetModal.payer === "nhis" ? v.unit_price_kobo * v.quantity * 0.10 : v.unit_price_kobo * v.quantity) : 0;
+        // ===== FIXED BUG 2: HMO due must be 0, NOT full price =====
+        // OLD: payer==="nhis" ? 10% : FULL (HMO got FULL)
+        // NEW: NHIS 10% | HMO 0 | Private FULL
+        const due = !isSent ? 0 : payer === "nhis" ? Math.round(v.unit_price_kobo * v.quantity * 0.10) : payer === "hmo" ? 0 : Math.round(v.unit_price_kobo * v.quantity);
+        const copayPct = payer === "nhis" ? 10 : 0;
         await supabase.from("hospital_prescriptions").update({
           pharmacy_vetted_at: new Date().toISOString(),
           pharmacy_note: vetNotes || (v.stock_status === "substitute" ? `Substitute suggested: ${v.substitute}` : v.stock_status === "out_of_stock" ? "Out of stock — back to Doctor" : null),
@@ -394,6 +402,8 @@ function PharmacyStation() {
           unit_price_kobo: v.unit_price_kobo,
           quantity: v.quantity,
           amount_due_kobo: due,
+          payer_type: payer,
+          copay_percent: copayPct,
         } as never).eq("id", v.id).eq("hospital_id", hospitalId);
       }
       const { full, sent, patientPays } = vetTotals;
@@ -506,7 +516,7 @@ function PharmacyStation() {
             <div className="bg-gray-50 rounded-xl p-3"><div className="text-[11px] text-gray-500">Full (All Drugs)</div><div className="font-black">{naira(vetTotals.full)}</div></div>
             <div className="bg-emerald-50 rounded-xl p-3"><div className="text-[11px] text-gray-500">To Cashier ({vetModal.priced.filter((p) => ["available","low_stock"].includes(vetEdits[p.it.id]?.stock_status)).length} drugs)</div><div className="font-black text-emerald-700">{naira(vetTotals.sent)}</div></div>
             <div className="bg-amber-50 rounded-xl p-3 border border-amber-200"><div className="text-[11px] text-gray-500">Back to Doctor ({vetModal.priced.filter((p) => ["out_of_stock","substitute"].includes(vetEdits[p.it.id]?.stock_status)).length} drugs)</div><div className="font-black text-amber-700">{naira(vetTotals.back)} — Not Billed</div></div>
-            <div className="bg-blue-50 rounded-xl p-3 border border-blue-300"><div className="text-[11px] text-gray-500">{vetModal.payer === "nhis" ? "Patient Pays 10% at Cashier" : vetModal.payer === "hmo" ? "Patient Pays (HMO)" : "Patient Pays 100%"}</div><div className="font-black text-[#0056D2] text-base">{naira(vetTotals.patientPays)}</div>{vetModal.payer === "nhis" && <div className="text-[10px] text-gray-500">NHIS covers {naira(vetTotals.sent - vetTotals.patientPays)}</div>}</div>
+            <div className="bg-blue-50 rounded-xl p-3 border border-blue-300"><div className="text-[11px] text-gray-500">{vetModal.payer === "nhis" ? "Patient Pays 10% at Cashier" : vetModal.payer === "hmo" ? "Patient Pays (HMO = ₦0)" : "Patient Pays 100%"}</div><div className="font-black text-[#0056D2] text-base">{naira(vetTotals.patientPays)}</div>{vetModal.payer === "nhis" && <div className="text-[10px] text-gray-500">NHIS covers {naira(vetTotals.sent - vetTotals.patientPays)}</div>}{vetModal.payer === "hmo" && <div className="text-[10px] text-gray-500">HMO covers {naira(vetTotals.sent)}</div>}</div>
           </div>
           <div className="flex gap-2 mt-4">
             <button type="button" disabled={vetBusy} onClick={() => setVetModal(null)} className="flex-1 border rounded-full py-3 text-sm font-bold disabled:opacity-50">Cancel</button>
@@ -546,9 +556,14 @@ function PharmacyStation() {
   const maxTrend = Math.max(1, ...trend.map((t) => t.total));
   const revenueByPayer = useMemo(() => {
     const billed: Record<string, number> = {};
-    for (const s of scripts) { const k = ["nhis", "hmo", "nhia"].includes(String(s.payer_type || "").toLowerCase()) ? "NHIS / HMO" : "Private"; billed[k] = (billed[k] || 0) + Number(s.amount_due_kobo || 0); }
+    for (const s of scripts) {
+      // FIXED: Split NHIS vs HMO - don't lump them
+      const payer = getPayer(s, rows.find((e) => e.id === s.encounter_id)?.patient);
+      const k = payer === "nhis" ? "NHIS" : payer === "hmo" ? "HMO" : "Private";
+      billed[k] = (billed[k] || 0) + Number(s.amount_due_kobo || 0);
+    }
     return billed;
-  }, [scripts]);
+  }, [scripts, rows]);
   const totalBilled = Object.values(revenueByPayer).reduce((a, b) => a + b, 0);
   const tabScripts = scripts.filter((rx) => tab === "new" ? needsVetLocal(rx) : tab === "paid" ? isPaidLocal(rx) : tab === "pending" ? isPendingLocal(rx) : true);
   const visibleScripts = tabScripts.filter((rx) => {
@@ -797,7 +812,7 @@ function PharmacyStation() {
                   return (
                     <div key={k}>
                       <div className="flex justify-between text-xs"><span>{k}</span><b>{naira(v)} • {pct}%</b></div>
-                      <div className="h-2.5 bg-[#eef2f2] rounded-full overflow-hidden mt-1"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: k.includes("NHIS") ? BLUE : TEAL }} /></div>
+                      <div className="h-2.5 bg-[#eef2f2] rounded-full overflow-hidden mt-1"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: k.includes("NHIS") ? BLUE : k === "HMO" ? "#059669" : TEAL }} /></div>
                     </div>
                   );
                 })}
