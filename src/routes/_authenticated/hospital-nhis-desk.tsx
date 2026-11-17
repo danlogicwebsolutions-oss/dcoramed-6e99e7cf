@@ -9,7 +9,7 @@ type NhisDeskSearch = { tab?: string };
 export const Route = createFileRoute("/_authenticated/hospital-nhis-desk")({
   validateSearch: (search: Record<string, unknown>): NhisDeskSearch => {
     const t = typeof search.tab === "string" ? search.tab : "dashboard";
-    return { tab: ["vetting","dashboard","patients","history","eligibility","preauth","claims","hmo","copay","reports"].includes(t) ? t : "dashboard" };
+    return { tab: ["vetting","dashboard","patients","history","eligibility","preauth","claims","hmo","copay","reports","captured","register"].includes(t) ? t : "dashboard" };
   },
   component: NhisDesk,
 });
@@ -20,7 +20,6 @@ export const Route = createFileRoute("/_authenticated/hospital-nhis-desk")({
 // HMO (all) -> This Desk Approve -> Drops straight at Dept / Dispense. NO Billing, NO payment.
 // PRIVATE (all) -> Cashier (100%). NEVER in this desk.
 function getPayer(r: any, pat: any) {
-  // FIX 3: Only trust r.payer_type when it is explicitly nhis/hmo. "private" on the Rx must NOT override a HMO patient.
   const rp = String(r?.payer_type || "").toLowerCase().trim();
   if (rp === "hmo" || rp === "insurance" || rp === "claim") return "hmo";
   if (rp === "nhis" || rp === "nhia" || rp.includes("nhis") || rp.includes("nhia")) return "nhis";
@@ -45,12 +44,10 @@ function NhisDesk(){
   const ctx = useHospital();
   const hospitalId = ctx.hospital?.id ?? null;
 
-  // FIX 1 continued: Tab now lives in the URL (?tab=), so sidebar + in-page tabs stay in sync.
   const search = useSearch({ from: "/_authenticated/hospital-nhis-desk" });
   const urlTab = (search as NhisDeskSearch)?.tab || "dashboard";
   const [tab,setTabState]=useState(urlTab);
   useEffect(()=>{ setTabState(urlTab); },[urlTab]);
-  // FIX 2: Removed the old useEffect that bounced vetting -> /hospital-nhis-vetting. Vetting now stays in this page.
   const setTab = (next: string) => {
     if (next === tab) return;
     setSelectedEncounterId(null);
@@ -67,6 +64,74 @@ function NhisDesk(){
   const [statusFilter,setStatusFilter]=useState<"ALL"|"APPROVED"|"PENDING"|"REJECTED">("ALL");
   const [selectedEncounterId,setSelectedEncounterId]=useState<string|null>(null);
   const [invoices,setInvoices]=useState<any[]>([]);
+
+  // --- NEW (ADD ONLY): Date filter so history won't populate the screen ---
+  // Default: today only. Change From/To to fetch older history.
+  const todayStr = new Date().toISOString().slice(0,10);
+  const [dateFrom,setDateFrom]=useState(todayStr);
+  const [dateTo,setDateTo]=useState(todayStr);
+  const [dateFilterOn,setDateFilterOn]=useState(true);
+  const inDateRange = (iso: string) => {
+    if (!dateFilterOn) return true;
+    if (!iso) return true;
+    const d = String(iso).slice(0,10);
+    if (dateFrom && d < dateFrom) return false;
+    if (dateTo && d > dateTo) return false;
+    return true;
+  };
+
+  // --- NEW (ADD ONLY): Captured Bills ---
+  // One captured record per visit/batch: { encId, capturedBy (staff account name), capturedAt, total, count, patientName, payer }
+  type Captured = { encId: string; capturedBy: string; capturedAt: string; total: number; count: number; patientName: string; payer: string; mrn: string };
+  const [capturedList,setCapturedList]=useState<Captured[]>([]);
+  const [expandedHistoryId,setExpandedHistoryId]=useState<string|null>(null);
+  const staffName = (ctx as any)?.staff?.full_name || (ctx as any)?.staff?.name || (ctx as any)?.profile?.full_name || (ctx as any)?.user?.email || (ctx as any)?.staff?.email || "NHIS Desk Staff";
+  const capturedKey = `nhis_captured_${hospitalId || "no-hospital"}`;
+  useEffect(()=>{ try { const raw = localStorage.getItem(capturedKey); if (raw) setCapturedList(JSON.parse(raw)); } catch {} },[capturedKey]);
+  const isCaptured = (encId: string) => capturedList.some(c => c.encId === encId);
+  const captureBill = (batch: any) => {
+    if (!batch) return;
+    if (isCaptured(batch.encId)) { alert(`This bill was already captured by ${capturedList.find(c=>c.encId===batch.encId)?.capturedBy || "staff"}. See Captured Bills.`); return; }
+    const rec: Captured = { encId: batch.encId, capturedBy: staffName, capturedAt: new Date().toISOString(), total: batch.total, count: batch.count, patientName: batch.pat?.full_name || "Patient", payer: batch.payer, mrn: batch.pat?.mrn || "—" };
+    const next = [rec, ...capturedList];
+    setCapturedList(next);
+    try { localStorage.setItem(capturedKey, JSON.stringify(next)); } catch {}
+    // Try to also save to DB if table exists (ignore if it doesn't)
+    try { (supabase as any).from("hospital_nhis_captured_bills").insert({ hospital_id: hospitalId, encounter_id: batch.encId, captured_by_name: staffName, total_kobo: batch.total, item_count: batch.count }).then(()=>{}); } catch {}
+    alert(`✓ Bill CAPTURED for ${rec.patientName} (${rec.payer.toUpperCase()}) — Captured by: ${staffName} • ${new Date(rec.capturedAt).toLocaleString()}`);
+  };
+
+  // --- NEW (ADD ONLY): Register Patient form ---
+  const [regForm,setRegForm]=useState({ full_name:"", mrn:"", nhis_id:"", hmo_name:"", hmo_provider:"", hmo_enrollee_id:"", phone:"", gender:"Female", date_of_birth:"", payer_type:"nhis", address:"" });
+  const [regBusy,setRegBusy]=useState(false);
+  const [regMsg,setRegMsg]=useState("");
+  const registerPatient = async () => {
+    if (!hospitalId) { alert("No hospital selected"); return; }
+    if (!regForm.full_name.trim()) { alert("Enter patient full name"); return; }
+    if (!regForm.nhis_id.trim() && !regForm.hmo_enrollee_id.trim() && !regForm.hmo_name.trim()) { alert("Enter NHIS ID or HMO + Enrollee ID"); return; }
+    setRegBusy(true); setRegMsg("");
+    const payload: any = {
+      hospital_id: hospitalId,
+      full_name: regForm.full_name.trim(),
+      mrn: regForm.mrn.trim() || `NHIS-${Date.now().toString().slice(-6)}`,
+      nhis_id: regForm.nhis_id.trim() || null,
+      hmo_name: regForm.hmo_name.trim() || null,
+      hmo_provider: regForm.hmo_provider.trim() || regForm.hmo_name.trim() || null,
+      hmo_enrollee_id: regForm.hmo_enrollee_id.trim() || null,
+      phone: regForm.phone.trim() || null,
+      gender: regForm.gender || null,
+      date_of_birth: regForm.date_of_birth || null,
+      payer_type: regForm.payer_type,
+      address: regForm.address.trim() || null,
+    };
+    const { error } = await supabase.from("hospital_patients").insert(payload);
+    setRegBusy(false);
+    if (error) { setRegMsg(`❌ ${error.message}`); alert(error.message); return; }
+    setRegMsg(`✓ ${payload.full_name} registered successfully (${payload.payer_type.toUpperCase()}).`);
+    setRegForm({ full_name:"", mrn:"", nhis_id:"", hmo_name:"", hmo_provider:"", hmo_enrollee_id:"", phone:"", gender:"Female", date_of_birth:"", payer_type:"nhis", address:"" });
+    await load();
+    setTimeout(()=> setTab("patients"), 600);
+  };
 
   const load=async()=>{ if(!hospitalId) return; setLoading(true);
     const {data:pres}=await supabase.from("hospital_prescriptions").select("id,encounter_id,medication,dosage,quantity,unit_price_kobo,release_status,status,pharmacy_vetted_at,pharmacy_note,payer_type,copay_percent,preauth_code,batch_number,nhis_vetting_status,vetting_note,vetted_at,created_at,frequency,duration,instructions,amount_due_kobo,amount_paid_kobo").eq("hospital_id",hospitalId).order("created_at",{ascending:false}).limit(500);
@@ -133,16 +198,18 @@ function NhisDesk(){
       if (statusFilter === "APPROVED" && b.approved === 0) return false;
       if (statusFilter === "PENDING" && b.pending === 0) return false;
       if (statusFilter === "REJECTED" && b.rejected === 0) return false;
+      // NEW: Date filter applies to batches too
+      if (!inDateRange(b.created_at)) return false;
       if (!searchText) return true;
       const q = searchText.toLowerCase();
       return `${b.pat?.full_name||""} ${b.pat?.mrn||""} ${b.pat?.nhis_id||""} ${b.pat?.hmo_enrollee_id||""} ${b.pat?.hmo_name||""} ${b.itemsRx.map((x:any)=>x.medication).join(" ")} ${b.itemsDiag.map((x:any)=> Array.isArray(x.tests)?x.tests.join(" "):(x.tests||x.test_name||"")).join(" ")}`.toLowerCase().includes(q);
     }).sort((a:any,b:any)=> new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  },[rx, diag, encMap, patMap, payerFilter, statusFilter, searchText]);
+  },[rx, diag, encMap, patMap, payerFilter, statusFilter, searchText, dateFrom, dateTo, dateFilterOn]);
 
   const selectedBatch = useMemo(()=> batches.find((b:any)=>b.encId===selectedEncounterId) || null, [batches, selectedEncounterId]);
   const selectedInvoices = useMemo(()=> selectedEncounterId ? invoices.filter((i:any)=>i.encounter_id===selectedEncounterId) : [], [invoices, selectedEncounterId]);
 
-  // --- Approval History ---
+  // --- Approval History (flat, then grouped below in bulk) ---
   const history = useMemo(()=>{
     const all = [
       ...rx.map((r:any)=>{ const enc=encMap[r.encounter_id]; const pat=enc?.patient||patMap[enc?.hospital_patient_id]; return { id:"rx-"+r.id, kind:"PHARMACY", rx:r, diag:null, enc, pat, payer:getPayer(r,pat), created_at:r.created_at, label:r.medication, status: r.status==="dispensed" ? "DISPENSED" : String(r.nhis_vetting_status||"").toLowerCase()==="approved" ? "APPROVED" : String(r.nhis_vetting_status||"").toLowerCase()==="rejected" ? "REJECTED" : r.status==="rejected_nhis" ? "REJECTED" : r.release_status==="vetted" ? "APPROVED" : "PENDING" }; }),
@@ -151,13 +218,41 @@ function NhisDesk(){
      .filter((h:any)=> h.status==="APPROVED" || h.status==="REJECTED" || h.status==="DISPENSED")
      .filter((h:any)=>{
        if (payerFilter!=="ALL" && h.payer.toUpperCase()!==payerFilter) return false;
+       // NEW: Date filter — this is what stops history from populating the screen
+       if (!inDateRange(h.created_at)) return false;
        if (!searchText) return true;
        const q=searchText.toLowerCase();
        return `${h.pat?.full_name||""} ${h.pat?.mrn||""} ${h.label}`.toLowerCase().includes(q);
      })
      .sort((a:any,b:any)=> new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
     return all;
-  },[rx, diag, encMap, patMap, payerFilter, searchText]);
+  },[rx, diag, encMap, patMap, payerFilter, searchText, dateFrom, dateTo, dateFilterOn]);
+
+  // --- NEW (ADD ONLY): History GROUPED IN BULK — one row per patient visit, not per drug ---
+  // Key = encounter_id. Each group = one patient + one visit + ALL services/meds for that visit.
+  const historyGrouped = useMemo(()=>{
+    const map = new Map<string, any>();
+    for (const h of history) {
+      const encId = h.enc?.id || h.rx?.encounter_id || h.diag?.encounter_id || "unknown";
+      if (!map.has(encId)) {
+        const batch = batches.find((b:any)=>b.encId===encId);
+        map.set(encId, { encId, pat: h.pat, payer: h.payer, created_at: h.created_at, enc: h.enc, items: [], batch });
+      }
+      map.get(encId).items.push(h);
+    }
+    return [...map.values()].sort((a,b)=> new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  },[history, batches]);
+
+  // --- NEW (ADD ONLY): Captured Bills filtered by date + search ---
+  const capturedFiltered = useMemo(()=>{
+    return capturedList.filter((c:any)=>{
+      if (!inDateRange(c.capturedAt)) return false;
+      if (payerFilter!=="ALL" && c.payer.toUpperCase()!==payerFilter) return false;
+      if (!searchText) return true;
+      const q = searchText.toLowerCase();
+      return `${c.patientName} ${c.mrn} ${c.capturedBy}`.toLowerCase().includes(q);
+    });
+  },[capturedList, dateFrom, dateTo, dateFilterOn, payerFilter, searchText]);
 
   const isMissingFn = (msg:string) => msg.toLowerCase().includes("function") || msg.toLowerCase().includes("does not exist") || msg.toLowerCase().includes("could not find") || msg.toLowerCase().includes("no function");
   async function tryRpcs(calls: Array<{fn:string, params:any}>){
@@ -222,11 +317,26 @@ function NhisDesk(){
     setBusy(null); await load();
   };
 
-  const tabs=[["vetting","🔍 Vetting (Real Queue)"],["dashboard","📊 Dashboard"],["patients","👥 NHIS / HMO Patients"],["history","📜 Approval History"],["eligibility","✅ Eligibility"],["preauth","📝 Pre-Auth"],["claims","📋 Claims"],["hmo","🏥 HMO List"],["copay","💳 Copay"],["reports","📈 Reports"]];
+  const tabs=[["vetting","🔍 Vetting (Real Queue)"],["dashboard","📊 Dashboard"],["patients","👥 NHIS / HMO Patients"],["history","📜 Approval History"],["captured","🧾 Captured Bills"],["register","➕ Register Patient"],["eligibility","✅ Eligibility"],["preauth","📝 Pre-Auth"],["claims","📋 Claims"],["hmo","🏥 HMO List"],["copay","💳 Copay"],["reports","📈 Reports"]];
   const counts={ PHARMACY: pendingAll.filter((r:any)=>r._dept==="PHARMACY").length, LAB: pendingAll.filter((r:any)=>r._dept==="LAB").length, RADIOLOGY: pendingAll.filter((r:any)=>r._dept==="RADIOLOGY").length };
+
+  // Shared date filter bar — used on Patients / History / Captured so history never floods the screen
+  const DateFilterBar = (
+    <div className="flex flex-wrap gap-2 items-center bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 text-xs mt-3">
+      <span className="font-bold">📅 Filter by Date:</span>
+      <label>From <input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} className="border rounded-lg px-2 py-1 bg-white" /></label>
+      <label>To <input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} className="border rounded-lg px-2 py-1 bg-white" /></label>
+      <button onClick={()=>{ setDateFrom(todayStr); setDateTo(todayStr); setDateFilterOn(true); }} className="bg-white border px-3 py-1.5 rounded-full font-bold">Today</button>
+      <button onClick={()=>{ const d=new Date(); d.setDate(d.getDate()-7); setDateFrom(d.toISOString().slice(0,10)); setDateTo(todayStr); setDateFilterOn(true); }} className="bg-white border px-3 py-1.5 rounded-full font-bold">Last 7 Days</button>
+      <button onClick={()=>{ const d=new Date(); d.setDate(d.getDate()-30); setDateFrom(d.toISOString().slice(0,10)); setDateTo(todayStr); setDateFilterOn(true); }} className="bg-white border px-3 py-1.5 rounded-full font-bold">Last 30 Days</button>
+      <button onClick={()=>setDateFilterOn(v=>!v)} className={`px-3 py-1.5 rounded-full font-bold border ${dateFilterOn ? "bg-[#0056D2] text-white" : "bg-white"}`}>{dateFilterOn ? "✓ Date Filter ON" : "Date Filter OFF (Show All)"}</button>
+      <span className="text-gray-500">{dateFilterOn ? `Showing ${dateFrom} → ${dateTo}` : "Showing ALL dates"}</span>
+    </div>
+  );
 
   if (selectedBatch) {
     const b:any = selectedBatch; const pat = b.pat; const enc = b.enc;
+    const alreadyCaptured = isCaptured(b.encId);
     return (
       <div className="w-full max-w-none min-w-0 overflow-x-hidden bg-[#eef2f2] p-2 sm:p-3 text-[13px]">
         <div className="w-full flex flex-wrap justify-between gap-2 items-center bg-white rounded-xl px-4 py-3 border shadow-sm">
@@ -267,6 +377,15 @@ function NhisDesk(){
             ))}
             {b.count===0 && <p className="text-xs text-gray-500">No orders in this batch.</p>}
           </div>
+          {/* NEW: CAPTURED button under detail — same as under History */}
+          <div className="mt-4 border-t pt-3 flex flex-wrap gap-2 items-center justify-between">
+            {alreadyCaptured ? (
+              <span className="text-xs font-bold bg-emerald-100 text-emerald-800 px-3 py-2 rounded-full">✓ BILL CAPTURED — by {capturedList.find(c=>c.encId===b.encId)?.capturedBy} • {new Date(capturedList.find(c=>c.encId===b.encId)?.capturedAt || "").toLocaleString()} — See Captured Bills</span>
+            ) : (
+              <span className="text-xs text-gray-500">Click CAPTURE BILL when this bill has been captured / filed for claims.</span>
+            )}
+            <button onClick={()=>{ if (alreadyCaptured) { setTab("captured"); return; } captureBill(b); setTab("captured"); }} className={`px-5 py-2.5 rounded-full text-xs font-bold shadow ${alreadyCaptured ? "bg-emerald-600 text-white" : "bg-[#0056D2] text-white"}`}>{alreadyCaptured ? "✓ CAPTURED — VIEW IN CAPTURED BILLS →" : "🧾 CAPTURE BILL"}</button>
+          </div>
         </div>
         <div className="bg-white rounded-xl p-4 border shadow-sm mt-3">
           <div className="font-bold text-[15px]">🧾 Invoices / Payments for This Visit</div>
@@ -283,11 +402,12 @@ function NhisDesk(){
     <div className="w-full max-w-none min-w-0 overflow-x-hidden bg-[#eef2f2] p-2 sm:p-3 text-[13px]">
       <div className="w-full flex flex-wrap justify-between gap-2 items-center bg-white rounded-xl px-4 py-3 border shadow-sm">
         <div><div className="font-bold">NHIS Desk <span className="font-normal text-gray-500">| Vetting Gate</span></div><div className="text-[11px] text-gray-500">HMO (all) + NHIS Labs / Radiology / Procedures → Vet here. NHIS Drugs + Private skip this desk and go to Cashier.</div></div>
-        <div className="flex gap-2"><button onClick={()=>navigate({to:"/hospital-billing"})} className="text-xs bg-[#0056D2] text-white rounded-lg px-3 py-1.5">→ Billing Dashboard</button><button onClick={load} className="text-xs border rounded-lg px-3 py-1.5">↻ Refresh</button></div>
+        <div className="flex gap-2"><button onClick={()=>setTab("register")} className="text-xs bg-emerald-600 text-white rounded-lg px-3 py-1.5 font-bold">➕ Register Patient</button><button onClick={()=>navigate({to:"/hospital-billing"})} className="text-xs bg-[#0056D2] text-white rounded-lg px-3 py-1.5">→ Billing Dashboard</button><button onClick={load} className="text-xs border rounded-lg px-3 py-1.5">↻ Refresh</button></div>
       </div>
       <div className="flex gap-2 mt-3 overflow-x-auto pb-1">{tabs.map(([id,label])=>(<button key={id} onClick={()=>setTab(id)} className={`shrink-0 px-4 py-2 rounded-full text-xs font-bold border ${tab===id?"bg-[#0056D2] text-white":"bg-white"}`}>{label}</button>))}</div>
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 mt-3">
         {[["⏳ Pending Vetting",`${pendingAll.length}`],["💊 Pharmacy (HMO only)",`${counts.PHARMACY}`],["🧪 Lab",`${counts.LAB}`],["📻 Radiology",`${counts.RADIOLOGY}`]].map(([l,v])=>(<div key={l} className="bg-white rounded-xl p-4 border shadow-sm"><div className="text-[11px] text-gray-500">{l}</div><div className="font-black text-xl">{v}</div></div>))}
+        <div className="bg-white rounded-xl p-4 border shadow-sm col-span-2 xl:col-span-4 flex flex-wrap gap-3 justify-between items-center"><span className="text-xs"><b>🧾 Captured Bills:</b> {capturedList.length} • <b>History (bulk):</b> {historyGrouped.length} patients • <b>Logged in as:</b> {staffName}</span><button onClick={()=>setTab("captured")} className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold">🧾 View Captured Bills →</button></div>
       </div>
       <div className="bg-white rounded-xl p-4 border shadow-sm mt-3">
         {tab==="vetting" && (<>
@@ -300,16 +420,17 @@ function NhisDesk(){
               <div className="flex gap-2 items-start"><button disabled={busy===r.id} onClick={()=>r._kind==="PHARMACY"?approveRx(r):approveDiag(r)} className="bg-[#00A69C] text-white px-3 py-1.5 rounded-lg font-bold">{r._kind==="PHARMACY" ? "✓ Approve → Dispense" : isNhisDiag ? "✓ Approve → Lab / Radiology" : "✓ Approve → Lab / Radiology"}</button><button disabled={busy===r.id} onClick={()=>r._kind==="PHARMACY"?rejectRx(r):rejectDiag(r)} className="bg-red-600 text-white px-3 py-1.5 rounded-lg font-bold">✕ Reject</button></div>
             </div>); })}
         </>)}
-        {tab==="dashboard" && (<><div className="font-bold">NHIS Desk Dashboard</div><p className="text-xs text-gray-500 mt-1">Pending: {pendingAll.length} • Pharmacy (HMO only): {counts.PHARMACY} • Lab: {counts.LAB} • Radiology: {counts.RADIOLOGY} • NHIS/HMO Patients (batches): {batches.length} • Approval History: {history.length} records.</p><div className="flex gap-2 mt-3"><button onClick={()=>setTab("patients")} className="bg-[#0056D2] text-white px-4 py-2 rounded-lg text-xs font-bold">👥 Open NHIS / HMO Patients →</button><button onClick={()=>setTab("history")} className="bg-white border px-4 py-2 rounded-lg text-xs font-bold">📜 Approval History →</button></div></>)}
+        {tab==="dashboard" && (<><div className="font-bold">NHIS Desk Dashboard</div><p className="text-xs text-gray-500 mt-1">Pending: {pendingAll.length} • Pharmacy (HMO only): {counts.PHARMACY} • Lab: {counts.LAB} • Radiology: {counts.RADIOLOGY} • NHIS/HMO Patients (batches): {batches.length} • Approval History (bulk patients): {historyGrouped.length} • Captured Bills: {capturedList.length}</p><div className="flex gap-2 mt-3 flex-wrap"><button onClick={()=>setTab("patients")} className="bg-[#0056D2] text-white px-4 py-2 rounded-lg text-xs font-bold">👥 Open NHIS / HMO Patients →</button><button onClick={()=>setTab("history")} className="bg-white border px-4 py-2 rounded-lg text-xs font-bold">📜 Approval History →</button><button onClick={()=>setTab("captured")} className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold">🧾 Captured Bills →</button><button onClick={()=>setTab("register")} className="bg-white border px-4 py-2 rounded-lg text-xs font-bold">➕ Register Patient →</button></div></>)}
         {tab==="patients" && (<>
           <div className="flex flex-wrap gap-2 items-center justify-between"><div className="font-bold text-[15px]">👥 NHIS / HMO Patients — Seen Patients, One Batch Per Visit</div><div className="text-xs text-gray-500">Click a patient to see full treatment + approval history in one page.</div></div>
+          {DateFilterBar}
           <div className="flex flex-wrap gap-2 mt-3">
             <input value={searchText} onChange={e=>setSearchText(e.target.value)} placeholder="Search patient, MRN, NHIS ID, HMO, drug, test..." className="flex-1 min-w-[220px] border rounded-full px-4 py-2 text-xs" />
             <div className="flex gap-1">{(["ALL","NHIS","HMO"] as const).map(p=>(<button key={p} onClick={()=>setPayerFilter(p)} className={`px-3 py-2 rounded-full text-xs font-bold border ${payerFilter===p?"bg-[#0056D2] text-white":"bg-white"}`}>{p==="ALL" ? "ALL" : p}</button>))}</div>
             <div className="flex gap-1">{(["ALL","APPROVED","PENDING","REJECTED"] as const).map(s=>(<button key={s} onClick={()=>setStatusFilter(s)} className={`px-3 py-2 rounded-full text-xs font-bold border ${statusFilter===s?"bg-emerald-600 text-white":"bg-white"}`}>{s}</button>))}</div>
           </div>
           <div className="text-xs text-gray-500 mt-2">Showing <b>{batches.length}</b> visits (batches) • {loading ? "Loading..." : ""}</div>
-          {batches.length===0 && !loading && <p className="text-xs text-gray-500 mt-3 bg-blue-50 border border-blue-100 rounded-xl p-3">No NHIS/HMO patients found yet. Vet a patient and they appear here in batch.</p>}
+          {batches.length===0 && !loading && <p className="text-xs text-gray-500 mt-3 bg-blue-50 border border-blue-100 rounded-xl p-3">No NHIS/HMO patients found for this date range. Change From/To dates or turn Date Filter OFF.</p>}
           <div className="grid md:grid-cols-2 gap-3 mt-3">
             {batches.map((b:any)=>(
               <button key={b.encId} type="button" onClick={()=>setSelectedEncounterId(b.encId)} className="text-left bg-white rounded-2xl border-2 shadow-sm p-4 hover:border-[#0056D2] hover:shadow-md transition flex justify-between gap-3 items-center cursor-pointer">
@@ -320,7 +441,7 @@ function NhisDesk(){
                     <div className="text-xs text-gray-500">MRN: {b.pat?.mrn || "—"} • {b.payer.toUpperCase()} • {b.payer==="nhis" ? `NHIS: ${b.pat?.nhis_id || "—"}` : `HMO: ${b.pat?.hmo_name || b.pat?.hmo_provider || "—"} • Enrollee: ${b.pat?.hmo_enrollee_id || "—"}`}</div>
                     <div className="text-xs text-blue-700 font-bold mt-0.5">🩺 {b.enc?.diagnosis || b.enc?.chief_complaint || "No diagnosis"}</div>
                     <div className="text-xs text-gray-500 mt-0.5">{b.count} order(s) in batch • {b.itemsRx.length} drugs + {b.itemsDiag.length} diagnostics • {b.created_at ? new Date(b.created_at).toLocaleDateString() : ""} • Full {naira(b.total)} • Copay {naira(b.due)}</div>
-                    <div className="flex gap-1 mt-1 flex-wrap"><span className="text-[11px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">✓ {b.approved} Approved</span>{b.pending>0 && <span className="text-[11px] font-black bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">⏳ {b.pending} Pending</span>}{b.rejected>0 && <span className="text-[11px] font-black bg-red-100 text-red-800 px-2 py-0.5 rounded-full">✕ {b.rejected} Rejected</span>}{b.dispensed>0 && <span className="text-[11px] font-black bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">💊 {b.dispensed} Dispensed</span>}</div>
+                    <div className="flex gap-1 mt-1 flex-wrap"><span className="text-[11px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">✓ {b.approved} Approved</span>{b.pending>0 && <span className="text-[11px] font-black bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">⏳ {b.pending} Pending</span>}{b.rejected>0 && <span className="text-[11px] font-black bg-red-100 text-red-800 px-2 py-0.5 rounded-full">✕ {b.rejected} Rejected</span>}{b.dispensed>0 && <span className="text-[11px] font-black bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">💊 {b.dispensed} Dispensed</span>}{isCaptured(b.encId) && <span className="text-[11px] font-black bg-emerald-600 text-white px-2 py-0.5 rounded-full">🧾 CAPTURED</span>}</div>
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-1 shrink-0"><span className={`px-2 py-1 rounded-full text-[10px] font-bold ${b.payer==="nhis" ? "bg-[#0056D2] text-white" : "bg-emerald-600 text-white"}`}>{b.payer.toUpperCase()}</span><span className="text-xs font-black text-white bg-[#0056D2] px-3 py-1.5 rounded-full">OPEN →</span></div>
@@ -329,29 +450,101 @@ function NhisDesk(){
           </div>
         </>)}
         {tab==="history" && (<>
-          <div className="font-bold text-[15px]">📜 Approval History — What Was Approved in the Patient List</div>
-          <p className="text-xs text-gray-500 mt-1">Every NHIS/HMO approval / rejection / dispense. Click a row to open that patient's full batch.</p>
+          <div className="font-bold text-[15px]">📜 Approval History — Bulk Per Patient (Click Patient Name to See All Services)</div>
+          <p className="text-xs text-gray-500 mt-1">History is grouped in BULK — one row = one patient + one visit + ALL approved services/meds for that visit. NOT separate per drug. Click the patient name to expand all services + CAPTURE BILL.</p>
+          {DateFilterBar}
           <div className="flex flex-wrap gap-2 mt-3">
             <input value={searchText} onChange={e=>setSearchText(e.target.value)} placeholder="Search patient, MRN, drug, test..." className="flex-1 min-w-[220px] border rounded-full px-4 py-2 text-xs" />
             <div className="flex gap-1">{(["ALL","NHIS","HMO"] as const).map(p=>(<button key={p} onClick={()=>setPayerFilter(p)} className={`px-3 py-2 rounded-full text-xs font-bold border ${payerFilter===p?"bg-[#0056D2] text-white":"bg-white"}`}>{p==="ALL" ? "ALL" : p}</button>))}</div>
           </div>
-          <div className="text-xs text-gray-500 mt-2"><b>{history.length}</b> records</div>
-          {history.length===0 && <p className="text-xs text-gray-500 mt-3 bg-blue-50 border border-blue-100 rounded-xl p-3">No approval history yet.</p>}
+          <div className="text-xs text-gray-500 mt-2"><b>{historyGrouped.length}</b> patients (batches) in this date range • <b>{history.length}</b> individual services inside them • <b>{capturedList.length}</b> captured</div>
+          {historyGrouped.length===0 && <p className="text-xs text-gray-500 mt-3 bg-blue-50 border border-blue-100 rounded-xl p-3">No approval history for this date range. Change From/To dates or turn Date Filter OFF.</p>}
           <div className="space-y-2 mt-3">
-            {history.slice(0,200).map((h:any)=>(
-              <button key={h.id} type="button" onClick={()=>setSelectedEncounterId(h.enc?.id || h.rx?.encounter_id || h.diag?.encounter_id)} className="w-full text-left flex flex-wrap justify-between gap-3 border rounded-xl p-3 bg-white hover:bg-blue-50 cursor-pointer text-xs">
-                <div><b>{h.pat?.full_name || "—"}</b> <span className="text-gray-500">• {h.pat?.mrn || ""} • {new Date(h.created_at).toLocaleString()}</span><br /><span>{h.kind==="PHARMACY" ? "💊" : "🧪"} {cleanMed(h.label)}</span><br /><span className="text-gray-500">{h.payer.toUpperCase()} • Batch {String(h.enc?.id || "").slice(0,8)} {h.rx?.preauth_code ? `• Preauth: ${h.rx.preauth_code}` : ""} {h.rx?.vetting_note ? `• ${h.rx.vetting_note}` : ""} {h.diag?.vetting_note ? `• ${h.diag.vetting_note}` : ""}</span></div>
-                <span className={`px-2 py-1 rounded-full text-[10px] font-bold h-fit ${h.status==="APPROVED" || h.status==="DISPENSED" ? "bg-emerald-600 text-white" : h.status==="REJECTED" ? "bg-red-600 text-white" : "bg-amber-500 text-white"}`}>{h.status==="DISPENSED" ? "✓ DISPENSED" : h.status==="APPROVED" ? "✓ APPROVED" : "✕ REJECTED"}</span>
-              </button>
-            ))}
+            {historyGrouped.map((g:any)=>{
+              const batch = g.batch || batches.find((b:any)=>b.encId===g.encId);
+              const expanded = expandedHistoryId===g.encId;
+              const captured = isCaptured(g.encId);
+              const cap = capturedList.find(c=>c.encId===g.encId);
+              return (
+                <div key={g.encId} className="border rounded-xl bg-white overflow-hidden">
+                  <button type="button" onClick={()=>setExpandedHistoryId(expanded ? null : g.encId)} className="w-full text-left flex flex-wrap justify-between gap-3 p-3 hover:bg-blue-50 cursor-pointer text-xs items-center">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-white font-black" style={{ background: g.payer==="nhis" ? "#0056D2" : "#059669" }}>{(g.pat?.full_name || "P").slice(0,1).toUpperCase()}</div>
+                      <div><div className="font-black text-sm underline decoration-blue-600">{g.pat?.full_name || "—"} <span className="text-[10px] no-underline text-gray-500">{expanded ? "▲ Click to collapse" : "▼ Click name to see all services"}</span></div><div className="text-gray-500">MRN: {g.pat?.mrn || "—"} • {g.payer.toUpperCase()} • {g.payer==="nhis" ? `NHIS: ${g.pat?.nhis_id || "—"}` : `HMO: ${g.pat?.hmo_name || g.pat?.hmo_provider || "—"}`} • Visit {String(g.encId).slice(0,8)} • {new Date(g.created_at).toLocaleDateString()} {new Date(g.created_at).toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" })}</div></div>
+                    </div>
+                    <div className="flex gap-1 items-center flex-wrap"><span className="text-[11px] font-black bg-blue-100 text-blue-800 px-2 py-1 rounded-full">{g.items.length} service(s) in bulk</span><span className="text-[11px] font-black bg-emerald-100 text-emerald-800 px-2 py-1 rounded-full">✓ {g.items.filter((x:any)=>x.status==="APPROVED"||x.status==="DISPENSED").length} Approved</span>{g.items.some((x:any)=>x.status==="REJECTED") && <span className="text-[11px] font-black bg-red-100 text-red-800 px-2 py-1 rounded-full">✕ Rejected</span>}{captured ? <span className="text-[11px] font-black bg-emerald-600 text-white px-2 py-1 rounded-full">🧾 CAPTURED by {cap?.capturedBy}</span> : null}</div>
+                  </button>
+                  {expanded && (
+                    <div className="border-t bg-gray-50 p-3 text-xs space-y-2">
+                      {g.items.map((h:any)=>(
+                        <div key={h.id} className="flex flex-wrap justify-between gap-2 bg-white border rounded-lg p-2"><span>{h.kind==="PHARMACY" ? "💊" : "🧪"} <b>{cleanMed(h.label)}</b> <span className="text-gray-500">• {h.payer.toUpperCase()} • {h.rx?.preauth_code ? `Preauth: ${h.rx.preauth_code} • ` : ""}{h.rx?.vetting_note || h.diag?.vetting_note || ""}</span></span><span className={`px-2 py-0.5 rounded-full text-[10px] font-bold h-fit ${h.status==="APPROVED"||h.status==="DISPENSED" ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}>{h.status==="DISPENSED" ? "✓ DISPENSED" : h.status==="APPROVED" ? "✓ APPROVED" : "✕ REJECTED"}</span></div>
+                      ))}
+                      <div className="flex flex-wrap gap-2 justify-between items-center pt-1">
+                        <span className="text-gray-600">Total in this bulk bill: <b>{batch ? naira(batch.total) : "—"}</b> • Items: <b>{g.items.length}</b>{captured ? <span> • <b>Captured by:</b> {cap?.capturedBy} • {cap ? new Date(cap.capturedAt).toLocaleString() : ""}</span> : null}</span>
+                        <div className="flex gap-2">
+                          <button onClick={()=>setSelectedEncounterId(g.encId)} className="bg-white border px-3 py-2 rounded-full font-bold">Open Full Patient Page →</button>
+                          {captured ? (
+                            <button onClick={()=>setTab("captured")} className="bg-emerald-600 text-white px-4 py-2 rounded-full font-bold">✓ CAPTURED — View in Captured Bills →</button>
+                          ) : (
+                            <button onClick={()=>{ if (batch) captureBill(batch); else alert("Batch not found — open the patient page and capture from there."); }} className="bg-[#0056D2] text-white px-4 py-2 rounded-full font-bold shadow">🧾 CAPTURE BILL</button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
+        </>)}
+        {tab==="captured" && (<>
+          <div className="font-bold text-[15px]">🧾 Captured Bills — Bills Already Captured / Filed for Claims</div>
+          <p className="text-xs text-gray-500 mt-1">When you click CAPTURE BILL under History (or under a patient), that bill moves here with the staff account name that captured it. Captured = filed, do not capture again.</p>
+          {DateFilterBar}
+          <div className="flex flex-wrap gap-2 mt-3">
+            <input value={searchText} onChange={e=>setSearchText(e.target.value)} placeholder="Search patient, MRN, staff who captured..." className="flex-1 min-w-[220px] border rounded-full px-4 py-2 text-xs" />
+            <div className="flex gap-1">{(["ALL","NHIS","HMO"] as const).map(p=>(<button key={p} onClick={()=>setPayerFilter(p)} className={`px-3 py-2 rounded-full text-xs font-bold border ${payerFilter===p?"bg-[#0056D2] text-white":"bg-white"}`}>{p==="ALL" ? "ALL" : p}</button>))}</div>
+          </div>
+          <div className="text-xs text-gray-500 mt-2"><b>{capturedFiltered.length}</b> captured bills in this date range • Total captured value: <b>{naira(capturedFiltered.reduce((t:number,c:any)=>t+c.total,0))}</b></div>
+          {capturedFiltered.length===0 && <p className="text-xs text-gray-500 mt-3 bg-emerald-50 border border-emerald-200 rounded-xl p-3">No captured bills for this date range. Go to History → Click patient name → CAPTURE BILL.</p>}
+          <div className="space-y-2 mt-3">
+            {capturedFiltered.map((c:any)=>{
+              const batch = batches.find((b:any)=>b.encId===c.encId);
+              return (
+                <div key={c.encId} className="flex flex-wrap justify-between gap-3 border-2 border-emerald-300 bg-emerald-50 rounded-xl p-3 text-xs">
+                  <div><div className="font-black text-sm">🧾 {c.patientName} <span className="text-[10px] font-bold bg-emerald-600 text-white px-2 py-0.5 rounded-full">✓ CAPTURED</span></div><div className="text-gray-600">MRN: {c.mrn} • {c.payer.toUpperCase()} • Visit {String(c.encId).slice(0,8)} • {c.count} service(s) • Total {naira(c.total)}</div><div className="mt-1"><b>Captured by (Staff Account):</b> {c.capturedBy} • <b>Captured at:</b> {new Date(c.capturedAt).toLocaleString()}</div></div>
+                  <div className="flex gap-2 items-start"><button onClick={()=>setSelectedEncounterId(c.encId)} className="bg-[#0056D2] text-white px-3 py-2 rounded-lg font-bold">Open Patient →</button><button onClick={()=>{ const next = capturedList.filter(x=>x.encId!==c.encId); setCapturedList(next); try { localStorage.setItem(capturedKey, JSON.stringify(next)); } catch {} }} className="bg-white border border-red-300 text-red-600 px-3 py-2 rounded-lg font-bold">Uncapture</button></div>
+                </div>
+              );
+            })}
+          </div>
+        </>)}
+        {tab==="register" && (<>
+          <div className="font-bold text-[15px]">➕ Register Patient — NHIS / HMO (NHIS Desk)</div>
+          <p className="text-xs text-gray-500 mt-1">Register a new NHIS/HMO patient from this desk. After registering, the patient appears in 👥 NHIS / HMO Patients. Logged in as: <b>{staffName}</b></p>
+          {regMsg && <p className="text-xs mt-2 bg-emerald-50 border border-emerald-200 rounded-xl p-2">{regMsg}</p>}
+          <div className="grid md:grid-cols-3 gap-3 mt-3 text-xs">
+            <label>Full Name *<input value={regForm.full_name} onChange={e=>setRegForm({...regForm, full_name:e.target.value})} placeholder="e.g. Amina Musa" className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label>
+            <label>MRN (optional — auto if empty)<input value={regForm.mrn} onChange={e=>setRegForm({...regForm, mrn:e.target.value})} placeholder="e.g. MRN-001" className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label>
+            <label>Payer *<select value={regForm.payer_type} onChange={e=>setRegForm({...regForm, payer_type:e.target.value})} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white"><option value="nhis">NHIS / NHIA</option><option value="hmo">HMO</option></select></label>
+            <label>NHIS ID {regForm.payer_type==="nhis" ? "*" : ""}<input value={regForm.nhis_id} onChange={e=>setRegForm({...regForm, nhis_id:e.target.value})} placeholder="e.g. NHIS-123456" className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label>
+            <label>HMO Name {regForm.payer_type==="hmo" ? "*" : ""}<input value={regForm.hmo_name} onChange={e=>setRegForm({...regForm, hmo_name:e.target.value})} placeholder="e.g. Hygeia / Avon / Reliance" className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label>
+            <label>HMO Provider<input value={regForm.hmo_provider} onChange={e=>setRegForm({...regForm, hmo_provider:e.target.value})} placeholder="Same as HMO Name if unsure" className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label>
+            <label>HMO Enrollee ID {regForm.payer_type==="hmo" ? "*" : ""}<input value={regForm.hmo_enrollee_id} onChange={e=>setRegForm({...regForm, hmo_enrollee_id:e.target.value})} placeholder="e.g. HYG-001234" className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label>
+            <label>Phone<input value={regForm.phone} onChange={e=>setRegForm({...regForm, phone:e.target.value})} placeholder="e.g. 0803..." className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label>
+            <label>Gender<select value={regForm.gender} onChange={e=>setRegForm({...regForm, gender:e.target.value})} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white"><option>Female</option><option>Male</option><option>Other</option></select></label>
+            <label>Date of Birth<input type="date" value={regForm.date_of_birth} onChange={e=>setRegForm({...regForm, date_of_birth:e.target.value})} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label>
+            <label className="md:col-span-3">Address<input value={regForm.address} onChange={e=>setRegForm({...regForm, address:e.target.value})} placeholder="Home address" className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label>
+          </div>
+          <div className="flex gap-2 mt-4"><button disabled={regBusy} onClick={registerPatient} className="bg-emerald-600 text-white px-6 py-3 rounded-full text-xs font-bold disabled:opacity-50">{regBusy ? "REGISTERING..." : "✓ REGISTER PATIENT"}</button><button onClick={()=>setTab("patients")} className="bg-white border px-6 py-3 rounded-full text-xs font-bold">View Patients →</button></div>
+          <p className="text-[11px] text-gray-500 mt-2">Registered by: <b>{staffName}</b> • Hospital: {ctx.hospital?.name || "—"}</p>
         </>)}
         {tab==="eligibility" && (<><div className="font-bold">✅ Eligibility</div><p className="text-xs text-gray-500 mt-1">Patient HMO comes from hospital_patients.hmo_name / nhis_id in the vetting rows above.</p></>)}
         {tab==="preauth" && (<><div className="font-bold">📝 Pre-Authorization</div><p className="text-xs text-gray-500 mt-1">Pre-auth is the same vetting gate, before service. Approve here = pre-auth approved → goes to department.</p><button onClick={()=>setTab("vetting")} className="mt-2 bg-[#0056D2] text-white px-4 py-2 rounded-lg text-xs font-bold">Go to Vetting →</button></>)}
-        {tab==="claims" && (<><div className="font-bold">📋 Claims</div><p className="text-xs text-gray-500 mt-1">Claims are built from approved + dispensed / completed prescriptions & diagnostics. NHIS drug co-pay claims from Cashier paid invoices.</p></>)}
+        {tab==="claims" && (<><div className="font-bold">📋 Claims</div><p className="text-xs text-gray-500 mt-1">Claims are built from approved + dispensed / completed prescriptions & diagnostics. NHIS drug co-pay claims from Cashier paid invoices. Captured Bills ({capturedList.length}) are ready for claims.</p><button onClick={()=>setTab("captured")} className="mt-2 bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold">🧾 View Captured Bills →</button></>)}
         {tab==="hmo" && (<><div className="font-bold">🏥 HMO List</div><div className="grid grid-cols-2 gap-2 mt-3 text-xs">{["NHIS / NHIA","Hygeia","Avon","Reliance","AXA Mansard","Leadway","Total Health Trust","Clearline"].map(h=>(<div key={h} className="border rounded-xl p-3"><div className="font-bold">{h}</div><div className="text-gray-500">{(() => { const isNHIS = h.toLowerCase().includes("nhis") || h.toLowerCase().includes("nhia"); return isNHIS ? "NHIS: Drugs → Cashier 10% | Labs/Radiology → This Desk, ₦0" : "HMO: All → This Desk — Requires Approval, Patient pays ₦0"; })()}</div></div>))}</div></>)}
         {tab==="copay" && (<><div className="font-bold">💳 Copay — NHIS Drugs ONLY</div><p className="text-xs text-gray-500 mt-1">Copay is ONLY 10% for NHIS DRUGS. NHIS Labs / Radiology / Procedures have NO copay — they go straight to the department after approval. HMO pays ₦0. Collected in Billing.</p><button onClick={()=>navigate({to:"/hospital-billing"})} className="mt-3 bg-[#0056D2] text-white px-4 py-2 rounded-lg text-xs font-bold">Open Billing →</button></>)}
-        {tab==="reports" && (<><div className="font-bold">📈 Reports</div><p className="text-xs text-gray-500 mt-1">Pending: {pendingAll.length} • Total prescriptions: {rx.length} • Total diagnostics: {diag.length} • NHIS/HMO batches: {batches.length} • History: {history.length}</p></>)}
+        {tab==="reports" && (<><div className="font-bold">📈 Reports</div><p className="text-xs text-gray-500 mt-1">Pending: {pendingAll.length} • Total prescriptions: {rx.length} • Total diagnostics: {diag.length} • NHIS/HMO batches: {batches.length} • History (bulk patients): {historyGrouped.length} • Captured Bills: {capturedList.length} • Captured value: {naira(capturedList.reduce((t:number,c:any)=>t+c.total,0))}</p></>)}
       </div>
     </div>
   );
