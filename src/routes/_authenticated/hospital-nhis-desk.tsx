@@ -23,7 +23,6 @@ function getPayer(r: any, pat: any) {
   if (pat?.hmo_enrollee_id) return "hmo";
   return "private";
 }
-
 function isInNhisDesk(r: any, pat: any, kind: "PHARMACY" | "DIAGNOSTIC") {
   const payer = getPayer(r, pat);
   if (payer === "hmo") return true;
@@ -31,10 +30,8 @@ function isInNhisDesk(r: any, pat: any, kind: "PHARMACY" | "DIAGNOSTIC") {
   if (payer === "nhis" && kind === "PHARMACY") return false;
   return false;
 }
-
 const naira = (k: number) => `₦${(k / 100).toLocaleString()}`;
 const cleanMed = (s: string) => String(s || "").replace(/\s{2,}/g, " ").trim();
-
 function getAge(dob?: string | null): number | null {
   if (!dob) return null;
   const d = new Date(dob);
@@ -45,7 +42,6 @@ function getAge(dob?: string | null): number | null {
   if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
   return age;
 }
-
 function isOverAgeDependant(pat: any): boolean {
   if (!pat) return false;
   const payer = getPayer({ payer_type: pat.payer_type }, pat);
@@ -54,12 +50,10 @@ function isOverAgeDependant(pat: any): boolean {
   const age = getAge(pat.date_of_birth);
   return age !== null && age > 18;
 }
-
 function overAgeLabel(pat: any) {
   const age = getAge(pat?.date_of_birth);
   return age !== null ? `OVER AGE (${age} yrs)` : "OVER AGE";
 }
-
 type DependantDraft = { full_name: string; gender: string; date_of_birth: string; relationship: string; phone: string };
 const EMPTY_DEPENDANT: DependantDraft = { full_name: "", gender: "Female", date_of_birth: "", relationship: "Child", phone: "" };
 
@@ -77,7 +71,6 @@ function NhisDesk() {
     setTabState(next);
     navigate({ to: "/hospital-nhis-desk" as never, search: { tab: next } as never });
   };
-
   const [rx, setRx] = useState<any[]>([]);
   const [encMap, setEncMap] = useState<Record<string, any>>({});
   const [diag, setDiag] = useState<any[]>([]);
@@ -94,7 +87,6 @@ function NhisDesk() {
   const [dateFrom, setDateFrom] = useState(todayStr);
   const [dateTo, setDateTo] = useState(todayStr);
   const [dateFilterOn, setDateFilterOn] = useState(true);
-
   const inDateRange = (iso: string) => {
     if (!dateFilterOn) return true;
     if (!iso) return true;
@@ -103,11 +95,20 @@ function NhisDesk() {
     if (dateTo && d > dateTo) return false;
     return true;
   };
-
   const [frontDeskSearch, setFrontDeskSearch] = useState("");
   const [frontDeskSelectedPatId, setFrontDeskSelectedPatId] = useState<string | null>(null);
   const [frontDeskView, setFrontDeskView] = useState<"principals" | "dependants" | "all">("principals");
-  const [selectedVisitorId, setSelectedVisitorId] = useState<string | null>(null);
+  // NEW: People already sent to Vitals today — they disappear from lists
+  const [sentVitalsIds, setSentVitalsIds] = useState<string[]>([]);
+  const sentVitalsKey = `nhis_sent_vitals_${hospitalId || "no-hospital"}_${todayStr}`;
+  useEffect(() => { try { const raw = localStorage.getItem(sentVitalsKey); if (raw) setSentVitalsIds(JSON.parse(raw)); } catch {} }, [sentVitalsKey]);
+  const markSentToVitals = (id: string) => {
+    if (!id || sentVitalsIds.includes(id)) return;
+    const next = [...sentVitalsIds, id];
+    setSentVitalsIds(next);
+    try { localStorage.setItem(sentVitalsKey, JSON.stringify(next)); } catch {}
+  };
+  const isSentToVitals = (id?: string | null) => !!id && sentVitalsIds.includes(id);
 
   type Captured = { encId: string; capturedBy: string; capturedAt: string; total: number; count: number; patientName: string; payer: string; mrn: string };
   const [capturedList, setCapturedList] = useState<Captured[]>([]);
@@ -116,7 +117,6 @@ function NhisDesk() {
   const capturedKey = `nhis_captured_${hospitalId || "no-hospital"}`;
   useEffect(() => { try { const raw = localStorage.getItem(capturedKey); if (raw) setCapturedList(JSON.parse(raw)); } catch {} }, [capturedKey]);
   const isCaptured = (encId: string) => capturedList.some(c => c.encId === encId);
-
   const captureBill = (batch: any) => {
     if (!batch) return;
     if (isCaptured(batch.encId)) { alert("Already captured. See Captured Bills."); return; }
@@ -137,7 +137,6 @@ function NhisDesk() {
     setRegForm({ full_name: "", mrn: "", nhis_id: "", hmo_name: "", hmo_provider: "", hmo_enrollee_id: "", phone: "", gender: "Female", date_of_birth: "", payer_type: "nhis", address: "", next_of_kin_name: "", next_of_kin_phone: "", next_of_kin_relationship: "Spouse", next_of_kin_address: "" });
     setDependants([]);
   };
-
   const [vitalsBusy, setVitalsBusy] = useState<string | null>(null);
   const sendToVitals = async (patient: any, opts?: { silent?: boolean }) => {
     if (!hospitalId || !patient?.id) { if (!opts?.silent) alert("Select a patient first"); return null; }
@@ -148,10 +147,12 @@ function NhisDesk() {
     setVitalsBusy(patient.id);
     try {
       const { data: existing } = await supabase.from("hospital_encounters").select("id").eq("hospital_id", hospitalId).eq("hospital_patient_id", patient.id).gte("created_at", `${todayStr}T00:00:00`).in("stage", ["triage", "vitals", "waiting_vitals", "waiting_triage"]).limit(1).maybeSingle();
-      if (existing?.id) { if (!opts?.silent) alert(`✓ ${patient.full_name} is already in Vitals queue today.`); return existing.id; }
+      if (existing?.id) { markSentToVitals(patient.id); if (!opts?.silent) alert(`✓ ${patient.full_name} is already in Vitals queue today.`); return existing.id; }
       const payer = getPayer({ payer_type: patient.payer_type }, patient);
       const { data, error } = await supabase.from("hospital_encounters").insert({ hospital_id: hospitalId, hospital_patient_id: patient.id, stage: "triage", status: "waiting_vitals", chief_complaint: `NHIS/HMO Front Desk — Vitals (${payer.toUpperCase()})`, payer_type: payer, created_by: staffName } as any).select("id").single();
       if (error) throw error;
+      // Disappear from list immediately
+      markSentToVitals(patient.id);
       if (!opts?.silent) alert(`✓ ${patient.full_name} sent to Vitals / Triage.`);
       await load();
       return data?.id ?? null;
@@ -159,6 +160,7 @@ function NhisDesk() {
       try {
         const { data, error } = await supabase.from("hospital_encounters").insert({ hospital_id: hospitalId, hospital_patient_id: patient.id, stage: "triage", chief_complaint: "NHIS/HMO Front Desk — Vitals" } as any).select("id").single();
         if (error) throw error;
+        markSentToVitals(patient.id);
         if (!opts?.silent) alert(`✓ ${patient.full_name} sent to Vitals / Triage.`);
         await load();
         return data?.id ?? null;
@@ -192,35 +194,16 @@ function NhisDesk() {
     }
     await afterPrincipalRegistered(principal, validDeps);
   };
-
   const afterPrincipalRegistered = async (principal: any, validDeps: DependantDraft[]) => {
     let depCount = 0;
     let insertedDeps: any[] = [];
     if (validDeps.length > 0 && principal?.id) {
       const depRows = validDeps.map((d, i) => ({
-        hospital_id: hospitalId,
-        full_name: d.full_name.trim(),
-        mrn: `${principal.mrn || `NHIS-${Date.now().toString().slice(-6)}`}-D${i + 1}`,
-        payer_type: principal.payer_type,
-        nhis_id: principal.nhis_id,
-        hmo_name: principal.hmo_name,
-        hmo_provider: principal.hmo_provider,
-        hmo_enrollee_id: principal.hmo_enrollee_id,
-        phone: d.phone.trim() || principal.phone || null,
-        gender: d.gender || null,
-        date_of_birth: d.date_of_birth || null,
-        address: principal.address || null,
-        next_of_kin_name: principal.next_of_kin_name || regForm.next_of_kin_name.trim() || null,
-        next_of_kin_phone: principal.next_of_kin_phone || regForm.next_of_kin_phone.trim() || null,
-        next_of_kin_relationship: principal.next_of_kin_relationship || regForm.next_of_kin_relationship || null,
-        next_of_kin_address: principal.next_of_kin_address || regForm.next_of_kin_address.trim() || null,
-        principal_id: principal.id,
-        principal_patient_id: principal.id,
-        parent_patient_id: principal.id,
-        is_principal: false,
-        is_dependant: true,
-        relationship_to_principal: d.relationship,
-        dependant_relationship: d.relationship,
+        hospital_id: hospitalId, full_name: d.full_name.trim(), mrn: `${principal.mrn || `NHIS-${Date.now().toString().slice(-6)}`}-D${i + 1}`,
+        payer_type: principal.payer_type, nhis_id: principal.nhis_id, hmo_name: principal.hmo_name, hmo_provider: principal.hmo_provider, hmo_enrollee_id: principal.hmo_enrollee_id,
+        phone: d.phone.trim() || principal.phone || null, gender: d.gender || null, date_of_birth: d.date_of_birth || null, address: principal.address || null,
+        next_of_kin_name: principal.next_of_kin_name || regForm.next_of_kin_name.trim() || null, next_of_kin_phone: principal.next_of_kin_phone || regForm.next_of_kin_phone.trim() || null, next_of_kin_relationship: principal.next_of_kin_relationship || regForm.next_of_kin_relationship || null, next_of_kin_address: principal.next_of_kin_address || regForm.next_of_kin_address.trim() || null,
+        principal_id: principal.id, principal_patient_id: principal.id, parent_patient_id: principal.id, is_principal: false, is_dependant: true, relationship_to_principal: d.relationship, dependant_relationship: d.relationship,
       }));
       const { data, error: depErr } = await supabase.from("hospital_patients").insert(depRows).select("*");
       if (depErr) {
@@ -246,10 +229,10 @@ function NhisDesk() {
     if (!hospitalId) return;
     setLoading(true);
     const { data: pres } = await supabase.from("hospital_prescriptions").select("id,encounter_id,medication,dosage,quantity,unit_price_kobo,release_status,status,pharmacy_vetted_at,pharmacy_note,payer_type,copay_percent,preauth_code,batch_number,nhis_vetting_status,vetting_note,vetted_at,created_at,frequency,duration,instructions,amount_due_kobo,amount_paid_kobo").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(500);
-    const { data: encs } = await supabase.from("hospital_encounters").select("id,stage,created_at,diagnosis,diagnosis_code,chief_complaint,hospital_patient_id,patient:hospital_patients(mrn,full_name,nhis_id,hmo_name,hmo_provider,phone,gender,date_of_birth,address,hmo_enrollee_id,payer_type,next_of_kin_name,next_of_kin_phone,next_of_kin_relationship,principal_id,is_dependant,relationship_to_principal)").eq("hospital_id", hospitalId).limit(500);
+    const { data: encs } = await supabase.from("hospital_encounters").select("id,stage,created_at,diagnosis,diagnosis_code,chief_complaint,hospital_patient_id,patient:hospital_patients(id,mrn,full_name,nhis_id,hmo_name,hmo_provider,phone,gender,date_of_birth,address,hmo_enrollee_id,payer_type,next_of_kin_name,next_of_kin_phone,next_of_kin_relationship,principal_id,is_dependant,relationship_to_principal)").eq("hospital_id", hospitalId).limit(500);
     const m: Record<string, any> = {};
     const pm: Record<string, any> = {};
-    (encs || []).forEach((e: any) => { m[e.id] = e; if (e.patient) pm[e.hospital_patient_id] = e.patient; });
+    (encs || []).forEach((e: any) => { m[e.id] = e; if (e.patient?.id) pm[e.patient.id] = e.patient; });
     setEncMap(m);
     const { data: pats } = await supabase.from("hospital_patients").select("id,mrn,full_name,nhis_id,hmo_name,hmo_provider,phone,gender,date_of_birth,address,hmo_enrollee_id,payer_type,next_of_kin_name,next_of_kin_phone,next_of_kin_relationship,next_of_kin_address,principal_id,principal_patient_id,is_principal,is_dependant,relationship_to_principal").eq("hospital_id", hospitalId).limit(1000);
     (pats || []).forEach((p: any) => { if (!pm[p.id]) pm[p.id] = p; });
@@ -261,7 +244,6 @@ function NhisDesk() {
     setInvoices(inv || []);
     setLoading(false);
   };
-
   useEffect(() => { load(); }, [hospitalId]);
   useEffect(() => {
     if (!hospitalId) return;
@@ -277,7 +259,6 @@ function NhisDesk() {
     ...pendingDiag.map((d: any) => { const pat = patMap[d.hospital_patient_id] || patMap[d.patient_id] || encMap[d.encounter_id]?.patient; return { ...d, _kind: "DIAGNOSTIC", _dept: String(d.order_kind || "").toLowerCase() === "scan" ? "RADIOLOGY" : "LAB", _service: Array.isArray(d.tests) ? d.tests.join(", ") : (d.tests || d.test_name || d.service || "Diagnostic"), _patient: pat }; })
   ], [pendingRx, pendingDiag, patMap, encMap]);
   const filtered = filterDept === "ALL" ? pendingAll : pendingAll.filter((r: any) => r._dept === filterDept);
-
   const batches = useMemo(() => {
     const encIds = [...new Set([...rx.map((r: any) => r.encounter_id), ...diag.map((d: any) => d.encounter_id)])].filter(Boolean);
     return encIds.map((encId: string) => {
@@ -291,7 +272,7 @@ function NhisDesk() {
       if (payer !== "nhis" && payer !== "hmo") return null;
       const total = itemsRx.reduce((t: number, r: any) => t + (Number(r.unit_price_kobo || 0) * (r.quantity ?? 1)), 0);
       const due = itemsRx.reduce((t: number, r: any) => t + (r.amount_due_kobo || 0), 0);
-      const approved = [...itemsRx, ...itemsDiag].filter((r: any) => String(r.nhis_vetting_status || "").toLowerCase() === "approved" || r.status === "dispensed" || r.release_status === "vetted").length;
+      const approved = [...itemsRx, ...itemsDiag].filter((r: any) => String(r.nhis_vetting_status || "").toLowerCase() === "approved" || r.status === "dispensed").length;
       const pending = [...itemsRx, ...itemsDiag].filter((r: any) => !isVetted(r) && ["pending_vetting", "pending_nhis_approval", "requested", "pending", "awaiting_vetting"].includes(String(r.status || ""))).length;
       const rejected = [...itemsRx, ...itemsDiag].filter((r: any) => String(r.nhis_vetting_status || "").toLowerCase() === "rejected").length;
       const dispensed = itemsRx.filter((r: any) => r.status === "dispensed").length;
@@ -303,14 +284,11 @@ function NhisDesk() {
       if (statusFilter === "REJECTED" && b.rejected === 0) return false;
       if (!inDateRange(b.created_at)) return false;
       if (!searchText) return true;
-      const q = searchText.toLowerCase();
-      return `${b.pat?.full_name || ""} ${b.pat?.mrn || ""} ${b.pat?.nhis_id || ""}`.toLowerCase().includes(q);
+      return `${b.pat?.full_name || ""} ${b.pat?.mrn || ""} ${b.pat?.nhis_id || ""}`.toLowerCase().includes(searchText.toLowerCase());
     }).sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }, [rx, diag, encMap, patMap, payerFilter, statusFilter, searchText, dateFrom, dateTo, dateFilterOn]);
-
   const selectedBatch = useMemo(() => batches.find((b: any) => b.encId === selectedEncounterId) || null, [batches, selectedEncounterId]);
   const selectedInvoices = useMemo(() => selectedEncounterId ? invoices.filter((i: any) => i.encounter_id === selectedEncounterId) : [], [invoices, selectedEncounterId]);
-
   const history = useMemo(() => {
     const all = [
       ...rx.map((r: any) => { const enc = encMap[r.encounter_id]; const pat = enc?.patient || patMap[enc?.hospital_patient_id]; return { id: "rx-" + r.id, kind: "PHARMACY", rx: r, diag: null, enc, pat, payer: getPayer(r, pat), created_at: r.created_at, label: r.medication, status: r.status === "dispensed" ? "DISPENSED" : String(r.nhis_vetting_status || "").toLowerCase() === "approved" ? "APPROVED" : String(r.nhis_vetting_status || "").toLowerCase() === "rejected" ? "REJECTED" : "PENDING" }; }),
@@ -318,7 +296,6 @@ function NhisDesk() {
     ].filter((h: any) => h.payer === "nhis" || h.payer === "hmo").filter((h: any) => h.status === "APPROVED" || h.status === "REJECTED" || h.status === "DISPENSED");
     return all.sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }, [rx, diag, encMap, patMap]);
-
   const historyGrouped = useMemo(() => {
     const map = new Map<string, any>();
     for (const h of history) {
@@ -328,12 +305,16 @@ function NhisDesk() {
     }
     return [...map.values()].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }, [history, batches]);
-
   const capturedFiltered = useMemo(() => capturedList.filter((c: any) => { if (!inDateRange(c.capturedAt)) return false; if (payerFilter !== "ALL" && c.payer.toUpperCase() !== payerFilter) return false; if (!searchText) return true; return `${c.patientName} ${c.mrn}`.toLowerCase().includes(searchText.toLowerCase()); }), [capturedList, dateFrom, dateTo, dateFilterOn, payerFilter, searchText]);
 
+  // FIXED: dependant count — only real dependants with matching principal_id, and exclude sent
+  const getDepCount = (principalId?: string | null) => {
+    if (!principalId) return 0;
+    return Object.values(patMap).filter((x: any) => x?.id && x.id !== principalId && (x.principal_id === principalId || x.principal_patient_id === principalId || x.parent_patient_id === principalId)).length;
+  };
   const frontDeskPatients = useMemo(() => {
     const all = Object.values(patMap) as any[];
-    const nhisHmo = all.filter((p: any) => { const h = String(p.hmo_name || p.hmo_provider || "").toLowerCase(); return p.nhis_id || p.hmo_enrollee_id || h.includes("nhis") || h.includes("nhia") || (h && h !== "private"); });
+    const nhisHmo = all.filter((p: any) => { if (!p?.id) return false; if (isSentToVitals(p.id)) return false; const h = String(p.hmo_name || p.hmo_provider || "").toLowerCase(); return p.nhis_id || p.hmo_enrollee_id || h.includes("nhis") || h.includes("nhia") || (h && h !== "private"); });
     const isDep = (p: any) => p.is_dependant === true || !!p.principal_id || !!p.principal_patient_id || !!p.parent_patient_id;
     let base: any[] = nhisHmo;
     if (frontDeskView === "principals") base = nhisHmo.filter(p => !isDep(p));
@@ -341,26 +322,21 @@ function NhisDesk() {
     if (!frontDeskSearch) return base.slice(0, 20);
     const q = frontDeskSearch.toLowerCase();
     return base.filter((p: any) => `${p.full_name || ""} ${p.mrn || ""} ${p.nhis_id || ""} ${p.hmo_enrollee_id || ""} ${p.hmo_name || ""} ${p.phone || ""}`.toLowerCase().includes(q)).slice(0, 30);
-  }, [patMap, frontDeskSearch, frontDeskView]);
-
+  }, [patMap, frontDeskSearch, frontDeskView, sentVitalsIds]);
   const frontDeskSelectedPat = useMemo(() => frontDeskSelectedPatId ? (patMap as any)[frontDeskSelectedPatId] || Object.values(patMap).find((p: any) => p.id === frontDeskSelectedPatId || p.mrn === frontDeskSelectedPatId) : null, [patMap, frontDeskSelectedPatId]);
   const frontDeskSelectedPayer = frontDeskSelectedPat ? getPayer({ payer_type: frontDeskSelectedPat.payer_type }, frontDeskSelectedPat) : "private";
-
   const frontDeskDependants = useMemo(() => {
     if (!frontDeskSelectedPat) return [];
     const principalId = frontDeskSelectedPat.is_dependant ? (frontDeskSelectedPat.principal_id || frontDeskSelectedPat.principal_patient_id || frontDeskSelectedPat.parent_patient_id) : frontDeskSelectedPat.id;
     if (!principalId) return [];
-    return Object.values(patMap).filter((p: any) => p.principal_id === principalId || p.principal_patient_id === principalId || p.parent_patient_id === principalId);
-  }, [patMap, frontDeskSelectedPat]);
-
+    return Object.values(patMap).filter((p: any) => p?.id && !isSentToVitals(p.id) && (p.principal_id === principalId || p.principal_patient_id === principalId || p.parent_patient_id === principalId));
+  }, [patMap, frontDeskSelectedPat, sentVitalsIds]);
   const frontDeskPrincipal = useMemo(() => {
     if (!frontDeskSelectedPat) return null;
     if (!frontDeskSelectedPat.is_dependant && !frontDeskSelectedPat.principal_id) return frontDeskSelectedPat;
     const pid = frontDeskSelectedPat.principal_id || frontDeskSelectedPat.principal_patient_id || frontDeskSelectedPat.parent_patient_id;
     return (patMap as any)[pid] || frontDeskSelectedPat;
   }, [patMap, frontDeskSelectedPat]);
-
-  const selectedVisitor = useMemo(() => selectedVisitorId ? (patMap as any)[selectedVisitorId] : frontDeskSelectedPat, [selectedVisitorId, patMap, frontDeskSelectedPat]);
   const todaysArrivals = useMemo(() => batches.filter((b: any) => String(b.created_at || "").slice(0, 10) === todayStr), [batches, todayStr]);
 
   const isMissingFn = (msg: string) => msg.toLowerCase().includes("function") || msg.toLowerCase().includes("does not exist") || msg.toLowerCase().includes("could not find");
@@ -392,10 +368,8 @@ function NhisDesk() {
     for (const d of batch.itemsDiag) { if (!isInNhisDesk(d, batch.pat, "DIAGNOSTIC")) continue; if (isVetted(d)) continue; await vetDiag(d.id, "approve", "Approved by NHIS Desk - batch"); }
     setBusy(null); await load();
   };
-
   const tabs = [["frontdesk", "🏥 NHIS Front Desk"], ["vetting", "🔍 Vetting"], ["dashboard", "📊 Dashboard"], ["patients", "👥 NHIS / HMO Patients"], ["history", "📜 Approval History"], ["captured", "🧾 Captured Bills"], ["register", "➕ Register Patient"], ["eligibility", "✅ Eligibility"], ["preauth", "📝 Pre-Auth"], ["claims", "📋 Claims"], ["hmo", "🏥 HMO List"], ["copay", "💳 Copay"], ["reports", "📈 Reports"]];
   const counts = { PHARMACY: pendingAll.filter((r: any) => r._dept === "PHARMACY").length, LAB: pendingAll.filter((r: any) => r._dept === "LAB").length, RADIOLOGY: pendingAll.filter((r: any) => r._dept === "RADIOLOGY").length };
-
   const DateFilterBar = (
     <div className="flex flex-wrap gap-2 items-center bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 text-xs mt-3">
       <span className="font-bold">📅 Filter by Date:</span>
@@ -471,10 +445,7 @@ function NhisDesk() {
   return (
     <div className="w-full bg-[#eef2f2] p-2 sm:p-3 text-[13px]">
       <div className="flex flex-wrap justify-between gap-2 items-center bg-white rounded-xl px-4 py-3 border">
-        <div>
-          <div className="font-bold">NHIS Desk <span className="font-normal text-gray-500">| Vetting Gate + Front Desk + Billing</span></div>
-          <div className="text-[11px] text-gray-500">Front Desk = Register + Eligibility + Send to Vitals.</div>
-        </div>
+        <div><div className="font-bold">NHIS Desk</div></div>
         <div className="flex gap-2 flex-wrap">
           <button onClick={() => setTab("frontdesk")} className="text-xs bg-[#0056D2] text-white rounded-lg px-3 py-1.5 font-bold">🏥 Front Desk</button>
           <button onClick={() => setTab("register")} className="text-xs bg-emerald-600 text-white rounded-lg px-3 py-1.5 font-bold">➕ Register Patient</button>
@@ -491,16 +462,14 @@ function NhisDesk() {
       <div className="bg-white rounded-xl p-4 border mt-3">
         {tab === "frontdesk" && (
           <div>
-            <div className="font-bold text-[15px]">🏥 NHIS Front Desk — Register • Search • Pick Visitor • Send to Vitals</div>
-            <p className="text-xs text-gray-500 mt-1">List shows <b>Principals only</b>. Click a Principal → pick who is visiting today (Principal OR one Dependant) → Send that ONE person to Vitals.</p>
+            <div className="font-bold text-[15px]">🏥 NHIS Front Desk</div>
             <div className="flex flex-wrap gap-2 mt-3">
-              <input value={frontDeskSearch} onChange={e => { setFrontDeskSearch(e.target.value); setFrontDeskSelectedPatId(null); setSelectedVisitorId(null); }} placeholder="Search by Name / MRN / NHIS ID / HMO Enrollee / Phone..." className="flex-1 min-w-[260px] border rounded-full px-4 py-2.5 text-xs" />
+              <input value={frontDeskSearch} onChange={e => { setFrontDeskSearch(e.target.value); setFrontDeskSelectedPatId(null); }} placeholder="Search by Name / MRN / NHIS ID / HMO Enrollee / Phone..." className="flex-1 min-w-[260px] border rounded-full px-4 py-2.5 text-xs" />
               <button onClick={() => setTab("register")} className="bg-emerald-600 text-white px-5 py-2.5 rounded-full text-xs font-bold">➕ Register New Patient</button>
               <button onClick={() => setTab("vetting")} className="bg-[#0056D2] text-white px-5 py-2.5 rounded-full text-xs font-bold">🔍 Vetting Queue ({pendingAll.length})</button>
             </div>
             <div className="flex gap-1 mt-2 flex-wrap text-xs">
               {(["principals", "dependants", "all"] as const).map(v => (<button key={v} onClick={() => setFrontDeskView(v)} className={`px-3 py-1.5 rounded-full font-bold border ${frontDeskView === v ? "bg-[#0056D2] text-white" : "bg-white"}`}>{v === "principals" ? "👤 Principals Only" : v === "dependants" ? "👶 Dependants Only" : "👥 All"}</button>))}
-              <span className="text-gray-500 self-center ml-1">Showing {frontDeskPatients.length} • Dependants live under their Principal</span>
             </div>
             <div className="grid md:grid-cols-2 gap-3 mt-3">
               <div className="border rounded-xl p-3 bg-gray-50">
@@ -508,67 +477,53 @@ function NhisDesk() {
                 <div className="space-y-1 mt-2 max-h-[320px] overflow-y-auto">
                   {frontDeskPatients.map((p: any) => {
                     const over = isOverAgeDependant(p);
-                    const depCount = Object.values(patMap).filter((x: any) => x.principal_id === p.id || x.principal_patient_id === p.id || x.parent_patient_id === p.id).length;
+                    const depCount = getDepCount(p.id);
                     return (
                       <div key={p.id || p.mrn} className={`flex gap-1 items-center border rounded-lg p-1 bg-white ${frontDeskSelectedPatId === (p.id || p.mrn) ? "border-[#0056D2] ring-2 ring-blue-200" : ""} ${over ? "border-red-300 bg-red-50" : ""}`}>
-                        <button onClick={() => { setFrontDeskSelectedPatId(p.id || p.mrn); setSelectedVisitorId(p.id); }} className="flex-1 text-left p-1 text-xs hover:bg-blue-50">
+                        <button onClick={() => setFrontDeskSelectedPatId(p.id || p.mrn)} className="flex-1 text-left p-1 text-xs hover:bg-blue-50">
                           <b>{p.full_name}</b> {p.is_dependant ? <span className="text-[10px] bg-amber-100 px-1 rounded font-bold">DEPENDANT</span> : <span className="text-[10px] bg-blue-100 px-1 rounded font-bold">PRINCIPAL</span>} {over ? <span className="text-[10px] bg-red-600 text-white px-1 rounded font-bold">⛔ {overAgeLabel(p)}</span> : null}
                           <span className="text-gray-500"> • MRN {p.mrn} • {p.nhis_id ? `NHIS ${p.nhis_id}` : `HMO ${p.hmo_name || p.hmo_provider || ""}`}</span>
                           <br />
                           <span className="text-gray-500">{p.phone || "No phone"}{p.next_of_kin_name ? ` • NOK: ${p.next_of_kin_name}` : ""}{!p.is_dependant && depCount > 0 ? ` • ${depCount} dependant(s)` : ""}{getAge(p.date_of_birth) !== null ? ` • ${getAge(p.date_of_birth)} yrs` : ""}</span>
                         </button>
-                        <button disabled={vitalsBusy === p.id || over} onClick={() => sendToVitals(p)} className={`shrink-0 px-2 py-1.5 rounded-lg text-[10px] font-bold text-white ${over ? "bg-gray-400" : "bg-teal-600"}`}>🩺 {over ? "BLOCKED" : vitalsBusy === p.id ? "Sending..." : "Send to Vitals"}</button>
+                        <button onClick={() => setFrontDeskSelectedPatId(p.id || p.mrn)} className="shrink-0 bg-[#0056D2] text-white px-3 py-1.5 rounded-lg text-[10px] font-bold">Select →</button>
                       </div>
                     );
                   })}
-                  {frontDeskPatients.length === 0 && <p className="text-xs text-gray-500 bg-white border rounded-lg p-2">No patient found. Click <b>➕ Register New Patient</b>.</p>}
+                  {frontDeskPatients.length === 0 && <p className="text-xs text-gray-500 bg-white border rounded-lg p-2">No patient waiting. All selected patients have been sent to Vitals.</p>}
                 </div>
               </div>
               <div className="border rounded-xl p-3 bg-blue-50">
-                <div className="font-bold text-xs">✅ Eligibility — {frontDeskSelectedPat ? frontDeskSelectedPat.full_name : "Select a Principal on the left"}</div>
-                {!frontDeskSelectedPat && <p className="text-xs text-gray-500 mt-2 bg-white border rounded-lg p-2">Click a Principal name to see them + their dependants.</p>}
-                {frontDeskSelectedPat && (
+                <div className="font-bold text-xs">✅ Eligibility — {frontDeskSelectedPat ? frontDeskSelectedPat.full_name : "Select a patient on the left"}</div>
+                {!frontDeskSelectedPat && <p className="text-xs text-gray-500 mt-2 bg-white border rounded-lg p-2">Click Select on a patient to see them + their dependants.</p>}
+                {frontDeskSelectedPat && frontDeskPrincipal && (
                   <div className="text-xs mt-2 space-y-2">
                     <div className="bg-white border rounded-lg p-3">
-                      <div className="font-bold">👤 Who is visiting today? — Pick ONE</div>
-                      <div className="space-y-1 mt-2">
-                        {[frontDeskPrincipal, ...frontDeskDependants].filter(Boolean).map((person: any) => {
+                      <div className="font-bold">👤 Principal</div>
+                      <div className="flex justify-between gap-2 items-center mt-1">
+                        <div><b>{frontDeskPrincipal.full_name}</b> <span className="text-[10px] bg-blue-100 px-1 rounded font-bold">PRINCIPAL</span><br /><span className="text-gray-500">MRN {frontDeskPrincipal.mrn} • {getAge(frontDeskPrincipal.date_of_birth) ?? "—"} yrs • {frontDeskPrincipal.nhis_id ? `NHIS ${frontDeskPrincipal.nhis_id}` : `HMO ${frontDeskPrincipal.hmo_name || ""} • ${frontDeskPrincipal.hmo_enrollee_id || ""}`}</span><br /><span className="text-gray-500">NOK: {frontDeskPrincipal.next_of_kin_name || "—"}</span></div>
+                        <button disabled={vitalsBusy === frontDeskPrincipal.id || isSentToVitals(frontDeskPrincipal.id)} onClick={() => sendToVitals(frontDeskPrincipal)} className="shrink-0 bg-teal-600 text-white px-3 py-2 rounded-lg font-bold">🩺 {vitalsBusy === frontDeskPrincipal.id ? "Sending..." : "Send to Vitals"}</button>
+                      </div>
+                      <div className="mt-1"><span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${frontDeskSelectedPayer === "nhis" ? "bg-emerald-600 text-white" : "bg-purple-600 text-white"}`}>{frontDeskSelectedPayer.toUpperCase()}</span> <span className="text-emerald-700 font-bold">✓ ELIGIBLE</span></div>
+                    </div>
+                    <div className="bg-white border rounded-lg p-3">
+                      <div className="font-bold">👶 Dependants ({frontDeskDependants.length})</div>
+                      {frontDeskDependants.length === 0 && <p className="text-gray-500 mt-1">No dependants remaining. All dependants have been sent to Vitals or none registered.</p>}
+                      <div className="space-y-2 mt-2">
+                        {frontDeskDependants.map((person: any) => {
                           const over = isOverAgeDependant(person);
-                          const isPrincipal = person.id === frontDeskPrincipal?.id;
-                          const selected = selectedVisitor?.id === person.id;
                           return (
-                            <label key={person.id} className={`flex items-center gap-2 border rounded-lg p-2 cursor-pointer ${selected ? "border-[#0056D2] bg-blue-50" : "bg-white"} ${over ? "border-red-300 bg-red-50" : ""}`}>
-                              <input type="radio" name="visitor" checked={selected} onChange={() => setSelectedVisitorId(person.id)} />
-                              <span className="flex-1">
-                                <b>{person.full_name}</b> <span className="text-[10px] px-1 rounded font-bold bg-gray-100">{isPrincipal ? "PRINCIPAL" : `DEPENDANT • ${person.relationship_to_principal || "Dependant"}`}</span> {over ? <span className="text-[10px] bg-red-600 text-white px-1 rounded font-bold">⛔ {overAgeLabel(person)} — NHIS BLOCKED</span> : null}
-                                <br />
-                                <span className="text-gray-500">MRN {person.mrn} • {getAge(person.date_of_birth) ?? "—"} yrs • DOB {person.date_of_birth || "—"}</span>
-                              </span>
-                            </label>
+                            <div key={person.id} className={`flex justify-between gap-2 items-center border rounded-lg p-2 ${over ? "border-red-300 bg-red-50" : ""}`}>
+                              <div><b>{person.full_name}</b> <span className="text-[10px] bg-amber-100 px-1 rounded font-bold">{person.relationship_to_principal || "Dependant"}</span> {over ? <span className="text-[10px] bg-red-600 text-white px-1 rounded font-bold">⛔ {overAgeLabel(person)}</span> : null}<br /><span className="text-gray-500">MRN {person.mrn} • {getAge(person.date_of_birth) ?? "—"} yrs • DOB {person.date_of_birth || "—"}</span></div>
+                              <button disabled={vitalsBusy === person.id || over} onClick={() => sendToVitals(person)} className={`shrink-0 px-3 py-2 rounded-lg font-bold text-white ${over ? "bg-gray-400" : "bg-teal-600"}`}>🩺 {over ? "BLOCKED" : vitalsBusy === person.id ? "Sending..." : "Send to Vitals"}</button>
+                            </div>
                           );
                         })}
                       </div>
-                      <div className="flex gap-2 mt-2 flex-wrap">
-                        <button disabled={!selectedVisitor || vitalsBusy === selectedVisitor?.id || isOverAgeDependant(selectedVisitor)} onClick={() => selectedVisitor && sendToVitals(selectedVisitor)} className={`px-4 py-2 rounded-full font-bold text-white ${selectedVisitor && isOverAgeDependant(selectedVisitor) ? "bg-gray-400" : "bg-teal-600"}`}>🩺 {selectedVisitor && isOverAgeDependant(selectedVisitor) ? "⛔ BLOCKED — Over Age" : vitalsBusy === selectedVisitor?.id ? "Sending..." : `Send ${selectedVisitor?.full_name?.split(" ")[0] || ""} to Vitals →`}</button>
-                        <span className="text-gray-500 self-center">Only the selected person goes to Vitals — not the whole family.</span>
-                      </div>
                     </div>
-                    <div className="bg-white border rounded-lg p-3">
-                      <div><b>Selected:</b> {selectedVisitor?.full_name} {selectedVisitor?.is_dependant ? "(Dependant)" : "(Principal)"} {selectedVisitor && isOverAgeDependant(selectedVisitor) ? <span className="bg-red-600 text-white px-2 py-0.5 rounded-full font-bold text-[10px]">⛔ {overAgeLabel(selectedVisitor)} — NOT ELIGIBLE</span> : <span className="text-emerald-700 font-bold">✓ ELIGIBLE</span>}</div>
-                      <div><b>MRN:</b> {selectedVisitor?.mrn}</div>
-                      <div><b>Payer:</b> <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${frontDeskSelectedPayer === "nhis" ? "bg-emerald-600 text-white" : "bg-purple-600 text-white"}`}>{frontDeskSelectedPayer.toUpperCase()}</span></div>
-                      <div><b>{frontDeskSelectedPayer === "nhis" ? "NHIS ID:" : "HMO Enrollee:"}</b> {frontDeskSelectedPayer === "nhis" ? (selectedVisitor?.nhis_id || "—") : (selectedVisitor?.hmo_enrollee_id || "—")}</div>
-                      <div><b>HMO:</b> {selectedVisitor?.hmo_name || selectedVisitor?.hmo_provider || "—"}</div>
-                      <div><b>Phone:</b> {selectedVisitor?.phone || "—"} • <b>Age:</b> {getAge(selectedVisitor?.date_of_birth) ?? "—"} yrs</div>
-                      <div><b>Next of Kin:</b> {selectedVisitor?.next_of_kin_name ? `${selectedVisitor.next_of_kin_name} (${selectedVisitor.next_of_kin_relationship || "—"}) • ${selectedVisitor.next_of_kin_phone || "—"}` : "— Not recorded"}</div>
-                      {selectedVisitor && isOverAgeDependant(selectedVisitor) && <div className="mt-2 bg-red-50 border border-red-200 rounded-lg p-2 text-red-700 font-bold">⛔ NHIS/NHIA rule: Dependants over 18 are not covered. Ask patient to register as a new Principal, or switch to HMO / Private. HMO dependants have no age limit.</div>}
-                      {selectedVisitor && !isOverAgeDependant(selectedVisitor) && <div className="mt-2 font-bold text-emerald-700">✓ ELIGIBLE — {frontDeskSelectedPayer === "nhis" ? "NHIS: Drugs → Cashier 10% | Labs/Radiology → This Desk ₦0" : "HMO: All → This Desk, Patient pays ₦0 (no age limit for HMO dependants)"}</div>}
-                    </div>
-                    <div className="flex gap-2 flex-wrap">
-                      <button onClick={() => { if (selectedVisitor) setSearchText(selectedVisitor.full_name); setTab("patients"); }} className="bg-[#0056D2] text-white px-4 py-2 rounded-full font-bold">👥 Open Patient Batches →</button>
-                      <button onClick={() => { if (selectedVisitor) setSearchText(selectedVisitor.full_name); setTab("history"); }} className="bg-white border px-4 py-2 rounded-full font-bold">📜 History →</button>
-                      <button onClick={() => setTab("vetting")} className="bg-white border px-4 py-2 rounded-full font-bold">🔍 Vetting →</button>
-                    </div>
+                    {isSentToVitals(frontDeskPrincipal.id) && frontDeskDependants.length === 0 && (
+                      <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-emerald-700 font-bold">✓ All sent — this family is cleared from the list.</div>
+                    )}
                   </div>
                 )}
               </div>
@@ -585,7 +540,6 @@ function NhisDesk() {
         {tab === "vetting" && (
           <div>
             <div className="flex justify-between items-center"><div className="font-bold text-[15px]">🔍 Vetting — Approve Before Service</div><div className="flex gap-1">{["ALL", "PHARMACY", "LAB", "RADIOLOGY"].map(d => (<button key={d} onClick={() => setFilterDept(d)} className={`px-3 py-1.5 rounded-full text-xs font-bold border ${filterDept === d ? "bg-[#0056D2] text-white" : "bg-white"}`}>{d}</button>))}</div></div>
-            <p className="text-xs text-gray-500 mt-1">Approve = drops straight at the right department. {loading ? "Loading..." : ""}</p>
             {filtered.length === 0 && !loading && <p className="text-xs text-gray-500 mt-3 bg-blue-50 border rounded-xl p-3">✓ Nothing pending.</p>}
             {filtered.map((r: any) => {
               const enc = encMap[r.encounter_id];
@@ -683,7 +637,6 @@ function NhisDesk() {
         {tab === "register" && (
           <div>
             <div className="font-bold text-[15px]">➕ Register Patient — NHIS / HMO (Principal + Dependants)</div>
-            <p className="text-xs text-gray-500 mt-1">Register Principal → Add Dependants → Dependants inherit NHIS/HMO + Next of Kin. <b>NHIS dependants over 18 will be flagged OVER AGE.</b> HMO has no age limit. Logged in as: <b>{staffName}</b></p>
             {regMsg && (
               <div className="text-xs mt-2 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
                 <div>{regMsg}</div>
@@ -752,21 +705,18 @@ function NhisDesk() {
         {tab === "eligibility" && (
           <div>
             <div className="font-bold">✅ Eligibility</div>
-            <p className="text-xs text-gray-500 mt-1">Use 🏥 Front Desk to check eligibility.</p>
             <button onClick={() => setTab("frontdesk")} className="mt-2 bg-[#0056D2] text-white px-4 py-2 rounded-lg text-xs font-bold">🏥 Go to Front Desk →</button>
           </div>
         )}
         {tab === "preauth" && (
           <div>
             <div className="font-bold">📝 Pre-Authorization</div>
-            <p className="text-xs text-gray-500 mt-1">Pre-auth is the same vetting gate, before service.</p>
             <button onClick={() => setTab("vetting")} className="mt-2 bg-[#0056D2] text-white px-4 py-2 rounded-lg text-xs font-bold">Go to Vetting →</button>
           </div>
         )}
         {tab === "claims" && (
           <div>
             <div className="font-bold">📋 Claims</div>
-            <p className="text-xs text-gray-500 mt-1">Claims are built from approved + dispensed prescriptions & diagnostics. Captured Bills ({capturedList.length}) are ready for claims.</p>
             <button onClick={() => setTab("captured")} className="mt-2 bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold">🧾 View Captured Bills →</button>
           </div>
         )}
@@ -781,7 +731,6 @@ function NhisDesk() {
         {tab === "copay" && (
           <div>
             <div className="font-bold">💳 Copay — NHIS Drugs ONLY</div>
-            <p className="text-xs text-gray-500 mt-1">Copay is ONLY 10% for NHIS DRUGS. NHIS Labs / Radiology have NO copay. HMO pays ₦0.</p>
             <button onClick={() => navigate({ to: "/hospital-billing" })} className="mt-3 bg-[#0056D2] text-white px-4 py-2 rounded-lg text-xs font-bold">Open Billing →</button>
           </div>
         )}
