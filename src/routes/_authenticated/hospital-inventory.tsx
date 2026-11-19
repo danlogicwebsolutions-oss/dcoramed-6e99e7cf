@@ -10,210 +10,83 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Receipt, Search, RefreshCw, Building2, Check, Users, FileText, CreditCard, Printer, AlertTriangle, Lock } from "lucide-react";
-export const Route = createFileRoute("/_authenticated/hospital-billing-bulk")({
-  head: () => ({
-    meta: [
-      { title: "Hospital Billing — Bulk Billing — D-Coramed" },
-      { name: "description", content: "Create bills in bulk for many patients at once from encounters, prescriptions, lab / scan orders and services." },
-      { property: "og:title", content: "Hospital Billing — Bulk Billing — D-Coramed" },
-      { property: "og:description", content: "Bulk billing for hospital encounters." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
-  component: HospitalBillingBulk,
-});
+import { Boxes, Plus, ArrowDownToLine, ArrowUpFromLine, AlertTriangle, Lock, Building2, RefreshCw, Search, PackageCheck, TrendingUp, ShieldAlert, Store, StoreOff, Power } from "lucide-react";
+import { CodeLookupField } from "@/components/clinical-coding-selector";
+export const Route = createFileRoute("/_authenticated/hospital-inventory")({ head: () => ({ meta: [{ title: "Hospital Drug Store & Inventory — D-Coramed" },{ name: "description", content: "Hospital drug store: administrators add medicines and set prices, staff record incoming and outgoing stock, and every movement is tracked for accurate accounting." },{ property: "og:title", content: "Hospital Drug Store & Inventory — D-Coramed" },{ property: "og:description", content: "Drug records, prices, stock in and stock out in one place." },{ property: "og:type", content: "website" },{ name: "twitter:card", content: "summary" }] }), component: HospitalInventory });
+export type Drug = { id: string; name: string; code: string | null; form: string | null; strength: string | null; pack_unit: string; unit_price_kobo: number; cost_price_kobo: number; stock_on_hand: number; reorder_level: number; batch_number: string | null; expiry_date: string | null; is_active: boolean; };
+type Movement = { id: string; drug_id: string; direction: "in" | "out"; quantity: number; unit_value_kobo: number; reason: string; reference: string | null; note: string | null; created_at: string; };
 export const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-function HospitalBillingBulk() {
-  const ctx = useHospital();
-  const { user } = useAuth();
-  const hospitalId = ctx.hospital?.id ?? null;
-  const hospitalName = ctx.hospital?.name ?? "D-CoRaMed Hospital";
-  const isAdmin = ctx.jobRole === "hospital_admin" || ctx.isOwner;
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [q, setQ] = useState("");
-  const [filterStatus, setFilterStatus] = useState("all");
-  const [rows, setRows] = useState<any[]>([]);
-  const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
-  const [billDate, setBillDate] = useState(new Date().toISOString().slice(0, 10));
-  const [discountPct, setDiscountPct] = useState("0");
-  const [note, setNote] = useState("");
-  const [createdBills, setCreatedBills] = useState<any[]>([]);
-  const [showCreated, setShowCreated] = useState(false);
-  const load = useCallback(async () => {
-    if (!hospitalId) return;
-    setLoading(true);
-    try {
-      const [{ data: enc }, { data: pats }, { data: rx }, { data: diag }] = await Promise.all([
-        supabase.from("hospital_encounters").select("id,hospital_patient_id,diagnosis,stage,status,created_at,closed_at").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(300),
-        supabase.from("hospital_patients").select("id,full_name,name,mrn,phone,phone_number,hmo_name,hmo,payment_type,gender,sex").eq("hospital_id", hospitalId).limit(500),
-        supabase.from("hospital_prescriptions").select("id,hospital_patient_id,encounter_id,medication,drug_name,dosage,total_qty,price,status").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(500),
-        supabase.from("hospital_diagnostic_orders").select("id,hospital_patient_id,encounter_id,test_name,order_kind,price,status").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(500),
-      ]);
-      const byPatient = new Map((pats || []).map((p: any) => [p.id, p]));
-      const rxByEnc = new Map<string, any[]>();
-      (rx || []).forEach((r: any) => { if (!rxByEnc.has(r.encounter_id)) rxByEnc.set(r.encounter_id, []); rxByEnc.get(r.encounter_id).push(r); });
-      const diagByEnc = new Map<string, any[]>();
-      (diag || []).forEach((d: any) => { if (!diagByEnc.has(d.encounter_id)) diagByEnc.set(d.encounter_id, []); diagByEnc.get(d.encounter_id).push(d); });
-      const built = (enc || []).map((e: any) => {
-        const patient = byPatient.get(e.hospital_patient_id) || {};
-        const pres = rxByEnc.get(e.id) || [];
-        const diags = diagByEnc.get(e.id) || [];
-        const rxTotalKobo = pres.reduce((s: number, r: any) => s + Number(r.price || 0) * 100 * Number(r.total_qty || 1), 0);
-        const diagTotalKobo = diags.reduce((s: number, d: any) => s + Number(d.price || 0) * 100, 0);
-        const consultKobo = 500000;
-        const subtotal = consultKobo + rxTotalKobo + diagTotalKobo;
-        return { ...e, patient, patientName: patient.full_name || patient.name || "Unknown", mrn: patient.mrn || "", hmo: patient.hmo_name || patient.hmo || "Private", phone: patient.phone || patient.phone_number || "", pres, diags, rxTotalKobo, diagTotalKobo, consultKobo, subtotal, billed: e.stage === "billed" || e.status === "billed" };
-      });
-      setRows(built);
-    } catch (e: any) {
-      toast.error(e.message || "Could not load billing list");
-    } finally {
-      setLoading(false);
-    }
-  }, [hospitalId]);
-  useEffect(() => { void load(); }, [load]);
-  const filtered = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    return rows.filter((r: any) => {
-      if (filterStatus === "unbilled" && r.billed) return false;
-      if (filterStatus === "billed" && !r.billed) return false;
-      if (!t) return true;
-      return `${r.patientName} ${r.mrn} ${r.phone} ${r.hmo} ${r.diagnosis || ""}`.toLowerCase().includes(t);
-    });
-  }, [rows, q, filterStatus]);
-  const selectedRows = useMemo(() => filtered.filter((r: any) => selectedIds[r.id]), [filtered, selectedIds]);
-  const selectedCount = selectedRows.length;
-  const selectedSubtotal = selectedRows.reduce((s: number, r: any) => s + Number(r.subtotal || 0), 0);
-  const discountKobo = Math.round(selectedSubtotal * (Number(discountPct || 0) / 100));
-  const selectedTotal = Math.max(0, selectedSubtotal - discountKobo);
-  const toggleOne = (id: string) => setSelectedIds((p) => ({ ...p, [id]: !p[id] }));
-  const selectAll = () => { const next: Record<string, boolean> = {}; filtered.forEach((r: any) => { next[r.id] = true; }); setSelectedIds(next); };
-  const clearAll = () => setSelectedIds({});
-  const createBulkBills = async () => {
-    if (!hospitalId) return;
-    if (!selectedRows.length) { toast.error("Tick at least one patient / encounter to bill"); return; }
-    if (!isAdmin && ctx.jobRole !== "accountant" && ctx.jobRole !== "cashier") { toast.error("Only admin, accountant or cashier can create bulk bills"); return; }
-    setSaving(true);
-    try {
-      const bills = selectedRows.map((r: any) => {
-        const discShare = selectedSubtotal > 0 ? Math.round(discountKobo * (Number(r.subtotal || 0) / selectedSubtotal)) : 0;
-        const total = Math.max(0, Number(r.subtotal || 0) - discShare);
-        return { hospital_id: hospitalId, hospital_patient_id: r.hospital_patient_id, encounter_id: r.id, patient_name: r.patientName, mrn: r.mrn, hmo: r.hmo, bill_date: billDate, consultation_kobo: r.consultKobo, pharmacy_kobo: r.rxTotalKobo, diagnostics_kobo: r.diagTotalKobo, subtotal_kobo: r.subtotal, discount_kobo: discShare, total_kobo: total, amount_kobo: total, total_amount: total / 100, status: "unpaid", payment_status: "unpaid", note: note || "Bulk billing", created_by: user?.id ?? null };
-      });
-      let inserted: any[] = bills;
-      try {
-        const { data, error } = await supabase.from("hospital_billing").insert(bills as never).select("*");
-        if (error) throw error;
-        inserted = data || bills;
-      } catch (e1: any) {
-        try {
-          const { data, error } = await supabase.from("hospital_invoices").insert(bills as never).select("*");
-          if (error) throw error;
-          inserted = data || bills;
-        } catch (e2: any) {
-          toast.error("Billing table not found. Ask admin to create hospital_billing in Supabase. Bills were calculated but not saved.");
-          setSaving(false);
-          return;
-        }
-      }
-      try {
-        for (const r of selectedRows) {
-          await supabase.from("hospital_encounters").update({ stage: "billed", billing_status: "billed" } as never).eq("id", r.id);
-        }
-      } catch {}
-      setCreatedBills(inserted);
-      setShowCreated(true);
-      setSelectedIds({});
-      toast.success(`${inserted.length} bill(s) created — Total ${naira(selectedTotal)}`);
-      await load();
-    } catch (e: any) {
-      toast.error(e.message || "Could not create bulk bills");
-    } finally {
-      setSaving(false);
-    }
-  };
-  const printSummary = () => { try { window.print(); } catch {} };
+const REASONS_IN = ["purchase", "return", "donation", "opening_balance", "adjustment"];
+const REASONS_OUT = ["dispensed", "ward_issue", "damaged", "expired", "theft_loss", "adjustment"];
+const emptyDrug = { name: "", code: "", form: "", strength: "", pack_unit: "unit", price: "", cost: "", reorder: "", batch: "", expiry: "" };
+// Helper for Pharmacy Vetting page to read this setting. Returns true = use store, false = do NOT use store.
+export async function getUseStoreForDrugs(hospitalId: string | null): Promise<boolean> {
+  if (!hospitalId) return true;
+  try { const r: any = await supabase.from("hospital_settings").select("value").eq("hospital_id", hospitalId).eq("key", "use_store_for_drugs").maybeSingle(); if (r && !r.error && r.data && typeof r.data.value !== "undefined") { if (typeof r.data.value === "boolean") return r.data.value; if (typeof r.data.value === "string") return r.data.value === "true" || r.data.value === "1" || r.data.value === "on"; if (r.data.value && typeof r.data.value === "object" && typeof r.data.value.enabled !== "undefined") return !!r.data.value.enabled; } } catch (e) {}
+  try { const r2: any = await supabase.from("hospital_inventory_settings").select("use_store_for_drugs").eq("hospital_id", hospitalId).maybeSingle(); if (r2 && !r2.error && r2.data && typeof r2.data.use_store_for_drugs !== "undefined") return !!r2.data.use_store_for_drugs; } catch (e) {}
+  try { const v = localStorage.getItem("hospital_use_store_" + hospitalId); if (v !== null) return v === "1" || v === "true" || v === "on"; } catch (e) {}
+  return true;
+}
+function HospitalInventory() {
+  const ctx = useHospital(); const { user } = useAuth(); const hospitalId = ctx.hospital?.id ?? null; const hospitalName = ctx.hospital?.name ?? "D-CoRaMed Hospital"; const isAdmin = ctx.jobRole === "hospital_admin" || ctx.isOwner;
+  const [drugs, setDrugs] = useState<Drug[]>([]); const [moves, setMoves] = useState<Movement[]>([]); const [q, setQ] = useState(""); const [busy, setBusy] = useState(false); const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState({ ...emptyDrug }); const [editing, setEditing] = useState<Record<string, { price: string; cost: string }>>({}); const [movement, setMovement] = useState<Record<string, { qty: string; reason: string; ref: string }>>({}); const [who, setWho] = useState<{ code: string; name: string } | null>(null);
+  const [useStore, setUseStore] = useState<boolean>(true); const [useStoreLoading, setUseStoreLoading] = useState(true); const [togglingStore, setTogglingStore] = useState(false);
+  const loadUseStore = useCallback(async () => { if (!hospitalId) { setUseStoreLoading(false); return; } setUseStoreLoading(true); const v = await getUseStoreForDrugs(hospitalId); setUseStore(v); setUseStoreLoading(false); }, [hospitalId]);
+  const load = useCallback(async () => { if (!hospitalId) return; setLoading(true); const [{ data: d }, { data: m }] = await Promise.all([ supabase.from("hospital_drugs").select("id, name, code, form, strength, pack_unit, unit_price_kobo, cost_price_kobo, stock_on_hand, reorder_level, batch_number, expiry_date, is_active").eq("hospital_id", hospitalId).order("name"), supabase.from("hospital_stock_movements").select("id, drug_id, direction, quantity, unit_value_kobo, reason, reference, note, created_at").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(200) ]); setDrugs((d ?? []) as Drug[]); setMoves((m ?? []) as Movement[]); setLoading(false); }, [hospitalId]);
+  useEffect(() => { void load(); void loadUseStore(); }, [load, loadUseStore]);
+  async function toggleUseStore() { if (!hospitalId) return; if (!isAdmin) { toast.error("Only hospital admin can change this setting"); return; } const next = !useStore; setTogglingStore(true); try { try { localStorage.setItem("hospital_use_store_" + hospitalId, next ? "1" : "0"); } catch (e) {} try { const ex: any = await supabase.from("hospital_settings").select("id").eq("hospital_id", hospitalId).eq("key", "use_store_for_drugs").maybeSingle(); if (ex && ex.data && ex.data.id) { await supabase.from("hospital_settings").update({ value: next, updated_at: new Date().toISOString() }).eq("id", ex.data.id); } else { await supabase.from("hospital_settings").insert({ hospital_id: hospitalId, key: "use_store_for_drugs", value: next, updated_at: new Date().toISOString() } as never); } } catch (e) {} try { const ex2: any = await supabase.from("hospital_inventory_settings").select("id").eq("hospital_id", hospitalId).maybeSingle(); if (ex2 && ex2.data && ex2.data.id) { await supabase.from("hospital_inventory_settings").update({ use_store_for_drugs: next, updated_at: new Date().toISOString() }).eq("id", ex2.data.id); } else { await supabase.from("hospital_inventory_settings").insert({ hospital_id: hospitalId, use_store_for_drugs: next, updated_at: new Date().toISOString() } as never); } } catch (e) {} setUseStore(next); toast.success(next ? "Store turned ON - Pharmacy vetting WILL use store and record stock" : "Store turned OFF - Pharmacy vetting will NOT use or record store"); } catch (e: any) { toast.error(e.message || "Could not save setting"); } finally { setTogglingStore(false); } }
+  const filtered = useMemo(() => { const t = q.trim().toLowerCase(); if (!t) return drugs; return drugs.filter((d) => `${d.name} ${d.code ?? ""} ${d.strength ?? ""} ${d.batch_number ?? ""}`.toLowerCase().includes(t)); }, [drugs, q]);
+  const lowStock = drugs.filter((d) => d.stock_on_hand <= d.reorder_level); const expiring = drugs.filter((d) => d.expiry_date && new Date(d.expiry_date).getTime() - Date.now() < 90 * 86400000); const stockValueCost = drugs.reduce((s, d) => s + d.stock_on_hand * d.cost_price_kobo, 0); const stockValueSale = drugs.reduce((s, d) => s + d.stock_on_hand * d.unit_price_kobo, 0);
+  async function addDrug() { if (!hospitalId) return; if (!form.name.trim()) { toast.error("Enter the medicine name"); return; } setBusy(true); const { error } = await supabase.from("hospital_drugs").insert({ hospital_id: hospitalId, name: form.name.trim(), code: form.code.trim() || null, form: form.form.trim() || null, strength: form.strength.trim() || null, pack_unit: form.pack_unit.trim() || "unit", unit_price_kobo: Math.max(0, Math.round(Number(form.price || 0) * 100)), cost_price_kobo: Math.max(0, Math.round(Number(form.cost || 0) * 100)), reorder_level: Math.max(0, Number(form.reorder || 0)), batch_number: form.batch.trim() || null, expiry_date: form.expiry || null, who_code: who?.code ?? null, who_code_label: who?.name ?? null, created_by: user?.id ?? null } as never); setBusy(false); if (error) { toast.error(error.message); return; } setForm({ ...emptyDrug }); setWho(null); toast.success("Medicine added to store successfully"); await load(); }
+  async function savePrices(d: Drug) { if (!hospitalId) return; const edit = editing[d.id]; if (!edit) return; const price = edit.price === "" ? d.unit_price_kobo : Math.round(Number(edit.price) * 100); const cost = edit.cost === "" ? d.cost_price_kobo : Math.round(Number(edit.cost) * 100); if (!Number.isFinite(price) || !Number.isFinite(cost) || price < 0 || cost < 0) { toast.error("Enter a valid amount"); return; } const { error } = await supabase.from("hospital_drugs").update({ unit_price_kobo: price, cost_price_kobo: cost }).eq("id", d.id).eq("hospital_id", hospitalId); if (error) { toast.error(error.message); return; } setEditing((p) => { const n = { ...p }; delete n[d.id]; return n; }); toast.success("Price updated successfully"); await load(); }
+  async function toggleActive(d: Drug) { if (!hospitalId) return; const { error } = await supabase.from("hospital_drugs").update({ is_active: !d.is_active }).eq("id", d.id).eq("hospital_id", hospitalId); if (error) { toast.error(error.message); return; } toast.success(d.is_active ? "Medicine deactivated" : "Medicine reactivated"); await load(); }
+  async function record(d: Drug, direction: "in" | "out") { if (!hospitalId) return; const entry = movement[d.id] ?? { qty: "", reason: "", ref: "" }; const qty = Number(entry.qty); if (!Number.isFinite(qty) || qty <= 0) { toast.error("Enter how many units"); return; } const reason = entry.reason || (direction === "in" ? "purchase" : "dispensed"); const { error } = await supabase.from("hospital_stock_movements").insert({ hospital_id: hospitalId, drug_id: d.id, direction, quantity: Math.round(qty), unit_value_kobo: direction === "in" ? d.cost_price_kobo : d.unit_price_kobo, reason, reference: entry.ref.trim() || null, recorded_by: user?.id ?? null }); if (error) { toast.error(error.message); return; } setMovement((p) => ({ ...p, [d.id]: { qty: "", reason: "", ref: "" } })); toast.success(direction === "in" ? "Stock received recorded" : "Stock issued out recorded"); await load(); }
+  const drugName = (id: string) => drugs.find((d) => d.id === id)?.name ?? "Item";
   return (
-    <HospitalPortalShell
-      ctx={ctx}
-      title="Bulk Billing"
-      description="Create bills in bulk for many patients at once."
-      allowed={["hospital_admin", "accountant", "cashier", "records_officer", "doctor", "nurse", "pharmacist"]}
-    >
+    <HospitalPortalShell ctx={ctx} title="Drug Store & Inventory Matrix" description="Hospital formulary management, pricing controls, stock tracking, and inventory movement audit logs." allowed={["pharmacist", "accountant", "cashier", "records_officer", "nurse", "doctor", "hospital_admin"]}>
       <div className="space-y-6">
         <div className="bg-[#0056D2] text-white rounded-3xl p-6 shadow-sm border border-[#0056D2] flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-blue-100 text-xs font-bold uppercase tracking-wider mb-1"><Building2 className="w-4 h-4" /> {hospitalName} • Billing</div>
-            <h1 className="text-2xl font-black tracking-tight">Bulk Billing</h1>
-            <p className="text-blue-50 text-xs mt-1">Tick encounters, review consultation + pharmacy + diagnostics, apply one discount, then create all bills at once. This page is /hospital-billing-bulk — it was 404 before because no file existed for this route.</p>
-          </div>
-          <Button onClick={load} variant="outline" className="bg-[#0056D2] hover:bg-[#0056D2] text-white border-blue-600 text-xs font-bold gap-2"><RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh</Button>
+          <div><div className="flex items-center gap-2 text-blue-100 text-xs font-bold uppercase tracking-wider mb-1"><Building2 className="w-4 h-4" /> {hospitalName} • Pharmacy & Inventory Store</div><h1 className="text-2xl font-black tracking-tight">Pharmaceutical Store & Stock Logistics</h1><p className="text-blue-50 text-xs mt-1">Track medicine inventory, manage formulary pricing, audit stock movements, and monitor low-stock thresholds.</p></div>
+          <Button onClick={load} variant="outline" className="bg-[#0056D2] hover:bg-[#0056D2] text-white border-blue-600 text-xs font-bold gap-2"><RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh Inventory</Button>
         </div>
+        <Card className={`rounded-3xl border-2 shadow-sm overflow-hidden ${useStore ? "border-emerald-300 bg-emerald-50" : "border-slate-300 bg-slate-50"}`}>
+          <CardContent className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex gap-4 items-start">
+              <div className={`h-14 w-14 rounded-2xl grid place-items-center shrink-0 ${useStore ? "bg-emerald-600 text-white" : "bg-slate-400 text-white"}`}>{useStore ? <Store className="h-7 w-7" /> : <StoreOff className="h-7 w-7" />}</div>
+              <div>
+                <p className="font-black text-slate-900 text-[16px] flex items-center gap-2">Use Store for Drugs {useStore ? <Badge className="bg-emerald-600 text-white text-[10px] font-black">ON - STORE IN USE</Badge> : <Badge className="bg-slate-500 text-white text-[10px] font-black">OFF - STORE NOT IN USE</Badge>}</p>
+                {useStoreLoading ? <p className="text-xs text-slate-500 font-bold mt-1">Loading setting...</p> : useStore ? <p className="text-xs text-emerald-800 font-bold mt-1">Pharmacy vetting WILL check store, deduct stock and record stock movement. If drug is not in store, vetting will warn about stock.</p> : <p className="text-xs text-slate-700 font-bold mt-1">Pharmacy vetting will NOT check store, will NOT deduct stock and will NOT record stock movement. Drugs are vetted and dispensed without using store. This is optional.</p>}
+                {!isAdmin ? <p className="text-[11px] text-slate-500 mt-1 font-bold">Only hospital admin can change this. Ask admin to turn it ON / OFF.</p> : null}
+              </div>
+            </div>
+            <div className="flex flex-col items-stretch md:items-end gap-2 shrink-0">
+              <button onClick={toggleUseStore} disabled={!isAdmin || togglingStore || useStoreLoading} className={`flex items-center justify-between w-[180px] h-11 rounded-full p-1.5 font-black text-xs transition ${useStore ? "bg-emerald-600 text-white" : "bg-slate-300 text-slate-700"} ${!isAdmin ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}><span className={`px-3 ${useStore ? "text-white" : "text-slate-600"}`}>{useStore ? "ON" : "OFF"}</span><span className={`h-8 w-14 rounded-full bg-white grid place-items-center shadow ${useStore ? "justify-self-end" : ""}`}><Power className={`h-4 w-4 ${useStore ? "text-emerald-600" : "text-slate-500"}`} /></span><span className={`px-2 text-[10px] ${useStore ? "text-emerald-100" : "text-slate-600"}`}>{togglingStore ? "Saving..." : useStore ? "Tap to turn OFF" : "Tap to turn ON"}</span></button>
+              <p className="text-[10px] text-slate-500 font-bold text-center">Current: {useStore ? "Store is ON" : "Store is OFF"}</p>
+            </div>
+          </CardContent>
+        </Card>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="bg-white rounded-2xl border border-slate-200 p-5"><p className="text-xs font-bold text-slate-500 uppercase">Encounters</p><p className="text-2xl font-black mt-1">{rows.length}</p></div>
-          <div className="bg-white rounded-2xl border border-slate-200 p-5"><p className="text-xs font-bold text-slate-500 uppercase">Selected</p><p className="text-2xl font-black mt-1">{selectedCount}</p></div>
-          <div className="bg-white rounded-2xl border border-blue-200 p-5"><p className="text-xs font-bold text-slate-500 uppercase">Selected Subtotal</p><p className="text-2xl font-black mt-1">{naira(selectedSubtotal)}</p></div>
-          <div className="bg-emerald-50 rounded-2xl border border-emerald-200 p-5"><p className="text-xs font-bold text-slate-500 uppercase">After Discount</p><p className="text-2xl font-black mt-1">{naira(selectedTotal)}</p><p className="text- text-slate-500">Discount {discountPct || 0}% = {naira(discountKobo)}</p></div>
+          <Stat label="Medicines on File" value={String(drugs.length)} icon={Boxes} color="text-[#0056D2]" bg="bg-blue-50 border-blue-100" />
+          <Stat label="Stock Value (Cost Price)" value={naira(stockValueCost)} icon={PackageCheck} color="text-blue-700" bg="bg-blue-50 border-blue-200" />
+          <Stat label="Stock Value (Selling Price)" value={naira(stockValueSale)} icon={TrendingUp} color="text-[#0056D2]" bg="bg-blue-50 border-blue-100" />
+          <Stat label="Need Restocking" value={String(lowStock.length)} icon={ShieldAlert} tone={lowStock.length ? "warn" : undefined} color="text-amber-700" bg="bg-amber-50 border-amber-200" />
         </div>
-        <Card className="rounded-3xl border-2 border-blue-200 bg-blue-50/40">
-          <CardContent className="p-5">
-            <div className="grid gap-4 md:grid-cols-4 text-xs">
-              <div className="space-y-1.5"><Label className="font-bold">Bill Date</Label><Input type="date" value={billDate} onChange={(e) => setBillDate(e.target.value)} className="bg-white" /></div>
-              <div className="space-y-1.5"><Label className="font-bold">Bulk Discount (%) — applied to all selected</Label><Input inputMode="decimal" placeholder="0" value={discountPct} onChange={(e) => setDiscountPct(e.target.value)} className="bg-white font-mono" /></div>
-              <div className="space-y-1.5 md:col-span-2"><Label className="font-bold">Note on bills (optional)</Label><Input placeholder="e.g. Bulk billing for today — morning shift" value={note} onChange={(e) => setNote(e.target.value)} className="bg-white" /></div>
-            </div>
-            <div className="flex flex-wrap gap-2 mt-4">
-              <Button size="sm" variant="outline" onClick={selectAll} className="rounded-full font-bold">Select all on screen ({filtered.length})</Button>
-              <Button size="sm" variant="outline" onClick={clearAll} className="rounded-full font-bold">Clear selection</Button>
-              <Button size="sm" onClick={createBulkBills} disabled={saving || !selectedCount} className="rounded-full bg-[#0056D2] text-white font-black h-9 px-5 ml-auto"><Receipt className="w-4 h-4 mr-1" /> {saving ? "Creating..." : `Create ${selectedCount} Bill(s) — ${naira(selectedTotal)}`}</Button>
-              <Button size="sm" variant="outline" onClick={printSummary} className="rounded-full font-bold"><Printer className="w-4 h-4 mr-1" /> Print</Button>
-            </div>
-            {!isAdmin && ctx.jobRole !== "accountant" && ctx.jobRole !== "cashier" && <p className="text- text-amber-700 font-bold flex gap-1 mt-3"><Lock className="w-3.5 h-3.5" /> Only admin / accountant / cashier can create bills. Others can view and select.</p>}
-          </CardContent>
-        </Card>
-        {showCreated && createdBills.length > 0 && (
-          <Card className="rounded-2xl border-emerald-300 bg-emerald-50">
-            <CardContent className="p-5 text-xs text-emerald-900"><p className="font-black text-">✓ {createdBills.length} bill(s) created</p><p className="mt-1">Total: {naira(selectedTotal)} — bills are now in Billing / Cashier as Unpaid. Use the close button to hide this box.</p><Button size="sm" variant="outline" className="mt-2 rounded-full" onClick={() => setShowCreated(false)}>Hide</Button></CardContent>
-          </Card>
-        )}
-        <Card className="rounded-2xl border-slate-200 shadow-sm">
-          <CardHeader className="border-b border-slate-100 pb-3"><CardTitle className="text-sm font-extrabold flex items-center gap-2"><Users className="h-4 w-4 text-[#0056D2]" /> Encounters to Bill</CardTitle></CardHeader>
-          <CardContent className="p-4 space-y-3">
-            <div className="flex flex-wrap gap-2">
-              <div className="relative flex-1 min-w-"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><Input placeholder="Search name, MRN, phone, HMO, diagnosis..." value={q} onChange={(e) => setQ(e.target.value)} className="pl-9 text-xs bg-white" /></div>
-              <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold"><option value="all">All encounters</option><option value="unbilled">Unbilled only</option><option value="billed">Billed only</option></select>
-            </div>
-            {loading ? <p className="text-xs text-slate-500 p-6 text-center">Loading encounters...</p> : filtered.length === 0 ? <p className="text-xs text-slate-400 p-6 text-center">No encounters found. Try another search or filter.</p> : null}
-            <div className="space-y-2">
-              {filtered.map((r: any) => {
-                const checked = Boolean(selectedIds[r.id]);
-                return (
-                  <div key={r.id} onClick={() => toggleOne(r.id)} className={`border rounded-2xl p-3 flex gap-3 cursor-pointer ${checked ? "border-[#0056D2] bg-blue-50/60" : "border-slate-200 bg-white"}`}>
-                    <button type="button" className={`h-6 w-6 shrink-0 rounded-md border-2 grid place-items-center ${checked ? "bg-[#0056D2] border-[#0056D2] text-white" : "bg-white border-slate-300"}`} aria-label="Select encounter">{checked ? <Check className="w-4 h-4" /> : null}</button>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-black text-sm text-slate-900 truncate">{r.patientName} <span className="font-normal text-slate-500 text-xs">• MRN {r.mrn || "—"} • {r.hmo}</span> {r.billed ? <Badge className="bg-emerald-600 text-white text- ml-1">BILLED</Badge> : <Badge variant="outline" className="text- ml-1">UNBILLED</Badge>}</p>
-                      <p className="text- text-slate-500 truncate">{r.diagnosis || "No diagnosis"} • {r.created_at ? new Date(r.created_at).toLocaleDateString() : ""} • {r.phone || ""}</p>
-                      <p className="text- text-slate-600 mt-1">Consultation {naira(r.consultKobo)} + Pharmacy {naira(r.rxTotalKobo)} ({r.pres.length} drug(s)) + Diagnostics {naira(r.diagTotalKobo)} ({r.diags.length} test(s))</p>
-                    </div>
-                    <div className="text-right shrink-0"><p className="font-black text-sm">{naira(r.subtotal)}</p><p className="text- text-slate-400">Subtotal</p></div>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
-              <p className="text-xs text-slate-500"><span className="font-black text-slate-900">{selectedCount}</span> selected • Subtotal {naira(selectedSubtotal)} • Discount {naira(discountKobo)} • <span className="font-black text-slate-900">Total {naira(selectedTotal)}</span></p>
-              <Button size="sm" onClick={createBulkBills} disabled={saving || !selectedCount} className="rounded-full bg-[#0056D2] text-white font-black ml-auto"><CreditCard className="w-4 h-4 mr-1" /> {saving ? "Creating..." : `Create ${selectedCount} Bill(s)`}</Button>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="rounded-2xl border-amber-200 bg-amber-50/60">
-          <CardContent className="flex gap-3 p-4 text-xs text-amber-900"><AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" /><p><span className="font-extrabold">Why you saw 404:</span> the last file I gave you was Hospital Inventory — its route is /hospital-inventory, not /hospital-billing-bulk. A 404 means no file exists for that URL. Paste THIS file as <span className="font-mono font-bold">src/routes/_authenticated/hospital-billing-bulk.tsx</span>, commit, rebuild, then open /hospital-billing-bulk again. If Supabase has no hospital_billing table yet, the page will still open — it will tell you to create that table, and the totals will still show.</p></CardContent>
-        </Card>
+        {(lowStock.length > 0 || expiring.length > 0) && (<Card className="rounded-2xl border-amber-200 bg-amber-50/60 shadow-sm"><CardContent className="flex gap-3 p-5 text-xs text-amber-900"><AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 mt-0.5" /><div className="space-y-1">{lowStock.length > 0 && (<p><span className="font-extrabold">{lowStock.length} medicine(s) at or below reorder level:</span> {lowStock.slice(0, 6).map((d) => d.name).join(", ")}</p>)}{expiring.length > 0 && (<p><span className="font-extrabold">{expiring.length} batch(es) expiring within 90 days:</span> {expiring.slice(0, 6).map((d) => `${d.name}${d.batch_number ? ` (${d.batch_number})` : ""}`).join(", ")}</p>)}</div></CardContent></Card>)}
+        <Tabs defaultValue="stock" className="space-y-6">
+          <TabsList className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm flex gap-1 h-auto"><TabsTrigger value="stock" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">Medicines & Stock</TabsTrigger><TabsTrigger value="movements" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">Stock Movement Audit Log</TabsTrigger></TabsList>
+          <TabsContent value="stock" className="space-y-6 pt-2">
+            {isAdmin ? (<Card className="rounded-2xl border-slate-200 shadow-sm"><CardHeader className="border-b border-slate-100 pb-3"><CardTitle className="text-sm font-extrabold text-slate-900 flex items-center gap-2"><Plus className="h-4 w-4 text-[#0056D2]" /> Add New Medicine to Formulary</CardTitle></CardHeader><CardContent className="p-6"><div className="grid gap-4 md:grid-cols-4 text-xs"><div className="md:col-span-2 space-y-1.5"><Label className="font-bold">Medicine Name *</Label><Input placeholder="e.g. Paracetamol" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="bg-slate-50" /></div><div className="space-y-1.5"><Label className="font-bold">Code / NAFDAC No.</Label><Input placeholder="e.g. A4-1234" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="bg-slate-50 font-mono" /></div><div className="space-y-1.5"><Label className="font-bold">Form</Label><Input placeholder="Tablet, Syrup, Injection..." value={form.form} onChange={(e) => setForm({ ...form, form: e.target.value })} className="bg-slate-50" /></div><div className="space-y-1.5"><Label className="font-bold">Strength</Label><Input placeholder="500mg, 50ml..." value={form.strength} onChange={(e) => setForm({ ...form, strength: e.target.value })} className="bg-slate-50 font-mono" /></div><div className="space-y-1.5"><Label className="font-bold">Pack Unit</Label><Input placeholder="Tablet, Bottle, Vial..." value={form.pack_unit} onChange={(e) => setForm({ ...form, pack_unit: e.target.value })} className="bg-slate-50" /></div><div className="space-y-1.5"><Label className="font-bold">Selling Price (₦)</Label><Input inputMode="decimal" placeholder="0.00" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="bg-slate-50 font-mono" /></div><div className="space-y-1.5"><Label className="font-bold">Cost Price (₦)</Label><Input inputMode="decimal" placeholder="0.00" value={form.cost} onChange={(e) => setForm({ ...form, cost: e.target.value })} className="bg-slate-50 font-mono" /></div><div className="space-y-1.5"><Label className="font-bold">Reorder Level</Label><Input type="number" placeholder="10" value={form.reorder} onChange={(e) => setForm({ ...form, reorder: e.target.value })} className="bg-slate-50 font-mono" /></div><div className="space-y-1.5"><Label className="font-bold">Batch Number</Label><Input placeholder="BATCH-001" value={form.batch} onChange={(e) => setForm({ ...form, batch: e.target.value })} className="bg-slate-50 font-mono" /></div><div className="space-y-1.5"><Label className="font-bold">Expiry Date</Label><Input type="date" value={form.expiry} onChange={(e) => setForm({ ...form, expiry: e.target.value })} className="bg-slate-50 font-mono" /></div><div className="md:col-span-2 space-y-1.5"><CodeLookupField label="Official Medicine Code (Optional)" kind="medication" value={who} onPick={setWho} /></div><div className="md:col-span-2 flex items-end"><Button onClick={addDrug} disabled={busy} className="w-full bg-[#0056D2] hover:bg-[#0056D2] text-white font-bold h-10 rounded-xl shadow-md">Add Medicine to Inventory</Button></div></div></CardContent></Card>) : (<Card className="rounded-2xl border-slate-200 shadow-sm bg-slate-50"><CardContent className="flex items-center gap-3 p-4 text-xs text-slate-600"><Lock className="h-4 w-4 text-[#0056D2]" /> Only hospital administrators can add medicines or change prices. You can record incoming and outgoing stock movements below.</CardContent></Card>)}
+            <div className="flex items-center gap-3"><div className="relative flex-1 max-w-md"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><Input placeholder="Search medicines by name, code, strength, or batch..." value={q} onChange={(e) => setQ(e.target.value)} className="pl-9 text-xs bg-white" /></div><Badge className={useStore ? "bg-emerald-600 text-white" : "bg-slate-500 text-white"}>{useStore ? "Store ON - Vetting uses store" : "Store OFF - Vetting does NOT use store"}</Badge></div>
+            {filtered.length === 0 ? (<Card className="rounded-2xl border-slate-200 shadow-sm"><CardContent className="p-12 text-center text-xs text-slate-400">No medicines found in inventory.</CardContent></Card>) : null}
+            <div className="space-y-3">{filtered.map((d) => { const edit = editing[d.id]; const mv = movement[d.id] ?? { qty: "", reason: "", ref: "" }; const isLow = d.stock_on_hand <= d.reorder_level; return (<Card key={d.id} className={`rounded-2xl border transition shadow-sm bg-white ${isLow ? 'border-amber-300 bg-amber-50/20' : 'border-slate-200'}`}><CardContent className="space-y-4 p-5 text-xs"><div className="flex flex-wrap items-start justify-between gap-3"><div className="space-y-1"><p className="font-extrabold text-slate-900 text-sm flex items-center gap-2">{d.name} {d.strength ?? ""} <span className="font-normal text-slate-500">{d.form ?? ""}</span>{!d.is_active ? <Badge variant="outline" className="text-[10px] bg-slate-100 text-slate-600">Inactive</Badge> : null}{isLow ? <Badge className="text-[10px] bg-amber-100 text-amber-800 border-amber-200 font-bold">Low Stock</Badge> : null}</p><p className="text-[11px] text-slate-500 font-mono">{[d.code, d.batch_number ? `Batch: ${d.batch_number}` : null, d.expiry_date ? `Expires: ${new Date(d.expiry_date).toLocaleDateString()}` : null].filter(Boolean).join(" · ") || "—"}</p></div><div className="text-right"><p className="text-xl font-black text-slate-900">{d.stock_on_hand} <span className="text-xs font-bold text-slate-500">{d.pack_unit}(s)</span></p><p className="text-[11px] text-slate-500">Selling: <span className="font-bold text-slate-800">{naira(d.unit_price_kobo)}</span> · Cost: <span className="font-bold text-slate-800">{naira(d.cost_price_kobo)}</span></p></div></div>{isAdmin ? (<div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3 border border-slate-200"><Input className="w-32 bg-white font-mono" inputMode="decimal" placeholder={`Price ₦${(d.unit_price_kobo / 100).toFixed(2)}`} value={edit?.price ?? ""} onChange={(e) => setEditing({ ...editing, [d.id]: { price: e.target.value, cost: edit?.cost ?? "" } })} /><Input className="w-32 bg-white font-mono" inputMode="decimal" placeholder={`Cost ₦${(d.cost_price_kobo / 100).toFixed(2)}`} value={edit?.cost ?? ""} onChange={(e) => setEditing({ ...editing, [d.id]: { price: edit?.price ?? "", cost: e.target.value } })} /><Button size="sm" variant="outline" className="rounded-xl border-slate-200 font-bold h-9" disabled={!edit} onClick={() => savePrices(d)}>Save Price</Button><Button size="sm" variant="ghost" className="rounded-xl font-bold text-slate-600 h-9 ml-auto" onClick={() => toggleActive(d)}>{d.is_active ? "Deactivate" : "Reactivate"}</Button></div>) : null}<div className="flex flex-wrap items-center gap-2 pt-1"><Input className="w-24 bg-slate-50 font-mono" type="number" placeholder="Qty" value={mv.qty} onChange={(e) => setMovement({ ...movement, [d.id]: { ...mv, qty: e.target.value } })} /><select className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-3 font-bold" value={mv.reason} onChange={(e) => setMovement({ ...movement, [d.id]: { ...mv, reason: e.target.value } })}><option value="">Reason…</option>{[...REASONS_IN, ...REASONS_OUT].filter((r, i, a) => a.indexOf(r) === i).map((r) => (<option key={r} value={r}>{r.replace(/_/g, " ")}</option>))}</select><Input className="w-44 bg-slate-50" placeholder="Supplier / Patient Ref" value={mv.ref} onChange={(e) => setMovement({ ...movement, [d.id]: { ...mv, ref: e.target.value } })} /><Button size="sm" variant="outline" className="rounded-xl border-slate-200 font-bold h-9 ml-auto" onClick={() => record(d, "in")}><ArrowDownToLine className="h-3.5 w-3.5 mr-1 text-[#0056D2]" /> Stock In</Button><Button size="sm" variant="outline" className="rounded-xl border-slate-200 font-bold h-9" onClick={() => record(d, "out")}><ArrowUpFromLine className="h-3.5 w-3.5 mr-1 text-amber-700" /> Stock Out</Button></div></CardContent></Card>); })}</div>
+          </TabsContent>
+          <TabsContent value="movements" className="pt-2"><Card className="rounded-2xl border-slate-200 shadow-sm bg-white"><CardHeader className="border-b border-slate-100 pb-3"><CardTitle className="text-sm font-extrabold text-slate-900 flex items-center gap-2"><Boxes className="h-4 w-4 text-[#0056D2]" /> Last 200 Stock Movements Audit Trail {useStore ? <Badge className="bg-emerald-600 text-white text-[10px]">Store ON</Badge> : <Badge className="bg-slate-500 text-white text-[10px]">Store OFF - Pharmacy vetting NOT recording here</Badge>}</CardTitle></CardHeader><CardContent className="overflow-x-auto p-0"><table className="w-full min-w-[40rem] text-xs"><thead className="bg-slate-50 text-[10px] uppercase tracking-wider font-extrabold text-slate-500 border-b border-slate-100"><tr><th className="px-4 py-3 text-left">Date</th><th className="px-4 py-3 text-left">Medicine</th><th className="px-4 py-3 text-left">Direction</th><th className="px-4 py-3 text-right">Quantity</th><th className="px-4 py-3 text-right">Total Value</th><th className="px-4 py-3 text-left">Reason</th><th className="px-4 py-3 text-left">Reference</th></tr></thead><tbody className="divide-y divide-slate-100">{moves.length === 0 ? (<tr><td colSpan={7} className="px-4 py-12 text-center text-slate-400">No stock movements recorded yet.</td></tr>) : moves.map((m) => (<tr key={m.id} className="hover:bg-slate-50/50"><td className="px-4 py-3 text-slate-500 font-mono">{new Date(m.created_at).toLocaleString()}</td><td className="px-4 py-3 font-bold text-slate-900">{drugName(m.drug_id)}</td><td className="px-4 py-3"><Badge variant={m.direction === "in" ? "secondary" : "outline"} className={m.direction === "in" ? "bg-blue-50 text-[#0056D2] font-bold" : "bg-slate-100 text-slate-700 font-bold"}>{m.direction === "in" ? "Incoming" : "Outgoing"}</Badge></td><td className="px-4 py-3 text-right font-mono font-bold text-slate-900">{m.quantity}</td><td className="px-4 py-3 text-right font-mono font-bold text-slate-900">{naira(m.quantity * m.unit_value_kobo)}</td><td className="px-4 py-3 capitalize text-slate-600">{m.reason.replace(/_/g, " ")}</td><td className="px-4 py-3 text-slate-500 font-mono">{m.reference ?? "—"}</td></tr>))}</tbody></table></CardContent></Card></TabsContent>
+        </Tabs>
       </div>
     </HospitalPortalShell>
   );
 }
+function Stat({ label, value, tone, icon: Icon, color, bg }: { label: string; value: string; tone?: "warn"; icon: any; color: string; bg: string }) { return (<Card className={`rounded-2xl border shadow-sm bg-white ${tone === "warn" ? "border-amber-300 bg-amber-50/20" : "border-slate-200"}`}><CardContent className="p-5 flex items-center justify-between"><div><p className="text-xs font-bold text-slate-500 uppercase tracking-wide">{label}</p><p className="mt-1 text-2xl font-black text-slate-900">{value}</p></div><div className={`grid h-12 w-12 place-items-center rounded-2xl border ${bg}`}><Icon className={`h-6 w-6 ${color}`} /></div></CardContent></Card>); }
