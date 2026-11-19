@@ -26,7 +26,7 @@ import {
   TrendingUp,
   ShieldAlert,
   Store,
-  StoreOff,
+  Ban,
   Power,
   Info
 } from "lucide-react";
@@ -256,7 +256,7 @@ function HospitalInventory() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-start gap-3">
                 <div className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white ${useStoreForDrugs ? "bg-emerald-600" : "bg-amber-600"}`}>
-                  {useStoreForDrugs ? <Store className="h-6 w-6" /> : <StoreOff className="h-6 w-6" />}
+                  {useStoreForDrugs ? <Store className="h-6 w-6" /> : <Ban className="h-6 w-6" />}
                 </div>
                 <div>
                   <p className="font-black text-slate-900 text- flex flex-wrap items-center gap-2">
