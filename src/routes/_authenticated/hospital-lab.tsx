@@ -240,6 +240,7 @@ function HospitalLab() {
   function closeEditor() { if (uploading) return; setSelectedOrder(null); setEditingCompleted(false); }
   async function handleUploadAndSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (uploading) return;
     if (!selectedOrder || !hospitalId) return;
     if (!parametersComplete || !labValues.trim()) { toast.error("Complete every test parameter or mark it Not performed before sending to doctor."); return; }
     setUploading(true);
@@ -272,7 +273,16 @@ function HospitalLab() {
           updateError = try2.error;
         } else { updateError = try1.error; }
       }
-      if (updateError) throw updateError;
+      if (updateError) {
+        const dupMsg = String((updateError as any)?.message || "").toLowerCase();
+        if (dupMsg.includes("one_open_visit_per_patient") || dupMsg.includes("duplicate key")) {
+          toast.success("Result already sent — Doctor already has this patient open. No need to send again.");
+          setSelectedOrder(null); setEditingCompleted(false);
+          await loadLabOrders();
+          return;
+        }
+        throw updateError;
+      }
       // Record send history — try dedicated table, ignore if table does not exist (fallback is in report footer + handled_by)
       try {
         await supabase.from("hospital_lab_send_history").insert({ hospital_id: hospitalId, order_id: selectedOrder.id, encounter_id: selectedOrder.encounter_id, hospital_patient_id: selectedOrder.hospital_patient_id, test_name: thisTest, sent_by_name: myName, sent_by_role: myRole, sent_by_id: user?.id ?? null, sent_at: new Date().toISOString(), remarks: pathologistRemarks.trim() || null });
@@ -282,12 +292,28 @@ function HospitalLab() {
       setSendHistory((prev) => ({ ...prev, [selectedOrder.id]: [rec, ...(prev[selectedOrder.id] || [])] }));
       if (allSent && selectedOrder.encounter_id) {
         const { error: encError } = await supabase.from("hospital_encounters").update({ stage: "review", status: "waiting_for_review" } as never).eq("id", selectedOrder.encounter_id).eq("hospital_id", hospitalId);
-        if (encError) toast.error(`Result saved but encounter not moved to review: ${encError.message}`);
+        if (encError) {
+          const em = String(encError.message || "").toLowerCase();
+          if (em.includes("one_open_visit_per_patient") || em.includes("duplicate key")) {
+            // Already has an open visit / already in review - not an error, ignore it.
+          } else {
+            toast.error(`Result saved but encounter not moved to review: ${encError.message}`);
+          }
+        }
       }
       toast.success(allSent ? (editingCompleted ? "Corrected report saved and RE-SENT TO DOCTOR." : "✓ Result SENT TO DOCTOR — order completed, doctor can now review.") : `✓ Result for ${thisTest} SENT TO DOCTOR (${sentAfter.length}/${selectedOrder.tests.length}). ${selectedOrder.tests.length - sentAfter.length} test(s) remaining.`);
       setSelectedOrder(null); setEditingCompleted(false);
       await loadLabOrders();
-    } catch (error) { toast.error(labReportError(error)); } finally { setUploading(false); }
+    } catch (error) {
+      const em = String((error as any)?.message || error || "").toLowerCase();
+      if (em.includes("one_open_visit_per_patient") || em.includes("duplicate key")) {
+        toast.success("Result already sent — Doctor already has this patient open.");
+        setSelectedOrder(null); setEditingCompleted(false);
+        await loadLabOrders();
+      } else {
+        toast.error(labReportError(error));
+      }
+    } finally { setUploading(false); }
   }
   function preparerNameFor(order: LabOrder) {
     const hist = sendHistory[order.id];
@@ -386,18 +412,18 @@ function HospitalLab() {
         </Tabs>
       </div>
       <Dialog open={Boolean(selectedOrder)} onOpenChange={(open) => { if (!open) closeEditor(); }}>
-        <DialogContent className="max-h- max-w-6xl overflow-y-auto rounded-2xl">
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] max-w-5xl max-h-[90dvh] overflow-y-auto rounded-2xl p-4 sm:p-6 flex flex-col">
           <DialogHeader><DialogTitle className="flex items-center gap-2 text-base font-extrabold"><FlaskConical className="h-5 w-5 text-[#0056D2]" />{editingCompleted ? "Edit & Resend Completed Report" : selectedTest ? `Enter Values & Send — ${selectedTest}` : "Enter Lab Values & Send to Doctor"}</DialogTitle><DialogDescription>Patient: <strong>{selectedOrder?.patient?.full_name ?? "Unknown patient"}</strong> ({selectedOrder?.patient?.mrn ?? "No MRN"}) · Test: <strong>{selectedTest ?? selectedOrder?.tests.join(", ")}</strong></DialogDescription></DialogHeader>
           {editingCompleted ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Saving will replace the current report for this order and make the corrected version available to the doctor and patient record.</p> : null}
-          <form onSubmit={handleUploadAndSubmit} className="space-y-5 pt-2">
+          <form onSubmit={handleUploadAndSubmit} className="space-y-4 pt-2 flex flex-col min-h-0">
             {selectedOrder?.clinical_notes ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"><strong>Doctor&apos;s instructions / notes:</strong> {selectedOrder.clinical_notes}</div> : null}
-            <section className="space-y-3 rounded-xl border-2 border-blue-100 bg-white p-4"><h2 className="text-sm font-black" style={{ color: BLUE }}>Test Parameters <span className="text-destructive">*</span></h2>{selectedOrder ? <HospitalLabResults key={`${selectedOrder.id}-${editInstance}`} tests={selectedTest ? [selectedTest] : selectedOrder.tests} initialReport={labValues} onChange={(report, complete) => { setLabValues(report); setParametersComplete(complete); }} /> : null}<div className="rounded-xl bg-blue-50 border border-blue-200 p-3 flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-black">Ready to send?</p><p className="text-xs text-slate-600">{parametersComplete ? "All parameters filled — you can send now." : "Fill all parameters above, then send."}</p></div><Button type="submit" disabled={uploading || !parametersComplete} className="gap-2 rounded-full font-black text-white px-6 py-3 text-base cursor-pointer disabled:opacity-50 shadow-lg" style={{ background: BLUE }}>{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}{uploading ? "SENDING..." : editingCompleted ? "SAVE & RE-SEND TO DOCTOR" : selectedTest ? `SEND ${selectedTest} TO DOCTOR` : "SEND TO DOCTOR"}</Button></div></section>
+            <section className="space-y-3 rounded-xl border-2 border-blue-100 bg-white p-3 sm:p-4"><h2 className="text-sm font-black" style={{ color: BLUE }}>Test Parameters <span className="text-destructive">*</span></h2><div className="overflow-x-auto -mx-1 px-1"><div className="min-w-[520px] sm:min-w-0">{selectedOrder ? <HospitalLabResults key={`${selectedOrder.id}-${editInstance}`} tests={selectedTest ? [selectedTest] : selectedOrder.tests} initialReport={labValues} onChange={(report, complete) => { setLabValues(report); setParametersComplete(complete); }} /> : null}</div></div><p className="text-xs font-bold">{parametersComplete ? "✓ All parameters filled — use SEND TO DOCTOR below." : "Fill all parameters above, then use SEND TO DOCTOR below."}</p></section>
             <div className="space-y-2"><Label htmlFor="pathologist-remarks" className="font-bold">Pathologist Remarks & Clinical Interpretation</Label><Textarea id="pathologist-remarks" rows={4} value={pathologistRemarks} onChange={(event) => setPathologistRemarks(event.target.value)} placeholder="Add remarks (optional)" /></div>
             <div className="space-y-2"><Label htmlFor="lab-report-file" className="font-bold">Attach laboratory document / PDF scan (optional)</Label><Input id="lab-report-file" type="file" accept="image/*,application/pdf" onChange={(event) => setReportFile(event.target.files?.[0] ?? null)} />{reportFile ? <p className="text-xs text-slate-500">Selected: {reportFile.name}</p> : selectedOrder?.result_image_url ? <p className="text-xs text-slate-500">Current attachment will remain unless you upload a replacement.</p> : null}</div>
 
-            <DialogFooter className="flex flex-wrap gap-2 sticky bottom-0 bg-white pt-3 pb-1 border-t mt-2">
-              <Button type="button" variant="outline" disabled={uploading} onClick={closeEditor} className="rounded-full">Cancel</Button>
-              <Button type="submit" disabled={uploading || !parametersComplete} className="gap-2 rounded-full font-black text-white px-6 py-3 text-base cursor-pointer disabled:opacity-50 shadow-lg" style={{ background: BLUE }}>{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : editingCompleted ? <Send className="h-5 w-5" /> : <Send className="h-5 w-5" />}{uploading ? "SENDING TO DOCTOR..." : editingCompleted ? "SAVE & RE-SEND TO DOCTOR" : selectedTest ? `📤 SEND ${selectedTest} TO DOCTOR` : "📤 SEND RESULT TO DOCTOR"}</Button>
+            <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sticky bottom-0 bg-white pt-3 pb-1 border-t mt-2 -mx-4 px-4 sm:-mx-6 sm:px-6">
+              <Button type="button" variant="outline" disabled={uploading} onClick={closeEditor} className="rounded-full w-full sm:w-auto">Cancel</Button>
+              <Button type="submit" disabled={uploading || !parametersComplete} className="gap-2 rounded-full font-black text-white px-5 py-3 text-sm sm:text-base cursor-pointer disabled:opacity-50 shadow-lg w-full sm:w-auto justify-center" style={{ background: BLUE }}>{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}{uploading ? "SENDING..." : editingCompleted ? "SAVE & RE-SEND TO DOCTOR" : selectedTest ? `SEND ${selectedTest} TO DOCTOR` : "SEND TO DOCTOR"}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
