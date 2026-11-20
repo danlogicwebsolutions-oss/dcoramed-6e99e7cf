@@ -100,13 +100,38 @@ function useInjections(hospitalId: string | null) {
   const [names, setNames] = useState<Record<string, string>>({});
   const load = useCallback(async () => {
     if (!hospitalId) return;
-    const { data, error } = await supabase
-      .from("hospital_prescriptions")
-      .select("id, encounter_id, medication, dosage, frequency, route, start_date, end_date, injection_status, amount_due_kobo, amount_paid_kobo, release_status, payer_type, prescribed_by, pharmacy_vetted_at, dispensed_at, status, created_at, encounter:hospital_encounters(id, diagnosis, diagnosis_code, chief_complaint, patient:hospital_patients(full_name, mrn, phone, sex, gender, date_of_birth, age, payer_type, hmo_name, hmo_provider, nhis_id, hmo_enrollee_id))")
-      .eq("hospital_id", hospitalId)
-      .order("created_at", { ascending: false })
-      .limit(800);
-    if (error) { toast.error("Could not load injections: " + error.message); return; }
+    // FIX: hospital_patients.sex does NOT exist in this DB (error in screenshot). Never crash on a missing patient column.
+    // Try full patient info first, then fall back to smaller selects until one works. No toast error on fallback.
+    const baseCols = "id, encounter_id, medication, dosage, frequency, route, start_date, end_date, injection_status, amount_due_kobo, amount_paid_kobo, release_status, payer_type, prescribed_by, pharmacy_vetted_at, dispensed_at, status, created_at";
+    const tries = [
+      baseCols + ", encounter:hospital_encounters(id, diagnosis, diagnosis_code, chief_complaint, patient:hospital_patients(full_name, mrn, phone, date_of_birth, payer_type, hmo_name, hmo_provider, nhis_id, hmo_enrollee_id))",
+      baseCols + ", encounter:hospital_encounters(id, diagnosis, diagnosis_code, chief_complaint, patient:hospital_patients(full_name, mrn))",
+      baseCols + ", encounter:hospital_encounters(patient:hospital_patients(full_name, mrn))",
+      baseCols,
+    ];
+    let data: any[] | null = null;
+    let lastErr: any = null;
+    for (const sel of tries) {
+      const res: any = await supabase.from("hospital_prescriptions").select(sel).eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(800);
+      if (!res.error) { data = res.data; break; }
+      lastErr = res.error;
+      const msg = String(res.error?.message || "").toLowerCase();
+      if (!msg.includes("column") && !msg.includes("does not exist") && !msg.includes("could not find")) break;
+    }
+    if (!data && lastErr) { toast.error("Could not load injections: " + String(lastErr.message || "")); return; }
+    // If last fallback had no encounter join, fetch encounters + patients separately so diagnosis still shows
+    if (data && data.length && !data[0].encounter) {
+      try {
+        const encIds = [...new Set((data as any[]).map((x: any) => x.encounter_id).filter(Boolean))];
+        if (encIds.length) {
+          const encRes: any = await supabase.from("hospital_encounters").select("id, diagnosis, diagnosis_code, chief_complaint, patient:hospital_patients(full_name, mrn)").in("id", encIds);
+          if (!encRes.error) {
+            const byId = new Map((encRes.data || []).map((e: any) => [e.id, e]));
+            for (const row of data as any[]) { if (row.encounter_id && byId.has(row.encounter_id)) row.encounter = byId.get(row.encounter_id); }
+          }
+        }
+      } catch {}
+    }
     const all = (data ?? []) as unknown as InjectionRx[];
     const filtered = all.filter((r) => {
       if (!isInjectionRoute(r.route, r.medication)) return false;
