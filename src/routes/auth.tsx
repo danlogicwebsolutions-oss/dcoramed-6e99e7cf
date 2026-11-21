@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, ROLE_LABEL, homeForRole, type AppRole } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -64,6 +64,21 @@ function safeHome(role: string, fallback: string) {
     if (LAB_ROLES.has(key) && h === "/dashboard") return "/hospital-lab";
     return h;
   } catch { return fallback; }
+}
+// ===== REGULATOR LOGOS - OUTSIDE, LOGOS ONLY, NO TEXT =====
+// Shows even without Supabase Storage: tries public/ files first, then Supabase Storage public URLs, then official sites.
+// Save your 2 uploaded files as: public/ndpc-logo.png and public/cac-logo.png
+// (also works if you save them as public/ndpc-logo_1.png / public/cac-logo_1.png)
+// Logos only, no writeup.
+function RegulatorLogo({ kind }: { kind: "ndpc" | "cac" }) {
+  const [idx, setIdx] = useState(0);
+  const srcs = useMemo(() => {
+    const supa = (bucket: string, file: string) => { try { const r: any = supabase.storage.from(bucket).getPublicUrl(file); return (r && r.data && r.data.publicUrl) || ""; } catch { return ""; } };
+    if (kind === "ndpc") return ["/ndpc-logo.png", "/ndpc-logo_1.png", supa("public", "ndpc-logo.png"), supa("public", "ndpc-logo_1.png"), supa("logos", "ndpc-logo.png"), "https://ndpc.gov.ng/wp-content/uploads/2024/02/NDPC_logo.png"].filter(Boolean);
+    return ["/cac-logo.png", "/cac-logo_1.png", supa("public", "cac-logo.png"), supa("public", "cac-logo_1.png"), supa("logos", "cac-logo.png"), "https://www.cac.gov.ng/wp-content/uploads/2019/11/logos.png"].filter(Boolean);
+  }, [kind]);
+  if (idx >= srcs.length) return null;
+  return <img src={srcs[idx]} alt={kind === "ndpc" ? "NDPC" : "CAC"} className={kind === "ndpc" ? "h-10 w-auto object-contain" : "h-10 w-10 object-contain rounded-full bg-white"} onError={() => setIdx(idx + 1)} />;
 }
 function AuthPage() {
   const nav = useNavigate();
@@ -144,19 +159,7 @@ function AuthPage() {
               <span className="text-[11px] font-bold bg-white/15 text-white px-2.5 py-1 rounded-full border border-white/25 backdrop-blur flex items-center gap-1"><Clock className="w-3 h-3" /> Always open</span>
               <span className="text-[11px] font-bold bg-white/15 text-white px-2.5 py-1 rounded-full border border-white/25 backdrop-blur flex items-center gap-1"><Star className="w-3 h-3" /> Loved by patients</span>
             </div>
-            {/* ===== NDPC + CAC - LEFT SIDE UNDER DOCTOR - PERMANENT ===== */}
-            <div className="mt-4 bg-white rounded-[20px] p-3 shadow-xl flex items-center gap-3 max-w-[520px]">
-              <div className="flex items-center gap-2 shrink-0">
-                <img src="/ndpc-logo_1.png" alt="NDPC" className="h-9 w-auto object-contain" onError={(e:any)=>{ const t=e.currentTarget; const s=t.dataset.step||""; if(s===""){ t.dataset.step="1"; t.src="/ndpc-logo.png"; } else if(s==="1"){ t.dataset.step="2"; t.src="https://ndpc.gov.ng/wp-content/uploads/2024/02/NDPC_logo.png"; } else { t.style.display="none"; } }} />
-                <span className="w-px h-8 bg-slate-200" />
-                <img src="/cac-logo_1.png" alt="CAC" className="h-9 w-9 object-contain rounded-full bg-white" onError={(e:any)=>{ const t=e.currentTarget; const s=t.dataset.step||""; if(s===""){ t.dataset.step="1"; t.src="/cac-logo.png"; } else if(s==="1"){ t.dataset.step="2"; t.src="https://www.cac.gov.ng/wp-content/uploads/2019/11/logos.png"; } else { t.style.display="none"; } }} />
-              </div>
-              <div className="text-left min-w-0">
-                <p className="text-[12px] font-black text-slate-900 leading-tight">Approved &amp; Licensed</p>
-                <p className="text-[11px] font-black text-[#0056D2] leading-tight mt-0.5">NDPC • CAC Nigeria</p>
-                <p className="text-[10px] font-bold text-slate-600 leading-snug mt-1">Nigeria Data Protection Commission - NDPC<br />Corporate Affairs Commission - CAC Nigeria</p>
-              </div>
-            </div>
+            {/* Logos moved OUTSIDE - see bottom strip below main layout */}
           </div>
         </section>
         {/* ===== RIGHT - COLORFUL FORM SIDE ===== */}
@@ -173,11 +176,10 @@ function AuthPage() {
                   <div className="flex items-center gap-2"><span className="text-[11px] font-black tracking-widest text-[#0056D2] bg-blue-50 px-2.5 py-1 rounded-full">WELCOME TO D-CORAMED</span><span className="text-[11px] font-black bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full">● LIVE</span></div>
                   <h2 className="text-[26px] sm:text-[28px] font-black tracking-tight text-slate-900 mt-3 leading-tight">{mode === "signin" ? "Welcome back 👋" : "Create account"}</h2>
                   <p className="text-[13px] text-slate-500 mt-1 leading-relaxed">{portal.key === "hospital_patient" ? "Hospital Patient? Login with your Hospital Number + Phone Number. No password needed. Opens your Hospital Portal." : portal.key === "dcoramed_patient" ? "D-CoRaMed Patient? Login with Email + Password. Opens your D-CoRaMed Patient Portal." : portal.key === "patient" ? "Patient? Login with your Hospital Number + Phone Number. No password needed." : portal.blurb}</p>
-                  {(portal.key === "hospital_patient" || portal.key === "dcoramed_patient" || portal.key === "patient") && (<div className="grid grid-cols-2 gap-2 mt-4 p-1 bg-slate-100 rounded-2xl"><button type="button" onClick={() => { const p = PORTALS.find((x) => x.key === "hospital_patient"); if (p) { setPortal(p); setMode("signin"); } }} className={(portal.key === "hospital_patient" || portal.key === "patient" ? "bg-[#0056D2] text-white shadow" : "bg-white text-slate-700") + " h-11 rounded-xl text-[12px] font-black"}>🏥 Hospital Patient</button><button type="button" onClick={() => { const p = PORTALS.find((x) => x.key === "dcoramed_patient"); if (p) { setPortal(p); setMode("signin"); } }} className={(portal.key === "dcoramed_patient" ? "bg-[#00A69C] text-white shadow" : "bg-white text-slate-700") + " h-11 rounded-xl text-[12px] font-black"}>💙 D-CoRaMed Patient</button></div>)}
                   <div className="space-y-1.5 mt-5"><Label className="text-[12px] font-black">Your role</Label><Select value={portal.key} onValueChange={(key) => { if (key === "admin") { nav({ to: "/admin-login" }); return; } const chosen = PORTALS.find((p) => p.key === key); if (chosen) { setPortal(chosen); setMode("signin"); } }}><SelectTrigger className="h-12 rounded-2xl border-2 border-slate-100 focus:border-[#0056D2] bg-slate-50"><SelectValue /></SelectTrigger><SelectContent>{PORTALS.map((p) => <SelectItem key={p.key} value={p.key}>{p.title.replace(" Login", "")}</SelectItem>)}<SelectItem value="admin">Platform administrator</SelectItem></SelectContent></Select></div>
                   {(portal.key === "hospital_patient" || portal.key === "patient") ? (mode === "signin" ? <PatientLoginForm /> : <PatientSignupInfo onBack={() => setMode("signin")} />) : portal.key === "dcoramed_patient" ? (mode === "signin" ? <DCoRaMedPatientLoginForm /> : <DCoRaMedPatientSignUpForm onBack={() => setMode("signin")} />) : mode === "signin" ? <SignInForm /> : portal.key === "hospital" ? <HospitalRequestForm /> : <SignUpForm key={portal.key} defaultRole={portal.defaultRole} portal={portal.key} /> }
                   {portal.key !== "hospital_patient" && portal.key !== "patient" && (<Button variant="link" className="w-full mt-3 font-semibold text-[#0056D2]" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>{mode === "signin" ? "Create account" : "Already have an account? Log in"}</Button>)}
-                  {(portal.key === "hospital_patient" || portal.key === "patient") && (<div className="mt-4 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 p-3.5 text-[12px] text-amber-800 leading-relaxed"><b>Hospital Patient help:</b> Hospital Number is on your card / file, e.g. DCORA/001. Phone must be the one you gave at registration. Changed phone? Tell Reception to update it, then login again.</div>)} {portal.key === "dcoramed_patient" && (<div className="mt-4 rounded-2xl bg-gradient-to-r from-blue-50 to-teal-50 border border-blue-200 p-3.5 text-[12px] text-blue-900 leading-relaxed"><b>D-CoRaMed Patient help:</b> Use the Email + Password you used when you created your D-CoRaMed account. Forgot password? Use Create account to make a new one. Hospital patients should use Hospital Patient login above, not this one.</div>)}
+                  {(portal.key === "hospital_patient" || portal.key === "patient") && (<div className="mt-4 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 p-3.5 text-[12px] text-amber-800 leading-relaxed"><b>Hospital Patient help:</b> Hospital Number is on your card / file, e.g. DCORA/001. Phone must be the one you gave at registration. Changed phone? Tell Reception to update it, then login again.</div>)} {portal.key === "dcoramed_patient" && (<div className="mt-4 rounded-2xl bg-gradient-to-r from-blue-50 to-teal-50 border border-blue-200 p-3.5 text-[12px] text-blue-900 leading-relaxed"><b>D-CoRaMed Patient help:</b> Use the Email + Password you used when you created your D-CoRaMed account. Forgot password? Use Create account to make a new one. Hospital patients should use the Hospital Patient option in Your role above, not this one.</div>)}
                 </div>
               </div>
               <p className="text-center text-[11px] text-slate-500 mt-4">🔒 Your details are safe. Only you can see your file.</p>
@@ -187,6 +189,12 @@ function AuthPage() {
           </div>
           <footer className="px-4 sm:px-6 py-3 text-center text-[12px] text-slate-500">© {new Date().getFullYear()} D-Coramed • Trusted Care, Beautiful Experience</footer>
         </section>
+      </div>
+      {/* ===== LOGOS OUTSIDE - BELOW DOCTOR PHOTO, OUTSIDE IMAGE - LOGOS ONLY, NO TEXT ===== */}
+      <div className="relative z-10 bg-white border-t border-slate-100 flex items-center justify-center gap-4 py-3 px-4">
+        <RegulatorLogo kind="ndpc" />
+        <span className="w-px h-8 bg-slate-200" />
+        <RegulatorLogo kind="cac" />
       </div>
     </main>
   );
