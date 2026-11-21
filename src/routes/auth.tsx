@@ -28,9 +28,11 @@ export const Route = createFileRoute("/auth")({
   }),
   component: AuthPage,
 });
-type Portal = { key: "patient" | "doctor" | "nurse" | "hospital" | "hmo" | "pharmacy" | "lab" | "radiology" | "it" | "admin"; title: string; blurb: string; icon: any; tone: string; defaultRole: AppRole; };
+type Portal = { key: "patient" | "hospital_patient" | "dcoramed_patient" | "doctor" | "nurse" | "hospital" | "hmo" | "pharmacy" | "lab" | "radiology" | "it" | "admin"; title: string; blurb: string; icon: any; tone: string; defaultRole: AppRole; };
+const IS_PATIENT_PORTAL = (k: string) => k === "patient" || k === "hospital_patient" || k === "dcoramed_patient";
 const PORTALS: Portal[] = [
-  { key: "patient", title: "Patient / Enrollee Login", blurb: "Login with Hospital Number + Phone", icon: HeartPulse, tone: "from-blue-600 to-[#0056D2]", defaultRole: "patient" },
+  { key: "hospital_patient", title: "Hospital Patient Login", blurb: "Hospital Number + Phone • Hospital Portal", icon: HeartPulse, tone: "from-blue-600 to-[#0056D2]", defaultRole: "patient" },
+  { key: "dcoramed_patient", title: "D-CoRaMed Patient Login", blurb: "Email + Password • D-CoRaMed Portal", icon: HeartPulse, tone: "from-teal-500 to-[#0056D2]", defaultRole: "patient" },
   { key: "doctor", title: "Doctor Login", blurb: "Run consultations", icon: Stethoscope, tone: "from-sky-500 to-sky-700", defaultRole: "doctor" },
   { key: "nurse", title: "Nurse Login", blurb: "Take patient vitals", icon: Users, tone: "from-rose-500 to-rose-700", defaultRole: "nurse" },
   { key: "hospital", title: "Hospital Staff Login", blurb: "Reception, records, billing", icon: Building2, tone: "from-blue-500 to-blue-800", defaultRole: "hospital_admin" },
@@ -72,6 +74,17 @@ function AuthPage() {
   useEffect(() => {
     if (loading || !session) return;
     if (hospital.loading) return;
+    // D-CoRaMed PATIENT - Email + Password session must go to D-CoRaMed Patient Portal, NEVER staff dashboard
+    const storedType = (() => { try { return localStorage.getItem("dcoramed_patient_login_type") || ""; } catch { return ""; } })();
+    const isDcoramedSelected = portal.key === "dcoramed_patient" || (storedType === "dcoramed_patient" && !hospital.hospital);
+    if (isDcoramedSelected) {
+      const rl = (roles || []).map((r: any) => String(r).toLowerCase());
+      const isPatientRole = rl.includes("patient") || rl.includes("dcoramed_patient") || String(primaryRole || "").toLowerCase() === "patient" || String(primaryRole || "").toLowerCase() === "dcoramed_patient";
+      if (isPatientRole) { window.location.href = "/hospital-patients?portal=dcoramed&from=dcoramed-patient-login"; return; }
+      if (roles.length === 0) return;
+      // Session exists but no patient role yet - do not send to staff dashboard, wait for roles
+      if (!hospital.hospital) return;
+    }
     if (hospital.hospital && hospital.jobRole && primaryRole !== "platform_admin") {
       const job = (hospital.jobRole as string).toLowerCase();
       if (ADMIN_ROLES.has(job)) { toast.success(`Welcome ${JOB_ROLE_LABEL[hospital.jobRole] ?? hospital.jobRole} at ${hospital.hospital.name}`); nav({ to: "/hospital-admin" as any, replace: true }); return; }
@@ -86,7 +99,7 @@ function AuthPage() {
     if (LAB_ROLES.has(roleKey)) { nav({ to: "/hospital-lab" as any, replace: true }); return; }
     const dest = safeHome(primaryRole ?? "", "/dashboard");
     nav({ to: dest as any, replace: true });
-  }, [loading, session, roles, primaryRole, nav, hospital.loading, hospital.hospital, hospital.jobRole]);
+  }, [loading, session, roles, primaryRole, nav, hospital.loading, hospital.hospital, hospital.jobRole, portal.key]);
   return (
     <main className="min-h-screen w-full relative overflow-hidden bg-[#eef6ff]">
       {/* ===== BEAUTIFUL COLORFUL BACKGROUND - BLOBS + DOTS + GRADIENT ===== */}
@@ -99,7 +112,7 @@ function AuthPage() {
       </div>
       <div className="relative z-10 min-h-screen w-full flex flex-col lg:flex-row">
         {/* ===== LEFT - COLORFUL HOSPITAL PHOTO SIDE - FIXED TO SCREEN ===== */}
-        <section className="relative w-full h-[300px] sm:h-[340px] lg:h-screen lg:w-[52%] lg:sticky lg:top-0 shrink-0 overflow-hidden">
+        <section className="relative w-full h-[560px] sm:h-[580px] lg:h-screen lg:w-[52%] lg:sticky lg:top-0 shrink-0 overflow-hidden">
           <img src="/login-team.jpg" alt="D-Coramed care team" className="absolute inset-0 w-full h-full object-cover object-center" />
           {/* Colorful hospital-grade overlay - blue -> teal -> purple, keeps photo beautiful not dark */}
           <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(0,86,210,0.55) 0%, rgba(0,166,156,0.45) 45%, rgba(15,76,92,0.88) 100%)" }} />
@@ -126,10 +139,23 @@ function AuthPage() {
               <div className="bg-[#00A69C] rounded-2xl p-3 shadow-lg"><p className="text-[18px] sm:text-[20px] font-black text-white leading-none">50+</p><p className="text-[11px] font-bold text-white/90 mt-1">Doctors & Nurses</p></div>
               <div className="bg-[#FF8A00] rounded-2xl p-3 shadow-lg"><p className="text-[18px] sm:text-[20px] font-black text-white leading-none">4.9 ★</p><p className="text-[11px] font-bold text-white/90 mt-1">Patient rating</p></div>
             </div>
-            <div className="hidden lg:flex items-center gap-2 mt-4">
+            <div className="flex items-center gap-2 mt-4">
               <span className="text-[11px] font-bold bg-white/15 text-white px-2.5 py-1 rounded-full border border-white/25 backdrop-blur flex items-center gap-1"><ShieldCheck className="w-3 h-3" /> Secure</span>
               <span className="text-[11px] font-bold bg-white/15 text-white px-2.5 py-1 rounded-full border border-white/25 backdrop-blur flex items-center gap-1"><Clock className="w-3 h-3" /> Always open</span>
               <span className="text-[11px] font-bold bg-white/15 text-white px-2.5 py-1 rounded-full border border-white/25 backdrop-blur flex items-center gap-1"><Star className="w-3 h-3" /> Loved by patients</span>
+            </div>
+            {/* ===== NDPC + CAC - LEFT SIDE UNDER DOCTOR - PERMANENT ===== */}
+            <div className="mt-4 bg-white rounded-[20px] p-3 shadow-xl flex items-center gap-3 max-w-[520px]">
+              <div className="flex items-center gap-2 shrink-0">
+                <img src="/ndpc-logo_1.png" alt="NDPC" className="h-9 w-auto object-contain" onError={(e:any)=>{ const t=e.currentTarget; const s=t.dataset.step||""; if(s===""){ t.dataset.step="1"; t.src="/ndpc-logo.png"; } else if(s==="1"){ t.dataset.step="2"; t.src="https://ndpc.gov.ng/wp-content/uploads/2024/02/NDPC_logo.png"; } else { t.style.display="none"; } }} />
+                <span className="w-px h-8 bg-slate-200" />
+                <img src="/cac-logo_1.png" alt="CAC" className="h-9 w-9 object-contain rounded-full bg-white" onError={(e:any)=>{ const t=e.currentTarget; const s=t.dataset.step||""; if(s===""){ t.dataset.step="1"; t.src="/cac-logo.png"; } else if(s==="1"){ t.dataset.step="2"; t.src="https://www.cac.gov.ng/wp-content/uploads/2019/11/logos.png"; } else { t.style.display="none"; } }} />
+              </div>
+              <div className="text-left min-w-0">
+                <p className="text-[12px] font-black text-slate-900 leading-tight">Approved &amp; Licensed</p>
+                <p className="text-[11px] font-black text-[#0056D2] leading-tight mt-0.5">NDPC • CAC Nigeria</p>
+                <p className="text-[10px] font-bold text-slate-600 leading-snug mt-1">Nigeria Data Protection Commission - NDPC<br />Corporate Affairs Commission - CAC Nigeria</p>
+              </div>
             </div>
           </div>
         </section>
@@ -146,26 +172,17 @@ function AuthPage() {
                 <div className="p-5 sm:p-6">
                   <div className="flex items-center gap-2"><span className="text-[11px] font-black tracking-widest text-[#0056D2] bg-blue-50 px-2.5 py-1 rounded-full">WELCOME TO D-CORAMED</span><span className="text-[11px] font-black bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full">● LIVE</span></div>
                   <h2 className="text-[26px] sm:text-[28px] font-black tracking-tight text-slate-900 mt-3 leading-tight">{mode === "signin" ? "Welcome back 👋" : "Create account"}</h2>
-                  <p className="text-[13px] text-slate-500 mt-1 leading-relaxed">{portal.key === "patient" ? "Patient? Login with your Hospital Number + Phone Number. No password needed." : portal.blurb}</p>
+                  <p className="text-[13px] text-slate-500 mt-1 leading-relaxed">{portal.key === "hospital_patient" ? "Hospital Patient? Login with your Hospital Number + Phone Number. No password needed. Opens your Hospital Portal." : portal.key === "dcoramed_patient" ? "D-CoRaMed Patient? Login with Email + Password. Opens your D-CoRaMed Patient Portal." : portal.key === "patient" ? "Patient? Login with your Hospital Number + Phone Number. No password needed." : portal.blurb}</p>
+                  {(portal.key === "hospital_patient" || portal.key === "dcoramed_patient" || portal.key === "patient") && (<div className="grid grid-cols-2 gap-2 mt-4 p-1 bg-slate-100 rounded-2xl"><button type="button" onClick={() => { const p = PORTALS.find((x) => x.key === "hospital_patient"); if (p) { setPortal(p); setMode("signin"); } }} className={(portal.key === "hospital_patient" || portal.key === "patient" ? "bg-[#0056D2] text-white shadow" : "bg-white text-slate-700") + " h-11 rounded-xl text-[12px] font-black"}>🏥 Hospital Patient</button><button type="button" onClick={() => { const p = PORTALS.find((x) => x.key === "dcoramed_patient"); if (p) { setPortal(p); setMode("signin"); } }} className={(portal.key === "dcoramed_patient" ? "bg-[#00A69C] text-white shadow" : "bg-white text-slate-700") + " h-11 rounded-xl text-[12px] font-black"}>💙 D-CoRaMed Patient</button></div>)}
                   <div className="space-y-1.5 mt-5"><Label className="text-[12px] font-black">Your role</Label><Select value={portal.key} onValueChange={(key) => { if (key === "admin") { nav({ to: "/admin-login" }); return; } const chosen = PORTALS.find((p) => p.key === key); if (chosen) { setPortal(chosen); setMode("signin"); } }}><SelectTrigger className="h-12 rounded-2xl border-2 border-slate-100 focus:border-[#0056D2] bg-slate-50"><SelectValue /></SelectTrigger><SelectContent>{PORTALS.map((p) => <SelectItem key={p.key} value={p.key}>{p.title.replace(" Login", "")}</SelectItem>)}<SelectItem value="admin">Platform administrator</SelectItem></SelectContent></Select></div>
-                  {portal.key === "patient" ? (mode === "signin" ? <PatientLoginForm /> : <PatientSignupInfo onBack={() => setMode("signin")} />) : mode === "signin" ? <SignInForm /> : portal.key === "hospital" ? <HospitalRequestForm /> : <SignUpForm key={portal.key} defaultRole={portal.defaultRole} portal={portal.key} />}
-                  {portal.key !== "patient" && (<Button variant="link" className="w-full mt-3 font-semibold text-[#0056D2]" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>{mode === "signin" ? "Create account" : "Already have an account? Log in"}</Button>)}
-                  {portal.key === "patient" && (<div className="mt-4 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 p-3.5 text-[12px] text-amber-800 leading-relaxed"><b>Patient help:</b> Hospital Number is on your card / file, e.g. DCORA/001. Phone must be the one you gave at registration. Changed phone? Tell Reception to update it, then login again.</div>)}
+                  {(portal.key === "hospital_patient" || portal.key === "patient") ? (mode === "signin" ? <PatientLoginForm /> : <PatientSignupInfo onBack={() => setMode("signin")} />) : portal.key === "dcoramed_patient" ? (mode === "signin" ? <DCoRaMedPatientLoginForm /> : <DCoRaMedPatientSignUpForm onBack={() => setMode("signin")} />) : mode === "signin" ? <SignInForm /> : portal.key === "hospital" ? <HospitalRequestForm /> : <SignUpForm key={portal.key} defaultRole={portal.defaultRole} portal={portal.key} /> }
+                  {portal.key !== "hospital_patient" && portal.key !== "patient" && (<Button variant="link" className="w-full mt-3 font-semibold text-[#0056D2]" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>{mode === "signin" ? "Create account" : "Already have an account? Log in"}</Button>)}
+                  {(portal.key === "hospital_patient" || portal.key === "patient") && (<div className="mt-4 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 p-3.5 text-[12px] text-amber-800 leading-relaxed"><b>Hospital Patient help:</b> Hospital Number is on your card / file, e.g. DCORA/001. Phone must be the one you gave at registration. Changed phone? Tell Reception to update it, then login again.</div>)} {portal.key === "dcoramed_patient" && (<div className="mt-4 rounded-2xl bg-gradient-to-r from-blue-50 to-teal-50 border border-blue-200 p-3.5 text-[12px] text-blue-900 leading-relaxed"><b>D-CoRaMed Patient help:</b> Use the Email + Password you used when you created your D-CoRaMed account. Forgot password? Use Create account to make a new one. Hospital patients should use Hospital Patient login above, not this one.</div>)}
                 </div>
               </div>
               <p className="text-center text-[11px] text-slate-500 mt-4">🔒 Your details are safe. Only you can see your file.</p>
               <div className="mt-3 flex justify-center gap-2"><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full">🏥 For Every Hospital in Nigeria</span><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full">📍 Nigeria • 24/7</span></div>
-              {/* ===== APPROVAL - NDPC + CAC - PERMANENT IN EMPTY SPACE - RIGHT DOWNSIDE ===== */}
-              <div className="mt-3 bg-white rounded-[24px] shadow-[0_12px_40px_rgba(0,86,210,0.12)] border border-slate-100 p-4 sm:p-5 text-center">
-                <div className="flex items-center justify-center gap-3 sm:gap-4">
-                  <img src="/ndpc-logo_1.png" alt="NDPC" className="h-12 sm:h-14 w-auto object-contain" onError={(e:any)=>{ const t=e.currentTarget; const s=t.dataset.step||""; if(s===""){ t.dataset.step="1"; t.src="/ndpc-logo.png"; } else if(s==="1"){ t.dataset.step="2"; t.src="https://ndpc.gov.ng/wp-content/uploads/2024/02/NDPC_logo.png"; } else { t.style.display="none"; } }} />
-                  <span className="w-px h-10 bg-slate-200" />
-                  <img src="/cac-logo_1.png" alt="CAC" className="h-12 sm:h-14 w-12 sm:w-14 object-contain rounded-full bg-white" onError={(e:any)=>{ const t=e.currentTarget; const s=t.dataset.step||""; if(s===""){ t.dataset.step="1"; t.src="/cac-logo.png"; } else if(s==="1"){ t.dataset.step="2"; t.src="https://www.cac.gov.ng/wp-content/uploads/2019/11/logos.png"; } else { t.style.display="none"; } }} />
-                </div>
-                <p className="text-[13px] font-black text-slate-900 mt-3">Approved &amp; Licensed</p>
-                <p className="text-[12px] font-black text-[#0056D2] mt-0.5">NDPC • CAC Nigeria</p>
-                <p className="text-[11px] font-bold text-slate-600 mt-2 leading-relaxed">Nigeria Data Protection Commission - NDPC<br />Corporate Affairs Commission - CAC Nigeria</p>
-              </div>
+
             </div>
           </div>
           <footer className="px-4 sm:px-6 py-3 text-center text-[12px] text-slate-500">© {new Date().getFullYear()} D-Coramed • Trusted Care, Beautiful Experience</footer>
@@ -174,7 +191,8 @@ function AuthPage() {
     </main>
   );
 }
-// ===== PATIENT LOGIN - Hospital Number + Phone - FIXED ROUTING =====
+// ===== HOSPITAL PATIENT LOGIN - Hospital Number + Phone - FIXED ROUTING =====
+// Hospital Patient -> /hospital-patients?portal=hospital | D-CoRaMed Patient -> /hospital-patients?portal=dcoramed
 // BUG BEFORE: nav({to:"/hospital-patients"}) is a soft router nav. Because /hospital-patients lives under /_authenticated, the guard bounced the patient straight back to /auth with no session.
 // FIX NOW: 1) Try anonymous Supabase session so _authenticated guard passes, 2) Save login to localStorage, 3) Show success screen, 4) HARD redirect with window.location.href (full reload, not soft nav) to /hospital-patients?patient=ID
 function digitsOnlyStr(s: any) { return String(s || "").replace(new RegExp("[^0-9]", "g"), ""); }
@@ -190,7 +208,7 @@ function PatientLoginForm() {
   const [errorMsg, setErrorMsg] = useState("");
   const [loginSuccess, setLoginSuccess] = useState<any>(null);
   const goToPatientPage = (matched: any) => {
-    const target = "/hospital-patients?patient=" + encodeURIComponent(matched.id) + "&from=patient-login";
+    const target = "/hospital-patients?portal=hospital&patient=" + encodeURIComponent(matched.id) + "&from=patient-login";
     window.location.href = target;
   };
   async function submit(e: React.FormEvent) {
@@ -222,6 +240,7 @@ function PatientLoginForm() {
       if (!matched) { setErrorMsg("Hospital Number and Phone Number do not match. Check both and try again. If you changed your phone, tell Reception to update it."); setBusy(false); return; }
       // SAVE LOGIN - hospital-patients page reads this
       try { localStorage.setItem("dcoramed_patient_login", JSON.stringify({ id: matched.id, hospital_number: matched.hospital_number || matched.folder || matched.mrn || hn, full_name: matched.full_name || matched.name || "", saved_at: new Date().toISOString() })); } catch {}
+      try { localStorage.setItem("dcoramed_patient_login_type", "hospital_patient"); } catch {}
       try { sessionStorage.setItem("dcoramed_patient_just_logged_in", JSON.stringify({ id: matched.id, at: Date.now() })); } catch {}
       // TRY anonymous session so /_authenticated guard lets her through. If anonymous is OFF in Supabase, we still hard-redirect - the patient file also has its own login gate.
       try { const authAny: any = supabase.auth as any; if (typeof authAny.signInAnonymously === "function") { await authAny.signInAnonymously(); } } catch {}
@@ -239,9 +258,9 @@ function PatientLoginForm() {
           <div className="mx-auto w-14 h-14 bg-white rounded-full grid place-items-center shadow"><CheckCircle2 className="w-8 h-8 text-green-600" /></div>
           <p className="font-black text-[19px] mt-3">Welcome back, {loginSuccess.full_name || loginSuccess.name || "Patient"}!</p>
           <p className="text-[13px] text-white/85 mt-1">Hospital Number: {loginSuccess.hospital_number || loginSuccess.folder || hospitalNumber}</p>
-          <p className="text-[13px] text-white/85 mt-1 flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Opening your patient page...</p>
+          <p className="text-[13px] text-white/85 mt-1 flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Opening your Hospital Portal...</p>
         </div>
-        <Button className="w-full h-12 rounded-2xl text-white font-black shadow-lg" style={{ background: "linear-gradient(90deg,#0056D2,#00A69C)" }} onClick={() => goToPatientPage(loginSuccess)}>Open My Patient Page Now →</Button>
+        <Button className="w-full h-12 rounded-2xl text-white font-black shadow-lg" style={{ background: "linear-gradient(90deg,#0056D2,#00A69C)" }} onClick={() => goToPatientPage(loginSuccess)}>Open My Hospital Portal Now →</Button>
         <button onClick={() => setLoginSuccess(null)} className="w-full text-[12px] font-bold text-slate-500 underline">Not you? Login with another number</button>
       </div>
     );
@@ -252,7 +271,7 @@ function PatientLoginForm() {
       <div className="space-y-1.5"><Label className="text-[12px] font-black">Phone Number *</Label><Input required value={phone} onChange={(e) => { setPhone(e.target.value); setErrorMsg(""); }} placeholder="e.g. 0803 123 4567" inputMode="tel" className="h-12 rounded-2xl font-bold border-2 border-slate-100 focus:border-[#00A69C] bg-slate-50" /><p className="text-[11px] text-slate-500">Must be the phone you gave at registration. 0803... or +234803... both work.</p></div>
       {errorMsg && <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-3 text-[13px] font-bold">{errorMsg}</div>}
       <Button type="submit" className="w-full h-12 rounded-2xl text-white font-black shadow-lg text-[15px]" style={{ background: "linear-gradient(90deg,#0056D2,#00A69C)" }} disabled={busy}>{busy ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Checking...</> : <>Login With Hospital Number + Phone <ArrowRight className="w-4 h-4 ml-1" /></>}</Button>
-      <div className="flex gap-2"><Button type="button" variant="outline" className="flex-1 rounded-full h-10 text-[12px] font-bold" onClick={() => { setHospitalNumber(""); setPhone(""); setErrorMsg(""); }}>Clear</Button><Button type="button" variant="outline" className="flex-1 rounded-full h-10 text-[12px] font-bold" onClick={() => { window.location.href = "/hospital-patients"; }}>Go to Patient Portal →</Button></div>
+      <div className="flex gap-2"><Button type="button" variant="outline" className="flex-1 rounded-full h-10 text-[12px] font-bold" onClick={() => { setHospitalNumber(""); setPhone(""); setErrorMsg(""); }}>Clear</Button><Button type="button" variant="outline" className="flex-1 rounded-full h-10 text-[12px] font-bold" onClick={() => { window.location.href = "/hospital-patients?portal=hospital"; }}>Go to Hospital Portal →</Button></div>
       <p className="text-[11px] text-slate-500 text-center">No password needed. Only your own file will open.</p>
     </form>
   );
@@ -261,13 +280,29 @@ function PatientSignupInfo({ onBack }: { onBack: () => void }) {
   return (
     <div className="mt-5 space-y-3">
       <div className="rounded-2xl border p-4 bg-gradient-to-r from-blue-50 to-teal-50 border-blue-200">
-        <p className="font-black text-[15px] text-slate-900">Patients don't create an account here</p>
+        <p className="font-black text-[15px] text-slate-900">Hospital Patients don't create an account here</p>
         <p className="text-[13px] text-slate-600 mt-1 leading-relaxed">If you are already registered at the hospital, just login with your <b>Hospital Number + Phone Number</b>. No email / password needed.</p>
         <p className="text-[13px] text-slate-600 mt-2 leading-relaxed">Not registered yet? Visit <b>Reception</b> — they will create your file and give you your Hospital Number.</p>
       </div>
-      <Button className="w-full h-12 rounded-2xl text-white font-black" style={{ background: "linear-gradient(90deg,#0056D2,#00A69C)" }} onClick={onBack}>Back to Patient Login →</Button>
+      <Button className="w-full h-12 rounded-2xl text-white font-black" style={{ background: "linear-gradient(90deg,#0056D2,#00A69C)" }} onClick={onBack}>Back to Hospital Patient Login →</Button>
     </div>
   );
+}
+// ===== D-CORAMED PATIENT LOGIN - Email + Password - OWN PORTAL =====
+// D-CoRaMed Patient is NOT a Hospital Patient. Hospital Patient = Hospital Number + Phone -> /hospital-patients?portal=hospital
+// D-CoRaMed Patient = Email + Password (Supabase Auth) -> /hospital-patients?portal=dcoramed - same patient portal shell, D-CoRaMed mode, own file
+function DCoRaMedPatientLoginForm() {
+  const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [showPassword, setShowPassword] = useState(false); const [busy, setBusy] = useState(false); const [googleBusy, setGoogleBusy] = useState(false); const [errorMsg, setErrorMsg] = useState(""); const [loginSuccess, setLoginSuccess] = useState<any>(null);
+  const goToDcoramedPortal = () => { window.location.href = "/hospital-patients?portal=dcoramed&from=dcoramed-patient-login"; };
+  async function submit(e: React.FormEvent) { e.preventDefault(); if (!email.trim()) { setErrorMsg("Enter your D-CoRaMed email."); return; } if (!password) { setErrorMsg("Enter your password."); return; } setBusy(true); setErrorMsg(""); const { error, data } = await supabase.auth.signInWithPassword({ email: email.trim(), password }); setBusy(false); if (error) { setErrorMsg(friendlyAuthError(error.message)); toast.error(friendlyAuthError(error.message)); return; } try { localStorage.setItem("dcoramed_patient_login_type", "dcoramed_patient"); } catch {} try { localStorage.setItem("dcoramed_patient_login", JSON.stringify({ email: email.trim(), type: "dcoramed_patient", user_id: data?.user?.id || "", saved_at: new Date().toISOString() })); } catch {} toast.success("Welcome back. Opening your D-CoRaMed Patient Portal..."); setLoginSuccess({ email: email.trim() }); setTimeout(() => { goToDcoramedPortal(); }, 900); }
+  async function google() { setGoogleBusy(true); try { localStorage.setItem("dcoramed_patient_login_type", "dcoramed_patient"); } catch {} const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + "/hospital-patients?portal=dcoramed&from=dcoramed-patient-login" }); if (result.error) { setGoogleBusy(false); toast.error(friendlyAuthError(result.error.message)); return; } if (result.redirected) return; toast.success("Signed in with Google."); }
+  if (loginSuccess) { return (<div className="mt-5 space-y-3"><div className="rounded-3xl p-5 text-center text-white shadow-xl" style={{ background: "linear-gradient(135deg,#0056D2,#00A69C)" }}><div className="mx-auto w-14 h-14 bg-white rounded-full grid place-items-center shadow"><CheckCircle2 className="w-8 h-8 text-green-600" /></div><p className="font-black text-[19px] mt-3">Welcome back!</p><p className="text-[13px] text-white/85 mt-1">{loginSuccess.email}</p><p className="text-[13px] text-white/85 mt-1 flex items-center justify-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Opening your D-CoRaMed Patient Portal...</p></div><Button className="w-full h-12 rounded-2xl text-white font-black shadow-lg" style={{ background: "linear-gradient(90deg,#0056D2,#00A69C)" }} onClick={goToDcoramedPortal}>Open My D-CoRaMed Portal Now →</Button><button onClick={() => setLoginSuccess(null)} className="w-full text-[12px] font-bold text-slate-500 underline">Not you? Login with another email</button></div>); }
+  return (<form onSubmit={submit} className="space-y-4 mt-5"><div className="space-y-1.5"><Label className="text-[12px] font-black">Email *</Label><div className="flex items-center gap-2 rounded-2xl border-2 border-slate-100 px-3 bg-slate-50 focus-within:border-[#0056D2]"><Mail className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" /><Input type="email" required value={email} onChange={(e) => { setEmail(e.target.value); setErrorMsg(""); }} placeholder="e.g. you@email.com" className="border-0 shadow-none px-0 focus-visible:ring-0 h-12 bg-transparent" /></div></div><div className="space-y-1.5"><Label className="text-[12px] font-black">Password *</Label><div className="flex items-center gap-2 rounded-2xl border-2 border-slate-100 px-3 bg-slate-50 focus-within:border-[#0056D2]"><LockKeyhole className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" /><Input type={showPassword ? "text" : "password"} required value={password} onChange={(e) => { setPassword(e.target.value); setErrorMsg(""); }} placeholder="Your D-CoRaMed password" className="border-0 shadow-none px-0 focus-visible:ring-0 h-12 bg-transparent" /><Button type="button" variant="ghost" size="icon" onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff /> : <Eye />}</Button></div></div>{errorMsg && <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-3 text-[13px] font-bold">{errorMsg}</div>}<Button type="submit" className="w-full h-12 rounded-2xl text-white font-black shadow-lg text-[15px]" style={{ background: "linear-gradient(90deg,#0056D2,#00A69C)" }} disabled={busy}>{busy ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Checking...</> : <>Login to D-CoRaMed Portal <ArrowRight className="w-4 h-4 ml-1" /></>}</Button><div className="grid grid-cols-2 gap-3"><Button type="button" variant="outline" className="rounded-2xl h-11 font-bold" onClick={google} disabled={googleBusy}>{googleBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <span className="font-black">G</span>} Google</Button><Button type="button" variant="outline" className="rounded-2xl h-11 font-bold" onClick={() => { setEmail(""); setPassword(""); setErrorMsg(""); }}>Clear</Button></div><div className="flex gap-2"><Button type="button" variant="outline" className="flex-1 rounded-full h-10 text-[12px] font-bold" onClick={goToDcoramedPortal}>Go to D-CoRaMed Portal →</Button></div><p className="text-[11px] text-slate-500 text-center">D-CoRaMed Patient only. Hospital patients use Hospital Patient login with Hospital Number + Phone.</p></form>);
+}
+function DCoRaMedPatientSignUpForm({ onBack }: { onBack: () => void }) {
+  const [fullName, setFullName] = useState(""); const [email, setEmail] = useState(""); const [phone, setPhone] = useState(""); const [password, setPassword] = useState(""); const [busy, setBusy] = useState(false);
+  async function submit(e: React.FormEvent) { e.preventDefault(); setBusy(true); const { error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: window.location.origin + "/auth", data: { full_name: fullName, phone, requested_role: "patient", portal: "dcoramed_patient" } } }); setBusy(false); if (error) return toast.error(friendlyAuthError(error.message)); try { localStorage.setItem("dcoramed_patient_login_type", "dcoramed_patient"); } catch {} toast.success("D-CoRaMed Patient account created. Check your email to confirm, then login with Email + Password."); onBack(); }
+  return (<form onSubmit={submit} className="space-y-4 mt-5"><div><Label className="text-[12px] font-black">Full name</Label><Input required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="e.g. Adaeze Okafor" className="h-12 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div><div><Label className="text-[12px] font-black">Email</Label><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="e.g. you@email.com" className="h-12 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div><div><Label className="text-[12px] font-black">Phone</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. 0803 123 4567" className="h-12 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div><div><Label className="text-[12px] font-black">Password</Label><Input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Create a password" className="h-12 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div><Button type="submit" className="w-full h-12 rounded-2xl text-white font-black shadow-lg" style={{ background: "linear-gradient(90deg,#0056D2,#00A69C)" }} disabled={busy}>{busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Create D-CoRaMed Patient Account</Button><Button type="button" variant="outline" className="w-full h-11 rounded-2xl font-bold" onClick={onBack}>Back to D-CoRaMed Patient Login →</Button><p className="text-[11px] text-slate-500 text-center">Hospital patients do not create an account here. Use Hospital Patient login with Hospital Number + Phone.</p></form>);
 }
 function SignInForm() {
   const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [showPassword, setShowPassword] = useState(false); const [busy, setBusy] = useState(false); const [googleBusy, setGoogleBusy] = useState(false);
