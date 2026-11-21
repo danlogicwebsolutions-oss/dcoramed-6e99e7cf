@@ -112,13 +112,7 @@ function AuthPage() {
             </Link>
             <span className="hidden sm:inline-flex items-center gap-1 bg-white/20 backdrop-blur text-white text-[11px] font-bold px-2.5 py-1.5 rounded-full border border-white/30"><Sparkles className="w-3 h-3" /> Hospital Grade</span>
           </div>
-          {/* NDPC + CAC APPROVAL - DIRECTLY UNDER D-CORAMED LOGO - App is for EVERY hospital in Nigeria, not one hospital */}
-          <div className="absolute top-[64px] left-4 sm:top-[68px] sm:left-6 flex items-center gap-2 bg-white rounded-full pl-1.5 pr-3 py-1 shadow-xl z-10">
-            <img src="/ndpc-logo.png" alt="Nigeria Data Protection Commission - NDPC" className="h-6 w-auto object-contain" onError={(e:any)=>{ const t=e.currentTarget; if(!t.dataset.fbk){ t.dataset.fbk="1"; t.src="https://ndpc.gov.ng/wp-content/uploads/2024/02/NDPC_logo.png"; } else { t.style.display="none"; } }} />
-            <span className="w-px h-5 bg-slate-200" />
-            <img src="/cac-logo.png" alt="Corporate Affairs Commission - CAC Nigeria" className="h-6 w-6 object-contain rounded-full bg-white" onError={(e:any)=>{ const t=e.currentTarget; if(!t.dataset.fbk){ t.dataset.fbk="1"; t.src="https://www.cac.gov.ng/wp-content/uploads/2019/11/logos.png"; } else { t.style.display="none"; } }} />
-            <span className="text-[10px] font-black leading-tight text-slate-700">Approved &amp; Licensed<br /><span className="text-[#0056D2]">NDPC • CAC Nigeria</span></span>
-          </div>
+
           <div className="absolute top-4 right-4 sm:top-5 sm:right-6 z-10 flex gap-2">
             <span className="bg-white text-[#0056D2] text-[11px] font-black px-3 py-1.5 rounded-full shadow">24/7 Portal</span>
           </div>
@@ -160,7 +154,18 @@ function AuthPage() {
                 </div>
               </div>
               <p className="text-center text-[11px] text-slate-500 mt-4">🔒 Your details are safe. Only you can see your file.</p>
-              <div className="flex flex-wrap justify-center gap-2 mt-3"><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full flex items-center gap-1.5"><img src="/ndpc-logo.png" alt="NDPC" className="h-4 w-auto object-contain" onError={(e:any)=>{ const t=e.currentTarget; if(!t.dataset.fbk){ t.dataset.fbk="1"; t.src="https://ndpc.gov.ng/wp-content/uploads/2024/02/NDPC_logo.png"; } else { t.style.display="none"; } }} /> NDPC Approved • Data Protected</span><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full flex items-center gap-1.5"><img src="/cac-logo.png" alt="CAC" className="h-4 w-4 object-contain rounded-full" onError={(e:any)=>{ const t=e.currentTarget; if(!t.dataset.fbk){ t.dataset.fbk="1"; t.src="https://www.cac.gov.ng/wp-content/uploads/2019/11/logos.png"; } else { t.style.display="none"; } }} /> CAC Registered • Nigeria</span><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full">🏥 For Every Hospital in Nigeria</span><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full">📍 Nigeria • 24/7</span></div>
+              <div className="mt-3 flex justify-center gap-2"><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full">🏥 For Every Hospital in Nigeria</span><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full">📍 Nigeria • 24/7</span></div>
+              {/* ===== APPROVAL - NDPC + CAC - PERMANENT IN EMPTY SPACE - RIGHT DOWNSIDE ===== */}
+              <div className="mt-3 bg-white rounded-[24px] shadow-[0_12px_40px_rgba(0,86,210,0.12)] border border-slate-100 p-4 sm:p-5 text-center">
+                <div className="flex items-center justify-center gap-3 sm:gap-4">
+                  <img src="/ndpc-logo_1.png" alt="NDPC" className="h-12 sm:h-14 w-auto object-contain" onError={(e:any)=>{ const t=e.currentTarget; const s=t.dataset.step||""; if(s===""){ t.dataset.step="1"; t.src="/ndpc-logo.png"; } else if(s==="1"){ t.dataset.step="2"; t.src="https://ndpc.gov.ng/wp-content/uploads/2024/02/NDPC_logo.png"; } else { t.style.display="none"; } }} />
+                  <span className="w-px h-10 bg-slate-200" />
+                  <img src="/cac-logo_1.png" alt="CAC" className="h-12 sm:h-14 w-12 sm:w-14 object-contain rounded-full bg-white" onError={(e:any)=>{ const t=e.currentTarget; const s=t.dataset.step||""; if(s===""){ t.dataset.step="1"; t.src="/cac-logo.png"; } else if(s==="1"){ t.dataset.step="2"; t.src="https://www.cac.gov.ng/wp-content/uploads/2019/11/logos.png"; } else { t.style.display="none"; } }} />
+                </div>
+                <p className="text-[13px] font-black text-slate-900 mt-3">Approved &amp; Licensed</p>
+                <p className="text-[12px] font-black text-[#0056D2] mt-0.5">NDPC • CAC Nigeria</p>
+                <p className="text-[11px] font-bold text-slate-600 mt-2 leading-relaxed">Nigeria Data Protection Commission - NDPC<br />Corporate Affairs Commission - CAC Nigeria</p>
+              </div>
             </div>
           </div>
           <footer className="px-4 sm:px-6 py-3 text-center text-[12px] text-slate-500">© {new Date().getFullYear()} D-Coramed • Trusted Care, Beautiful Experience</footer>
