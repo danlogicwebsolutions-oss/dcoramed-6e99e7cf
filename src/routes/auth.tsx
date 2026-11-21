@@ -112,12 +112,19 @@ function AuthPage() {
             </Link>
             <span className="hidden sm:inline-flex items-center gap-1 bg-white/20 backdrop-blur text-white text-[11px] font-bold px-2.5 py-1.5 rounded-full border border-white/30"><Sparkles className="w-3 h-3" /> Hospital Grade</span>
           </div>
+          {/* NDPC + CAC APPROVAL - DIRECTLY UNDER D-CORAMED LOGO - App is for EVERY hospital in Nigeria, not one hospital */}
+          <div className="absolute top-[64px] left-4 sm:top-[68px] sm:left-6 flex items-center gap-2 bg-white rounded-full pl-1.5 pr-3 py-1 shadow-xl z-10">
+            <img src="/ndpc-logo.png" alt="Nigeria Data Protection Commission - NDPC" className="h-6 w-auto object-contain" onError={(e:any)=>{ const t=e.currentTarget; if(!t.dataset.fbk){ t.dataset.fbk="1"; t.src="https://ndpc.gov.ng/wp-content/uploads/2024/02/NDPC_logo.png"; } else { t.style.display="none"; } }} />
+            <span className="w-px h-5 bg-slate-200" />
+            <img src="/cac-logo.png" alt="Corporate Affairs Commission - CAC Nigeria" className="h-6 w-6 object-contain rounded-full bg-white" onError={(e:any)=>{ const t=e.currentTarget; if(!t.dataset.fbk){ t.dataset.fbk="1"; t.src="https://www.cac.gov.ng/wp-content/uploads/2019/11/logos.png"; } else { t.style.display="none"; } }} />
+            <span className="text-[10px] font-black leading-tight text-slate-700">Approved &amp; Licensed<br /><span className="text-[#0056D2]">NDPC • CAC Nigeria</span></span>
+          </div>
           <div className="absolute top-4 right-4 sm:top-5 sm:right-6 z-10 flex gap-2">
             <span className="bg-white text-[#0056D2] text-[11px] font-black px-3 py-1.5 rounded-full shadow">24/7 Portal</span>
           </div>
           {/* Bottom copy - colorful cards */}
           <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-6 lg:p-7 z-10">
-            <p className="text-[11px] sm:text-[12px] font-black tracking-[0.28em] text-teal-200">TRUSTED CARE • VICAR SPECIALIST HOSPITAL</p>
+            <p className="text-[11px] sm:text-[12px] font-black tracking-[0.28em] text-teal-200">TRUSTED CARE • D-CORAMED • NIGERIA</p>
             <h1 className="text-white font-black text-[24px] sm:text-[32px] lg:text-[36px] leading-[1.05] mt-2">Your health,<br />our priority.</h1>
             <p className="text-white/85 text-[13px] sm:text-[14px] mt-2 max-w-[460px] leading-relaxed">One beautiful login for patients, doctors, nurses, pharmacy, lab, radiology and hospital staff. Fast, secure, and built for real hospital work.</p>
             <div className="grid grid-cols-3 gap-2 mt-4 max-w-[520px]">
@@ -153,7 +160,7 @@ function AuthPage() {
                 </div>
               </div>
               <p className="text-center text-[11px] text-slate-500 mt-4">🔒 Your details are safe. Only you can see your file.</p>
-              <div className="flex justify-center gap-2 mt-3"><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full">🏥 Vicar Specialist Hospital</span><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full">📍 Agbor, Delta State</span></div>
+              <div className="flex flex-wrap justify-center gap-2 mt-3"><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full flex items-center gap-1.5"><img src="/ndpc-logo.png" alt="NDPC" className="h-4 w-auto object-contain" onError={(e:any)=>{ const t=e.currentTarget; if(!t.dataset.fbk){ t.dataset.fbk="1"; t.src="https://ndpc.gov.ng/wp-content/uploads/2024/02/NDPC_logo.png"; } else { t.style.display="none"; } }} /> NDPC Approved • Data Protected</span><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full flex items-center gap-1.5"><img src="/cac-logo.png" alt="CAC" className="h-4 w-4 object-contain rounded-full" onError={(e:any)=>{ const t=e.currentTarget; if(!t.dataset.fbk){ t.dataset.fbk="1"; t.src="https://www.cac.gov.ng/wp-content/uploads/2019/11/logos.png"; } else { t.style.display="none"; } }} /> CAC Registered • Nigeria</span><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full">🏥 For Every Hospital in Nigeria</span><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full">📍 Nigeria • 24/7</span></div>
             </div>
           </div>
           <footer className="px-4 sm:px-6 py-3 text-center text-[12px] text-slate-500">© {new Date().getFullYear()} D-Coramed • Trusted Care, Beautiful Experience</footer>
