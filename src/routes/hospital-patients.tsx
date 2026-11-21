@@ -131,15 +131,6 @@ function HospitalPatientsPage() {
   const feeLabel = bookingType==="online_consult" ? "Speak with Doctor (Virtual)" : "Hospital Visit (Come to Hospital)";
   const selectedDoctor = doctors.find((d:any)=> d.id===doctorId);
   const cameFromDoctor = useMemo(() => { try { return new URLSearchParams(window.location.search).has("patient"); } catch { return false; } }, []);
-  // ===== TWO PATIENT PORTALS - Hospital Patient (Hospital Number + Phone) vs D-CoRaMed Patient (Email + Password) =====
-  // ?portal=hospital -> Hospital Patient gate | ?portal=dcoramed -> D-CoRaMed Patient gate | no param -> saved login type or hospital default
-  const portalParam = useMemo(() => { try { return new URLSearchParams(window.location.search).get("portal") || ""; } catch { return ""; } }, []);
-  const [portalMode, setPortalMode] = useState<"hospital" | "dcoramed">(() => { try { const p = new URLSearchParams(window.location.search).get("portal"); if (p === "dcoramed") return "dcoramed"; if (p === "hospital") return "hospital"; const t = localStorage.getItem("dcoramed_patient_login_type"); if (t === "dcoramed_patient") return "dcoramed"; return "hospital"; } catch { return "hospital"; } });
-  const [dcoramedEmail, setDcoramedEmail] = useState("");
-  const [dcoramedPassword, setDcoramedPassword] = useState("");
-  const [showDcoramedPassword, setShowDcoramedPassword] = useState(false);
-  const [dcoramedLoading, setDcoramedLoading] = useState(false);
-  const switchPortalMode = (m: "hospital" | "dcoramed") => { setPortalMode(m); setLoginError(""); try { localStorage.setItem("dcoramed_patient_login_type", m === "dcoramed" ? "dcoramed_patient" : "hospital_patient"); } catch {} };
   const urlId = useMemo(() => { try { return new URLSearchParams(window.location.search).get("patient"); } catch { return null; } }, []);
   const goMenu = (tab: PatientTab) => { setPatientTab(tab); setSidebarOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const goRoute = (path: string) => { window.location.href = path; };
@@ -236,34 +227,6 @@ function HospitalPatientsPage() {
       setPatientTab("dashboard");
     } catch (e: any) { console.error(e); setLoginError("Login failed. Check network and try again."); }
     setLoginLoading(false);
-  };
-  // D-CoRaMed Patient - Email + Password (Supabase Auth) -> own D-CoRaMed Portal
-  const doDcoramedPatientLogin = async () => {
-    if (!dcoramedEmail.trim()) { setLoginError("Enter your D-CoRaMed email."); return; }
-    if (!dcoramedPassword) { setLoginError("Enter your password."); return; }
-    setDcoramedLoading(true); setLoginError("");
-    try {
-      const { data: authData, error } = await supabase.auth.signInWithPassword({ email: dcoramedEmail.trim(), password: dcoramedPassword });
-      if (error) { setLoginError(error.message || "Email or password is wrong. Try again."); setDcoramedLoading(false); return; }
-      const uid = authData?.user?.id || "";
-      const em = dcoramedEmail.trim();
-      let mine: any = null;
-      try { const { data: byUid } = await supabase.from("hospital_patients").select("*").eq("user_id", uid).limit(1).maybeSingle(); if (byUid) mine = byUid; } catch {}
-      if (!mine && em) { try { const { data: byEmail } = await supabase.from("hospital_patients").select("*").eq("email", em).limit(1).maybeSingle(); if (byEmail) mine = byEmail; } catch {} }
-      if (!mine) {
-        // No hospital_patients row yet for this D-CoRaMed account - create a light profile so portal still opens, Reception can link Hospital Number later
-        try { const { data: created } = await supabase.from("hospital_patients").insert({ user_id: uid, email: em, full_name: authData?.user?.user_metadata?.full_name || em.split("@")[0] || "D-CoRaMed Patient", portal_type: "dcoramed", hospital_number: "" }).select().single(); if (created) mine = created; } catch {}
-      }
-      if (!mine) { setLoginError("D-CoRaMed account found, but no patient file yet. Ask Reception to link your file, then try again."); setDcoramedLoading(false); return; }
-      try { localStorage.setItem("dcoramed_patient_login_type", "dcoramed_patient"); } catch {}
-      try { localStorage.setItem("dcoramed_patient_login", JSON.stringify({ id: mine.id, email: em, type: "dcoramed_patient", user_id: uid, saved_at: new Date().toISOString() })); } catch {}
-      const secret = e2eKeyString(mine.hospital_number || mine.mrn || "", mine.phone || "");
-      if (secret) { try { sessionStorage.setItem("dcoramed_patient_e2ee_key", secret); } catch {} }
-      await loadMePatient(mine);
-      setLoginError(""); toast.success("Welcome back. Opening your D-CoRaMed Patient Portal...");
-      setPatientTab("dashboard");
-    } catch (e: any) { setLoginError("Login failed. Check network and try again."); }
-    setDcoramedLoading(false);
   };
   const doPatientLogout = async () => {
     clearEncryptedLogin();
@@ -449,7 +412,7 @@ function HospitalPatientsPage() {
     { key: "file", label: "My File / Profile", icon: User, desc: "Full patient file", badge: "" },
     { key: "support", label: "Help & Support", icon: PhoneCall, desc: "Call, directions, FAQs", badge: "" },
   ];
-  // ===== LOGIN GATE - Hospital Patient (Hospital Number + Phone) OR D-CoRaMed Patient (Email + Password), unless Doctor link or Staff =====
+  // ===== LOGIN GATE - Patient must login with Hospital Number + Phone, unless Doctor link or Staff =====
   if (!isPatientSelf && !cameFromDoctor && !showStaffList && loginChecked) {
     return (
       <div className="min-h-screen relative overflow-hidden bg-[#eef6ff]">
@@ -462,14 +425,17 @@ function HospitalPatientsPage() {
               <div className="p-5 sm:p-6 text-center">
                 <div className="mx-auto w-14 h-14 rounded-2xl bg-gradient-to-br from-[#0056D2] to-[#00A69C] grid place-items-center text-[28px] shadow-lg">🏥</div>
                 <h1 className="font-black text-[22px] mt-3">Welcome back to your health portal</h1>
-                <p className="text-[13px] text-slate-500 mt-1">{portalMode === "dcoramed" ? <>Login with your <b>Email</b> + <b>Password</b> — D-CoRaMed Patient Portal.</> : <>Login with your <b>Hospital Number</b> + <b>Phone Number</b> — no password needed. Hospital Portal.</>}</p>
+                <p className="text-[13px] text-slate-500 mt-1">Login with your <b>Hospital Number</b> + <b>Phone Number</b> — no password needed.</p>
                 <p className="text-[11px] text-teal-700 font-bold mt-1 bg-teal-50 rounded-full inline-block px-3 py-1">🔒 Only YOUR file will open • Encrypted on this device</p>
-                <div className="grid grid-cols-2 gap-2 mt-4 p-1 bg-slate-100 rounded-2xl text-left"><button type="button" onClick={() => switchPortalMode("hospital")} className={(portalMode === "hospital" ? "bg-[#0056D2] text-white shadow" : "bg-white text-slate-700") + " h-11 rounded-xl text-[12px] font-black"}>🏥 Hospital Patient</button><button type="button" onClick={() => switchPortalMode("dcoramed")} className={(portalMode === "dcoramed" ? "bg-[#00A69C] text-white shadow" : "bg-white text-slate-700") + " h-11 rounded-xl text-[12px] font-black"}>💙 D-CoRaMed Patient</button></div>
               </div>
               <div className="px-5 sm:px-6 pb-6 space-y-3">
-                {portalMode === "hospital" ? (<><div><Label className="text-[12px] font-black">Hospital Number *</Label><Input value={loginHospitalNumber} onChange={(e)=>{ setLoginHospitalNumber(e.target.value); setLoginError(""); }} placeholder="e.g. DCORA/001 or Folder No" className="h-12 rounded-2xl mt-1 font-bold border-2 border-slate-100 focus:border-[#0056D2] bg-slate-50" autoComplete="off" /><p className="text-[11px] text-slate-500 mt-1">Found on your hospital card / file. Ask Reception if you don't know it.</p></div><div><Label className="text-[12px] font-black">Phone Number *</Label><Input value={loginPhone} onChange={(e)=>{ setLoginPhone(e.target.value); setLoginError(""); }} placeholder="e.g. 0803 123 4567" inputMode="tel" className="h-12 rounded-2xl mt-1 font-bold border-2 border-slate-100 focus:border-[#00A69C] bg-slate-50" /><p className="text-[11px] text-slate-500 mt-1">Must be the phone you gave at registration. 0803... or +234803... both work.</p></div>{loginError && <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-3 text-[13px] font-bold">{loginError}</div>}<Button disabled={loginLoading} onClick={doPatientLogin} className="w-full rounded-2xl text-white h-12 text-[15px] font-black shadow-lg" style={{ background: "linear-gradient(90deg,#0056D2,#00A69C)" }}>{loginLoading ? <><Loader2 className="w-4 h-4 animate-spin mr-2"/> Checking...</> : "Login With Hospital Number + Phone →"}</Button><div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-[12px] text-amber-800 leading-relaxed"><b>Can't login?</b><br/>1. Check Hospital Number spelling - e.g. DCORA/001, not DCORA001.<br/>2. Check phone - must be the one on your file.<br/>3. Changed phone? Tell Reception to update it, then login again.</div></>) : (<><div><Label className="text-[12px] font-black">Email *</Label><Input type="email" value={dcoramedEmail} onChange={(e)=>{ setDcoramedEmail(e.target.value); setLoginError(""); }} placeholder="e.g. you@email.com" className="h-12 rounded-2xl mt-1 font-bold border-2 border-slate-100 focus:border-[#0056D2] bg-slate-50" /></div><div><Label className="text-[12px] font-black">Password *</Label><div className="flex gap-2"><Input type={showDcoramedPassword ? "text" : "password"} value={dcoramedPassword} onChange={(e)=>{ setDcoramedPassword(e.target.value); setLoginError(""); }} placeholder="Your D-CoRaMed password" className="h-12 rounded-2xl mt-1 font-bold border-2 border-slate-100 focus:border-[#0056D2] bg-slate-50" /><button type="button" onClick={() => setShowDcoramedPassword(!showDcoramedPassword)} className="h-12 px-3 mt-1 border rounded-2xl text-[12px] font-bold shrink-0">{showDcoramedPassword ? "Hide" : "Show"}</button></div></div>{loginError && <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-3 text-[13px] font-bold">{loginError}</div>}<Button disabled={dcoramedLoading} onClick={doDcoramedPatientLogin} className="w-full rounded-2xl text-white h-12 text-[15px] font-black shadow-lg" style={{ background: "linear-gradient(90deg,#0056D2,#00A69C)" }}>{dcoramedLoading ? <><Loader2 className="w-4 h-4 animate-spin mr-2"/> Checking...</> : "Login to D-CoRaMed Portal →"}</Button><div className="bg-blue-50 border border-blue-200 rounded-2xl p-3 text-[12px] text-blue-900 leading-relaxed"><b>D-CoRaMed Patient help:</b><br/>Use the Email + Password you used when you created your D-CoRaMed account. Hospital patients should use Hospital Patient login above, not this one.</div></>)}
-                <div className="flex gap-2"><button onClick={()=>{ setLoginHospitalNumber(""); setLoginPhone(""); setDcoramedEmail(""); setDcoramedPassword(""); setLoginError(""); }} className="flex-1 border rounded-full py-2.5 text-[12px] font-bold">Clear</button><button onClick={()=>setShowStaffList(true)} className="flex-1 border rounded-full py-2.5 text-[12px] font-bold">I am Staff → View All Patients</button></div>
-                <p className="text-[11px] text-slate-500 text-center">🔐 Your login creates your encryption key on this device. We never store your medicals in plain text.</p>
+                <div><Label className="text-[12px] font-black">Hospital Number *</Label><Input value={loginHospitalNumber} onChange={(e)=>{ setLoginHospitalNumber(e.target.value); setLoginError(""); }} placeholder="e.g. DCORA/001 or Folder No" className="h-12 rounded-2xl mt-1 font-bold border-2 border-slate-100 focus:border-[#0056D2] bg-slate-50" autoComplete="off" /><p className="text-[11px] text-slate-500 mt-1">Found on your hospital card / file. Ask Reception if you don't know it.</p></div>
+                <div><Label className="text-[12px] font-black">Phone Number *</Label><Input value={loginPhone} onChange={(e)=>{ setLoginPhone(e.target.value); setLoginError(""); }} placeholder="e.g. 0803 123 4567" inputMode="tel" className="h-12 rounded-2xl mt-1 font-bold border-2 border-slate-100 focus:border-[#00A69C] bg-slate-50" /><p className="text-[11px] text-slate-500 mt-1">Must be the phone you gave at registration. 0803... or +234803... both work.</p></div>
+                {loginError && <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-3 text-[13px] font-bold">{loginError}</div>}
+                <Button disabled={loginLoading} onClick={doPatientLogin} className="w-full rounded-2xl text-white h-12 text-[15px] font-black shadow-lg" style={{ background: "linear-gradient(90deg,#0056D2,#00A69C)" }}>{loginLoading ? <><Loader2 className="w-4 h-4 animate-spin mr-2"/> Checking...</> : "Login With Hospital Number + Phone →"}</Button>
+                <div className="flex gap-2"><button onClick={()=>{ setLoginHospitalNumber(""); setLoginPhone(""); setLoginError(""); }} className="flex-1 border rounded-full py-2.5 text-[12px] font-bold">Clear</button><button onClick={()=>setShowStaffList(true)} className="flex-1 border rounded-full py-2.5 text-[12px] font-bold">I am Staff → View All Patients</button></div>
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-[12px] text-amber-800 leading-relaxed"><b>Can't login?</b><br/>1. Check Hospital Number spelling - e.g. DCORA/001, not DCORA001.<br/>2. Check phone - must be the one on your file.<br/>3. Changed phone? Tell Reception to update it, then login again.</div>
+                <p className="text-[11px] text-slate-500 text-center">🔐 Your Hospital Number + Phone create your encryption key on this device. We never store your medicals in plain text.</p>
               </div>
             </div>
           </div>
