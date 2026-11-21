@@ -335,16 +335,9 @@ function HospitalPatientsPage() {
     if (!inv?.id) return;
     setSelectedInvoice(inv); setPaying(true);
     try {
-      // Try server fn payMyHospitalInvoice (from roadmap file) if it exists - it checks ONLY my hospital record, uses Paystack subaccount, returns authorizationUrl
-      try {
-        const mod: any = await import("@/lib/patient.functions").catch(()=> null);
-        if (mod?.payMyHospitalInvoice) {
-          const email = mePatient?.email || `${phone}@dcoramed.patient`;
-          const res = await mod.payMyHospitalInvoice({ data: { invoiceId: inv.id, email, callbackUrl: window.location.origin + "/hospital-patients?patient=" + mePatient.id } });
-          if (res?.authorizationUrl) { window.location.href = res.authorizationUrl; return; }
-        }
-      } catch {}
-      // Fallback: Paystack popup using invoice total
+      // FIX: Removed dynamic import of missing server-fn file. Vite / Rolldown resolves dynamic imports at BUILD time, so .catch() cannot save it - it fails with UNLOADABLE_DEPENDENCY if the file does not exist. Use Paystack popup below, which already works.
+      // If you later create that server-fn file, add a normal static import at the top and call it here.
+      // Paystack popup using invoice total
       const totalKobo = Number(inv.derived_total_kobo || inv.total_kobo || inv.total || 0) || 0;
       if (!totalKobo) { toast.error("This invoice has no amount."); setPaying(false); return; }
       const email = mePatient?.email || `${phone}@dcoramed.patient`;
