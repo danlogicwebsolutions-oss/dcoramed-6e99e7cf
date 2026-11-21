@@ -326,7 +326,7 @@ function HospitalAdmin() {
       email: String(p?.email || ""),
       address: String(p?.address || ""),
       date_of_birth: patientDob(p) ? String(patientDob(p)).slice(0, 10) : "",
-      gender: patientGender(p),
+      gender: ["Male","Female","Other"].includes(patientGender(p)) ? patientGender(p) : "unspecified",
       hospital_number: patientHospitalNo(p),
       payer_type: patientPayerRaw(p),
       nhis_number: String(p?.nhis_number || p?.nhis_id || p?.insurance_number || ""),
@@ -369,7 +369,7 @@ function HospitalAdmin() {
         await tryUpdate({ hospital_number: editForm.hospital_number.trim().toUpperCase() }).catch(() => {});
       }
       // Gender - column may not exist in your DB, safe-try only
-      if (editForm.gender) { await tryUpdate({ gender: editForm.gender }).catch(() => {}); await tryUpdate({ sex: editForm.gender }).catch(() => {}); }
+      if (editForm.gender && editForm.gender !== "unspecified") { await tryUpdate({ gender: editForm.gender }).catch(() => {}); await tryUpdate({ sex: editForm.gender }).catch(() => {}); }
       // Payer type - NHIS / HMO / Private - safe-try all common column names
       const payer = editForm.payer_type;
       await tryUpdate({ payer_type: payer }).catch(() => {});
@@ -513,6 +513,51 @@ function HospitalAdmin() {
 
       {section === "patients" && (
         <div className="space-y-4">
+          {/* ===== GO BACK - always visible in Patients ===== */}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" className="h-10 rounded-2xl bg-white border-blue-200 text-[#0056D2] font-black" onClick={() => { setEditingPatient(null); setSection("overview"); }}>← Go Back</Button>
+            {editingPatient ? <Button type="button" variant="outline" className="h-10 rounded-2xl bg-white border-blue-200 text-[#0056D2] font-black" onClick={() => setEditingPatient(null)}>← Go Back to Patient List</Button> : null}
+          </div>
+          {/* ===== INLINE EDIT PATIENT - NO Dialog, so it can NEVER crash the whole page ===== */}
+          {editingPatient ? (
+            <Card className="rounded-3xl border-2 border-[#0056D2] bg-white shadow-lg overflow-hidden">
+              <CardHeader className="bg-gradient-to-r from-[#0056D2] to-[#00A69C] text-white">
+                <CardTitle className="flex flex-wrap items-center gap-2 text-white">
+                  <Button type="button" className="h-9 rounded-xl bg-white text-[#0056D2] font-black hover:bg-blue-50" onClick={() => setEditingPatient(null)}>← Go Back</Button>
+                  <span>Edit patient — {editingPatient?.full_name || "Patient"}</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-5">
+                <form className="space-y-4" onSubmit={savePatient}>
+                  <div className="rounded-xl bg-blue-50 border border-blue-100 px-3 py-2 text-xs text-[#0056D2] font-bold">Only hospital admin can edit. Changes save to this hospital only. NHIS / HMO / Private all editable here.</div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5"><Label>Full name *</Label><Input required value={editForm.full_name} onChange={setEdit("full_name")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div>
+                    <div className="space-y-1.5"><Label>Phone number *</Label><Input required value={editForm.phone} onChange={setEdit("phone")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" placeholder="0803 123 4567" /></div>
+                    <div className="space-y-1.5"><Label>Hospital Number</Label><Input value={editForm.hospital_number} onChange={setEdit("hospital_number")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" placeholder="DCORA/001" /></div>
+                    <div className="space-y-1.5"><Label>Email</Label><Input type="email" value={editForm.email} onChange={setEdit("email")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div>
+                    <div className="space-y-1.5"><Label>Date of birth</Label><Input type="date" value={editForm.date_of_birth} onChange={setEdit("date_of_birth")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div>
+                    <div className="space-y-1.5"><Label>Gender</Label><select value={editForm.gender} onChange={(e) => setEditForm((s) => ({ ...s, gender: e.target.value }))} className="flex h-11 w-full rounded-2xl border-2 border-slate-100 bg-slate-50 px-3 text-sm"><option value="unspecified">— Select —</option><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></select></div>
+                  </div>
+                  <div className="space-y-1.5"><Label>Address</Label><Input value={editForm.address} onChange={setEdit("address")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5"><Label>Payer — NHIS / HMO / Private *</Label><select value={editForm.payer_type} onChange={(e) => setEditForm((s) => ({ ...s, payer_type: e.target.value }))} className="flex h-11 w-full rounded-2xl border-2 border-slate-100 bg-slate-50 px-3 text-sm"><option value="nhis">NHIS</option><option value="hmo">HMO</option><option value="private">Private</option></select></div>
+                    {editForm.payer_type === "nhis" ? <div className="space-y-1.5"><Label>NHIS Number</Label><Input value={editForm.nhis_number} onChange={setEdit("nhis_number")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div> : null}
+                    {editForm.payer_type === "hmo" ? <><div className="space-y-1.5"><Label>HMO Name</Label><Input value={editForm.hmo_name} onChange={setEdit("hmo_name")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" placeholder="e.g. Hygeia, AXA Mansard" /></div><div className="space-y-1.5"><Label>HMO ID / Enrollee ID</Label><Input value={editForm.hmo_id} onChange={setEdit("hmo_id")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div></> : null}
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5"><Label>Next of kin name</Label><Input value={editForm.next_of_kin} onChange={setEdit("next_of_kin")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div>
+                    <div className="space-y-1.5"><Label>Next of kin phone</Label><Input value={editForm.next_of_kin_phone} onChange={setEdit("next_of_kin_phone")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <Button type="button" variant="outline" className="h-11 rounded-2xl px-5 font-black" onClick={() => setEditingPatient(null)} disabled={savingPatient}>← Go Back</Button>
+                    <Button type="submit" className="flex-1 h-11 rounded-2xl bg-[#0056D2] hover:bg-[#0044AA] font-black min-w-[160px]" disabled={savingPatient}>{savingPatient ? <Loader2 className="h-4 w-4 animate-spin mr-2"/> : <Pencil className="h-4 w-4 mr-2"/>} {savingPatient ? "Saving..." : "Save changes"}</Button>
+                    <Button type="button" variant="outline" className="h-11 rounded-2xl" onClick={() => setEditingPatient(null)} disabled={savingPatient}>Cancel</Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          ) : null}
+
           <Card className="rounded-3xl border-blue-100 bg-white/95 shadow-sm overflow-hidden">
             <CardHeader className="bg-gradient-to-r from-[#0056D2] to-[#00A69C] text-white"><CardTitle className="flex flex-wrap items-center gap-2 text-white"><Users className="w-5 h-5"/> Patient List — NHIS • HMO • Private {canEditPatients ? <Badge className="bg-white text-[#0056D2]">Admin can edit</Badge> : <Badge className="bg-black/20 text-white border-white/30"><Lock className="w-3 h-3 mr-1"/> View only</Badge>}</CardTitle></CardHeader>
             <CardContent className="pt-5 space-y-4">
@@ -569,7 +614,7 @@ function HospitalAdmin() {
           </TableCell><TableCell><Select value={s.job_role} onValueChange={(v) => updateRole(s, v as JobRole)}><SelectTrigger className="h-8 w-[140px]"><SelectValue /></SelectTrigger><SelectContent>{JOB_ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent></Select><div className="text-[10px] text-muted-foreground mt-1">Change = switch this row</div></TableCell>
           <TableCell>
             <div className="flex items-center gap-1 min-w-[210px]">
-              <Select value={addRoleFor[s.id] || ""} onValueChange={(v) => setAddRoleFor((p) => ({ ...p, [s.id]: v as JobRole }))}><SelectTrigger className="h-8 w-[130px]"><SelectValue placeholder="+ Add role" /></SelectTrigger><SelectContent>{available.length === 0 ? <SelectItem value="__none" disabled>All roles added</SelectItem> : available.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent></Select>
+              <Select value={addRoleFor[s.id] || "none"} onValueChange={(v) => { if (v === "none") { setAddRoleFor((p) => { const n = { ...p }; delete n[s.id]; return n; }); return; } setAddRoleFor((p) => ({ ...p, [s.id]: v as JobRole })); }}><SelectTrigger className="h-8 w-[130px]"><SelectValue placeholder="+ Add role" /></SelectTrigger><SelectContent><SelectItem value="none" disabled>+ Add role</SelectItem>{available.length === 0 ? <SelectItem value="__none" disabled>All roles added</SelectItem> : available.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent></Select>
               <Button size="sm" className="h-8 bg-[#0056D2] hover:bg-[#0044AA]" disabled={!addRoleFor[s.id] || addingRoleId === s.id} onClick={() => void addRole(s)}>{addingRoleId === s.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <><Plus className="h-3 w-3" /> Add</>}</Button>
             </div>
           </TableCell>
@@ -578,9 +623,7 @@ function HospitalAdmin() {
         })}</TableBody></Table></div>
       </CardContent></Card></>}
       {section === "payroll" && (<div className="space-y-6"><Card className="border-amber-300 bg-amber-50"><CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="w-5 h-5"/> Payroll PAYE - Hospital Admin Only</CardTitle></CardHeader><CardContent className="text-sm"><p>Payroll is isolated as its own module.</p><Button asChild className="mt-3 bg-amber-500 hover:bg-amber-600 text-black"><a href="/hospital-payroll">Open Payroll Dashboard →</a></Button></CardContent></Card></div>)}
-      {/* ===== EDIT PATIENT DIALOG - ADMIN ONLY ===== */}
-      <Dialog open={!!editingPatient} onOpenChange={(open) => { if (!savingPatient && !open) closeEditPatient(); }}><DialogContent className="max-w-[640px] max-h-[92vh] overflow-y-auto"><DialogHeader><DialogTitle className="flex items-center gap-2"><Pencil className="w-4 h-4 text-[#0056D2]"/> Edit patient — {editingPatient?.full_name}</DialogTitle></DialogHeader>{editingPatient && (<form className="space-y-4" onSubmit={savePatient}><div className="rounded-xl bg-blue-50 border border-blue-100 px-3 py-2 text-xs text-[#0056D2] font-bold">Only hospital admin can edit. Changes save to this hospital only. NHIS / HMO / Private all editable here.</div><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1.5"><Label>Full name *</Label><Input required value={editForm.full_name} onChange={setEdit("full_name")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div><div className="space-y-1.5"><Label>Phone number *</Label><Input required value={editForm.phone} onChange={setEdit("phone")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" placeholder="0803 123 4567" /></div><div className="space-y-1.5"><Label>Hospital Number</Label><Input value={editForm.hospital_number} onChange={setEdit("hospital_number")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" placeholder="DCORA/001" /></div><div className="space-y-1.5"><Label>Email</Label><Input type="email" value={editForm.email} onChange={setEdit("email")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div><div className="space-y-1.5"><Label>Date of birth</Label><Input type="date" value={editForm.date_of_birth} onChange={setEdit("date_of_birth")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div><div className="space-y-1.5"><Label>Gender</Label><Select value={editForm.gender} onValueChange={(v) => setEditForm((s) => ({ ...s, gender: v }))}><SelectTrigger className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50"><SelectValue placeholder="Select" /></SelectTrigger><SelectContent><SelectItem value="">—</SelectItem><SelectItem value="Male">Male</SelectItem><SelectItem value="Female">Female</SelectItem><SelectItem value="Other">Other</SelectItem></SelectContent></Select></div></div><div className="space-y-1.5"><Label>Address</Label><Input value={editForm.address} onChange={setEdit("address")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1.5"><Label>Payer — NHIS / HMO / Private *</Label><Select value={editForm.payer_type} onValueChange={(v) => setEditForm((s) => ({ ...s, payer_type: v }))}><SelectTrigger className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="nhis">NHIS</SelectItem><SelectItem value="hmo">HMO</SelectItem><SelectItem value="private">Private</SelectItem></SelectContent></Select></div>{editForm.payer_type === "nhis" ? <div className="space-y-1.5"><Label>NHIS Number</Label><Input value={editForm.nhis_number} onChange={setEdit("nhis_number")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div> : null}{editForm.payer_type === "hmo" ? <><div className="space-y-1.5"><Label>HMO Name</Label><Input value={editForm.hmo_name} onChange={setEdit("hmo_name")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" placeholder="e.g. Hygeia, AXA Mansard" /></div><div className="space-y-1.5"><Label>HMO ID / Enrollee ID</Label><Input value={editForm.hmo_id} onChange={setEdit("hmo_id")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div></> : null}</div><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1.5"><Label>Next of kin name</Label><Input value={editForm.next_of_kin} onChange={setEdit("next_of_kin")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div><div className="space-y-1.5"><Label>Next of kin phone</Label><Input value={editForm.next_of_kin_phone} onChange={setEdit("next_of_kin_phone")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div></div><div className="flex gap-2 pt-1"><Button type="submit" className="flex-1 h-11 rounded-2xl bg-[#0056D2] hover:bg-[#0044AA] font-black" disabled={savingPatient}>{savingPatient ? <Loader2 className="h-4 w-4 animate-spin mr-2"/> : <Pencil className="h-4 w-4 mr-2"/>} {savingPatient ? "Saving..." : "Save changes"}</Button><Button type="button" variant="outline" className="h-11 rounded-2xl" onClick={closeEditPatient} disabled={savingPatient}>Cancel</Button></div></form>)}</DialogContent></Dialog>
-      <Dialog open={!!resetTarget} onOpenChange={(open) => { if (!busy && !open) { setResetTarget(null); setNewPassword(""); } }}><DialogContent onInteractOutside={(e) => { if (busy) e.preventDefault(); }}><DialogHeader><DialogTitle>Reset password for {resetTarget?.full_name}</DialogTitle></DialogHeader><form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (resetTarget) void resetPassword(resetTarget); }}><Label htmlFor="staff-reset-password">New password</Label><Input id="staff-reset-password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={busy} placeholder="Min 12 characters" /><Button type="submit" disabled={busy || newPassword.length < 12}><KeyRound className="h-4 w-4" />{busy ? "Saving…" : "Reset & Show Login"}</Button></form></DialogContent></Dialog>
+            <Dialog open={!!resetTarget} onOpenChange={(open) => { if (!busy && !open) { setResetTarget(null); setNewPassword(""); } }}><DialogContent onInteractOutside={(e) => { if (busy) e.preventDefault(); }}><DialogHeader><DialogTitle>Reset password for {resetTarget?.full_name}</DialogTitle></DialogHeader><form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (resetTarget) void resetPassword(resetTarget); }}><Label htmlFor="staff-reset-password">New password</Label><Input id="staff-reset-password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={busy} placeholder="Min 12 characters" /><Button type="submit" disabled={busy || newPassword.length < 12}><KeyRound className="h-4 w-4" />{busy ? "Saving…" : "Reset & Show Login"}</Button></form></DialogContent></Dialog>
         </div>
       </div>
     </HospitalPortalShell>
