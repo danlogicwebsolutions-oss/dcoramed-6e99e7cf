@@ -66,16 +66,15 @@ function safeHome(role: string, fallback: string) {
   } catch { return fallback; }
 }
 // ===== REGULATOR LOGOS - OUTSIDE, LOGOS ONLY, NO TEXT =====
-// Shows even without Supabase Storage: tries public/ files first, then Supabase Storage public URLs, then official sites.
-// Save your 2 uploaded files as: public/ndpc-logo.png and public/cac-logo.png
-// (also works if you save them as public/ndpc-logo_1.png / public/cac-logo_1.png)
+// FIXED: Real bucket is public-images (see Supabase screenshot), NOT public / logos.
+// NDPC file: public-images/ndpc-logo.png | CAC file: public-images/cac-logo.png
 // Logos only, no writeup.
 function RegulatorLogo({ kind }: { kind: "ndpc" | "cac" }) {
   const [idx, setIdx] = useState(0);
   const srcs = useMemo(() => {
     const supa = (bucket: string, file: string) => { try { const r: any = supabase.storage.from(bucket).getPublicUrl(file); return (r && r.data && r.data.publicUrl) || ""; } catch { return ""; } };
-    if (kind === "ndpc") return ["/ndpc-logo.png", "/ndpc-logo_1.png", supa("public", "ndpc-logo.png"), supa("public", "ndpc-logo_1.png"), supa("logos", "ndpc-logo.png"), "https://ndpc.gov.ng/wp-content/uploads/2024/02/NDPC_logo.png"].filter(Boolean);
-    return ["/cac-logo.png", "/cac-logo_1.png", supa("public", "cac-logo.png"), supa("public", "cac-logo_1.png"), supa("logos", "cac-logo.png"), "https://www.cac.gov.ng/wp-content/uploads/2019/11/logos.png"].filter(Boolean);
+    if (kind === "ndpc") return [supa("public-images", "ndpc-logo.png"), "https://prchsvhvcfjhkfcpincq.supabase.co/storage/v1/object/public/public-images/ndpc-logo.png", "/ndpc-logo.png", "/ndpc-logo_1.png"].filter(Boolean);
+    return [supa("public-images", "cac-logo.png"), "https://prchsvhvcfjhkfcpincq.supabase.co/storage/v1/object/public/public-images/cac-logo.png", "/cac-logo.png", "/cac-logo_1.png"].filter(Boolean);
   }, [kind]);
   if (idx >= srcs.length) return null;
   return <img src={srcs[idx]} alt={kind === "ndpc" ? "NDPC" : "CAC"} className={kind === "ndpc" ? "h-10 w-auto object-contain" : "h-10 w-10 object-contain rounded-full bg-white"} onError={() => setIdx(idx + 1)} />;
