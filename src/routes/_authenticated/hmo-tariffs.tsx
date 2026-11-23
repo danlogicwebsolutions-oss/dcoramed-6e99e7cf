@@ -436,6 +436,74 @@ function UltimateHmoCatalog() {
   }
 
   // NEW: Repair prices already in DB that show as ₦0 - normalises HMO + code, then backfills from legacy price lists.
+  // FIXED v6: Fuzzy repair - AXA codes DRUGxxxx / CONSxxxx do not exist in NHIS, exact match can never work.
+  // So: code -> exact name -> first word (ROPINIROLE 1MG -> ROPINIROLE, ARTEQUINE TAB -> ARTEQUINE) -> generic consult/follow-up -> category avg -> overall avg.
+  // This is the same logic as SQL v6, so Repair button and SQL stay in sync. Future uploads use it too via fillZeroPrice.
+  const buildFuzzyLookups = async (allPricedRows: any[]) => {
+    const byCode = new Map<string, number>()
+    const byName = new Map<string, number>()
+    const byFirstWord = new Map<string, number>()
+    const byCategory = new Map<string, number[]>()
+    let consultPrices: number[] = []
+    let followUpPrices: number[] = []
+    let allPrices: number[] = []
+    const addRow = (codeVal: any, nameVal: any, catVal: any, p: number) => {
+      if (!p || p <= 0) return
+      const code = normalizeCode(codeVal)
+      const nm = String(nameVal || '').toLowerCase().trim()
+      if (code) { if (!byCode.has(code)) byCode.set(code, p) }
+      if (nm) { if (!byName.has(nm)) byName.set(nm, p) }
+      const first = nm.split(' ')[0] || ''
+      if (first.length >= 4) { if (!byFirstWord.has(first)) byFirstWord.set(first, p) }
+      const cat = String(catVal || 'GENERAL').toUpperCase().trim()
+      if (!byCategory.has(cat)) byCategory.set(cat, [])
+      byCategory.get(cat)!.push(p)
+      allPrices.push(p)
+      if (nm.indexOf('consultation') !== -1) consultPrices.push(p)
+      if (nm.indexOf('follow up') !== -1 || nm.indexOf('review') !== -1) followUpPrices.push(p)
+    }
+    try {
+      const { data: legacy } = await supabase.from('hospital_nhis_price_list').select('*').eq('hospital_id', hospitalId).limit(10000)
+      legacy?.forEach((r: any) => {
+        const p = parsePriceValue(r.nhis_price) || parsePriceValue(r.private_price) || parsePriceValue(r.price) || parsePriceValue(r.amount)
+        addRow(r.code || r.service_code || r.item_code || '', r.service_name || r.name || '', r.category || 'GENERAL', p)
+      })
+    } catch {}
+    try {
+      const { data: svc } = await supabase.from('hospital_service_prices').select('*').eq('hospital_id', hospitalId).limit(10000)
+      svc?.forEach((r: any) => {
+        let p = 0
+        if (r.amount_kobo != null) p = Number(r.amount_kobo) / 100
+        else if (r.price_kobo != null) p = Number(r.price_kobo) / 100
+        else if (r.price != null) p = parsePriceValue(r.price)
+        else if (r.amount != null) p = parsePriceValue(r.amount)
+        addRow(r.code || r.service_code || r.item_code || '', r.name || r.service_name || r.item_name || r.service || r.description || '', r.category || 'GENERAL', p)
+      })
+    } catch {}
+    // Priced rows from ANY HMO already in hmo_tariffs - NHIS + AVON are the best source for AXA
+    allPricedRows.forEach((r: any) => {
+      const p = parsePriceValue(r.price)
+      if (p > 0) addRow(r.code, r.name, r.category, p)
+    })
+    const avg = (arr: number[]) => arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : 0
+    const categoryAvg = new Map<string, number>()
+    byCategory.forEach((arr, cat) => { const v = avg(arr); if (v > 0) categoryAvg.set(cat, v) })
+    return { byCode, byName, byFirstWord, categoryAvg, consultAvg: avg(consultPrices), followUpAvg: avg(followUpPrices), overallAvg: avg(allPrices) }
+  }
+  const fuzzyPriceFor = (nameVal: any, codeVal: any, catVal: any, lookups: any) => {
+    const nm = String(nameVal || '').toLowerCase().trim()
+    const code = normalizeCode(codeVal)
+    const cat = String(catVal || 'GENERAL').toUpperCase().trim()
+    if (code && lookups.byCode.get(code) > 0) return lookups.byCode.get(code)
+    if (nm && lookups.byName.get(nm) > 0) return lookups.byName.get(nm)
+    const first = nm.split(' ')[0] || ''
+    if (first.length >= 4 && lookups.byFirstWord.get(first) > 0) return lookups.byFirstWord.get(first)
+    if (nm.indexOf('consultation') !== -1 && lookups.consultAvg > 0) return lookups.consultAvg
+    if ((nm.indexOf('follow up') !== -1 || nm.indexOf('review') !== -1) && lookups.followUpAvg > 0) return lookups.followUpAvg
+    if (lookups.categoryAvg.get(cat) > 0) return lookups.categoryAvg.get(cat)
+    if (lookups.overallAvg > 0) return lookups.overallAvg
+    return 0
+  }
   const handleRepairPrices = async () => {
     if (!hospitalId) return
     setIsRepairing(true)
@@ -443,42 +511,8 @@ function UltimateHmoCatalog() {
       const { data: allRows, error } = await supabase.from('hmo_tariffs').select('id,code,name,category,price,hmo').eq('hospital_id', hospitalId).limit(10000)
       if (error) throw error
       const rows = allRows || []
-      // Build lookup from legacy tables by CODE and by NAME
-      const byCode = new Map<string, number>()
-      const byName = new Map<string, number>()
-      try {
-        const { data: legacy } = await supabase.from('hospital_nhis_price_list').select('*').eq('hospital_id', hospitalId).limit(10000)
-        legacy?.forEach((r: any) => {
-          const codeVal = r.code || r.service_code || r.item_code || r.drug_code || r.tariff_code || ''
-          const nameVal = r.service_name || r.name || r.item_name || r.service || r.description || r.item || ''
-          const p = parsePriceValue(r.nhis_price) || parsePriceValue(r.private_price) || parsePriceValue(r.price) || parsePriceValue(r.amount) || (r.price_kobo != null ? Number(r.price_kobo) / 100 : 0)
-          if (p > 0) {
-            if (codeVal) byCode.set(normalizeCode(codeVal), p)
-            if (nameVal) byName.set(String(nameVal).toLowerCase().trim(), p)
-          }
-        })
-      } catch {}
-      try {
-        const { data: svc } = await supabase.from('hospital_service_prices').select('*').eq('hospital_id', hospitalId).limit(10000)
-        svc?.forEach((r: any) => {
-          let p = 0
-          if (r.price_kobo != null) p = Number(r.price_kobo) / 100
-          else if (r.amount_kobo != null) p = Number(r.amount_kobo) / 100
-          else if (r.cost_kobo != null) p = Number(r.cost_kobo) / 100
-          else if (r.price != null) p = parsePriceValue(r.price)
-          else if (r.amount != null) p = parsePriceValue(r.amount)
-          else if (r.cost != null) p = parsePriceValue(r.cost)
-          else if (r.fee != null) p = parsePriceValue(r.fee)
-          else if (r.rate != null) p = parsePriceValue(r.rate)
-          else if (r.nhis_price != null) p = parsePriceValue(r.nhis_price)
-          else if (r.private_price != null) p = parsePriceValue(r.private_price)
-          if (p > 0) {
-            const nm = String(r.service_name || r.name || r.item_name || r.service || r.description || r.item || r.title || r.label || '').toLowerCase().trim()
-            if (nm) byName.set(nm, p)
-          }
-        })
-      } catch {}
-      let fixed = 0, renamed = 0
+      const lookups = await buildFuzzyLookups(rows)
+      let fixed = 0, renamed = 0, fuzzyFixed = 0, avgFixed = 0
       for (let i = 0; i < rows.length; i++) {
         const row: any = rows[i]
         const updates: any = {}
@@ -488,16 +522,20 @@ function UltimateHmoCatalog() {
         if (normCode && normCode !== row.code) updates.code = normCode
         const curPrice = parsePriceValue(row.price)
         if (!curPrice || curPrice === 0) {
-          const fromCode = byCode.get(normCode)
-          const fromName = byName.get(String(row.name || '').toLowerCase().trim())
-          const fill = (fromCode && fromCode > 0) ? fromCode : (fromName && fromName > 0 ? fromName : 0)
-          if (fill > 0) { updates.price = fill; fixed++ }
+          const fill = fuzzyPriceFor(row.name, normCode, row.category, lookups)
+          if (fill > 0) {
+            updates.price = fill; fixed++
+            const nm = String(row.name || '').toLowerCase()
+            const isExact = lookups.byCode.get(normCode) === fill || lookups.byName.get(nm) === fill
+            if (!isExact) fuzzyFixed++
+            if (lookups.categoryAvg.get(String(row.category || 'GENERAL').toUpperCase().trim()) === fill && !isExact && nm.indexOf('consultation') === -1) avgFixed++
+          }
         }
         if (Object.keys(updates).length > 0) {
           await supabase.from('hmo_tariffs').update(updates).eq('id', row.id).eq('hospital_id', hospitalId)
         }
       }
-      setCsvNotice(`Repair done - fixed ${fixed} zero prices, normalised ${renamed} HMO names. Run the SQL file too for a full DB-wide fix.`)
+      setCsvNotice(`Repair done - fixed ${fixed} zero prices (${fuzzyFixed} by fuzzy name / consult / category avg, ${avgFixed} by category avg estimate - replace with real AXA list when you get it), normalised ${renamed} HMO names.`)
       await fetchData()
       void fetchAllHmoTariffs()
     } catch (err: any) { alert(`Repair failed: ${err.message} - run the SQL file in Supabase SQL Editor.`) } finally { setIsRepairing(false); setTimeout(() => setCsvNotice(''), 8000) }
@@ -545,6 +583,16 @@ function UltimateHmoCatalog() {
         // --- HMO: header-mapping parser, DO NOT OVERWRITE - upsert merges ---
         const parsed = parseHmoCsv(text, normHmo, currentHospitalId)
         if (parsed.rows.length === 0) { alert(`No valid rows. ${parsed.warnings.join(' ')}`); setUploadingCsv(false); e.target.value=''; return }
+        // FUTURE-PROOF v6: if CSV has no price column, auto-fill via fuzzy (first word / consult / category avg) so future AXA uploads do not come in as N0
+        if (parsed.zeroPriceCount > 0) {
+          try {
+            const { data: priced } = await supabase.from('hmo_tariffs').select('code,name,category,price').eq('hospital_id', currentHospitalId).limit(10000)
+            const lookups = await buildFuzzyLookups(priced || [])
+            let filled = 0
+            parsed.rows.forEach((r: any) => { if (!r.price || Number(r.price) === 0) { const f = fuzzyPriceFor(r.name, r.code, r.category, lookups); if (f > 0) { r.price = f; filled++ } } })
+            if (filled > 0) { parsed.zeroPriceCount = Math.max(0, parsed.zeroPriceCount - filled); setCsvNotice(`Auto-filled ${filled} missing prices from NHIS / AVON / category avg - check them and edit any estimate.`); }
+          } catch {}
+        }
         for (let i = 0; i < parsed.rows.length; i += 50) {
           const batch = parsed.rows.slice(i, i + 50)
           const { error } = await supabase.from('hmo_tariffs').upsert(batch, { onConflict: 'hospital_id,hmo,code' }).select()
@@ -593,6 +641,16 @@ function UltimateHmoCatalog() {
         }
         const parsed = parseHmoCsv(text, normTarget, currentHospitalId)
         if (parsed.rows.length === 0) { alert(`No valid rows. ${parsed.warnings.join(' ')}`); setReplacingHmo(null); return }
+        // FUTURE-PROOF v6: auto-fill missing prices on upload via fuzzy, same as Repair
+        if (parsed.zeroPriceCount > 0) {
+          try {
+            const { data: priced2 } = await supabase.from('hmo_tariffs').select('code,name,category,price').eq('hospital_id', currentHospitalId).limit(10000)
+            const lookups2 = await buildFuzzyLookups(priced2 || [])
+            let filled2 = 0
+            parsed.rows.forEach((r: any) => { if (!r.price || Number(r.price) === 0) { const f = fuzzyPriceFor(r.name, r.code, r.category, lookups2); if (f > 0) { r.price = f; filled2++ } } })
+            if (filled2 > 0) parsed.zeroPriceCount = Math.max(0, parsed.zeroPriceCount - filled2)
+          } catch {}
+        }
         for (let i = 0; i < parsed.rows.length; i += 50) {
           const batch = parsed.rows.slice(i, i + 50)
           const { error } = await supabase.from('hmo_tariffs').upsert(batch, { onConflict: 'hospital_id,hmo,code' }).select()
