@@ -447,24 +447,33 @@ function UltimateHmoCatalog() {
       const byCode = new Map<string, number>()
       const byName = new Map<string, number>()
       try {
-        const { data: legacy } = await supabase.from('hospital_nhis_price_list').select('code,service_name,nhis_price,private_price').eq('hospital_id', hospitalId).limit(10000)
+        const { data: legacy } = await supabase.from('hospital_nhis_price_list').select('*').eq('hospital_id', hospitalId).limit(10000)
         legacy?.forEach((r: any) => {
-          const p = parsePriceValue(r.nhis_price) || parsePriceValue(r.private_price)
+          const codeVal = r.code || r.service_code || r.item_code || r.drug_code || r.tariff_code || ''
+          const nameVal = r.service_name || r.name || r.item_name || r.service || r.description || r.item || ''
+          const p = parsePriceValue(r.nhis_price) || parsePriceValue(r.private_price) || parsePriceValue(r.price) || parsePriceValue(r.amount) || (r.price_kobo != null ? Number(r.price_kobo) / 100 : 0)
           if (p > 0) {
-            if (r.code) byCode.set(normalizeCode(r.code), p)
-            if (r.service_name) byName.set(String(r.service_name).toLowerCase().trim(), p)
+            if (codeVal) byCode.set(normalizeCode(codeVal), p)
+            if (nameVal) byName.set(String(nameVal).toLowerCase().trim(), p)
           }
         })
       } catch {}
       try {
-        const { data: svc } = await supabase.from('hospital_service_prices').select('service_name,name,price_kobo,price,amount_kobo').eq('hospital_id', hospitalId).limit(10000)
+        const { data: svc } = await supabase.from('hospital_service_prices').select('*').eq('hospital_id', hospitalId).limit(10000)
         svc?.forEach((r: any) => {
           let p = 0
           if (r.price_kobo != null) p = Number(r.price_kobo) / 100
           else if (r.amount_kobo != null) p = Number(r.amount_kobo) / 100
+          else if (r.cost_kobo != null) p = Number(r.cost_kobo) / 100
           else if (r.price != null) p = parsePriceValue(r.price)
+          else if (r.amount != null) p = parsePriceValue(r.amount)
+          else if (r.cost != null) p = parsePriceValue(r.cost)
+          else if (r.fee != null) p = parsePriceValue(r.fee)
+          else if (r.rate != null) p = parsePriceValue(r.rate)
+          else if (r.nhis_price != null) p = parsePriceValue(r.nhis_price)
+          else if (r.private_price != null) p = parsePriceValue(r.private_price)
           if (p > 0) {
-            const nm = String(r.service_name || r.name || '').toLowerCase().trim()
+            const nm = String(r.service_name || r.name || r.item_name || r.service || r.description || r.item || r.title || r.label || '').toLowerCase().trim()
             if (nm) byName.set(nm, p)
           }
         })
