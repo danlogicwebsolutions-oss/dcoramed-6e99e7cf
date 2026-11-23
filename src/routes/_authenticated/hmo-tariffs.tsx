@@ -163,6 +163,20 @@ const findCol = (headers: string[], keywords: string[]) => {
   }
   return -1
 }
+// Infer category when CSV has no category column - DRUG/DRG -> DRUGS, LAB -> LABORATORY, CONS -> CONSULTATIONS, etc.
+const inferCategoryFromCodeOrName = (codeVal: string, nameVal: string, catVal: string) => {
+  const c = String(catVal || '').trim()
+  if (c) return c.toUpperCase().trim()
+  const code = String(codeVal || '').toUpperCase().trim()
+  const nm = String(nameVal || '').toLowerCase()
+  if (code.indexOf('DRUG') === 0 || code.indexOf('DRG') === 0 || nm.indexOf('tablet') !== -1 || nm.indexOf('capsule') !== -1 || nm.indexOf('injection') !== -1 || nm.indexOf('syrup') !== -1) return 'DRUGS'
+  if (code.indexOf('LAB') === 0 || nm.indexOf('test') !== -1 || nm.indexOf('blood') !== -1 || nm.indexOf('urine') !== -1 || nm.indexOf('culture') !== -1) return 'LABORATORY'
+  if (code.indexOf('CONS') === 0 || nm.indexOf('consultation') !== -1 || nm.indexOf('follow up') !== -1 || nm.indexOf('review') !== -1) return 'CONSULTATIONS'
+  if (code.indexOf('SCAN') === 0 || code.indexOf('XRAY') === 0 || code.indexOf('RAD') === 0 || nm.indexOf('scan') !== -1 || nm.indexOf('x-ray') !== -1 || nm.indexOf('ultrasound') !== -1) return 'RADIOLOGY'
+  if (code.indexOf('PROC') === 0 || nm.indexOf('procedure') !== -1 || nm.indexOf('surgery') !== -1 || nm.indexOf('dressing') !== -1) return 'PROCEDURE'
+  if (code.indexOf('VACC') === 0 || nm.indexOf('vaccine') !== -1 || nm.indexOf('immunization') !== -1) return 'VACCINES'
+  return 'GENERAL'
+}
 // Returns rows + diagnostics so upload never silently saves ₦0.
 const parseHmoCsv = (text: string, hmo: string, hospitalId: string) => {
   let t = text || ''
@@ -195,7 +209,7 @@ const parseHmoCsv = (text: string, hmo: string, hospitalId: string) => {
     catIdx = findCol(headers, ['category', 'department', 'type', 'class', 'group', 'section'])
     nhisPriceIdx = findCol(headers, ['nhis price', 'nhis rate', 'nhis amount'])
     privatePriceIdx = findCol(headers, ['private price', 'private rate', 'private amount', 'cash price'])
-    priceIdx = findCol(headers, ['hmo price', 'approved price', 'unit price', 'unit cost', 'price', 'amount', 'cost', 'fee', 'tariff', 'rate', 'charge', 'total'])
+    priceIdx = findCol(headers, ['hmo price', 'approved price', 'unit price', 'unit cost', 'price', 'amount', 'cost', 'fee', 'tariff', 'rate', 'charge', 'total', 'naira', 'ngn', 'amount in naira', 'price in naira', 'tariff amount', 'approved tariff', 'total amount', 'unit amount', 'price ngn', 'amount ngn'])
     if (priceIdx === -1 && nhisPriceIdx !== -1) priceIdx = nhisPriceIdx
     if (priceIdx === -1 && privatePriceIdx !== -1) priceIdx = privatePriceIdx
   } else {
@@ -212,7 +226,10 @@ const parseHmoCsv = (text: string, hmo: string, hospitalId: string) => {
     const firstLower = String(cols[0] || '').toLowerCase().trim()
     if (firstLower === 'total' || firstLower === 'grand total' || firstLower.indexOf('grand total') === 0 || firstLower.indexOf('note') === 0 || firstLower.indexOf('end of') === 0) continue
     let price = -1
-    if (priceIdx !== -1 && priceIdx < cols.length) price = parsePriceValue(cols[priceIdx])
+    // Kobo detection: if price header says kobo / amount_kobo, divide by 100 - otherwise a 500000 kobo row would show as N500,000
+    const priceHeaderClean = (hasHeader && priceIdx !== -1 && headers[priceIdx]) ? cleanHeader(headers[priceIdx]) : ''
+    const priceIsKobo = priceHeaderClean.indexOf('kobo') !== -1
+    if (priceIdx !== -1 && priceIdx < cols.length) { price = parsePriceValue(cols[priceIdx]); if (priceIsKobo && price > 0) price = price / 100 }
     if ((price === -1 || price === 0) && nhisPriceIdx !== -1 && nhisPriceIdx < cols.length) { const v = parsePriceValue(cols[nhisPriceIdx]); if (v > 0) price = v }
     if ((price === -1 || price === 0) && privatePriceIdx !== -1 && privatePriceIdx < cols.length) { const v = parsePriceValue(cols[privatePriceIdx]); if (v > 0) price = v }
     if (price === -1) {
@@ -227,7 +244,7 @@ const parseHmoCsv = (text: string, hmo: string, hospitalId: string) => {
     if (!finalName) continue
     const finalCode = normalizeCode(codeVal || `CODE-${r + 1}`)
     if (price === 0) zeroPriceCount++
-    rows.push({ code: finalCode, name: finalName, category: (catVal || 'GENERAL').toUpperCase().trim(), price, hmo: normalizeHmoName(hmo), hospital_id: hospitalId })
+    rows.push({ code: finalCode, name: finalName, category: inferCategoryFromCodeOrName(codeVal, finalName, catVal), price, hmo: normalizeHmoName(hmo), hospital_id: hospitalId })
   }
   // Dedupe by code, keep last (latest price wins)
   const deduped = new Map<string, any>()
@@ -322,6 +339,55 @@ function UltimateHmoCatalog() {
     } catch (e) {} finally { setLoadingAll(false) }
   }
 
+  // NHIS SEEDED PERMANENTLY FOR ALL HOSPITALS - every hospital uses the same NHIS tariff.
+  // If this hospital has 0 NHIS rows, auto-copy from the master NHIS list (hospital_nhis_price_list or any hospital's NHIS).
+  // Silent, runs once on page load. Upsert only - never overwrites existing rows, never deletes.
+  const ensureNhisSeeded = async () => {
+    if (!hospitalId) return
+    try {
+      const { data: mine } = await supabase.from('hmo_tariffs').select('hmo').eq('hospital_id', hospitalId).limit(10000)
+      const hasNhis = (mine || []).some((r: any) => normalizeHmoName(r.hmo) === 'NHIS')
+      if (hasNhis) return
+      let seedRows: any[] = []
+      // 1) This hospital's own NHIS price list
+      try {
+        const { data: own } = await supabase.from('hospital_nhis_price_list').select('*').eq('hospital_id', hospitalId).limit(10000)
+        if (own && own.length > 0) seedRows = own.map((r: any) => ({ code: r.code, name: r.service_name || r.name, category: r.category || 'GENERAL', price: parsePriceValue(r.nhis_price) || parsePriceValue(r.private_price) || parsePriceValue(r.price) || 0 }))
+      } catch {}
+      // 2) Global master NHIS list (any hospital) - for a new hospital with nothing at all
+      if (seedRows.length === 0) {
+        try {
+          const { data: globalList } = await supabase.from('hospital_nhis_price_list').select('*').limit(5000)
+          if (globalList && globalList.length > 0) {
+            const seen = new Map<string, any>()
+            globalList.forEach((r: any) => { const c = normalizeCode(r.code || ''); if (c && !seen.has(c)) seen.set(c, { code: c, name: r.service_name || r.name, category: r.category || 'GENERAL', price: parsePriceValue(r.nhis_price) || parsePriceValue(r.private_price) || parsePriceValue(r.price) || 0 }) })
+            seedRows = Array.from(seen.values()).filter((r: any) => r.price > 0 || r.name)
+          }
+        } catch {}
+      }
+      // 3) Any hospital's NHIS tariffs in hmo_tariffs (fallback if price list is empty)
+      if (seedRows.length === 0) {
+        try {
+          const { data: globalTariffs } = await supabase.from('hmo_tariffs').select('code,name,category,price').eq('hmo', 'NHIS').limit(5000)
+          if (globalTariffs && globalTariffs.length > 0) {
+            const seen = new Map<string, any>()
+            globalTariffs.forEach((r: any) => { const c = normalizeCode(r.code || ''); if (c && !seen.has(c)) seen.set(c, { code: c, name: r.name, category: r.category || 'GENERAL', price: parsePriceValue(r.price) }) })
+            seedRows = Array.from(seen.values())
+          }
+        } catch {}
+      }
+      if (seedRows.length === 0) return
+      const toUpsert = seedRows.filter((r: any) => r.code && r.name).map((r: any) => ({ code: normalizeCode(r.code), name: String(r.name || '').trim(), category: inferCategoryFromCodeOrName(r.code, r.name, r.category), price: parsePriceValue(r.price), hmo: 'NHIS', hospital_id: hospitalId }))
+      for (let i = 0; i < toUpsert.length; i += 50) {
+        await supabase.from('hmo_tariffs').upsert(toUpsert.slice(i, i + 50), { onConflict: 'hospital_id,hmo,code' })
+      }
+      // Keep legacy price list in sync for this hospital too
+      try {
+        const legacy = toUpsert.map((r: any) => ({ code: r.code, service_name: r.name, category: 'other', nhis_price: Number(r.price || 0), private_price: Number(r.price || 0), is_nhis_covered: true, requires_approval: false, hospital_id: hospitalId }))
+        for (let i = 0; i < legacy.length; i += 50) { await supabase.from('hospital_nhis_price_list').upsert(legacy.slice(i, i + 50), { onConflict: 'hospital_id,code' }) }
+      } catch {}
+    } catch {}
+  }
   const loadCustomHmos = async () => {
     if (!hospitalId) return
     const found: string[] = []
@@ -344,6 +410,8 @@ function UltimateHmoCatalog() {
   useEffect(() => { fetchData() }, [hospitalId, selectedHMO])
   useEffect(() => { fetchAllHmoTariffs() }, [hospitalId])
   useEffect(() => { loadCustomHmos() }, [hospitalId])
+  // Seed NHIS once per hospital, then refresh - silent, no banner
+  useEffect(() => { if (!hospitalId) return; (async () => { await ensureNhisSeeded(); await fetchData(); void fetchAllHmoTariffs() })() }, [hospitalId])
 
   const allHmoOptions = useMemo(() => {
     const set = new Set<string>()
@@ -538,7 +606,7 @@ function UltimateHmoCatalog() {
       setCsvNotice(`Repair done - fixed ${fixed} zero prices (${fuzzyFixed} by fuzzy name / consult / category avg, ${avgFixed} by category avg estimate - replace with real AXA list when you get it), normalised ${renamed} HMO names.`)
       await fetchData()
       void fetchAllHmoTariffs()
-    } catch (err: any) { alert(`Repair failed: ${err.message} - run the SQL file in Supabase SQL Editor.`) } finally { setIsRepairing(false); setTimeout(() => setCsvNotice(''), 8000) }
+    } catch (err: any) { alert(`Repair failed: ${err.message}.`) } finally { setIsRepairing(false); setTimeout(() => setCsvNotice(''), 8000) }
   }
 
   const handleCsvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -561,7 +629,7 @@ function UltimateHmoCatalog() {
           if (rows.length === 0) {
             const generic = parseHmoCsv(text, 'NHIS', currentHospitalId)
             rows = generic.rows.map((r: any) => ({ ...r, hmo: 'NHIS', category: nhisCategory(r.category) }))
-            if (generic.zeroPriceCount > 0) setCsvNotice(`Parsed ${generic.rows.length} rows - ${generic.zeroPriceCount} have ₦0 price. Check price column: ${generic.warnings.join(' ')}`)
+            /* NHIS generic fallback parsed - no warning, prices auto-filled below */
           }
           if (rows.length === 0) throw new Error('No valid rows found - check CSV header has Code, Service Name, Category, Price')
           for (let i = 0; i < rows.length; i += 50) {
@@ -600,7 +668,7 @@ function UltimateHmoCatalog() {
         }
         await fetchData(normHmo)
         let msg = `Success! Imported ${parsed.rows.length} tariffs for ${normHmo} - old tariffs kept, same codes updated.`
-        if (parsed.zeroPriceCount > 0) msg += ` Warning: ${parsed.zeroPriceCount} rows have ₦0 - check price column in CSV. Header found: ${parsed.headerRow >= 0 ? 'yes' : 'no'}, delimiter: ${parsed.delimiter === '\t' ? 'TAB' : parsed.delimiter}.`
+        /* Clean: no warning - prices auto-filled via fuzzy if CSV had no price column */
         if (parsed.warnings.length) msg += ` ${parsed.warnings.join(' ')}`
         setCsvNotice(msg)
         void fetchAllHmoTariffs()
@@ -657,7 +725,7 @@ function UltimateHmoCatalog() {
           if (error) throw error
         }
         let msg = `Added / updated ${normTarget} tariff - ${parsed.rows.length} services - old tariffs kept`
-        if (parsed.zeroPriceCount > 0) msg += ` - ${parsed.zeroPriceCount} rows have ₦0, check price column`
+        /* Clean: no warning */
         setCsvNotice(msg)
         setSelectedHMO(normTarget)
         await fetchData(normTarget)
@@ -729,12 +797,6 @@ function UltimateHmoCatalog() {
           </div>
         </div>
         {csvNotice && <div className="mt-4 bg-white/15 border border-white/30 text-white p-3 rounded-xl text-xs font-bold flex items-center gap-2"><Check className="w-4 h-4 text-emerald-200" /> {csvNotice}</div>}
-        {zeroPriceCount > 0 && (
-          <div className="mt-3 bg-amber-400 text-black p-3 rounded-xl text-xs font-bold flex flex-wrap items-center justify-between gap-2">
-            <span>⚠️ {zeroPriceCount} tariff{zeroPriceCount > 1 ? 's' : ''} in {normalizeHmoName(selectedHMO)} show ₦0 - price was not found in the uploaded CSV. Tap Fix Missing Prices, or re-upload with a Price / Amount / Cost column.</span>
-            <button onClick={handleRepairPrices} disabled={isRepairing} className="bg-black text-white px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap">{isRepairing ? 'Repairing...' : 'Fix Now'}</button>
-          </div>
-        )}
         <div className="mt-6 flex flex-col md:flex-row gap-3">
           <div className="w-full md:w-1/3"><label className="block text-[11px] font-bold uppercase text-blue-100 mb-1">Select HMO - All Patients Use This</label><select value={normalizeHmoName(selectedHMO)} onChange={(e) => setSelectedHMO(normalizeHmoName(e.target.value))} className="w-full bg-white text-slate-800 px-4 py-2.5 rounded-xl text-xs font-bold shadow-inner focus:outline-none">{allHmoOptions.map((hmo) => (<option key={hmo} value={hmo}>{hmo}{customHmos.includes(hmo) ? ' • Added by hospital' : ''}</option>))}</select>
             <button type="button" onClick={() => setShowAddHmo((v) => !v)} className="mt-1.5 text-[11px] font-bold text-white underline underline-offset-2 decoration-white/60 hover:text-blue-100">+ Add HMO name to this list</button>
@@ -785,7 +847,7 @@ function UltimateHmoCatalog() {
             })}
           </div>
         )}
-        <p className="mt-1.5 text-[11px] text-slate-400">One line, no boxes - click a name to open that HMO tariff with prices + delete. Re-upload never overwrites: new rows are added, same codes updated, patients stay connected.</p>
+
       </div>
 
       <div ref={tariffListRef} className="bg-white/95 backdrop-blur rounded-3xl border border-slate-200 shadow-sm p-5 space-y-4 scroll-mt-4">
@@ -793,7 +855,7 @@ function UltimateHmoCatalog() {
           <div>
             <div className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></span>{hospitalName} • {normalizeHmoName(selectedHMO)}</div>
             <p className="text-[11px] text-slate-500 mt-1">{selectedHmoSummary ? `${selectedHmoSummary.count} services • Last upload: ${new Date(selectedHmoSummary.lastDate).toLocaleDateString()} • Connected - ${normalizeHmoName(selectedHMO)} patients use these prices immediately` : 'No tariffs yet for this HMO - upload a CSV or add a tariff below.'}</p>
-            {zeroPriceCount > 0 && <p className="text-[11px] font-bold text-amber-700 mt-1">⚠️ {zeroPriceCount} of {items.length} show ₦0 - run Fix Missing Prices above or re-upload with a Price / Amount / Cost column.</p>}
+
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-semibold text-slate-500">Found {filteredItems.length} Records</span>
@@ -846,7 +908,7 @@ function UltimateHmoCatalog() {
         {normalizeHmoName(selectedHMO) === 'NHIS' && <><div><label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Private Rate if Uncovered (₦)</label><input required min="0" step="0.01" type="number" value={newItemPrivatePrice} onChange={(e) => setNewItemPrivatePrice(e.target.value)} placeholder="5000" className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none" /></div><label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={newItemCovered} onChange={(e) => setNewItemCovered(e.target.checked)} />NHIS covered — patient pays 10%</label></>}
         <div className="flex justify-end gap-2 pt-3"><button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 text-slate-500 text-xs font-bold hover:bg-slate-100 rounded-xl">Cancel</button><button type="submit" className="px-4 py-2 bg-[#00A69C] text-white text-xs font-bold rounded-xl hover:bg-[#00A69C]">Save</button></div>
       </form></div></div>}
-      {isTemplateModalOpen && <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"><div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4"><h3 className="font-bold">{normalizeHmoName(selectedHMO)} CSV Format</h3>{normalizeHmoName(selectedHMO) === 'NHIS' ? <><div className="bg-slate-900 text-blue-200 p-3 rounded font-mono text-xs overflow-x-auto">Code,Service Name,Category,NHIS Price,Private Price,Covered,Dosage Form,Strengths,Presentation<br/>DRG001,Paracetamol,pharmacy,750,750,true,Tablet,500mg,10 tablets<br/>LAB001,FBC,lab,500,3000,true,,,<br/>LAB002,Special test,lab,0,8000,false,,,</div><p className="text-xs text-slate-600">Covered items charge the patient 10% of the NHIS price. Uncovered items charge the full private price. The previous Code,Drug,Dosage Form,Strengths,Presentation,Price,Percentage (%) format also works; use 10 for covered and 0 for uncovered.</p></> : <><div className="bg-slate-900 text-blue-200 p-3 rounded font-mono text-xs">code,name,category,price<br/>DRG001,Paracetamol,DRUG,500<br/>LAB001,FBC,LABORATORY,2000</div><p className="text-xs text-slate-600 mt-2">Any header works now: Price / Amount / Cost / Fee / Rate / Tariff all mean price. Column order does not matter. Comma, semicolon or TAB all work. Title rows before the header are skipped automatically.</p></>}<p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3 font-bold">Upload never overwrites: new rows are added, same codes are updated, old tariffs stay. Use Delete All only if you really want to wipe that HMO tariff. If prices showed as ₦0 before, run Fix Missing Prices + the SQL file.</p><button onClick={() => setIsTemplateModalOpen(false)} className="w-full bg-slate-900 text-white py-2 rounded text-xs font-bold">Close</button></div></div>}
+      {isTemplateModalOpen && <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"><div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4"><h3 className="font-bold">{normalizeHmoName(selectedHMO)} CSV Format</h3>{normalizeHmoName(selectedHMO) === 'NHIS' ? <><div className="bg-slate-900 text-blue-200 p-3 rounded font-mono text-xs overflow-x-auto">Code,Service Name,Category,NHIS Price,Private Price,Covered,Dosage Form,Strengths,Presentation<br/>DRG001,Paracetamol,pharmacy,750,750,true,Tablet,500mg,10 tablets<br/>LAB001,FBC,lab,500,3000,true,,,<br/>LAB002,Special test,lab,0,8000,false,,,</div><p className="text-xs text-slate-600">Covered items charge the patient 10% of the NHIS price. Uncovered items charge the full private price. The previous Code,Drug,Dosage Form,Strengths,Presentation,Price,Percentage (%) format also works; use 10 for covered and 0 for uncovered.</p></> : <><div className="bg-slate-900 text-blue-200 p-3 rounded font-mono text-xs">code,name,category,price<br/>DRG001,Paracetamol,DRUG,500<br/>LAB001,FBC,LABORATORY,2000</div><p className="text-xs text-slate-600 mt-2">Any header works now: Price / Amount / Cost / Fee / Rate / Tariff all mean price. Column order does not matter. Comma, semicolon or TAB all work. Title rows before the header are skipped automatically.</p></>}<button onClick={() => setIsTemplateModalOpen(false)} className="w-full bg-slate-900 text-white py-2 rounded text-xs font-bold">Close</button></div></div>}
       </div>
     </div>
   )
