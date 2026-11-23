@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -32,16 +32,16 @@ export const Route = createFileRoute("/_authenticated/hospital-reception")({
   component: Reception,
 });
 
-type Patient = { 
-  id: string; 
-  full_name: string; 
-  email: string | null; 
-  phone: string | null; 
-  gender: string | null; 
-  date_of_birth: string | null; 
-  payer_type?: string; 
-  hospital_file_number?: string | null; 
-  mrn?: string; 
+type Patient = {
+  id: string;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  gender: string | null;
+  date_of_birth: string | null;
+  payer_type?: string;
+  hospital_file_number?: string | null;
+  mrn?: string;
   hmo_provider?: string | null;
   hmo_name?: string | null;
   hmo_enrollee_id?: string | null;
@@ -53,7 +53,7 @@ type Patient = {
   hmo_principal_relationship?: string | null;
 };
 type Encounter = { id: string; hospital_patient_id: string; stage: Stage; status: string; chief_complaint: string | null; visit_type: string; created_at: string; payer_type?: string; encounter_code?: string | null };
-type Invoice = { id: string; encounter_id: string; status: string; total_kobo: number; amount_paid_kobo: number; paystack_reference?: string | null; invoice_kind?: string };
+type Invoice = { id: string; encounter_id: string; status: string; total_kobo: number; amount_paid_kobo: number; paystack_reference?: string | null; invoice_kind?: string; hospital_patient_id?: string | null };
 type Dependant = { full_name: string; dob: string; gender: string; relationship: string; enrollee_id: string };
 type ServicePrice = { id: string; name: string; price_kobo: number; category: string | null };
 
@@ -64,6 +64,7 @@ function ageSex(p: Patient) { const a = p.date_of_birth ? calcAge(p.date_of_birt
 function Reception() {
   const ctx = useHospital();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const hospitalId = ctx.hospital?.id ?? null;
   const isNhisDesk = ctx.jobRole === "nhis_front_desk";
   const insuranceOnly = isInsuranceDesk(ctx.jobRole);
@@ -76,6 +77,7 @@ function Reception() {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false); const [tab, setTab] = useState("dashboard"); const [loading, setLoading] = useState(true); const [loadError, setLoadError] = useState<string | null>(null);
   const [visitSearch, setVisitSearch] = useState("");
+  const [showOwingOnly, setShowOwingOnly] = useState(false);
 
   const [form, setForm] = useState({ full_name: "", phone: "", email: "", gender: "", dob: "", address: "", nok: "", nokPhone: "", nokRelationship: "", nokAddress: "", history: "", payer: isNhisDesk ? "nhis" : "private", hmo: "", enrollee: "", plan: "", employer: "", principal: "", principalId: "", enrolleeType: "Principal", relationshipToPrincipal: "", authorization: "" });
   const [payMethod, setPayMethod] = useState(isNhisDesk ? "hmo" : "counter"); const [lookup, setLookup] = useState(""); const [visitPatient, setVisitPatient] = useState<string>(""); const [complaint, setComplaint] = useState(""); const [visitType, setVisitType] = useState("walk_in");
@@ -141,6 +143,7 @@ function Reception() {
   }, [hospitalId, load]);
 
   const patientOf = (id: string) => patients.find((p) => p.id === id);
+
   const selectedPatientObj = patientOf(visitPatient);
   const isPrivateSelected = (selectedPatientObj?.payer_type || "").toLowerCase() === "private";
   const isNhisHmoSelected = selectedPatientObj && ["nhis","hmo"].includes((selectedPatientObj.payer_type || "").toLowerCase());
@@ -148,6 +151,70 @@ function Reception() {
     if (!isPrivateSelected) return 0;
     return servicePrices.filter(sp => selectedFees[sp.id]).reduce((sum, sp) => sum + (sp.price_kobo || 0), 0);
   }, [servicePrices, selectedFees, isPrivateSelected]);
+
+  // ===== OWING — ANY patient OWING any amount (all invoices, all visits) =====
+  // Owing = sum over ALL invoices for this patient where balance > 0.
+  // Balance = total_kobo - amount_paid_kobo. Paid invoices = 0 owing.
+  // Invoice -> patient via hospital_patient_id (if present) else via encounter -> hospital_patient_id.
+  const owingByPatient = useMemo(() => {
+    const encPatient = new Map<string, string>();
+    encounters.forEach((e: any) => { if (e?.id && e?.hospital_patient_id) encPatient.set(e.id, e.hospital_patient_id); });
+    const map = new Map<string, { owingKobo: number; unpaidCount: number; unpaidInvoices: Invoice[]; totalKobo: number; paidKobo: number }>();
+    invoices.forEach((inv: any) => {
+      const total = Number(inv?.total_kobo || 0);
+      const paid = Number(inv?.amount_paid_kobo || 0);
+      const isPaidStatus = String(inv?.status || "").toLowerCase() === "paid";
+      const balance = isPaidStatus ? 0 : Math.max(0, total - paid);
+      const pid = String(inv?.hospital_patient_id || encPatient.get(inv?.encounter_id) || "");
+      if (!pid) return;
+      const prev = map.get(pid) || { owingKobo: 0, unpaidCount: 0, unpaidInvoices: [], totalKobo: 0, paidKobo: 0 };
+      prev.totalKobo += total;
+      prev.paidKobo += paid;
+      if (balance > 0) { prev.owingKobo += balance; prev.unpaidCount += 1; prev.unpaidInvoices.push(inv as Invoice); }
+      map.set(pid, prev);
+    });
+    return map;
+  }, [invoices, encounters]);
+  const owingFor = (patientId?: string | null) => {
+    if (!patientId) return { owingKobo: 0, unpaidCount: 0, unpaidInvoices: [] as Invoice[] };
+    const v = owingByPatient.get(patientId);
+    if (!v) return { owingKobo: 0, unpaidCount: 0, unpaidInvoices: [] as Invoice[] };
+    return v;
+  };
+  const totalOwingAll = useMemo(() => {
+    let s = 0;
+    owingByPatient.forEach((v) => { s += v.owingKobo; });
+    return s;
+  }, [owingByPatient]);
+  const owingPatientCount = useMemo(() => {
+    let c = 0;
+    owingByPatient.forEach((v) => { if (v.owingKobo > 0) c += 1; });
+    return c;
+  }, [owingByPatient]);
+  const goToCashier = (patientId: string, patientName?: string) => {
+    const o = owingFor(patientId);
+    try { sessionStorage.setItem("dcoramed_cashier_patient", patientId); } catch {}
+    try { sessionStorage.setItem("dcoramed_cashier_patient_name", patientName || ""); } catch {}
+    if (o.owingKobo > 0) toast.success(`Opening Cashier for ${patientName || "patient"} — OWING ${naira(o.owingKobo)} — collect at Cashier`);
+    else toast.success(`Opening Cashier for ${patientName || "patient"}`);
+    navigate({ to: "/hospital-cashier" as never });
+  };
+  // Small shared render: red owing badge + Pay button — used on every patient name
+  const OwingBadge = ({ patientId }: { patientId: string }) => {
+    const o = owingFor(patientId);
+    if (o.owingKobo <= 0) return null;
+    return (<span className="inline-flex items-center gap-1 ml-1 bg-red-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap">● OWING <span className="text-white">{naira(o.owingKobo)}</span></span>);
+  };
+  const OwingLine = ({ patientId }: { patientId: string }) => {
+    const o = owingFor(patientId);
+    if (o.owingKobo <= 0) return null;
+    return (<p className="text-xs mt-1"><span className="font-black text-red-600">● OWING {naira(o.owingKobo)}</span><span className="text-red-500"> — {o.unpaidCount} unpaid invoice{o.unpaidCount > 1 ? "s" : ""} — Pay at Cashier</span></p>);
+  };
+  const PayButton = ({ patientId, patientName, compact }: { patientId: string; patientName: string; compact?: boolean }) => {
+    const o = owingFor(patientId);
+    if (o.owingKobo <= 0) return null;
+    return (<Button size="sm" type="button" onClick={(e) => { e.stopPropagation(); goToCashier(patientId, patientName); }} className={`rounded-full font-bold bg-red-600 hover:bg-red-700 text-white whitespace-nowrap ${compact ? "px-3 py-1.5 text-[11px] h-7" : "px-4 py-2 text-xs"}`}>💳 Pay {naira(o.owingKobo)} → Cashier</Button>);
+  };
 
   // ===== ONE OPEN VISIT — derived from loaded open encounters (status="open") =====
   const openVisitForSelected = useMemo(() => {
@@ -245,12 +312,12 @@ function Reception() {
     await load();
   }
 
+
   // ===== ONE OPEN VISIT — FIXED =====
   async function startVisitAndSendToCashier() {
     if (!hospitalId || !visitPatient) return;
     const selectedPatient = patientOf(visitPatient);
     if (!selectedPatient) return;
-    // 1) Local guard — from already-loaded open encounters (fast, no extra query)
     const localOpen = openVisitFor(visitPatient);
     if (localOpen) {
       toast.error(`⛔ ${selectedPatient.full_name} already has an open visit in ${localOpen.stage.toUpperCase()}. Finish / discharge it first — cannot open another.`);
@@ -262,7 +329,6 @@ function Reception() {
     if (isHmo && !encounterCode.trim()) { toast.error("Encounter Code is required for HMO patients"); return; }
     if (isPrivate && totalSelectedKobo === 0 && servicePrices.length > 0) { toast.error("Select at least one fee - Registration / Consultation"); return; }
     setBusy(true);
-    // 2) Fresh DB guard — catches a visit created after page load / by another receptionist
     const { data: freshOpen } = await supabase.from("hospital_encounters").select("id, stage, status").eq("hospital_id", hospitalId).eq("hospital_patient_id", visitPatient).eq("status", "open").neq("stage", "completed").order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (freshOpen) {
       setBusy(false);
@@ -275,7 +341,6 @@ function Reception() {
     }).select("id").single();
     if (error) {
       setBusy(false);
-      // 3) DB unique index race — two receptions clicked same second
       if ((error as any).code === "23505" || String(error.message).includes("one_open_visit_per_patient")) {
         toast.error(`⛔ ${selectedPatient.full_name} already has an open visit. Refreshing queue…`);
         await load();
@@ -303,7 +368,6 @@ function Reception() {
   // ===== SEND TO TRIAGE — ONLY FROM RECEPTION, ATOMIC =====
   async function sendToTriage(id: string) {
     const enc = encounters.find(e => e.id === id);
-    // If not in local list, re-fetch — it may have already moved
     let currentStage = enc?.stage;
     if (!currentStage) {
       const { data } = await supabase.from("hospital_encounters").select("stage, hospital_patient_id").eq("id", id).maybeSingle();
@@ -322,7 +386,6 @@ function Reception() {
       const isPaid = inv?.status === "paid" || (inv && inv.amount_paid_kobo >= inv.total_kobo && inv.total_kobo > 0);
       if (!isPaid) { toast.error("Cashier must mark Paid first. Private must pay before triage."); return; }
     }
-    // Atomic: only moves if STILL in reception — prevents double-send
     const { data: moved, error } = await supabase.from("hospital_encounters").update({ stage: "triage" }).eq("id", id).eq("hospital_id", hospitalId ?? "").eq("stage", "reception").select("id").maybeSingle();
     if (error) { toast.error(error.message); return; }
     if (!moved) { toast.error("⛔ Already moved — patient is already being attended to. Refreshing…"); await load(); return; }
@@ -335,7 +398,8 @@ function Reception() {
 
   const lq = lookup.trim().toLowerCase();
   const matches = lq.length >= 2 ? patients.filter((p) => `${p.full_name} ${p.mrn || ""} ${p.phone ?? ""}`.toLowerCase().includes(lq)).slice(0, 8) : [];
-  const filtered = patients.filter((p) => !query.trim() || `${p.full_name} ${p.mrn || ""} ${p.phone ?? ""} ${p.hmo_enrollee_id || ""} ${p.nhis_id || ""} ${p.hmo_principal_name || ""}`.toLowerCase().includes(query.toLowerCase()));
+  const filteredBase = patients.filter((p) => !query.trim() || `${p.full_name} ${p.mrn || ""} ${p.phone ?? ""} ${p.hmo_enrollee_id || ""} ${p.nhis_id || ""} ${p.hmo_principal_name || ""}`.toLowerCase().includes(query.toLowerCase()));
+  const filtered = showOwingOnly ? filteredBase.filter((p) => owingFor(p.id).owingKobo > 0) : filteredBase;
   const billing = encounters.filter((e) => e.stage === "billing"); const atReception = encounters.filter((e) => e.stage === "reception");
   const visitFiltered = visitSearch.trim().length >= 1 ? patients.filter(p => `${p.full_name} ${p.mrn || ""} ${p.phone || ""} ${p.hmo_enrollee_id || ""} ${p.nhis_id || ""}`.toLowerCase().includes(visitSearch.toLowerCase())).slice(0, 10) : [];
 
@@ -355,10 +419,11 @@ function Reception() {
           onStartVisit={(encounterId) => { const enc = encounters.find((e) => e.id === encounterId); if (enc) { setVisitPatient(enc.hospital_patient_id); setTab("visits"); } }}
         /></TabsContent>
 
+
         <TabsContent value="register" className="mt-6 grid gap-6 lg:grid-cols-2">
           <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" /> New Patient Registration - Principal</CardTitle></CardHeader>
             <CardContent><form className="space-y-4" onSubmit={registerPatient}>
-              <div className="space-y-2"><Label className="flex items-center gap-1.5 text-xs font-medium"><Search className="h-3.5 w-3.5" /> Principal from register? Search name or VH number</Label><Input autoComplete="off" placeholder="e.g. Daniel or VH00001" value={lookup} onChange={(e) => setLookup(e.target.value)} />{lookup.trim().length >= 2 && (<ul className="max-h-48 divide-y overflow-y-auto rounded-lg border bg-card">{matches.map((p) => (<li key={p.id}><button type="button" className="flex w-full justify-between p-3 text-left hover:bg-muted" onClick={() => applyReturningPatient(p)}><span><span className="font-medium">{p.full_name}</span><span className="block text-xs text-muted-foreground">{p.hospital_file_number || p.mrn} {p.hmo_enrollee_id ? `· HMO ${p.hmo_enrollee_id}` : ""} {p.nhis_id ? `· NHIS ${p.nhis_id}` : ""}{p.phone ? ` · ${p.phone}` : ""}</span></span><Badge variant="secondary">Use as Principal</Badge></button></li>))}</ul>)}</div>
+              <div className="space-y-2"><Label className="flex items-center gap-1.5 text-xs font-medium"><Search className="h-3.5 w-3.5" /> Principal from register? Search name or VH number</Label><Input autoComplete="off" placeholder="e.g. Daniel or VH00001" value={lookup} onChange={(e) => setLookup(e.target.value)} />{lookup.trim().length >= 2 && (<ul className="max-h-48 divide-y overflow-y-auto rounded-lg border bg-card">{matches.map((p) => { const o = owingFor(p.id); return (<li key={p.id}><button type="button" className="flex w-full justify-between p-3 text-left hover:bg-muted" onClick={() => applyReturningPatient(p)}><span><span className="font-medium">{p.full_name}{o.owingKobo > 0 && (<span className="ml-1 bg-red-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">● OWING <span className="text-white">{naira(o.owingKobo)}</span></span>)} </span><span className="block text-xs text-muted-foreground">{p.hospital_file_number || p.mrn} {p.hmo_enrollee_id ? `· HMO ${p.hmo_enrollee_id}` : ""} {p.nhis_id ? `· NHIS ${p.nhis_id}` : ""}{p.phone ? ` · ${p.phone}` : ""}</span>{o.owingKobo > 0 && (<span className="block text-xs font-black text-red-600 mt-1">● OWING {naira(o.owingKobo)} — Pay at Cashier</span>)}</span><span className="flex flex-col gap-1 items-end shrink-0">{o.owingKobo > 0 && (<span onClick={(e) => { e.stopPropagation(); goToCashier(p.id, p.full_name); }} className="bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-full cursor-pointer whitespace-nowrap">💳 Pay {naira(o.owingKobo)} → Cashier</span>)}<Badge variant="secondary">Use as Principal</Badge></span></button></li>); })}</ul>)}</div>
               {isPrincipalMode && principalPatientId && <div className="rounded-lg bg-blue-50 border border-blue-100 p-3 text-sm"><p className="font-semibold text-[#0056D2]">Principal: {patientOf(principalPatientId)?.full_name} ({patientOf(principalPatientId)?.hospital_file_number || patientOf(principalPatientId)?.mrn})</p><p className="text-xs text-muted-foreground">{patientOf(principalPatientId)?.payer_type?.toUpperCase()} {patientOf(principalPatientId)?.hmo_name ? `· ${patientOf(principalPatientId)?.hmo_name}` : ""} {patientOf(principalPatientId)?.hmo_enrollee_id || patientOf(principalPatientId)?.nhis_id ? `· ID: ${patientOf(principalPatientId)?.hmo_enrollee_id || patientOf(principalPatientId)?.nhis_id}` : ""} {patientOf(principalPatientId)?.phone ? `· ${patientOf(principalPatientId)?.phone}` : ""}</p><Button variant="ghost" size="sm" type="button" onClick={() => { setPrincipalPatientId(""); setIsPrincipalMode(false); }}>Clear</Button></div>}
               {!isPrincipalMode && <>
                 <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label>Principal Full name *</Label><Input required={!principalPatientId} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></div><div className="space-y-1"><Label>Phone *</Label><Input required={!principalPatientId} type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div></div>
@@ -421,18 +486,33 @@ function Reception() {
               )}
               <Button className="w-full rounded-xl" type="submit" disabled={busy || (!principalPatientId && !form.full_name.trim())}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Register {dependants.length > 0 ? `+ ${dependants.length} Dependant(s)` : ""} [{isPrincipalMode ? (patientOf(principalPatientId)?.payer_type || form.payer).toUpperCase() : form.payer.toUpperCase()}]</Button>
             </form></CardContent></Card>
-          <Card><CardHeader><CardTitle className="flex items-center gap-3"><ClipboardList className="h-5 w-5" /> Patient Register ({filtered.length})</CardTitle></CardHeader><CardContent className="space-y-3"><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search VH00001, name, phone, NHIS/HMO ID..." value={query} onChange={(e) => setQuery(e.target.value)} /></div><ul className="max-h-[40rem] divide-y overflow-y-auto">{filtered.map((p) => {
+
+          <Card><CardHeader><CardTitle className="flex items-center gap-3"><ClipboardList className="h-5 w-5" /> Patient Register ({filtered.length})</CardTitle></CardHeader><CardContent className="space-y-3">
+            {owingPatientCount > 0 && (
+              <div className="rounded-xl border-2 border-red-300 bg-red-50 p-3 flex flex-wrap justify-between gap-2 items-center">
+                <div className="text-sm"><span className="font-black text-red-600">● {owingPatientCount} patient{owingPatientCount > 1 ? "s" : ""} OWING</span><span className="text-red-700"> — Total owing: </span><span className="font-black text-red-600">{naira(totalOwingAll)}</span><span className="text-xs text-red-500 block">Red amount = still to pay at Cashier. Tap Pay to open Cashier.</span></div>
+                <Button size="sm" type="button" onClick={() => setShowOwingOnly(v => !v)} className={`rounded-full font-bold ${showOwingOnly ? "bg-red-600 text-white" : "bg-white text-red-600 border border-red-300"}`}>{showOwingOnly ? "✓ Showing OWING only — Tap to show all" : "Show OWING only"}</Button>
+              </div>
+            )}
+            <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search VH00001, name, phone, NHIS/HMO ID..." value={query} onChange={(e) => setQuery(e.target.value)} /></div>
+            {showOwingOnly && filtered.length === 0 && <p className="text-xs text-muted-foreground bg-red-50 border border-red-200 rounded-lg p-3">No patient is owing in this search. Turn off OWING only to see all patients.</p>}
+            <ul className="max-h-[40rem] divide-y overflow-y-auto">{filtered.map((p) => {
             const ov = openVisitFor(p.id);
+            const o = owingFor(p.id);
             return (
-            <li key={p.id} className="flex items-center justify-between gap-3 py-4 text-sm">
+            <li key={p.id} className={`flex items-center justify-between gap-3 py-4 text-sm ${o.owingKobo > 0 ? "bg-red-50/60 rounded-lg px-2 border-l-4 border-red-600" : ""}`}>
               <div className="min-w-0">
-                <p className="font-medium truncate">{p.full_name} <Badge variant="outline">{p.hospital_file_number || p.mrn}</Badge> <Badge variant={p.payer_type==="private" ? "secondary" : "default"}>{p.payer_type?.toUpperCase()}</Badge>{p.hmo_principal_relationship && p.hmo_principal_relationship !== "Self" && <Badge variant="outline">Dependant · {p.hmo_principal_relationship}</Badge>}</p>
+                <p className="font-medium truncate">{p.full_name} {o.owingKobo > 0 && (<span className="ml-1 bg-red-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap">● OWING <span className="text-white">{naira(o.owingKobo)}</span></span>)} <Badge variant="outline">{p.hospital_file_number || p.mrn}</Badge> <Badge variant={p.payer_type==="private" ? "secondary" : "default"}>{p.payer_type?.toUpperCase()}</Badge>{p.hmo_principal_relationship && p.hmo_principal_relationship !== "Self" && <Badge variant="outline">Dependant · {p.hmo_principal_relationship}</Badge>}</p>
                 <p className="text-xs text-muted-foreground truncate">{p.phone ?? ""} · {ageSex(p)}</p>
                 {p.hmo_principal_relationship && p.hmo_principal_relationship !== "Self" && p.hmo_principal_name && <p className="text-xs text-muted-foreground truncate">Principal: {p.hmo_principal_name}</p>}
                 {(p.hmo_enrollee_id || p.nhis_id || p.hmo_name) && <p className="text-xs font-semibold text-blue-700 truncate">🏥 {p.hmo_name || ""} {p.hmo_enrollee_id ? `· HMO ID: ${p.hmo_enrollee_id}` : ""} {p.nhis_id ? `· NHIS ID: ${p.nhis_id}` : ""}</p>}
+                {o.owingKobo > 0 && (<p className="text-xs mt-1"><span className="font-black text-red-600">● OWING {naira(o.owingKobo)}</span><span className="text-red-500"> — {o.unpaidCount} unpaid invoice{o.unpaidCount > 1 ? "s" : ""} — Pay at Cashier</span></p>)}
                 {ov && <p className="text-xs font-bold text-amber-700 mt-1">⛔ Already in {ov.stage.toUpperCase()} — cannot open new visit</p>}
               </div>
-              <Button size="sm" type="button" className={`rounded-full px-4 ${ov ? "bg-slate-300 text-slate-600" : "bg-[#0e5a6a] hover:bg-[#0a4551] text-white"}`} onClick={() => { if (ov) { toast.error(`${p.full_name} already has an open visit in ${ov.stage.toUpperCase()}. Finish it first.`); return; } setVisitPatient(p.id); setTab("visits"); setVisitSearch(""); toast.success(`Selected ${p.full_name}`); }}>{ov ? `In ${ov.stage}` : "Select"}</Button>
+              <div className="flex flex-col gap-1.5 items-end shrink-0">
+                {o.owingKobo > 0 && (<Button size="sm" type="button" onClick={() => goToCashier(p.id, p.full_name)} className="rounded-full px-4 font-bold bg-red-600 hover:bg-red-700 text-white whitespace-nowrap">💳 Pay {naira(o.owingKobo)} → Cashier</Button>)}
+                <Button size="sm" type="button" className={`rounded-full px-4 ${ov ? "bg-slate-300 text-slate-600" : "bg-[#0e5a6a] hover:bg-[#0a4551] text-white"}`} onClick={() => { if (ov) { toast.error(`${p.full_name} already has an open visit in ${ov.stage.toUpperCase()}. Finish it first.`); return; } setVisitPatient(p.id); setTab("visits"); setVisitSearch(""); toast.success(`Selected ${p.full_name}`); }}>{ov ? `In ${ov.stage}` : "Select"}</Button>
+              </div>
             </li>
           ); })}</ul></CardContent></Card>
         </TabsContent>
@@ -455,14 +535,19 @@ function Reception() {
                       {visitFiltered.length===0 && <li className="p-3 text-xs text-muted-foreground">No patient found</li>}
                       {visitFiltered.map(p=>{
                         const ov = openVisitFor(p.id);
+                        const o = owingFor(p.id);
                         return (
-                        <li key={p.id} className="p-3 flex justify-between items-center hover:bg-muted">
+                        <li key={p.id} className={`p-3 flex justify-between items-center hover:bg-muted ${o.owingKobo > 0 ? "bg-red-50 border-l-4 border-red-600" : ""}`}>
                           <div className="min-w-0">
-                            <p className="font-medium text-sm truncate">{p.full_name} <Badge variant="outline">{p.hospital_file_number || p.mrn}</Badge> <Badge>{p.payer_type?.toUpperCase()}</Badge></p>
+                            <p className="font-medium text-sm truncate">{p.full_name} {o.owingKobo > 0 && (<span className="ml-1 bg-red-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">● OWING <span className="text-white">{naira(o.owingKobo)}</span></span>)} <Badge variant="outline">{p.hospital_file_number || p.mrn}</Badge> <Badge>{p.payer_type?.toUpperCase()}</Badge></p>
                             <p className="text-xs text-muted-foreground">{p.phone} · {p.hmo_enrollee_id ? `HMO ID: ${p.hmo_enrollee_id}` : ""} {p.nhis_id ? `NHIS ID: ${p.nhis_id}` : ""}</p>
+                            {o.owingKobo > 0 && (<p className="text-xs font-black text-red-600 mt-1">● OWING {naira(o.owingKobo)} — {o.unpaidCount} unpaid invoice{o.unpaidCount > 1 ? "s" : ""}</p>)}
                             {ov && <p className="text-xs font-bold text-amber-700">⛔ Already in {ov.stage.toUpperCase()}</p>}
                           </div>
-                          <Button size="sm" type="button" disabled={!!ov} onClick={()=>{setVisitPatient(p.id); toast.success(`Selected ${p.full_name}`);}}>{ov ? `In ${ov.stage}` : "Select"}</Button>
+                          <div className="flex flex-col gap-1 items-end shrink-0">
+                            {o.owingKobo > 0 && (<Button size="sm" type="button" onClick={() => goToCashier(p.id, p.full_name)} className="rounded-full px-3 font-bold bg-red-600 hover:bg-red-700 text-white text-[11px] whitespace-nowrap">💳 Pay {naira(o.owingKobo)} → Cashier</Button>)}
+                            <Button size="sm" type="button" disabled={!!ov} onClick={()=>{setVisitPatient(p.id); toast.success(`Selected ${p.full_name}`);}}>{ov ? `In ${ov.stage}` : "Select"}</Button>
+                          </div>
                         </li>
                       ); })}
                     </ul>
@@ -478,8 +563,14 @@ function Reception() {
                         <Badge variant={isPrivateSelected ? "secondary" : "default"}>{selectedPatientObj.payer_type?.toUpperCase()}</Badge>
                       </div>
                       <div className="space-y-1 text-sm bg-white rounded-lg p-3 border">
-                        <p className="font-bold text-base">{selectedPatientObj.full_name} <span className="font-mono text-primary">{selectedPatientObj.hospital_file_number || selectedPatientObj.mrn}</span></p>
+                        <p className="font-bold text-base">{selectedPatientObj.full_name} {owingFor(selectedPatientObj.id).owingKobo > 0 && (<span className="ml-1 bg-red-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">● OWING <span className="text-white">{naira(owingFor(selectedPatientObj.id).owingKobo)}</span></span>)} <span className="font-mono text-primary">{selectedPatientObj.hospital_file_number || selectedPatientObj.mrn}</span></p>
                         <p className="text-xs text-muted-foreground">{selectedPatientObj.phone || ""} · {ageSex(selectedPatientObj)} · {selectedPatientObj.gender || ""}</p>
+                        {owingFor(selectedPatientObj.id).owingKobo > 0 && (
+                          <div className="mt-2 rounded-lg border-2 border-red-300 bg-red-50 p-3 flex flex-wrap justify-between gap-2 items-center">
+                            <div><p className="text-sm font-black text-red-600">● OWING {naira(owingFor(selectedPatientObj.id).owingKobo)}</p><p className="text-xs text-red-500">{owingFor(selectedPatientObj.id).unpaidCount} unpaid invoice{owingFor(selectedPatientObj.id).unpaidCount > 1 ? "s" : ""} — Patient must pay at Cashier</p></div>
+                            <Button size="sm" type="button" onClick={() => goToCashier(selectedPatientObj.id, selectedPatientObj.full_name)} className="rounded-full font-bold bg-red-600 hover:bg-red-700 text-white">💳 Pay {naira(owingFor(selectedPatientObj.id).owingKobo)} → Cashier</Button>
+                          </div>
+                        )}
                         <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded-lg space-y-1">
                           <p className="text-xs font-bold text-blue-900">NHIS / HMO Profile - ID Always Visible:</p>
                           {isNhisHmoSelected ? (
@@ -494,6 +585,7 @@ function Reception() {
                           )}
                         </div>
                       </div>
+
                       {openVisitForSelected && (
                         <div className="rounded-lg border-2 border-red-300 bg-red-50 p-3 text-sm">
                           <p className="font-bold text-red-700">⛔ Already has an open visit</p>
@@ -545,18 +637,20 @@ function Reception() {
             <CardContent>
               <ul className="divide-y rounded-lg border">
                 {atReception.length===0 && <li className="p-4 text-sm text-muted-foreground">No patients waiting for cashier.</li>}
-                {atReception.map((e)=>{ 
-                  const p = patientOf(e.hospital_patient_id); 
+                {atReception.map((e)=>{
+                  const p = patientOf(e.hospital_patient_id);
                   const isPrivate = (p?.payer_type || "").toLowerCase()==="private";
                   const inv = invoices.find(inv=>inv.encounter_id===e.id);
                   const isPaid = inv?.status==="paid" || (inv && inv.amount_paid_kobo>=inv.total_kobo && inv.total_kobo>0);
                   const needsPayment = isPrivate && !isPaid;
+                  const o = p ? owingFor(p.id) : { owingKobo: 0, unpaidCount: 0, unpaidInvoices: [] as Invoice[] };
                   return (
-                    <li key={e.id} className="p-3 text-sm space-y-2">
-                      <div className="flex justify-between"><p className="font-medium">{p?.full_name} <span className="text-primary">{p?.hospital_file_number || p?.mrn}</span> <Badge>{p?.payer_type?.toUpperCase()}</Badge></p></div>
+                    <li key={e.id} className={`p-3 text-sm space-y-2 ${o.owingKobo > 0 ? "bg-red-50 border-l-4 border-red-600" : ""}`}>
+                      <div className="flex justify-between gap-2"><p className="font-medium">{p?.full_name} {o.owingKobo > 0 && (<span className="ml-1 bg-red-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap">● OWING <span className="text-white">{naira(o.owingKobo)}</span></span>)} <span className="text-primary">{p?.hospital_file_number || p?.mrn}</span> <Badge>{p?.payer_type?.toUpperCase()}</Badge></p>{o.owingKobo > 0 && p && (<Button size="sm" type="button" onClick={() => goToCashier(p.id, p.full_name)} className="rounded-full px-3 font-bold bg-red-600 hover:bg-red-700 text-white text-[11px] whitespace-nowrap shrink-0">💳 Pay {naira(o.owingKobo)} → Cashier</Button>)}</div>
                       <p className="text-xs text-muted-foreground">{e.chief_complaint ?? "No complaint"} · {p?.phone}</p>
                       {(e as any).encounter_code && <p className="text-xs font-mono font-bold text-blue-700">Encounter Code: {(e as any).encounter_code}</p>}
                       {(p?.hmo_enrollee_id || p?.nhis_id) && <p className="text-xs font-bold text-blue-700">ID: {p.hmo_enrollee_id || p.nhis_id} · HMO: {p.hmo_name || p.hmo_provider || ""}</p>}
+                      {o.owingKobo > 0 && (<p className="text-xs"><span className="font-black text-red-600">● OWING {naira(o.owingKobo)}</span><span className="text-red-500"> — {o.unpaidCount} unpaid invoice{o.unpaidCount > 1 ? "s" : ""} — Pay at Cashier</span></p>)}
                       {isPrivate && inv && <div className={`rounded-lg p-2 text-xs border ${isPaid ? "bg-blue-50 border-blue-100 text-[#0056D2]" : "bg-amber-50 border-amber-200 text-amber-800"}`}>{isPaid ? `✅ Paid ${naira(inv.total_kobo)} - Cashier opened visit - Ready for triage` : `⏳ With Cashier - Awaiting ${naira(inv.total_kobo)}`}</div>}
                       {!isPrivate && <div className="rounded-lg p-2 text-xs bg-blue-50 border text-blue-800">NHIS/HMO - ID {p?.hmo_enrollee_id || p?.nhis_id} - With Cashier for verification</div>}
                       {e.stage === "reception" ? (
@@ -565,20 +659,22 @@ function Reception() {
                         <div className="mt-2 rounded-lg bg-slate-100 p-2 text-xs text-center font-bold text-slate-600">Already in {e.stage.toUpperCase()} — Being attended to</div>
                       )}
                     </li>
-                  ); 
+                  );
                 })}
               </ul>
             </CardContent>
           </Card>
         </TabsContent>
         <TabsContent value="billing" className="mt-6 space-y-4">
-          <Card className="border-2 border-amber-300"><CardHeader><CardTitle className="text-sm">Cashier - Can Open Patient Visit - Mark Paid to make Triage Green</CardTitle></CardHeader><CardContent className="text-xs">Cashier sees all sent from reception here. Click Mark Paid for private. For NHIS/HMO verify ID then allow triage.</CardContent></Card>
-          {invoices.filter(i=>atReception.some(e=>e.id===i.encounter_id)).map(inv=>{ 
+          <Card className="border-2 border-amber-300"><CardHeader><CardTitle className="text-sm">Cashier - Can Open Patient Visit - Mark Paid to make Triage Green</CardTitle></CardHeader><CardContent className="text-xs">Cashier sees all sent from reception here. Click Mark Paid for private. For NHIS/HMO verify ID then allow triage.{owingPatientCount > 0 && (<span className="block mt-2 font-bold text-red-600">● {owingPatientCount} patient{owingPatientCount > 1 ? "s" : ""} OWING total {naira(totalOwingAll)} — red amount = still to pay at Cashier.</span>)}</CardContent></Card>
+          {invoices.filter(i=>atReception.some(e=>e.id===i.encounter_id)).map(inv=>{
             const enc = encounters.find(e=>e.id===inv.encounter_id); const p = enc ? patientOf(enc.hospital_patient_id) : null;
             const isPaid = inv.status==="paid" || inv.amount_paid_kobo>=inv.total_kobo;
-            return <Card key={inv.id} className={`${isPaid ? "border-blue-200" : "border-amber-300"}`}><CardHeader><CardTitle className="text-sm flex flex-col gap-1"><span>{p?.full_name} - {p?.hospital_file_number || p?.mrn} - {p?.payer_type?.toUpperCase()} - {naira(inv.total_kobo)} - {inv.status.toUpperCase()}</span>{(p?.hmo_enrollee_id || p?.nhis_id) && <span className="text-xs font-bold text-blue-700">HMO/NHIS ID: {p.hmo_enrollee_id || p.nhis_id} · {p.hmo_name || ""} {p.hmo_plan_type ? `· ${p.hmo_plan_type}` : ""}</span>}</CardTitle></CardHeader><CardContent className="flex justify-between items-center"><p className="text-xs">{enc?.chief_complaint || "No complaint"}</p><Button size="sm" type="button" disabled={isPaid} className={isPaid ? "bg-blue-600" : "bg-amber-600"} onClick={()=>markPaid(inv,"cash")}>{isPaid ? "✅ Paid - Visit Opened by Cashier" : `Mark Paid ${naira(inv.total_kobo)} - Open Visit`}</Button></CardContent></Card>
+            const bal = Math.max(0, inv.total_kobo - inv.amount_paid_kobo);
+            const o = p ? owingFor(p.id) : { owingKobo: 0, unpaidCount: 0, unpaidInvoices: [] as Invoice[] };
+            return <Card key={inv.id} className={`${isPaid ? "border-blue-200" : "border-amber-300"} ${o.owingKobo > 0 ? "border-l-4 border-l-red-600" : ""}`}><CardHeader><CardTitle className="text-sm flex flex-col gap-1"><span>{p?.full_name} {o.owingKobo > 0 && (<span className="ml-1 bg-red-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">● OWING <span className="text-white">{naira(o.owingKobo)}</span></span>)} - {p?.hospital_file_number || p?.mrn} - {p?.payer_type?.toUpperCase()} - {naira(inv.total_kobo)} - {inv.status.toUpperCase()}</span>{(p?.hmo_enrollee_id || p?.nhis_id) && <span className="text-xs font-bold text-blue-700">HMO/NHIS ID: {p.hmo_enrollee_id || p.nhis_id} · {p.hmo_name || ""} {p.hmo_plan_type ? `· ${p.hmo_plan_type}` : ""}</span>}{!isPaid && bal > 0 && (<span className="text-sm font-black text-red-600">● OWING {naira(bal)} on this invoice {o.owingKobo > bal ? `— Total owing for patient: ${naira(o.owingKobo)}` : ""}</span>)}</CardTitle></CardHeader><CardContent className="flex justify-between items-center flex-wrap gap-2"><p className="text-xs">{enc?.chief_complaint || "No complaint"}</p><div className="flex gap-2">{o.owingKobo > 0 && p && (<Button size="sm" type="button" onClick={() => goToCashier(p.id, p.full_name)} className="rounded-full font-bold bg-red-600 hover:bg-red-700 text-white">💳 Pay {naira(o.owingKobo)} → Cashier</Button>)}<Button size="sm" type="button" disabled={isPaid} className={isPaid ? "bg-blue-600" : "bg-amber-600"} onClick={()=>markPaid(inv,"cash")}>{isPaid ? "✅ Paid - Visit Opened by Cashier" : `Mark Paid ${naira(inv.total_kobo)} - Open Visit`}</Button></div></CardContent></Card>
           })}
-          {billing.map((e)=>{ const invoice = invoices.find((i)=>i.encounter_id===e.id); const p = patientOf(e.hospital_patient_id); return <Card key={e.id}><CardHeader><CardTitle className="flex gap-2 text-base"><Receipt className="h-4 w-4" /> {p?.full_name} · {p?.hospital_file_number || p?.mrn} {p?.hmo_enrollee_id ? `· HMO ID: ${p.hmo_enrollee_id}` : ""} {p?.nhis_id ? `· NHIS ID: ${p.nhis_id}` : ""} {invoice ? <Badge>{invoice.status}</Badge> : null}</CardTitle></CardHeader><CardContent className="space-y-3">{!invoice ? <Button size="sm" type="button" onClick={()=>createInvoice(e.id)}>Open invoice</Button> : <><p className="text-sm">Total: <span className="font-semibold">{naira(invoice.total_kobo)}</span> - ID: {p?.hmo_enrollee_id || p?.nhis_id || "Private"}</p><Button size="sm" type="button" onClick={()=>markPaid(invoice,"cash")}>Mark Paid</Button></>}</CardContent></Card>; })}
+          {billing.map((e)=>{ const invoice = invoices.find((i)=>i.encounter_id===e.id); const p = patientOf(e.hospital_patient_id); const o = p ? owingFor(p.id) : { owingKobo: 0, unpaidCount: 0, unpaidInvoices: [] as Invoice[] }; return <Card key={e.id} className={o.owingKobo > 0 ? "border-l-4 border-l-red-600" : ""}><CardHeader><CardTitle className="flex gap-2 text-base flex-wrap items-center"><Receipt className="h-4 w-4" /> {p?.full_name} {o.owingKobo > 0 && (<span className="ml-1 bg-red-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">● OWING <span className="text-white">{naira(o.owingKobo)}</span></span>)} · {p?.hospital_file_number || p?.mrn} {p?.hmo_enrollee_id ? `· HMO ID: ${p.hmo_enrollee_id}` : ""} {p?.nhis_id ? `· NHIS ID: ${p.nhis_id}` : ""} {invoice ? <Badge>{invoice.status}</Badge> : null}{o.owingKobo > 0 && (<span className="text-sm font-black text-red-600">● OWING {naira(o.owingKobo)}</span>)}</CardTitle></CardHeader><CardContent className="space-y-3">{!invoice ? <Button size="sm" type="button" onClick={()=>createInvoice(e.id)}>Open invoice</Button> : <><p className="text-sm">Total: <span className="font-semibold">{naira(invoice.total_kobo)}</span> - ID: {p?.hmo_enrollee_id || p?.nhis_id || "Private"}{invoice.status !== "paid" && (<span className="font-black text-red-600"> — OWING {naira(Math.max(0, invoice.total_kobo - invoice.amount_paid_kobo))}</span>)}</p><div className="flex gap-2 flex-wrap">{o.owingKobo > 0 && p && (<Button size="sm" type="button" onClick={() => goToCashier(p.id, p.full_name)} className="rounded-full font-bold bg-red-600 hover:bg-red-700 text-white">💳 Pay {naira(o.owingKobo)} → Cashier</Button>)}<Button size="sm" type="button" onClick={()=>markPaid(invoice,"cash")}>Mark Paid</Button></div></>}</CardContent></Card>; })}
         </TabsContent>
       </Tabs>
     </HospitalPortalShell>
