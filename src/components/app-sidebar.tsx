@@ -16,7 +16,7 @@ import { useState, useEffect } from "react";
 import { useWorkspaceNavigation } from "@/components/workspace-navigation";
 import { useHospital } from "@/hooks/use-hospital";
 
-type Item = { title: string; to: string; search?: { tab: string }; icon?: React.ComponentType<{ className?: string }>; isDropdown?: boolean; options?: Item[] };
+type Item = { title: string; to: string; search?: { tab: string }; icon?: React.ComponentType<{ className?: string }>; isDropdown?: boolean; options?: Item[]; showOnlineDot?: boolean };
 type Group = { label: string; items: Item[] };
 
 const MENUS: Record<string, Group[]> = {
@@ -40,6 +40,7 @@ const MENUS: Record<string, Group[]> = {
   doctor: [
     { label: "Practice", items: [
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "Staff Chat", to: "/hospital-staff-chat", icon: MessageSquare, showOnlineDot: true },
       { title: "Booking Inbox", to: "/booking-inbox", icon: Inbox },
       { title: "My Appointments", to: "/appointments", icon: CalendarDays },
       { title: "My Patients", to: "/patients", icon: Users },
@@ -49,10 +50,11 @@ const MENUS: Record<string, Group[]> = {
       { title: "Messages", to: "/messages", icon: MessageSquare },
     ]},
   ],
-  nurse: [ { label: "Care", items: [ { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard }, ]}, ],
+  nurse: [ { label: "Care", items: [ { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard }, { title: "Staff Chat", to: "/hospital-staff-chat", icon: MessageSquare, showOnlineDot: true }, ]}, ],
   hmo: [
     { label: "Health plan", items: [
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "Staff Chat", to: "/hospital-staff-chat", icon: MessageSquare, showOnlineDot: true },
       { title: "HMO Claims", to: "/hmo-claims", icon: FileText },
       { title: "Payments & Receipts", to: "/payments", icon: Receipt },
     ]},
@@ -60,6 +62,7 @@ const MENUS: Record<string, Group[]> = {
   hospital_pharmacy: [
     { label: "Pharmacy Workspace", items: [
       { title: "📊 Dashboard", to: "/hospital-pharmacy", search: { tab: "dashboard" }, icon: LayoutDashboard },
+      { title: "Staff Chat", to: "/hospital-staff-chat", icon: MessageSquare, showOnlineDot: true },
       { title: "🆕 New — Need Vetting", to: "/hospital-pharmacy", search: { tab: "new" }, icon: Pill },
       { title: "⏳ Pending Dispensing", to: "/hospital-pharmacy", search: { tab: "pending" }, icon: ClipboardList },
       { title: "✅ Paid / Dispensed", to: "/hospital-pharmacy", search: { tab: "paid" }, icon: CheckCircle2 },
@@ -71,6 +74,7 @@ const MENUS: Record<string, Group[]> = {
     { label: "NHIS / HMO Workspace", items: [
       { title: "🏥 NHIS Front Desk", to: "/hospital-nhis-desk", search: { tab: "frontdesk" }, icon: ClipboardList },
       { title: "📊 Dashboard", to: "/hospital-nhis-desk", search: { tab: "dashboard" }, icon: LayoutDashboard },
+      { title: "Staff Chat", to: "/hospital-staff-chat", icon: MessageSquare, showOnlineDot: true },
       { title: "🔍 Vetting (Real Queue)", to: "/hospital-nhis-desk", search: { tab: "vetting" }, icon: ShieldCheck },
       { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" }, icon: Users },
       { title: "📜 Approval History", to: "/hospital-nhis-desk", search: { tab: "history" }, icon: ScrollText },
@@ -87,6 +91,7 @@ const MENUS: Record<string, Group[]> = {
   hospital: [
     { label: "Hospital Core - 26 Modules OPEN", items: [
       { title: "Workflow Hub", to: "/hospital", icon: Building2 },
+      { title: "Staff Chat", to: "/hospital-staff-chat", icon: MessageSquare, showOnlineDot: true },
       { title: "Hospital Modules", to: "/hospital-modules", icon: Boxes },
       { title: "IT Dashboard", to: "/hospital-it-dashboard", icon: Server },
       { title: "Hospital Admin", to: "/hospital-admin", icon: ShieldCheck },
@@ -141,6 +146,7 @@ const MENUS: Record<string, Group[]> = {
   hospital_desk: [
     { label: "Cashier", items: [
       { title: "Dashboard", to: "/hospital-reception", icon: LayoutDashboard },
+      { title: "Staff Chat", to: "/hospital-staff-chat", icon: MessageSquare, showOnlineDot: true },
       { title: "Patient Monitoring", to: "/hospital-icu", icon: HeartPulse },
       { title: "Billing", to: "/hospital-billing", icon: Calculator, isDropdown: true, options: [
         { title: "Billing Dashboard", to: "/hospital-billing" },
@@ -163,6 +169,7 @@ const MENUS: Record<string, Group[]> = {
   hospital_nhis: [
     { label: "NHIS / HMO", items: [
       { title: "🏥 NHIS Front Desk", to: "/hospital-nhis-desk", search: { tab: "frontdesk" }, icon: ClipboardList },
+      { title: "Staff Chat", to: "/hospital-staff-chat", icon: MessageSquare, showOnlineDot: true },
       { title: "📊 NHIS Desk Dashboard", to: "/hospital-nhis-desk", search: { tab: "dashboard" }, icon: LayoutDashboard },
       { title: "🔍 Vetting (Real Queue)", to: "/hospital-nhis-desk", search: { tab: "vetting" }, icon: ShieldCheck },
       { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" }, icon: Users },
@@ -178,6 +185,7 @@ const MENUS: Record<string, Group[]> = {
   hospital_doctor: [
     { label: "Hospital", items: [
       { title: "Doctor Dashboard", to: "/hospital-doctor", icon: LayoutDashboard },
+      { title: "Staff Chat", to: "/hospital-staff-chat", icon: MessageSquare, showOnlineDot: true },
       { title: "Doctor Workstation", to: "/hospital-doctor-dashboard", icon: Stethoscope },
       { title: "Admissions", to: "/hospital-admissions", icon: BedDouble },
       { title: "Bed Spaces", to: "/hospital-wards", icon: BedDouble },
@@ -187,6 +195,7 @@ const MENUS: Record<string, Group[]> = {
   hospital_nurse: [
     { label: "Hospital", items: [
       { title: "Nurse Dashboard", to: "/hospital-nurse-dashboard", icon: LayoutDashboard },
+      { title: "Staff Chat", to: "/hospital-staff-chat", icon: MessageSquare, showOnlineDot: true },
       { title: "Nurse Workstation", to: "/hospital-nurse", icon: HeartPulse },
       { title: "Injection & IV", to: "/hospital-injections", icon: Syringe },
       { title: "Oxygen", to: "/hospital-oxygen", icon: Wind },
@@ -200,6 +209,7 @@ const MENUS: Record<string, Group[]> = {
   facility: [
     { label: "Fulfilment", items: [
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "Staff Chat", to: "/hospital-staff-chat", icon: MessageSquare, showOnlineDot: true },
       { title: "New Prescriptions", to: "/pharmacy/new", icon: ClipboardList },
       { title: "Pending Orders", to: "/pharmacy/pending", icon: Package },
       { title: "Completed Orders", to: "/pharmacy/completed", icon: CheckCircle2 },
@@ -208,12 +218,14 @@ const MENUS: Record<string, Group[]> = {
   lab: [
     { label: "Diagnostics", items: [
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "Staff Chat", to: "/hospital-staff-chat", icon: MessageSquare, showOnlineDot: true },
       { title: "Lab Order Queue", to: "/lab-orders", icon: FlaskConical },
     ]},
   ],
   admin: [
     { label: "Administration", items: [
       { title: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+      { title: "Staff Chat", to: "/hospital-staff-chat", icon: MessageSquare, showOnlineDot: true },
       { title: "Master Control Panel", to: "/admin-hospitals", icon: Globe2 },
       { title: "Verification Queue", to: "/admin-verification", icon: BadgeCheck },
       { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
@@ -247,16 +259,16 @@ function isItemActive(item: Item, pathname: string, searchTab: string | undefine
   return current === item.search.tab;
 }
 
-function MenuItemWithDropdown({ item, active, collapsed, pathname, searchTab }: { item: Item; active: boolean; collapsed: boolean; pathname: string; searchTab?: string }) {
+function MenuItemWithDropdown({ item, active, collapsed, pathname, searchTab, isOnline }: { item: Item; active: boolean; collapsed: boolean; pathname: string; searchTab?: string; isOnline?: boolean }) {
   const [expanded, setExpanded] = useState(active);
   useEffect(() => { if (active) setExpanded(true); }, [active]);
   if (item.isDropdown) return <SidebarMenuItem>
     <SidebarMenuButton onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent">
       {item.icon && <item.icon className="h-4 w-4" />}<span>{item.title}</span><ChevronDown className={`ml-auto h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
     </SidebarMenuButton>
-    {expanded && !collapsed && <SidebarMenu className="ml-3 border-l border-sidebar-border pl-2">{item.options?.map((option) => <MenuItemWithDropdown key={option.title} item={option} active={isItemActive(option, pathname, searchTab)} collapsed={false} pathname={pathname} searchTab={searchTab} />)}</SidebarMenu>}
+    {expanded && !collapsed && <SidebarMenu className="ml-3 border-l border-sidebar-border pl-2">{item.options?.map((option) => <MenuItemWithDropdown key={option.title} item={option} active={isItemActive(option, pathname, searchTab)} collapsed={false} pathname={pathname} searchTab={searchTab} isOnline={isOnline} />)}</SidebarMenu>}
   </SidebarMenuItem>;
-  const content = <>{item.icon && <item.icon className="h-4 w-4 shrink-0" />}<span className="whitespace-normal">{item.title}</span></>;
+  const content = <>{item.icon && <span className="relative shrink-0"><item.icon className="h-4 w-4 shrink-0" />{item.showOnlineDot ? <span title={isOnline ? "Online" : "Offline"} className={`absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border-2 border-white ${isOnline ? "bg-emerald-500 animate-pulse" : "bg-slate-300"}`} /> : null}</span>}<span className="whitespace-normal">{item.title}</span>{item.showOnlineDot ? <span title={isOnline ? "Online" : "Offline"} className={`ml-auto h-2.5 w-2.5 shrink-0 rounded-full ${isOnline ? "bg-emerald-500 ring-2 ring-emerald-200 animate-pulse" : "bg-slate-300"}`} /> : null}</>;
   return <SidebarMenuItem><SidebarMenuButton asChild isActive={active} tooltip={item.title} className="h-auto min-h-9 text-sidebar-foreground hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground">{item.search ? <Link to={item.to} search={item.search} className="flex gap-3 px-3">{content}</Link> : <Link to={item.to} className="flex gap-3 px-3">{content}</Link>}</SidebarMenuButton></SidebarMenuItem>;
 }
 
@@ -269,6 +281,14 @@ export function AppSidebar() {
   const { primaryRole, profile, user, signOut } = useAuth();
   const { isHospital } = useHospitalAccount();
   const hospital = useHospital();
+  const [isOnline, setIsOnline] = useState(() => typeof navigator !== "undefined" ? navigator.onLine : true);
+  useEffect(() => {
+    const on = () => setIsOnline(true);
+    const off = () => setIsOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
+  }, []);
   let key = menuKeyFor(primaryRole);
   if (isHospital && key === "doctor") key = "hospital_doctor";
   if (isHospital && key === "nurse") key = "hospital_nurse";
@@ -292,11 +312,11 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent className="gap-1 py-2">
         {isFlatWorkspace ? (
-          <SidebarGroup className="py-1.5"><SidebarGroupLabel className="px-3 text-[11px] font-black uppercase tracking-widest">{isNhis ? "NHIS / HMO Workspace" : "Pharmacy Workspace"}</SidebarGroupLabel><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => (<MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} searchTab={searchTab} />))}</SidebarMenu></SidebarGroupContent></SidebarGroup>
+          <SidebarGroup className="py-1.5"><SidebarGroupLabel className="px-3 text-[11px] font-black uppercase tracking-widest">{isNhis ? "NHIS / HMO Workspace" : "Pharmacy Workspace"}</SidebarGroupLabel><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => (<MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} searchTab={searchTab} isOnline={isOnline} />))}</SidebarMenu></SidebarGroupContent></SidebarGroup>
         ) : key === "hospital_doctor" ? (
-          <SidebarGroup className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => <MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} searchTab={searchTab} />)}</SidebarMenu></SidebarGroupContent></SidebarGroup>
+          <SidebarGroup className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => <MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} searchTab={searchTab} isOnline={isOnline} />)}</SidebarMenu></SidebarGroupContent></SidebarGroup>
         ) : (
-          groups.map((group) => <SidebarGroup key={group.label} className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2"><MenuItemWithDropdown item={{ title: group.label, to: "", icon: ROLE_ICON[key], isDropdown: true, options: group.items }} active={group.items.some((item) => isActive(item))} collapsed={collapsed} pathname={pathname} searchTab={searchTab} /></SidebarMenu></SidebarGroupContent></SidebarGroup>)
+          groups.map((group) => <SidebarGroup key={group.label} className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2"><MenuItemWithDropdown item={{ title: group.label, to: "", icon: ROLE_ICON[key], isDropdown: true, options: group.items }} active={group.items.some((item) => isActive(item))} collapsed={collapsed} pathname={pathname} searchTab={searchTab} isOnline={isOnline} /></SidebarMenu></SidebarGroupContent></SidebarGroup>)
         )}
         {!isFlatWorkspace && <div ref={workspaceNavigation?.setTarget} className="group-data-[collapsible=icon]:hidden" />}
       </SidebarContent>
