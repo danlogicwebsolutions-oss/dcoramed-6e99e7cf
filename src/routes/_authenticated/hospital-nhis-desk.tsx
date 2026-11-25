@@ -59,6 +59,11 @@ function deptForDiag(d: any): "LAB" | "RADIOLOGY" {
 }
 const naira = (k: number) => `\u20A6${(k / 100).toLocaleString()}`;
 const cleanMed = (s: string) => String(s || "").replace(/\s{2,}/g, " ").trim();
+// Chief Complaint must stay EMPTY when Front Desk sends a patient to Vitals.
+// Old code wrote "NHIS/HMO Front Desk — Vitals (...)" into chief_complaint, and the
+// doctor then saw that routing label as the patient's complaint. Never write it.
+// cleanChiefComplaint also strips that legacy label from old encounters on display.
+const cleanChiefComplaint = (v: any) => { const s = String(v || "").trim(); if (!s) return ""; if (/NHIS\/HMO Front Desk/i.test(s)) return ""; return s; };
 function getAge(dob?: string | null): number | null {
   if (!dob) return null;
   const d = new Date(dob);
@@ -281,7 +286,7 @@ function NhisDesk() {
       const { data: existing } = await supabase.from("hospital_encounters").select("id").eq("hospital_id", hospitalId).eq("hospital_patient_id", patient.id).gte("created_at", `${todayStr}T00:00:00`).in("stage", ["triage", "vitals", "waiting_vitals", "waiting_triage"]).limit(1).maybeSingle();
       if (existing?.id) { markSentToVitals(patient.id); if (!opts?.silent) alert(`✓ ${patient.full_name} is already in Vitals queue today.`); return existing.id; }
       const payer = getPayer({ payer_type: patient.payer_type }, patient);
-      const { data, error } = await supabase.from("hospital_encounters").insert({ hospital_id: hospitalId, hospital_patient_id: patient.id, stage: "triage", status: "waiting_vitals", chief_complaint: `NHIS/HMO Front Desk — Vitals (${payer.toUpperCase()})`, payer_type: payer, created_by: staffName } as any).select("id").single();
+      const { data, error } = await supabase.from("hospital_encounters").insert({ hospital_id: hospitalId, hospital_patient_id: patient.id, stage: "triage", status: "waiting_vitals", chief_complaint: null, payer_type: payer, // Leave complaint EMPTY — nurse/doctor fills the real complaint. Do NOT write a Front Desk label here. created_by: staffName } as any).select("id").single();
       if (error) throw error;
       markSentToVitals(patient.id);
       if (!opts?.silent) alert(`✓ ${patient.full_name} sent to Vitals / Triage.`);
@@ -289,7 +294,7 @@ function NhisDesk() {
       return data?.id ?? null;
     } catch (e: any) {
       try {
-        const { data, error } = await supabase.from("hospital_encounters").insert({ hospital_id: hospitalId, hospital_patient_id: patient.id, stage: "triage", chief_complaint: "NHIS/HMO Front Desk — Vitals" } as any).select("id").single();
+        const { data, error } = await supabase.from("hospital_encounters").insert({ hospital_id: hospitalId, hospital_patient_id: patient.id, stage: "triage", chief_complaint: null } as any) // Leave complaint EMPTY — see above..select("id").single();
         if (error) throw error;
         markSentToVitals(patient.id);
         if (!opts?.silent) alert(`✓ ${patient.full_name} sent to Vitals / Triage.`);
@@ -650,8 +655,8 @@ function NhisDesk() {
     const pat = enc?.patient || (row ? (patMap as any)[row.hospital_patient_id || enc?.hospital_patient_id] : null);
     const payer = getPayer(row || {}, pat);
     const isHmo = payer === "hmo";
-    if (action === "approve") { const upd: any = { nhis_vetting_status: "approved", vetting_note: note, vetted_at: new Date().toISOString(), status: "active", release_status: "vetted" }; if (!isHmo) upd.nhis_approval_status = "approved"; /* HMO: NO second column exists in DB — approval = payer_type hmo + nhis_vetting_status approved */ return (await supabase.from("hospital_prescriptions").update(upd as never).eq("id", id)).error; }
-    const upd2: any = { nhis_vetting_status: "rejected", vetting_note: note, vetted_at: new Date().toISOString(), status: "requires_doctor_review", release_status: "awaiting_vetting" }; if (!isHmo) upd2.nhis_approval_status = "rejected"; /* HMO: no second column — see approve above */ return (await supabase.from("hospital_prescriptions").update(upd2 as never).eq("id", id)).error;
+    if (action === "approve") { const upd: any = { nhis_vetting_status: "approved", vetting_note: note, vetted_at: new Date().toISOString(), status: "active", release_status: "vetted" }; if (isHmo) upd.hmo_approval_status = "approved"; else upd.nhis_approval_status = "approved"; return (await supabase.from("hospital_prescriptions").update(upd as never).eq("id", id)).error; }
+    const upd2: any = { nhis_vetting_status: "rejected", vetting_note: note, vetted_at: new Date().toISOString(), status: "requires_doctor_review", release_status: "awaiting_vetting" }; if (isHmo) upd2.hmo_approval_status = "rejected"; else upd2.nhis_approval_status = "rejected"; return (await supabase.from("hospital_prescriptions").update(upd2 as never).eq("id", id)).error;
   }
   async function vetDiag(id: string, action: "approve" | "reject", note: string) {
     const rpcErr = await tryRpcs([{ fn: "hms_vet_diagnostic_order", params: { _order_id: id, _hospital_id: hospitalId, _action: action, _note: note, _reason: note } }]);
@@ -659,8 +664,8 @@ function NhisDesk() {
     const row = (diag as any[]).find((x: any) => x.id === id) || null;
     const pat = row ? ((patMap as any)[row.hospital_patient_id || row.patient_id] || (encMap as any)[row.encounter_id]?.patient) : null;
     const isHmo = getPayer(row || {}, pat) === "hmo";
-    if (action === "approve") { const upd: any = { nhis_vetting_status: "approved", vetting_note: note, vetted_at: new Date().toISOString(), status: "approved" }; if (!isHmo) upd.nhis_approval_status = "approved"; /* HMO: NO second column exists in DB — approval = payer_type hmo + nhis_vetting_status approved */ return (await supabase.from("hospital_diagnostic_orders").update(upd as never).eq("id", id)).error; }
-    const upd2: any = { nhis_vetting_status: "rejected", vetting_note: note, vetted_at: new Date().toISOString(), status: "rejected" }; if (!isHmo) upd2.nhis_approval_status = "rejected"; /* HMO: no second column — see approve above */ return (await supabase.from("hospital_diagnostic_orders").update(upd2 as never).eq("id", id)).error;
+    if (action === "approve") { const upd: any = { nhis_vetting_status: "approved", vetting_note: note, vetted_at: new Date().toISOString(), status: "approved" }; if (isHmo) upd.hmo_approval_status = "approved"; else upd.nhis_approval_status = "approved"; return (await supabase.from("hospital_diagnostic_orders").update(upd as never).eq("id", id)).error; }
+    const upd2: any = { nhis_vetting_status: "rejected", vetting_note: note, vetted_at: new Date().toISOString(), status: "rejected" }; if (isHmo) upd2.hmo_approval_status = "rejected"; else upd2.nhis_approval_status = "rejected"; return (await supabase.from("hospital_diagnostic_orders").update(upd2 as never).eq("id", id)).error;
   }
   const approveRx = async (r: any) => { setBusy(r.id); const error = await vetRx(r.id, "approve", "Approved by NHIS Desk"); if (error) alert(error.message); else { await load(); alert(`✓ Approved → PHARMACY — Sent to Pharmacy, not back to Doctor.`); } setBusy(null); };
   const rejectRx = async (r: any) => { const reason = prompt("Reject reason?", "Not covered by HMO"); if (!reason) return; setBusy(r.id); const error = await vetRx(r.id, "reject", reason); if (error) alert(error.message); else await load(); setBusy(null); };
@@ -691,7 +696,7 @@ function NhisDesk() {
     const alreadyCaptured = isCaptured(b.encId);
     const treatCap = getCapturedTreatment(b.encId);
     const isTreatCaptured = !!treatCap;
-    const diagList = b.diagnosesForEnc && b.diagnosesForEnc.length ? b.diagnosesForEnc : [{ description: enc?.diagnosis || enc?.chief_complaint || "—", code: enc?.diagnosis_code || "—" }];
+    const diagList = b.diagnosesForEnc && b.diagnosesForEnc.length ? b.diagnosesForEnc : [{ description: enc?.diagnosis || cleanChiefComplaint(enc?.chief_complaint) || "—", code: enc?.diagnosis_code || "—" }];
     const procList = [...b.itemsDiag];
     return (
       <div className="w-full min-h-screen bg-gradient-to-br from-[#eef6ff] via-[#e0f2ff] to-[#d1fae5] p-2 sm:p-3">
@@ -718,7 +723,7 @@ function NhisDesk() {
             <div className="border rounded-xl p-3 bg-blue-50">
               <div className="font-bold">Visit</div>
               <div className="mt-1">Date: {b.created_at ? new Date(b.created_at).toLocaleString() : "—"}</div>
-              <div className="mt-1">Chief Complaint: {enc?.chief_complaint || "—"}</div>
+              <div className="mt-1">Chief Complaint: {cleanChiefComplaint(enc?.chief_complaint) || "—"}</div>
               {pat?.next_of_kin_name && <div className="mt-1">Next of Kin: <b>{pat.next_of_kin_name}</b> ({pat.next_of_kin_relationship || "—"}) • {pat.next_of_kin_phone || "—"}</div>}
             </div>
           </div>
