@@ -17,11 +17,21 @@ export const Route = createFileRoute("/_authenticated/hospital-nhis-desk")({
 function getPayer(r: any, pat: any) {
   const rp = String(r?.payer_type || "").toLowerCase().trim();
   if (rp === "hmo" || rp === "insurance" || rp === "claim") return "hmo";
-  if (rp === "nhis" || rp === "nhia" || rp.includes("nhis") || rp.includes("nhia")) return "nhis";
+  if (rp === "nhis" || rp === "nhia") return "nhis";
+  if (rp === "private" || rp === "cash" || rp === "self") return "private";
+  if (rp.includes("nhis") || rp.includes("nhia")) return "nhis";
+  if (rp.includes("hmo")) return "hmo";
+  const pp = String(pat?.payer_type || "").toLowerCase().trim();
+  if (pp === "hmo" || pp === "insurance" || pp === "claim") return "hmo";
+  if (pp === "nhis" || pp === "nhia" || pp.includes("nhis") || pp.includes("nhia")) return "nhis";
+  if (pp === "private" || pp === "cash" || pp === "self") return "private";
   const h = String(pat?.hmo_name || pat?.hmo_provider || "").toLowerCase();
-  if (h.includes("nhis") || h.includes("nhia") || pat?.nhis_id) return "nhis";
+  const hmoEnrollee = String(pat?.hmo_enrollee_id || "").trim();
+  if (hmoEnrollee && hmoEnrollee !== "-" && h && !h.includes("nhis") && !h.includes("nhia")) return "hmo";
+  if (h.includes("nhis") || h.includes("nhia")) return "nhis";
   if (h && h !== "private" && h !== "-" && h !== "") return "hmo";
-  if (pat?.hmo_enrollee_id) return "hmo";
+  if (hmoEnrollee) return "hmo";
+  if (pat?.nhis_id) return "nhis";
   return "private";
 }
 function isInNhisDesk(r: any, pat: any, kind: "PHARMACY" | "DIAGNOSTIC") {
@@ -528,7 +538,7 @@ function NhisDesk() {
       const itemsDiag = diag.filter((d: any) => d.encounter_id === encId).map(normDiag);
       let payer = "private";
       for (const r of [...rx, ...diag.filter((d: any) => d.encounter_id === encId)]) { const pp = getPayer(r, pat); if (pp === "hmo" || pp === "nhis") { payer = pp; break; } }
-      if (payer === "private" && pat) { const h = String(pat.hmo_name || pat.hmo_provider || "").toLowerCase(); if (h.includes("nhis") || h.includes("nhia") || pat.nhis_id) payer = "nhis"; else if (h && h !== "private") payer = "hmo"; }
+      if (payer === "private" && pat && !String(pat.payer_type || "").trim()) { const h = String(pat.hmo_name || pat.hmo_provider || "").toLowerCase(); if (h.includes("nhis") || h.includes("nhia")) payer = "nhis"; else if (h && h !== "private") payer = "hmo"; else if (pat.hmo_enrollee_id) payer = "hmo"; else if (pat.nhis_id) payer = "nhis"; }
       if (payer !== "nhis" && payer !== "hmo") return null;
       const total = itemsRx.reduce((tt: number, r: any) => tt + (Number(r.price_kobo || 0) * (Number(r.total_qty) || 1)), 0);
       const due = itemsRx.reduce((tt: number, r: any) => tt + (r.amount_due_kobo || 0), 0);
@@ -635,14 +645,22 @@ function NhisDesk() {
   async function vetRx(id: string, action: "approve" | "reject", note: string) {
     const rpcErr = await tryRpcs([{ fn: "hms_vet_prescription", params: { _prescription_id: id, _hospital_id: hospitalId, _action: action, _note: note, _reason: note } }]);
     if (rpcErr && !isMissingFn(String((rpcErr as any)?.message || ""))) return rpcErr as any;
-    if (action === "approve") return (await supabase.from("hospital_prescriptions").update({ nhis_vetting_status: "approved", vetting_note: note, vetted_at: new Date().toISOString(), status: "active", release_status: "vetted" } as never).eq("id", id)).error;
-    return (await supabase.from("hospital_prescriptions").update({ nhis_vetting_status: "rejected", vetting_note: note, vetted_at: new Date().toISOString(), status: "requires_doctor_review", release_status: "awaiting_vetting" } as never).eq("id", id)).error;
+    const row = (rx as any[]).find((x: any) => x.id === id) || null;
+    const enc = row ? (encMap as any)[row.encounter_id] : null;
+    const pat = enc?.patient || (row ? (patMap as any)[row.hospital_patient_id || enc?.hospital_patient_id] : null);
+    const payer = getPayer(row || {}, pat);
+    const isHmo = payer === "hmo";
+    if (action === "approve") { const upd: any = { nhis_vetting_status: "approved", vetting_note: note, vetted_at: new Date().toISOString(), status: "active", release_status: "vetted" }; if (isHmo) upd.hmo_approval_status = "approved"; else upd.nhis_approval_status = "approved"; return (await supabase.from("hospital_prescriptions").update(upd as never).eq("id", id)).error; }
+    const upd2: any = { nhis_vetting_status: "rejected", vetting_note: note, vetted_at: new Date().toISOString(), status: "requires_doctor_review", release_status: "awaiting_vetting" }; if (isHmo) upd2.hmo_approval_status = "rejected"; else upd2.nhis_approval_status = "rejected"; return (await supabase.from("hospital_prescriptions").update(upd2 as never).eq("id", id)).error;
   }
   async function vetDiag(id: string, action: "approve" | "reject", note: string) {
     const rpcErr = await tryRpcs([{ fn: "hms_vet_diagnostic_order", params: { _order_id: id, _hospital_id: hospitalId, _action: action, _note: note, _reason: note } }]);
     if (rpcErr && !isMissingFn(String((rpcErr as any)?.message || ""))) return rpcErr as any;
-    if (action === "approve") return (await supabase.from("hospital_diagnostic_orders").update({ nhis_vetting_status: "approved", vetting_note: note, vetted_at: new Date().toISOString(), status: "approved" } as never).eq("id", id)).error;
-    return (await supabase.from("hospital_diagnostic_orders").update({ nhis_vetting_status: "rejected", vetting_note: note, vetted_at: new Date().toISOString(), status: "rejected" } as never).eq("id", id)).error;
+    const row = (diag as any[]).find((x: any) => x.id === id) || null;
+    const pat = row ? ((patMap as any)[row.hospital_patient_id || row.patient_id] || (encMap as any)[row.encounter_id]?.patient) : null;
+    const isHmo = getPayer(row || {}, pat) === "hmo";
+    if (action === "approve") { const upd: any = { nhis_vetting_status: "approved", vetting_note: note, vetted_at: new Date().toISOString(), status: "approved" }; if (isHmo) upd.hmo_approval_status = "approved"; else upd.nhis_approval_status = "approved"; return (await supabase.from("hospital_diagnostic_orders").update(upd as never).eq("id", id)).error; }
+    const upd2: any = { nhis_vetting_status: "rejected", vetting_note: note, vetted_at: new Date().toISOString(), status: "rejected" }; if (isHmo) upd2.hmo_approval_status = "rejected"; else upd2.nhis_approval_status = "rejected"; return (await supabase.from("hospital_diagnostic_orders").update(upd2 as never).eq("id", id)).error;
   }
   const approveRx = async (r: any) => { setBusy(r.id); const error = await vetRx(r.id, "approve", "Approved by NHIS Desk"); if (error) alert(error.message); else { await load(); alert(`✓ Approved → PHARMACY — Sent to Pharmacy, not back to Doctor.`); } setBusy(null); };
   const rejectRx = async (r: any) => { const reason = prompt("Reject reason?", "Not covered by HMO"); if (!reason) return; setBusy(r.id); const error = await vetRx(r.id, "reject", reason); if (error) alert(error.message); else await load(); setBusy(null); };
