@@ -52,6 +52,7 @@ export interface InjectionRx {
 export interface InjectionDose {
   id: string; prescription_id: string; administered_at: string; dose: string;
   nurse_name: string | null; prescriber_name: string | null; notes: string | null; administered_by?: string | null;
+  diagnosis?: string | null; diagnosis_code?: string | null; encounter_id?: string | null;
 }
 const ROUTE_LABEL: Record<string, string> = { iv: "IV", im: "IM", sc: "Subcutaneous", infusion: "Infusion", intravenous: "IV", intramuscular: "IM", subcutaneous: "Subcutaneous", injection: "Injection" };
 const naira = (k: number) => `₦${(k / 100).toLocaleString("en-NG")}`;
@@ -100,38 +101,13 @@ function useInjections(hospitalId: string | null) {
   const [names, setNames] = useState<Record<string, string>>({});
   const load = useCallback(async () => {
     if (!hospitalId) return;
-    // FIX: hospital_patients.sex does NOT exist in this DB (error in screenshot). Never crash on a missing patient column.
-    // Try full patient info first, then fall back to smaller selects until one works. No toast error on fallback.
-    const baseCols = "id, encounter_id, medication, dosage, frequency, route, start_date, end_date, injection_status, amount_due_kobo, amount_paid_kobo, release_status, payer_type, prescribed_by, pharmacy_vetted_at, dispensed_at, status, created_at";
-    const tries = [
-      baseCols + ", encounter:hospital_encounters(id, diagnosis, diagnosis_code, chief_complaint, patient:hospital_patients(full_name, mrn, phone, date_of_birth, payer_type, hmo_name, hmo_provider, nhis_id, hmo_enrollee_id))",
-      baseCols + ", encounter:hospital_encounters(id, diagnosis, diagnosis_code, chief_complaint, patient:hospital_patients(full_name, mrn))",
-      baseCols + ", encounter:hospital_encounters(patient:hospital_patients(full_name, mrn))",
-      baseCols,
-    ];
-    let data: any[] | null = null;
-    let lastErr: any = null;
-    for (const sel of tries) {
-      const res: any = await supabase.from("hospital_prescriptions").select(sel).eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(800);
-      if (!res.error) { data = res.data; break; }
-      lastErr = res.error;
-      const msg = String(res.error?.message || "").toLowerCase();
-      if (!msg.includes("column") && !msg.includes("does not exist") && !msg.includes("could not find")) break;
-    }
-    if (!data && lastErr) { toast.error("Could not load injections: " + String(lastErr.message || "")); return; }
-    // If last fallback had no encounter join, fetch encounters + patients separately so diagnosis still shows
-    if (data && data.length && !data[0].encounter) {
-      try {
-        const encIds = [...new Set((data as any[]).map((x: any) => x.encounter_id).filter(Boolean))];
-        if (encIds.length) {
-          const encRes: any = await supabase.from("hospital_encounters").select("id, diagnosis, diagnosis_code, chief_complaint, patient:hospital_patients(full_name, mrn)").in("id", encIds);
-          if (!encRes.error) {
-            const byId = new Map((encRes.data || []).map((e: any) => [e.id, e]));
-            for (const row of data as any[]) { if (row.encounter_id && byId.has(row.encounter_id)) row.encounter = byId.get(row.encounter_id); }
-          }
-        }
-      } catch {}
-    }
+    const { data, error } = await supabase
+      .from("hospital_prescriptions")
+      .select("id, encounter_id, medication, dosage, frequency, route, start_date, end_date, injection_status, amount_due_kobo, amount_paid_kobo, release_status, payer_type, prescribed_by, pharmacy_vetted_at, dispensed_at, status, created_at, encounter:hospital_encounters(id, diagnosis, diagnosis_code, chief_complaint, patient:hospital_patients(full_name, mrn, phone, sex, gender, date_of_birth, age, payer_type, hmo_name, hmo_provider, nhis_id, hmo_enrollee_id))")
+      .eq("hospital_id", hospitalId)
+      .order("created_at", { ascending: false })
+      .limit(800);
+    if (error) { toast.error("Could not load injections: " + error.message); return; }
     const all = (data ?? []) as unknown as InjectionRx[];
     const filtered = all.filter((r) => {
       if (!isInjectionRoute(r.route, r.medication)) return false;
@@ -140,7 +116,7 @@ function useInjections(hospitalId: string | null) {
     setRows(filtered);
     const ids = filtered.map((r) => r.id);
     if (ids.length) {
-      const { data: d } = await supabase.from("hospital_injection_doses").select("id, prescription_id, administered_at, dose, nurse_name, prescriber_name, notes, administered_by").eq("hospital_id", hospitalId).in("prescription_id", ids).order("administered_at", { ascending: false });
+      const { data: d } = await supabase.from("hospital_injection_doses").select("id, prescription_id, administered_at, dose, nurse_name, prescriber_name, notes, administered_by, diagnosis, diagnosis_code, encounter_id").eq("hospital_id", hospitalId).in("prescription_id", ids).order("administered_at", { ascending: false });
       setDoses((d ?? []) as InjectionDose[]);
     } else setDoses([]);
     const docIds = [...new Set(filtered.map((r) => r.prescribed_by).filter(Boolean))] as string[];
@@ -176,6 +152,37 @@ function PatientCell({ name, mrn }: { name?: string | null; mrn?: string | null 
     </div>
   );
 }
+
+/* Diagnosis is copied from the doctor's encounter onto every dose, so the injection record always shows what it was for. */
+function diagnosisOf(r: InjectionRx) {
+  return {
+    diagnosis: r.encounter?.diagnosis ?? null,
+    diagnosis_code: r.encounter?.diagnosis_code ?? null,
+    encounter_id: r.encounter_id ?? r.encounter?.id ?? null,
+  };
+}
+function doseNotes(r: InjectionRx, extra: string | null, base: string) {
+  const d = diagnosisOf(r);
+  const diagLine = d.diagnosis ? `Diagnosis: ${d.diagnosis}${d.diagnosis_code ? ` (${d.diagnosis_code})` : ""}` : "Diagnosis: Not recorded by Doctor";
+  const noteLine = (extra || "").trim();
+  return `${diagLine}${noteLine ? ` | Notes: ${noteLine}` : ""} | ${base}`;
+}
+async function insertDose(r: InjectionRx, fields: Record<string, any>, baseNote: string) {
+  const d = diagnosisOf(r);
+  const notes = doseNotes(r, fields.notes ?? null, baseNote);
+  /* Try full payload first (with diagnosis columns). If your DB hasn't run the SQL yet and those columns don't exist, fall back to notes-only so the dose still saves. */
+  const full: Record<string, any> = { hospital_id: fields.hospital_id, prescription_id: r.id, dose: fields.dose, administered_by: fields.administered_by, nurse_name: fields.nurse_name, prescriber_name: fields.prescriber_name, notes, diagnosis: d.diagnosis, diagnosis_code: d.diagnosis_code, encounter_id: d.encounter_id };
+  const { error } = await supabase.from("hospital_injection_doses").insert(full);
+  if (error && /column .*diagnosis|column .*encounter_id/i.test(error.message)) {
+    const { hospital_id, prescription_id, dose, administered_by, nurse_name, prescriber_name } = full;
+    return await supabase.from("hospital_injection_doses").insert({ hospital_id, prescription_id, dose, administered_by, nurse_name, prescriber_name, notes });
+  }
+  if (error && /row-level security|RLS|violates row-level/i.test(error.message)) {
+    return { error: { ...error, message: "Could not save dose — permission blocked (RLS). Run fix-injections-rls-and-diagnosis.sql in Supabase SQL Editor, then try again." } };
+  }
+  return { error };
+}
+
 function InjectionDesk() {
   const ctx = useHospital();
   const { user, profile } = useAuth();
@@ -228,13 +235,13 @@ function InjectionDesk() {
   // NURSE TICK: tick one injection in the bulk as GIVEN. Logs dose with nurse name + time. Does NOT complete regimen - Finish button does that.
   async function tickGiven(r: InjectionRx) {
     if (!hospitalId || !user) return;
-    if (isGiven(r)) { toast.info(`${r.medication} already ticked as given`); return; }
-    if (owing(r) > 0 && !confirm(`This patient still owes ${naira(owing(r))} for ${r.medication}. Tick as GIVEN anyway?`)) return;
+    if (isGiven(r)) { toast.info(`${r.medication} already marked as given`); return; }
+    if (owing(r) > 0 && !confirm(`This patient still owes ${naira(owing(r))} for ${r.medication}. Mark as GIVEN anyway?`)) return;
     setTickBusy(r.id);
-    const { error } = await supabase.from("hospital_injection_doses").insert({ hospital_id: hospitalId, prescription_id: r.id, dose: (r.dosage || "As prescribed").trim(), administered_by: user.id, nurse_name: nurseName, prescriber_name: doctorOf(r), notes: "Ticked as GIVEN from bulk by nurse" });
-    if (error) { setTickBusy(null); toast.error(error.message); return; }
+    const { error } = await insertDose(r, { hospital_id: hospitalId, dose: (r.dosage || "As prescribed").trim(), administered_by: user.id, nurse_name: nurseName, prescriber_name: doctorOf(r), notes: null }, "Marked as Given from patient card by nurse");
+    if (error) { setTickBusy(null); toast.error((error as any).message); return; }
     setTickBusy(null);
-    toast.success(`✓ ${r.medication} ticked GIVEN by ${nurseName} — ${bulkGroups.length ? "" : ""}Remaining updated`);
+    toast.success(`✓ ${r.medication} marked GIVEN by ${nurseName} — Remaining updated`);
     await load();
   }
   // UNTICK: remove last dose log for this Rx (only if nurse wants to correct a mistaken tick). Keeps audit safe - only removes most recent dose for this Rx.
@@ -242,12 +249,12 @@ function InjectionDesk() {
     if (!hospitalId) return;
     const list = dosesByRx[r.id] || [];
     if (!list.length) return;
-    if (!confirm(`Remove last GIVEN tick for ${r.medication} (${list[0].nurse_name || "nurse"} at ${fmtTime(list[0].administered_at)})?`)) return;
+    if (!confirm(`Undo the last GIVEN record for ${r.medication} (${list[0].nurse_name || "nurse"} at ${fmtTime(list[0].administered_at)})? This corrects a mistaken entry.`)) return;
     setTickBusy(r.id);
     const { error } = await supabase.from("hospital_injection_doses").delete().eq("id", list[0].id).eq("hospital_id", hospitalId);
     setTickBusy(null);
     if (error) { toast.error(error.message); return; }
-    toast.success(`Unticked ${r.medication} — back to Remaining`);
+    toast.success(`Undone — ${r.medication} moved back to Remaining`);
     await load();
   }
   // FINISH BUTTON per bulk: completes ALL injections in this patient's bulk. If some remain unticked, confirm first.
@@ -260,9 +267,10 @@ function InjectionDesk() {
     }
     setFinishBusy(g.key);
     try {
-      // Tick any remaining as given first, so audit shows nurse + time for every dose
+      // Mark any remaining as given first, so the audit shows nurse + time + diagnosis for every dose
       for (const r of g.remaining) {
-        await supabase.from("hospital_injection_doses").insert({ hospital_id: hospitalId, prescription_id: r.id, dose: (r.dosage || "As prescribed").trim(), administered_by: user?.id, nurse_name: nurseName, prescriber_name: doctorOf(r), notes: "Auto-ticked on FINISH by nurse" });
+        const { error: ie } = await insertDose(r, { hospital_id: hospitalId, dose: (r.dosage || "As prescribed").trim(), administered_by: user?.id, nurse_name: nurseName, prescriber_name: doctorOf(r), notes: null }, "Marked as Given on Finish by nurse");
+        if (ie) throw ie;
       }
       for (const r of g.items) {
         const { error } = await supabase.rpc("hms_complete_injection", { _rx_id: r.id });
@@ -276,7 +284,7 @@ function InjectionDesk() {
   }
   return (
     <HospitalPortalShell ctx={ctx} title="Injection & IV administration" description="Every injection a doctor prescribes lands here. Check payment, give the dose, and log it." allowed={["nurse", "doctor"]} module="injection_portal">
-      <div className="space-y-6">
+      <div className="space-y-6 rounded-3xl bg-gradient-to-br from-[#eef6ff] via-[#e0f2ff] to-[#d1fae5] p-3 sm:p-5">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi icon={Syringe} label="Patients waiting (bulk)" value={pendingGroups.length} sub={`${pending.length} injections / IV remaining in bulk`} tone="primary" />
           <Kpi icon={CheckCircle2} label="Given today" value={givenToday} sub={`${doses.length} doses logged in total`} tone="success" />
@@ -311,7 +319,7 @@ function InjectionDesk() {
               </div>
             </div>
             <TabsContent value="pending" className="m-0 p-4 space-y-4">
-              <p className="text-sm text-muted-foreground">One card = one patient + one visit + <b>ALL</b> injections/IV from Pharmacy for that visit. Tick each injection as the nurse gives it. Given moves down, Remaining stays on top. Finish closes the whole bulk.</p>
+              <p className="text-sm text-muted-foreground">One card = one patient + one visit + <b>ALL</b> injections/IV from Pharmacy for that visit. One card = one patient + one visit + ALL injections / IV from Pharmacy for that visit. Give each injection, then tap Mark as Given. Given moves down, Remaining stays on top. Finish closes the whole visit.</p>
               {pendingGroups.length === 0 ? <div className="py-12 text-center text-muted-foreground"><Syringe className="mx-auto mb-2 h-8 w-8 opacity-30" />No injections waiting. All bulks finished.</div> : null}
               {pendingGroups.map((g) => {
                 const pat = g.patient; const payer = g.items.length ? payerOf(g.items[0]) : "Private"; const isOpen = expanded[g.key] !== false;
@@ -336,30 +344,30 @@ function InjectionDesk() {
                     </button>
                     {isOpen ? (
                       <div className="px-4 pb-4 space-y-3">
-                        <div className="rounded-xl border bg-amber-50/60 p-3"><p className="text-xs font-black uppercase tracking-wider text-amber-800 mb-2">⏳ Remaining — Tick as you give ({g.remaining.length})</p>
+                        <div className="rounded-xl border bg-amber-50/60 p-3"><p className="text-xs font-black uppercase tracking-wider text-amber-800 mb-2">⏳ Remaining — Give, then tap Mark as Given ({g.remaining.length})</p>
                           {g.remaining.length === 0 ? <p className="text-sm text-emerald-700 font-bold">✓ All given — tap FINISH below.</p> : null}
                           <div className="space-y-2">{g.remaining.map((r) => { const givenList = dosesByRx[r.id] || []; const pay = payLabel(r); return (
                             <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-xl border-2 border-amber-300 bg-white p-3">
-                              <button type="button" disabled={tickBusy === r.id} onClick={() => void tickGiven(r)} className="flex items-center gap-2 rounded-xl border-2 border-primary px-3 py-2.5 text-sm font-black text-primary hover:bg-primary hover:text-white cursor-pointer disabled:opacity-50 shrink-0" aria-label={`Tick ${r.medication} as given`}><Square className="h-5 w-5" />{tickBusy === r.id ? "TICKING..." : "✓ TICK GIVEN"}</button>
+                              <button type="button" disabled={tickBusy === r.id} onClick={() => void tickGiven(r)} className="flex items-center gap-2 rounded-xl border-2 border-primary px-3 py-2.5 text-sm font-black text-primary hover:bg-primary hover:text-white cursor-pointer disabled:opacity-50 shrink-0" aria-label={`Tick ${r.medication} as given`}><Square className="h-5 w-5" />{tickBusy === r.id ? "SAVING..." : "✓ MARK AS GIVEN"}</button>
                               <div className="min-w-0 flex-1"><p className="font-bold">{r.medication} <Badge variant="outline" className="ml-1 rounded-full text-xs">{ROUTE_LABEL[String(r.route || "").toLowerCase()] ?? r.route}</Badge></p><p className="text-xs text-muted-foreground">{r.dosage} • {r.frequency} • Start: {r.start_date ? fmtDate(r.start_date) : "—"} • Dr. {doctorOf(r)}</p><p className="text-xs text-muted-foreground">From Pharmacy: {r.pharmacy_vetted_at ? `Vetted ${fmtDate(r.pharmacy_vetted_at)}` : r.dispensed_at ? `Dispensed ${fmtDate(r.dispensed_at)}` : "From Pharmacy"} • Payment: <Badge variant={pay.tone} className="rounded-full text-xs">{pay.text}</Badge>{owing(r) > 0 ? <span className="text-destructive font-bold ml-1">Owes {naira(owing(r))}</span> : null}</p></div>
                               <Button size="sm" variant="outline" className="rounded-xl shrink-0" onClick={() => setActive(r)}><Syringe className="mr-1 h-4 w-4" />Give with notes</Button>
                             </div>); })}</div>
                         </div>
-                        <div className="rounded-xl border bg-emerald-50/60 p-3"><p className="text-xs font-black uppercase tracking-wider text-emerald-800 mb-2">✓ Given — Ticked by nurse ({g.given.length})</p>
-                          {g.given.length === 0 ? <p className="text-sm text-muted-foreground">Nothing given yet. Tick an injection above after you give it.</p> : null}
+                        <div className="rounded-xl border bg-emerald-50/60 p-3"><p className="text-xs font-black uppercase tracking-wider text-emerald-800 mb-2">✓ Given — Given by Nurse ({g.given.length})</p>
+                          {g.given.length === 0 ? <p className="text-sm text-muted-foreground">Nothing given yet. Give an injection above, then tap Mark as Given.</p> : null}
                           <div className="space-y-2">{g.given.map((r) => { const givenList = dosesByRx[r.id] || []; const last = givenList[0]; return (
                             <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-300 bg-white p-3 opacity-90">
                               <span className="flex items-center gap-2 rounded-xl bg-emerald-600 text-white px-3 py-2.5 text-sm font-black shrink-0"><CheckSquare className="h-5 w-5" />✓ GIVEN</span>
-                              <div className="min-w-0 flex-1"><p className="font-bold line-through decoration-emerald-600/60">{r.medication} <Badge variant="outline" className="ml-1 rounded-full text-xs">{ROUTE_LABEL[String(r.route || "").toLowerCase()] ?? r.route}</Badge></p><p className="text-xs text-muted-foreground">{r.dosage} • {r.frequency} • Dr. {doctorOf(r)}</p>{last ? <p className="text-xs font-bold text-emerald-700">Ticked by {last.nurse_name || "Nurse"} • {fmtDate(last.administered_at)} {fmtTime(last.administered_at)} • Dose: {last.dose}{last.notes ? ` • ${last.notes}` : ""}</p> : null}{givenList.length > 1 ? <p className="text-xs text-muted-foreground">{givenList.length} doses logged for this prescription</p> : null}</div>
-                              <button type="button" disabled={tickBusy === r.id} onClick={() => void untickGiven(r)} className="text-xs font-bold text-destructive underline cursor-pointer shrink-0 disabled:opacity-50">Untick (correct mistake)</button>
+                              <div className="min-w-0 flex-1"><p className="font-bold line-through decoration-emerald-600/60">{r.medication} <Badge variant="outline" className="ml-1 rounded-full text-xs">{ROUTE_LABEL[String(r.route || "").toLowerCase()] ?? r.route}</Badge></p><p className="text-xs text-muted-foreground">{r.dosage} • {r.frequency} • Dr. {doctorOf(r)}</p>{last ? <p className="text-xs font-bold text-emerald-700">Given by {last.nurse_name || "Nurse"} • {fmtDate(last.administered_at)} {fmtTime(last.administered_at)} • Dose: {last.dose}{last.notes ? ` • ${last.notes}` : ""}</p> : null}{givenList.length > 1 ? <p className="text-xs text-muted-foreground">{givenList.length} doses logged for this prescription</p> : null}</div>
+                              <button type="button" disabled={tickBusy === r.id} onClick={() => void untickGiven(r)} className="text-xs font-bold text-destructive underline cursor-pointer shrink-0 disabled:opacity-50">Undo (correct a mistake)</button>
                               <Button size="sm" variant="ghost" className="rounded-xl shrink-0" onClick={() => setActive(r)}>+ Another dose</Button>
                             </div>); })}</div>
                         </div>
                         <div className="flex flex-wrap justify-between gap-2 items-center rounded-xl bg-muted/40 p-3">
                           <span className="text-sm"><b>{g.given.length}</b> given • <b>{g.remaining.length}</b> remaining • Total <b>{g.items.length}</b> • Owing <b className={g.totalOwing > 0 ? "text-destructive" : "text-emerald-600"}>{naira(g.totalOwing)}</b></span>
-                          <Button disabled={finishBusy === g.key} onClick={() => void finishBulk(g)} className="rounded-full font-black px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-50">{finishBusy === g.key ? "FINISHING..." : g.remaining.length === 0 ? "✓ FINISH BULK — All Given →" : `FINISH BULK (${g.given.length}/${g.items.length} Given) →`}</Button>
+                          <Button disabled={finishBusy === g.key} onClick={() => void finishBulk(g)} className="rounded-full font-black px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-50">{finishBusy === g.key ? "FINISHING..." : g.remaining.length === 0 ? "✓ FINISH — MARK ALL AS GIVEN — All Given →" : `FINISH — MARK ALL AS GIVEN (${g.given.length}/${g.items.length} Given) →`}</Button>
                         </div>
-                        {g.remaining.length > 0 ? <p className="text-xs text-amber-700 font-medium">Finish will ask you to confirm if some injections are still unticked, then it ticks them as given and marks the whole bulk completed.</p> : null}
+                        {g.remaining.length > 0 ? <p className="text-xs text-amber-700 font-medium">Finish will ask you to confirm if some injections are still not marked as given, then it marks them as given and closes the whole visit.</p> : null}
                       </div>
                     ) : null}
                   </div>
@@ -395,7 +403,7 @@ function InjectionDesk() {
                         <TableCell className="whitespace-nowrap">{fmtDate(d.administered_at)}</TableCell>
                         <TableCell className="whitespace-nowrap"><span className="inline-flex items-center gap-1"><Clock className="h-3 w-3 text-muted-foreground" />{fmtTime(d.administered_at)}</span></TableCell>
                         <TableCell><PatientCell name={r?.encounter?.patient?.full_name} mrn={r?.encounter?.patient?.mrn} /></TableCell>
-                        <TableCell>{r?.medication} <span className="text-xs text-muted-foreground">{ROUTE_LABEL[String(r?.route ?? "").toLowerCase()]}</span></TableCell>
+                        <TableCell>{r?.medication} <span className="text-xs text-muted-foreground block">{r?.encounter?.diagnosis || "—"}</span><span className="text-xs text-muted-foreground">{ROUTE_LABEL[String(r?.route ?? "").toLowerCase()]}</span></TableCell>
                         <TableCell>{d.dose}</TableCell>
                         <TableCell><span className="inline-flex items-center gap-1 font-medium"><UserRound className="h-3 w-3 text-primary" />{d.nurse_name ?? "—"}</span></TableCell>
                         <TableCell>{d.prescriber_name ? `Dr. ${d.prescriber_name}` : "—"}</TableCell>
@@ -430,17 +438,14 @@ function AdministerDialog({ row, doctor, hospitalId, given, onClose, onDone }: {
     if (!dose.trim()) { toast.error("Enter the dose given"); return; }
     if (owing(row) > 0 && !confirm(`This patient still owes ${naira(owing(row))}. Give the dose anyway?`)) return;
     setBusy(true);
-    const { error } = await supabase.from("hospital_injection_doses").insert({
-      hospital_id: hospitalId, prescription_id: row.id, dose: dose.trim(), administered_by: user!.id,
-      nurse_name: nurseName, prescriber_name: doctor, notes: notes.trim() || null,
-    });
+    const { error } = await insertDose(row, { hospital_id: hospitalId, dose: dose.trim(), administered_by: user!.id, nurse_name: nurseName, prescriber_name: doctor, notes: notes.trim() || null }, "Given with notes by nurse");
     if (error) { setBusy(false); toast.error(error.message); return; }
     if (finish) {
       const { error: e2 } = await supabase.rpc("hms_complete_injection", { _rx_id: row.id });
       if (e2) { setBusy(false); toast.error(e2.message); return; }
     }
     setBusy(false);
-    toast.success(finish ? "Dose logged — regimen completed" : "Dose logged — ticked as GIVEN by " + nurseName);
+    toast.success(finish ? "Dose saved — treatment completed" : "Dose saved — marked as Given by " + nurseName);
     onClose();
     await onDone();
   }
@@ -449,7 +454,7 @@ function AdministerDialog({ row, doctor, hospitalId, given, onClose, onDone }: {
       <DialogContent className="max-w-lg rounded-2xl">
         <DialogHeader><DialogTitle className="flex items-center gap-2"><Syringe className="h-5 w-5 text-primary" />Administer {row.medication}</DialogTitle></DialogHeader>
         <div className="space-y-4 text-sm">
-          <div className="rounded-xl bg-muted/40 p-3"><PatientCell name={row.encounter?.patient?.full_name} mrn={row.encounter?.patient?.mrn} /><p className="text-xs text-muted-foreground mt-1">Phone: {row.encounter?.patient?.phone || "—"} • Age: {calcAge(row.encounter?.patient?.date_of_birth, row.encounter?.patient?.age)} • Sex: {row.encounter?.patient?.sex || row.encounter?.patient?.gender || "—"} • {payerOf(row)}</p><p className="text-xs mt-1"><b>Diagnosis:</b> {row.encounter?.diagnosis || row.encounter?.chief_complaint || "— Not recorded"}{row.encounter?.diagnosis_code ? ` (${row.encounter.diagnosis_code})` : ""}</p></div>
+          <div className="rounded-xl bg-muted/40 p-3"><PatientCell name={row.encounter?.patient?.full_name} mrn={row.encounter?.patient?.mrn} /><p className="text-xs text-muted-foreground mt-1">Phone: {row.encounter?.patient?.phone || "—"} • Age: {calcAge(row.encounter?.patient?.date_of_birth, row.encounter?.patient?.age)} • Sex: {row.encounter?.patient?.sex || row.encounter?.patient?.gender || "—"} • {payerOf(row)}</p><p className="text-xs mt-1 rounded-lg bg-blue-50 border border-blue-200 px-2 py-1"><b>Doctor\u2019s Diagnosis:</b> {row.encounter?.diagnosis || row.encounter?.chief_complaint || "— Not recorded by Doctor"}{row.encounter?.diagnosis_code ? ` (${row.encounter.diagnosis_code})` : ""} <span className="text-muted-foreground">— this diagnosis will be saved with this dose.</span></p></div>
           <div className="grid grid-cols-2 gap-2">
             <p><span className="text-muted-foreground">Prescribed:</span> {row.dosage}</p>
             <p><span className="text-muted-foreground">Route:</span> {ROUTE_LABEL[String(row.route || "").toLowerCase()] ?? row.route}</p>
@@ -461,7 +466,7 @@ function AdministerDialog({ row, doctor, hospitalId, given, onClose, onDone }: {
           {owing(row) > 0 ? <p className="rounded-lg bg-destructive/10 p-2 text-destructive">Patient owes {naira(owing(row))}</p> : null}
           <p className="text-xs text-muted-foreground">Administered by <b>{nurseName}</b> · {new Date().toLocaleString("en-NG")}</p>
           <div className="space-y-1"><Label htmlFor="dose-given">Dose given</Label><Input id="dose-given" value={dose} onChange={(e) => setDose(e.target.value)} /></div>
-          <div className="space-y-1"><Label htmlFor="dose-notes">Notes</Label><Textarea id="dose-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Site, reaction, observations…" /></div>
+          <div className="space-y-1"><Label htmlFor="dose-notes">Notes</Label><Textarea id="dose-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Injection site, reaction, observations…" /></div>
           <label className="flex items-center gap-2"><input type="checkbox" checked={finish} onChange={(e) => setFinish(e.target.checked)} /> Last dose — mark regimen completed</label>
         </div>
         <DialogFooter><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={busy} onClick={administer}>{busy ? "Saving…" : "Save dose"}</Button></DialogFooter>
