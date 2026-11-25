@@ -33,9 +33,18 @@ const BLUE = "#0056D2";
 const TEAL = "#00A69C";
 const TEAL_DARK = "#0a5c5c";
 function payerOfPatient(p?: Patient | null, enc?: Encounter | null) {
-  const raw = String(p?.payer_type || (enc as any)?.payer_type || "").toLowerCase();
+  const raw = String(p?.payer_type || (enc as any)?.payer_type || "").toLowerCase().trim();
+  if (raw === "nhis" || raw === "nhia") return "NHIS";
+  if (raw === "hmo" || raw === "insurance" || raw === "claim") return "HMO";
+  if (raw === "private" || raw === "cash" || raw === "self") return "Private";
   if (raw.includes("nhis") || raw.includes("nhia")) return "NHIS";
   if (raw.includes("hmo")) return "HMO";
+  const h = String(p?.hmo_name || "").toLowerCase().trim();
+  const hmoEnrollee = String(p?.hmo_enrollee_id || "").trim();
+  if (hmoEnrollee && hmoEnrollee !== "-" && h && !h.includes("nhis") && !h.includes("nhia")) return "HMO";
+  if (h.includes("nhis") || h.includes("nhia")) return "NHIS";
+  if (h && h !== "private" && h !== "-" && h !== "") return "HMO";
+  if (hmoEnrollee && hmoEnrollee !== "-") return "HMO";
   return "Private";
 }
 function initials(n?: string | null) { return (n ?? "P").split(new RegExp("\\s+", "g")).filter(Boolean).slice(0, 2).map((x) => x[0]?.toUpperCase()).join(""); }
@@ -106,7 +115,7 @@ function Cashier() {
         if (payer === "HMO") continue;
         out.push(enc);
       } else {
-        out.push({ id: inv.encounter_id, hospital_patient_id: (inv as any).hospital_patient_id || "", stage: "reception" as Stage, status: "open", chief_complaint: "", visit_type: "", created_at: inv.created_at, payer_type: "nhis" } as Encounter);
+        const orphanPat = (inv as any).hospital_patient_id ? patientOf((inv as any).hospital_patient_id) : undefined; out.push({ id: inv.encounter_id, hospital_patient_id: (inv as any).hospital_patient_id || "", stage: "reception" as Stage, status: "open", chief_complaint: "", visit_type: "", created_at: inv.created_at, payer_type: orphanPat?.payer_type || "private" } as Encounter);
       }
     }
     for (const e of encounters) {
