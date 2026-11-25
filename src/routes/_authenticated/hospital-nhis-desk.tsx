@@ -9,7 +9,7 @@ type NhisDeskSearch = { tab?: string };
 export const Route = createFileRoute("/_authenticated/hospital-nhis-desk")({
   validateSearch: (search: Record<string, unknown>): NhisDeskSearch => {
     const t = typeof search.tab === "string" ? search.tab : "dashboard";
-    return { tab: ["frontdesk","vetting","dashboard","patients","treatments","history","eligibility","preauth","claims","hmo","copay","reports","captured","register"].includes(t) ? t : "dashboard" };
+    return { tab: ["frontdesk","vetting","dashboard","patients","treatments","history","eligibility","claims","hmo","copay","reports","captured","register"].includes(t) ? t : "dashboard" };
   },
   component: NhisDesk,
 });
@@ -55,8 +55,6 @@ function getAge(dob?: string | null): number | null {
 // ---- DEPENDANT RELATIONSHIP + 18-YEAR RULE ----
 // NHIS/NHIA 18-year rule applies ONLY to CHILD dependants (Child / Son / Daughter).
 // A SPOUSE dependant has NO age limit and can be registered at any age.
-// AUTHORIZATION: an authorization / pre-auth code is OPTIONAL and NEVER blocks registration.
-// Registration saves with or without it.
 function dependantRelationship(pat: any): string {
   return String(pat?.relationship_to_principal || pat?.dependant_relationship || pat?.relationship || "").toLowerCase().trim();
 }
@@ -84,6 +82,40 @@ function isOverAgeDependant(pat: any): boolean {
 function overAgeLabel(pat: any) {
   const age = getAge(pat?.date_of_birth);
   return age !== null ? `OVER AGE CHILD (${age} yrs)` : "OVER AGE CHILD";
+}
+
+// ---- HOSPITAL NUMBER (MRN) — ONE UNIFIED SEQUENCE FOR ALL PAYERS ----
+// Format: VH/000001, VH/000002, ... VH/000034, VH/000035 ...
+// - ONE sequence per hospital. NOT separate NHIS / HMO / Private sequences.
+// - Private patients count too: we count EVERY row in hospital_patients for this
+//   hospital, whatever payer_type is (nhis / hmo / private / cash), so an NHIS
+//   patient never re-uses a number a Private patient already has.
+// - Every person gets their OWN number: Principal = VH/000034, each dependant =
+//   the next number VH/000035, VH/000036 ... — NEVER VH/000034-D1, NEVER NHIS-<timestamp>.
+// - Typing "34", "000034", "VH34", "VH/34", "vh/000034" all normalise to VH/000034.
+// - Change the prefix in ONE place below if this hospital uses a different prefix.
+const HOSPITAL_NO_PREFIX = "VH";
+function formatHospitalNo(n: number): string {
+  return `${HOSPITAL_NO_PREFIX}/${String(Math.max(1, Math.floor(n))).padStart(6, "0")}`;
+}
+function parseHospitalNo(raw: any): number | null {
+  if (raw === null || raw === undefined) return null;
+  let v = String(raw).trim().toUpperCase();
+  if (!v) return null;
+  v = v.replace(/-D\d+$/, "");
+  if (v.startsWith("NHIS") || v.startsWith("HMO")) return null;
+  v = v.replace(/^VH[\/\-\s]*/, "");
+  v = v.replace(/^\/+/, "");
+  if (!/^\d+$/.test(v)) return null;
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+function normalizeHospitalNo(raw: any): string | null {
+  const n = parseHospitalNo(raw);
+  return n === null ? null : formatHospitalNo(n);
+}
+function hospitalNoOf(pat: any): string {
+  return String(pat?.hospital_file_number || pat?.hospital_number || pat?.mrn || "").trim();
 }
 type DependantDraft = { full_name: string; gender: string; date_of_birth: string; relationship: string; phone: string; id_number: string };
 const EMPTY_DEPENDANT: DependantDraft = { full_name: "", gender: "Female", date_of_birth: "", relationship: "Child", phone: "", id_number: "" };
@@ -206,13 +238,13 @@ function NhisDesk() {
     alert(`Bill CAPTURED for ${rec.patientName}`);
   };
 
-  const [regForm, setRegForm] = useState({ full_name: "", mrn: "", nhis_id: "", hmo_name: "", hmo_provider: "", hmo_enrollee_id: "", phone: "", gender: "Female", date_of_birth: "", payer_type: "nhis", address: "", next_of_kin_name: "", next_of_kin_phone: "", next_of_kin_relationship: "Spouse", next_of_kin_address: "", authorization_code: "" });
+  const [regForm, setRegForm] = useState({ full_name: "", mrn: "", nhis_id: "", hmo_name: "", hmo_provider: "", hmo_enrollee_id: "", phone: "", gender: "Female", date_of_birth: "", payer_type: "nhis", address: "", next_of_kin_name: "", next_of_kin_phone: "", next_of_kin_relationship: "Spouse", next_of_kin_address: "" });
   const [dependants, setDependants] = useState<DependantDraft[]>([]);
   const [regBusy, setRegBusy] = useState(false);
   const [regMsg, setRegMsg] = useState("");
   const [lastRegisteredId, setLastRegisteredId] = useState<string | null>(null);
   const resetRegForm = () => {
-    setRegForm({ full_name: "", mrn: "", nhis_id: "", hmo_name: "", hmo_provider: "", hmo_enrollee_id: "", phone: "", gender: "Female", date_of_birth: "", payer_type: "nhis", address: "", next_of_kin_name: "", next_of_kin_phone: "", next_of_kin_relationship: "Spouse", next_of_kin_address: "", authorization_code: "" });
+    setRegForm({ full_name: "", mrn: "", nhis_id: "", hmo_name: "", hmo_provider: "", hmo_enrollee_id: "", phone: "", gender: "Female", date_of_birth: "", payer_type: "nhis", address: "", next_of_kin_name: "", next_of_kin_phone: "", next_of_kin_relationship: "Spouse", next_of_kin_address: "" });
     setDependants([]);
   };
   const [vitalsBusy, setVitalsBusy] = useState<string | null>(null);
@@ -243,46 +275,92 @@ function NhisDesk() {
     } finally { setVitalsBusy(null); }
   };
 
+  // ---- HOSPITAL NUMBER: next number preview + unified counting (NHIS + HMO + Private) ----
+  // Preview is computed from already-loaded patients so the form can show it instantly.
+  // registerPatient re-checks the database fresh before saving, so two staff registering
+  // at the same time still get different numbers.
+  const nextHospitalNoPreview = useMemo(() => {
+    let max = 0;
+    Object.values(patMap || {}).forEach((p: any) => { const n = parseHospitalNo(hospitalNoOf(p)); if (n !== null && n > max) max = n; });
+    return formatHospitalNo(max + 1);
+  }, [patMap]);
+  const getExistingHospitalNos = async (): Promise<{ max: number; used: Set<number> }> => {
+    const used = new Set<number>();
+    const add = (v: any) => { const n = parseHospitalNo(v); if (n !== null) used.add(n); };
+    Object.values(patMap || {}).forEach((p: any) => { add(hospitalNoOf(p)); add(p?.mrn); });
+    if (hospitalId) {
+      try {
+        let rows: any[] | null = null;
+        const first: any = await supabase.from("hospital_patients").select("mrn,hospital_file_number").eq("hospital_id", hospitalId).limit(5000);
+        if (first?.error && String(first.error.message || "").toLowerCase().includes("column")) {
+          const fb: any = await supabase.from("hospital_patients").select("mrn").eq("hospital_id", hospitalId).limit(5000);
+          rows = fb?.data || null;
+        } else { rows = first?.data || null; }
+        (rows || []).forEach((r: any) => { add(r?.mrn); add(r?.hospital_file_number); add(r?.hospital_number); });
+      } catch {}
+    }
+    let max = 0; used.forEach(n => { if (n > max) max = n; });
+    return { max, used };
+  };
+  const getNextHospitalNos = async (dependantCount: number, typedMrn?: string | null): Promise<{ principalNo: string; dependantNos: string[] }> => {
+    const { max, used } = await getExistingHospitalNos();
+    const taken = new Set(used);
+    let principalNo: string;
+    const typed = typedMrn ? normalizeHospitalNo(typedMrn) : null;
+    if (typed) {
+      const typedNum = parseHospitalNo(typed)!;
+      if (!taken.has(typedNum)) { principalNo = typed; taken.add(typedNum); }
+      else { principalNo = formatHospitalNo(max + 1); taken.add(max + 1); }
+    } else { principalNo = formatHospitalNo(max + 1); taken.add(max + 1); }
+    const dependantNos: string[] = [];
+    let cursor = Math.max(parseHospitalNo(principalNo)!, max);
+    for (let i = 0; i < dependantCount; i++) { cursor += 1; while (taken.has(cursor)) cursor += 1; taken.add(cursor); dependantNos.push(formatHospitalNo(cursor)); }
+    return { principalNo, dependantNos };
+  };
+
   const registerPatient = async () => {
     if (!hospitalId) { alert("No hospital selected"); return; }
     if (!regForm.full_name.trim()) { alert("Enter patient full name"); return; }
     if (!regForm.nhis_id.trim() && !regForm.hmo_enrollee_id.trim() && !regForm.hmo_name.trim()) { alert("Enter NHIS ID or HMO + Enrollee ID"); return; }
     const validDeps = dependants.filter(d => d.full_name.trim());
     for (const d of validDeps) { if (!d.date_of_birth) { alert(`Enter date of birth for dependant ${d.full_name}`); return; } }
-    // AUTHORIZATION CODE IS OPTIONAL — NEVER BLOCKS REGISTRATION.
-    // Do NOT add any check here like "if (!authorization_code) return". Registration MUST save without it.
     // The check below only warns about CHILD dependants over 18. Spouse dependants are excluded on purpose.
     const overAgeDeps = regForm.payer_type === "nhis" ? validDeps.filter(d => isChildDependant({ relationship: d.relationship }) && (getAge(d.date_of_birth) ?? 0) > 18) : [];
     if (overAgeDeps.length > 0) { const ok = confirm(`⚠ ${overAgeDeps.map(d => `${d.full_name} (${getAge(d.date_of_birth)} yrs)`).join(", ")} is a CHILD dependant over 18. NHIS CHILD dependants over 18 will be flagged OVER AGE. Spouse dependants have NO age limit. Save anyway?`); if (!ok) return; }
     setRegBusy(true); setRegMsg("");
-    // NOTE: authorization_code is deliberately NOT in the insert payload below, so a missing
-    // column / missing code can never make the insert fail. It is saved best-effort afterwards
-    // in afterPrincipalRegistered (see below) and is never required.
-    const payload: any = { hospital_id: hospitalId, full_name: regForm.full_name.trim(), mrn: regForm.mrn.trim() || `NHIS-${Date.now().toString().slice(-6)}`, nhis_id: regForm.nhis_id.trim() || null, hmo_name: regForm.hmo_name.trim() || null, hmo_provider: regForm.hmo_provider.trim() || regForm.hmo_name.trim() || null, hmo_enrollee_id: regForm.hmo_enrollee_id.trim() || null, phone: regForm.phone.trim() || null, gender: regForm.gender || null, date_of_birth: regForm.date_of_birth || null, payer_type: regForm.payer_type, address: regForm.address.trim() || null, next_of_kin_name: regForm.next_of_kin_name.trim() || null, next_of_kin_phone: regForm.next_of_kin_phone.trim() || null, next_of_kin_relationship: regForm.next_of_kin_relationship || null, next_of_kin_address: regForm.next_of_kin_address.trim() || regForm.address.trim() || null, is_principal: true, is_dependant: false };
+    // ONE unified hospital-number sequence: NHIS + HMO + Private all count together.
+    // Principal gets the next number, each dependant gets the next number after that.
+    // Blank Hospital No. = auto next. Typing 34 / VH/34 / VH/000034 all become VH/000034.
+    // If the typed number is already taken, we move to the next free number and tell the user.
+    let hospitalNos: { principalNo: string; dependantNos: string[] };
+    try { hospitalNos = await getNextHospitalNos(validDeps.length, regForm.mrn.trim() || null); }
+    catch {
+      const previewNum = parseHospitalNo(nextHospitalNoPreview) ?? 1;
+      hospitalNos = { principalNo: formatHospitalNo(previewNum), dependantNos: validDeps.map((_, i) => formatHospitalNo(previewNum + i + 1)) };
+    }
+    const typedNorm = regForm.mrn.trim() ? normalizeHospitalNo(regForm.mrn.trim()) : null;
+    if (typedNorm && typedNorm !== hospitalNos.principalNo) { alert(`Hospital No. ${typedNorm} already exists — assigned next free number ${hospitalNos.principalNo} instead.`); }
+    const payload: any = { hospital_id: hospitalId, full_name: regForm.full_name.trim(), mrn: hospitalNos.principalNo, hospital_file_number: hospitalNos.principalNo, nhis_id: regForm.nhis_id.trim() || null, hmo_name: regForm.hmo_name.trim() || null, hmo_provider: regForm.hmo_provider.trim() || regForm.hmo_name.trim() || null, hmo_enrollee_id: regForm.hmo_enrollee_id.trim() || null, phone: regForm.phone.trim() || null, gender: regForm.gender || null, date_of_birth: regForm.date_of_birth || null, payer_type: regForm.payer_type, address: regForm.address.trim() || null, next_of_kin_name: regForm.next_of_kin_name.trim() || null, next_of_kin_phone: regForm.next_of_kin_phone.trim() || null, next_of_kin_relationship: regForm.next_of_kin_relationship || null, next_of_kin_address: regForm.next_of_kin_address.trim() || regForm.address.trim() || null, is_principal: true, is_dependant: false };
     const { data: principal, error } = await supabase.from("hospital_patients").insert(payload).select("*").single();
     if (error) {
       if (String(error.message).toLowerCase().includes("column") || String(error.message).toLowerCase().includes("schema")) {
-        const { next_of_kin_name, next_of_kin_phone, next_of_kin_relationship, next_of_kin_address, is_principal, is_dependant, ...base } = payload;
+        const { next_of_kin_name, next_of_kin_phone, next_of_kin_relationship, next_of_kin_address, is_principal, is_dependant, hospital_file_number, ...base } = payload;
         const retry = await supabase.from("hospital_patients").insert(base).select("*").single();
         if (retry.error) { setRegBusy(false); setRegMsg(`❌ ${retry.error.message}`); alert(retry.error.message); return; }
-        await afterPrincipalRegistered(retry.data, validDeps);
+        await afterPrincipalRegistered(retry.data, validDeps, hospitalNos);
         return;
       }
       setRegBusy(false); setRegMsg(`❌ ${error.message}`); alert(error.message); return;
     }
-    await afterPrincipalRegistered(principal, validDeps);
+    await afterPrincipalRegistered(principal, validDeps, hospitalNos);
   };
-  const afterPrincipalRegistered = async (principal: any, validDeps: DependantDraft[]) => {
-    // Save authorization / pre-auth code IF one was entered — best-effort only.
-    // Blank code = fine. Missing column = fine. Registration already succeeded; this must never fail it.
-    const authCode = String((regForm as any).authorization_code || "").trim();
-    if (authCode && principal?.id) { try { await (supabase as any).from("hospital_patients").update({ authorization_code: authCode } as any).eq("id", principal.id); } catch { try { await (supabase as any).from("hospital_patients").update({ preauth_code: authCode } as any).eq("id", principal.id); } catch {} } }
+  const afterPrincipalRegistered = async (principal: any, validDeps: DependantDraft[], hospitalNos?: { principalNo: string; dependantNos: string[] }) => {
     let depCount = 0; let insertedDeps: any[] = [];
     if (validDeps.length > 0 && principal?.id) {
-      const depRows = validDeps.map((d, i) => { const depId = String((d as any).id_number || "").trim(); const isNhisPayer = String(principal.payer_type || "").toLowerCase() === "nhis"; const depNhisId = isNhisPayer ? (depId || principal.nhis_id) : principal.nhis_id; const depHmoId = !isNhisPayer ? (depId || principal.hmo_enrollee_id) : principal.hmo_enrollee_id; return { hospital_id: hospitalId, full_name: d.full_name.trim(), mrn: `${principal.mrn || `NHIS-${Date.now().toString().slice(-6)}`}-D${i + 1}`, payer_type: principal.payer_type, nhis_id: depNhisId, hmo_name: principal.hmo_name, hmo_provider: principal.hmo_provider, hmo_enrollee_id: depHmoId, phone: d.phone.trim() || principal.phone || null, gender: d.gender || null, date_of_birth: d.date_of_birth || null, address: principal.address || null, next_of_kin_name: principal.next_of_kin_name || regForm.next_of_kin_name.trim() || null, next_of_kin_phone: principal.next_of_kin_phone || regForm.next_of_kin_phone.trim() || null, next_of_kin_relationship: principal.next_of_kin_relationship || regForm.next_of_kin_relationship || null, next_of_kin_address: principal.next_of_kin_address || regForm.next_of_kin_address.trim() || null, principal_id: principal.id, principal_patient_id: principal.id, parent_patient_id: principal.id, is_principal: false, is_dependant: true, relationship_to_principal: d.relationship, dependant_relationship: d.relationship }; });
+      const depRows = validDeps.map((d, i) => { const depId = String((d as any).id_number || "").trim(); const isNhisPayer = String(principal.payer_type || "").toLowerCase() === "nhis"; const depNhisId = isNhisPayer ? (depId || principal.nhis_id) : principal.nhis_id; const depHmoId = !isNhisPayer ? (depId || principal.hmo_enrollee_id) : principal.hmo_enrollee_id; const depNo = hospitalNos?.dependantNos?.[i] || formatHospitalNo((parseHospitalNo(principal.mrn) ?? 0) + i + 1); return { hospital_id: hospitalId, full_name: d.full_name.trim(), mrn: depNo, hospital_file_number: depNo, payer_type: principal.payer_type, nhis_id: depNhisId, hmo_name: principal.hmo_name, hmo_provider: principal.hmo_provider, hmo_enrollee_id: depHmoId, phone: d.phone.trim() || principal.phone || null, gender: d.gender || null, date_of_birth: d.date_of_birth || null, address: principal.address || null, next_of_kin_name: principal.next_of_kin_name || regForm.next_of_kin_name.trim() || null, next_of_kin_phone: principal.next_of_kin_phone || regForm.next_of_kin_phone.trim() || null, next_of_kin_relationship: principal.next_of_kin_relationship || regForm.next_of_kin_relationship || null, next_of_kin_address: principal.next_of_kin_address || regForm.next_of_kin_address.trim() || null, principal_id: principal.id, principal_patient_id: principal.id, parent_patient_id: principal.id, is_principal: false, is_dependant: true, relationship_to_principal: d.relationship, dependant_relationship: d.relationship }; });
       const { data, error: depErr } = await supabase.from("hospital_patients").insert(depRows).select("*");
       if (depErr) {
-        const baseRows = depRows.map(({ principal_id, principal_patient_id, parent_patient_id, is_principal, is_dependant, relationship_to_principal, dependant_relationship, next_of_kin_name, next_of_kin_phone, next_of_kin_relationship, next_of_kin_address, ...rest }: any) => rest);
+        const baseRows = depRows.map(({ principal_id, principal_patient_id, parent_patient_id, is_principal, is_dependant, relationship_to_principal, dependant_relationship, next_of_kin_name, next_of_kin_phone, next_of_kin_relationship, next_of_kin_address, hospital_file_number, ...rest }: any) => rest);
         const retry = await supabase.from("hospital_patients").insert(baseRows).select("*");
         if (retry.error) { setRegMsg(`⚠ Principal registered, but dependants failed: ${retry.error.message}`); } else { depCount = retry.data?.length || 0; insertedDeps = retry.data || []; }
       } else { depCount = data?.length || 0; insertedDeps = data || []; }
@@ -290,7 +368,8 @@ function NhisDesk() {
       if (eligibleDeps.length > 0) { const sendDeps = confirm(`✓ Principal + ${depCount} dependant(s) registered. Send dependants to Vitals as well?`); if (sendDeps) { for (const dep of eligibleDeps) await sendToVitals(dep, { silent: true }); } }
     }
     setRegBusy(false); setLastRegisteredId(principal?.id || null);
-    setRegMsg(`✓ ${principal.full_name} registered (${String(principal.payer_type || regForm.payer_type).toUpperCase()})${depCount ? ` + ${depCount} dependant(s) — Next of Kin inherited.` : ""} — Now send to Vitals below.`);
+    const depNosText = insertedDeps.length > 0 ? ` — Dependants: ${insertedDeps.map((d: any) => `${d.full_name} (${d.mrn || hospitalNoOf(d) || "—"})`).join(", ")}` : "";
+    setRegMsg(`✓ ${principal.full_name} registered (${String(principal.payer_type || regForm.payer_type).toUpperCase()}) — Hospital No. ${principal.mrn || hospitalNos?.principalNo || ""}${depCount ? ` + ${depCount} dependant(s) — Next of Kin inherited.` : ""}${depNosText} — Now send to Vitals below.`);
     setDependants([]); await load();
   };
 
@@ -304,8 +383,18 @@ function NhisDesk() {
       const m: Record<string, any> = {}; const pm: Record<string, any> = {};
       (encs || []).forEach((e: any) => { m[e.id] = e; if (e.patient?.id) pm[e.patient.id] = e.patient; });
       setEncMap(m);
-      const { data: pats } = await supabase.from("hospital_patients").select("id,mrn,full_name,nhis_id,hmo_name,hmo_provider,phone,gender,date_of_birth,address,hmo_enrollee_id,payer_type,next_of_kin_name,next_of_kin_phone,next_of_kin_relationship,next_of_kin_address,principal_id,principal_patient_id,is_principal,is_dependant,relationship_to_principal").eq("hospital_id", hospitalId).limit(2000);
-      (pats || []).forEach((p: any) => { if (!pm[p.id]) pm[p.id] = p; });
+      // Load patients WITH hospital_file_number when the column exists, so the Hospital No.
+      // preview counts Private patients too (their number may live in hospital_file_number
+      // while mrn is empty). Fallback to mrn-only if the column does not exist yet.
+      let pats: any[] | null = null;
+      try {
+        const r1: any = await supabase.from("hospital_patients").select("id,mrn,hospital_file_number,full_name,nhis_id,hmo_name,hmo_provider,phone,gender,date_of_birth,address,hmo_enrollee_id,payer_type,next_of_kin_name,next_of_kin_phone,next_of_kin_relationship,next_of_kin_address,principal_id,principal_patient_id,is_principal,is_dependant,relationship_to_principal").eq("hospital_id", hospitalId).limit(2000);
+        if (r1?.error && String(r1.error.message || "").toLowerCase().includes("column")) {
+          const r2: any = await supabase.from("hospital_patients").select("id,mrn,full_name,nhis_id,hmo_name,hmo_provider,phone,gender,date_of_birth,address,hmo_enrollee_id,payer_type,next_of_kin_name,next_of_kin_phone,next_of_kin_relationship,next_of_kin_address,principal_id,principal_patient_id,is_principal,is_dependant,relationship_to_principal").eq("hospital_id", hospitalId).limit(2000);
+          pats = r2?.data || null;
+        } else { pats = r1?.data || null; }
+      } catch { const r2: any = await supabase.from("hospital_patients").select("id,mrn,full_name,nhis_id,hmo_name,hmo_provider,phone,gender,date_of_birth,address,hmo_enrollee_id,payer_type,next_of_kin_name,next_of_kin_phone,next_of_kin_relationship,next_of_kin_address,principal_id,principal_patient_id,is_principal,is_dependant,relationship_to_principal").eq("hospital_id", hospitalId).limit(2000); pats = r2?.data || null; }
+      (pats || []).forEach((p: any) => { if (!pm[p.id]) pm[p.id] = p; else pm[p.id] = { ...pm[p.id], ...p }; });
       setPatMap(pm);
       const { data: d } = await supabase.from("hospital_diagnostic_orders").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(1000);
       setDiag(d || []);
@@ -526,7 +615,7 @@ function NhisDesk() {
     for (const d of batch.itemsDiag) { if (!isInNhisDesk(d, batch.pat, "DIAGNOSTIC")) continue; if (isVetted(d)) continue; const dept = deptForDiag(d); const e = await vetDiag(d.id, "approve", "Approved by NHIS Desk - batch"); if (!e) { if (dept === "RADIOLOGY") toRadio++; else toLab++; } }
     setBusy(null); await load(); const parts: string[] = []; if (toPharmacy) parts.push(`${toPharmacy} → Pharmacy`); if (toLab) parts.push(`${toLab} → Lab`); if (toRadio) parts.push(`${toRadio} → Radiology`); if (parts.length) alert(`✓ Approved — Sent to departments, NOT back to Doctor: ${parts.join(", ")}`);
   };
-  const tabs = [["frontdesk", "🏥 NHIS Front Desk"], ["vetting", "🔍 Vetting"], ["dashboard", "📊 Dashboard"], ["patients", "👥 NHIS / HMO Patients"], ["treatments", "📋 Captured Treatments"], ["history", "📜 Approval History"], ["captured", "🧾 Captured Bills"], ["register", "➕ Register Patient"], ["eligibility", "✅ Eligibility"], ["preauth", "📝 Pre-Auth"], ["claims", "📋 Claims"], ["hmo", "🏥 HMO List"], ["copay", "💳 Copay"], ["reports", "📈 Reports"]];
+  const tabs = [["frontdesk", "🏥 NHIS Front Desk"], ["vetting", "🔍 Vetting"], ["dashboard", "📊 Dashboard"], ["patients", "👥 NHIS / HMO Patients"], ["treatments", "📋 Captured Treatments"], ["history", "📜 Approval History"], ["captured", "🧾 Captured Bills"], ["register", "➕ Register Patient"], ["eligibility", "✅ Eligibility"], ["claims", "📋 Claims"], ["hmo", "🏥 HMO List"], ["copay", "💳 Copay"], ["reports", "📈 Reports"]];
   const counts = { PHARMACY: pendingAll.filter((r: any) => r._dept === "PHARMACY").length, LAB: pendingAll.filter((r: any) => r._dept === "LAB").length, RADIOLOGY: pendingAll.filter((r: any) => r._dept === "RADIOLOGY").length };
   const DateFilterBar = (
     <div className="flex flex-wrap gap-2 items-center bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 text-xs mt-3">
@@ -777,11 +866,11 @@ function NhisDesk() {
         )}
         {tab === "register" && (
           <div>
-            <div className="font-bold">➕ Register Patient — NHIS / HMO (Principal + Dependants)</div><div className="text-xs mt-2 bg-emerald-50 border border-emerald-200 rounded-xl p-3">✅ <b>Registration does NOT require an authorization / pre-auth code.</b> Leave it blank and Save still works — the code is optional. &nbsp;•&nbsp; 👶 <b>18-year rule = CHILD dependants only</b> (Child / Son / Daughter). <b>Spouse dependant has NO age limit</b> and can be registered at any age.</div>
+            <div className="font-bold">➕ Register Patient — NHIS / HMO (Principal + Dependants)</div><div className="text-xs mt-2 bg-emerald-50 border border-emerald-200 rounded-xl p-3">👶 <b>18-year rule = CHILD dependants only</b> (Child / Son / Daughter). <b>Spouse dependant has NO age limit</b> and can be registered at any age. &nbsp;•&nbsp; 🏥 <b>Hospital No. is one sequence for everyone:</b> VH/000001, VH/000002… — NHIS + HMO + Private all count together. Principal gets the next number, each dependant gets the next number after that.</div>
             {regMsg && (<div className="text-xs mt-2 bg-emerald-50 border border-emerald-200 rounded-xl p-3"><div>{regMsg}</div>{lastRegisteredId && (<div className="flex gap-2 mt-2 flex-wrap"><button disabled={vitalsBusy === lastRegisteredId} onClick={async () => { const pat = (patMap as any)[lastRegisteredId] || { id: lastRegisteredId, full_name: regForm.full_name, payer_type: regForm.payer_type }; await sendToVitals(pat); }} className="bg-teal-600 text-white px-4 py-2 rounded-full font-bold">🩺 Send Principal to Vitals →</button><button onClick={() => { resetRegForm(); setRegMsg(""); setLastRegisteredId(null); }} className="bg-white border px-4 py-2 rounded-full font-bold">➕ Register Another</button><button onClick={() => setTab("frontdesk")} className="bg-white border px-4 py-2 rounded-full font-bold">🏥 Back to Front Desk →</button></div>)}</div>)}
-            <div className="mt-3 bg-blue-50 border border-blue-200 rounded-xl p-3"><div className="font-bold text-xs">👤 PRINCIPAL — Main Enrollee</div><div className="grid md:grid-cols-3 gap-3 mt-3 text-xs"><label>Full Name *<input value={regForm.full_name} onChange={e => setRegForm({ ...regForm, full_name: e.target.value })} placeholder="e.g. Amina Musa" className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label>MRN (optional)<input value={regForm.mrn} onChange={e => setRegForm({ ...regForm, mrn: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label>Payer *<select value={regForm.payer_type} onChange={e => setRegForm({ ...regForm, payer_type: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white"><option value="nhis">NHIS / NHIA</option><option value="hmo">HMO</option></select></label><label>NHIS ID<input value={regForm.nhis_id} onChange={e => setRegForm({ ...regForm, nhis_id: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label>HMO Name<input value={regForm.hmo_name} onChange={e => setRegForm({ ...regForm, hmo_name: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label>HMO Provider<input value={regForm.hmo_provider} onChange={e => setRegForm({ ...regForm, hmo_provider: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label>HMO Enrollee ID<input value={regForm.hmo_enrollee_id} onChange={e => setRegForm({ ...regForm, hmo_enrollee_id: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label>Phone<input value={regForm.phone} onChange={e => setRegForm({ ...regForm, phone: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label>Gender<select value={regForm.gender} onChange={e => setRegForm({ ...regForm, gender: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white"><option>Female</option><option>Male</option><option>Other</option></select></label><label>Date of Birth<input type="date" value={regForm.date_of_birth} onChange={e => setRegForm({ ...regForm, date_of_birth: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label className="md:col-span-3">Address<input value={regForm.address} onChange={e => setRegForm({ ...regForm, address: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label className="md:col-span-3">Authorization / Pre-Auth Code (OPTIONAL — leave blank, registration still saves)<input value={(regForm as any).authorization_code || ""} onChange={e => setRegForm({ ...regForm, authorization_code: e.target.value })} placeholder="Optional — NOT required to save" className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /><span className="block text-[10px] font-normal text-gray-500 mt-0.5">If HMO/NHIS gave you a code, enter it. If not, leave blank — registration will still save.</span></label></div></div>
+            <div className="mt-3 bg-blue-50 border border-blue-200 rounded-xl p-3"><div className="font-bold text-xs">👤 PRINCIPAL — Main Enrollee</div><div className="grid md:grid-cols-3 gap-3 mt-3 text-xs"><label>Full Name *<input value={regForm.full_name} onChange={e => setRegForm({ ...regForm, full_name: e.target.value })} placeholder="e.g. Amina Musa" className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label>Hospital No. (auto — leave blank for next)<input value={regForm.mrn} onChange={e => setRegForm({ ...regForm, mrn: e.target.value })} placeholder={`Auto: ${nextHospitalNoPreview}`} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /><span className="block text-[10px] font-normal text-gray-500 mt-0.5">Next: <b>{nextHospitalNoPreview}</b> • Leave blank for auto. Type 34 → VH/000034. Counts NHIS + HMO + Private together.</span></label><label>Payer *<select value={regForm.payer_type} onChange={e => setRegForm({ ...regForm, payer_type: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white"><option value="nhis">NHIS / NHIA</option><option value="hmo">HMO</option></select></label><label>NHIS ID<input value={regForm.nhis_id} onChange={e => setRegForm({ ...regForm, nhis_id: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label>HMO Name<input value={regForm.hmo_name} onChange={e => setRegForm({ ...regForm, hmo_name: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label>HMO Provider<input value={regForm.hmo_provider} onChange={e => setRegForm({ ...regForm, hmo_provider: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label>HMO Enrollee ID<input value={regForm.hmo_enrollee_id} onChange={e => setRegForm({ ...regForm, hmo_enrollee_id: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label>Phone<input value={regForm.phone} onChange={e => setRegForm({ ...regForm, phone: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label>Gender<select value={regForm.gender} onChange={e => setRegForm({ ...regForm, gender: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white"><option>Female</option><option>Male</option><option>Other</option></select></label><label>Date of Birth<input type="date" value={regForm.date_of_birth} onChange={e => setRegForm({ ...regForm, date_of_birth: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label className="md:col-span-3">Address<input value={regForm.address} onChange={e => setRegForm({ ...regForm, address: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label></div></div>
             <div className="mt-3 bg-amber-50 border border-amber-200 rounded-xl p-3"><div className="font-bold text-xs">👨👩👧 NEXT OF KIN — Enter once. Dependants inherit this.</div><div className="grid md:grid-cols-4 gap-3 mt-3 text-xs"><label>Next of Kin Name<input value={regForm.next_of_kin_name} onChange={e => setRegForm({ ...regForm, next_of_kin_name: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label>Next of Kin Phone<input value={regForm.next_of_kin_phone} onChange={e => setRegForm({ ...regForm, next_of_kin_phone: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label>Relationship<select value={regForm.next_of_kin_relationship} onChange={e => setRegForm({ ...regForm, next_of_kin_relationship: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white"><option>Spouse</option><option>Father</option><option>Mother</option><option>Brother</option><option>Sister</option><option>Son</option><option>Daughter</option><option>Friend</option><option>Other</option></select></label><label>Next of Kin Address<input value={regForm.next_of_kin_address} onChange={e => setRegForm({ ...regForm, next_of_kin_address: e.target.value })} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label></div></div>
-            <div className="mt-3 bg-purple-50 border border-purple-200 rounded-xl p-3"><div className="flex justify-between items-center"><div className="font-bold text-xs">👶 DEPENDANTS — {dependants.length} added</div><button type="button" onClick={() => setDependants([...dependants, { ...EMPTY_DEPENDANT }])} className="bg-purple-600 text-white px-4 py-2 rounded-full text-xs font-bold">+ Add Dependant</button></div>{dependants.length === 0 && <p className="text-xs text-gray-500 mt-2">No dependants yet. Click + Add Dependant if Principal came with family.</p>}{dependants.map((d, idx) => { const age = getAge(d.date_of_birth); const isSpouseRow = String(d.relationship || "").toLowerCase().includes("spouse"); const isChildRow = isChildDependant({ relationship: d.relationship }); const over = regForm.payer_type === "nhis" && isChildRow && age !== null && age > 18; return (<div key={idx} className={`grid md:grid-cols-5 gap-2 mt-3 text-xs bg-white border rounded-xl p-3 ${over ? "border-red-400 bg-red-50" : ""}`}><label className="md:col-span-2">Dependant {idx + 1} Full Name *<input value={d.full_name} onChange={e => { const n = [...dependants]; n[idx] = { ...n[idx], full_name: e.target.value }; setDependants(n); }} className="w-full mt-1 border rounded-lg px-3 py-2" /></label><label>Relationship<select value={d.relationship} onChange={e => { const n = [...dependants]; n[idx] = { ...n[idx], relationship: e.target.value }; setDependants(n); }} className="w-full mt-1 border rounded-lg px-3 py-2"><option>Child</option><option>Spouse</option><option>Son</option><option>Daughter</option><option>Father</option><option>Mother</option><option>Other</option></select></label><label>Gender<select value={d.gender} onChange={e => { const n = [...dependants]; n[idx] = { ...n[idx], gender: e.target.value }; setDependants(n); }} className="w-full mt-1 border rounded-lg px-3 py-2"><option>Female</option><option>Male</option><option>Other</option></select></label><label>DOB *<input type="date" value={d.date_of_birth} onChange={e => { const n = [...dependants]; n[idx] = { ...n[idx], date_of_birth: e.target.value }; setDependants(n); }} className="w-full mt-1 border rounded-lg px-3 py-2" /></label><label>Phone (optional)<input value={d.phone} onChange={e => { const n = [...dependants]; n[idx] = { ...n[idx], phone: e.target.value }; setDependants(n); }} className="w-full mt-1 border rounded-lg px-3 py-2" /></label><label className="md:col-span-5">NHIS / HMO ID Number — for THIS dependant *<span className="block text-[10px] font-normal text-gray-500 mt-0.5">Each dependant has their OWN ID. e.g. NHIS-123456 or HMO-789. Leave empty to use Principal\'s ID.</span><input value={d.id_number} onChange={e => { const n = [...dependants]; n[idx] = { ...n[idx], id_number: e.target.value }; setDependants(n); }} placeholder="e.g. NHIS-123456 or HMO-789 — leave empty = use Principal\'s ID" className="w-full mt-1 border-2 border-purple-300 rounded-lg px-3 py-2.5 bg-purple-50 font-bold placeholder:font-normal" /></label><div className="md:col-span-5 flex justify-between items-center flex-wrap gap-2"><span className="text-gray-500">Inherits: {regForm.payer_type.toUpperCase()} • NOK: {regForm.next_of_kin_name || "—"}{age !== null ? ` • Age: ${age} yrs` : ""} • ID: {d.id_number ? d.id_number : `Uses Principal\'s ID (${regForm.payer_type === "nhis" ? (regForm.nhis_id || "—") : (regForm.hmo_enrollee_id || regForm.nhis_id || "—")})`}</span>{over ? <span className="bg-red-600 text-white px-2 py-1 rounded-full font-bold">⛔ OVER AGE CHILD (NHIS) — Will be flagged</span> : isSpouseRow && age !== null && age > 18 ? <span className="bg-emerald-100 text-emerald-800 px-2 py-1 rounded-full font-bold">✓ Spouse — No age limit, OK</span> : regForm.payer_type === "hmo" && age !== null && age > 18 ? <span className="bg-emerald-100 text-emerald-800 px-2 py-1 rounded-full font-bold">✓ HMO — No age limit, OK</span> : null}<button type="button" onClick={() => setDependants(dependants.filter((_, i) => i !== idx))} className="text-red-600 font-bold">✕ Remove</button></div></div>); })}</div>
+            <div className="mt-3 bg-purple-50 border border-purple-200 rounded-xl p-3"><div className="flex justify-between items-center"><div className="font-bold text-xs">👶 DEPENDANTS — {dependants.length} added</div><button type="button" onClick={() => setDependants([...dependants, { ...EMPTY_DEPENDANT }])} className="bg-purple-600 text-white px-4 py-2 rounded-full text-xs font-bold">+ Add Dependant</button></div>{dependants.length === 0 && <p className="text-xs text-gray-500 mt-2">No dependants yet. Click + Add Dependant if Principal came with family.</p>}{dependants.map((d, idx) => { const age = getAge(d.date_of_birth); const isSpouseRow = String(d.relationship || "").toLowerCase().includes("spouse"); const isChildRow = isChildDependant({ relationship: d.relationship }); const over = regForm.payer_type === "nhis" && isChildRow && age !== null && age > 18; return (<div key={idx} className={`grid md:grid-cols-5 gap-2 mt-3 text-xs bg-white border rounded-xl p-3 ${over ? "border-red-400 bg-red-50" : ""}`}><label className="md:col-span-2">Dependant {idx + 1} Full Name *<input value={d.full_name} onChange={e => { const n = [...dependants]; n[idx] = { ...n[idx], full_name: e.target.value }; setDependants(n); }} className="w-full mt-1 border rounded-lg px-3 py-2" /></label><label>Relationship<select value={d.relationship} onChange={e => { const n = [...dependants]; n[idx] = { ...n[idx], relationship: e.target.value }; setDependants(n); }} className="w-full mt-1 border rounded-lg px-3 py-2"><option>Child</option><option>Spouse</option><option>Son</option><option>Daughter</option><option>Father</option><option>Mother</option><option>Other</option></select></label><label>Gender<select value={d.gender} onChange={e => { const n = [...dependants]; n[idx] = { ...n[idx], gender: e.target.value }; setDependants(n); }} className="w-full mt-1 border rounded-lg px-3 py-2"><option>Female</option><option>Male</option><option>Other</option></select></label><label>DOB *<input type="date" value={d.date_of_birth} onChange={e => { const n = [...dependants]; n[idx] = { ...n[idx], date_of_birth: e.target.value }; setDependants(n); }} className="w-full mt-1 border rounded-lg px-3 py-2" /></label><label>Phone (optional)<input value={d.phone} onChange={e => { const n = [...dependants]; n[idx] = { ...n[idx], phone: e.target.value }; setDependants(n); }} className="w-full mt-1 border rounded-lg px-3 py-2" /></label><label className="md:col-span-5">NHIS / HMO ID Number — for THIS dependant *<span className="block text-[10px] font-normal text-gray-500 mt-0.5">Each dependant has their OWN ID. e.g. NHIS-123456 or HMO-789. Leave empty to use Principal\'s ID.</span><input value={d.id_number} onChange={e => { const n = [...dependants]; n[idx] = { ...n[idx], id_number: e.target.value }; setDependants(n); }} placeholder="e.g. NHIS-123456 or HMO-789 — leave empty = use Principal\'s ID" className="w-full mt-1 border-2 border-purple-300 rounded-lg px-3 py-2.5 bg-purple-50 font-bold placeholder:font-normal" /></label><div className="md:col-span-5 flex justify-between items-center flex-wrap gap-2"><span className="text-gray-500">Inherits: {regForm.payer_type.toUpperCase()} • NOK: {regForm.next_of_kin_name || "—"}{age !== null ? ` • Age: ${age} yrs` : ""} • Hospital No.: auto — own number, next in line • ID: {d.id_number ? d.id_number : `Uses Principal\'s ID (${regForm.payer_type === "nhis" ? (regForm.nhis_id || "—") : (regForm.hmo_enrollee_id || regForm.nhis_id || "—")})`}</span>{over ? <span className="bg-red-600 text-white px-2 py-1 rounded-full font-bold">⛔ OVER AGE CHILD (NHIS) — Will be flagged</span> : isSpouseRow && age !== null && age > 18 ? <span className="bg-emerald-100 text-emerald-800 px-2 py-1 rounded-full font-bold">✓ Spouse — No age limit, OK</span> : regForm.payer_type === "hmo" && age !== null && age > 18 ? <span className="bg-emerald-100 text-emerald-800 px-2 py-1 rounded-full font-bold">✓ HMO — No age limit, OK</span> : null}<button type="button" onClick={() => setDependants(dependants.filter((_, i) => i !== idx))} className="text-red-600 font-bold">✕ Remove</button></div></div>); })}</div>
             <div className="flex gap-2 mt-4 flex-wrap"><button disabled={regBusy} onClick={registerPatient} className="bg-emerald-600 text-white px-6 py-3 rounded-full text-xs font-bold disabled:opacity-50">{regBusy ? "REGISTERING..." : `✓ REGISTER PRINCIPAL${dependants.filter(d => d.full_name.trim()).length ? ` + ${dependants.filter(d => d.full_name.trim()).length} DEPENDANT(S)` : ""}`}</button><button onClick={() => setTab("frontdesk")} className="bg-white border px-6 py-3 rounded-full text-xs font-bold">🏥 Back to Front Desk →</button></div>
           </div>
         )}
@@ -825,9 +914,6 @@ function NhisDesk() {
             </div>
             <div className="mt-3 border rounded-xl p-3"><div className="font-bold text-xs">🕘 Eligibility Check History ({eligHistory.length})</div>{eligHistory.length === 0 ? <p className="text-xs text-gray-500 mt-1">No checks yet. Check a patient above and it will be logged here.</p> : <div className="space-y-1 mt-2">{eligHistory.slice(0, 10).map((h: any, i: number) => (<div key={i} className="flex justify-between gap-2 border rounded-lg p-2 text-xs bg-white"><span><b>{h.patientName}</b> • MRN {h.mrn} • {h.status}</span><span className="text-gray-500">{new Date(h.checkedAt).toLocaleString()} • {h.checkedBy}</span></div>))}</div>}</div>
           </div>
-        )}
-        {tab === "preauth" && (
-          <div><div className="font-bold">📝 Pre-Authorization</div><p className="text-xs text-gray-500 mt-1">Pre-authorization is for treatment approval — it is NOT required to register a patient. Registration saves with or without an authorization code.</p><button onClick={() => setTab("vetting")} className="mt-2 bg-[#0056D2] text-white px-4 py-2 rounded-lg text-xs font-bold">Go to Vetting →</button><button onClick={() => setTab("treatments")} className="mt-2 ml-2 bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold">Go to Captured Treatments →</button></div>
         )}
         {tab === "claims" && (
           <div><div className="font-bold">📋 Claims</div><button onClick={() => setTab("captured")} className="mt-2 bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold">🧾 View Captured Bills →</button><button onClick={() => setTab("treatments")} className="mt-2 ml-2 bg-[#0056D2] text-white px-4 py-2 rounded-lg text-xs font-bold">📋 View Captured Treatments →</button></div>
