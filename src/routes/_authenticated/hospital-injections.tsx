@@ -372,7 +372,8 @@ function InjectionDesk() {
                           <div className="mt-2 flex flex-wrap justify-between gap-2 items-center">
                           <Button disabled={finishBusy === g.key} onClick={() => void finishBulk(g)} className="rounded-full font-black px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-50">{finishBusy === g.key ? "FINISHING..." : g.remaining.length === 0 ? "✓ FINISH — All Given →" : `FINISH (${g.given.length}/${g.items.length} Given) →`}</Button>
                         </div>
-                                              </div>
+                        </div>
+                      </div>
                     ) : null}
                   </div>
                 );
