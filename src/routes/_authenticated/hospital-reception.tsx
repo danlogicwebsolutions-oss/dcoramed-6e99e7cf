@@ -273,6 +273,11 @@ function Reception() {
     const effectiveHmo = principalObj?.hmo_name || principalObj?.hmo_provider || form.hmo;
     const effectiveEnrollee = principalObj?.hmo_enrollee_id || principalObj?.nhis_id || form.enrollee;
     const effectivePhone = form.phone.trim() || principalObj?.phone || "" || (form.enrolleeType === "Dependant" ? (patients.find((p) => p.full_name.trim().toLowerCase() === form.principal.trim().toLowerCase())?.phone || "") : "");
+    // NO AUTO-SEND — Registration ONLY creates hospital_patients rows.
+    // It must NEVER create an encounter, set visitPatient, switch tab, or
+    // send to Cashier / Triage / Doctor. Patient stays in the list until
+    // staff manually Selects them + Opens a visit. (This function already
+    // complies — this comment locks the rule so it is not re-added.)
     // Registration NEVER requires NHIS ID or an authorization code.
     // The old validator in @/lib/nhis-billing blocked registration with
     // "NHIS ID and authorization code are required" — it is no longer called.
@@ -281,19 +286,20 @@ function Reception() {
     setBusy(true);
     // Serial hospital numbers: COUNT + 1, never MAX (junk VH/649045 ignored).
     const getNextHospitalNos = async (count: number): Promise<string[]> => {
+      // SERIAL ONLY — first-free-serial, never COUNT+1, never MAX.
+      // Same bug as NHIS desk: COUNT+1 trusts the count, so one junk row
+      // like VH/420992 made the next number VH/420993. First-free starts
+      // at 1 and finds the first unused serial, so junk can never be returned.
       const used = new Set<number>();
-      const add = (v: any) => { const n = parseHospitalNo(v); if (n !== null) used.add(n); };
+      const add = (v: any) => { const n = parseHospitalNo(v); if (n !== null && n < 100000) used.add(n); };
       patients.forEach((pp: any) => { add(pp?.hospital_file_number); add(pp?.mrn); });
-      let total = patients.length;
       if (hospitalId) {
         try {
-          const c: any = await supabase.from("hospital_patients").select("id", { count: "exact", head: true }).eq("hospital_id", hospitalId);
-          if (typeof c?.count === "number") total = c.count;
           const rows: any = await supabase.from("hospital_patients").select("mrn,hospital_file_number").eq("hospital_id", hospitalId).limit(5000);
           (rows?.data || []).forEach((r: any) => { add(r?.mrn); add(r?.hospital_file_number); });
         } catch {}
       }
-      let cursor = total + 1; const out: string[] = [];
+      let cursor = 1; const out: string[] = [];
       for (let i = 0; i < count; i++) { while (used.has(cursor)) cursor += 1; used.add(cursor); out.push(formatHospitalNo(cursor)); cursor += 1; }
       return out;
     };
