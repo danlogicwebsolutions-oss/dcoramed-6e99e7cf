@@ -15,16 +15,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { labReportError } from "@/lib/hospital-lab-report";
 import { toast } from "sonner";
-import { Activity, ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Clock, ExternalLink, FileCheck, Loader2, Pencil, Printer, Search, Send, Sparkles, TrendingUp } from "lucide-react";
+import { Activity, ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Clock, ExternalLink, FileCheck, Loader2, Pencil, Printer, Search, Send, TrendingUp } from "lucide-react";
 import StaffSessionBanner from "@/components/StaffSessionBanner";
 
 export const Route = createFileRoute("/_authenticated/hospital-radiology")({
   head: () => ({
     meta: [
-      { title: "Hospital Imaging and Scans - D-Coramed" },
-      { name: "description", content: "Hospital imaging worklist with structured scan reports, findings, impression and recommendation." },
-      { property: "og:title", content: "Hospital Imaging and Scans - D-Coramed" },
-      { property: "og:description", content: "Hospital imaging worklist with structured scan reports, findings, impression and recommendation." },
+      { title: "Radiology - D-Coramed" },
+      { name: "description", content: "Hospital radiology worklist with structured scan reports, findings, impression and recommendation." },
+      { property: "og:title", content: "Radiology - D-Coramed" },
+      { property: "og:description", content: "Hospital radiology worklist with structured scan reports, findings, impression and recommendation." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -174,6 +174,39 @@ function initials(name?: string | null) {
     }
   }
   return out;
+}
+
+function normalizeTests(o: any): string[] {
+  const raw = o?.tests ?? o?.test_name ?? o?.test ?? [];
+  if (Array.isArray(raw)) {
+    return raw.map((t: any) => String(t ?? "").trim()).filter(Boolean);
+  }
+  if (typeof raw === "string") {
+    const t = raw.trim();
+    if (!t) return [];
+    if (t.indexOf(",") >= 0) return t.split(",").map((x) => x.trim()).filter(Boolean);
+    return [t];
+  }
+  return [];
+}
+
+function resolvePatient(o: any, patById: Record<string, any>) {
+  const direct = o?.encounter?.patient || o?.patient || null;
+  const encPatId = o?.encounter?.hospital_patient_id || null;
+  const fallback = patById[encPatId] || patById[o?.hospital_patient_id] || patById[o?.patient_id] || null;
+  const base: any = direct && typeof direct === "object" ? { ...direct } : (fallback && typeof fallback === "object" ? { ...fallback } : {});
+  const name = (base.full_name || base.name || base.patient_name || o?.patient_name || o?.patientName || o?.full_name || o?.name || direct?.full_name || fallback?.full_name || "").toString().trim();
+  const mrn = (base.mrn || base.hospital_number || base.hospitalNumber || o?.mrn || o?.hospital_number || fallback?.mrn || "").toString().trim();
+  const phone = (base.phone || base.phone_number || o?.phone || fallback?.phone || "").toString().trim();
+  const dob = base.date_of_birth || base.dob || o?.date_of_birth || fallback?.date_of_birth || null;
+  const gender = base.gender || fallback?.gender || o?.gender || null;
+  if (!name && !mrn && !phone) return null;
+  return { full_name: name, mrn, phone, date_of_birth: dob, gender };
+}
+
+function patientName(o: any) {
+  const n = (o?.patient?.full_name || o?.patient?.name || o?.patient_name || "").toString().trim();
+  return n || "Patient";
 }
 
 function fmtDateTime(s?: string | null) {
@@ -392,15 +425,38 @@ function HospitalRadiology() {
         return true;
       };
 
+      // Also enrich via encounter lookup built above, even when attempt1 returned a patient shell
+      for (const o of rows) {
+        const eid = o?.encounter?.hospital_patient_id || encById[o?.encounter_id]?.hospital_patient_id || null;
+        if (eid && !patById[eid]) {
+          // will be filled by second fetch below if needed
+        }
+      }
+      // Second-pass fetch: any patient id still missing a name gets fetched directly
+      {
+        const missingIds = new Set<string>();
+        for (const o of rows) {
+          const pid = o?.encounter?.hospital_patient_id || encById[o?.encounter_id]?.hospital_patient_id || o?.hospital_patient_id || o?.patient_id || null;
+          const hasName = o?.encounter?.patient?.full_name || o?.patient?.full_name || (pid && patById[pid]?.full_name);
+          if (pid && !hasName) missingIds.add(String(pid));
+        }
+        if (missingIds.size) {
+          try {
+            const { data: pats2 } = await supabase.from("hospital_patients").select("id, full_name, mrn, date_of_birth, phone").in("id", [...missingIds] as any);
+            (pats2 ?? []).forEach((pp: any) => { patById[pp.id] = pp; });
+          } catch {}
+        }
+      }
       const mapped = rows.filter(isRad).filter(isAllowed).map((order: any) => {
         const encPatId = order.encounter?.hospital_patient_id || encById[order.encounter_id]?.hospital_patient_id || order.hospital_patient_id || order.patient_id || null;
-        const patient = order.encounter?.patient || order.patient || patById[encPatId] || patById[order.hospital_patient_id] || null;
+        const tests = normalizeTests(order);
+        const patient = resolvePatient(order, patById);
         return {
           ...order,
           hospital_patient_id: encPatId,
           patient,
-          tests: order.tests ?? [],
-          test_name: (order.tests ?? []).join(", ") || order.test_name || "",
+          tests,
+          test_name: tests.join(", ") || order.test_name || "",
           results: order.result_notes ?? order.results ?? null,
           result_image_url: order.result_path || order.result_image_url || null,
         };
@@ -737,24 +793,9 @@ function HospitalRadiology() {
   const completionPct = orders.length ? Math.round((completedOrders.length / orders.length) * 100) : 0;
 
   return (
-    <HospitalPortalShell module="private_emr" ctx={ctx} title="Imaging and Scans Suite" description="Manage scan requisitions, capture findings, attach images, and publish reports." allowed={["lab_scientist", "hospital_admin", "doctor", "nurse"]}>
+    <HospitalPortalShell module="private_emr" ctx={ctx} title="Radiology" description="Pending and completed scans." allowed={["lab_scientist", "hospital_admin", "doctor", "nurse"]}>
       <StaffSessionBanner />
-      <div className="space-y-6 bg-gradient-to-br from-[#EEF4FF] via-[#FDF4FF] to-[#E6FFFB] rounded- p-4 sm:p-6">
-        <div className="relative overflow-hidden rounded-3xl p-6 shadow-lg bg-gradient-to-r from-[#0056D2] via-[#6D28D9] to-[#00A69C] text-white">
-          <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <div className="inline-flex items-center gap-2 bg-white/20 rounded-full px-3 py-1 text- font-black tracking-wider">
-                <Sparkles className="w-4 h-4" /> IMAGING - SCANS - DOCTOR REVIEW
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-black mt-3">Imaging and Scans</h1>
-              <p className="text-white/90 text-xs mt-1">Scan results, reports and doctor review - all in one place. Tap a name to open only that patient.</p>
-            </div>
-            <Button onClick={() => void loadOrders()} variant="outline" className="bg-white text-[#0056D2] border-white text-xs font-black gap-2 rounded-full shrink-0">
-              <Clock className="w-3.5 h-3.5" /> Refresh
-            </Button>
-          </div>
-        </div>
-
+      <div className="space-y-6 bg-gradient-to-br from-[#EEF4FF] via-[#FDF4FF] to-[#E6FFFB] rounded-[28px] p-4 sm:p-6">
         <Tabs value={tab} onValueChange={(v) => { setTab(v); setPendingDetail(null); setCompletedDetail(null); }} className="space-y-5">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <TabsList className="h-auto rounded-2xl border bg-white p-1.5 flex flex-wrap shadow-sm">
@@ -762,9 +803,14 @@ function HospitalRadiology() {
               <TabsTrigger value="pending" className="rounded-xl cursor-pointer">Pending ({pendingOrders.length})</TabsTrigger>
               <TabsTrigger value="completed" className="rounded-xl cursor-pointer">Completed ({completedOrders.length})</TabsTrigger>
             </TabsList>
-            <div className="relative w-full sm:max-w-sm">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search patient, MRN, or scan" className="rounded-xl bg-white pl-9" />
+            <div className="flex gap-2 w-full sm:w-auto">
+              <div className="relative flex-1 sm:w-64">
+                <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search patient, MRN, or scan" className="rounded-xl bg-white pl-9" />
+              </div>
+              <Button onClick={() => void loadOrders()} variant="outline" className="rounded-xl bg-white font-black text-xs gap-1 shrink-0">
+                <Clock className="w-3.5 h-3.5" /> Refresh
+              </Button>
             </div>
           </div>
 
@@ -813,22 +859,22 @@ function HospitalRadiology() {
 
             <Card className="rounded-3xl border-0 bg-white shadow-lg overflow-hidden">
               <div className="bg-gradient-to-r from-amber-400 to-orange-500 text-white px-5 py-4">
-                <CardTitle className="text-sm font-black text-white">Recent Pending - Tap a name to open only that patient</CardTitle>
+                <CardTitle className="text-sm font-black text-white">Recent Pending</CardTitle>
               </div>
               <CardContent className="space-y-2 pt-4">
                 {pendingOrders.slice(0, 5).length === 0 && <p className="text-xs text-gray-500 bg-emerald-50 border border-emerald-100 rounded-xl p-3">Nothing pending. All reports sent.</p>}
                 {pendingOrders.slice(0, 5).map((o) => (
-                  <button key={o.id} onClick={() => { setPendingDetail(o); setTab("pending"); }} className="w-full text-left flex justify-between gap-2 border-2 border-indigo-100 rounded-2xl p-3 text-xs items-center bg-gradient-to-r from-white to-indigo-50 hover:border-indigo-300">
-                    <div className="min-w-0 flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-full bg-gradient-to-br from-[#0056D2] to-[#6D28D9] text-white grid place-items-center font-black shrink-0">{initials(o.patient?.full_name)}</div>
-                      <div className="min-w-0">
-                        <b className="truncate block underline decoration-indigo-300 underline-offset-4">{o.patient?.full_name || "Patient"} - MRN: {o.patient?.mrn || "-"}</b>
-                        <span className="text-gray-500">{o.tests.join(", ")} - {fmtDateTime(o.created_at)}</span>
-                      </div>
+                  <button key={o.id} onClick={() => { setPendingDetail(o); setTab("pending"); }} className="w-full text-left flex items-center gap-3 border-2 border-indigo-100 rounded-2xl p-3 bg-gradient-to-r from-white to-indigo-50 hover:border-indigo-300">
+                    <div className="h-11 w-11 rounded-full bg-gradient-to-br from-[#0056D2] to-[#6D28D9] text-white grid place-items-center font-black shrink-0 text-sm">{initials(o.patient?.full_name)}</div>
+                    <div className="flex-1 min-w-0">
+                      <span className="block text-[15px] leading-snug font-black text-slate-900 break-words">{patientName(o)}</span>
+                      <span className="block text-xs text-slate-500 truncate mt-0.5">MRN: {o.patient?.mrn || "-"}</span>
+                      <span className="block text-xs text-slate-500 truncate">{(o.tests || []).join(", ")} - {fmtDateTime(o.created_at)}</span>
                     </div>
-                    <span className="font-black text-[#0056D2] shrink-0">Open</span>
+                    <span className="font-black text-[#0056D2] shrink-0 text-xs">Open</span>
                   </button>
                 ))}
+                {pendingOrders.length > 5 ? <Button type="button" size="sm" variant="outline" className="w-full rounded-full font-bold cursor-pointer" onClick={() => setTab("pending")}>View all {pendingOrders.length} pending</Button> : null}
               </CardContent>
             </Card>
           </TabsContent>
@@ -839,7 +885,7 @@ function HospitalRadiology() {
                 <div className="bg-gradient-to-r from-[#0056D2] to-[#6D28D9] text-white px-5 py-4 flex flex-wrap justify-between gap-3 items-center">
                   <div>
                     <Button variant="outline" onClick={() => setPendingDetail(null)} className="rounded-full h-9 text-xs font-black gap-1 bg-white text-[#0056D2] border-white"><ArrowLeft className="w-4 h-4" /> Back to Pending Names</Button>
-                    <h3 className="text-lg font-black mt-3">{pendingDetail.patient?.full_name} - Patient Request Only</h3>
+                    <h3 className="text-lg font-black mt-3">{patientName(pendingDetail)} - Patient Request Only</h3>
                     <p className="text-xs text-white/85 mt-0.5">MRN: {pendingDetail.patient?.mrn || "-"} - Phone: {pendingDetail.patient?.phone || "-"} - DOB: {fmtDateOnly(pendingDetail.patient?.date_of_birth)} - Requested: {fmtDateTime(pendingDetail.created_at)}</p>
                   </div>
                   <Badge className="bg-white text-[#0056D2] font-black rounded-full">{pendingDetail.status.replaceAll("_", " ")}</Badge>
@@ -869,7 +915,7 @@ function HospitalRadiology() {
                   {pendingDetail.results ? (
                     <div>
                       <p className="text-sm font-black mb-2">Already sent result (sent only):</p>
-                      <pre className="whitespace-pre-wrap rounded-2xl border bg-slate-50 p-4 font-mono text-xs leading-relaxed text-slate-700 max-h- overflow-y-auto">{pendingSentOnly || "-"}</pre>
+                      <pre className="whitespace-pre-wrap rounded-2xl border bg-slate-50 p-4 font-mono text-xs leading-relaxed text-slate-700 max-h-[220px] overflow-y-auto">{pendingSentOnly || "-"}</pre>
                     </div>
                   ) : null}
                 </CardContent>
@@ -888,11 +934,12 @@ function HospitalRadiology() {
                 <div className="space-y-3">
                   {pendingPageItems.map((order) => (
                     <button key={order.id} onClick={() => setPendingDetail(order)} className="w-full text-left flex items-center justify-between gap-4 p-4 rounded-2xl border-2 border-indigo-100 bg-white hover:border-indigo-300 shadow-sm transition">
-                      <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
                         <div className="h-11 w-11 shrink-0 rounded-full bg-gradient-to-br from-[#0056D2] to-[#6D28D9] text-white grid place-items-center font-black">{initials(order.patient?.full_name)}</div>
-                        <div className="min-w-0">
-                          <p className="font-black text-sm text-slate-900 truncate underline decoration-indigo-300 underline-offset-4">{order.patient?.full_name ?? "Unknown patient"}</p>
-                          <p className="text-xs text-slate-500 truncate">MRN: {order.patient?.mrn || "-"} - {order.tests.join(", ")} - {fmtDateTime(order.created_at)}</p>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-black text-[15px] leading-snug text-slate-900 break-words">{patientName(order)}</p>
+                          <p className="text-xs text-slate-500 truncate">MRN: {order.patient?.mrn || "-"}</p>
+                          <p className="text-xs text-slate-500 truncate">{order.tests.join(", ")} - {fmtDateTime(order.created_at)}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
@@ -912,7 +959,7 @@ function HospitalRadiology() {
                 <div className="bg-gradient-to-r from-emerald-500 to-teal-600 text-white px-5 py-4 flex flex-wrap justify-between gap-3 items-center">
                   <div>
                     <Button variant="outline" onClick={() => setCompletedDetail(null)} className="rounded-full h-9 text-xs font-black gap-1 bg-white text-emerald-700 border-white"><ArrowLeft className="w-4 h-4" /> Back to Completed Names</Button>
-                    <h3 className="text-lg font-black mt-3">{completedDetail.patient?.full_name} - Completed Result Only</h3>
+                    <h3 className="text-lg font-black mt-3">{patientName(completedDetail)} - Completed Result Only</h3>
                     <p className="text-xs text-white/85 mt-0.5">MRN: {completedDetail.patient?.mrn || "-"} - Phone: {completedDetail.patient?.phone || "-"} - DOB: {fmtDateOnly(completedDetail.patient?.date_of_birth)} - Reported: {fmtDateTime((completedDetail as any).result_uploaded_at || completedDetail.created_at)}</p>
                   </div>
                   <Button onClick={() => printOrder(completedDetail)} className="gap-2 rounded-full font-black bg-white text-emerald-700 hover:bg-white"><Printer className="h-4 w-4" /> Print Result</Button>
@@ -932,7 +979,7 @@ function HospitalRadiology() {
                   ))}
                   <div>
                     <h3 className="font-black text-sm mb-2" style={{ color: BLUE }}>FINDINGS - SENT RESULT ONLY</h3>
-                    <pre className="whitespace-pre-wrap rounded-2xl border bg-[#F0F7FF] p-4 font-mono text-xs leading-relaxed text-slate-700 max-h- overflow-y-auto">{completedSections.findings || completedSentOnly || "No findings recorded"}</pre>
+                    <pre className="whitespace-pre-wrap rounded-2xl border bg-[#F0F7FF] p-4 font-mono text-xs leading-relaxed text-slate-700 max-h-[300px] overflow-y-auto">{completedSections.findings || completedSentOnly || "No findings recorded"}</pre>
                   </div>
                   <div>
                     <h3 className="font-black text-sm mb-2">IMPRESSION</h3>
@@ -958,7 +1005,7 @@ function HospitalRadiology() {
                       <option value="30days">Last 30 days</option>
                       <option value="custom">Pick a date...</option>
                     </select>
-                    {completedDateFilter === "custom" ? <Input type="date" value={completedCustomDate} onChange={(e) => setCompletedCustomDate(e.target.value)} className="w- rounded-full bg-white" /> : null}
+                    {completedDateFilter === "custom" ? <Input type="date" value={completedCustomDate} onChange={(e) => setCompletedCustomDate(e.target.value)} className="w-[160px] rounded-full bg-white" /> : null}
                     <span className="text-sm font-bold ml-auto">Page {completedSafePage} of {completedTotalPages} - {completedFiltered.length} result(s)</span>
                     <div className="flex gap-1">
                       <Button size="sm" variant="outline" className="rounded-full cursor-pointer" disabled={completedSafePage <= 1} onClick={() => setCompletedPage((p) => Math.max(1, p - 1))}><ChevronLeft className="h-4 w-4" /> Prev</Button>
@@ -973,9 +1020,10 @@ function HospitalRadiology() {
                     <button key={order.id} onClick={() => setCompletedDetail(order)} className="w-full text-left flex items-center justify-between gap-4 p-4 rounded-2xl border-2 border-emerald-100 bg-white hover:border-emerald-300 shadow-sm transition">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="h-11 w-11 shrink-0 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white grid place-items-center font-black">{initials(order.patient?.full_name)}</div>
-                        <div className="min-w-0">
-                          <p className="font-black text-sm text-slate-900 truncate underline decoration-emerald-300 underline-offset-4">{order.patient?.full_name ?? "Unknown patient"}</p>
-                          <p className="text-xs text-slate-500 truncate">MRN: {order.patient?.mrn || "-"} - Phone: {order.patient?.phone || "-"} - {order.tests.join(", ")}</p>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-black text-[15px] leading-snug text-slate-900 break-words">{patientName(order)}</p>
+                          <p className="text-xs text-slate-500 truncate">MRN: {order.patient?.mrn || "-"} - Phone: {order.patient?.phone || "-"}</p>
+                          <p className="text-xs text-slate-500 truncate">{order.tests.join(", ")}</p>
                           <p className="text-xs text-slate-500">Date: {fmtDateTime((order as any).result_uploaded_at || order.created_at)} - By: {preparerNameFor(order)}</p>
                         </div>
                       </div>
@@ -993,7 +1041,7 @@ function HospitalRadiology() {
       </div>
 
       <Dialog open={Boolean(selectedOrder)} onOpenChange={(open) => { if (!open) closeEditor(); }}>
-        <DialogContent className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] max-w-5xl max-h- overflow-y-auto rounded-3xl p-0 overflow-hidden bg-gradient-to-b from-white via-[#EEF4FF] to-[#F5F0FF] border-2 border-indigo-100 flex flex-col">
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] max-w-5xl max-h-[90dvh] overflow-y-auto rounded-3xl p-0 overflow-hidden bg-gradient-to-b from-white via-[#EEF4FF] to-[#F5F0FF] border-2 border-indigo-100 flex flex-col">
           <div className="bg-gradient-to-r from-[#0056D2] via-[#6D28D9] to-[#00A69C] text-white p-5">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-base font-extrabold text-white"><Activity className="h-5 w-5" />{editingCompleted ? "Edit and Resend Completed Report" : selectedTest ? "Issue Report - " + selectedTest : "Issue Report - Send to Doctor"}</DialogTitle>
