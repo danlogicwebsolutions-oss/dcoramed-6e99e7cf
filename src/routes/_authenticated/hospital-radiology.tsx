@@ -857,21 +857,21 @@ function HospitalRadiology() {
               </Card>
             </div>
 
-            <Card className="rounded-3xl border-0 bg-white shadow-lg overflow-hidden">
-              <div className="bg-gradient-to-r from-amber-400 to-orange-500 text-white px-5 py-4">
-                <CardTitle className="text-sm font-black text-white">Recent Pending</CardTitle>
+            <Card className="rounded-3xl border-2 border-slate-300 bg-white shadow-lg overflow-hidden" style={{ background: "#FFFFFF" }}>
+              <div className="px-5 py-4" style={{ background: "#F97316" }}>
+                <CardTitle className="text-sm font-black" style={{ color: "#FFFFFF" }}>Recent Pending</CardTitle>
               </div>
               <CardContent className="space-y-2 pt-4">
                 {pendingOrders.slice(0, 5).length === 0 && <p className="text-xs text-gray-500 bg-emerald-50 border border-emerald-100 rounded-xl p-3">Nothing pending. All reports sent.</p>}
                 {pendingOrders.slice(0, 5).map((o) => (
-                  <button key={o.id} onClick={() => { setPendingDetail(o); setTab("pending"); }} className="w-full text-left flex items-center gap-3 border-2 border-indigo-100 rounded-2xl p-3 bg-gradient-to-r from-white to-indigo-50 hover:border-indigo-300">
-                    <div className="h-11 w-11 rounded-full bg-gradient-to-br from-[#0056D2] to-[#6D28D9] text-white grid place-items-center font-black shrink-0 text-sm">{initials(o.patient?.full_name)}</div>
+                  <button key={o.id} onClick={() => { setPendingDetail(o); setTab("pending"); }} type="button" style={{ background: "#FFFFFF", color: "#0F172A" }} className="w-full text-left flex items-center gap-3 border-2 border-slate-300 rounded-2xl p-3 bg-white hover:border-[#0056D2] shadow-sm">
+                    <div className="h-11 w-11 rounded-full text-white grid place-items-center font-black shrink-0 text-sm" style={{ background: "#0056D2" }}>{initials(o.patient?.full_name)}</div>
                     <div className="flex-1 min-w-0">
-                      <span className="block text-[15px] leading-snug font-black text-slate-900 break-words">{patientName(o)}</span>
-                      <span className="block text-xs text-slate-500 truncate mt-0.5">MRN: {o.patient?.mrn || "-"}</span>
-                      <span className="block text-xs text-slate-500 truncate">{(o.tests || []).join(", ")} - {fmtDateTime(o.created_at)}</span>
+                      <span className="block text-[16px] leading-snug font-black break-words" style={{ color: "#0F172A" }}>{patientName(o)}</span>
+                      <span className="block text-xs font-semibold truncate mt-0.5" style={{ color: "#334155" }}>MRN: {o.patient?.mrn || "-"}</span>
+                      <span className="block text-xs truncate" style={{ color: "#475569" }}>{(o.tests || []).join(", ")} - {fmtDateTime(o.created_at)}</span>
                     </div>
-                    <span className="font-black text-[#0056D2] shrink-0 text-xs">Open</span>
+                    <span className="shrink-0 text-xs font-black px-4 py-2 rounded-full" style={{ background: "#0056D2", color: "#FFFFFF" }}>OPEN</span>
                   </button>
                 ))}
                 {pendingOrders.length > 5 ? <Button type="button" size="sm" variant="outline" className="w-full rounded-full font-bold cursor-pointer" onClick={() => setTab("pending")}>View all {pendingOrders.length} pending</Button> : null}
@@ -906,7 +906,7 @@ function HospitalRadiology() {
                         </div>
                         <div className="flex gap-2">
                           {isSent ? <Badge className="bg-blue-50 text-[#0056D2] font-black rounded-full">Sent</Badge> : null}
-                          <Button type="button" disabled={isSent} onClick={() => openOrder(pendingDetail, false, testName)} className="gap-2 rounded-xl font-black text-white cursor-pointer disabled:opacity-50" style={{ background: BLUE }}><Send className="h-4 w-4" />{isSent ? "Sent" : "Issue Report " + testName}</Button>
+                          <Button type="button" disabled={isSent} onClick={() => openOrder(pendingDetail, false, testName)} className="gap-2 rounded-full font-black cursor-pointer disabled:opacity-50 px-4 py-2.5 text-xs sm:text-sm shadow-md whitespace-nowrap" style={{ background: isSent ? "#94A3B8" : "#0056D2", color: "#FFFFFF" }}><Send className="h-4 w-4" />{isSent ? "SENT" : "ISSUE REPORT"}</Button>
                         </div>
                       </div>
                     );
@@ -933,18 +933,18 @@ function HospitalRadiology() {
                 {!loading && !pendingPageItems.length ? <Card><CardContent className="p-10 text-center text-sm text-muted-foreground">No pending scans found.</CardContent></Card> : null}
                 <div className="space-y-3">
                   {pendingPageItems.map((order) => (
-                    <button key={order.id} onClick={() => setPendingDetail(order)} className="w-full text-left flex items-center justify-between gap-4 p-4 rounded-2xl border-2 border-indigo-100 bg-white hover:border-indigo-300 shadow-sm transition">
+                    <button key={order.id} onClick={() => setPendingDetail(order)} type="button" style={{ background: "#FFFFFF", color: "#0F172A" }} className="w-full text-left flex items-center justify-between gap-4 p-4 rounded-2xl border-2 border-slate-300 bg-white hover:border-[#0056D2] shadow-sm transition">
                       <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div className="h-11 w-11 shrink-0 rounded-full bg-gradient-to-br from-[#0056D2] to-[#6D28D9] text-white grid place-items-center font-black">{initials(order.patient?.full_name)}</div>
+                        <div className="h-11 w-11 shrink-0 rounded-full text-white grid place-items-center font-black" style={{ background: "#0056D2" }}>{initials(order.patient?.full_name)}</div>
                         <div className="min-w-0 flex-1">
-                          <p className="font-black text-[15px] leading-snug text-slate-900 break-words">{patientName(order)}</p>
-                          <p className="text-xs text-slate-500 truncate">MRN: {order.patient?.mrn || "-"}</p>
-                          <p className="text-xs text-slate-500 truncate">{order.tests.join(", ")} - {fmtDateTime(order.created_at)}</p>
+                          <p className="font-black text-[16px] leading-snug break-words" style={{ color: "#0F172A" }}>{patientName(order)}</p>
+                          <p className="text-xs font-semibold truncate" style={{ color: "#334155" }}>MRN: {order.patient?.mrn || "-"}</p>
+                          <p className="text-xs truncate" style={{ color: "#475569" }}>{order.tests.join(", ")} - {fmtDateTime(order.created_at)}</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Badge variant="secondary" className="rounded-full font-bold">{order.status.replaceAll("_", " ")}</Badge>
-                        <span className="hidden sm:inline-flex items-center gap-1 text-xs font-black text-[#0056D2]">Open Request</span>
+                      <div className="flex flex-col items-end gap-2 shrink-0">
+                        <span className="text-[11px] font-black px-2.5 py-1 rounded-full" style={{ background: "#FEF3C7", color: "#92400E" }}>{order.status.replaceAll("_", " ").toUpperCase()}</span>
+                        <span className="inline-flex items-center justify-center text-xs font-black px-4 py-2.5 rounded-full shadow-sm" style={{ background: "#0056D2", color: "#FFFFFF" }}>OPEN</span>
                       </div>
                     </button>
                   ))}
@@ -1017,19 +1017,19 @@ function HospitalRadiology() {
                 {!loading && !completedPageItems.length ? <Card><CardContent className="p-10 text-center text-sm text-muted-foreground">No completed reports found.</CardContent></Card> : null}
                 <div className="space-y-3">
                   {completedPageItems.map((order) => (
-                    <button key={order.id} onClick={() => setCompletedDetail(order)} className="w-full text-left flex items-center justify-between gap-4 p-4 rounded-2xl border-2 border-emerald-100 bg-white hover:border-emerald-300 shadow-sm transition">
+                    <button key={order.id} onClick={() => setCompletedDetail(order)} type="button" style={{ background: "#FFFFFF", color: "#0F172A" }} className="w-full text-left flex items-center justify-between gap-4 p-4 rounded-2xl border-2 border-slate-300 bg-white hover:border-emerald-600 shadow-sm transition">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="h-11 w-11 shrink-0 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white grid place-items-center font-black">{initials(order.patient?.full_name)}</div>
+                        <div className="h-11 w-11 shrink-0 rounded-full text-white grid place-items-center font-black" style={{ background: "#059669" }}>{initials(order.patient?.full_name)}</div>
                         <div className="min-w-0 flex-1">
-                          <p className="font-black text-[15px] leading-snug text-slate-900 break-words">{patientName(order)}</p>
-                          <p className="text-xs text-slate-500 truncate">MRN: {order.patient?.mrn || "-"} - Phone: {order.patient?.phone || "-"}</p>
-                          <p className="text-xs text-slate-500 truncate">{order.tests.join(", ")}</p>
-                          <p className="text-xs text-slate-500">Date: {fmtDateTime((order as any).result_uploaded_at || order.created_at)} - By: {preparerNameFor(order)}</p>
+                          <p className="font-black text-[16px] leading-snug break-words" style={{ color: "#0F172A" }}>{patientName(order)}</p>
+                          <p className="text-xs font-semibold truncate" style={{ color: "#334155" }}>MRN: {order.patient?.mrn || "-"} - Phone: {order.patient?.phone || "-"}</p>
+                          <p className="text-xs truncate" style={{ color: "#475569" }}>{order.tests.join(", ")}</p>
+                          <p className="text-xs" style={{ color: "#475569" }}>Date: {fmtDateTime((order as any).result_uploaded_at || order.created_at)} - By: {preparerNameFor(order)}</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Badge className="bg-emerald-600 text-white font-bold rounded-full">Completed</Badge>
-                        <span className="hidden sm:inline-flex items-center gap-1 text-xs font-black text-emerald-700">View Result</span>
+                      <div className="flex flex-col items-end gap-2 shrink-0">
+                        <span className="text-[11px] font-black px-2.5 py-1 rounded-full" style={{ background: "#D1FAE5", color: "#065F46" }}>COMPLETED</span>
+                        <span className="inline-flex items-center justify-center text-xs font-black px-4 py-2.5 rounded-full shadow-sm" style={{ background: "#059669", color: "#FFFFFF" }}>VIEW</span>
                       </div>
                     </button>
                   ))}
