@@ -61,51 +61,38 @@ const VITAL_FIELDS: VitalField[] = [
   { key: "pain_score", label: "Pain score (0-10)", placeholder: "0-10", unit: "/10", options: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"], inputMode: "numeric" },
   { key: "muac_cm", label: "MUAC (cm)", placeholder: "e.g. 23", unit: "cm", options: ["11.5", "12.5", "13.5", "22", "23", "24"], inputMode: "decimal" },
 ];
-const NOTES_SEEDS = [
-  "Patient alert, oriented, not in distress",
-  "Febrile, hydrated, anicteric",
-  "Pallor +, mild dehydration",
-  "Chest clear, S1 S2 heard",
-  "Abdomen soft, non-tender",
-  "No pedal edema, no lymphadenopathy",
-  "Known hypertensive / diabetic",
-  "History of fever + headache + weakness",
-  "Cough + catarrh, sore throat",
-  "Vomiting + diarrhea",
-];
-
 const EMPTY = {
   patient: "", temperature_c: "", pulse_bpm: "", respiratory_rate: "",
   systolic_bp: "", diastolic_bp: "", bp: "", spo2_percent: "",
   weight_kg: "", height_cm: "", glucose_mmol: "", pain_score: "", muac_cm: "", notes: "",
 };
 
+const FIELD_COLORS: Record<string, string> = {
+  temperature_c: "border-[#FF8A00] bg-[#FFF7ED]",
+  pulse_bpm: "border-[#E11D48] bg-[#FFF1F2]",
+  respiratory_rate: "border-[#00A69C] bg-[#ECFDF5]",
+  systolic_bp: "border-[#0056D2] bg-[#EFF6FF]",
+  diastolic_bp: "border-[#7C3AED] bg-[#F5F3FF]",
+  spo2_percent: "border-[#0891B2] bg-[#ECFEFF]",
+  weight_kg: "border-[#16A34A] bg-[#F0FDF4]",
+  height_cm: "border-[#EA580C] bg-[#FFF7ED]",
+  glucose_mmol: "border-[#DB2777] bg-[#FDF2F8]",
+  pain_score: "border-[#DC2626] bg-[#FEF2F2]",
+  muac_cm: "border-[#65A30D] bg-[#F7FEE7]",
+};
 function VitalField({ field, value, onChange, onClear }: { field: VitalField; value: string; onChange: (v: string) => void; onClear: () => void }) {
-  const listId = `vitals-${field.key}`;
-  const display = (opt: string) => `${opt}${field.unit === "/min" ? "/min" : field.unit === "/10" ? "/10" : field.unit}`;
+  const color = FIELD_COLORS[field.key] || "border-border bg-white";
   return (
-    <div className="rounded-xl border border-border bg-white p-3 shadow-sm">
+    <div className={`rounded-xl border-2 p-3 shadow-sm ${color}`}>
       <div className="flex items-center justify-between gap-2">
-        <label className="text-sm font-semibold">{field.label}</label>
-        <button type="button" onClick={onClear} className="rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold text-muted-foreground hover:bg-muted">Clear</button>
+        <label className="text-sm font-bold text-slate-800">{field.label}</label>
+        <button type="button" onClick={onClear} className="rounded-full border border-white bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground hover:bg-white">Clear</button>
       </div>
       <input
-        className="mt-2 w-full rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm outline-none focus:border-primary"
-        inputMode={field.inputMode || "decimal"} list={listId} placeholder={field.placeholder} value={value}
+        className="mt-2 w-full rounded-lg border-2 border-white bg-white px-3 py-2.5 text-base font-semibold shadow-sm outline-none focus:border-primary"
+        inputMode={field.inputMode || "decimal"} placeholder={field.placeholder} value={value}
         onChange={(e) => onChange(e.target.value)}
       />
-      <datalist id={listId}>{field.options.map((o) => <option key={o} value={o} />)}</datalist>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {field.options.map((o) => {
-          const active = value === o;
-          return (
-            <button key={o} type="button" onClick={() => onChange(o)}
-              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-muted/60 hover:border-primary hover:bg-primary/10"}`}>
-              {display(o)}
-            </button>
-          );
-        })}
-      </div>
     </div>
   );
 }
@@ -188,15 +175,6 @@ function NurseDashboard() {
   const visible = triage.filter((r) => !search.trim() || [r.patient?.full_name, r.patient?.mrn, r.chief_complaint].some((v) => String(v ?? "").toLowerCase().includes(search.toLowerCase())));
 
   const setField = (key: string, v: string) => setForm((f) => ({ ...f, [key]: v }));
-  const seedNote = (seed: string) => {
-    setForm((f) => {
-      const cur = (f.notes || "").trim();
-      if (!cur) return { ...f, notes: seed };
-      if (cur.includes(seed)) return f;
-      return { ...f, notes: `${cur}. ${seed}` };
-    });
-  };
-
   const submitVitals = async (sendToDoctor: boolean) => {
     if (!hospitalId) return;
     if (!form.patient) return toast.error("Choose a patient from the triage queue");
@@ -276,8 +254,7 @@ function NurseDashboard() {
               <div className="space-y-1">
                 {[
                   { label: "Dashboard", icon: LayoutGrid, go: () => window.scrollTo({ top: 0, behavior: "smooth" }), active: true },
-                  { label: "Patients", icon: Users, go: () => go("/hospital-patients") },
-                  { label: "Triage", icon: Flag, go: () => go("/hospital-nurse") },
+                                    { label: "Triage", icon: Flag, go: () => go("/hospital-nurse") },
                   { label: "Vitals Entry", icon: HeartPulse, go: () => document.getElementById("vitals-form")?.scrollIntoView({ behavior: "smooth" }) },
                   { label: "Medications", icon: Pill, go: () => go("/hospital-injections") },
                   { label: "Ward Management", icon: BedDouble, go: () => go("/hospital-wards") },
@@ -310,10 +287,9 @@ function NurseDashboard() {
 
           {/* Middle */}
           <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {[
-                { label: "Patients Under Care", value: openCount, sub: `+${admittedToday} admitted today`, cls: "bg-gradient-to-br from-[#00A69C] to-[#0056D2] text-white", icon: UserRound, to: "/hospital-patients" },
-                { label: "Pending Vitals", value: triage.length, sub: "In triage", cls: "bg-gradient-to-br from-[#FF8A00] to-[#FF6B00] text-white", icon: HeartPulse, to: "/hospital-nurse" },
+                                { label: "Pending Vitals", value: triage.length, sub: "In triage", cls: "bg-gradient-to-br from-[#FF8A00] to-[#FF6B00] text-white", icon: HeartPulse, to: "/hospital-nurse" },
                 { label: "Meds Due", value: meds.length, sub: meds[0] ? `Next: ${meds[0].medication}` : "None pending", cls: "bg-gradient-to-br from-[#7C3AED] to-[#5B21B6] text-white", icon: Syringe, to: "/hospital-injections" },
                 { label: "Critical Alerts", value: critical, sub: "High priority", cls: "bg-gradient-to-br from-[#E11D48] to-[#9F1239] text-white", icon: AlertTriangle, to: "/hospital-nurse" },
               ].map((m) => (
@@ -330,7 +306,7 @@ function NurseDashboard() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="flex items-center gap-2 text-lg font-bold"><span className="h-6 w-1.5 rounded-full bg-vivid-rose" />Triage Queue</h2>
-                  <p className="text-xs text-muted-foreground">Updated {hhmm(updatedAt.toISOString())} • Tap a patient to load them in Vitals Entry below</p>
+                  <p className="text-xs text-muted-foreground">Updated {hhmm(updatedAt.toISOString())} • Tap a patient to load them below</p>
                 </div>
                 <div className="flex gap-2">
                   <button onClick={() => void load()} className="rounded-lg border border-border p-2 hover:bg-muted" aria-label="Refresh"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /></button>
@@ -338,10 +314,12 @@ function NurseDashboard() {
               </div>
               <div className="mt-3 divide-y divide-border">
                 {visible.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No patients waiting for triage.</p>}
-                {visible.map((r) => {
+                {visible.map((r, idx) => {
                   const w = waitMin(r.created_at); const pr = priority(w); const a = age(r.patient?.date_of_birth);
+                  const rowColors = ["bg-[#EFF6FF] border-[#0056D2]", "bg-[#ECFDF5] border-[#00A69C]", "bg-[#FEF3C7] border-[#FF8A00]", "bg-[#F5F3FF] border-[#7C3AED]", "bg-[#FDF2F8] border-[#DB2777]", "bg-[#FFF7ED] border-[#EA580C]"];
+                  const rowColor = rowColors[idx % rowColors.length];
                   return (
-                    <button key={r.id} onClick={() => setForm((f) => ({ ...f, patient: r.id }))} className={`flex w-full items-center gap-3 py-3 text-left hover:bg-muted/50 ${form.patient === r.id ? "bg-muted" : ""}`}>
+                    <button key={r.id} onClick={() => setForm((f) => ({ ...f, patient: r.id }))} className={`mb-2 flex w-full items-center gap-3 rounded-xl border-l-4 px-3 py-3 text-left shadow-sm ${rowColor} ${form.patient === r.id ? "ring-2 ring-primary" : ""}`}>
                       <span className={`rounded px-2 py-0.5 text-[10px] font-bold ${pr.cls}`}>{pr.label}</span>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-semibold">{r.patient?.full_name} — {r.chief_complaint || "No complaint"}</div>
@@ -355,7 +333,7 @@ function NurseDashboard() {
 
               <div id="vitals-form" className="mt-5 border-t border-border pt-4">
                 <h3 className="flex items-center gap-2 text-lg font-bold"><span className="h-6 w-1.5 rounded-full bg-vivid-sky" />Vitals Entry Form</h3>
-                <p className="mb-3 text-xs text-muted-foreground">Tap a chip to fill a field, or type your own value. Tap Clear to empty a field.</p>
+                <p className="mb-3 text-xs text-muted-foreground">Type the value for each vital.</p>
                 <div className="mb-3">
                   <label className="text-sm font-semibold">Patient</label>
                   <select className={`${field} mt-1`} value={form.patient} onChange={(e) => setForm({ ...form, patient: e.target.value })}>
@@ -368,25 +346,17 @@ function NurseDashboard() {
                     <VitalField key={vf.key} field={vf} value={(form as Any)[vf.key] || ""} onChange={(v) => setField(vf.key, v)} onClear={() => setField(vf.key, "")} />
                   ))}
                 </div>
-                <div className="mt-4 rounded-xl border border-border bg-white p-3 shadow-sm">
+                <div className="mt-4 rounded-xl border-2 border-[#00A69C] bg-[#ECFDF5] p-3 shadow-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="text-sm font-semibold">Triage Observations &amp; Notes — click to seed</label>
-                    <button type="button" onClick={() => setField("notes", "")} className="rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold text-muted-foreground hover:bg-muted">Clear</button>
+                    <label className="text-sm font-bold text-slate-800">Triage Observations &amp; Notes</label>
+                    <button type="button" onClick={() => setField("notes", "")} className="rounded-full border border-white bg-white px-2 py-0.5 text-[11px] font-semibold text-muted-foreground hover:bg-white">Clear</button>
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">Tap a chip to add it to the notes, then edit the box. You can also type freely.</p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {NOTES_SEEDS.map((s) => (
-                      <button key={s} type="button" onClick={() => seedNote(s)} className="rounded-full border border-border bg-muted/60 px-2.5 py-1 text-[11px] font-medium hover:border-primary hover:bg-primary/10">+ {s}</button>
-                    ))}
-                  </div>
-                  <textarea rows={3} className={`${field} mt-3`} placeholder="Enter clinical notes or observations... or click chips above to seed, then edit" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+                  <textarea rows={3} className="mt-2 w-full rounded-lg border-2 border-white bg-white px-3 py-2 text-sm shadow-sm outline-none focus:border-primary" placeholder="Enter clinical notes or observations..." value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
                 </div>
-                <div className="mt-3 grid grid-cols-3 gap-2">
+                <div className="mt-3 grid grid-cols-2 gap-2">
                   <button onClick={() => setForm({ ...EMPTY })} className="rounded-lg bg-muted py-2.5 text-sm font-semibold">Clear</button>
-                  <button disabled={busy} onClick={() => void submitVitals(false)} className="rounded-lg border border-primary py-2.5 text-sm font-semibold text-primary disabled:opacity-60">Save Vitals Only</button>
                   <button disabled={busy} onClick={() => void submitVitals(true)} className="flex items-center justify-center gap-1 rounded-lg bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"><SendHorizontal className="h-4 w-4" />Save &amp; Send to Doctor →</button>
                 </div>
-                <p className="mt-2 text-center text-xs text-muted-foreground">Save Vitals Only keeps the patient in Triage. Save &amp; Send to Doctor moves them to the Doctor queue.</p>
               </div>
             </div>
           </div>
