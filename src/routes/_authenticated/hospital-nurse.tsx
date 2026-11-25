@@ -13,7 +13,6 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { HeartPulse, Clock3, Users, ClipboardCheck, Activity, SendHorizontal, RefreshCw, ArrowLeft } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DepartmentDashboard } from "@/components/hospital/department-dashboard";
 import StaffSessionBanner from "@/components/StaffSessionBanner";
 import { pageMeta } from "@/lib/page-meta";
 
@@ -110,12 +109,13 @@ function NurseStation() {
             <TabsList className="bg-white p-1.5 rounded-2xl border flex gap-1 h-auto"><TabsTrigger value="dashboard" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">Waiting List ({rows.length})</TabsTrigger><TabsTrigger value="triage" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">{selectedRow ? `Vitals: ${selectedRow.patient?.full_name?.split(" ")[0]}` : "Triage"}</TabsTrigger></TabsList>
 
             <TabsContent value="dashboard">
-              <DepartmentDashboard title="Nursing Triage" loading={loading} error={loadError} onRetry={() => void load()} metrics={[
-                { label: "Awaiting Triage", count: rows.length, detail: "Open", icon: HeartPulse, onOpen: () => {} },
-                { label: "Today", count: rows.filter((r) => new Date(r.created_at).toDateString() === new Date().toDateString()).length, detail: "Today", icon: Clock3, onOpen: () => {} },
-                { label: "Patients Waiting", count: rows.length, detail: "Worklist", icon: Users, onOpen: () => {} },
-                { label: "Complaints", count: rows.filter((r) => Boolean(r.chief_complaint)).length, detail: "With complaint", icon: ClipboardCheck, onOpen: () => {} },
-              ]} tasks={rows.map((r) => ({ id: r.id, title: `${r.patient?.full_name} · ${r.patient?.mrn || r.patient?.hospital_file_number}`, detail: r.chief_complaint ?? "Vitals pending", onOpen: () => pickPatient(r.id) }))} />
+              {loadError ? <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 flex items-center justify-between gap-3"><span>{loadError}</span><Button size="sm" variant="outline" className="rounded-full shrink-0" onClick={() => void load()}>Retry</Button></div> : null}
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-2xl border bg-white p-4 shadow-sm"><div className="flex items-center gap-2 text-xs font-bold text-slate-500"><HeartPulse className="w-4 h-4 text-[#0056D2]" />Awaiting Triage</div><div className="mt-1 text-2xl font-black">{rows.length}</div><div className="text-xs text-slate-500">Open</div></div>
+                <div className="rounded-2xl border bg-white p-4 shadow-sm"><div className="flex items-center gap-2 text-xs font-bold text-slate-500"><Clock3 className="w-4 h-4 text-[#00A69C]" />Today</div><div className="mt-1 text-2xl font-black">{rows.filter((r) => new Date(r.created_at).toDateString() === new Date().toDateString()).length}</div><div className="text-xs text-slate-500">Today</div></div>
+                <div className="rounded-2xl border bg-white p-4 shadow-sm"><div className="flex items-center gap-2 text-xs font-bold text-slate-500"><Users className="w-4 h-4 text-[#7C3AED]" />Patients Waiting</div><div className="mt-1 text-2xl font-black">{rows.length}</div><div className="text-xs text-slate-500">Worklist</div></div>
+                <div className="rounded-2xl border bg-white p-4 shadow-sm"><div className="flex items-center gap-2 text-xs font-bold text-slate-500"><ClipboardCheck className="w-4 h-4 text-[#DB2777]" />Complaints</div><div className="mt-1 text-2xl font-black">{rows.filter((r) => Boolean(r.chief_complaint)).length}</div><div className="text-xs text-slate-500">With complaint</div></div>
+              </div>
               <Card className="mt-4 rounded-2xl"><CardHeader className="pb-2"><CardTitle className="text-sm font-black">Patients Waiting</CardTitle></CardHeader><CardContent className="space-y-2">{rows.length===0?<p className="text-xs text-slate-400">No patients waiting</p>:rows.map((r, idx)=><div key={r.id} onClick={()=>pickPatient(r.id)} className={`p-3 rounded-xl border-l-4 border shadow-sm cursor-pointer hover:opacity-90 ${ROW_COLORS[idx % ROW_COLORS.length]}`}><div className="flex justify-between gap-2"><div><p className="text-sm font-bold text-slate-900">{r.patient?.full_name} · {r.patient?.mrn || r.patient?.hospital_file_number}</p><p className="text-[11px] text-slate-600">{r.chief_complaint || "Vitals and triage pending"}</p></div><Badge className="bg-[#00A69C] text-white text-[10px] h-fit">OPEN</Badge></div></div>)}</CardContent></Card>
             </TabsContent>
 
