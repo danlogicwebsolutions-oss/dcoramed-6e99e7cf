@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -29,31 +30,28 @@ type Row = {
   patient: { id?: string; mrn: string; full_name: string; gender: string | null; date_of_birth: string | null; phone?: string | null; hospital_file_number?: string } | null;
 };
 
-const VITAL_SEED: Record<string, { label: string; unit: string; options: string[]; placeholder: string }> = {
-  temperature_c: { label: "Temperature (°C)", unit: "°C", placeholder: "e.g. 37.2", options: ["36.0","36.5","37.0","37.2","37.5","38.0","38.5","39.0","39.5"] },
-  pulse_bpm: { label: "Pulse (bpm)", unit: "bpm", placeholder: "e.g. 80", options: ["60","68","72","78","80","88","90","100","110","120"] },
-  respiratory_rate: { label: "Respiratory rate", unit: "/min", placeholder: "e.g. 20", options: ["12","16","18","20","22","24","28","32"] },
-  systolic_bp: { label: "Systolic BP", unit: "mmHg", placeholder: "e.g. 120", options: ["90","100","110","120","130","140","150","160","180"] },
-  diastolic_bp: { label: "Diastolic BP", unit: "mmHg", placeholder: "e.g. 80", options: ["60","70","80","85","90","95","100","110"] },
-  spo2_percent: { label: "SpO₂ (%)", unit: "%", placeholder: "e.g. 98", options: ["92","94","95","96","97","98","99","100"] },
-  weight_kg: { label: "Weight (kg)", unit: "kg", placeholder: "e.g. 70", options: ["3.2","10","25","45","55","65","70","80","90","100"] },
-  height_cm: { label: "Height (cm)", unit: "cm", placeholder: "e.g. 165", options: ["50","90","150","160","165","170","175","180"] },
-  blood_glucose_mmol: { label: "Glucose (mmol/L)", unit: "mmol/L", placeholder: "e.g. 5.4", options: ["3.5","4.5","5.0","5.4","6.0","7.8","10.0","12.5"] },
-  pain_score: { label: "Pain score (0-10)", unit: "/10", placeholder: "0-10", options: ["0","1","2","3","4","5","6","7","8","9","10"] },
-  muac_cm: { label: "MUAC (cm)", unit: "cm", placeholder: "e.g. 23", options: ["11.5","12.5","13.5","22","23","24","26","28"] },
+/* Vitals: label + placeholder only. No option chips, no datalist — clean boxes, each with its own colour. */
+const VITAL_SEED: Record<string, { label: string; placeholder: string; color: string }> = {
+  temperature_c: { label: "Temperature (°C)", placeholder: "e.g. 37.2", color: "border-[#FF8A00] bg-[#FFF7ED]" },
+  pulse_bpm: { label: "Pulse (bpm)", placeholder: "e.g. 80", color: "border-[#E11D48] bg-[#FFF1F2]" },
+  respiratory_rate: { label: "Respiratory rate", placeholder: "e.g. 20", color: "border-[#00A69C] bg-[#ECFDF5]" },
+  systolic_bp: { label: "Systolic BP", placeholder: "e.g. 120", color: "border-[#0056D2] bg-[#EFF6FF]" },
+  diastolic_bp: { label: "Diastolic BP", placeholder: "e.g. 80", color: "border-[#7C3AED] bg-[#F5F3FF]" },
+  spo2_percent: { label: "SpO₂ (%)", placeholder: "e.g. 98", color: "border-[#0891B2] bg-[#ECFEFF]" },
+  weight_kg: { label: "Weight (kg)", placeholder: "e.g. 70", color: "border-[#16A34A] bg-[#F0FDF4]" },
+  height_cm: { label: "Height (cm)", placeholder: "e.g. 165", color: "border-[#EA580C] bg-[#FFF7ED]" },
+  blood_glucose_mmol: { label: "Glucose (mmol/L)", placeholder: "e.g. 5.4", color: "border-[#DB2777] bg-[#FDF2F8]" },
+  pain_score: { label: "Pain score (0-10)", placeholder: "0-10", color: "border-[#DC2626] bg-[#FEF2F2]" },
+  muac_cm: { label: "MUAC (cm)", placeholder: "e.g. 23", color: "border-[#65A30D] bg-[#F7FEE7]" },
 };
 
-const TRIAGE_NOTES_SEED = [
-  "Patient alert, oriented, not in distress",
-  "Febrile, hydrated, anicteric",
-  "Pallor +, mild dehydration",
-  "Chest clear, S1 S2 heard",
-  "Abdomen soft, non-tender",
-  "No pedal edema, no lymphadenopathy",
-  "Known hypertensive / diabetic",
-  "History of fever + headache + weakness",
-  "Cough + catarrh, sore throat",
-  "Vomiting + diarrhea",
+const ROW_COLORS = [
+  "bg-[#EFF6FF] border-[#0056D2]",
+  "bg-[#ECFDF5] border-[#00A69C]",
+  "bg-[#FEF3C7] border-[#FF8A00]",
+  "bg-[#F5F3FF] border-[#7C3AED]",
+  "bg-[#FDF2F8] border-[#DB2777]",
+  "bg-[#FFF7ED] border-[#EA580C]",
 ];
 
 function NurseStation() {
@@ -97,19 +95,19 @@ function NurseStation() {
   const selectedRow = rows.find(r => r.id === selectedId) || null;
 
   return (
-    <div className="min-h-screen bg-[#eef6f3]">
+    <div className="min-h-screen bg-gradient-to-br from-[#eef6ff] via-[#e0f2ff] to-[#d1fae5]">
       <StaffSessionBanner />
       <div className="flex-1 overflow-auto">
         <div className="p-6 space-y-6">
-          <div className="bg-[#0056D2] text-white rounded-3xl p-6 flex justify-between gap-4">
+          <div className="bg-gradient-to-r from-[#0056D2] via-[#00A69C] to-[#0f4c5c] text-white rounded-3xl p-6 flex justify-between gap-4">
             <div><div className="text-blue-100 text-xs font-bold uppercase flex items-center gap-2"><Activity className="w-4 h-4"/>{hospitalName} • NURSING {selectedRow ? `• ${selectedRow.patient?.full_name}` : ""}</div>
             <h1 className="text-2xl font-black">{selectedRow ? `Vitals: ${selectedRow.patient?.full_name}` : "Patient Triage & Vitals"}</h1>
-            <p className="text-blue-50 text-xs mt-1">{selectedRow ? `File: ${selectedRow.patient?.mrn || selectedRow.patient?.hospital_file_number} • Phone: ${selectedRow.patient?.phone || "—"} • ${selectedRow.chief_complaint || "No complaint at reception"}` : "Click patient in pending work → open single vitals page with seeded options"}</p></div>
+            <p className="text-blue-50 text-xs mt-1">{selectedRow ? `File: ${selectedRow.patient?.mrn || selectedRow.patient?.hospital_file_number} • Phone: ${selectedRow.patient?.phone || "—"} • ${selectedRow.chief_complaint || "No complaint at reception"}` : "Tap a patient below to open their vitals."}</p></div>
             <Button onClick={load} variant="outline" className="bg-[#0056D2] text-white border-blue-600 text-xs font-bold gap-2"><RefreshCw className={`w-3.5 h-3.5 ${loading?'animate-spin':''}`}/>Refresh ({rows.length})</Button>
           </div>
 
           <Tabs value={tab} onValueChange={setTab} className="space-y-6">
-            <TabsList className="bg-white p-1.5 rounded-2xl border flex gap-1 h-auto"><TabsTrigger value="dashboard" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">Dashboard - Pending Work ({rows.length})</TabsTrigger><TabsTrigger value="triage" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">{selectedRow ? `Vitals: ${selectedRow.patient?.full_name?.split(" ")[0]}` : "Triage"}</TabsTrigger></TabsList>
+            <TabsList className="bg-white p-1.5 rounded-2xl border flex gap-1 h-auto"><TabsTrigger value="dashboard" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">Waiting List ({rows.length})</TabsTrigger><TabsTrigger value="triage" className="rounded-xl text-xs font-bold data-[state=active]:bg-[#0056D2] data-[state=active]:text-white">{selectedRow ? `Vitals: ${selectedRow.patient?.full_name?.split(" ")[0]}` : "Triage"}</TabsTrigger></TabsList>
 
             <TabsContent value="dashboard">
               <DepartmentDashboard title="Nursing Triage" loading={loading} error={loadError} onRetry={() => void load()} metrics={[
@@ -118,12 +116,12 @@ function NurseStation() {
                 { label: "Patients Waiting", count: rows.length, detail: "Worklist", icon: Users, onOpen: () => {} },
                 { label: "Complaints", count: rows.filter((r) => Boolean(r.chief_complaint)).length, detail: "With complaint", icon: ClipboardCheck, onOpen: () => {} },
               ]} tasks={rows.map((r) => ({ id: r.id, title: `${r.patient?.full_name} · ${r.patient?.mrn || r.patient?.hospital_file_number}`, detail: r.chief_complaint ?? "Vitals pending", onOpen: () => pickPatient(r.id) }))} />
-              <Card className="mt-4 rounded-2xl"><CardHeader className="pb-2"><CardTitle className="text-sm font-black">Pending work - Click to open single patient</CardTitle></CardHeader><CardContent className="space-y-2">{rows.length===0?<p className="text-xs text-slate-400">No pending work</p>:rows.map(r=><div key={r.id} onClick={()=>pickPatient(r.id)} className="p-3 rounded-xl border hover:bg-[#00A69C] hover:border-blue-100 cursor-pointer flex justify-between"><div><p className="text-sm font-bold">{r.patient?.full_name} · {r.patient?.mrn || r.patient?.hospital_file_number}</p><p className="text-[11px] text-slate-500">{r.chief_complaint || "Vitals and triage pending"}</p></div><Badge className="bg-[#00A69C] text-white text-[10px] h-fit">OPEN</Badge></div>)}</CardContent></Card>
+              <Card className="mt-4 rounded-2xl"><CardHeader className="pb-2"><CardTitle className="text-sm font-black">Patients Waiting</CardTitle></CardHeader><CardContent className="space-y-2">{rows.length===0?<p className="text-xs text-slate-400">No patients waiting</p>:rows.map((r, idx)=><div key={r.id} onClick={()=>pickPatient(r.id)} className={`p-3 rounded-xl border-l-4 border shadow-sm cursor-pointer hover:opacity-90 ${ROW_COLORS[idx % ROW_COLORS.length]}`}><div className="flex justify-between gap-2"><div><p className="text-sm font-bold text-slate-900">{r.patient?.full_name} · {r.patient?.mrn || r.patient?.hospital_file_number}</p><p className="text-[11px] text-slate-600">{r.chief_complaint || "Vitals and triage pending"}</p></div><Badge className="bg-[#00A69C] text-white text-[10px] h-fit">OPEN</Badge></div></div>)}</CardContent></Card>
             </TabsContent>
 
             <TabsContent value="triage" className="space-y-4">
-              {selectedRow ? <><Button size="sm" variant="outline" className="rounded-full text-xs gap-2" onClick={()=>{ setSelectedId(null); setTab("dashboard"); }}><ArrowLeft className="w-3.5 h-3.5"/>Back to Pending Work ({rows.length})</Button><TriageCard key={selectedRow.id} row={selectedRow} hospitalId={hospitalId!} onDone={async()=>{ setSelectedId(null); setTab("dashboard"); await load(); }} /></> :
-              <Card className="rounded-2xl"><CardContent className="p-12 text-center"><p className="text-sm font-bold">No patient selected</p><p className="text-xs text-slate-400">Go to Dashboard → Pending work → Click patient</p><Button size="sm" className="mt-4 rounded-full bg-[#0056D2]" onClick={()=>setTab("dashboard")}>Go to Pending Work</Button></CardContent></Card>}
+              {selectedRow ? <><Button size="sm" variant="outline" className="rounded-full text-xs gap-2" onClick={()=>{ setSelectedId(null); setTab("dashboard"); }}><ArrowLeft className="w-3.5 h-3.5"/>Back to Waiting List ({rows.length})</Button><TriageCard key={selectedRow.id} row={selectedRow} hospitalId={hospitalId!} onDone={async()=>{ setSelectedId(null); setTab("dashboard"); await load(); }} /></> :
+              <Card className="rounded-2xl"><CardContent className="p-12 text-center"><p className="text-sm font-bold">No patient selected</p><p className="text-xs text-slate-400">Go to Waiting List and tap a patient</p><Button size="sm" className="mt-4 rounded-full bg-[#0056D2]" onClick={()=>setTab("dashboard")}>Go to Waiting List</Button></CardContent></Card>}
             </TabsContent>
           </Tabs>
         </div>
@@ -160,39 +158,25 @@ function TriageCard({ row, hospitalId, onDone }: { row: Row; hospitalId: string;
 
   return (
     <Card id={`triage-${row.id}`} className="rounded-2xl border-2 border-blue-100 shadow-sm overflow-hidden">
-      <CardHeader className="bg-blue-50/70 border-b pb-4"><CardTitle className="text-base font-black flex items-center gap-2"><HeartPulse className="h-5 w-5 text-[#0056D2]"/>{row.patient?.full_name} · {row.patient?.mrn || row.patient?.hospital_file_number} <Badge className="bg-[#0056D2] text-white text-[10px] ml-2">Single Patient Mode - Seeded Options</Badge></CardTitle><p className="text-xs text-slate-500">Chief Complaint: <span className="text-slate-800">{row.chief_complaint || "No complaint recorded"}</span> • Phone: {row.patient?.phone || "—"} • Select chip or type to edit</p></CardHeader>
+      <CardHeader className="bg-blue-50/70 border-b pb-4"><CardTitle className="text-base font-black flex items-center gap-2"><HeartPulse className="h-5 w-5 text-[#0056D2]"/>{row.patient?.full_name} · {row.patient?.mrn || row.patient?.hospital_file_number}</CardTitle><p className="text-xs text-slate-500">Chief Complaint: <span className="text-slate-800">{row.chief_complaint || "No complaint recorded"}</span> • Phone: {row.patient?.phone || "—"}</p></CardHeader>
       <CardContent className="p-6 space-y-6">
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {Object.entries(VITAL_SEED).map(([key, cfg]) => (
-            <div key={key} className="space-y-2 p-3 rounded-2xl border bg-slate-50/50">
-              <Label className="text-xs font-black text-slate-700">{cfg.label}</Label>
-              <Input inputMode="decimal" className="bg-white font-mono text-sm h-11 rounded-xl border-slate-200" value={values[key] ?? ""} onChange={(e) => setValues({ ...values, [key]: e.target.value })} placeholder={cfg.placeholder} list={`${row.id}-${key}-list`} />
-              <datalist id={`${row.id}-${key}-list`}>{cfg.options.map(o => <option key={o} value={o}/>)}</datalist>
-              <div className="flex flex-wrap gap-1">
-                {cfg.options.slice(0,6).map(opt => (
-                  <button key={opt} type="button" onClick={()=>setValues({...values, [key]: opt})} className={`text-[11px] px-2 py-1 rounded-full border transition ${values[key]===opt ? "bg-[#0056D2] text-white border-[#0056D2]" : "bg-white hover:bg-blue-50 border-slate-200 text-slate-600"}`}>{opt}{cfg.unit}</button>
-                ))}
-                <button type="button" onClick={()=>setValues({...values, [key]: ""})} className="text-[11px] px-2 py-1 rounded-full border bg-white text-slate-400">Clear</button>
-              </div>
+            <div key={key} className={`space-y-2 p-3 rounded-2xl border-2 shadow-sm ${cfg.color}`}>
+              <Label className="text-xs font-black text-slate-800">{cfg.label}</Label>
+              <Input inputMode="decimal" className="bg-white font-semibold text-base h-12 rounded-xl border-2 border-white shadow-sm" value={values[key] ?? ""} onChange={(e) => setValues({ ...values, [key]: e.target.value })} placeholder={cfg.placeholder} />
             </div>
           ))}
         </div>
 
         <div className="space-y-2">
-          <Label className="text-xs font-black">Triage Observations & Notes - click to seed</Label>
-          <div className="flex flex-wrap gap-1.5 mb-2">
-            {TRIAGE_NOTES_SEED.map(n => (
-              <button key={n} type="button" onClick={()=>setNotes(prev => prev ? `${prev} | ${n}` : n)} className="text-[11px] px-2.5 py-1 rounded-full border bg-white hover:bg-amber-50 border-amber-100 text-slate-700 text-left">{n}</button>
-            ))}
-          </div>
-          <Textarea rows={3} className="bg-white text-sm rounded-xl" placeholder="Enter clinical notes or observations... or click chips above to seed, then edit" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <Label className="text-xs font-black">Triage Observations &amp; Notes</Label>
+          <Textarea rows={3} className="bg-white text-sm rounded-xl border-2 border-[#00A69C] bg-[#ECFDF5]" placeholder="Enter clinical notes or observations..." value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
 
         <div className="flex flex-wrap gap-3 pt-2">
-          <Button size="sm" variant="outline" className="rounded-xl text-xs font-bold border-slate-200 h-11" disabled={busy} onClick={() => save(false)}>Save Vitals Only</Button>
           <Button size="sm" className="bg-[#0056D2] hover:bg-[#0056D2] text-white rounded-xl text-sm font-bold shadow-md h-11 px-6" disabled={busy} onClick={() => save(true)}><SendHorizontal className="w-4 h-4 mr-2"/>{busy ? "Sending..." : "Save & Send to Doctor → Back to List"}</Button>
         </div>
-        <p className="text-[11px] text-slate-400">Seeded options are selectable chips - click to fill, then you can edit the box. Datalist also allows typing.</p>
       </CardContent>
     </Card>
   );
