@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -132,16 +132,17 @@ function useInjections(hospitalId: string | null) {
 const fmtDate = (s: string) => new Date(s).toLocaleDateString("en-NG", { day: "2-digit", month: "short", year: "numeric" });
 const fmtTime = (s: string) => new Date(s).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" });
 const initials = (n?: string | null) => (n ?? "P").split(new RegExp("\\s+", "g")).filter(Boolean).slice(0, 2).map((x) => x[0]?.toUpperCase()).join("");
-function Kpi({ icon: Icon, label, value, sub, tone }: { icon: typeof Syringe; label: string; value: string | number; sub: string; tone: "primary" | "destructive" | "accent" | "success" }) {
+function Kpi({ icon: Icon, label, value, sub, tone, onClick }: { icon: typeof Syringe; label: string; value: string | number; sub: string; tone: "primary" | "destructive" | "accent" | "success"; onClick?: () => void }) {
   const ring = { primary: "bg-primary/10 text-primary", destructive: "bg-destructive/10 text-destructive", accent: "bg-accent/30 text-accent-foreground", success: "bg-primary/15 text-primary" }[tone];
   return (
-    <div className="group relative overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
+    <button type="button" onClick={onClick} className="group relative block w-full overflow-hidden rounded-2xl border bg-card p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg hover:ring-2 hover:ring-primary/30">
       <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-primary/5 transition group-hover:scale-125" />
       <div className={`mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl ${ring}`}><Icon className="h-5 w-5" /></div>
       <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className="mt-1 text-3xl font-bold tracking-tight text-foreground">{value}</p>
       <p className="mt-1 text-xs text-muted-foreground">{sub}</p>
-    </div>
+      <p className="mt-2 text-[11px] font-bold text-primary">Tap to view →</p>
+    </button>
   );
 }
 function PatientCell({ name, mrn }: { name?: string | null; mrn?: string | null }) {
@@ -185,6 +186,8 @@ async function insertDose(r: InjectionRx, fields: Record<string, any>, baseNote:
 
 function InjectionDesk() {
   const ctx = useHospital();
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState("pending");
   const { user, profile } = useAuth();
   const hospitalId = ctx.hospital?.id ?? null;
   const { rows, doses, names, load } = useInjections(hospitalId);
@@ -205,7 +208,7 @@ function InjectionDesk() {
   const today = new Date().toDateString();
   const givenToday = doses.filter((d) => new Date(d.administered_at).toDateString() === today).length;
   const routeMix = useMemo(() => { const m: Record<string, number> = {}; pending.forEach((r) => { const k = ROUTE_LABEL[String(r.route || "").toLowerCase()] ?? r.route ?? "Other"; m[k] = (m[k] ?? 0) + 1; }); return Object.entries(m); }, [pending]);
-  // BULK PER PATIENT: one group = one patient + one visit (encounter). All injections/IV for that visit together.
+  // Per patient: one group = one patient + one visit.
   type BulkGroup = { key: string; encounterId: string | null; patient: InjectionRx["encounter"]["patient"]; diagnosis: string | null; diagnosisCode: string | null; complaint: string | null; items: InjectionRx[]; given: InjectionRx[]; remaining: InjectionRx[]; totalDue: number; totalPaid: number; totalOwing: number; };
   const bulkGroups: BulkGroup[] = useMemo(() => {
     const map = new Map<string, BulkGroup>();
@@ -232,7 +235,7 @@ function InjectionDesk() {
   }, [rows, q, dosesByRx]);
   const pendingGroups = bulkGroups.filter((g) => g.remaining.length > 0);
   const completedGroups = bulkGroups.filter((g) => g.remaining.length === 0 && g.items.length > 0);
-  // NURSE TICK: tick one injection in the bulk as GIVEN. Logs dose with nurse name + time. Does NOT complete regimen - Finish button does that.
+  // Mark one injection as GIVEN. Logs dose with nurse name + time. Finish button closes the visit.
   async function tickGiven(r: InjectionRx) {
     if (!hospitalId || !user) return;
     if (isGiven(r)) { toast.info(`${r.medication} already marked as given`); return; }
@@ -257,13 +260,13 @@ function InjectionDesk() {
     toast.success(`Undone — ${r.medication} moved back to Remaining`);
     await load();
   }
-  // FINISH BUTTON per bulk: completes ALL injections in this patient's bulk. If some remain unticked, confirm first.
+  // FINISH BUTTON: completes ALL injections for this patient. If some remain unmarked, confirm first.
   async function finishBulk(g: BulkGroup) {
     if (!hospitalId) return;
     if (g.remaining.length > 0) {
       if (!confirm(`FINISH ${g.patient?.full_name || "patient"}? ${g.remaining.length} injection(s) still NOT ticked as given: ${g.remaining.map((x) => x.medication).join(", ")}. Finish anyway and mark them completed?`)) return;
     } else {
-      if (!confirm(`FINISH ${g.patient?.full_name || "patient"}? Mark all ${g.items.length} injection(s)/IV as completed and close this bulk?`)) return;
+      if (!confirm(`FINISH ${g.patient?.full_name || "patient"}? Mark all ${g.items.length} injection(s)/IV as completed and close this visit?`)) return;
     }
     setFinishBusy(g.key);
     try {
@@ -280,16 +283,16 @@ function InjectionDesk() {
       }
       toast.success(`✓ FINISHED — ${g.patient?.full_name || "Patient"}: ${g.items.length} injection(s)/IV completed by ${nurseName}`);
       await load();
-    } catch (e: any) { toast.error(e.message || "Could not finish bulk"); } finally { setFinishBusy(null); }
+    } catch (e: any) { toast.error(e.message || "Could not finish"); } finally { setFinishBusy(null); }
   }
   return (
     <HospitalPortalShell ctx={ctx} title="Injection & IV administration" description="Every injection a doctor prescribes lands here. Check payment, give the dose, and log it." allowed={["nurse", "doctor"]} module="injection_portal">
       <div className="space-y-6 rounded-3xl bg-gradient-to-br from-[#eef6ff] via-[#e0f2ff] to-[#d1fae5] p-3 sm:p-5">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Kpi icon={Syringe} label="Patients waiting (bulk)" value={pendingGroups.length} sub={`${pending.length} injections / IV remaining in bulk`} tone="primary" />
-          <Kpi icon={CheckCircle2} label="Given today" value={givenToday} sub={`${doses.length} doses logged in total`} tone="success" />
-          <Kpi icon={Wallet} label="Patients owing" value={owingRows.length} sub={`${naira(totalOwing)} outstanding`} tone="destructive" />
-          <Kpi icon={ClipboardCheck} label="Completed regimens" value={done.length} sub={`${completedGroups.length} patient bulks fully given`} tone="accent" />
+          <Kpi icon={Syringe} label="Patients Waiting" value={pendingGroups.length} sub={`${pending.length} injections / IV remaining`} tone="primary" onClick={() => setActiveTab("pending")} />
+          <Kpi icon={CheckCircle2} label="Given Today" value={givenToday} sub={`Total: ${doses.length} doses logged`} tone="success" onClick={() => setActiveTab("history")} />
+          <Kpi icon={Wallet} label="Patients Owing" value={owingRows.length} sub={`Total owing: ${naira(totalOwing)}`} tone="destructive" onClick={() => setActiveTab("owing")} />
+          <Kpi icon={ClipboardCheck} label="Completed" value={done.length} sub={`Total: ${completedGroups.length} patients completed`} tone="accent" onClick={() => navigate({ to: "/hospital-injections-completed" as never })} />
         </div>
         {routeMix.length ? (
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card px-4 py-3 text-sm shadow-sm">
@@ -305,10 +308,10 @@ function InjectionDesk() {
           </div>
         ) : null}
         <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-          <Tabs defaultValue="pending">
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
             <div className="flex flex-col gap-3 border-b bg-muted/30 p-4 md:flex-row md:items-center md:justify-between">
               <TabsList className="h-auto flex-wrap rounded-xl">
-                <TabsTrigger value="pending" className="rounded-lg">Pending Bulk ({pendingGroups.length} patients • {pending.length} injections)</TabsTrigger>
+                <TabsTrigger value="pending" className="rounded-lg">Pending ({pendingGroups.length} patients • {pending.length} injections)</TabsTrigger>
                 <TabsTrigger value="owing" className="rounded-lg">Patients owing ({owingRows.length})</TabsTrigger>
                 <TabsTrigger value="history" className="rounded-lg">Administration log ({doses.length})</TabsTrigger>
               </TabsList>
@@ -319,8 +322,8 @@ function InjectionDesk() {
               </div>
             </div>
             <TabsContent value="pending" className="m-0 p-4 space-y-4">
-              <p className="text-sm text-muted-foreground">One card = one patient + one visit + <b>ALL</b> injections/IV from Pharmacy for that visit. One card = one patient + one visit + ALL injections / IV from Pharmacy for that visit. Give each injection, then tap Mark as Given. Given moves down, Remaining stays on top. Finish closes the whole visit.</p>
-              {pendingGroups.length === 0 ? <div className="py-12 text-center text-muted-foreground"><Syringe className="mx-auto mb-2 h-8 w-8 opacity-30" />No injections waiting. All bulks finished.</div> : null}
+              
+              {pendingGroups.length === 0 ? <div className="py-12 text-center text-muted-foreground"><Syringe className="mx-auto mb-2 h-8 w-8 opacity-30" />No injections waiting.</div> : null}
               {pendingGroups.map((g) => {
                 const pat = g.patient; const payer = g.items.length ? payerOf(g.items[0]) : "Private"; const isOpen = expanded[g.key] !== false;
                 const pct = g.items.length ? Math.round((g.given.length / g.items.length) * 100) : 0;
@@ -332,7 +335,7 @@ function InjectionDesk() {
                         <div className="min-w-0 flex-1">
                           <p className="font-black text-base truncate">{pat?.full_name || "Patient"} <span className="text-xs font-normal text-muted-foreground">• MRN: {pat?.mrn || "—"}</span></p>
                           <p className="text-xs text-muted-foreground flex flex-wrap gap-2 mt-0.5"><span className="inline-flex items-center gap-1"><Phone className="h-3 w-3" />{pat?.phone || "No phone"}</span><span>Age: {calcAge(pat?.date_of_birth, pat?.age)} • Sex: {pat?.sex || pat?.gender || "—"}</span><span className="font-bold text-primary">{payer}{pat?.nhis_id ? ` • NHIS: ${pat.nhis_id}` : ""}{pat?.hmo_name ? ` • ${pat.hmo_name}` : ""}{pat?.hmo_enrollee_id ? ` • Enrollee: ${pat.hmo_enrollee_id}` : ""}</span></p>
-                          <div className="mt-2 rounded-xl bg-blue-50 border border-blue-200 px-3 py-2 text-sm"><span className="font-black flex items-center gap-1"><Stethoscope className="h-4 w-4 text-primary" />Diagnosis: </span><span className="font-bold">{g.diagnosis || g.complaint || "— Not recorded by Doctor"}</span>{g.diagnosisCode ? <Badge variant="secondary" className="ml-2 rounded-full">{g.diagnosisCode}</Badge> : null}{g.complaint && g.diagnosis ? <p className="text-xs text-muted-foreground mt-0.5">Complaint: {g.complaint}</p> : null}</div>
+                          <div className={`mt-3 rounded-xl border-2 px-4 py-3 ${g.diagnosis ? "border-blue-400 bg-blue-50" : "border-amber-400 bg-amber-50"}`}><p className="flex items-center gap-1.5 text-sm font-black text-blue-900"><Stethoscope className="h-4 w-4 text-primary" />Doctor&apos;s Diagnosis</p><p className={`mt-1 text-base font-bold leading-snug ${g.diagnosis ? "text-slate-900" : "text-red-700"}`}>{g.diagnosis || "No diagnosis recorded by doctor yet"}</p>{g.diagnosisCode ? <Badge variant="secondary" className="mt-1 rounded-full">{g.diagnosisCode}</Badge> : null}{g.complaint ? <p className="mt-1 text-xs text-slate-600">Complaint: {g.complaint}</p> : null}</div>
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0">
@@ -363,18 +366,20 @@ function InjectionDesk() {
                               <Button size="sm" variant="ghost" className="rounded-xl shrink-0" onClick={() => setActive(r)}>+ Another dose</Button>
                             </div>); })}</div>
                         </div>
-                        <div className="flex flex-wrap justify-between gap-2 items-center rounded-xl bg-muted/40 p-3">
-                          <span className="text-sm"><b>{g.given.length}</b> given • <b>{g.remaining.length}</b> remaining • Total <b>{g.items.length}</b> • Owing <b className={g.totalOwing > 0 ? "text-destructive" : "text-emerald-600"}>{naira(g.totalOwing)}</b></span>
-                          <Button disabled={finishBusy === g.key} onClick={() => void finishBulk(g)} className="rounded-full font-black px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-50">{finishBusy === g.key ? "FINISHING..." : g.remaining.length === 0 ? "✓ FINISH — MARK ALL AS GIVEN — All Given →" : `FINISH — MARK ALL AS GIVEN (${g.given.length}/${g.items.length} Given) →`}</Button>
+                        <div className="rounded-xl border-2 border-slate-200 bg-white p-3">
+                          <div className="flex flex-wrap gap-4 text-sm"><span><span className="text-muted-foreground">Total injections:</span> <b className="text-base">{g.items.length}</b></span><span><span className="text-muted-foreground">Given:</span> <b className="text-base text-emerald-700">{g.given.length}</b></span><span><span className="text-muted-foreground">Remaining:</span> <b className="text-base text-amber-700">{g.remaining.length}</b></span></div>
+                          <div className="mt-2 flex flex-wrap gap-4 border-t border-border pt-2 text-sm"><span><span className="text-muted-foreground">Total due:</span> <b>{naira(g.totalDue)}</b></span><span><span className="text-muted-foreground">Total paid:</span> <b className="text-emerald-700">{naira(g.totalPaid)}</b></span><span><span className="text-muted-foreground">Total owing:</span> <b className={g.totalOwing > 0 ? "text-destructive text-base" : "text-emerald-600 text-base"}>{naira(g.totalOwing)}</b></span></div>
+                          <div className="mt-2 flex flex-wrap justify-between gap-2 items-center">
+                          <Button disabled={finishBusy === g.key} onClick={() => void finishBulk(g)} className="rounded-full font-black px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-50">{finishBusy === g.key ? "FINISHING..." : g.remaining.length === 0 ? "✓ FINISH — All Given →" : `FINISH (${g.given.length}/${g.items.length} Given) →`}</Button>
                         </div>
-                        {g.remaining.length > 0 ? <p className="text-xs text-amber-700 font-medium">Finish will ask you to confirm if some injections are still not marked as given, then it marks them as given and closes the whole visit.</p> : null}
-                      </div>
+                                              </div>
                     ) : null}
                   </div>
                 );
               })}
-              {completedGroups.length ? <div className="pt-2"><p className="text-sm font-black mb-2">✓ Completed bulks in this search ({completedGroups.length})</p><div className="space-y-2">{completedGroups.map((g) => (<div key={g.key} className="rounded-xl border bg-emerald-50 p-3 flex flex-wrap justify-between gap-2 text-sm"><span><b>{g.patient?.full_name || "Patient"}</b> • {g.patient?.mrn || ""} • {g.items.length} injection(s) — all given</span><span className="text-emerald-700 font-bold">✓ Completed</span></div>))}</div></div> : null}
+              {/* Completed injections moved to a separate page — see View Completed button below */}
             </TabsContent>
+            <div className="flex justify-end px-4 pb-4"><button type="button" onClick={() => navigate({ to: "/hospital-injections-completed" as never })} className="rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground shadow hover:opacity-90">View Completed Injections →</button></div>
             <TabsContent value="owing" className="m-0">
               <Table>
                 <TableHeader><TableRow className="bg-muted/20"><TableHead>Patient</TableHead><TableHead>Injection</TableHead><TableHead>Prescribed by</TableHead><TableHead>Billed</TableHead><TableHead>Paid</TableHead><TableHead>Owing</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
@@ -454,7 +459,7 @@ function AdministerDialog({ row, doctor, hospitalId, given, onClose, onDone }: {
       <DialogContent className="max-w-lg rounded-2xl">
         <DialogHeader><DialogTitle className="flex items-center gap-2"><Syringe className="h-5 w-5 text-primary" />Administer {row.medication}</DialogTitle></DialogHeader>
         <div className="space-y-4 text-sm">
-          <div className="rounded-xl bg-muted/40 p-3"><PatientCell name={row.encounter?.patient?.full_name} mrn={row.encounter?.patient?.mrn} /><p className="text-xs text-muted-foreground mt-1">Phone: {row.encounter?.patient?.phone || "—"} • Age: {calcAge(row.encounter?.patient?.date_of_birth, row.encounter?.patient?.age)} • Sex: {row.encounter?.patient?.sex || row.encounter?.patient?.gender || "—"} • {payerOf(row)}</p><p className="text-xs mt-1 rounded-lg bg-blue-50 border border-blue-200 px-2 py-1"><b>Doctor\u2019s Diagnosis:</b> {row.encounter?.diagnosis || row.encounter?.chief_complaint || "— Not recorded by Doctor"}{row.encounter?.diagnosis_code ? ` (${row.encounter.diagnosis_code})` : ""} <span className="text-muted-foreground">— this diagnosis will be saved with this dose.</span></p></div>
+          <div className="rounded-xl bg-muted/40 p-3"><PatientCell name={row.encounter?.patient?.full_name} mrn={row.encounter?.patient?.mrn} /><p className="text-xs text-muted-foreground mt-1">Phone: {row.encounter?.patient?.phone || "—"} • Age: {calcAge(row.encounter?.patient?.date_of_birth, row.encounter?.patient?.age)} • Sex: {row.encounter?.patient?.sex || row.encounter?.patient?.gender || "—"} • {payerOf(row)}</p><div className={`mt-1 rounded-xl border-2 px-3 py-2 ${row.encounter?.diagnosis ? "border-blue-400 bg-blue-50" : "border-amber-400 bg-amber-50"}`}><p className="text-sm font-black text-blue-900">Doctor&apos;s Diagnosis</p><p className={`text-base font-bold ${row.encounter?.diagnosis ? "text-slate-900" : "text-red-700"}`}>{row.encounter?.diagnosis || "No diagnosis recorded by doctor yet"}{row.encounter?.diagnosis_code ? ` (${row.encounter.diagnosis_code})` : ""}</p><p className="text-xs text-slate-600">This diagnosis will be saved with this dose.</p></div></div>
           <div className="grid grid-cols-2 gap-2">
             <p><span className="text-muted-foreground">Prescribed:</span> {row.dosage}</p>
             <p><span className="text-muted-foreground">Route:</span> {ROUTE_LABEL[String(row.route || "").toLowerCase()] ?? row.route}</p>
