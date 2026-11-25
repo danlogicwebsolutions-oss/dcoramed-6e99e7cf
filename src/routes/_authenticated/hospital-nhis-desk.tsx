@@ -25,10 +25,17 @@ function getPayer(r: any, pat: any) {
   return "private";
 }
 function isInNhisDesk(r: any, pat: any, kind: "PHARMACY" | "DIAGNOSTIC") {
+  // BUG FIX — NHIS drugs never dropped at Pharmacy:
+  // Old code returned FALSE for NHIS + PHARMACY. That meant:
+  //  • Vetting tab (pendingRx) excluded every NHIS drug,
+  //  • Patient page showed NO ✓ / ✕ buttons on NHIS drugs (gated by this fn),
+  //  • APPROVE ALL (approveBatch) silently skipped NHIS drugs — toPharmacy
+  //    stayed 0, so no alert, nothing saved, nhis_vetting_status stayed null.
+  //  • Pharmacy therefore never saw them as "NHIS approved".
+  // FIX: NHIS covers BOTH pharmacy + diagnostic, same as HMO.
   const payer = getPayer(r, pat);
   if (payer === "hmo") return true;
-  if (payer === "nhis" && kind === "DIAGNOSTIC") return true;
-  if (payer === "nhis" && kind === "PHARMACY") return false;
+  if (payer === "nhis") return true;
   return false;
 }
 function deptForDiag(d: any): "LAB" | "RADIOLOGY" {
@@ -637,7 +644,7 @@ function NhisDesk() {
     if (action === "approve") return (await supabase.from("hospital_diagnostic_orders").update({ nhis_vetting_status: "approved", vetting_note: note, vetted_at: new Date().toISOString(), status: "approved" } as never).eq("id", id)).error;
     return (await supabase.from("hospital_diagnostic_orders").update({ nhis_vetting_status: "rejected", vetting_note: note, vetted_at: new Date().toISOString(), status: "rejected" } as never).eq("id", id)).error;
   }
-  const approveRx = async (r: any) => { setBusy(r.id); const error = await vetRx(r.id, "approve", "Approved by NHIS Desk (HMO)"); if (error) alert(error.message); else { await load(); alert(`✓ Approved → PHARMACY — Sent to Pharmacy, not back to Doctor.`); } setBusy(null); };
+  const approveRx = async (r: any) => { setBusy(r.id); const error = await vetRx(r.id, "approve", "Approved by NHIS Desk"); if (error) alert(error.message); else { await load(); alert(`✓ Approved → PHARMACY — Sent to Pharmacy, not back to Doctor.`); } setBusy(null); };
   const rejectRx = async (r: any) => { const reason = prompt("Reject reason?", "Not covered by HMO"); if (!reason) return; setBusy(r.id); const error = await vetRx(r.id, "reject", reason); if (error) alert(error.message); else await load(); setBusy(null); };
   const approveDiag = async (r: any) => { const dept = deptForDiag(r); setBusy(r.id); const error = await vetDiag(r.id, "approve", "Approved by NHIS Desk"); if (error) alert(error.message); else { await load(); alert(`✓ Approved → ${dept} — Sent to ${dept === "RADIOLOGY" ? "Radiology" : "Lab"}, not back to Doctor.`); } setBusy(null); };
   const rejectDiag = async (r: any) => { const reason = prompt("Reject reason?", "Not covered"); if (!reason) return; setBusy(r.id); const error = await vetDiag(r.id, "reject", reason); if (error) alert(error.message); else await load(); setBusy(null); };
@@ -645,7 +652,7 @@ function NhisDesk() {
     if (!batch) return; setBusy(batch.encId); let toPharmacy = 0; let toLab = 0; let toRadio = 0;
     for (const r of batch.itemsRx) { if (!isInNhisDesk(r, batch.pat, "PHARMACY")) continue; if (isVetted(r)) continue; const e = await vetRx(r.id, "approve", "Approved by NHIS Desk - batch"); if (!e) toPharmacy++; }
     for (const d of batch.itemsDiag) { if (!isInNhisDesk(d, batch.pat, "DIAGNOSTIC")) continue; if (isVetted(d)) continue; const dept = deptForDiag(d); const e = await vetDiag(d.id, "approve", "Approved by NHIS Desk - batch"); if (!e) { if (dept === "RADIOLOGY") toRadio++; else toLab++; } }
-    setBusy(null); await load(); const parts: string[] = []; if (toPharmacy) parts.push(`${toPharmacy} → Pharmacy`); if (toLab) parts.push(`${toLab} → Lab`); if (toRadio) parts.push(`${toRadio} → Radiology`); if (parts.length) alert(`✓ Approved — Sent to departments, NOT back to Doctor: ${parts.join(", ")}`);
+    setBusy(null); await load(); const parts: string[] = []; if (toPharmacy) parts.push(`${toPharmacy} → Pharmacy`); if (toLab) parts.push(`${toLab} → Lab`); if (toRadio) parts.push(`${toRadio} → Radiology`); if (parts.length) alert(`✓ Approved — Sent to departments, NOT back to Doctor: ${parts.join(", ")}`); else alert("Nothing was approved — all items in this visit were already vetted, rejected, or had no pending items. Check the drug table for their status.");
   };
   const tabs = [["frontdesk", "🏥 NHIS Front Desk"], ["vetting", "🔍 Vetting"], ["dashboard", "📊 Dashboard"], ["patients", "👥 NHIS / HMO Patients"], ["treatments", "📋 Captured Treatments"], ["history", "📜 Approval History"], ["captured", "🧾 Captured Bills"], ["register", "➕ Register Patient"], ["eligibility", "✅ Eligibility"], ["claims", "📋 Claims"], ["hmo", "🏥 HMO List"], ["copay", "💳 Copay"], ["reports", "📈 Reports"]];
   const counts = { PHARMACY: pendingAll.filter((r: any) => r._dept === "PHARMACY").length, LAB: pendingAll.filter((r: any) => r._dept === "LAB").length, RADIOLOGY: pendingAll.filter((r: any) => r._dept === "RADIOLOGY").length };
