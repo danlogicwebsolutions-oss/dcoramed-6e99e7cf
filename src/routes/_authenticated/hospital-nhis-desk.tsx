@@ -286,7 +286,8 @@ function NhisDesk() {
       const { data: existing } = await supabase.from("hospital_encounters").select("id").eq("hospital_id", hospitalId).eq("hospital_patient_id", patient.id).gte("created_at", `${todayStr}T00:00:00`).in("stage", ["triage", "vitals", "waiting_vitals", "waiting_triage"]).limit(1).maybeSingle();
       if (existing?.id) { markSentToVitals(patient.id); if (!opts?.silent) alert(`✓ ${patient.full_name} is already in Vitals queue today.`); return existing.id; }
       const payer = getPayer({ payer_type: patient.payer_type }, patient);
-      const { data, error } = await supabase.from("hospital_encounters").insert({ hospital_id: hospitalId, hospital_patient_id: patient.id, stage: "triage", status: "waiting_vitals", chief_complaint: null, payer_type: payer, // Leave complaint EMPTY — nurse/doctor fills the real complaint. Do NOT write a Front Desk label here. created_by: staffName } as any).select("id").single();
+      // chief_complaint stays null — nurse/doctor fills the real complaint. Do NOT write a Front Desk label here.
+      const { data, error } = await supabase.from("hospital_encounters").insert({ hospital_id: hospitalId, hospital_patient_id: patient.id, stage: "triage", status: "waiting_vitals", chief_complaint: null, payer_type: payer, created_by: staffName } as any).select("id").single();
       if (error) throw error;
       markSentToVitals(patient.id);
       if (!opts?.silent) alert(`✓ ${patient.full_name} sent to Vitals / Triage.`);
@@ -294,7 +295,8 @@ function NhisDesk() {
       return data?.id ?? null;
     } catch (e: any) {
       try {
-        const { data, error } = await supabase.from("hospital_encounters").insert({ hospital_id: hospitalId, hospital_patient_id: patient.id, stage: "triage", chief_complaint: null } as any) // Leave complaint EMPTY — see above..select("id").single();
+        // chief_complaint stays null — see above.
+        const { data, error } = await supabase.from("hospital_encounters").insert({ hospital_id: hospitalId, hospital_patient_id: patient.id, stage: "triage", chief_complaint: null } as any).select("id").single();
         if (error) throw error;
         markSentToVitals(patient.id);
         if (!opts?.silent) alert(`✓ ${patient.full_name} sent to Vitals / Triage.`);
