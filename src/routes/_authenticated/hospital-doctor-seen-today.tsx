@@ -99,8 +99,8 @@ function DoctorSeenToday() {
           clinical_note: noteByEnc.get(e.id) || "",
         };
       }));
-    } catch (e: any) {
-      toast.error(e.message || "Could not load Patients Seen Today");
+    } catch (e) {
+      toast.error((e as any).message || "Could not load Patients Seen Today");
       setRows([]);
     } finally {
       setLoading(false);
