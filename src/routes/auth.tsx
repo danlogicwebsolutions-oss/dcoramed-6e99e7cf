@@ -1,4 +1,5 @@
 // @ts-nocheck
+// FIX V6 — 1) NDPC logo moved to RIGHT box (CAC on left) 2) NO AUTO-LOGIN — user must type username/password (or Hospital Number + Phone) every time 3) Doctor photo fits — object-top so faces are not cropped
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -82,39 +83,19 @@ function RegulatorLogo({ kind }: { kind: "ndpc" | "cac" }) {
 }
 function AuthPage() {
   const nav = useNavigate();
-  const { session, loading, roles, primaryRole } = useAuth();
-  const hospital = useHospital();
+  // NO AUTO-LOGIN — DO NOT auto-redirect from a previous session.
+  // User must type username/password (or Hospital Number + Phone) every time they land on /auth.
+  // The old useEffect that auto-navigated when session/roles existed has been REMOVED on purpose.
   const [portal, setPortal] = useState<Portal>(PORTALS[0]);
   const [mode, setMode] = useState("signin");
   useEffect(() => {
-    if (loading || !session) return;
-    if (hospital.loading) return;
-    // D-CoRaMed PATIENT - Email + Password session must go to D-CoRaMed Patient Portal, NEVER staff dashboard
-    const storedType = (() => { try { return localStorage.getItem("dcoramed_patient_login_type") || ""; } catch { return ""; } })();
-    const isDcoramedSelected = portal.key === "dcoramed_patient" || (storedType === "dcoramed_patient" && !hospital.hospital);
-    if (isDcoramedSelected) {
-      const rl = (roles || []).map((r: any) => String(r).toLowerCase());
-      const isPatientRole = rl.includes("patient") || rl.includes("dcoramed_patient") || String(primaryRole || "").toLowerCase() === "patient" || String(primaryRole || "").toLowerCase() === "dcoramed_patient";
-      if (isPatientRole) { window.location.href = "/hospital-patients?portal=dcoramed&from=dcoramed-patient-login"; return; }
-      if (roles.length === 0) return;
-      // Session exists but no patient role yet - do not send to staff dashboard, wait for roles
-      if (!hospital.hospital) return;
-    }
-    if (hospital.hospital && hospital.jobRole && primaryRole !== "platform_admin") {
-      const job = (hospital.jobRole as string).toLowerCase();
-      if (ADMIN_ROLES.has(job)) { toast.success(`Welcome ${JOB_ROLE_LABEL[hospital.jobRole] ?? hospital.jobRole} at ${hospital.hospital.name}`); nav({ to: "/hospital-admin" as any, replace: true }); return; }
-      if (LAB_ROLES.has(job)) { toast.success(`Welcome ${JOB_ROLE_LABEL[hospital.jobRole] ?? hospital.jobRole} at ${hospital.hospital.name}`); nav({ to: "/hospital-lab" as any, replace: true }); return; }
-      const safeTarget = (WORKSTATION_FOR_JOB as any)[hospital.jobRole as string] ?? (WORKSTATION_FOR_JOB as any)[job] ?? "/dashboard";
-      toast.success(`Welcome ${JOB_ROLE_LABEL[hospital.jobRole] ?? hospital.jobRole} at ${hospital.hospital.name}`);
-      nav({ to: safeTarget as any, replace: true }); return;
-    }
-    if (roles.length === 0) return;
-    const roleKey = String(primaryRole ?? "").toLowerCase();
-    if (ADMIN_ROLES.has(roleKey)) { nav({ to: "/hospital-admin" as any, replace: true }); return; }
-    if (LAB_ROLES.has(roleKey)) { nav({ to: "/hospital-lab" as any, replace: true }); return; }
-    const dest = safeHome(primaryRole ?? "", "/dashboard");
-    nav({ to: dest as any, replace: true });
-  }, [loading, session, roles, primaryRole, nav, hospital.loading, hospital.hospital, hospital.jobRole, portal.key]);
+    // Force logged-out state when landing on /auth so no previous session auto-logs the user in.
+    // Do NOT navigate away here. Stay on /auth until the user submits the form.
+    try { supabase.auth.signOut().catch(() => {}); } catch {}
+    try { localStorage.removeItem("dcoramed_patient_login"); } catch {}
+    try { localStorage.removeItem("dcoramed_patient_login_type"); } catch {}
+    try { sessionStorage.removeItem("dcoramed_patient_just_logged_in"); } catch {}
+  }, []);
   return (
     <main className="min-h-screen w-full relative overflow-hidden bg-[#eef6ff]">
       {/* ===== BEAUTIFUL COLORFUL BACKGROUND - BLOBS + DOTS + GRADIENT ===== */}
@@ -128,7 +109,8 @@ function AuthPage() {
       <div className="relative z-10 min-h-screen w-full flex flex-col lg:flex-row">
         {/* ===== LEFT - COLORFUL HOSPITAL PHOTO SIDE - FIXED TO SCREEN ===== */}
         <section className="relative w-full h-[560px] sm:h-[580px] lg:h-screen lg:w-[52%] lg:sticky lg:top-0 shrink-0 overflow-hidden">
-          <img src="/login-team.jpg" alt="D-Coramed care team" className="absolute inset-0 w-full h-full object-cover object-center" />
+          {/* FIX: Doctor photo fit — object-top so faces/heads are not cropped off. Was object-center which cut heads. */}
+          <img src="/login-team.jpg" alt="D-Coramed care team" className="absolute inset-0 w-full h-full object-cover object-top" />
           {/* Colorful hospital-grade overlay - blue -> teal -> purple, keeps photo beautiful not dark */}
           <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(0,86,210,0.55) 0%, rgba(0,166,156,0.45) 45%, rgba(15,76,92,0.88) 100%)" }} />
           <div className="absolute inset-0" style={{ background: "linear-gradient(115deg, rgba(124,58,237,0.18) 0%, transparent 40%, rgba(255,138,0,0.18) 100%)" }} />
@@ -184,12 +166,12 @@ function AuthPage() {
               </div>
               <p className="text-center text-[11px] text-slate-500 mt-4">🔒 Your details are safe. Only you can see your file.</p>
               <div className="mt-3 flex justify-center gap-2"><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full">🏥 For Every Hospital in Nigeria</span><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full">📍 Nigeria • 24/7</span></div>
-              {/* ===== NDPC + CAC - BIG, BOLD, SEPARATED - IN THE EMPTY SPACE RIGHT UNDER THE LOGIN CARD ===== */}
+              {/* ===== NDPC + CAC — FIX V6: NDPC NOW ON RIGHT (where cursor was), CAC ON LEFT ===== */}
               <div className="mt-5 rounded-[24px] border-2 border-slate-100 bg-white shadow-[0_12px_40px_rgba(0,86,210,0.12)] p-4">
                 <div className="flex items-stretch justify-center gap-4">
-                  <div className="flex-1 flex items-center justify-center rounded-2xl border-2 border-slate-100 bg-slate-50 px-4 py-3 shadow-sm"><RegulatorLogo kind="ndpc" /></div>
-                  <span className="w-px bg-slate-200 shrink-0" />
                   <div className="flex-1 flex items-center justify-center rounded-2xl border-2 border-slate-100 bg-slate-50 px-4 py-3 shadow-sm"><RegulatorLogo kind="cac" /></div>
+                  <span className="w-px bg-slate-200 shrink-0" />
+                  <div className="flex-1 flex items-center justify-center rounded-2xl border-2 border-[#0056D2]/30 bg-blue-50/50 px-4 py-3 shadow-sm"><RegulatorLogo kind="ndpc" /></div>
                 </div>
                 <p className="text-center text-[12px] font-bold text-slate-600 mt-3">NDPC • CAC — Registered &amp; compliant. Your details are safe.</p>
               </div>
@@ -204,8 +186,7 @@ function AuthPage() {
 }
 // ===== HOSPITAL PATIENT LOGIN - Hospital Number + Phone - FIXED ROUTING =====
 // Hospital Patient -> /hospital-patients?portal=hospital | D-CoRaMed Patient -> /hospital-patients?portal=dcoramed
-// BUG BEFORE: nav({to:"/hospital-patients"}) is a soft router nav. Because /hospital-patients lives under /_authenticated, the guard bounced the patient straight back to /auth with no session.
-// FIX NOW: 1) Try anonymous Supabase session so _authenticated guard passes, 2) Save login to localStorage, 3) Show success screen, 4) HARD redirect with window.location.href (full reload, not soft nav) to /hospital-patients?patient=ID
+// NO AUTO-LOGIN: Patient must type Hospital Number + Phone every time. No anonymous session is created.
 function digitsOnlyStr(s: any) { return String(s || "").replace(new RegExp("[^0-9]", "g"), ""); }
 function normalizePhoneStr(s: any) { let d = digitsOnlyStr(s); if (!d) return ""; if (d.startsWith("234") && d.length === 13) d = "0" + d.slice(3); if (d.length === 10 && !d.startsWith("0")) d = "0" + d; return d; }
 function phonesMatchStr(a: any, b: any) { const x = normalizePhoneStr(a); const y = normalizePhoneStr(b); if (!x || !y) return false; if (x === y) return true; return x.slice(-10) === y.slice(-10) && x.slice(-10).length === 10; }
@@ -253,8 +234,8 @@ function PatientLoginForm() {
       try { localStorage.setItem("dcoramed_patient_login", JSON.stringify({ id: matched.id, hospital_number: matched.hospital_number || matched.folder || matched.mrn || hn, full_name: matched.full_name || matched.name || "", saved_at: new Date().toISOString() })); } catch {}
       try { localStorage.setItem("dcoramed_patient_login_type", "hospital_patient"); } catch {}
       try { sessionStorage.setItem("dcoramed_patient_just_logged_in", JSON.stringify({ id: matched.id, at: Date.now() })); } catch {}
-      // TRY anonymous session so /_authenticated guard lets her through. If anonymous is OFF in Supabase, we still hard-redirect - the patient file also has its own login gate.
-      try { const authAny: any = supabase.auth as any; if (typeof authAny.signInAnonymously === "function") { await authAny.signInAnonymously(); } } catch {}
+      // NO AUTO-LOGIN: Do NOT create an anonymous/auto session here.
+      // User already proved identity with Hospital Number + Phone. Hard redirect uses localStorage gate only.
       toast.success(`Welcome back, ${matched.full_name || matched.name || "Patient"}! Opening your page...`);
       setLoginSuccess(matched);
       setBusy(false);
