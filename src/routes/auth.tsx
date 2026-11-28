@@ -1,5 +1,5 @@
 // @ts-nocheck
-// FIX V6 — 1) NDPC logo moved to RIGHT box (CAC on left) 2) NO AUTO-LOGIN — user must type username/password (or Hospital Number + Phone) every time 3) Doctor photo fits — object-top so faces are not cropped
+// FIX V7 — 1) Logos MOVED to LEFT side, UNDER the left content (below Secure/Always open/Loved by patients), OUTSIDE that text block — removed from right side under login card 2) CAC FIXED — never empty again, text badge fallback if image file missing + more file name tries + no forced circle crop 3) NDPC still on RIGHT, CAC on LEFT 4) NO AUTO-LOGIN kept 5) Doctor photo fit kept
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -75,11 +75,18 @@ function RegulatorLogo({ kind }: { kind: "ndpc" | "cac" }) {
   const [idx, setIdx] = useState(0);
   const srcs = useMemo(() => {
     const supa = (bucket: string, file: string) => { try { const r: any = supabase.storage.from(bucket).getPublicUrl(file); return (r && r.data && r.data.publicUrl) || ""; } catch { return ""; } };
-    if (kind === "ndpc") return ["/ndpc-logo.png", "/ndpc-logo_1.png", supa("public", "ndpc-logo.png"), supa("public", "ndpc-logo_1.png"), supa("logos", "ndpc-logo.png"), "https://ndpc.gov.ng/wp-content/uploads/2024/02/NDPC_logo.png"].filter(Boolean);
-    return ["/cac-logo.png", "/cac-logo_1.png", supa("public", "cac-logo.png"), supa("public", "cac-logo_1.png"), supa("logos", "cac-logo.png"), "https://www.cac.gov.ng/wp-content/uploads/2019/11/logos.png"].filter(Boolean);
+    if (kind === "ndpc") return ["/ndpc-logo.png", "/ndpc-logo_1.png", "/ndpc-logo.jpg", "/NDPC-logo.png", supa("public", "ndpc-logo.png"), supa("public", "ndpc-logo_1.png"), supa("logos", "ndpc-logo.png"), supa("logos", "ndpc-logo_1.png"), "https://ndpc.gov.ng/wp-content/uploads/2024/02/NDPC_logo.png"].filter(Boolean);
+    // CAC FIX: old URL https://www.cac.gov.ng/.../logos.png does NOT load — that is why CAC box was empty.
+    // Try every common file name + both cac.gov.ng / www.cac.gov.ng + Supabase buckets. If ALL fail, show text badge below (never empty).
+    return ["/cac-logo.png", "/cac-logo_1.png", "/cac-logo.jpg", "/cac-logo.jpeg", "/cac-logo.webp", "/cac-logo.svg", "/CAC-logo.png", "/CAC.png", "/cac.png", supa("public", "cac-logo.png"), supa("public", "cac-logo_1.png"), supa("public", "cac-logo.jpg"), supa("logos", "cac-logo.png"), supa("logos", "cac-logo_1.png"), "https://cac.gov.ng/wp-content/uploads/2019/11/cac-logo.png", "https://www.cac.gov.ng/wp-content/uploads/2019/11/cac-logo.png", "https://cac.gov.ng/wp-content/uploads/2019/11/logo.png", "https://www.cac.gov.ng/wp-content/uploads/2019/11/logo.png"].filter(Boolean);
   }, [kind]);
-  if (idx >= srcs.length) return null;
-  return <img src={srcs[idx]} alt={kind === "ndpc" ? "NDPC" : "CAC"} className={kind === "ndpc" ? "h-16 sm:h-20 w-auto object-contain drop-shadow-md" : "h-16 w-16 sm:h-20 sm:w-20 object-contain rounded-full bg-white drop-shadow-md"} onError={() => setIdx(idx + 1)} />;
+  // FALLBACK BADGE — if no image file exists anywhere, show a bold text badge so the box is NEVER empty.
+  if (idx >= srcs.length) {
+    if (kind === "cac") return (<div className="flex items-center gap-2 py-1"><span className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#0B6E2E] text-white grid place-items-center font-black text-[15px] sm:text-[16px] shrink-0 shadow">CAC</span><span className="leading-tight"><span className="block font-black text-[13px] sm:text-[14px] text-[#0B6E2E]">Corporate Affairs</span><span className="block font-black text-[13px] sm:text-[14px] text-[#0B6E2E]">Commission</span><span className="block text-[10px] font-bold text-slate-500">Nigeria • Registered</span></span></div>);
+    return (<div className="flex items-center gap-2 py-1"><span className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#0056D2] text-white grid place-items-center font-black text-[13px] sm:text-[14px] shrink-0 shadow">NDPC</span><span className="leading-tight"><span className="block font-black text-[13px] sm:text-[14px] text-[#0056D2]">Nigeria Data</span><span className="block font-black text-[13px] sm:text-[14px] text-[#0056D2]">Protection Commission</span><span className="block text-[10px] font-bold text-slate-500">Compliant • Secure</span></span></div>);
+  }
+  // CAC: do NOT force a circle crop — CAC logo is wide. Use w-auto so it fits like NDPC.
+  return <img src={srcs[idx]} alt={kind === "ndpc" ? "NDPC" : "CAC"} className="h-14 sm:h-[68px] w-auto max-w-full object-contain drop-shadow-md bg-white rounded-lg px-1" onError={() => setIdx(idx + 1)} />;
 }
 function AuthPage() {
   const nav = useNavigate();
@@ -108,7 +115,7 @@ function AuthPage() {
       </div>
       <div className="relative z-10 min-h-screen w-full flex flex-col lg:flex-row">
         {/* ===== LEFT - COLORFUL HOSPITAL PHOTO SIDE - FIXED TO SCREEN ===== */}
-        <section className="relative w-full h-[560px] sm:h-[580px] lg:h-screen lg:w-[52%] lg:sticky lg:top-0 shrink-0 overflow-hidden">
+        <section className="relative w-full h-[720px] sm:h-[740px] lg:h-screen lg:w-[52%] lg:sticky lg:top-0 shrink-0 overflow-hidden">
           {/* FIX: Doctor photo fit — object-top so faces/heads are not cropped off. Was object-center which cut heads. */}
           <img src="/login-team.jpg" alt="D-Coramed care team" className="absolute inset-0 w-full h-full object-cover object-top" />
           {/* Colorful hospital-grade overlay - blue -> teal -> purple, keeps photo beautiful not dark */}
@@ -141,7 +148,16 @@ function AuthPage() {
               <span className="text-[11px] font-bold bg-white/15 text-white px-2.5 py-1 rounded-full border border-white/25 backdrop-blur flex items-center gap-1"><Clock className="w-3 h-3" /> Always open</span>
               <span className="text-[11px] font-bold bg-white/15 text-white px-2.5 py-1 rounded-full border border-white/25 backdrop-blur flex items-center gap-1"><Star className="w-3 h-3" /> Loved by patients</span>
             </div>
-            {/* Logos moved OUTSIDE - see bottom strip below main layout */}
+            {/* ===== NDPC + CAC — UNDER LEFT CONTENT, OUTSIDE THE TEXT BLOCK ABOVE ===== */}
+            {/* CAC on LEFT, NDPC on RIGHT (NDPC still on right as requested). Removed from right side under login card. */}
+            <div className="mt-4 rounded-[20px] bg-white shadow-[0_12px_40px_rgba(0,0,0,0.25)] p-3">
+              <div className="flex items-stretch justify-center gap-3">
+                <div className="flex-1 flex items-center justify-center rounded-2xl border-2 border-slate-100 bg-slate-50 px-3 py-2"><RegulatorLogo kind="cac" /></div>
+                <span className="w-px bg-slate-200 shrink-0" />
+                <div className="flex-1 flex items-center justify-center rounded-2xl border-2 border-[#0056D2]/30 bg-blue-50/50 px-3 py-2"><RegulatorLogo kind="ndpc" /></div>
+              </div>
+              <p className="text-center text-[11px] font-bold text-slate-600 mt-2">NDPC • CAC — Registered &amp; compliant. Your details are safe.</p>
+            </div>
           </div>
         </section>
         {/* ===== RIGHT - COLORFUL FORM SIDE ===== */}
@@ -166,15 +182,7 @@ function AuthPage() {
               </div>
               <p className="text-center text-[11px] text-slate-500 mt-4">🔒 Your details are safe. Only you can see your file.</p>
               <div className="mt-3 flex justify-center gap-2"><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full">🏥 For Every Hospital in Nigeria</span><span className="text-[11px] font-bold bg-white shadow px-3 py-1.5 rounded-full">📍 Nigeria • 24/7</span></div>
-              {/* ===== NDPC + CAC — FIX V6: NDPC NOW ON RIGHT (where cursor was), CAC ON LEFT ===== */}
-              <div className="mt-5 rounded-[24px] border-2 border-slate-100 bg-white shadow-[0_12px_40px_rgba(0,86,210,0.12)] p-4">
-                <div className="flex items-stretch justify-center gap-4">
-                  <div className="flex-1 flex items-center justify-center rounded-2xl border-2 border-slate-100 bg-slate-50 px-4 py-3 shadow-sm"><RegulatorLogo kind="cac" /></div>
-                  <span className="w-px bg-slate-200 shrink-0" />
-                  <div className="flex-1 flex items-center justify-center rounded-2xl border-2 border-[#0056D2]/30 bg-blue-50/50 px-4 py-3 shadow-sm"><RegulatorLogo kind="ndpc" /></div>
-                </div>
-                <p className="text-center text-[12px] font-bold text-slate-600 mt-3">NDPC • CAC — Registered &amp; compliant. Your details are safe.</p>
-              </div>
+              {/* Logos MOVED to LEFT side under left content — nothing here on right anymore */}
 
             </div>
           </div>
