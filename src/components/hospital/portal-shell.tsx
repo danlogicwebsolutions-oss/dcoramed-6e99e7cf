@@ -81,13 +81,10 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
     );
   }
   const permitted = jobRole === "hospital_admin" || (jobRole !== null && allowed.includes(jobRole));
-  // CASHIER MENU RULE — ONLY Reception + Cashier can see the Cashier menu.
-  // Reception in this app is stored as "receptionist" — we accept both "receptionist" and "reception" so it never hides by mistake.
-  // hospital_admin is included so admin can manage / test it. If you want even admin NOT to see it, delete "hospital_admin" from this list.
   const canSeeCashierMenu = jobRole === "hospital_admin" || jobRole === "cashier" || jobRole === "receptionist" || (jobRole as string) === "reception";
   const isOnCashier = pathname === "/hospital-cashier" || pathname.startsWith("/hospital-cashier");
   return (
-    <div className={`mx-auto max-w-7xl px-4 py-8 sm:px-6 ${referenceLayout ? `reference-workspace reference-${referenceLayout}` : ""}`}>
+    <div className={`mx-auto max-w-7xl px-4 py-4 sm:px-6 ${referenceLayout ? `reference-workspace reference-${referenceLayout}` : ""}`}>
       <AnnouncementTicker hospitalId={hospital.id} audience="staff" />
       {jobRole === "hospital_admin" && conn.mode === "HYBRID_LOCAL" && conn.reachable === false ? (
         <div role="alert" className="mb-4 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
@@ -95,41 +92,6 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
         </div>
       ) : null}
       <OrderAlerts hospitalId={hospital.id} jobRole={jobRole} />
-      <header className={`mb-4 flex flex-wrap items-start justify-between gap-3 rounded-2xl border bg-card/70 p-4 sm:p-5 ${referenceLayout ? "reference-portal-header" : ""}`}>
-        {referenceLayout ? <>
-          <div className="reference-hospital-brand flex min-w-0 items-center gap-3"><img src={logoUrl ?? dcoramedLogo} alt={hospital.name} className="h-12 w-12 shrink-0 rounded-xl object-contain" /><div className="min-w-0"><p className="break-words text-base font-bold text-primary">{hospital.name}</p><p className="mt-1 text-xs text-muted-foreground"></p></div></div>
-          <div className="reference-title min-w-0"><h1 className="text-2xl font-bold text-primary sm:text-3xl">{title}</h1>{description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}</div>
-        </> : <div className="flex items-start gap-4">
-          <img
-            src={logoUrl ?? dcoramedLogo}
-            alt={hospital.name}
-            className="h-12 w-12 shrink-0 rounded-xl object-contain"
-            loading="lazy"
-          />
-          <div>
-            <p className="text-base font-bold leading-tight">{hospital.name}</p>
-            <p className="text-xs text-muted-foreground">
-              {hospital.tagline ? hospital.tagline : "Powered by "}
-              {hospital.address ? ` · ${hospital.address}` : ""}
-            </p>
-            {hospital.phone || hospital.email || hospital.website ? (
-              <p className="text-xs text-muted-foreground">
-                {[hospital.phone, hospital.email, hospital.website].filter(Boolean).join(" · ")}
-              </p>
-            ) : null}
-            <h1 className="mt-2 text-2xl font-bold sm:text-3xl">{title}</h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>
-          </div>
-        </div>}
-        {referenceLayout && <div className="reference-staff-identity flex min-w-0 items-center gap-3"><ProfileAvatar path={profile?.avatar_url} name={profile?.full_name} className="h-10 w-10" /><div className="min-w-0"><p className="truncate text-sm font-semibold">{profile?.full_name ?? "Staff"}</p><p className="text-xs text-muted-foreground">{jobRole ? JOB_ROLE_LABEL[jobRole] : "Hospital staff"}</p></div></div>}
-        <div className="flex flex-wrap items-center gap-2">
-          {jobRole === "hospital_admin" && <LocalServerStatus key={serverKey} hospitalId={hospital.id} />}
-          {jobRole ? <Badge variant="secondary">{JOB_ROLE_LABEL[jobRole]}</Badge> : null}
-          {jobRole === "hospital_admin" && <Button asChild variant="outline" size="sm">
-            <Link to="/hospital">Hospital hub</Link>
-          </Button>}
-        </div>
-      </header>
       {canSeeCashierMenu ? (
         <nav className="mb-6 rounded-2xl p-2 shadow-md" style={{ background: "linear-gradient(135deg, #0056D2 0%, #003A8C 60%, #00A69C 100%)" }}>
           <div className="flex flex-wrap gap-2 items-center">
