@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, Stethoscope, Search, Play, Eye, Pill, FlaskConical, Scan, Plus, Trash2, X, Mic, ClipboardList, Users, BarChart3, CheckCircle, EyeIcon, Send, Video, Globe, PhoneCall, HeartPulse, Sparkles, Lock, BedDouble, Wind, Droplets, Baby, Syringe, Bandage, Heart, ShieldCheck, Activity, ChevronRight, ChevronLeft, Calendar, MessageSquare, MessagesSquare, User as UserIcon, Clock, CheckCheck, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
-export const Route = createFileRoute("/_authenticated/hospital-doctor-dashboard")({ component: DoctorDashboard });
+export const Route = createFileRoute("/_authenticated/hospital-doctor")({ component: DoctorDashboard });
 const MED_TYPES = [["oral","Oral tablet"],["syrup","Syrup / Suspension"],["iv","IV"],["im","IM"],["sc","SC"],["infusion","IV infusion"],["sublingual","Sublingual"],["topical","Topical"],["inhalation","Inhaler / Nebuliser"],["eye","Eye drops"],["ear","Ear drops"],["nasal","Nasal"],["rectal","Rectal"],["vaginal","Vaginal"]];
 const TIME_FREQ = ["OD","BD","TDS","QID","QDS","PRN","STAT","Nocte","Mane"];
 const FREQ_PERIOD = ["Hour","Day","Week"];

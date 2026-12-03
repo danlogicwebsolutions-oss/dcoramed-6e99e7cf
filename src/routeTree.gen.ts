@@ -21,6 +21,7 @@ import { Route as FamilyLoginRouteImport } from './routes/family-login'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as GuideRouteImport } from './routes/guide'
+import { Route as HospitalPatientsRouteImport } from './routes/hospital-patients'
 import { Route as HospitalsRouteImport } from './routes/hospitals'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PatientLoginRouteImport } from './routes/patient-login'
@@ -75,6 +76,7 @@ import { Route as AuthenticatedHospitalDiagnosisRecordsRouteImport } from './rou
 import { Route as AuthenticatedHospitalDiagnosticsRouteImport } from './routes/_authenticated/hospital-diagnostics'
 import { Route as AuthenticatedHospitalDoctorRouteImport } from './routes/_authenticated/hospital-doctor'
 import { Route as AuthenticatedHospitalDoctorDashboardRouteImport } from './routes/_authenticated/hospital-doctor-dashboard'
+import { Route as AuthenticatedHospitalDoctorSeenTodayRouteImport } from './routes/_authenticated/hospital-doctor-seen-today'
 import { Route as AuthenticatedHospitalEquipmentRouteImport } from './routes/_authenticated/hospital-equipment'
 import { Route as AuthenticatedHospitalIcuRouteImport } from './routes/_authenticated/hospital-icu'
 import { Route as AuthenticatedHospitalInjectionsRouteImport } from './routes/_authenticated/hospital-injections'
@@ -91,12 +93,12 @@ import { Route as AuthenticatedHospitalNhisVettingRouteImport } from './routes/_
 import { Route as AuthenticatedHospitalNurseRouteImport } from './routes/_authenticated/hospital-nurse'
 import { Route as AuthenticatedHospitalNurseDashboardRouteImport } from './routes/_authenticated/hospital-nurse-dashboard'
 import { Route as AuthenticatedHospitalOxygenRouteImport } from './routes/_authenticated/hospital-oxygen'
-import { Route as AuthenticatedHospitalPatientsRouteImport } from './routes/_authenticated/hospital-patients'
 import { Route as AuthenticatedHospitalPayrollRouteImport } from './routes/_authenticated/hospital-payroll'
 import { Route as AuthenticatedHospitalPharmacyRouteImport } from './routes/_authenticated/hospital-pharmacy'
 import { Route as AuthenticatedHospitalPosRouteImport } from './routes/_authenticated/hospital-pos'
 import { Route as AuthenticatedHospitalRadiologyRouteImport } from './routes/_authenticated/hospital-radiology'
 import { Route as AuthenticatedHospitalReceptionRouteImport } from './routes/_authenticated/hospital-reception'
+import { Route as AuthenticatedHospitalStaffChatRouteImport } from './routes/_authenticated/hospital-staff-chat'
 import { Route as AuthenticatedHospitalSurgicalOtRouteImport } from './routes/_authenticated/hospital-surgical-ot'
 import { Route as AuthenticatedHospitalTelemedicineRouteImport } from './routes/_authenticated/hospital-telemedicine'
 import { Route as AuthenticatedHospitalWardsRouteImport } from './routes/_authenticated/hospital-wards'
@@ -200,6 +202,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
 const GuideRoute = GuideRouteImport.update({
   id: '/guide',
   path: '/guide',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HospitalPatientsRoute = HospitalPatientsRouteImport.update({
+  id: '/hospital-patients',
+  path: '/hospital-patients',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HospitalsRoute = HospitalsRouteImport.update({
@@ -503,6 +510,12 @@ const AuthenticatedHospitalDoctorDashboardRoute =
     path: '/hospital-doctor-dashboard',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedHospitalDoctorSeenTodayRoute =
+  AuthenticatedHospitalDoctorSeenTodayRouteImport.update({
+    id: '/hospital-doctor-seen-today',
+    path: '/hospital-doctor-seen-today',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedHospitalEquipmentRoute =
   AuthenticatedHospitalEquipmentRouteImport.update({
     id: '/hospital-equipment',
@@ -598,12 +611,6 @@ const AuthenticatedHospitalOxygenRoute =
     path: '/hospital-oxygen',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedHospitalPatientsRoute =
-  AuthenticatedHospitalPatientsRouteImport.update({
-    id: '/hospital-patients',
-    path: '/hospital-patients',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedHospitalPayrollRoute =
   AuthenticatedHospitalPayrollRouteImport.update({
     id: '/hospital-payroll',
@@ -632,6 +639,12 @@ const AuthenticatedHospitalReceptionRoute =
   AuthenticatedHospitalReceptionRouteImport.update({
     id: '/hospital-reception',
     path: '/hospital-reception',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalStaffChatRoute =
+  AuthenticatedHospitalStaffChatRouteImport.update({
+    id: '/hospital-staff-chat',
+    path: '/hospital-staff-chat',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedHospitalSurgicalOtRoute =
@@ -899,6 +912,7 @@ export interface FileRoutesByFullPath {
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/guide': typeof GuideRoute
+  '/hospital-patients': typeof HospitalPatientsRoute
   '/hospitals': typeof HospitalsRoute
   '/login': typeof LoginRoute
   '/patient-login': typeof PatientLoginRoute
@@ -952,6 +966,7 @@ export interface FileRoutesByFullPath {
   '/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
   '/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
   '/hospital-doctor-dashboard': typeof AuthenticatedHospitalDoctorDashboardRoute
+  '/hospital-doctor-seen-today': typeof AuthenticatedHospitalDoctorSeenTodayRoute
   '/hospital-equipment': typeof AuthenticatedHospitalEquipmentRoute
   '/hospital-icu': typeof AuthenticatedHospitalIcuRoute
   '/hospital-injections': typeof AuthenticatedHospitalInjectionsRoute
@@ -968,12 +983,12 @@ export interface FileRoutesByFullPath {
   '/hospital-nurse': typeof AuthenticatedHospitalNurseRoute
   '/hospital-nurse-dashboard': typeof AuthenticatedHospitalNurseDashboardRoute
   '/hospital-oxygen': typeof AuthenticatedHospitalOxygenRoute
-  '/hospital-patients': typeof AuthenticatedHospitalPatientsRoute
   '/hospital-payroll': typeof AuthenticatedHospitalPayrollRoute
   '/hospital-pharmacy': typeof AuthenticatedHospitalPharmacyRoute
   '/hospital-pos': typeof AuthenticatedHospitalPosRoute
   '/hospital-radiology': typeof AuthenticatedHospitalRadiologyRoute
   '/hospital-reception': typeof AuthenticatedHospitalReceptionRoute
+  '/hospital-staff-chat': typeof AuthenticatedHospitalStaffChatRoute
   '/hospital-surgical-ot': typeof AuthenticatedHospitalSurgicalOtRoute
   '/hospital-telemedicine': typeof AuthenticatedHospitalTelemedicineRoute
   '/hospital-wards': typeof AuthenticatedHospitalWardsRoute
@@ -1033,6 +1048,7 @@ export interface FileRoutesByTo {
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/guide': typeof GuideRoute
+  '/hospital-patients': typeof HospitalPatientsRoute
   '/hospitals': typeof HospitalsRoute
   '/login': typeof LoginRoute
   '/patient-login': typeof PatientLoginRoute
@@ -1086,6 +1102,7 @@ export interface FileRoutesByTo {
   '/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
   '/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
   '/hospital-doctor-dashboard': typeof AuthenticatedHospitalDoctorDashboardRoute
+  '/hospital-doctor-seen-today': typeof AuthenticatedHospitalDoctorSeenTodayRoute
   '/hospital-equipment': typeof AuthenticatedHospitalEquipmentRoute
   '/hospital-icu': typeof AuthenticatedHospitalIcuRoute
   '/hospital-injections': typeof AuthenticatedHospitalInjectionsRoute
@@ -1102,12 +1119,12 @@ export interface FileRoutesByTo {
   '/hospital-nurse': typeof AuthenticatedHospitalNurseRoute
   '/hospital-nurse-dashboard': typeof AuthenticatedHospitalNurseDashboardRoute
   '/hospital-oxygen': typeof AuthenticatedHospitalOxygenRoute
-  '/hospital-patients': typeof AuthenticatedHospitalPatientsRoute
   '/hospital-payroll': typeof AuthenticatedHospitalPayrollRoute
   '/hospital-pharmacy': typeof AuthenticatedHospitalPharmacyRoute
   '/hospital-pos': typeof AuthenticatedHospitalPosRoute
   '/hospital-radiology': typeof AuthenticatedHospitalRadiologyRoute
   '/hospital-reception': typeof AuthenticatedHospitalReceptionRoute
+  '/hospital-staff-chat': typeof AuthenticatedHospitalStaffChatRoute
   '/hospital-surgical-ot': typeof AuthenticatedHospitalSurgicalOtRoute
   '/hospital-telemedicine': typeof AuthenticatedHospitalTelemedicineRoute
   '/hospital-wards': typeof AuthenticatedHospitalWardsRoute
@@ -1169,6 +1186,7 @@ export interface FileRoutesById {
   '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/guide': typeof GuideRoute
+  '/hospital-patients': typeof HospitalPatientsRoute
   '/hospitals': typeof HospitalsRoute
   '/login': typeof LoginRoute
   '/patient-login': typeof PatientLoginRoute
@@ -1222,6 +1240,7 @@ export interface FileRoutesById {
   '/_authenticated/hospital-diagnostics': typeof AuthenticatedHospitalDiagnosticsRoute
   '/_authenticated/hospital-doctor': typeof AuthenticatedHospitalDoctorRoute
   '/_authenticated/hospital-doctor-dashboard': typeof AuthenticatedHospitalDoctorDashboardRoute
+  '/_authenticated/hospital-doctor-seen-today': typeof AuthenticatedHospitalDoctorSeenTodayRoute
   '/_authenticated/hospital-equipment': typeof AuthenticatedHospitalEquipmentRoute
   '/_authenticated/hospital-icu': typeof AuthenticatedHospitalIcuRoute
   '/_authenticated/hospital-injections': typeof AuthenticatedHospitalInjectionsRoute
@@ -1238,12 +1257,12 @@ export interface FileRoutesById {
   '/_authenticated/hospital-nurse': typeof AuthenticatedHospitalNurseRoute
   '/_authenticated/hospital-nurse-dashboard': typeof AuthenticatedHospitalNurseDashboardRoute
   '/_authenticated/hospital-oxygen': typeof AuthenticatedHospitalOxygenRoute
-  '/_authenticated/hospital-patients': typeof AuthenticatedHospitalPatientsRoute
   '/_authenticated/hospital-payroll': typeof AuthenticatedHospitalPayrollRoute
   '/_authenticated/hospital-pharmacy': typeof AuthenticatedHospitalPharmacyRoute
   '/_authenticated/hospital-pos': typeof AuthenticatedHospitalPosRoute
   '/_authenticated/hospital-radiology': typeof AuthenticatedHospitalRadiologyRoute
   '/_authenticated/hospital-reception': typeof AuthenticatedHospitalReceptionRoute
+  '/_authenticated/hospital-staff-chat': typeof AuthenticatedHospitalStaffChatRoute
   '/_authenticated/hospital-surgical-ot': typeof AuthenticatedHospitalSurgicalOtRoute
   '/_authenticated/hospital-telemedicine': typeof AuthenticatedHospitalTelemedicineRoute
   '/_authenticated/hospital-wards': typeof AuthenticatedHospitalWardsRoute
@@ -1305,6 +1324,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/forgot-password'
     | '/guide'
+    | '/hospital-patients'
     | '/hospitals'
     | '/login'
     | '/patient-login'
@@ -1358,6 +1378,7 @@ export interface FileRouteTypes {
     | '/hospital-diagnostics'
     | '/hospital-doctor'
     | '/hospital-doctor-dashboard'
+    | '/hospital-doctor-seen-today'
     | '/hospital-equipment'
     | '/hospital-icu'
     | '/hospital-injections'
@@ -1374,12 +1395,12 @@ export interface FileRouteTypes {
     | '/hospital-nurse'
     | '/hospital-nurse-dashboard'
     | '/hospital-oxygen'
-    | '/hospital-patients'
     | '/hospital-payroll'
     | '/hospital-pharmacy'
     | '/hospital-pos'
     | '/hospital-radiology'
     | '/hospital-reception'
+    | '/hospital-staff-chat'
     | '/hospital-surgical-ot'
     | '/hospital-telemedicine'
     | '/hospital-wards'
@@ -1439,6 +1460,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/forgot-password'
     | '/guide'
+    | '/hospital-patients'
     | '/hospitals'
     | '/login'
     | '/patient-login'
@@ -1492,6 +1514,7 @@ export interface FileRouteTypes {
     | '/hospital-diagnostics'
     | '/hospital-doctor'
     | '/hospital-doctor-dashboard'
+    | '/hospital-doctor-seen-today'
     | '/hospital-equipment'
     | '/hospital-icu'
     | '/hospital-injections'
@@ -1508,12 +1531,12 @@ export interface FileRouteTypes {
     | '/hospital-nurse'
     | '/hospital-nurse-dashboard'
     | '/hospital-oxygen'
-    | '/hospital-patients'
     | '/hospital-payroll'
     | '/hospital-pharmacy'
     | '/hospital-pos'
     | '/hospital-radiology'
     | '/hospital-reception'
+    | '/hospital-staff-chat'
     | '/hospital-surgical-ot'
     | '/hospital-telemedicine'
     | '/hospital-wards'
@@ -1574,6 +1597,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/forgot-password'
     | '/guide'
+    | '/hospital-patients'
     | '/hospitals'
     | '/login'
     | '/patient-login'
@@ -1627,6 +1651,7 @@ export interface FileRouteTypes {
     | '/_authenticated/hospital-diagnostics'
     | '/_authenticated/hospital-doctor'
     | '/_authenticated/hospital-doctor-dashboard'
+    | '/_authenticated/hospital-doctor-seen-today'
     | '/_authenticated/hospital-equipment'
     | '/_authenticated/hospital-icu'
     | '/_authenticated/hospital-injections'
@@ -1643,12 +1668,12 @@ export interface FileRouteTypes {
     | '/_authenticated/hospital-nurse'
     | '/_authenticated/hospital-nurse-dashboard'
     | '/_authenticated/hospital-oxygen'
-    | '/_authenticated/hospital-patients'
     | '/_authenticated/hospital-payroll'
     | '/_authenticated/hospital-pharmacy'
     | '/_authenticated/hospital-pos'
     | '/_authenticated/hospital-radiology'
     | '/_authenticated/hospital-reception'
+    | '/_authenticated/hospital-staff-chat'
     | '/_authenticated/hospital-surgical-ot'
     | '/_authenticated/hospital-telemedicine'
     | '/_authenticated/hospital-wards'
@@ -1710,6 +1735,7 @@ export interface RootRouteChildren {
   FaqRoute: typeof FaqRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   GuideRoute: typeof GuideRoute
+  HospitalPatientsRoute: typeof HospitalPatientsRoute
   HospitalsRoute: typeof HospitalsRoute
   LoginRoute: typeof LoginRoute
   PatientLoginRoute: typeof PatientLoginRoute
@@ -1826,6 +1852,13 @@ declare module '@tanstack/react-router' {
       path: '/guide'
       fullPath: '/guide'
       preLoaderRoute: typeof GuideRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hospital-patients': {
+      id: '/hospital-patients'
+      path: '/hospital-patients'
+      fullPath: '/hospital-patients'
+      preLoaderRoute: typeof HospitalPatientsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/hospitals': {
@@ -2206,6 +2239,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHospitalDoctorDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/hospital-doctor-seen-today': {
+      id: '/_authenticated/hospital-doctor-seen-today'
+      path: '/hospital-doctor-seen-today'
+      fullPath: '/hospital-doctor-seen-today'
+      preLoaderRoute: typeof AuthenticatedHospitalDoctorSeenTodayRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/hospital-equipment': {
       id: '/_authenticated/hospital-equipment'
       path: '/hospital-equipment'
@@ -2318,13 +2358,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHospitalOxygenRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/hospital-patients': {
-      id: '/_authenticated/hospital-patients'
-      path: '/hospital-patients'
-      fullPath: '/hospital-patients'
-      preLoaderRoute: typeof AuthenticatedHospitalPatientsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/hospital-payroll': {
       id: '/_authenticated/hospital-payroll'
       path: '/hospital-payroll'
@@ -2358,6 +2391,13 @@ declare module '@tanstack/react-router' {
       path: '/hospital-reception'
       fullPath: '/hospital-reception'
       preLoaderRoute: typeof AuthenticatedHospitalReceptionRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospital-staff-chat': {
+      id: '/_authenticated/hospital-staff-chat'
+      path: '/hospital-staff-chat'
+      fullPath: '/hospital-staff-chat'
+      preLoaderRoute: typeof AuthenticatedHospitalStaffChatRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/hospital-surgical-ot': {
@@ -2766,6 +2806,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHospitalDiagnosticsRoute: typeof AuthenticatedHospitalDiagnosticsRoute
   AuthenticatedHospitalDoctorRoute: typeof AuthenticatedHospitalDoctorRoute
   AuthenticatedHospitalDoctorDashboardRoute: typeof AuthenticatedHospitalDoctorDashboardRoute
+  AuthenticatedHospitalDoctorSeenTodayRoute: typeof AuthenticatedHospitalDoctorSeenTodayRoute
   AuthenticatedHospitalEquipmentRoute: typeof AuthenticatedHospitalEquipmentRoute
   AuthenticatedHospitalIcuRoute: typeof AuthenticatedHospitalIcuRoute
   AuthenticatedHospitalInjectionsRoute: typeof AuthenticatedHospitalInjectionsRoute
@@ -2782,12 +2823,12 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHospitalNurseRoute: typeof AuthenticatedHospitalNurseRoute
   AuthenticatedHospitalNurseDashboardRoute: typeof AuthenticatedHospitalNurseDashboardRoute
   AuthenticatedHospitalOxygenRoute: typeof AuthenticatedHospitalOxygenRoute
-  AuthenticatedHospitalPatientsRoute: typeof AuthenticatedHospitalPatientsRoute
   AuthenticatedHospitalPayrollRoute: typeof AuthenticatedHospitalPayrollRoute
   AuthenticatedHospitalPharmacyRoute: typeof AuthenticatedHospitalPharmacyRoute
   AuthenticatedHospitalPosRoute: typeof AuthenticatedHospitalPosRoute
   AuthenticatedHospitalRadiologyRoute: typeof AuthenticatedHospitalRadiologyRoute
   AuthenticatedHospitalReceptionRoute: typeof AuthenticatedHospitalReceptionRoute
+  AuthenticatedHospitalStaffChatRoute: typeof AuthenticatedHospitalStaffChatRoute
   AuthenticatedHospitalSurgicalOtRoute: typeof AuthenticatedHospitalSurgicalOtRoute
   AuthenticatedHospitalTelemedicineRoute: typeof AuthenticatedHospitalTelemedicineRoute
   AuthenticatedHospitalWardsRoute: typeof AuthenticatedHospitalWardsRoute
@@ -2858,6 +2899,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHospitalDoctorRoute: AuthenticatedHospitalDoctorRoute,
   AuthenticatedHospitalDoctorDashboardRoute:
     AuthenticatedHospitalDoctorDashboardRoute,
+  AuthenticatedHospitalDoctorSeenTodayRoute:
+    AuthenticatedHospitalDoctorSeenTodayRoute,
   AuthenticatedHospitalEquipmentRoute: AuthenticatedHospitalEquipmentRoute,
   AuthenticatedHospitalIcuRoute: AuthenticatedHospitalIcuRoute,
   AuthenticatedHospitalInjectionsRoute: AuthenticatedHospitalInjectionsRoute,
@@ -2875,12 +2918,12 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHospitalNurseDashboardRoute:
     AuthenticatedHospitalNurseDashboardRoute,
   AuthenticatedHospitalOxygenRoute: AuthenticatedHospitalOxygenRoute,
-  AuthenticatedHospitalPatientsRoute: AuthenticatedHospitalPatientsRoute,
   AuthenticatedHospitalPayrollRoute: AuthenticatedHospitalPayrollRoute,
   AuthenticatedHospitalPharmacyRoute: AuthenticatedHospitalPharmacyRoute,
   AuthenticatedHospitalPosRoute: AuthenticatedHospitalPosRoute,
   AuthenticatedHospitalRadiologyRoute: AuthenticatedHospitalRadiologyRoute,
   AuthenticatedHospitalReceptionRoute: AuthenticatedHospitalReceptionRoute,
+  AuthenticatedHospitalStaffChatRoute: AuthenticatedHospitalStaffChatRoute,
   AuthenticatedHospitalSurgicalOtRoute: AuthenticatedHospitalSurgicalOtRoute,
   AuthenticatedHospitalTelemedicineRoute:
     AuthenticatedHospitalTelemedicineRoute,
@@ -2923,6 +2966,7 @@ const rootRouteChildren: RootRouteChildren = {
   FaqRoute: FaqRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   GuideRoute: GuideRoute,
+  HospitalPatientsRoute: HospitalPatientsRoute,
   HospitalsRoute: HospitalsRoute,
   LoginRoute: LoginRoute,
   PatientLoginRoute: PatientLoginRoute,
