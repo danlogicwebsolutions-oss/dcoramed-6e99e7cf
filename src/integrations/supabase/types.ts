@@ -20,7 +20,7 @@ export type Database = {
           acknowledged_by: string | null
           actor_user_id: string | null
           booking_id: string | null
-          context: Json
+          context: NonNullable<Json>
           created_at: string
           fingerprint: string | null
           id: string
@@ -31,12 +31,13 @@ export type Database = {
           severity: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           acknowledged_at?: string | null
           acknowledged_by?: string | null
           actor_user_id?: string | null
           booking_id?: string | null
-          context?: Json
+          context?: NonNullable<Json>
           created_at?: string
           fingerprint?: string | null
           id?: string
@@ -52,7 +53,7 @@ export type Database = {
           acknowledged_by?: string | null
           actor_user_id?: string | null
           booking_id?: string | null
-          context?: Json
+          context?: NonNullable<Json>
           created_at?: string
           fingerprint?: string | null
           id?: string
@@ -80,6 +81,7 @@ export type Database = {
           status_color_badge: string | null
           ward_name: string
         }
+        ComputedFields: never
         Insert: {
           admission_date?: string | null
           admission_reason: string
@@ -144,6 +146,7 @@ export type Database = {
           patient_id: string | null
           vitals: Json | null
         }
+        ComputedFields: never
         Insert: {
           ai_analysis?: Json | null
           complaint?: string | null
@@ -181,6 +184,7 @@ export type Database = {
           priority: string | null
           status: string | null
         }
+        ComputedFields: never
         Insert: {
           ambulance_id?: string | null
           created_at?: string | null
@@ -235,6 +239,7 @@ export type Database = {
           user_agent: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           detail?: string | null
@@ -267,6 +272,7 @@ export type Database = {
           id: string
           status: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -296,6 +302,7 @@ export type Database = {
           tax: number | null
           total: number | null
         }
+        ComputedFields: never
         Insert: {
           amount_paid?: number | null
           created_at?: string | null
@@ -358,6 +365,7 @@ export type Database = {
           next_pm: string | null
           status: string | null
         }
+        ComputedFields: never
         Insert: {
           asset_id?: string | null
           created_at?: string | null
@@ -410,6 +418,7 @@ export type Database = {
           status: string | null
           units_available: number | null
         }
+        ComputedFields: never
         Insert: {
           blood_group: string
           component: string
@@ -462,6 +471,7 @@ export type Database = {
           status: string | null
           units_requested: number | null
         }
+        ComputedFields: never
         Insert: {
           blood_group: string
           component: string
@@ -522,6 +532,7 @@ export type Database = {
           to_payment_status: string | null
           to_status: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_role?: string | null
@@ -588,6 +599,7 @@ export type Database = {
           urinalysis: string | null
           weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           allergies?: string | null
           blood_glucose_mmol?: number | null
@@ -700,6 +712,7 @@ export type Database = {
           session_fee_kobo: number
           status: string
         }
+        ComputedFields: never
         Insert: {
           called_at?: string | null
           consent_agreed: boolean
@@ -799,6 +812,7 @@ export type Database = {
           id: string
           payment_date: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_paid?: number | null
           bank_reference?: string | null
@@ -839,6 +853,7 @@ export type Database = {
           status: string | null
           total_amount: number | null
         }
+        ComputedFields: never
         Insert: {
           bank_account_name?: string | null
           bank_account_number?: string | null
@@ -925,6 +940,7 @@ export type Database = {
           patient_user_id: string | null
           provider_user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_role?: string | null
@@ -967,6 +983,7 @@ export type Database = {
           uploader_role: string
           uploader_user_id: string
         }
+        ComputedFields: never
         Insert: {
           booking_id: string
           content_type?: string | null
@@ -1008,6 +1025,7 @@ export type Database = {
           sender_role: string
           sender_user_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           booking_id: string
@@ -1037,7 +1055,7 @@ export type Database = {
       consultation_logs: {
         Row: {
           booking_id: string
-          chat_history: Json
+          chat_history: NonNullable<Json>
           clinical_notes: string | null
           created_at: string
           id: string
@@ -1045,9 +1063,10 @@ export type Database = {
           prescribed_medications: string[] | null
           provider_id: string
         }
+        ComputedFields: never
         Insert: {
           booking_id: string
-          chat_history?: Json
+          chat_history?: NonNullable<Json>
           clinical_notes?: string | null
           created_at?: string
           id?: string
@@ -1057,7 +1076,7 @@ export type Database = {
         }
         Update: {
           booking_id?: string
-          chat_history?: Json
+          chat_history?: NonNullable<Json>
           clinical_notes?: string | null
           created_at?: string
           id?: string
@@ -1118,6 +1137,7 @@ export type Database = {
           provider_user_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assessment?: string | null
           booking_id: string
@@ -1169,6 +1189,7 @@ export type Database = {
           user_id: string | null
           visitor_token: string
         }
+        ComputedFields: never
         Insert: {
           action?: string
           analytics?: boolean
@@ -1207,6 +1228,7 @@ export type Database = {
           user_id: string | null
           visitor_token: string
         }
+        ComputedFields: never
         Insert: {
           analytics?: boolean
           created_at?: string
@@ -1242,6 +1264,7 @@ export type Database = {
           status: string | null
           sterilization_type: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           expiry_date?: string | null
@@ -1291,6 +1314,7 @@ export type Database = {
           sort_order: number | null
           status: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description?: string | null
@@ -1323,6 +1347,7 @@ export type Database = {
           id: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           code: string
@@ -1355,6 +1380,7 @@ export type Database = {
           subject: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           booking_id?: string | null
           category: string
@@ -1407,6 +1433,7 @@ export type Database = {
           status: string | null
           task_type: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           doctor_name: string
@@ -1450,7 +1477,7 @@ export type Database = {
         Row: {
           attachment_url: string | null
           booking_id: string | null
-          content: Json
+          content: NonNullable<Json>
           created_at: string
           created_by: string | null
           id: string
@@ -1459,10 +1486,11 @@ export type Database = {
           provider_id: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           attachment_url?: string | null
           booking_id?: string | null
-          content?: Json
+          content?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           id?: string
@@ -1474,7 +1502,7 @@ export type Database = {
         Update: {
           attachment_url?: string | null
           booking_id?: string | null
-          content?: Json
+          content?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
           id?: string
@@ -1524,7 +1552,7 @@ export type Database = {
       email_preference_events: {
         Row: {
           action: string
-          after_data: Json
+          after_data: NonNullable<Json>
           before_data: Json | null
           created_at: string
           id: string
@@ -1532,9 +1560,10 @@ export type Database = {
           source_hint: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
-          after_data: Json
+          after_data: NonNullable<Json>
           before_data?: Json | null
           created_at?: string
           id?: string
@@ -1544,7 +1573,7 @@ export type Database = {
         }
         Update: {
           action?: string
-          after_data?: Json
+          after_data?: NonNullable<Json>
           before_data?: Json | null
           created_at?: string
           id?: string
@@ -1566,6 +1595,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_security?: boolean
           appointment_reminders?: boolean
@@ -1601,6 +1631,7 @@ export type Database = {
           status: string
           template_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error_message?: string | null
@@ -1633,6 +1664,7 @@ export type Database = {
           transactional_email_ttl_minutes: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           auth_email_ttl_minutes?: number
           batch_size?: number
@@ -1661,6 +1693,7 @@ export type Database = {
           token: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -1682,6 +1715,7 @@ export type Database = {
           created_at: string | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -1710,6 +1744,7 @@ export type Database = {
           status: string | null
           urgency: string | null
         }
+        ComputedFields: never
         Insert: {
           approved_by?: string | null
           auth_code_issued?: string | null
@@ -1770,6 +1805,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_ngn: number
           booking_id?: string | null
@@ -1821,6 +1857,7 @@ export type Database = {
           name: string
           price: number
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           code: string
@@ -1860,6 +1897,7 @@ export type Database = {
           verified_by: string | null
           visit_id: string | null
         }
+        ComputedFields: never
         Insert: {
           auth_code?: string | null
           created_at?: string | null
@@ -1910,6 +1948,7 @@ export type Database = {
           is_active: boolean | null
           name: string
         }
+        ComputedFields: never
         Insert: {
           code?: string | null
           created_at?: string | null
@@ -1942,6 +1981,7 @@ export type Database = {
           updated_at: string
           ward_name: string
         }
+        ComputedFields: never
         Insert: {
           admission_reason?: string
           admitted_at?: string
@@ -2027,6 +2067,7 @@ export type Database = {
           total_used_units: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           balance_units?: number
           blocked_reason?: string | null
@@ -2074,6 +2115,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           cost_units?: number
@@ -2125,6 +2167,7 @@ export type Database = {
           units: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount_kobo: number
           created_at?: string
@@ -2176,6 +2219,7 @@ export type Database = {
           message: string
           starts_at: string
         }
+        ComputedFields: never
         Insert: {
           audience?: string
           created_at?: string
@@ -2227,6 +2271,7 @@ export type Database = {
           master_item_id: string | null
           price: number
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -2278,7 +2323,7 @@ export type Database = {
           assessment: string | null
           author_user_id: string | null
           created_at: string
-          diagnoses: Json
+          diagnoses: NonNullable<Json>
           diagnosis: string | null
           encounter_id: string
           examination_findings: string | null
@@ -2286,18 +2331,19 @@ export type Database = {
           history: string | null
           hospital_id: string
           id: string
-          investigations: Json
-          medications: Json
+          investigations: NonNullable<Json>
+          medications: NonNullable<Json>
           plan: string | null
           presenting_complaint: string | null
-          procedures: Json
+          procedures: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assessment?: string | null
           author_user_id?: string | null
           created_at?: string
-          diagnoses?: Json
+          diagnoses?: NonNullable<Json>
           diagnosis?: string | null
           encounter_id: string
           examination_findings?: string | null
@@ -2305,18 +2351,18 @@ export type Database = {
           history?: string | null
           hospital_id: string
           id?: string
-          investigations?: Json
-          medications?: Json
+          investigations?: NonNullable<Json>
+          medications?: NonNullable<Json>
           plan?: string | null
           presenting_complaint?: string | null
-          procedures?: Json
+          procedures?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
           assessment?: string | null
           author_user_id?: string | null
           created_at?: string
-          diagnoses?: Json
+          diagnoses?: NonNullable<Json>
           diagnosis?: string | null
           encounter_id?: string
           examination_findings?: string | null
@@ -2324,11 +2370,11 @@ export type Database = {
           history?: string | null
           hospital_id?: string
           id?: string
-          investigations?: Json
-          medications?: Json
+          investigations?: NonNullable<Json>
+          medications?: NonNullable<Json>
           plan?: string | null
           presenting_complaint?: string | null
-          procedures?: Json
+          procedures?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: [
@@ -2380,6 +2426,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code?: string | null
           created_at?: string
@@ -2429,6 +2476,7 @@ export type Database = {
           type: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           hospital_id: string
@@ -2499,6 +2547,7 @@ export type Database = {
           vetted_at: string | null
           vetted_by: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_due_kobo?: number
           amount_paid_kobo?: number
@@ -2626,6 +2675,7 @@ export type Database = {
           who_code: string | null
           who_code_label: string | null
         }
+        ComputedFields: never
         Insert: {
           batch_number?: string | null
           code?: string | null
@@ -2699,6 +2749,7 @@ export type Database = {
           note: string | null
           to_stage: Database["public"]["Enums"]["hospital_encounter_stage"]
         }
+        ComputedFields: never
         Insert: {
           actor_role?: Database["public"]["Enums"]["hospital_job_role"] | null
           actor_user_id?: string | null
@@ -2784,6 +2835,7 @@ export type Database = {
           updated_at: string
           visit_type: string
         }
+        ComputedFields: never
         Insert: {
           assigned_doctor_staff_id?: string | null
           chief_complaint?: string | null
@@ -2875,6 +2927,7 @@ export type Database = {
           spent_on: string
           vendor: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_kobo: number
           category: string
@@ -2925,6 +2978,7 @@ export type Database = {
           id: string
           primary_phone: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           family_code?: string | null
@@ -2967,6 +3021,7 @@ export type Database = {
           patient_id: string
           relationship: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           family_id: string
@@ -3014,6 +3069,7 @@ export type Database = {
           settled_at: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           amount_kobo: number
           amount_settled_kobo?: number
@@ -3067,6 +3123,7 @@ export type Database = {
           payment_type: string
           payment_value: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           hmo_id: string
@@ -3105,6 +3162,7 @@ export type Database = {
           id: string
           item_name: string
         }
+        ComputedFields: never
         Insert: {
           amount_kobo?: number
           category?: string
@@ -3156,6 +3214,7 @@ export type Database = {
           is_active: boolean
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           default_copay_percent?: number
@@ -3202,6 +3261,7 @@ export type Database = {
           prescriber_name: string | null
           prescription_id: string
         }
+        ComputedFields: never
         Insert: {
           administered_at?: string
           administered_by?: string
@@ -3264,6 +3324,7 @@ export type Database = {
           unit: string | null
           unit_cost: number | null
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           created_at?: string | null
@@ -3318,6 +3379,7 @@ export type Database = {
           invited_by: string | null
           role: string
         }
+        ComputedFields: never
         Insert: {
           accepted?: boolean | null
           created_at?: string | null
@@ -3366,6 +3428,7 @@ export type Database = {
           quantity: number
           unit_price_kobo: number
         }
+        ComputedFields: never
         Insert: {
           category?: string
           created_at?: string
@@ -3432,6 +3495,7 @@ export type Database = {
           total_kobo: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_paid_kobo?: number
           claim_batch_id?: string | null
@@ -3521,6 +3585,7 @@ export type Database = {
           is_enabled: boolean | null
           module_key: string
         }
+        ComputedFields: never
         Insert: {
           blocked_reason?: string | null
           hospital_id?: string | null
@@ -3564,6 +3629,7 @@ export type Database = {
           status: string
           total_kobo: number
         }
+        ComputedFields: never
         Insert: {
           batch_number: string
           created_at?: string
@@ -3614,6 +3680,7 @@ export type Database = {
           service_name: string
           strengths: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           code: string
@@ -3673,6 +3740,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           hospital_id: string
@@ -3728,6 +3796,7 @@ export type Database = {
           order_id: string
           source: string | null
         }
+        ComputedFields: never
         Insert: {
           at?: string
           event: string
@@ -3803,6 +3872,7 @@ export type Database = {
           total_kobo: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_due_kobo?: number
           amount_paid_kobo?: number
@@ -3924,6 +3994,7 @@ export type Database = {
           status: string
           vendor: string | null
         }
+        ComputedFields: never
         Insert: {
           cost_kobo?: number
           created_at?: string
@@ -3980,6 +4051,7 @@ export type Database = {
           id: string
           patient_id: string
         }
+        ComputedFields: never
         Insert: {
           balance_kobo?: number
           created_at?: string | null
@@ -4039,6 +4111,7 @@ export type Database = {
           wallet_balance: number | null
           wallet_id: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           allergies?: string | null
@@ -4185,6 +4258,7 @@ export type Database = {
           status: string | null
           type: string
         }
+        ComputedFields: never
         Insert: {
           amount_kobo: number
           created_at?: string | null
@@ -4260,6 +4334,7 @@ export type Database = {
           vetted_at: string | null
           vetted_by: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_due_kobo?: number
           amount_paid_kobo?: number
@@ -4393,6 +4468,7 @@ export type Database = {
           sync_frequency_minutes: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           api_key?: string | null
           hospital_id: string
@@ -4444,6 +4520,7 @@ export type Database = {
           who_code: string | null
           who_code_label: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_kobo?: number
           category?: string
@@ -4510,6 +4587,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           department_id?: string | null
@@ -4589,6 +4667,7 @@ export type Database = {
           token: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           accepted_by?: string | null
@@ -4665,6 +4744,7 @@ export type Database = {
           reference: string | null
           unit_value_kobo: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           direction: string
@@ -4769,6 +4849,7 @@ export type Database = {
           updated_at: string
           weight_kg: number | null
         }
+        ComputedFields: never
         Insert: {
           blood_glucose_mmol?: number | null
           created_at?: string
@@ -4859,6 +4940,7 @@ export type Database = {
           ward_name: string
           ward_type: string | null
         }
+        ComputedFields: never
         Insert: {
           hospital_id?: string | null
           id?: string
@@ -4940,6 +5022,7 @@ export type Database = {
           updated_at: string
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           account_name?: string | null
           account_number?: string | null
@@ -5046,6 +5129,7 @@ export type Database = {
           staff_role: string | null
           status: string | null
         }
+        ComputedFields: never
         Insert: {
           allowances?: number | null
           basic_salary?: number | null
@@ -5054,7 +5138,7 @@ export type Database = {
           hospital_id?: string | null
           id?: string
           month?: string | null
-          net_pay?: number | null
+          net_pay?: never
           staff_name: string
           staff_role?: string | null
           status?: string | null
@@ -5067,7 +5151,7 @@ export type Database = {
           hospital_id?: string | null
           id?: string
           month?: string | null
-          net_pay?: number | null
+          net_pay?: never
           staff_name?: string
           staff_role?: string | null
           status?: string | null
@@ -5102,6 +5186,7 @@ export type Database = {
           ventilator: boolean | null
           ward_type: string | null
         }
+        ComputedFields: never
         Insert: {
           bed_no: string
           created_at?: string | null
@@ -5156,6 +5241,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -5193,6 +5279,7 @@ export type Database = {
           name: string
           verification_status: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           contact_email?: string | null
@@ -5229,6 +5316,7 @@ export type Database = {
           unit_price_ngn: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           batch_number?: string | null
           created_at?: string
@@ -5269,6 +5357,7 @@ export type Database = {
           patient_name: string | null
           status: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           diet_type?: string | null
@@ -5322,6 +5411,7 @@ export type Database = {
           status: string | null
           test_code: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           device_id?: string | null
@@ -5386,6 +5476,7 @@ export type Database = {
           tests: string[]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           booking_id?: string | null
@@ -5463,6 +5554,7 @@ export type Database = {
           test_name: string
           verified_at: string | null
         }
+        ComputedFields: never
         Insert: {
           accession_no?: string | null
           age?: number | null
@@ -5543,6 +5635,7 @@ export type Database = {
           status: string | null
           ward: string | null
         }
+        ComputedFields: never
         Insert: {
           batch_no?: string | null
           created_at?: string | null
@@ -5589,11 +5682,12 @@ export type Database = {
           id: string
           kind: string
           last_error: string | null
-          payload: Json
+          payload: NonNullable<Json>
           reference_id: string | null
           status: string
           synced_at: string | null
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           created_at?: string
@@ -5602,7 +5696,7 @@ export type Database = {
           id?: string
           kind: string
           last_error?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           reference_id?: string | null
           status?: string
           synced_at?: string | null
@@ -5615,7 +5709,7 @@ export type Database = {
           id?: string
           kind?: string
           last_error?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           reference_id?: string | null
           status?: string
           synced_at?: string | null
@@ -5646,6 +5740,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           code: string
@@ -5678,6 +5773,7 @@ export type Database = {
           resource: string
           resource_id: string | null
         }
+        ComputedFields: never
         Insert: {
           accessor_role?: string | null
           accessor_user_id: string
@@ -5744,6 +5840,7 @@ export type Database = {
           generic_name: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -5779,6 +5876,7 @@ export type Database = {
           status: string
           template: string
         }
+        ComputedFields: never
         Insert: {
           attempted_at?: string
           booking_id?: string | null
@@ -5832,6 +5930,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           booking_id?: string | null
@@ -5875,6 +5974,7 @@ export type Database = {
           task_type: string | null
           ward_name: string | null
         }
+        ComputedFields: never
         Insert: {
           bed_no?: string | null
           created_at?: string | null
@@ -5936,6 +6036,7 @@ export type Database = {
           uploader_role: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           content_type?: string | null
           created_at?: string
@@ -6007,6 +6108,7 @@ export type Database = {
           status: string | null
           subject: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           hospital_id?: string | null
@@ -6056,6 +6158,7 @@ export type Database = {
           sender_name: string | null
           sender_type: string | null
         }
+        ComputedFields: never
         Insert: {
           chat_id?: string | null
           created_at?: string | null
@@ -6092,6 +6195,7 @@ export type Database = {
           patient_id: string
           patient_name: string
         }
+        ComputedFields: never
         Insert: {
           access_code?: string | null
           created_at?: string | null
@@ -6124,6 +6228,7 @@ export type Database = {
           phone: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           default_password?: string | null
@@ -6174,6 +6279,7 @@ export type Database = {
           service_name: string
           status: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string | null
@@ -6228,6 +6334,7 @@ export type Database = {
           total_debited: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           balance?: number | null
           created_at?: string | null
@@ -6300,6 +6407,7 @@ export type Database = {
           user_id: string | null
           wallet_balance: number | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -6380,6 +6488,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount_kobo: number
           booking_id: string
@@ -6417,6 +6526,7 @@ export type Database = {
           paystack_reference: string | null
           previous_status: string | null
         }
+        ComputedFields: never
         Insert: {
           actor?: string | null
           amount_kobo?: number | null
@@ -6464,6 +6574,7 @@ export type Database = {
           status: string | null
           visit_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           amount_ngn?: number | null
@@ -6539,6 +6650,7 @@ export type Database = {
           status: string | null
           verified_at: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string | null
@@ -6579,6 +6691,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           amount_ngn?: number | null
@@ -6636,6 +6749,7 @@ export type Database = {
           status: string | null
           total: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           hospital_id?: string | null
@@ -6688,6 +6802,7 @@ export type Database = {
           supplier: string
           total_amount: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           hospital_id?: string | null
@@ -6734,6 +6849,7 @@ export type Database = {
           source_hint: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string
           id?: string
@@ -6778,6 +6894,7 @@ export type Database = {
           updated_at: string
           valid_until: string
         }
+        ComputedFields: never
         Insert: {
           booking_id?: string | null
           created_at?: string
@@ -6876,6 +6993,7 @@ export type Database = {
           total_price: number | null
           unit_price: number | null
         }
+        ComputedFields: never
         Insert: {
           bill_id?: string | null
           created_at?: string | null
@@ -6918,6 +7036,7 @@ export type Database = {
           total_amount: number | null
           wallet_deduction: number | null
         }
+        ComputedFields: never
         Insert: {
           amount_paid?: number | null
           balance?: number | null
@@ -6995,6 +7114,7 @@ export type Database = {
           profile_number: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           a11y_high_contrast?: boolean
           a11y_reduced_motion?: boolean
@@ -7040,6 +7160,7 @@ export type Database = {
           slot_minutes: number
           start_time: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -7080,6 +7201,7 @@ export type Database = {
           starts_at: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           ends_at: string
@@ -7119,6 +7241,7 @@ export type Database = {
           rating: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           booking_id: string
           comment?: string | null
@@ -7162,6 +7285,7 @@ export type Database = {
           previous_status: string | null
           provider_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_user_id?: string | null
@@ -7208,7 +7332,7 @@ export type Database = {
           deactivation_reason: string | null
           degree_certificate_url: string | null
           email: string
-          expiry_alerts_sent: Json
+          expiry_alerts_sent: NonNullable<Json>
           fellowship_certificate_url: string | null
           full_name: string
           gov_id_document_url: string | null
@@ -7240,6 +7364,7 @@ export type Database = {
           user_id: string | null
           verification_status: string
         }
+        ComputedFields: never
         Insert: {
           bank_code: string
           bank_name?: string | null
@@ -7251,7 +7376,7 @@ export type Database = {
           deactivation_reason?: string | null
           degree_certificate_url?: string | null
           email: string
-          expiry_alerts_sent?: Json
+          expiry_alerts_sent?: NonNullable<Json>
           fellowship_certificate_url?: string | null
           full_name: string
           gov_id_document_url?: string | null
@@ -7294,7 +7419,7 @@ export type Database = {
           deactivation_reason?: string | null
           degree_certificate_url?: string | null
           email?: string
-          expiry_alerts_sent?: Json
+          expiry_alerts_sent?: NonNullable<Json>
           fellowship_certificate_url?: string | null
           full_name?: string
           gov_id_document_url?: string | null
@@ -7342,6 +7467,7 @@ export type Database = {
           priority: string | null
           status: string | null
         }
+        ComputedFields: never
         Insert: {
           body_part?: string | null
           clinical_notes?: string | null
@@ -7402,6 +7528,7 @@ export type Database = {
           order_id: string
           reported_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           findings: string
@@ -7475,6 +7602,7 @@ export type Database = {
           status: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           body_part: string
           created_at?: string | null
@@ -7534,6 +7662,7 @@ export type Database = {
           service_key: string
           service_label: string
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           created_at?: string | null
@@ -7565,6 +7694,7 @@ export type Database = {
           sent_at: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error_message?: string | null
@@ -7597,6 +7727,7 @@ export type Database = {
           participant_1: string | null
           participant_2: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           hospital_id?: string | null
@@ -7628,6 +7759,7 @@ export type Database = {
           message_text: string | null
           sender_id: string | null
         }
+        ComputedFields: never
         Insert: {
           audio_duration?: number | null
           audio_url?: string | null
@@ -7669,6 +7801,7 @@ export type Database = {
           role: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ai_enabled?: boolean | null
           avatar_url?: string | null
@@ -7696,19 +7829,20 @@ export type Database = {
           description: string | null
           key: string
           updated_at: string | null
-          value: Json
+          value: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           description?: string | null
           key: string
           updated_at?: string | null
-          value: Json
+          value: NonNullable<Json>
         }
         Update: {
           description?: string | null
           key?: string
           updated_at?: string | null
-          value?: Json
+          value?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -7733,6 +7867,7 @@ export type Database = {
           topic: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           admin_notes?: string | null
           consent_given?: boolean
@@ -7783,6 +7918,7 @@ export type Database = {
           metadata: Json | null
           reason: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -7815,6 +7951,7 @@ export type Database = {
           status: string | null
           surgeon: string | null
         }
+        ComputedFields: never
         Insert: {
           anesthetist?: string | null
           case_no?: string | null
@@ -7872,6 +8009,7 @@ export type Database = {
           message: string
           starts_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -7898,6 +8036,7 @@ export type Database = {
           platform_commission_percent: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           platform_commission_percent?: number
@@ -7924,6 +8063,7 @@ export type Database = {
           session_id: string | null
           status: string | null
         }
+        ComputedFields: never
         Insert: {
           consultation_type?: string | null
           created_at?: string | null
@@ -7976,10 +8116,11 @@ export type Database = {
           red_flags: string[] | null
           suggested_specialty: string | null
           summary: string | null
-          transcript: Json
+          transcript: NonNullable<Json>
           updated_at: string
           urgency: string
         }
+        ComputedFields: never
         Insert: {
           booking_id?: string | null
           created_at?: string
@@ -7988,7 +8129,7 @@ export type Database = {
           red_flags?: string[] | null
           suggested_specialty?: string | null
           summary?: string | null
-          transcript?: Json
+          transcript?: NonNullable<Json>
           updated_at?: string
           urgency?: string
         }
@@ -8000,7 +8141,7 @@ export type Database = {
           red_flags?: string[] | null
           suggested_specialty?: string | null
           summary?: string | null
-          transcript?: Json
+          transcript?: NonNullable<Json>
           updated_at?: string
           urgency?: string
         }
@@ -8021,6 +8162,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -8056,6 +8198,7 @@ export type Database = {
           type: string
           wallet_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           amount_kobo?: number | null
@@ -8120,6 +8263,7 @@ export type Database = {
           updated_at: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           balance?: number
           created_at?: string | null
@@ -8162,6 +8306,7 @@ export type Database = {
           status: string | null
           ward_name: string
         }
+        ComputedFields: never
         Insert: {
           admission_type?: string | null
           admitted_at?: string | null
@@ -8215,6 +8360,7 @@ export type Database = {
           raw: Json | null
           reference: string | null
         }
+        ComputedFields: never
         Insert: {
           event_id: string
           event_type?: string | null
@@ -8252,6 +8398,7 @@ export type Database = {
           result_status: string | null
           tests: string[] | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "hospital_diagnostic_orders_hospital_id_fkey"
@@ -8286,6 +8433,7 @@ export type Database = {
           reference: string | null
           status: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       hospital_wallet_dashboard: {
@@ -8300,6 +8448,7 @@ export type Database = {
           total_credited: number | null
           total_debited: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "patient_wallets_patient_id_fkey"
@@ -8357,6 +8506,7 @@ export type Database = {
           vetted_at: string | null
           vetted_by: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "hospital_diagnostic_orders_encounter_id_fkey"
@@ -8420,6 +8570,7 @@ export type Database = {
           updated_at: string | null
           visit_type: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "hospital_encounters_assigned_doctor_staff_id_fkey"
@@ -8468,6 +8619,7 @@ export type Database = {
           phone_number: string | null
           status: Database["public"]["Enums"]["admission_status_type"] | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           credit_balance?: never
@@ -8503,6 +8655,7 @@ export type Database = {
           priority: string | null
           status: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "radiology_orders_hospital_id_fkey"
@@ -8535,6 +8688,7 @@ export type Database = {
           hospital_name: string | null
           needs_topup: boolean | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_nhis_hmo_list: {
@@ -8549,6 +8703,7 @@ export type Database = {
           payment_type: string | null
           phone_number: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           email?: string | null
@@ -8588,6 +8743,7 @@ export type Database = {
           total_deposits: number | null
           unique_patients: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       view_hospital_income: {
@@ -8597,6 +8753,7 @@ export type Database = {
           total_deposited: number | null
           total_transactions: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       view_it_dashboard: {
@@ -8607,6 +8764,7 @@ export type Database = {
           total_patients: number | null
           total_staff: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       view_top_depositors: {
@@ -8616,6 +8774,7 @@ export type Database = {
           patient_id: string | null
           total_deposited: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
@@ -8669,7 +8828,10 @@ export type Database = {
         }
         Returns: number
       }
-      get_hospital_wallet_stats: { Args: never; Returns: Json }
+      get_hospital_wallet_stats: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_patient_wallet_balance: {
         Args: { p_family_code: string; p_phone: string }
         Returns: {
@@ -8859,7 +9021,7 @@ export type Database = {
         Returns: boolean
       }
       list_nurse_directory: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           consultation_fee_kobo: number
           full_name: string
@@ -8871,7 +9033,7 @@ export type Database = {
         }[]
       }
       list_provider_directory: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           account_role: string
           availability_set: boolean
