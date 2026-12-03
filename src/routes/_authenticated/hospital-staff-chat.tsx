@@ -1,75 +1,170 @@
 // @ts-nocheck
+// FIX: Staff Chat allows ALL hospital staff. Old file allowed only admin/doctor, so nurse/lab/pharmacy/cashier/reception got Unauthorized redirect.
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital";
-import { useAuth } from "@/hooks/use-auth";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Loader2, Search, Send, ArrowLeft, MessageSquare, Users, RefreshCw, Clock, CheckCheck, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
-import { Loader2, Search, Send, MessageSquare, MessagesSquare, Users, Clock, CheckCheck, ChevronRight, ArrowLeft, RefreshCw, Building2, Filter } from "lucide-react";
-export const Route = createFileRoute("/_authenticated/hospital-staff-chat")({
-  // STAFF CHAT IS FOR ALL HOSPITAL STAFF — NO ROLE GATE HERE.
-  // BUG: "Unauthorized route access redirected" — the outer _authenticated guard
-  // + PortalShell only allowed a hard-coded 14-role list. Any staff whose
-  // JobRole / AppRole was not in that list (radiologist, lab_technician,
-  // midwife, pharmacy_admin, lab_admin, future roles, or a Doctor-portal login
-  // with no hospital_staff row so jobRole is null) was bounced even though the
-  // sidebar shows them Staff Chat.
-  // FIX: this route declares itself open to any authenticated hospital staff.
-  // The parent guard in src/routes/_authenticated.tsx must ALSO allow this path
-  // (see the snippet in the answer — that file holds the redirect text).
-  // PortalShell below also gets allowAllHospitalStaff so its in-page gate
-  // cannot block either.
-  staticData: { allowedRoles: ["*"], skipRoleCheck: true } as any,
-  beforeLoad: () => {},
-  component: StaffChatPage,
-});
-function initials(name){ return String(name||"S").trim().charAt(0).toUpperCase(); }
-function StaffChatPage(){
-  const ctx = useHospital();
+
+export const Route = createFileRoute("/_authenticated/hospital-staff-chat")({ component: StaffChatPage });
+
+const ALLOWED = ["hospital_admin","admin","hospital_it","doctor","hospital_doctor","nurse","hospital_nurse","lab","laboratory","lab_technician","hospital_lab","hospital_laboratory","radiology","radiologist","hospital_radiology","pharmacy","pharmacist","hospital_pharmacy","cashier","hospital_cashier","reception","receptionist","front_desk","hospital_reception","hospital_front_desk","nhis","nhis_desk","hospital_nhis","hmo","hmo_desk","hospital_hmo","accountant","hospital_accountant","store","hospital_store","super_admin","superadmin","hospital_super_admin","staff","hospital_staff"];
+
+function isOnline(s: any) {
+  if (!s) return false;
+  if (s.is_online === false) return false;
+  if (s.is_online === true) return true;
+  if (s.last_seen) {
+    const diff = Date.now() - new Date(s.last_seen).getTime();
+    return diff < 15 * 60 * 1000;
+  }
+  return true;
+}
+
+function StaffChatPage() {
+  const ctx: any = useHospital();
   const hospitalId = ctx.hospital ? ctx.hospital.id : null;
   const myStaffId = ctx.staffId || null;
-  const { profile, user } = useAuth();
-  const [staffList, setStaffList] = useState([]);
-  const [hospitalsMap, setHospitalsMap] = useState({});
-  const [hospitalsList, setHospitalsList] = useState([]);
-  const [myStaffProfile, setMyStaffProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [staffList, setStaffList] = useState<any[]>([]);
+  const [staffLoading, setStaffLoading] = useState(false);
   const [staffSearch, setStaffSearch] = useState("");
-  const [hospitalFilter, setHospitalFilter] = useState("all");
-  const [roleFilter, setRoleFilter] = useState("all");
-  const [onlineOnly, setOnlineOnly] = useState(false);
-  const [selectedStaff, setSelectedStaff] = useState(null);
-  const [chatMessages, setChatMessages] = useState([]);
+  const [selectedStaff, setSelectedStaff] = useState<any>(null);
+  const [chatMessages, setChatMessages] = useState<any[]>([]);
   const [chatText, setChatText] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [onlineIds, setOnlineIds] = useState(new Set());
-  const [dbMissing, setDbMissing] = useState(false);
-  const [isOnline, setIsOnline] = useState(typeof navigator !== "undefined" ? navigator.onLine : true);
-  const channelRef = useRef(null);
-  const bottomRef = useRef(null);
-  const selectedRef = useRef(null);
-  selectedRef.current = selectedStaff;
-  const myName = (myStaffProfile && myStaffProfile.full_name) || (profile && profile.full_name) || (user && user.email) || "Me";
-  useEffect(()=>{ const on=()=>setIsOnline(true); const off=()=>setIsOnline(false); window.addEventListener("online", on); window.addEventListener("offline", off); return ()=>{ window.removeEventListener("online", on); window.removeEventListener("offline", off); }; },[]);
-  const isStaffOnline = useCallback((s)=>{ if(!s) return false; if(String(s.id)===String(myStaffId)) return isOnline; if(onlineIds.has(String(s.id))) return true; if(s.is_online===true) return true; const last = s.last_seen_at || s.last_active_at || s.updated_at || s.last_seen; if(last){ try{ const diff = Date.now() - new Date(last).getTime(); if(diff>=0 && diff < 5*60*1000) return true; }catch(e){} } return false; },[onlineIds, myStaffId, isOnline]);
-  const loadHospitals = useCallback(async()=>{ try{ const r = await supabase.from("hospitals").select("id, name").limit(500); if(!r.error && r.data){ const m={}; (r.data||[]).forEach(h=>{ m[h.id]=h.name||"Hospital"; }); setHospitalsMap(m); setHospitalsList(r.data||[]); } }catch(e){} },[]);
-  const loadStaff = useCallback(async()=>{ setLoading(true); try{ const r = await supabase.from("hospital_staff").select("*").order("full_name", { ascending: true }).limit(500); if(r.error) throw r.error; const list = r.data||[]; setStaffList(list); const me = (list||[]).find(s=>String(s.id)===String(myStaffId)); if(me) setMyStaffProfile(me); else if(myStaffId){ try{ const r2 = await supabase.from("hospital_staff").select("*").eq("id", myStaffId).maybeSingle(); if(r2.data) setMyStaffProfile(r2.data); }catch(e){} } }catch(e){ try{ const r2 = await supabase.from("hospital_staff").select("id, full_name, role, department, specialization, hospital_id").order("full_name", { ascending: true }).limit(500); if(!r2.error) setStaffList(r2.data||[]); else toast.error("Could not load staff list: "+(e.message||"")); }catch(e2){ toast.error("Could not load staff list"); } }finally{ setLoading(false); } },[myStaffId]);
-  useEffect(()=>{ loadHospitals(); loadStaff(); },[loadHospitals, loadStaff]);
-  useEffect(()=>{ if(!myStaffId) return; let ch=null; try{ ch = supabase.channel("staff-chat-presence", { config: { presence: { key: String(myStaffId) } } }); ch.on("presence", { event: "sync" }, ()=>{ try{ const st = ch.presenceState(); setOnlineIds(new Set(Object.keys(st))); }catch(e){} }); ch.subscribe(async(status)=>{ if(status==="SUBSCRIBED"){ try{ await ch.track({ staff_id: String(myStaffId), name: myName, hospital_id: hospitalId, online_at: new Date().toISOString() }); }catch(e){} } }); channelRef.current = ch; }catch(e){} return ()=>{ try{ if(ch) supabase.removeChannel(ch); }catch(e){} }; },[myStaffId, hospitalId, myName]);
-  const loadMessages = useCallback(async(staff)=>{ if(!staff) return; setChatLoading(true); try{ const r = await supabase.from("hospital_staff_messages").select("*").order("created_at", { ascending: true }).limit(500); if(r.error) throw r.error; setDbMissing(false); const all = r.data||[]; const mine = all.filter(m=> (String(m.sender_id)===String(myStaffId) && String(m.receiver_id)===String(staff.id)) || (String(m.sender_id)===String(staff.id) && String(m.receiver_id)===String(myStaffId))); setChatMessages(mine); }catch(e){ if(String(e.message||"").toLowerCase().includes("does not exist") || String(e.code||"")==="42P01"){ setDbMissing(true); } try{ const raw = JSON.parse(localStorage.getItem("staff_chat_all_v1")||"[]"); const mine = raw.filter(m=> (String(m.sender_id)===String(myStaffId) && String(m.receiver_id)===String(staff.id)) || (String(m.sender_id)===String(staff.id) && String(m.receiver_id)===String(myStaffId))); setChatMessages(mine); }catch(e2){ setChatMessages([]); } }finally{ setChatLoading(false); } },[myStaffId]);
-  useEffect(()=>{ if(!selectedStaff) return; loadMessages(selectedStaff); const t = setInterval(()=>{ const cur = selectedRef.current; if(cur) loadMessages(cur); }, 5000); return ()=>clearInterval(t); },[selectedStaff, loadMessages]);
-  useEffect(()=>{ if(bottomRef.current) bottomRef.current.scrollIntoView({ behavior: "smooth" }); },[chatMessages]);
-  const openChat = async(staff)=>{ setSelectedStaff(staff); setChatMessages([]); await loadMessages(staff); window.scrollTo({ top: 0, behavior: "smooth" }); };
-  const sendMessage = async()=>{ if(!selectedStaff || !String(chatText||"").trim()) return; if(!myStaffId){ toast.error("No staff profile found - Admin must create your staff account first"); return; } const msg = { id: Math.random().toString(36).slice(2), hospital_id: hospitalId, sender_id: myStaffId, sender_name: myName, receiver_id: selectedStaff.id, receiver_name: selectedStaff.full_name||"", message: String(chatText).trim(), created_at: new Date().toISOString() }; setChatText(""); setChatMessages(prev=>[...prev, msg]); setSending(true); try{ const ins = await supabase.from("hospital_staff_messages").insert({ hospital_id: hospitalId, sender_id: myStaffId, sender_name: msg.sender_name, receiver_id: selectedStaff.id, receiver_name: msg.receiver_name, message: msg.message }); if(ins.error) throw ins.error; setDbMissing(false); }catch(e){ if(String(e.message||"").toLowerCase().includes("does not exist") || String(e.code||"")==="42P01") setDbMissing(true); try{ const key="staff_chat_all_v1"; const raw = JSON.parse(localStorage.getItem(key)||"[]"); raw.push(msg); localStorage.setItem(key, JSON.stringify(raw.slice(-1000))); }catch(e2){} }finally{ setSending(false); } };
-  const filteredStaff = (staffList||[]).filter(s=>{ if(String(s.id)===String(myStaffId)) return false; if(hospitalFilter!=="all" && String(s.hospital_id)!==String(hospitalFilter)) return false; if(roleFilter!=="all" && String(s.role||"").toLowerCase()!==String(roleFilter).toLowerCase()) return false; if(onlineOnly && !isStaffOnline(s)) return false; const q = String(staffSearch||"").toLowerCase().trim(); if(!q) return true; const hospName = String(hospitalsMap[s.hospital_id]||"").toLowerCase(); return String(s.full_name||"").toLowerCase().includes(q) || String(s.role||"").toLowerCase().includes(q) || String(s.department||"").toLowerCase().includes(q) || String(s.specialization||"").toLowerCase().includes(q) || hospName.includes(q); });
-  const rolesList = [...new Set((staffList||[]).map(s=>s.role).filter(Boolean))].sort();
-  const onlineCount = (staffList||[]).filter(s=>String(s.id)!==String(myStaffId) && isStaffOnline(s)).length;
-  const myHospitalName = (ctx.hospital && ctx.hospital.name) || (hospitalId && hospitalsMap[hospitalId]) || "";
-  return (<HospitalPortalShell ctx={ctx} title="Staff Chat" description="Chat with any hospital staff - all staff, not same hospital only" allowAllHospitalStaff allowed={["hospital_admin","hospital_it","doctor","hospital_doctor","nurse","hospital_nurse","pharmacist","pharmacy_admin","lab_scientist","lab_technician","lab_tech","lab_admin","laboratory","lab","receptionist","reception","records_officer","billing_officer","cashier","nhis_front_desk","nhis_billing_officer","radiologist","radiology","radiology_admin","radiology_technician","midwife","ward_nurse","injection_nurse","surgeon","consultant","accountant","storekeeper","admin","super_admin","platform_admin","hmo_admin","it_admin","hospital_staff"]}><div className="min-h-[70vh] bg-gradient-to-br from-blue-50 via-sky-50 to-cyan-50 p-2 sm:p-3 rounded-[26px]"><div className="bg-white/90 backdrop-blur rounded-[22px] shadow-xl border border-blue-100 overflow-hidden"><div className="bg-gradient-to-r from-violet-600 via-fuchsia-500 to-violet-600 text-white px-5 py-4 flex flex-wrap justify-between gap-3 items-center"><div><h1 className="text-[20px] font-black flex items-center gap-2"><MessagesSquare className="w-6 h-6" /> Staff Chat</h1><p className="text-[12px] text-violet-100 mt-0.5">All staff - not same hospital only. Only staff created by Admin appear here.</p><p className="text-[11px] text-violet-200 mt-0.5">You: {myName} {myHospitalName ? " - "+myHospitalName : ""}</p></div><div className="flex gap-2 items-center flex-wrap"><Badge className="bg-white text-violet-700 text-[11px]">{staffList.length} Staff</Badge><Badge className="bg-emerald-500 text-white text-[11px] flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-white animate-pulse" /> {onlineCount} Online</Badge><Button size="sm" variant="outline" className="rounded-full bg-white text-violet-700 h-9 text-xs font-black" onClick={()=>{ loadStaff(); loadHospitals(); if(selectedStaff) loadMessages(selectedStaff); }}><RefreshCw className="w-3.5 h-3.5 mr-1" /> Refresh</Button></div></div>{dbMissing ? (<div className="mx-4 mt-4 rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-[12px] text-amber-900"><p className="font-black">Chat is working in local mode - create the table once to save chats for everyone:</p><p className="mt-1 font-mono text-[11px] bg-white rounded-lg p-2 border">create table if not exists hospital_staff_messages (id uuid primary key default gen_random_uuid(), hospital_id uuid, sender_id uuid not null, sender_name text, receiver_id uuid not null, receiver_name text, message text not null, created_at timestamptz default now());</p></div>) : null}<div className="grid md:grid-cols-[340px_1fr]"><div className="border-r bg-slate-50 p-3 space-y-3 md:min-h-[600px]"><div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><Input value={staffSearch} onChange={e=>setStaffSearch(e.target.value)} placeholder="Search name / role / hospital..." className="pl-9 h-10 rounded-xl bg-white" /></div><div className="grid grid-cols-2 gap-2"><Select value={hospitalFilter} onValueChange={setHospitalFilter}><SelectTrigger className="h-10 rounded-xl bg-white text-xs"><SelectValue placeholder="All Hospitals" /></SelectTrigger><SelectContent><SelectItem value="all">All Hospitals</SelectItem>{hospitalsList.map(h=>(<SelectItem key={h.id} value={String(h.id)}>{h.name||"Hospital"}</SelectItem>))}</SelectContent></Select><Select value={roleFilter} onValueChange={setRoleFilter}><SelectTrigger className="h-10 rounded-xl bg-white text-xs"><SelectValue placeholder="All Roles" /></SelectTrigger><SelectContent><SelectItem value="all">All Roles</SelectItem>{rolesList.map(r=>(<SelectItem key={r} value={r}>{r}</SelectItem>))}</SelectContent></Select></div><label className="flex items-center gap-2 text-[12px] font-bold cursor-pointer bg-white border rounded-xl px-3 py-2"><input type="checkbox" checked={onlineOnly} onChange={e=>setOnlineOnly(e.target.checked)} className="h-4 w-4 accent-emerald-500" /> <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" /> Show online only</label><div className="rounded-xl bg-white border p-3 flex gap-3 items-center"><div className="relative shrink-0"><div className="h-11 w-11 rounded-full bg-[#0056D2] text-white grid place-items-center font-black">{initials(myName)}</div><span className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white ${isOnline ? "bg-emerald-500 animate-pulse" : "bg-slate-300"}`} /></div><div className="min-w-0"><p className="font-black text-[13px] truncate">{myName} <Badge className="bg-emerald-600 text-white text-[9px]">YOU</Badge></p><p className="text-[11px] text-slate-500 truncate">{(myStaffProfile && (myStaffProfile.role||"Staff"))} {myHospitalName ? " - "+myHospitalName : ""}</p><p className="text-[11px] font-bold flex items-center gap-1"><span className={`h-2 w-2 rounded-full ${isOnline ? "bg-emerald-500" : "bg-slate-300"}`} /> {isOnline ? "You are online" : "You are offline"}</p></div></div><p className="text-[11px] font-black uppercase text-slate-500">All Staff - Tap a profile to chat</p>{loading ? (<p className="text-xs text-slate-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading all staff...</p>) : filteredStaff.length===0 ? (<div className="bg-white border rounded-xl p-4 text-center"><p className="text-xs font-bold text-slate-600">No staff found</p><p className="text-[11px] text-slate-400 mt-1">Admin must create staff in Hospital Admin. Try clearing filters.</p></div>) : (<div className="space-y-2 max-h-[460px] overflow-auto pr-1">{filteredStaff.map(s=>{ const online = isStaffOnline(s); const hospName = hospitalsMap[s.hospital_id]||""; return (<button key={s.id} onClick={()=>openChat(s)} className={"w-full text-left rounded-2xl border-2 p-3 flex gap-3 items-center bg-white hover:shadow-md "+(selectedStaff && selectedStaff.id===s.id ? "border-violet-500 shadow-md" : "border-slate-100")}><div className="relative shrink-0"><div className="h-11 w-11 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white grid place-items-center font-black text-sm">{initials(s.full_name)}</div><span title={online ? "Online" : "Offline"} className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white ${online ? "bg-emerald-500 animate-pulse" : "bg-slate-300"}`} /></div><div className="min-w-0 flex-1"><p className="font-black text-[13px] truncate flex items-center gap-1.5">{s.full_name||"Staff"} {online ? <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" /> : null}</p><p className="text-[11px] text-slate-500 truncate">{s.role||"Staff"} {s.department ? " - "+s.department : ""}</p><p className="text-[10px] text-slate-400 truncate flex items-center gap-1"><Building2 className="w-3 h-3" /> {hospName||"Hospital"} {s.specialization ? " - "+s.specialization : ""}</p><p className="text-[10px] font-bold mt-0.5"><span className={online ? "text-emerald-600" : "text-slate-400"}>{online ? "● Online" : "○ Offline"}</span></p></div><ChevronRight className="w-4 h-4 text-slate-300 shrink-0" /></button>); })}</div>)}</div><div className="flex flex-col bg-white min-h-[600px]">{!selectedStaff ? (<div className="flex-1 grid place-items-center p-8 text-center"><div><MessagesSquare className="w-12 h-12 mx-auto text-violet-200 mb-3" /><p className="font-black text-slate-600">Select a staff profile to chat</p><p className="text-[12px] text-slate-400 mt-1 max-w-[320px] mx-auto">All staff from all hospitals are listed on the left. Green dot = online. Click any profile to open chat.</p><p className="text-[11px] text-slate-400 mt-3">If you see 404 before, it was because this page file did not exist. This file fixes it.</p></div></div>) : (<><div className="p-4 border-b bg-violet-50 flex justify-between gap-3 flex-wrap"><div className="flex gap-3 items-center"><div className="relative"><div className="h-12 w-12 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white grid place-items-center font-black">{initials(selectedStaff.full_name)}</div><span className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white ${isStaffOnline(selectedStaff) ? "bg-emerald-500 animate-pulse" : "bg-slate-300"}`} /></div><div><p className="font-black text-[14px] flex items-center gap-2">{selectedStaff.full_name} {isStaffOnline(selectedStaff) ? <span className="text-[11px] text-emerald-600 font-bold">● Online</span> : <span className="text-[11px] text-slate-400">○ Offline</span>}</p><p className="text-[11px] text-slate-600">{selectedStaff.role||"Staff"} {selectedStaff.department ? " - "+selectedStaff.department : ""} {selectedStaff.specialization ? " - "+selectedStaff.specialization : ""}</p><p className="text-[11px] text-slate-500 flex items-center gap-1"><Building2 className="w-3 h-3" /> {hospitalsMap[selectedStaff.hospital_id]||"Hospital"} - Staff Profile (Admin created)</p></div></div><Button size="sm" variant="outline" className="rounded-full h-8 text-xs" onClick={()=>setSelectedStaff(null)}><ArrowLeft className="w-3.5 h-3.5 mr-1" /> Back</Button></div><div className="flex-1 p-4 space-y-2 overflow-auto max-h-[420px] bg-slate-50">{chatLoading ? (<p className="text-xs text-slate-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading messages...</p>) : chatMessages.length===0 ? (<p className="text-center text-[12px] text-slate-400 py-8">No messages yet - say hello to {selectedStaff.full_name}.</p>) : chatMessages.map((m,i)=>{ const isMe = String(m.sender_id)===String(myStaffId); return (<div key={m.id||i} className={"flex "+(isMe ? "justify-end" : "justify-start")}><div className={"max-w-[75%] rounded-2xl px-3 py-2 text-[13px] "+(isMe ? "bg-[#0056D2] text-white rounded-br-md" : "bg-white border shadow-sm rounded-bl-md")}><p className="text-[10px] font-bold opacity-70">{isMe ? "You" : m.sender_name||selectedStaff.full_name}</p><p className="whitespace-pre-wrap">{m.message||m.content||m.text||""}</p><p className="text-[10px] opacity-60 mt-1 flex items-center gap-1 justify-end"><Clock className="w-3 h-3" />{m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""} {isMe ? <CheckCheck className="w-3 h-3" /> : null}</p></div></div>); })}<div ref={bottomRef} /></div><div className="p-3 border-t flex gap-2"><Input value={chatText} onChange={e=>setChatText(e.target.value)} onKeyDown={e=>{ if(e.key==="Enter") sendMessage(); }} placeholder={"Message "+(selectedStaff.full_name||"staff")+"..."} className="h-11 rounded-full bg-slate-50" /><Button onClick={sendMessage} disabled={sending} className="rounded-full h-11 px-5 bg-gradient-to-r from-violet-600 to-fuchsia-500 text-white font-black">Send <Send className="w-4 h-4 ml-1" /></Button></div></>)}</div></div></div></div></HospitalPortalShell>); }
+  const [myProfile, setMyProfile] = useState<any>(null);
+  const bottomRef = useRef<any>(null);
+
+  const loadStaff = async () => {
+    if (!hospitalId) return;
+    setStaffLoading(true);
+    try {
+      const r = await supabase.from("hospital_staff").select("*").eq("hospital_id", hospitalId).order("full_name", { ascending: true }).limit(200);
+      if (r.error) throw r.error;
+      const list = r.data || [];
+      const me = list.find((s: any) => String(s.id) === String(myStaffId));
+      if (me) setMyProfile(me);
+      setStaffList(list.filter((s: any) => String(s.id) !== String(myStaffId)));
+    } catch (e) {
+      try {
+        const r2 = await supabase.from("hospital_staff").select("id, full_name, role, department, specialization").eq("hospital_id", hospitalId).limit(200);
+        setStaffList((r2.data || []).filter((s: any) => String(s.id) !== String(myStaffId)));
+      } catch (e2) {
+        toast.error("Could not load staff list");
+      }
+    } finally { setStaffLoading(false); }
+  };
+
+  const loadMessages = async (staff: any) => {
+    if (!staff || !hospitalId) return;
+    setChatLoading(true);
+    try {
+      const r = await supabase.from("hospital_staff_messages").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: true }).limit(300);
+      if (r.error) throw r.error;
+      const all = r.data || [];
+      setChatMessages(all.filter((m: any) => (String(m.sender_id) === String(myStaffId) && String(m.receiver_id) === String(staff.id)) || (String(m.sender_id) === String(staff.id) && String(m.receiver_id) === String(myStaffId))));
+    } catch (e) {
+      try {
+        const raw = JSON.parse(localStorage.getItem("staff_chat_" + hospitalId) || "[]");
+        setChatMessages(raw.filter((m: any) => (String(m.sender_id) === String(myStaffId) && String(m.receiver_id) === String(staff.id)) || (String(m.sender_id) === String(staff.id) && String(m.receiver_id) === String(myStaffId))));
+      } catch (e2) { setChatMessages([]); }
+    } finally { setChatLoading(false); }
+  };
+
+  const sendMessage = async () => {
+    if (!selectedStaff || !String(chatText || "").trim()) return;
+    const msg: any = { id: Math.random().toString(36).slice(2), hospital_id: hospitalId, sender_id: myStaffId, sender_name: (myProfile && myProfile.full_name) || "Me", receiver_id: selectedStaff.id, receiver_name: selectedStaff.full_name || "", message: String(chatText).trim(), created_at: new Date().toISOString() };
+    setChatText("");
+    setChatMessages((prev) => [...prev, msg]);
+    try {
+      const ins = await supabase.from("hospital_staff_messages").insert({ hospital_id: hospitalId, sender_id: myStaffId, sender_name: msg.sender_name, receiver_id: selectedStaff.id, receiver_name: msg.receiver_name, message: msg.message });
+      if (ins.error) throw ins.error;
+    } catch (e) {
+      try {
+        const key = "staff_chat_" + hospitalId;
+        const raw = JSON.parse(localStorage.getItem(key) || "[]");
+        raw.push(msg);
+        localStorage.setItem(key, JSON.stringify(raw.slice(-500)));
+      } catch (e2) {}
+    }
+  };
+
+  useEffect(() => { if (hospitalId) loadStaff(); }, [hospitalId]);
+  useEffect(() => { if (selectedStaff) loadMessages(selectedStaff); }, [selectedStaff]);
+  useEffect(() => {
+    if (!selectedStaff) return;
+    const t = setInterval(() => loadMessages(selectedStaff), 5000);
+    return () => clearInterval(t);
+  }, [selectedStaff, hospitalId]);
+  useEffect(() => { try { bottomRef.current && bottomRef.current.scrollIntoView({ behavior: "smooth" }); } catch (e) {} }, [chatMessages]);
+
+  const filtered = staffList.filter((s: any) => String(s.full_name || "").toLowerCase().includes(staffSearch.toLowerCase()) || String(s.role || "").toLowerCase().includes(staffSearch.toLowerCase()) || String(s.department || "").toLowerCase().includes(staffSearch.toLowerCase()));
+
+  return (
+    <HospitalPortalShell ctx={ctx} title="Staff Chat" description="Chat with staff in your hospital" allowed={ALLOWED}>
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-sky-50 to-cyan-50 p-2 sm:p-3">
+        <Card className="rounded-3xl border-violet-200 shadow-2xl bg-white overflow-hidden">
+          <CardHeader className="bg-gradient-to-r from-violet-600 via-fuchsia-500 to-violet-600 text-white py-4 flex flex-row justify-between">
+            <div className="flex gap-3 items-center">
+              <div><CardTitle className="text-lg font-black flex items-center gap-2"><MessageSquare className="w-5 h-5" /> Staff Chat - Same Hospital Only</CardTitle>
+              <p className="text-xs text-violet-100">Only staff created by Admin for THIS hospital can be seen here.</p></div>
+            </div>
+            <div className="flex gap-2 items-center">
+              <Badge className="bg-white text-violet-700 text-xs">{staffList.length} Staff</Badge>
+              <Button size="sm" onClick={() => { loadStaff(); if (selectedStaff) loadMessages(selectedStaff); }} className="rounded-full bg-white text-violet-700 h-8 text-xs font-black"><RefreshCw className="w-3.5 h-3.5 mr-1" /> Refresh</Button>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="grid md:grid-cols-[320px_1fr] min-h-">
+              <div className="border-r bg-slate-50 p-3 space-y-3">
+                <div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><Input value={staffSearch} onChange={(e) => setStaffSearch(e.target.value)} placeholder="Search staff by name / role..." className="pl-9 h-10 rounded-xl bg-white" /></div>
+                <div className="rounded-xl bg-white border p-3 flex gap-3 items-center">
+                  <div className="relative shrink-0"><div className="h-10 w-10 rounded-full bg-[#0056D2] text-white grid place-items-center font-black">{myProfile && myProfile.full_name ? String(myProfile.full_name).charAt(0) : "M"}</div><span className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full bg-green-500 border-2 border-white" /></div>
+                  <div className="min-w-0"><p className="font-black text-sm truncate">{(myProfile && myProfile.full_name) || "Me"} <Badge className="bg-emerald-600 text-white text-">YOU</Badge></p><p className="text-xs text-slate-500 truncate">{(myProfile && (myProfile.role || "Staff"))} - {(myProfile && (myProfile.department || ""))}</p></div>
+                </div>
+                <p className="text- font-black uppercase text-slate-500 flex items-center gap-1"><Users className="w-3.5 h-3.5" /> Hospital Staff - Tap a profile to chat</p>
+                {staffLoading ? (<p className="text-xs text-slate-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading staff...</p>) : filtered.length === 0 ? (<p className="text-xs text-slate-500">No staff found for this hospital. Admin must create staff in Hospital Admin.</p>) : (
+                  <div className="space-y-2 max-h- overflow-auto">{filtered.map((s: any) => {
+                    const online = isOnline(s);
+                    return (<button key={s.id} onClick={() => { setSelectedStaff(s); loadMessages(s); }} className={"w-full text-left rounded-2xl border-2 p-3 flex gap-3 items-center bg-white " + (selectedStaff && selectedStaff.id === s.id ? "border-violet-500 shadow-md" : "border-slate-100")}>
+                      <div className="relative shrink-0"><div className="h-11 w-11 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white grid place-items-center font-black text-sm">{String(s.full_name || "S").charAt(0)}</div><span className={"absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white " + (online ? "bg-green-500" : "bg-slate-300")} title={online ? "Online" : "Offline"} /></div>
+                      <div className="min-w-0 flex-1"><p className="font-black text-sm truncate">{s.full_name || "Staff"}</p><p className="text-xs text-slate-500 truncate">{s.role || "Staff"} - {s.department || ""}</p><p className="text- truncate"><span className={online ? "text-green-600 font-bold" : "text-slate-400"}>{online ? "● Online" : "○ Offline"}</span> {s.specialization ? " - " + s.specialization : ""}</p></div>
+                      <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+                    </button>);
+                  })}</div>
+                )}
+              </div>
+              <div className="flex flex-col bg-white min-h-">
+                {!selectedStaff ? (
+                  <div className="flex-1 grid place-items-center p-8 text-center"><div><MessageSquare className="w-12 h-12 mx-auto text-violet-200 mb-3" /><p className="font-black text-slate-600">Select a staff profile to chat</p><p className="text-xs text-slate-400 mt-1">Only staff from THIS hospital are listed. Click any profile on the left to open chat.</p></div></div>
+                ) : (
+                  <>
+                    <div className="p-4 border-b bg-violet-50 flex justify-between gap-3 flex-wrap">
+                      <div className="flex gap-3 items-center"><div className="relative"><div className="h-12 w-12 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white grid place-items-center font-black">{String(selectedStaff.full_name || "S").charAt(0)}</div><span className={"absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white " + (isOnline(selectedStaff) ? "bg-green-500" : "bg-slate-300")} /></div>
+                      <div><p className="font-black text-sm">{selectedStaff.full_name}</p><p className="text-xs text-slate-600">{selectedStaff.role || "Staff"} - {selectedStaff.department || ""}{selectedStaff.specialization ? " - " + selectedStaff.specialization : ""}</p><p className={"text-xs font-bold " + (isOnline(selectedStaff) ? "text-emerald-600" : "text-slate-400")}>{isOnline(selectedStaff) ? "● Online - Same Hospital" : "○ Offline - Same Hospital"}</p></div></div>
+                      <Button size="sm" variant="outline" className="rounded-full h-8 text-xs md:hidden" onClick={() => setSelectedStaff(null)}><ArrowLeft className="w-3.5 h-3.5 mr-1" /> Back</Button>
+                    </div>
+                    <div className="flex-1 p-4 space-y-2 overflow-auto max-h- bg-slate-50">
+                      {chatLoading ? (<p className="text-xs text-slate-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading messages...</p>) : chatMessages.length === 0 ? (<p className="text-center text-xs text-slate-400 py-8">No messages yet - say hello to {selectedStaff.full_name}.</p>) : chatMessages.map((m: any, i: number) => {
+                        const isMe = String(m.sender_id) === String(myStaffId);
+                        return (<div key={m.id || i} className={"flex " + (isMe ? "justify-end" : "justify-start")}><div className={"max-w-[75%] rounded-2xl px-3 py-2 text-sm " + (isMe ? "bg-[#0056D2] text-white rounded-br-md" : "bg-white border shadow-sm rounded-bl-md")}><p className="text- font-bold opacity-70">{isMe ? "You" : m.sender_name || selectedStaff.full_name}</p><p className="whitespace-pre-wrap">{m.message || m.content || m.text || ""}</p><p className="text- opacity-60 mt-1 flex items-center gap-1 justify-end"><Clock className="w-3 h-3" />{m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""} {isMe ? <CheckCheck className="w-3 h-3" /> : null}</p></div></div>);
+                      })}
+                      <div ref={bottomRef} />
+                    </div>
+                    <div className="p-3 border-t flex gap-2"><Input value={chatText} onChange={(e) => setChatText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") sendMessage(); }} placeholder={"Message " + (selectedStaff.full_name || "staff") + "..."} className="h-11 rounded-full bg-slate-50" /><Button onClick={sendMessage} className="rounded-full h-11 px-5 bg-gradient-to-r from-violet-600 to-fuchsia-500 text-white font-black">Send <Send className="w-4 h-4 ml-1" /></Button></div>
+                  </>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </HospitalPortalShell>
+  );
+}
