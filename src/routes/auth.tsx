@@ -1,12 +1,7 @@
-// @ts-nocheck
-// FIX V8 — STAFF LOGIN NOW ROUTES (was stuck on Welcome)
-// ROOT CAUSE: SignInForm did signInWithPassword() then only toast("Welcome back.") — it NEVER navigated.
-// FIX: After sign-in, look up the user's real role (user_roles / profiles / hospital_staff / auth metadata),
-// then hard-redirect with window.location.href to safeHome(role) — same hard-redirect pattern Patient login already uses.
-// ALSO FIXED: 1) AuthPage no longer blindly signOut() on mount — it now SKIPS sign-out when returning from OAuth (?oauth_return=1 / ?code= / #access_token) or when a just-logged-in flag exists, otherwise OAuth sessions were killed and you bounced to Welcome.
-// 2) Google staff login now redirects to /auth?oauth_return=1 so AuthPage can finish routing you, NOT to "/" (Welcome).
-// 3) SignInForm now shows Welcome + "Open My Portal Now" button + auto-redirect, same as patient forms, so you are never stranded.
-// KEPT: V7 logos LEFT side, CAC text-badge fallback, NDPC RIGHT / CAC LEFT, NO AUTO-LOGIN (you still must type email+password every fresh visit to /auth), doctor photo object-top.
+// FIX V9 — DOCTOR LANDS ON DOCTOR DASHBOARD + CAC FROM SUPABASE IMAGE LIST
+// FIXES: 1) Doctor was sent to /dashboard (generic) and /hospital-doctor-dashboard was in BAD_ROUTES, so doctors never landed on their dashboard. Now doctor -> /hospital-doctor-dashboard, removed from BAD_ROUTES.
+// 2) CAC logo now reads from the SAME Supabase image-budget list as NDPC (storage buckets logos/public/images/image-budget). No hardcoded CAC text-badge fallback - removed.
+// 3) KEPT: NO AUTO-LOGIN, OAuth return handling, staff hard-redirect by role.
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -38,31 +33,32 @@ const PORTALS: Portal[] = [
   { key: "it", title: "IT Support Login", blurb: "Monitor system health", icon: Building2, tone: "from-slate-600 to-slate-800", defaultRole: "it_admin" as AppRole },
   { key: "lab", title: "Laboratory Login", blurb: "Receive lab orders", icon: FlaskConical, tone: "from-indigo-500 to-indigo-700", defaultRole: "lab_admin" },
 ];
-// --- Shared routing helper: used by staff SignInForm AND OAuth return ---
 const SAFE_WORKSTATION: Record<string, string> = {
   hospital_admin: "/hospital-admin", admin: "/hospital-admin", super_admin: "/hospital-admin", hospital_administrator: "/hospital-admin",
-  doctor: "/dashboard", nurse: "/dashboard", front_desk: "/dashboard", receptionist: "/dashboard", records: "/dashboard", records_officer: "/dashboard", cashier: "/dashboard", billing: "/dashboard", biller: "/dashboard", billing_officer: "/dashboard", accountant: "/dashboard", nhis_front_desk: "/dashboard", nhis_billing_officer: "/dashboard", hmo_officer: "/dashboard", hmo: "/dashboard",
+  doctor: "/hospital-doctor-dashboard", hospital_doctor: "/hospital-doctor-dashboard", hospitaldoctor: "/hospital-doctor-dashboard",
+  nurse: "/dashboard", front_desk: "/dashboard", receptionist: "/dashboard", records: "/dashboard", records_officer: "/dashboard", cashier: "/dashboard", billing: "/dashboard", biller: "/dashboard", billing_officer: "/dashboard", accountant: "/dashboard", nhis_front_desk: "/dashboard", nhis_billing_officer: "/dashboard", hmo_officer: "/dashboard", hmo: "/dashboard",
   lab: "/hospital-lab", lab_scientist: "/hospital-lab", lab_admin: "/hospital-lab", lab_technician: "/hospital-lab", laboratory: "/hospital-lab", lab_tech: "/hospital-lab",
   radiographer: "/dashboard", radiology: "/dashboard", pharmacy: "/dashboard", pharmacist: "/dashboard", it: "/dashboard", it_staff: "/dashboard",
   patient: "/hospital-patients?portal=dcoramed&from=dcoramed-patient-login", hmo_admin: "/dashboard", pharmacy_admin: "/dashboard", radiology_admin: "/dashboard", it_admin: "/dashboard",
 };
 const LAB_ROLES = new Set(["lab", "lab_scientist", "lab_admin", "lab_technician", "laboratory", "lab_tech"]);
 const ADMIN_ROLES = new Set(["hospital_admin", "admin", "super_admin", "hospital_administrator", "hospital_adminstrator"]);
-const BAD_ROUTES = ["/hospital-admin-dashboard", "/hospital-nhis-dashboard", "/hospital-front-desk", "/hospital-billing", "/hospital-dashboard", "/lab-dashboard", "/pharmacy-dashboard", "/hmo-dashboard", "/hospital-reception-dashboard", "/hospital-accounts-dashboard", "/hospital-it-dashboard", "/hospital-diagnostics-dashboard", "/hospital-radiology-dashboard", "/hospital-pharmacy-dashboard", "/hospital-lab-dashboard", "/hospital-doctor-dashboard", "/hospital-doctor"];
+const DOCTOR_ROLES = new Set(["doctor", "hospital_doctor", "hospitaldoctor"]);
+const BAD_ROUTES = ["/hospital-admin-dashboard", "/hospital-nhis-dashboard", "/hospital-front-desk", "/hospital-billing", "/hospital-dashboard", "/lab-dashboard", "/pharmacy-dashboard", "/hmo-dashboard", "/hospital-reception-dashboard", "/hospital-accounts-dashboard", "/hospital-it-dashboard", "/hospital-diagnostics-dashboard", "/hospital-radiology-dashboard", "/hospital-pharmacy-dashboard", "/hospital-lab-dashboard"];
 function safeHome(role: string, fallback: string) {
   const key = (role || "").toLowerCase();
+  if (DOCTOR_ROLES.has(key)) return "/hospital-doctor-dashboard";
   if (ADMIN_ROLES.has(key)) return "/hospital-admin";
   if (LAB_ROLES.has(key)) return "/hospital-lab";
   if (SAFE_WORKSTATION[key]) return SAFE_WORKSTATION[key];
   if (SAFE_WORKSTATION[role]) return SAFE_WORKSTATION[role];
-  try { const h = homeForRole(role as any); if (!h || BAD_ROUTES.includes(h)) return fallback; if (ADMIN_ROLES.has(key) && h === "/dashboard") return "/hospital-admin"; if (LAB_ROLES.has(key) && h === "/dashboard") return "/hospital-lab"; return h; } catch { return fallback; }
+  try { const h = homeForRole(role as any); if (!h || BAD_ROUTES.includes(h)) return fallback; if (ADMIN_ROLES.has(key) && h === "/dashboard") return "/hospital-admin"; if (LAB_ROLES.has(key) && h === "/dashboard") return "/hospital-lab"; if (DOCTOR_ROLES.has(key) && h === "/dashboard") return "/hospital-doctor-dashboard"; return h; } catch { return fallback; }
 }
 async function resolveRoleForUser(user: any, fallbackRole: string): Promise<string> {
   const meta = user?.user_metadata || user?.app_metadata || {};
   const candidates: string[] = [meta?.requested_role, meta?.role, meta?.job_role, meta?.job_title, user?.app_metadata?.role].filter(Boolean);
   const uid = user?.id;
   if (uid) {
-    // Try every table your app has used for roles — first hit wins. All wrapped so a missing table / RLS never blocks login.
     const tries: Array<() => Promise<any>> = [
       () => supabase.from("user_roles").select("role").eq("user_id", uid).limit(1).maybeSingle(),
       () => supabase.from("profiles").select("role, job_role, job_title").eq("id", uid).limit(1).maybeSingle(),
@@ -82,34 +78,75 @@ function goToRoleHome(role: string, fallbackRole: string) {
   try { sessionStorage.setItem("dcoramed_staff_just_logged_in", JSON.stringify({ role, at: Date.now() })); } catch {}
   window.location.href = target;
 }
-
 function RegulatorLogo({ kind }: { kind: "ndpc" | "cac" }) {
   const [idx, setIdx] = useState(0);
-  const srcs = useMemo(() => {
-    const supa = (bucket: string, file: string) => { try { const r: any = supabase.storage.from(bucket).getPublicUrl(file); return (r && r.data && r.data.publicUrl) || ""; } catch { return ""; } };
+  const [budgetSrcs, setBudgetSrcs] = useState<string[]>([]);
+  const supa = (bucket: string, file: string) => { try { const r: any = supabase.storage.from(bucket).getPublicUrl(file); return (r && r.data && r.data.publicUrl) || ""; } catch { return ""; } };
+  const staticSrcs = useMemo(() => {
     if (kind === "ndpc") return ["/ndpc-logo.png", "/ndpc-logo_1.png", "/ndpc-logo.jpg", "/NDPC-logo.png", supa("public", "ndpc-logo.png"), supa("public", "ndpc-logo_1.png"), supa("logos", "ndpc-logo.png"), supa("logos", "ndpc-logo_1.png"), "https://ndpc.gov.ng/wp-content/uploads/2024/02/NDPC_logo.png"].filter(Boolean);
-    return ["/cac-logo.png", "/cac-logo_1.png", "/cac-logo.jpg", "/cac-logo.jpeg", "/cac-logo.webp", "/cac-logo.svg", "/CAC-logo.png", "/CAC.png", "/cac.png", supa("public", "cac-logo.png"), supa("public", "cac-logo_1.png"), supa("public", "cac-logo.jpg"), supa("logos", "cac-logo.png"), supa("logos", "cac-logo_1.png"), "https://cac.gov.ng/wp-content/uploads/2019/11/cac-logo.png", "https://www.cac.gov.ng/wp-content/uploads/2019/11/cac-logo.png", "https://cac.gov.ng/wp-content/uploads/2019/11/logo.png", "https://www.cac.gov.ng/wp-content/uploads/2019/11/logo.png"].filter(Boolean);
+    return ["/cac-logo.png", "/cac-logo_1.png", "/cac-logo.jpg", "/cac-logo.jpeg", "/cac-logo.webp", "/cac-logo.svg", "/CAC-logo.png", "/CAC.png", "/cac.png", supa("public", "cac-logo.png"), supa("public", "cac-logo_1.png"), supa("public", "cac-logo.jpg"), supa("logos", "cac-logo.png"), supa("logos", "cac-logo_1.png"), "https://cac.gov.ng/wp-content/uploads/2019/11/cac-logo.png", "https://www.cac.gov.ng/wp-content/uploads/2019/11/logo.png"].filter(Boolean);
   }, [kind]);
-  if (idx >= srcs.length) {
-    if (kind === "cac") return (<div className="flex items-center gap-2 py-1"><span className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#0B6E2E] text-white grid place-items-center font-black text-[15px] sm:text-[16px] shrink-0 shadow">CAC</span><span className="leading-tight"><span className="block font-black text-[13px] sm:text-[14px] text-[#0B6E2E]">Corporate Affairs</span><span className="block font-black text-[13px] sm:text-[14px] text-[#0B6E2E]">Commission</span><span className="block text-[10px] font-bold text-slate-500">Nigeria • Registered</span></span></div>);
-    return (<div className="flex items-center gap-2 py-1"><span className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#0056D2] text-white grid place-items-center font-black text-[13px] sm:text-[14px] shrink-0 shadow">NDPC</span><span className="leading-tight"><span className="block font-black text-[13px] sm:text-[14px] text-[#0056D2]">Nigeria Data</span><span className="block font-black text-[13px] sm:text-[14px] text-[#0056D2]">Protection Commission</span><span className="block text-[10px] font-bold text-slate-500">Compliant • Secure</span></span></div>);
-  }
+  useEffect(() => {
+    let cancelled = false;
+    async function loadImageBudget() {
+      const buckets = ["logos", "public", "images", "image-budget", "site-images"];
+      const found: string[] = [];
+      for (const bucket of buckets) {
+        try {
+          const { data } = await supabase.storage.from(bucket).list("", { limit: 100 });
+          (data || []).forEach((f: any) => {
+            const name = String(f?.name || "").toLowerCase();
+            if (name.includes(kind)) {
+              const url = supa(bucket, f.name);
+              if (url && !found.includes(url)) found.push(url);
+            }
+          });
+        } catch {}
+        try {
+          const { data } = await supabase.from("image_budget").select("name, file_name, url, public_url, bucket").limit(100);
+          (data || []).forEach((row: any) => {
+            const hay = String(`${row?.name || ""} ${row?.file_name || ""} ${row?.url || ""}`).toLowerCase();
+            if (hay.includes(kind)) {
+              const url = row?.url || row?.public_url || (row?.file_name ? supa(row?.bucket || "logos", row.file_name) : "");
+              if (url && !found.includes(url)) found.push(url);
+            }
+          });
+        } catch {}
+        try {
+          const { data } = await supabase.from("site_images").select("name, file_name, url, public_url, bucket").limit(100);
+          (data || []).forEach((row: any) => {
+            const hay = String(`${row?.name || ""} ${row?.file_name || ""} ${row?.url || ""}`).toLowerCase();
+            if (hay.includes(kind)) {
+              const url = row?.url || row?.public_url || (row?.file_name ? supa(row?.bucket || "logos", row.file_name) : "");
+              if (url && !found.includes(url)) found.push(url);
+            }
+          });
+        } catch {}
+      }
+      if (!cancelled && found.length) setBudgetSrcs(found);
+    }
+    loadImageBudget();
+    return () => { cancelled = true; };
+  }, [kind]);
+  const srcs = useMemo(() => {
+    const all = [...budgetSrcs, ...staticSrcs];
+    return [...new Set(all.filter(Boolean))];
+  }, [budgetSrcs, staticSrcs]);
+  if (idx >= srcs.length) return null;
   return <img src={srcs[idx]} alt={kind === "ndpc" ? "NDPC" : "CAC"} className="h-14 sm:h-[68px] w-auto max-w-full object-contain drop-shadow-md bg-white rounded-lg px-1" onError={() => setIdx(idx + 1)} />;
 }
+
 function AuthPage() {
   const nav = useNavigate();
   const [portal, setPortal] = useState<Portal>(PORTALS[0]);
   const [mode, setMode] = useState("signin");
   const [oauthBusy, setOauthBusy] = useState(false);
   useEffect(() => {
-    // NO AUTO-LOGIN kept: fresh visit to /auth must type credentials.
-    // BUT do NOT signOut when we are RETURNING from OAuth — that killed the just-created session and bounced you to Welcome.
     const params = new URLSearchParams(window.location.search);
     const isOAuthReturn = params.get("oauth_return") === "1" || params.has("code") || window.location.hash.includes("access_token");
     const justLoggedIn = (() => { try { const v = sessionStorage.getItem("dcoramed_staff_just_logged_in"); if (!v) return false; return Date.now() - JSON.parse(v).at < 15000; } catch { return false; } })();
     if (isOAuthReturn) {
       setOauthBusy(true);
-      // Wait for Supabase to exchange code / restore session, then route by role.
       (async () => {
         for (let i = 0; i < 20; i++) {
           const { data } = await supabase.auth.getSession();
@@ -124,12 +161,11 @@ function AuthPage() {
       })();
       return;
     }
-    if (justLoggedIn) return; // don't sign out right after a successful login redirect
+    if (justLoggedIn) return;
     try { supabase.auth.signOut().catch(() => {}); } catch {}
     try { localStorage.removeItem("dcoramed_patient_login"); } catch {}
     try { localStorage.removeItem("dcoramed_patient_login_type"); } catch {}
     try { sessionStorage.removeItem("dcoramed_patient_just_logged_in"); } catch {}
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <main className="min-h-screen w-full relative overflow-hidden bg-[#eef6ff]">
@@ -253,7 +289,6 @@ function DCoRaMedPatientSignUpForm({ onBack }: { onBack: () => void }) {
   async function submit(e: React.FormEvent) { e.preventDefault(); setBusy(true); const { error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: window.location.origin + "/auth", data: { full_name: fullName, phone, requested_role: "patient", portal: "dcoramed_patient" } } }); setBusy(false); if (error) return toast.error(friendlyAuthError(error.message)); try { localStorage.setItem("dcoramed_patient_login_type", "dcoramed_patient"); } catch {} toast.success("D-CoRaMed Patient account created. Check your email to confirm, then login with Email + Password."); onBack(); }
   return (<form onSubmit={submit} className="space-y-4 mt-5"><div><Label className="text-[12px] font-black">Full name</Label><Input required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="e.g. Adaeze Okafor" className="h-12 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div><div><Label className="text-[12px] font-black">Email</Label><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="e.g. you@email.com" className="h-12 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div><div><Label className="text-[12px] font-black">Phone</Label><Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. 0803 123 4567" className="h-12 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div><div><Label className="text-[12px] font-black">Password</Label><Input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Create a password" className="h-12 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div><Button type="submit" className="w-full h-12 rounded-2xl text-white font-black shadow-lg" style={{ background: "linear-gradient(90deg,#0056D2,#00A69C)" }} disabled={busy}>{busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Create D-CoRaMed Patient Account</Button><Button type="button" variant="outline" className="w-full h-11 rounded-2xl font-bold" onClick={onBack}>Back to D-CoRaMed Patient Login →</Button><p className="text-[11px] text-slate-500 text-center">Hospital patients do not create an account here. Use Hospital Patient login with Hospital Number + Phone.</p></form>);
 }
-// ===== STAFF SIGN-IN — THIS WAS THE BROKEN ONE, NOW FIXED =====
 function SignInForm({ portal }: { portal: Portal }) {
   const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [showPassword, setShowPassword] = useState(false); const [busy, setBusy] = useState(false); const [googleBusy, setGoogleBusy] = useState(false); const [loginSuccess, setLoginSuccess] = useState<any>(null); const [pendingRole, setPendingRole] = useState("");
   const goNow = (role: string) => goToRoleHome(role, portal.defaultRole);
@@ -261,7 +296,6 @@ function SignInForm({ portal }: { portal: Portal }) {
     e.preventDefault(); setBusy(true);
     const { error, data } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) { setBusy(false); return toast.error(friendlyAuthError(error.message)); }
-    // NEW: resolve real role, then HARD redirect — never just toast and stay on /auth.
     const user = data?.user || (await supabase.auth.getUser()).data?.user;
     const role = await resolveRoleForUser(user, portal.defaultRole);
     setPendingRole(role); setLoginSuccess({ email: email.trim(), role }); setBusy(false);
@@ -270,7 +304,6 @@ function SignInForm({ portal }: { portal: Portal }) {
   }
   async function google() {
     setGoogleBusy(true);
-    // FIX: was redirect_uri: origin ("/" = Welcome). Now returns to /auth?oauth_return=1 so AuthPage routes you by role.
     const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + "/auth?oauth_return=1" });
     if (result.error) { setGoogleBusy(false); toast.error(friendlyAuthError(result.error.message)); return; }
     if (result.redirected) return; toast.success("Signed in with Google.");
