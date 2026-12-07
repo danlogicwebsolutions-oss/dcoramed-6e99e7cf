@@ -218,40 +218,86 @@ function HospitalAdmin() {
     return false;
   }, [isOwner, roles, primaryRole, user, staff]);
 
+  // ===== FIX: departments FETCH BUG - "No departments yet" even though SQL has 11 rows =====
+  // ROOT CAUSE (was): load() did `if (!hospitalId) return;` using ONLY ctx hospitalId from useHospital().
+  // On first render ctx is null, or ctx holds the wrong hospital, so load() returned early and
+  // hospital_departments was NEVER queried - list + Register Staff dropdown stayed empty.
+  // SQL Editor works because it queries with the real hospital_id directly.
+  // FIX: this is the ONE AND ONLY departments fetch. Both the Departments list AND the
+  // Department dropdown in Register Staff (+ Invite) read the SAME `depts` state set here.
+  // It resolves hospital_id FIRST from public.hospital_staff (same as insert), then queries.
+  // No is_active filter - do NOT filter, or rows with is_active = false / null would disappear.
+  // It runs only AFTER login (see useEffect below), never on first render with null user.
+  const fetchDepartments = useCallback(async (): Promise<Dept[]> => {
+    // 1) First get hospital_id from public.hospital_staff where user_id = current user.id (same as insert).
+    // Silent: fetch must NOT alert on first render / while auth is still loading - just log and return [].
+    const resolvedHospitalId = await resolveDepartmentHospitalId({ silent: true });
+    const hospitalIdForFetch = resolvedHospitalId ?? hospitalId;
+    console.log('hospitalId for fetch:', hospitalIdForFetch);
+    if (!hospitalIdForFetch) {
+      console.log('departments fetched:', [], 'error:', 'no hospital_id yet - waiting for login');
+      setDepts([]);
+      return [];
+    }
+    // 2) Exact query - select *, eq hospital_id, order name, NO is_active filter.
+    const { data, error } = await supabase.from('hospital_departments').select('*').eq('hospital_id', hospitalIdForFetch).order('name');
+    console.log('departments fetched:', data, 'error:', error);
+    if (error) {
+      console.error('[hospital_departments] fetch failed:', error.message, 'hospital_id:', hospitalIdForFetch);
+      setDepts([]);
+      return [];
+    }
+    // 3) Set state with data, even if empty. Do NOT filter by is_active.
+    setDepts(((data ?? []) as Dept[]));
+    return ((data ?? []) as Dept[]);
+  }, [hospitalId, (user as any)?.id]);
+
   const load = useCallback(async () => {
-    if (!hospitalId) return;
-    const [d, s, i, rp] = await Promise.all([
-      supabase.from("hospital_departments").select("*").eq("hospital_id", hospitalId).order("name"),
-      supabase.from("hospital_staff").select("*").eq("hospital_id", hospitalId).order("created_at"),
-      supabase.from("hospital_staff_invites").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false }),
-      supabase.from("hospital_role_permissions").select("*").eq("hospital_id", hospitalId).order("role"),
+    // FETCH FIX: do NOT `if (!hospitalId) return` on ctx alone - ctx can be null on first render
+    // even though the user is logged in and hospital_staff has the real hospital_id.
+    // Resolve FIRST from hospital_staff (same as insert / fetchDepartments), fallback to ctx.
+    const effectiveHospitalId = (await resolveDepartmentHospitalId({ silent: true })) ?? hospitalId;
+    if (!effectiveHospitalId) return;
+    // Departments: SINGLE fetch - fetchDepartments() above. Do NOT query hospital_departments here again.
+    // fetchDepartments sets `depts`, which BOTH the Departments list AND Register Staff dropdown read.
+    await fetchDepartments();
+    const [s, i, rp] = await Promise.all([
+      supabase.from("hospital_staff").select("*").eq("hospital_id", effectiveHospitalId).order("created_at"),
+      supabase.from("hospital_staff_invites").select("*").eq("hospital_id", effectiveHospitalId).order("created_at", { ascending: false }),
+      supabase.from("hospital_role_permissions").select("*").eq("hospital_id", effectiveHospitalId).order("role"),
     ]);
-    setDepts((d.data ?? []) as Dept[]);
     setStaff((s.data ?? []) as Staff[]);
     setInvites((i.data ?? []) as Invite[]);
     setRolePerms((rp.data ?? []) as RolePerm[]);
-    const { data: enc } = await supabase.from("hospital_encounters").select("*").eq("hospital_id", hospitalId).neq("stage", "completed").order("created_at", { ascending: true });
+    const { data: enc } = await supabase.from("hospital_encounters").select("*").eq("hospital_id", effectiveHospitalId).neq("stage", "completed").order("created_at", { ascending: true });
     const ids = [...new Set((enc ?? []).map((e: any) => e.hospital_patient_id))];
-    const { data: pats } = ids.length ? await supabase.from("hospital_patients").select("*").eq("hospital_id", hospitalId).in("id", ids) : { data: [] as any[] };
+    const { data: pats } = ids.length ? await supabase.from("hospital_patients").select("*").eq("hospital_id", effectiveHospitalId).in("id", ids) : { data: [] as any[] };
     const byId = new Map((pats ?? []).map((p: any) => [p.id, p]));
     setQueue((enc ?? []).map((e: any) => ({ id: e.id, stage: e.stage as Stage, created_at: e.created_at, chief_complaint: e.chief_complaint, patient: byId.get(e.hospital_patient_id)?.full_name ?? "Patient", mrn: byId.get(e.hospital_patient_id)?.hospital_file_number || byId.get(e.hospital_patient_id)?.mrn || "" })));
-    const { data: inv } = await supabase.from("hospital_invoices").select("*").eq("hospital_id", hospitalId);
+    const { data: inv } = await supabase.from("hospital_invoices").select("*").eq("hospital_id", effectiveHospitalId);
     const rows = (inv ?? []) as { status: string; total_kobo: number | null; amount_paid_kobo: number | null }[];
     setInvoiceStats({ pending: rows.filter((r) => r.status !== "paid" && r.status !== "cancelled").length, pendingKobo: rows.filter((r) => r.status !== "paid" && r.status !== "cancelled").reduce((sum, r) => sum + Math.max((r.total_kobo ?? 0) - (r.amount_paid_kobo ?? 0), 0), 0), paidKobo: rows.reduce((sum, r) => sum + (r.amount_paid_kobo ?? 0), 0) });
     setDashInvs((inv ?? []) as any[]);
     const [rxRes, diagRes, admRes, encAll, patAll] = await Promise.all([
-      supabase.from("hospital_prescriptions").select("id, encounter_id, medication, status, release_status, nhis_vetting_status, created_at, amount_due_kobo").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(300),
-      supabase.from("hospital_diagnostic_orders").select("id, encounter_id, order_kind, tests, test_name, status, nhis_vetting_status, created_at").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(300),
-      supabase.from("hospital_admissions").select("id, status, created_at").eq("hospital_id", hospitalId).limit(300),
-      supabase.from("hospital_encounters").select("id, stage, status, created_at, updated_at, hospital_patient_id, patient:hospital_patients(mrn, full_name)").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(500),
-      supabase.from("hospital_patients").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(500),
+      supabase.from("hospital_prescriptions").select("id, encounter_id, medication, status, release_status, nhis_vetting_status, created_at, amount_due_kobo").eq("hospital_id", effectiveHospitalId).order("created_at", { ascending: false }).limit(300),
+      supabase.from("hospital_diagnostic_orders").select("id, encounter_id, order_kind, tests, test_name, status, nhis_vetting_status, created_at").eq("hospital_id", effectiveHospitalId).order("created_at", { ascending: false }).limit(300),
+      supabase.from("hospital_admissions").select("id, status, created_at").eq("hospital_id", effectiveHospitalId).limit(300),
+      supabase.from("hospital_encounters").select("id, stage, status, created_at, updated_at, hospital_patient_id, patient:hospital_patients(mrn, full_name)").eq("hospital_id", effectiveHospitalId).order("created_at", { ascending: false }).limit(500),
+      supabase.from("hospital_patients").select("*").eq("hospital_id", effectiveHospitalId).order("created_at", { ascending: false }).limit(500),
     ]);
     setDashRx((rxRes.data || []) as any[]);
     setDashDiag((diagRes.data || []) as any[]);
     setDashAdm((admRes.data || []) as any[]);
     setDashEncs((encAll.data || []) as any[]);
     setPatients(((patAll.data || []) as PatientRow[]));
-  }, [hospitalId]);
+  }, [hospitalId, fetchDepartments, (user as any)?.id]);
+
+  // FETCH FIX: run fetchDepartments AFTER login / AFTER hospitalId is known, not on first render with null.
+  // Guard on user.id - if auth hasn't loaded yet, wait. fetchDepartments itself is silent (no alert).
+  useEffect(() => {
+    if (!(user as any)?.id) return;
+    void fetchDepartments();
+  }, [fetchDepartments, (user as any)?.id]);
 
   const loadPatientsOnly = useCallback(async () => {
     if (!hospitalId) return;
@@ -282,7 +328,8 @@ function HospitalAdmin() {
   // NOTE: one login can have MANY hospital_staff rows (one per role - see addRole).
   // So plain .single() would fail with "more than one row" for multi-role staff.
   // We use .limit(1) + .maybeSingle() to take the first row (same hospital).
-  async function resolveDepartmentHospitalId(): Promise<string | null> {
+  async function resolveDepartmentHospitalId(options?: { silent?: boolean }): Promise<string | null> {
+    const silent = options?.silent ?? false;
     // 1) Current user - same method as this file (useAuth -> user)
     let currentUserId: string | null = (user as any)?.id ?? null;
     if (!currentUserId) {
@@ -293,8 +340,7 @@ function HospitalAdmin() {
     }
     if (!currentUserId) {
       console.log("[hospital_departments] no logged-in user found, cannot resolve hospital_id");
-      alert("No hospital found, please log out and log in again");
-      toast.error("No hospital found, please log out and log in again");
+      if (!silent) { alert("No hospital found, please log out and log in again"); toast.error("No hospital found, please log out and log in again"); }
       return null;
     }
     // 2) hospital_id is NOT in auth.users. It is in public.hospital_staff.
@@ -318,8 +364,7 @@ function HospitalAdmin() {
     }
     // 4) No hospital anywhere - stop, do NOT attempt an insert without hospital_id.
     console.log("[hospital_departments] hospital_id missing - no staff row and no ctx hospital, user_id:", currentUserId);
-    alert("No hospital found, please log out and log in again");
-    toast.error("No hospital found, please log out and log in again");
+    if (!silent) { alert("No hospital found, please log out and log in again"); toast.error("No hospital found, please log out and log in again"); }
     return null;
   }
 
@@ -356,7 +401,7 @@ function HospitalAdmin() {
         console.error("[hospital_departments] insert failed:", error.message, "hospital_id sent:", resolvedHospitalId, "name:", name);
         throw error;
       }
-      setDeptName(""); setDeptCode(""); toast.success(`Department "${name}" added`); await load();
+      setDeptName(""); setDeptCode(""); toast.success(`Department "${name}" added`); await load(); await fetchDepartments(); // FETCH FIX: refresh departments immediately after Add - list + Register Staff dropdown
     } catch (err: any) {
       console.error("[hospital_departments] addDepartment error:", err?.message || err);
       const msg = String(err?.message || "");
