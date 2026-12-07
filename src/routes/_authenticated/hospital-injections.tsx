@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -88,9 +88,6 @@ function isFromPharmacy(r: InjectionRx) {
   if (status === "dispensed") return true;
   if (["vetted","released","paid","partial","awaiting_payment"].includes(rel)) return true;
   if (r.injection_status) return true;
-  // FIX: previously returned false here, so a brand new injection with no
-  // pharmacy fields yet was hidden and the page looked empty. Any
-  // non-cancelled injection should be visible to the nurse.
   return true;
 }
 function calcAge(dob: string | null | undefined, ageNum: number | null | undefined) {
@@ -118,7 +115,6 @@ function payerOf(r: InjectionRx) {
   if (r.encounter?.patient?.nhis_id) return "NHIS";
   return "Private";
 }
-/** State hook: loads ALL injection/IV prescriptions that came from Pharmacy, plus doses and prescriber names. */
 function useInjections(hospitalId: string | null) {
   const [rows, setRows] = useState<InjectionRx[]>([]);
   const [doses, setDoses] = useState<InjectionDose[]>([]);
@@ -136,13 +132,10 @@ function useInjections(hospitalId: string | null) {
       if (!first.error) {
         rowsData = first.data ?? [];
       } else {
-        // Retry joined query without hospital_id filter, in case that column is missing or RLS blocks it.
         const retryJoined = await supabase.from("hospital_prescriptions").select(joinedSelect).order("created_at", { ascending: false }).limit(800);
         if (!retryJoined.error) {
           rowsData = retryJoined.data ?? [];
         } else {
-          // Fallback: flat prescriptions + stitch encounters and patients manually.
-          // This keeps the page working when the join name or a column differs.
           let flatData: any[] | null = null;
           let flatError: any = null;
           const flat = await supabase.from("hospital_prescriptions").select("id, encounter_id, medication, dosage, frequency, route, start_date, end_date, injection_status, amount_due_kobo, amount_paid_kobo, release_status, payer_type, prescribed_by, pharmacy_vetted_at, dispensed_at, status, created_at").order("created_at", { ascending: false }).limit(800);
@@ -230,16 +223,23 @@ const initials = (n?: string | null) => {
   const src = String(n ?? "P").trim() || "P";
   return src.split(new RegExp("\\s+", "g")).filter(Boolean).slice(0, 2).map((x) => x[0]?.toUpperCase() ?? "").join("") || "P";
 };
-function Kpi({ icon: Icon, label, value, sub, tone, onClick }: { icon: typeof Syringe; label: string; value: string | number; sub: string; tone: "primary" | "destructive" | "accent" | "success"; onClick?: () => void }) {
+function Kpi({ icon: Icon, label, value, sub, tone, onClick, to }: { icon: typeof Syringe; label: string; value: string | number; sub: string; tone: "primary" | "destructive" | "accent" | "success"; onClick?: () => void; to?: string }) {
   const ring = { primary: "bg-primary/10 text-primary", destructive: "bg-destructive/10 text-destructive", accent: "bg-accent/30 text-accent-foreground", success: "bg-primary/15 text-primary" }[tone];
-  return (
-    <button type="button" onClick={onClick} className="group relative block w-full overflow-hidden rounded-2xl border bg-card p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg hover:ring-2 hover:ring-primary/30">
+  const cls = "group relative block w-full overflow-hidden rounded-2xl border bg-card p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg hover:ring-2 hover:ring-primary/30";
+  const inner = (
+    <>
       <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-primary/5 transition group-hover:scale-125" />
       <div className={`mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl ${ring}`}><Icon className="h-5 w-5" /></div>
       <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className="mt-1 text-3xl font-bold tracking-tight text-foreground">{value}</p>
       <p className="mt-1 text-xs text-muted-foreground">{sub}</p>
       <p className="mt-2 text- font-bold text-primary">Tap to view →</p>
+    </>
+  );
+  if (to) return <Link to={to as never} className={cls}>{inner}</Link>;
+  return (
+    <button type="button" onClick={onClick} className={cls}>
+      {inner}
     </button>
   );
 }
@@ -251,8 +251,6 @@ function PatientCell({ name, mrn }: { name?: string | null; mrn?: string | null 
     </div>
   );
 }
-
-/* Diagnosis is copied from the doctor's encounter onto every dose, so the injection record always shows what it was for. */
 function diagnosisOf(r: InjectionRx) {
   return {
     diagnosis: r.encounter?.diagnosis ?? null,
@@ -269,7 +267,6 @@ function doseNotes(r: InjectionRx, extra: string | null, base: string) {
 async function insertDose(r: InjectionRx, fields: Record<string, any>, baseNote: string) {
   const d = diagnosisOf(r);
   const notes = doseNotes(r, fields.notes ?? null, baseNote);
-  /* Try full payload first (with diagnosis columns). If your DB hasn't run the SQL yet and those columns don't exist, fall back to notes-only so the dose still saves. */
   const full: Record<string, any> = { hospital_id: fields.hospital_id, prescription_id: r.id, dose: fields.dose, administered_by: fields.administered_by, nurse_name: fields.nurse_name, prescriber_name: fields.prescriber_name, notes, diagnosis: d.diagnosis, diagnosis_code: d.diagnosis_code, encounter_id: d.encounter_id };
   const { error } = await supabase.from("hospital_injection_doses").insert(full);
   if (error && /column .*diagnosis|column .*encounter_id/i.test(error.message)) {
@@ -297,6 +294,7 @@ function InjectionDesk() {
   const [active, setActive] = useState<InjectionRx | null>(null);
   const [tickBusy, setTickBusy] = useState<string | null>(null);
   const [finishBusy, setFinishBusy] = useState<string | null>(null);
+  const [cashierBusy, setCashierBusy] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const nurseName = profile?.full_name ?? user?.email ?? "Nurse";
   const match = (r?: InjectionRx) => {
@@ -322,7 +320,6 @@ function InjectionDesk() {
   const today = new Date().toDateString();
   const givenToday = doses.filter((d) => d.administered_at && !Number.isNaN(new Date(d.administered_at).getTime()) && new Date(d.administered_at).toDateString() === today).length;
   const routeMix = useMemo(() => { const m: Record<string, number> = {}; pending.forEach((r) => { const k = ROUTE_LABEL[String(r.route || "").toLowerCase()] ?? r.route ?? "Other"; m[k] = (m[k] ?? 0) + 1; }); return Object.entries(m); }, [pending]);
-  // Per patient: one group = one patient + one visit.
   type BulkGroup = { key: string; encounterId: string | null; patient: InjectionRx["encounter"]["patient"]; diagnosis: string | null; diagnosisCode: string | null; complaint: string | null; items: InjectionRx[]; given: InjectionRx[]; remaining: InjectionRx[]; totalDue: number; totalPaid: number; totalOwing: number; };
   const bulkGroups: BulkGroup[] = useMemo(() => {
     const map = new Map<string, BulkGroup>();
@@ -349,7 +346,58 @@ function InjectionDesk() {
   }, [rows, q, dosesByRx]);
   const pendingGroups = bulkGroups.filter((g) => g.remaining.length > 0);
   const completedGroups = bulkGroups.filter((g) => g.remaining.length === 0 && g.items.length > 0);
-  // Mark one injection as GIVEN. Logs dose with nurse name + time. Finish button closes the visit.
+  const owingGroups = useMemo(() => {
+    return bulkGroups.map((g) => {
+      const owingItems = g.items.filter((r) => owing(r) > 0);
+      return {
+        ...g,
+        items: owingItems,
+        totalDue: owingItems.reduce((s, r) => s + (Number(r.amount_due_kobo) || 0), 0),
+        totalPaid: owingItems.reduce((s, r) => s + (Number(r.amount_paid_kobo) || 0), 0),
+        totalOwing: owingItems.reduce((s, r) => s + owing(r), 0),
+      };
+    }).filter((g) => g.items.length > 0);
+  }, [bulkGroups]);
+  async function sendToCashier(items: InjectionRx[], patient: BulkGroup["patient"], scopeKey: string) {
+    if (!hospitalId) { toast.error("No hospital selected"); return; }
+    if (!items.length) return;
+    const totalOwingForItems = items.reduce((s, r) => s + owing(r), 0);
+    const totalDueForItems = items.reduce((s, r) => s + (Number(r.amount_due_kobo) || 0), 0);
+    const totalPaidForItems = items.reduce((s, r) => s + (Number(r.amount_paid_kobo) || 0), 0);
+    const patientName = patient?.full_name || "Patient";
+    const mrn = patient?.mrn || "";
+    const diagnosis = items[0]?.encounter?.diagnosis || null;
+    const diagnosisCode = items[0]?.encounter?.diagnosis_code || null;
+    setCashierBusy(scopeKey);
+    try {
+      const payload = {
+        hospital_id: hospitalId,
+        patient_name: patientName,
+        mrn,
+        phone: patient?.phone ?? "",
+        diagnosis,
+        diagnosis_code: diagnosisCode,
+        items: items.map((r) => ({ id: r.id, medication: r.medication, dosage: r.dosage, frequency: r.frequency, route: r.route, amount_due_kobo: Number(r.amount_due_kobo) || 0, amount_paid_kobo: Number(r.amount_paid_kobo) || 0, owing_kobo: owing(r) })),
+        total_due_kobo: totalDueForItems,
+        total_paid_kobo: totalPaidForItems,
+        total_owing_kobo: totalOwingForItems,
+        sent_by: nurseName,
+        sent_at: new Date().toISOString(),
+        source: "hospital-injections-owing",
+      };
+      try { sessionStorage.setItem("dcoramed-send-to-cashier", JSON.stringify(payload)); } catch {}
+      try { localStorage.setItem("dcoramed-send-to-cashier", JSON.stringify(payload)); } catch {}
+      try {
+        await supabase.from("hospital_cashier_queue").insert({ hospital_id: hospitalId, patient_mrn: mrn, patient_name: patientName, amount_due_kobo: totalOwingForItems, reason: `Injection owing - ${payload.items.map((i) => i.medication).join(", ")}`, status: "pending", created_by: user?.id ?? null } as never);
+      } catch {}
+      toast.success(`Sent to Cashier - ${patientName} • ${naira(totalOwingForItems)} owing`);
+      navigate({ to: "/hospital-cashier", search: { patient: mrn, mrn, tab: "pending" } as never });
+    } catch (e: any) {
+      toast.error(e?.message || "Could not send to Cashier");
+    } finally {
+      setCashierBusy(null);
+    }
+  }
   async function tickGiven(r: InjectionRx) {
     if (!hospitalId || !user) return;
     if (isGiven(r)) { toast.info(`${r.medication} already marked as given`); return; }
@@ -361,7 +409,6 @@ function InjectionDesk() {
     toast.success(`✓ ${r.medication} marked GIVEN by ${nurseName} — Remaining updated`);
     await load();
   }
-  // UNTICK: remove last dose log for this Rx (only if nurse wants to correct a mistaken tick). Keeps audit safe - only removes most recent dose for this Rx.
   async function untickGiven(r: InjectionRx) {
     if (!hospitalId) return;
     const list = dosesByRx[r.id] || [];
@@ -374,7 +421,6 @@ function InjectionDesk() {
     toast.success(`Undone — ${r.medication} moved back to Remaining`);
     await load();
   }
-  // FINISH BUTTON: completes ALL injections for this patient. If some remain unmarked, confirm first.
   async function finishBulk(g: BulkGroup) {
     if (!hospitalId) return;
     if (g.remaining.length > 0) {
@@ -384,7 +430,6 @@ function InjectionDesk() {
     }
     setFinishBusy(g.key);
     try {
-      // Mark any remaining as given first, so the audit shows nurse + time + diagnosis for every dose
       for (const r of g.remaining) {
         const { error: ie } = await insertDose(r, { hospital_id: hospitalId, dose: (r.dosage || "As prescribed").trim(), administered_by: user?.id, nurse_name: nurseName, prescriber_name: doctorOf(r), notes: null }, "Marked as Given on Finish by nurse");
         if (ie) throw ie;
@@ -410,7 +455,7 @@ function InjectionDesk() {
           <Kpi icon={Syringe} label="Patients Waiting" value={pendingGroups.length} sub={`${pending.length} injections / IV remaining`} tone="primary" onClick={() => setActiveTab("pending")} />
           <Kpi icon={CheckCircle2} label="Given Today" value={givenToday} sub={`Total: ${doses.length} doses logged`} tone="success" onClick={() => setActiveTab("history")} />
           <Kpi icon={Wallet} label="Patients Owing" value={owingRows.length} sub={`Total owing: ${naira(totalOwing)}`} tone="destructive" onClick={() => setActiveTab("owing")} />
-          <Kpi icon={ClipboardCheck} label="Completed" value={done.length} sub={`Total: ${completedGroups.length} patients completed`} tone="accent" onClick={() => navigate({ to: "/hospital-injections-completed" as never })} />
+          <Kpi icon={ClipboardCheck} label="Completed" value={done.length} sub={`Total: ${completedGroups.length} patients completed`} tone="accent" to="/hospital-injections-completed" />
         </div>
         {routeMix.length ? (
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card px-4 py-3 text-sm shadow-sm">
@@ -506,24 +551,56 @@ function InjectionDesk() {
                   </div>
                 );
               })}
-              {/* Completed injections moved to a separate page — see View Completed button below */}
             </TabsContent>
-            <TabsContent value="owing" className="m-0">
-              <Table>
-                <TableHeader><TableRow className="bg-muted/20"><TableHead>Patient</TableHead><TableHead>Injection</TableHead><TableHead>Prescribed by</TableHead><TableHead>Billed</TableHead><TableHead>Paid</TableHead><TableHead>Owing</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
-                <TableBody>
-                  {owingRows.filter(match).map((r) => (
-                    <TableRow key={r.id} className="hover:bg-destructive/5">
-                      <TableCell><PatientCell name={r.encounter?.patient?.full_name} mrn={r.encounter?.patient?.mrn} /></TableCell>
-                      <TableCell>{r.medication} <span className="text-xs text-muted-foreground block">{r.encounter?.diagnosis || ""}</span></TableCell><TableCell>Dr. {doctorOf(r)}</TableCell>
-                      <TableCell>{naira(r.amount_due_kobo)}</TableCell><TableCell>{naira(r.amount_paid_kobo)}</TableCell>
-                      <TableCell className="font-bold text-destructive">{naira(owing(r))}</TableCell>
-                      <TableCell><Badge variant="destructive" className="rounded-full">{payLabel(r).text}</Badge></TableCell>
-                    </TableRow>
-                  ))}
-                  {owingRows.filter(match).length === 0 ? <EmptyRow cols={7} text={q.trim() ? `No owing injections match “${q.trim()}”.` : "Nobody owing."} /> : null}
-                </TableBody>
-              </Table>
+            <TabsContent value="owing" className="m-0 p-4 space-y-4">
+              {loading ? <div className="py-12 text-center text-muted-foreground"><RefreshCw className="mx-auto mb-2 h-8 w-8 animate-spin opacity-50" />Loading owing list…</div> : null}
+              {!loading && owingGroups.length === 0 ? <div className="py-12 text-center text-muted-foreground"><Wallet className="mx-auto mb-2 h-8 w-8 opacity-30" />{q.trim() ? `No owing injections match “${q.trim()}”.` : "Nobody owing."}</div> : null}
+              {owingGroups.map((g) => {
+                const pat = g.patient;
+                const payer = g.items.length ? payerOf(g.items[0]) : "Private";
+                return (
+                  <div key={g.key} className="rounded-2xl border-2 border-destructive/20 bg-white shadow-sm overflow-hidden">
+                    <div className="p-4 flex flex-wrap justify-between gap-3 items-start">
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary/70 text-sm font-bold text-primary-foreground">{initials(pat?.full_name)}</div>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-black text-base truncate">{pat?.full_name || "Patient"} <span className="text-xs font-normal text-muted-foreground">• MRN: {pat?.mrn || "—"}</span></p>
+                          <p className="text-xs text-muted-foreground flex flex-wrap gap-2 mt-0.5"><span className="inline-flex items-center gap-1"><Phone className="h-3 w-3" />{pat?.phone || "No phone"}</span><span>Age: {calcAge(pat?.date_of_birth, pat?.age)} • Sex: {pat?.sex || pat?.gender || "—"}</span><span className="font-bold text-primary">{payer}{pat?.nhis_id ? ` • NHIS: ${pat.nhis_id}` : ""}{pat?.hmo_name ? ` • ${pat.hmo_name}` : ""}{pat?.hmo_enrollee_id ? ` • Enrollee: ${pat.hmo_enrollee_id}` : ""}</span></p>
+                          <p className="text-xs text-muted-foreground mt-1">Payer: {payer} • DOB: {pat?.date_of_birth ? fmtDate(pat.date_of_birth) : "—"}</p>
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span className="text-xs text-muted-foreground">Total owing for this patient</span>
+                        <span className="text-xl font-black text-destructive">{naira(g.totalOwing)}</span>
+                        <span className="text-xs text-muted-foreground">Due {naira(g.totalDue)} • Paid {naira(g.totalPaid)}</span>
+                        <Button disabled={cashierBusy === `group-${g.key}`} onClick={() => void sendToCashier(g.items, pat, `group-${g.key}`)} className="rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground shadow hover:opacity-90 disabled:opacity-50">{cashierBusy === `group-${g.key}` ? "Sending…" : "Send to Cashier →"}</Button>
+                      </div>
+                    </div>
+                    <div className="px-4 pb-3">
+                      <div className={`rounded-xl border-2 px-4 py-3 ${g.diagnosis ? "border-blue-400 bg-blue-50" : "border-amber-400 bg-amber-50"}`}><p className="flex items-center gap-1.5 text-sm font-black text-blue-900"><Stethoscope className="h-4 w-4 text-primary" />Doctor&apos;s Diagnosis — Why this injection is being given</p><p className={`mt-1 text-base font-bold leading-snug ${g.diagnosis ? "text-slate-900" : "text-red-700"}`}>{g.diagnosis || "No diagnosis recorded by doctor yet"}</p>{g.diagnosisCode ? <Badge variant="secondary" className="mt-1 rounded-full">{g.diagnosisCode}</Badge> : null}{g.complaint ? <p className="mt-1 text-xs text-slate-600">Complaint: {g.complaint}</p> : null}</div>
+                    </div>
+                    <div className="px-4 pb-4 overflow-x-auto">
+                      <Table>
+                        <TableHeader><TableRow className="bg-muted/20"><TableHead>Injection</TableHead><TableHead>Diagnosis / Why</TableHead><TableHead>Prescribed by</TableHead><TableHead>Billed</TableHead><TableHead>Paid</TableHead><TableHead>Owing</TableHead><TableHead>Status</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
+                        <TableBody>
+                          {g.items.map((r) => (
+                            <TableRow key={r.id} className="hover:bg-destructive/5">
+                              <TableCell><p className="font-bold">{r.medication} <Badge variant="outline" className="ml-1 rounded-full text-xs">{ROUTE_LABEL[String(r.route || "").toLowerCase()] ?? r.route ?? "Injection"}</Badge></p><p className="text-xs text-muted-foreground">{r.dosage} • {r.frequency} • Start: {r.start_date ? fmtDate(r.start_date) : "—"}</p></TableCell>
+                              <TableCell><p className="text-sm font-semibold">{r.encounter?.diagnosis || "No diagnosis recorded"}</p>{r.encounter?.diagnosis_code ? <Badge variant="secondary" className="mt-1 rounded-full text-xs">{r.encounter.diagnosis_code}</Badge> : null}{r.encounter?.chief_complaint ? <p className="text-xs text-muted-foreground mt-1">Complaint: {r.encounter.chief_complaint}</p> : null}</TableCell>
+                              <TableCell>Dr. {doctorOf(r)}</TableCell>
+                              <TableCell>{naira(r.amount_due_kobo)}</TableCell>
+                              <TableCell>{naira(r.amount_paid_kobo)}</TableCell>
+                              <TableCell className="font-bold text-destructive">{naira(owing(r))}</TableCell>
+                              <TableCell><Badge variant="destructive" className="rounded-full">{payLabel(r).text}</Badge></TableCell>
+                              <TableCell><Button size="sm" disabled={cashierBusy === `rx-${r.id}`} onClick={() => void sendToCashier([r], pat, `rx-${r.id}`)} className="rounded-full whitespace-nowrap disabled:opacity-50">{cashierBusy === `rx-${r.id}` ? "Sending…" : "Send to Cashier →"}</Button></TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                );
+              })}
             </TabsContent>
             <TabsContent value="history" className="m-0">
               <Table>
@@ -550,7 +627,7 @@ function InjectionDesk() {
               </Table>
             </TabsContent>
           </Tabs>
-          <div className="flex justify-end px-4 pb-4"><button type="button" onClick={() => navigate({ to: "/hospital-injections-completed" as never })} className="rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground shadow hover:opacity-90">View Completed Injections →</button></div>
+          <div className="flex justify-end px-4 pb-4"><Link to="/hospital-injections-completed" className="rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground shadow hover:opacity-90">View Completed Injections →</Link></div>
         </div>
       </div>
       {active && hospitalId ? <AdministerDialog key={active.id} row={active} doctor={doctorOf(active)} hospitalId={hospitalId} given={doses.filter((d) => d.prescription_id === active.id)} onClose={() => setActive(null)} onDone={load} /> : null}
