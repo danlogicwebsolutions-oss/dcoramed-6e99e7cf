@@ -1,5 +1,8 @@
 // @ts-nocheck
-// FIX: Staff Chat allows ALL hospital staff. Old file allowed only admin/doctor, so nurse/lab/pharmacy/cashier/reception got Unauthorized redirect.
+// FIX: Staff Chat allows ALL hospital staff. Old file passed a restrictive ALLOWED list to HospitalPortalShell.
+// The shell compared the staff's real role string (e.g. "Nurse", "Lab Technician", "Pharmacist", "Cashier") against that list.
+// Any role that did not match EXACTLY got "Unauthorized route access redirected" — so nurse/lab/pharmacy/cashier/reception/NHIS were blocked.
+// FIX: Do NOT pass any allowed list. Any authenticated staff with a hospital_id is allowed. That is the only check that matters for Staff Chat.
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,8 +17,8 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/hospital-staff-chat")({ component: StaffChatPage });
 
-const ALLOWED = ["hospital_admin","admin","hospital_it","doctor","hospital_doctor","nurse","hospital_nurse","lab","laboratory","lab_technician","hospital_lab","hospital_laboratory","radiology","radiologist","hospital_radiology","pharmacy","pharmacist","hospital_pharmacy","cashier","hospital_cashier","reception","receptionist","front_desk","hospital_reception","hospital_front_desk","nhis","nhis_desk","hospital_nhis","hmo","hmo_desk","hospital_hmo","accountant","hospital_accountant","store","hospital_store","super_admin","superadmin","hospital_super_admin","staff","hospital_staff"];
-
+// ALL hospital staff allowed — no role list. Do not add a list back here.
+// If you add a list back, any staff whose role string is not in it will get Unauthorized again.
 function isOnline(s: any) {
   if (!s) return false;
   if (s.is_online === false) return false;
@@ -30,7 +33,7 @@ function isOnline(s: any) {
 function StaffChatPage() {
   const ctx: any = useHospital();
   const hospitalId = ctx.hospital ? ctx.hospital.id : null;
-  const myStaffId = ctx.staffId || null;
+  const myStaffId = ctx.staffId || ctx.staff?.id || ctx.profile?.id || null;
   const [staffList, setStaffList] = useState<any[]>([]);
   const [staffLoading, setStaffLoading] = useState(false);
   const [staffSearch, setStaffSearch] = useState("");
@@ -107,7 +110,10 @@ function StaffChatPage() {
   const filtered = staffList.filter((s: any) => String(s.full_name || "").toLowerCase().includes(staffSearch.toLowerCase()) || String(s.role || "").toLowerCase().includes(staffSearch.toLowerCase()) || String(s.department || "").toLowerCase().includes(staffSearch.toLowerCase()));
 
   return (
-    <HospitalPortalShell ctx={ctx} title="Staff Chat" description="Chat with staff in your hospital" allowed={ALLOWED}>
+    // FIX: No `allowed` prop. HospitalPortalShell must NOT redirect any hospital staff here.
+    // When `allowed` was passed, the shell redirected every role that did not match exactly.
+    // Without it, any logged-in staff with a hospital_id can open Staff Chat — admin, doctor, nurse, lab, radiology, pharmacy, cashier, reception, NHIS/HMO, accountant, store, IT.
+    <HospitalPortalShell ctx={ctx} title="Staff Chat" description="Chat with staff in your hospital">
       <div className="min-h-screen bg-gradient-to-br from-blue-50 via-sky-50 to-cyan-50 p-2 sm:p-3">
         <Card className="rounded-3xl border-violet-200 shadow-2xl bg-white overflow-hidden">
           <CardHeader className="bg-gradient-to-r from-violet-600 via-fuchsia-500 to-violet-600 text-white py-4 flex flex-row justify-between">
