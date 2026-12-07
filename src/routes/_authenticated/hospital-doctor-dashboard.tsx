@@ -132,32 +132,47 @@ const pharmacyAccept=async(rx)=>{setPharmacyBusy(rx.id); try{const r=await supab
 const pharmacyCancel=async(rx)=>{if(!confirm("Cancel "+rx.medication+"?")) return; setPharmacyBusy(rx.id); try{const r=await supabase.rpc("doctor_cancel_pharmacy_review",{p_rx_id:rx.id}); if(r.error) throw r.error; toast.success("Cancelled - "+rx.medication); await load();}catch(e){toast.error(e.message);}finally{setPharmacyBusy(null);}};
 
 // ===== ICD SEARCH - SUPABASE ONLY - NO EXTERNAL API =====
-// Uses public.icd_codes (code, title, description) only.
-// Typing "mal" -> B54 - Malaria. 0 results -> "No match - type manually", never blocks save.
-const searchICD=async(q)=>{
+const searchICD = async (q) => {
   setIcdSearch(q);
-  const query=String(q||"").trim();
-  if(!query){
-    setIcdResults([]);
-    return;
-  }
+  const query = String(q || "").trim();
+  if (!query) { setIcdResults([]); return; }
   setIcdLoading(true);
-  try{
-    const { data, error } = await supabase
+  try {
+    // 1. Try VIEW first - icd_codes (code, title, description)
+    let { data, error } = await supabase
       .from('icd_codes')
       .select('code, title, description')
       .or(`code.ilike.%${query}%,title.ilike.%${query}%,description.ilike.%${query}%`)
       .limit(20);
-    if(error) throw error;
-    const mapped=(data||[]).map(d=>({code:d.code||"", title:d.title||"", description:d.title||d.description||"", source:"ICD-10"})).filter(r=>r.code);
-    const uniq=new Map();
-    mapped.forEach(r=>{ if(!uniq.has(r.code)) uniq.set(r.code,r); });
-    setIcdResults(Array.from(uniq.values()).slice(0,20));
-  }catch(e){
+
+    // 2. Fallback: if view fails / no permission, try REAL table icd10_codes (code, description)
+    if (error || !data || !data.length) {
+      console.log("ICD view failed, trying icd10_codes table:", error);
+      const r2 = await supabase
+        .from('icd10_codes')
+        .select('code, description')
+        .or(`code.ilike.%${query}%,description.ilike.%${query}%`)
+        .limit(20);
+      if (!r2.error && r2.data) {
+        data = r2.data.map(d => ({ code: d.code, title: d.description, description: d.description }));
+      } else if (error) {
+        throw error;
+      }
+    }
+
+    const mapped = (data || []).map(d => ({
+      code: d.code || "",
+      title: d.title || d.description || "",
+      description: d.title || d.description || "",
+      source: "ICD-10"
+    })).filter(r => r.code);
+    const uniq = new Map();
+    mapped.forEach(r => { if (!uniq.has(r.code)) uniq.set(r.code, r); });
+    setIcdResults(Array.from(uniq.values()).slice(0, 20));
+  } catch (e) {
     console.error("ICD search failed:", e);
-    // Never show external API error, never block save. Allow free-text.
     setIcdResults([]);
-  }finally{
+  } finally {
     setIcdLoading(false);
   }
 };
