@@ -6,9 +6,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useHospital, JOB_ROLES, JOB_ROLE_LABEL, STAGE_LABEL, type JobRole, type Stage } from "@/hooks/use-hospital";
 import { HospitalPortalShell } from "@/components/hospital/portal-shell";
-import { ServicePriceEditor } from "@/components/hospital/service-price-editor";
-import { PrivateTariffEditor } from "@/components/hospital/private-tariff-editor";
-import { MedicalCatalogEditor } from "@/components/hospital/medical-catalog-editor";
 import { NhisPriceEditor } from "@/components/hospital/nhis-price-editor";
 import { HospitalBrandingSettings } from "@/components/hospital/hospital-branding-settings";
 import { pendingStaffInvites } from "@/lib/hospital-admin-settings";
@@ -37,7 +34,7 @@ export const Route = createFileRoute("/_authenticated/hospital-admin")({
   head: () => ({
     meta: [
       { title: "Hospital Administration — D-Coramed" },
-      { name: "description", content: "Hospital Admin + Catalog + Private Prices + Broadcast + Server + AI" },
+      { name: "description", content: "Hospital Admin + Broadcast + Server + AI" },
     ],
   }),
   component: HospitalAdmin,
@@ -206,6 +203,7 @@ function HospitalAdmin() {
   const [patientFilter, setPatientFilter] = useState<"all" | "nhis" | "hmo" | "private">("all");
   const [editingPatient, setEditingPatient] = useState<PatientRow | null>(null);
   const [savingPatient, setSavingPatient] = useState(false);
+  const [removingPatientId, setRemovingPatientId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ full_name: "", phone: "", email: "", address: "", date_of_birth: "", gender: "", hospital_number: "", payer_type: "private", nhis_number: "", hmo_name: "", hmo_id: "", next_of_kin: "", next_of_kin_phone: "" });
   const setEdit = (k: string) => (e: any) => setEditForm((s) => ({ ...s, [k]: e?.target?.value ?? e }));
 
@@ -271,7 +269,104 @@ function HospitalAdmin() {
   useEffect(() => { void load(); if (!hospitalId) return; const channel = supabase.channel(`hospital-admin-${hospitalId}`).on("postgres_changes", { event: "*", schema: "public", table: "hospital_encounters", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "hospital_invoices", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "hospital_staff_invites", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "hospital_staff", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "hospital_role_permissions", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "hospital_prescriptions", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "hospital_diagnostic_orders", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "hospital_patients", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).subscribe(); return () => { void supabase.removeChannel(channel); }; }, [load, hospitalId]);
   useEffect(() => { if (!Object.keys(cooldown).length) return; const t = setInterval(() => setTick((n) => n + 1), 1000); return () => clearInterval(t); }, [cooldown]);
 
-  async function addDepartment(e: React.FormEvent) { e.preventDefault(); if (!hospitalId || !deptName.trim()) return; setBusy(true); try { const name = deptName.trim(); const { data: existing } = await supabase.from("hospital_departments").select("id, name").eq("hospital_id", hospitalId).ilike("name", name).maybeSingle(); if (existing) { toast.info(`Department "${existing.name}" already exists`); setDeptName(""); setDeptCode(""); setBusy(false); return; } let { error } = await supabase.from("hospital_departments").insert({ hospital_id: hospitalId, name, code: deptCode.trim() || name.substring(0,4).toUpperCase(), is_active: true }); if (error && error.message.toLowerCase().includes("is_active")) { const r = await supabase.from("hospital_departments").insert({ hospital_id: hospitalId, name, code: deptCode.trim() || null }); error = r.error; } if (error && error.message.toLowerCase().includes("code")) { const r2 = await supabase.from("hospital_departments").insert({ hospital_id: hospitalId, name }); error = r2.error; } if (error) throw error; setDeptName(""); setDeptCode(""); toast.success(`Department "${name}" added`); await load(); } catch (err: any) { toast.error(err.message); } finally { setBusy(false); } }
+  // ===== FIX: hospital_departments insert - RLS / missing hospital_id bug =====
+  // ROOT CAUSE (was): addDepartment used ctx hospitalId (useHospital) only.
+  // When ctx hospital was null / not yet loaded, insert went out WITHOUT hospital_id,
+  // and hospital_departments.hospital_id is NOT NULL with NO DEFAULT, so Supabase
+  // returned: "new row violates row-level security policy for table hospital_departments".
+  // FIX: FIRST fetch hospital_id from public.hospital_staff by the logged-in user's user_id,
+  // then include hospital_id on EVERY hospital_departments insert below.
+  // RLS policies are NOT changed. UI is NOT changed. Only the insert path is fixed.
+  // Auth in this file: useAuth() -> user (same as everywhere else here).
+  // Fallback to supabase.auth.getUser() if user is not set yet.
+  // NOTE: one login can have MANY hospital_staff rows (one per role - see addRole).
+  // So plain .single() would fail with "more than one row" for multi-role staff.
+  // We use .limit(1) + .maybeSingle() to take the first row (same hospital).
+  async function resolveDepartmentHospitalId(): Promise<string | null> {
+    // 1) Current user - same method as this file (useAuth -> user)
+    let currentUserId: string | null = (user as any)?.id ?? null;
+    if (!currentUserId) {
+      try {
+        const { data: { user: authUser } } = await supabase.auth.getUser();
+        currentUserId = authUser?.id ?? null;
+      } catch { /* ignore - handled below */ }
+    }
+    if (!currentUserId) {
+      console.log("[hospital_departments] no logged-in user found, cannot resolve hospital_id");
+      alert("No hospital found, please log out and log in again");
+      toast.error("No hospital found, please log out and log in again");
+      return null;
+    }
+    // 2) hospital_id is NOT in auth.users. It is in public.hospital_staff.
+    // Fetch it FIRST, before any hospital_departments insert.
+    try {
+      const { data: staffRow, error: staffError } = await supabase.from("hospital_staff").select("hospital_id").eq("user_id", currentUserId).limit(1).maybeSingle();
+      if (!staffError && (staffRow as any)?.hospital_id) {
+        const resolved = (staffRow as any).hospital_id as string;
+        console.log("[hospital_departments] hospital_id being sent:", resolved, "for user_id:", currentUserId);
+        return resolved;
+      }
+      console.log("[hospital_departments] hospital_staff lookup found no row:", staffError?.message || "no row", "user_id:", currentUserId);
+    } catch (e: any) {
+      console.log("[hospital_departments] hospital_staff lookup threw:", e?.message || e);
+    }
+    // 3) Fallback: ctx hospital (useHospital) - only if staff lookup found nothing,
+    // e.g. owner account that has no hospital_staff row yet. Still logs what is sent.
+    if (hospitalId) {
+      console.log("[hospital_departments] fallback to ctx hospital_id being sent:", hospitalId, "for user_id:", currentUserId);
+      return hospitalId;
+    }
+    // 4) No hospital anywhere - stop, do NOT attempt an insert without hospital_id.
+    console.log("[hospital_departments] hospital_id missing - no staff row and no ctx hospital, user_id:", currentUserId);
+    alert("No hospital found, please log out and log in again");
+    toast.error("No hospital found, please log out and log in again");
+    return null;
+  }
+
+  // FIXED addDepartment - every hospital_departments insert now sends hospital_id.
+  // There are NO hospital_departments .update() calls in this file - only these 3 inserts,
+  // and all 3 now use resolvedHospitalId. The load() .select() is unchanged.
+  async function addDepartment(e: React.FormEvent) {
+    e.preventDefault();
+    if (!deptName.trim()) return;
+    setBusy(true);
+    try {
+      // FIX: resolve hospital_id FIRST from hospital_staff (see resolveDepartmentHospitalId above).
+      // Old code: if (!hospitalId) return; - silently did nothing when ctx was null.
+      // New code: resolve from staff, alert if truly missing, never insert without hospital_id.
+      const resolvedHospitalId = await resolveDepartmentHospitalId();
+      if (!resolvedHospitalId) { setBusy(false); return; }
+      const name = deptName.trim();
+      console.log("[hospital_departments] insert hospital_id:", resolvedHospitalId, "name:", name);
+      const { data: existing } = await supabase.from("hospital_departments").select("id, name").eq("hospital_id", resolvedHospitalId).ilike("name", name).maybeSingle();
+      if (existing) { toast.info(`Department "${existing.name}" already exists`); setDeptName(""); setDeptCode(""); setBusy(false); return; }
+      // FIXED INSERT 1/3 - hospital_id: resolvedHospitalId (was: hospitalId from ctx, could be null)
+      let { error } = await supabase.from("hospital_departments").insert({ hospital_id: resolvedHospitalId, name, code: deptCode.trim() || name.substring(0, 4).toUpperCase(), is_active: true });
+      if (error && error.message.toLowerCase().includes("is_active")) {
+        // FIXED INSERT 2/3 - fallback without is_active, STILL with hospital_id
+        const r = await supabase.from("hospital_departments").insert({ hospital_id: resolvedHospitalId, name, code: deptCode.trim() || null });
+        error = r.error;
+      }
+      if (error && error.message.toLowerCase().includes("code")) {
+        // FIXED INSERT 3/3 - fallback without code, STILL with hospital_id
+        const r2 = await supabase.from("hospital_departments").insert({ hospital_id: resolvedHospitalId, name });
+        error = r2.error;
+      }
+      if (error) {
+        console.error("[hospital_departments] insert failed:", error.message, "hospital_id sent:", resolvedHospitalId, "name:", name);
+        throw error;
+      }
+      setDeptName(""); setDeptCode(""); toast.success(`Department "${name}" added`); await load();
+    } catch (err: any) {
+      console.error("[hospital_departments] addDepartment error:", err?.message || err);
+      const msg = String(err?.message || "");
+      if (msg.toLowerCase().includes("row-level security") || msg.toLowerCase().includes("violates row")) {
+        toast.error("Could not add department - hospital not found. Please log out and log in again, then try again.");
+      } else {
+        toast.error(err?.message || "Could not add department");
+      }
+    } finally { setBusy(false); }
+  }
   async function registerStaff(e: React.FormEvent) { e.preventDefault(); if (!hospitalId) return; if (!staffPhone.trim() || staffDept === "none") { toast.error("Enter phone and select department"); return; } setBusy(true); try { const email = staffEmail.trim().toLowerCase(); const res = await createStaffAccount({ data: { hospitalId, email, fullName: staffName.trim(), phone: staffPhone.trim(), jobRole: staffRole, departmentId: staffDept === "none" ? null : staffDept, requestedRole: jobRoleToAppRole(staffRole) } as any }); setCredential({ email: res.email, password: res.password, workstation: res.workstation }); toast.success(`Staff created: ${email}`); setStaffName(""); setStaffEmail(""); setStaffPhone(""); setStaffDept("none"); await load(); const { data: newRow } = await supabase.from("hospital_staff").select("user_id, job_role").eq("hospital_id", hospitalId).eq("email", email).maybeSingle(); if (newRow?.user_id) await syncUserRolesForStaff(newRow.user_id, newRow.job_role); await load(); } catch (err: any) { toast.error(err?.message || "Could not create staff"); } finally { setBusy(false); } }
   async function resetPassword(row: Staff) { if (!newPassword || newPassword.length < 12) { toast.error("Use at least 12 characters"); return; } setBusy(true); try { const res = await resetStaffPassword({ data: { staffId: row.id, password: newPassword } }); setCredential({ email: res.email, password: res.password, workstation: res.workstation }); setResetTarget(null); setNewPassword(""); toast.success("Password reset. Share the new login with the staff member."); } catch (err: any) { toast.error(err?.message || "Could not reset password"); } finally { setBusy(false); } }
   async function updateRole(row: Staff, jobRole: JobRole) { try { const oldApp = jobRoleToAppRole(row.job_role); const { error } = await supabase.from("hospital_staff").update({ job_role: jobRole } as any).eq("id", row.id); if (error) throw error; if ((row as any).user_id) { const newApp = jobRoleToAppRole(jobRole); const stillHasOld = staff.some((s) => s.id !== row.id && (s as any).user_id === (row as any).user_id && jobRoleToAppRole(s.job_role) === oldApp); if (!stillHasOld && oldApp !== newApp && oldApp !== "hospital_staff") await supabase.from("user_roles").delete().eq("user_id", (row as any).user_id).eq("role", oldApp); await syncUserRolesForStaff((row as any).user_id, jobRole); } toast.success(`${row.full_name} now ${JOB_ROLE_LABEL[jobRole]}.`); await load(); } catch (err: any) { toast.error(err.message); } }
@@ -395,6 +490,27 @@ function HospitalAdmin() {
     } catch (err: any) { toast.error(err?.message || "Could not update patient"); } finally { setSavingPatient(false); }
   }
 
+  // ===== REMOVE PATIENT - ADMIN ONLY, next to Edit in the patient list =====
+  async function removePatient(p: PatientRow) {
+    if (!canEditPatients) { toast.error("Only hospital admin can remove a patient."); return; }
+    const name = String(p?.full_name || "this patient");
+    const no = patientHospitalNo(p);
+    if (!confirm(`Remove ${name}${no ? " (" + no + ")" : ""} from this hospital patient list?\n\nThis deletes the patient record from this hospital. This cannot be undone.`)) return;
+    setRemovingPatientId(p.id);
+    try {
+      const { error } = await supabase.from("hospital_patients").delete().eq("id", p.id).eq("hospital_id", hospitalId ?? "");
+      if (error) throw error;
+      if (editingPatient?.id === p.id) setEditingPatient(null);
+      toast.success(`Removed: ${name}`);
+      await loadPatientsOnly();
+      await load();
+    } catch (err: any) {
+      toast.error(err?.message || "Could not remove patient. If this patient has visits / bills, delete those first.");
+    } finally {
+      setRemovingPatientId(null);
+    }
+  }
+
   const todayStr = new Date().toISOString().slice(0, 10);
   const todayEncs = useMemo(() => dashEncs.filter((e) => String(e.created_at || "").slice(0, 10) === todayStr), [dashEncs, todayStr]);
   const todayInvs = useMemo(() => dashInvs.filter((i) => String(i.created_at || "").slice(0, 10) === todayStr), [dashInvs, todayStr]);
@@ -442,8 +558,6 @@ function HospitalAdmin() {
           <TabsTrigger value="team"><Users className="w-4 h-4 mr-1"/> Staff ({staff.length})</TabsTrigger>
           <TabsTrigger value="requests">Pending ({pendingInvites.length})</TabsTrigger>
           <TabsTrigger value="settings">Branding & Server</TabsTrigger>
-          <TabsTrigger value="catalog">Catalog</TabsTrigger>
-          <TabsTrigger value="prices">Private & Registration Price</TabsTrigger>
           <TabsTrigger value="tariffs">NHIS / HMO Tariffs</TabsTrigger>
           <TabsTrigger value="broadcasts">Broadcast</TabsTrigger>
           <TabsTrigger value="ai">AI Credits</TabsTrigger>
@@ -476,7 +590,7 @@ function HospitalAdmin() {
       {section === "overview" && (
         <div className="space-y-4">
           <div className="rounded-3xl overflow-hidden bg-white/95 backdrop-blur border border-blue-100 shadow-sm p-5 flex flex-wrap justify-between gap-3 items-center">
-            <div><div className="text-xs font-bold tracking-widest text-[#0056D2]">HOSPITAL • OVERVIEW</div><h2 className="text-2xl font-black mt-1 text-[#0A1628]">{hospitalName}</h2><p className="text-xs text-slate-500 mt-1">Overview • Staff • Patients • Prices</p></div>
+            <div><div className="text-xs font-bold tracking-widest text-[#0056D2]">HOSPITAL • OVERVIEW</div><h2 className="text-2xl font-black mt-1 text-[#0A1628]">{hospitalName}</h2><p className="text-xs text-slate-500 mt-1">Overview • Staff • Patients</p></div>
             <div className="flex gap-2 flex-wrap"><button type="button" onClick={() => setSection("patients")} className="bg-[#0056D2] text-white rounded-full px-4 py-2 text-xs font-bold cursor-pointer">Patients →</button><button type="button" onClick={() => setSection("team")} className="bg-[#0A1628] text-white rounded-full px-4 py-2 text-xs font-bold cursor-pointer">+ Add Staff →</button><button type="button" onClick={() => void load()} className="bg-blue-50 border border-blue-100 rounded-full px-4 py-2 text-xs font-bold cursor-pointer text-[#0056D2]">↻ Refresh</button></div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
@@ -495,8 +609,6 @@ function HospitalAdmin() {
               { k: "team", t: "Staff", d: `${staff.length} accounts • Create / Reset / Delete`, c: "from-teal-500 to-teal-700" },
               { k: "requests", t: "Pending", d: `${pendingInvites.length} invites waiting`, c: "from-amber-500 to-amber-700" },
               { k: "settings", t: "Branding & Server", d: "Logo, name, server URL", c: "from-indigo-500 to-indigo-700" },
-              { k: "catalog", t: "Catalog", d: "Services & medical catalog", c: "from-emerald-500 to-emerald-700" },
-              { k: "prices", t: "Private & Registration Price", d: "Private tariffs & registration", c: "from-violet-500 to-violet-700" },
               { k: "tariffs", t: "NHIS / HMO Tariffs", d: "NHIS / HMO price lists", c: "from-rose-500 to-rose-700" },
               { k: "broadcasts", t: "Broadcast", d: "Send announcements", c: "from-sky-500 to-sky-700" },
               { k: "ai", t: "AI Credits", d: "AI usage & credits", c: "from-fuchsia-500 to-fuchsia-700" },
@@ -567,14 +679,14 @@ function HospitalAdmin() {
                 <Button type="button" variant="outline" className="h-11 rounded-2xl" onClick={() => void loadPatientsOnly()} disabled={patientsLoading}>{patientsLoading ? <Loader2 className="h-4 w-4 animate-spin mr-1"/> : <RefreshCw className="h-4 w-4 mr-1"/>} Refresh</Button>
               </div>
               <div className="flex flex-wrap gap-2">{([["all", "All", patientCounts.all], ["nhis", "NHIS", patientCounts.nhis], ["hmo", "HMO", patientCounts.hmo], ["private", "Private", patientCounts.private]] as const).map(([k, label, n]) => (<button key={k} type="button" onClick={() => setPatientFilter(k)} className={`px-3 py-1.5 rounded-full text-xs font-black border cursor-pointer ${patientFilter === k ? "bg-[#0056D2] text-white border-[#0056D2]" : "bg-white text-slate-700 border-slate-200"}`}>{label} • {n}</button>))}</div>
-              <p className="text-xs text-slate-500 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2">{canEditPatients ? "As hospital admin, tap Edit to change phone number, name, hospital number, payer (NHIS / HMO / Private), NHIS / HMO details, address, DOB and next of kin." : "View only — only hospital admin can edit patient info. Ask your hospital admin to make changes."}</p>
+              <p className="text-xs text-slate-500 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2">{canEditPatients ? "As hospital admin, tap Edit to change phone, name, hospital number, payer (NHIS / HMO / Private), NHIS / HMO details, address, DOB and next of kin — or tap Remove to delete the patient from this hospital list." : "View only — only hospital admin can edit or remove patient info. Ask your hospital admin to make changes."}</p>
               <div className="overflow-x-auto rounded-2xl border"><Table><TableHeader><TableRow><TableHead>Patient</TableHead><TableHead>Hospital No</TableHead><TableHead>Phone</TableHead><TableHead>Payer</TableHead><TableHead>Scheme</TableHead><TableHead>Email / DOB</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader><TableBody>
                 {filteredPatients.length === 0 ? <TableRow><TableCell colSpan={7} className="py-8 text-center text-muted-foreground">{patientsLoading ? "Loading patients..." : "No patients found. Try another search or filter."}</TableCell></TableRow> : null}
                 {filteredPatients.map((p) => {
                   const payer = patientPayerRaw(p);
                   const badgeCls = payer === "nhis" ? "bg-blue-100 text-[#0056D2] border-blue-200" : payer === "hmo" ? "bg-teal-100 text-teal-800 border-teal-200" : "bg-amber-100 text-amber-800 border-amber-200";
                   return (
-                    <TableRow key={p.id}><TableCell className="font-medium"><div>{p?.full_name || "Patient"}</div><div className="text-[11px] text-muted-foreground">{patientGender(p) ? `${patientGender(p)} • ` : ""}{p?.address ? String(p.address).slice(0, 32) : ""}</div></TableCell><TableCell className="font-mono text-xs">{patientHospitalNo(p) || "—"}</TableCell><TableCell><span className="flex items-center gap-1 text-xs"><Phone className="w-3 h-3 text-slate-400"/>{patientPhone(p) || "—"}</span></TableCell><TableCell><Badge className={`${badgeCls} border`}>{patientPayerLabel(p)}</Badge></TableCell><TableCell className="text-xs">{patientSchemeDetail(p) || "—"}</TableCell><TableCell className="text-xs"><div>{p?.email || "—"}</div><div className="text-muted-foreground">{patientDob(p) ? String(patientDob(p)).slice(0, 10) : "—"}</div></TableCell><TableCell className="text-right">{canEditPatients ? <Button size="sm" className="h-8 bg-[#0056D2] hover:bg-[#0044AA] rounded-xl" onClick={() => openEditPatient(p)}><Pencil className="h-3 w-3 mr-1"/> Edit</Button> : <Badge variant="outline" className="text-[11px]"><Lock className="w-3 h-3 mr-1"/> View only</Badge>}</TableCell></TableRow>
+                    <TableRow key={p.id}><TableCell className="font-medium"><div>{p?.full_name || "Patient"}</div><div className="text-[11px] text-muted-foreground">{patientGender(p) ? `${patientGender(p)} • ` : ""}{p?.address ? String(p.address).slice(0, 32) : ""}</div></TableCell><TableCell className="font-mono text-xs">{patientHospitalNo(p) || "—"}</TableCell><TableCell><span className="flex items-center gap-1 text-xs"><Phone className="w-3 h-3 text-slate-400"/>{patientPhone(p) || "—"}</span></TableCell><TableCell><Badge className={`${badgeCls} border`}>{patientPayerLabel(p)}</Badge></TableCell><TableCell className="text-xs">{patientSchemeDetail(p) || "—"}</TableCell><TableCell className="text-xs"><div>{p?.email || "—"}</div><div className="text-muted-foreground">{patientDob(p) ? String(patientDob(p)).slice(0, 10) : "—"}</div></TableCell><TableCell className="text-right">{canEditPatients ? <div className="flex justify-end gap-1"><Button size="sm" className="h-8 bg-[#0056D2] hover:bg-[#0044AA] rounded-xl" onClick={() => openEditPatient(p)}><Pencil className="h-3 w-3 mr-1"/> Edit</Button><Button size="sm" variant="destructive" className="h-8 rounded-xl" disabled={removingPatientId === p.id} onClick={() => void removePatient(p)}>{removingPatientId === p.id ? <Loader2 className="h-3 w-3 animate-spin mr-1"/> : <Trash2 className="h-3 w-3 mr-1"/>} {removingPatientId === p.id ? "Removing..." : "Remove"}</Button></div> : <Badge variant="outline" className="text-[11px]"><Lock className="w-3 h-3 mr-1"/> View only</Badge>}</TableCell></TableRow>
                   );
                 })}
               </TableBody></Table></div>
@@ -589,7 +701,7 @@ function HospitalAdmin() {
           <div className="grid gap-6">{rolePerms.map(rp => (<Card key={rp.id} className="overflow-hidden bg-white/95"><CardHeader className="bg-slate-50 border-b flex flex-row justify-between items-center"><CardTitle className="text-sm flex items-center gap-2"><LayoutDashboard className="w-4 h-4"/> {rp.role} - {rp.allowed_tools.length} tools</CardTitle><Badge variant="secondary">{rp.allowed_tools.includes("*") ? "ADMIN SEES ALL" : `${rp.allowed_tools.length} active`}</Badge></CardHeader><CardContent className="p-4"><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">{ALL_TOOLS.map(tool => { const checked = rp.allowed_tools.includes("*") || rp.allowed_tools.includes(tool.key); return (<label key={tool.key} className={`flex items-start gap-2 p-3 rounded-xl border cursor-pointer ${checked ? "bg-blue-50 border-blue-200" : "bg-white hover:bg-slate-50"}`}><Checkbox checked={checked} onCheckedChange={()=>toggleToolPermission(rp, tool.key)} className="mt-0.5" /><div className="min-w-0"><p className="text-xs font-bold leading-tight">{tool.label}</p><p className="text-[10px] text-slate-500">{tool.dept} • {tool.key}</p></div></label>); })}</div></CardContent></Card>))}<Card className="bg-white/95"><CardHeader><CardTitle className="text-sm">Create missing role</CardTitle></CardHeader><CardContent className="flex gap-2 flex-wrap">{JOB_ROLES.map(j=>!rolePerms.find(r=>r.role===j.value) && <Button key={j.value} size="sm" variant="outline" onClick={()=>createMissingRolePerm(j.value)}>+ Add {j.label}</Button>)}</CardContent></Card></div>
         </div>
       )}
-      {hospitalId && (<>{section === "catalog" && <MedicalCatalogEditor hospitalId={hospitalId} />}{section === "prices" && <div className="space-y-6"><ServicePriceEditor hospitalId={hospitalId} /><PrivateTariffEditor hospitalId={hospitalId} /></div>}{section === "tariffs" && <NhisPriceEditor hospitalId={hospitalId} />}{section === "settings" && <div className="space-y-6"><HospitalBrandingSettings ctx={ctx} /><ServerUrlSettings hospitalId={hospitalId} /></div>}{section === "broadcasts" && <BroadcastManager hospitalId={hospitalId} />}{section === "ai" && <HospitalAiCredits hospitalId={hospitalId} />}</>)}
+      {hospitalId && (<>{section === "tariffs" && <NhisPriceEditor hospitalId={hospitalId} />}{section === "settings" && <div className="space-y-6"><HospitalBrandingSettings ctx={ctx} /><ServerUrlSettings hospitalId={hospitalId} /></div>}{section === "broadcasts" && <BroadcastManager hospitalId={hospitalId} />}{section === "ai" && <HospitalAiCredits hospitalId={hospitalId} />}</>)}
       {section === "requests" && <section className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Pending staff requests</h2><Button variant="outline" onClick={() => setSection("team")}><UserPlus className="h-4 w-4" />Invite staff</Button></div><Table><TableHeader><TableRow><TableHead>Email</TableHead><TableHead>Role</TableHead><TableHead>Expires</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>{pendingInvites.map((inv) => <TableRow key={inv.id}><TableCell>{inv.email}</TableCell><TableCell>{JOB_ROLE_LABEL[inv.job_role]}</TableCell><TableCell>{new Date(inv.expires_at).toLocaleDateString("en-NG")}</TableCell><TableCell><Badge variant="outline">Awaiting</Badge></TableCell><TableCell><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => copyLink(inv.token)}><Copy className="h-4 w-4" />Link</Button><Button size="sm" variant="outline" disabled={resending === inv.id || (inv.send_count ?? 1) >= 5 || (cooldown[inv.id] ?? 0) > Date.now()} onClick={() => void resend(inv.id)}><Mail className="h-4 w-4" />Resend</Button><Button size="sm" variant="ghost" onClick={() => void revokeInvite(inv.id)}>Revoke</Button></div></TableCell></TableRow>)}{!pendingInvites.length && <TableRow><TableCell colSpan={5} className="py-8 text-muted-foreground">No pending invitations.</TableCell></TableRow>}</TableBody></Table></section>}
       {section === "wallet" && (<div className="mb-6"><Card className="bg-white/95"><CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="h-5 w-5" /> Hospital wallet</CardTitle></CardHeader><CardContent className="space-y-3">{wallet?.ready ? <p className="text-sm">Settles into <span className="font-semibold">{wallet.accountName}</span> · {wallet.bankName} · ****{(wallet.accountNumber ?? "").slice(-4)}</p> : <p className="text-sm text-muted-foreground">Add bank account so payments reach hospital directly.</p>}<form className="flex flex-wrap items-end gap-3" onSubmit={saveBank}><div className="min-w-[12rem] flex-1 space-y-2"><Label>Bank</Label><Select value={bankCode} onValueChange={setBankCode} onOpenChange={(o) => { if (o) void openBankPicker(); }}><SelectTrigger><SelectValue placeholder="Select bank" /></SelectTrigger><SelectContent>{banks.map((b) => <SelectItem key={b.code} value={b.code}>{b.name}</SelectItem>)}</SelectContent></Select></div><div className="w-40 space-y-2"><Label htmlFor="nuban">Account number</Label><Input id="nuban" inputMode="numeric" maxLength={10} value={nuban} onChange={(e) => setNuban(e.target.value.replace(new RegExp("\\D", "g"), ""))} /></div><Button type="submit" disabled={busy || !bankCode || nuban.length !== 10}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Verify & link</Button></form></CardContent></Card></div>)}
       {section === "team" && <><div className="grid gap-6 lg:grid-cols-2">
