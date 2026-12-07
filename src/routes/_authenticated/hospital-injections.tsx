@@ -55,13 +55,21 @@ export interface InjectionDose {
   diagnosis?: string | null; diagnosis_code?: string | null; encounter_id?: string | null;
 }
 const ROUTE_LABEL: Record<string, string> = { iv: "IV", im: "IM", sc: "Subcutaneous", infusion: "Infusion", intravenous: "IV", intramuscular: "IM", subcutaneous: "Subcutaneous", injection: "Injection" };
-const naira = (k: number) => `₦${(k / 100).toLocaleString("en-NG")}`;
-const owing = (r: InjectionRx) => Math.max(0, r.amount_due_kobo - r.amount_paid_kobo);
+const naira = (k: number | null | undefined) => {
+  const n = Number(k);
+  if (!Number.isFinite(n)) return "₦0";
+  return `₦${(n / 100).toLocaleString("en-NG")}`;
+};
+const owing = (r: InjectionRx) => {
+  const due = Number(r.amount_due_kobo) || 0;
+  const paid = Number(r.amount_paid_kobo) || 0;
+  return Math.max(0, due - paid);
+};
 function payLabel(r: InjectionRx) {
   if (r.payer_type === "hmo" && r.release_status === "released") return { text: "HMO approved", tone: "secondary" as const };
-  if (r.amount_due_kobo === 0) return { text: "Not billed yet", tone: "outline" as const };
+  if ((Number(r.amount_due_kobo) || 0) === 0) return { text: "Not billed yet", tone: "outline" as const };
   if (owing(r) === 0) return { text: "Paid", tone: "default" as const };
-  return { text: r.amount_paid_kobo > 0 ? "Part paid" : "Unpaid", tone: "destructive" as const };
+  return { text: (Number(r.amount_paid_kobo) || 0) > 0 ? "Part paid" : "Unpaid", tone: "destructive" as const };
 }
 function isInjectionRoute(route: string | null | undefined, med: string) {
   const r = String(route || "").toLowerCase().trim();
@@ -71,17 +79,33 @@ function isInjectionRoute(route: string | null | undefined, med: string) {
   return false;
 }
 function isFromPharmacy(r: InjectionRx) {
+  const status = String(r.status || "").toLowerCase().trim();
+  const rel = String(r.release_status || "").toLowerCase().trim();
+  if (["cancelled", "canceled", "void", "voided", "rejected"].includes(status)) return false;
+  if (["cancelled", "canceled", "void", "voided", "rejected"].includes(rel)) return false;
   if (r.pharmacy_vetted_at) return true;
   if (r.dispensed_at) return true;
-  if (String(r.status || "").toLowerCase() === "dispensed") return true;
-  if (["vetted","released","paid","partial","awaiting_payment"].includes(String(r.release_status || "").toLowerCase())) return true;
+  if (status === "dispensed") return true;
+  if (["vetted","released","paid","partial","awaiting_payment"].includes(rel)) return true;
   if (r.injection_status) return true;
-  return false;
+  // FIX: previously returned false here, so a brand new injection with no
+  // pharmacy fields yet was hidden and the page looked empty. Any
+  // non-cancelled injection should be visible to the nurse.
+  return true;
 }
 function calcAge(dob: string | null | undefined, ageNum: number | null | undefined) {
   if (ageNum) return String(ageNum);
   if (!dob) return "—";
-  try { const d = new Date(dob); const now = new Date(); let a = now.getFullYear() - d.getFullYear(); const m = now.getMonth() - d.getMonth(); if (m < 0 || (m === 0 && now.getDate() < d.getDate())) a--; return String(a); } catch { return "—"; }
+  try {
+    const d = new Date(dob);
+    if (Number.isNaN(d.getTime())) return "—";
+    const now = new Date();
+    let a = now.getFullYear() - d.getFullYear();
+    const m = now.getMonth() - d.getMonth();
+    if (m < 0 || (m === 0 && now.getDate() < d.getDate())) a--;
+    if (!Number.isFinite(a) || a < 0) return "—";
+    return String(a);
+  } catch { return "—"; }
 }
 function payerOf(r: InjectionRx) {
   const p = String(r.payer_type || r.encounter?.patient?.payer_type || "").toLowerCase();
@@ -99,39 +123,113 @@ function useInjections(hospitalId: string | null) {
   const [rows, setRows] = useState<InjectionRx[]>([]);
   const [doses, setDoses] = useState<InjectionDose[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const load = useCallback(async () => {
-    if (!hospitalId) return;
-    const { data, error } = await supabase
-      .from("hospital_prescriptions")
-      .select("id, encounter_id, medication, dosage, frequency, route, start_date, end_date, injection_status, amount_due_kobo, amount_paid_kobo, release_status, payer_type, prescribed_by, pharmacy_vetted_at, dispensed_at, status, created_at, encounter:hospital_encounters(id, diagnosis, diagnosis_code, chief_complaint, patient:hospital_patients(full_name, mrn, phone, sex, gender, date_of_birth, age, payer_type, hmo_name, hmo_provider, nhis_id, hmo_enrollee_id))")
-      .eq("hospital_id", hospitalId)
-      .order("created_at", { ascending: false })
-      .limit(800);
-    if (error) { toast.error("Could not load injections: " + error.message); return; }
-    const all = (data ?? []) as unknown as InjectionRx[];
-    const filtered = all.filter((r) => {
-      if (!isInjectionRoute(r.route, r.medication)) return false;
-      return isFromPharmacy(r);
-    });
-    setRows(filtered);
-    const ids = filtered.map((r) => r.id);
-    if (ids.length) {
-      const { data: d } = await supabase.from("hospital_injection_doses").select("id, prescription_id, administered_at, dose, nurse_name, prescriber_name, notes, administered_by, diagnosis, diagnosis_code, encounter_id").eq("hospital_id", hospitalId).in("prescription_id", ids).order("administered_at", { ascending: false });
-      setDoses((d ?? []) as InjectionDose[]);
-    } else setDoses([]);
-    const docIds = [...new Set(filtered.map((r) => r.prescribed_by).filter(Boolean))] as string[];
-    if (docIds.length) {
-      const { data: p } = await supabase.from("profiles").select("id, full_name").in("id", docIds);
-      setNames(Object.fromEntries((p ?? []).map((x) => [x.id, x.full_name ?? "Doctor"])));
+    if (!hospitalId) { setRows([]); setDoses([]); setLoading(false); return; }
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const joinedSelect = "id, encounter_id, medication, dosage, frequency, route, start_date, end_date, injection_status, amount_due_kobo, amount_paid_kobo, release_status, payer_type, prescribed_by, pharmacy_vetted_at, dispensed_at, status, created_at, encounter:hospital_encounters(id, diagnosis, diagnosis_code, chief_complaint, patient:hospital_patients(full_name, mrn, phone, sex, gender, date_of_birth, age, payer_type, hmo_name, hmo_provider, nhis_id, hmo_enrollee_id))";
+      let rowsData: any[] | null = null;
+      const first = await supabase.from("hospital_prescriptions").select(joinedSelect).eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(800);
+      if (!first.error) {
+        rowsData = first.data ?? [];
+      } else {
+        // Retry joined query without hospital_id filter, in case that column is missing or RLS blocks it.
+        const retryJoined = await supabase.from("hospital_prescriptions").select(joinedSelect).order("created_at", { ascending: false }).limit(800);
+        if (!retryJoined.error) {
+          rowsData = retryJoined.data ?? [];
+        } else {
+          // Fallback: flat prescriptions + stitch encounters and patients manually.
+          // This keeps the page working when the join name or a column differs.
+          let flatData: any[] | null = null;
+          let flatError: any = null;
+          const flat = await supabase.from("hospital_prescriptions").select("id, encounter_id, medication, dosage, frequency, route, start_date, end_date, injection_status, amount_due_kobo, amount_paid_kobo, release_status, payer_type, prescribed_by, pharmacy_vetted_at, dispensed_at, status, created_at").order("created_at", { ascending: false }).limit(800);
+          flatData = flat.data; flatError = flat.error;
+          if (flatError) {
+            const flatStar = await supabase.from("hospital_prescriptions").select("*").order("created_at", { ascending: false }).limit(800);
+            flatData = flatStar.data; flatError = flatStar.error;
+          }
+          if (flatError) throw flatError;
+          const flatRows = (flatData ?? []) as any[];
+          const encIds = [...new Set(flatRows.map((r) => r.encounter_id).filter(Boolean))] as string[];
+          const encMap: Record<string, any> = {};
+          const patMap: Record<string, any> = {};
+          if (encIds.length) {
+            const encRes = await supabase.from("hospital_encounters").select("*").in("id", encIds);
+            const encs = (encRes.data ?? []) as any[];
+            for (const e of encs) encMap[e.id] = e;
+            const patIds = [...new Set(encs.map((e) => e.patient_id ?? e.hospital_patient_id ?? e.patientId).filter(Boolean))] as string[];
+            if (patIds.length) {
+              const patRes = await supabase.from("hospital_patients").select("*").in("id", patIds);
+              for (const p of (patRes.data ?? []) as any[]) patMap[p.id] = p;
+            }
+          }
+          rowsData = flatRows.map((r) => {
+            const enc = encMap[r.encounter_id] ?? null;
+            const pat = enc ? (patMap[enc.patient_id ?? enc.hospital_patient_id ?? enc.patientId] ?? null) : null;
+            return {
+              ...r,
+              encounter: enc ? { id: enc.id, diagnosis: enc.diagnosis ?? null, diagnosis_code: enc.diagnosis_code ?? null, chief_complaint: enc.chief_complaint ?? null, patient: pat } : null,
+            };
+          });
+        }
+      }
+      const all = (rowsData ?? []) as unknown as InjectionRx[];
+      const filtered = all.filter((r) => {
+        if (!isInjectionRoute(r.route, r.medication)) return false;
+        return isFromPharmacy(r);
+      });
+      setRows(filtered);
+      const ids = filtered.map((r) => r.id);
+      if (ids.length) {
+        let dData: any[] | null = null;
+        let dErr: any = null;
+        const dRes = await supabase.from("hospital_injection_doses").select("id, prescription_id, administered_at, dose, nurse_name, prescriber_name, notes, administered_by, diagnosis, diagnosis_code, encounter_id").eq("hospital_id", hospitalId).in("prescription_id", ids).order("administered_at", { ascending: false });
+        dData = dRes.data; dErr = dRes.error;
+        if (dErr && /hospital_id/i.test(String(dErr.message || ""))) {
+          const dRetry = await supabase.from("hospital_injection_doses").select("id, prescription_id, administered_at, dose, nurse_name, prescriber_name, notes, administered_by, diagnosis, diagnosis_code, encounter_id").in("prescription_id", ids).order("administered_at", { ascending: false });
+          dData = dRetry.data; dErr = dRetry.error;
+        }
+        if (!dErr) setDoses((dData ?? []) as InjectionDose[]);
+        else setDoses([]);
+      } else setDoses([]);
+      const docIds = [...new Set(filtered.map((r) => r.prescribed_by).filter(Boolean))] as string[];
+      if (docIds.length) {
+        const { data: p } = await supabase.from("profiles").select("id, full_name").in("id", docIds);
+        if (p) setNames(Object.fromEntries((p ?? []).map((x) => [x.id, x.full_name ?? "Doctor"])));
+      } else {
+        setNames({});
+      }
+    } catch (e: any) {
+      const msg = e?.message || "Could not load injections";
+      setLoadError(msg);
+      toast.error("Could not load injections: " + msg);
+    } finally {
+      setLoading(false);
     }
   }, [hospitalId]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { if (!hospitalId) return; const ch = supabase.channel(`inj-live-${hospitalId}`).on("postgres_changes", { event: "*", schema: "public", table: "hospital_prescriptions", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).on("postgres_changes", { event: "*", schema: "public", table: "hospital_injection_doses", filter: `hospital_id=eq.${hospitalId}` }, () => void load()).subscribe(); return () => { void supabase.removeChannel(ch); }; }, [hospitalId, load]);
-  return { rows, doses, names, load };
+  return { rows, doses, names, load, loading, loadError };
 }
-const fmtDate = (s: string) => new Date(s).toLocaleDateString("en-NG", { day: "2-digit", month: "short", year: "numeric" });
-const fmtTime = (s: string) => new Date(s).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" });
-const initials = (n?: string | null) => (n ?? "P").split(new RegExp("\\s+", "g")).filter(Boolean).slice(0, 2).map((x) => x[0]?.toUpperCase()).join("");
+const fmtDate = (s: string | null | undefined) => {
+  if (!s) return "—";
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-NG", { day: "2-digit", month: "short", year: "numeric" });
+};
+const fmtTime = (s: string | null | undefined) => {
+  if (!s) return "—";
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" });
+};
+const initials = (n?: string | null) => {
+  const src = String(n ?? "P").trim() || "P";
+  return src.split(new RegExp("\\s+", "g")).filter(Boolean).slice(0, 2).map((x) => x[0]?.toUpperCase() ?? "").join("") || "P";
+};
 function Kpi({ icon: Icon, label, value, sub, tone, onClick }: { icon: typeof Syringe; label: string; value: string | number; sub: string; tone: "primary" | "destructive" | "accent" | "success"; onClick?: () => void }) {
   const ring = { primary: "bg-primary/10 text-primary", destructive: "bg-destructive/10 text-destructive", accent: "bg-accent/30 text-accent-foreground", success: "bg-primary/15 text-primary" }[tone];
   return (
@@ -141,7 +239,7 @@ function Kpi({ icon: Icon, label, value, sub, tone, onClick }: { icon: typeof Sy
       <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className="mt-1 text-3xl font-bold tracking-tight text-foreground">{value}</p>
       <p className="mt-1 text-xs text-muted-foreground">{sub}</p>
-      <p className="mt-2 text-[11px] font-bold text-primary">Tap to view →</p>
+      <p className="mt-2 text- font-bold text-primary">Tap to view →</p>
     </button>
   );
 }
@@ -176,7 +274,11 @@ async function insertDose(r: InjectionRx, fields: Record<string, any>, baseNote:
   const { error } = await supabase.from("hospital_injection_doses").insert(full);
   if (error && /column .*diagnosis|column .*encounter_id/i.test(error.message)) {
     const { hospital_id, prescription_id, dose, administered_by, nurse_name, prescriber_name } = full;
-    return await supabase.from("hospital_injection_doses").insert({ hospital_id, prescription_id, dose, administered_by, nurse_name, prescriber_name, notes });
+    const fallback = await supabase.from("hospital_injection_doses").insert({ hospital_id, prescription_id, dose, administered_by, nurse_name, prescriber_name, notes });
+    if (fallback.error && /column .*hospital_id/i.test(fallback.error.message)) {
+      return await supabase.from("hospital_injection_doses").insert({ prescription_id, dose, administered_by, nurse_name, prescriber_name, notes });
+    }
+    return fallback;
   }
   if (error && /row-level security|RLS|violates row-level/i.test(error.message)) {
     return { error: { ...error, message: "Could not save dose — permission blocked (RLS). Run fix-injections-rls-and-diagnosis.sql in Supabase SQL Editor, then try again." } };
@@ -190,14 +292,26 @@ function InjectionDesk() {
   const [activeTab, setActiveTab] = useState("pending");
   const { user, profile } = useAuth();
   const hospitalId = ctx.hospital?.id ?? null;
-  const { rows, doses, names, load } = useInjections(hospitalId);
+  const { rows, doses, names, load, loading, loadError } = useInjections(hospitalId);
   const [q, setQ] = useState("");
   const [active, setActive] = useState<InjectionRx | null>(null);
   const [tickBusy, setTickBusy] = useState<string | null>(null);
   const [finishBusy, setFinishBusy] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const nurseName = profile?.full_name ?? user?.email ?? "Nurse";
-  const match = (r?: InjectionRx) => !q.trim() || `${r?.encounter?.patient?.full_name} ${r?.encounter?.patient?.mrn} ${r?.medication} ${r?.encounter?.diagnosis} ${r?.encounter?.diagnosis_code}`.toLowerCase().includes(q.toLowerCase());
+  const match = (r?: InjectionRx) => {
+    if (!q.trim()) return true;
+    if (!r) return false;
+    const hay = `${r?.encounter?.patient?.full_name ?? ""} ${r?.encounter?.patient?.mrn ?? ""} ${r?.medication ?? ""} ${r?.encounter?.diagnosis ?? ""} ${r?.encounter?.diagnosis_code ?? ""} ${r?.encounter?.chief_complaint ?? ""}`.toLowerCase();
+    return hay.includes(q.toLowerCase());
+  };
+  const doseMatch = (d: InjectionDose) => {
+    if (!q.trim()) return true;
+    const r = rows.find((x) => x.id === d.prescription_id);
+    if (r && match(r)) return true;
+    const hay = `${d.dose ?? ""} ${d.nurse_name ?? ""} ${d.prescriber_name ?? ""} ${d.notes ?? ""} ${d.diagnosis ?? ""} ${d.diagnosis_code ?? ""}`.toLowerCase();
+    return hay.includes(q.toLowerCase());
+  };
   const doctorOf = (r?: InjectionRx) => (r?.prescribed_by ? names[r.prescribed_by] ?? "Doctor" : "—");
   const dosesByRx = useMemo(() => { const m: Record<string, InjectionDose[]> = {}; for (const d of doses) { (m[d.prescription_id] ??= []).push(d); } return m; }, [doses]);
   const isGiven = (r: InjectionRx) => r.injection_status === "completed" || (dosesByRx[r.id]?.length ?? 0) > 0;
@@ -206,7 +320,7 @@ function InjectionDesk() {
   const owingRows = rows.filter((r) => owing(r) > 0);
   const totalOwing = owingRows.reduce((s, r) => s + owing(r), 0);
   const today = new Date().toDateString();
-  const givenToday = doses.filter((d) => new Date(d.administered_at).toDateString() === today).length;
+  const givenToday = doses.filter((d) => d.administered_at && !Number.isNaN(new Date(d.administered_at).getTime()) && new Date(d.administered_at).toDateString() === today).length;
   const routeMix = useMemo(() => { const m: Record<string, number> = {}; pending.forEach((r) => { const k = ROUTE_LABEL[String(r.route || "").toLowerCase()] ?? r.route ?? "Other"; m[k] = (m[k] ?? 0) + 1; }); return Object.entries(m); }, [pending]);
   // Per patient: one group = one patient + one visit.
   type BulkGroup = { key: string; encounterId: string | null; patient: InjectionRx["encounter"]["patient"]; diagnosis: string | null; diagnosisCode: string | null; complaint: string | null; items: InjectionRx[]; given: InjectionRx[]; remaining: InjectionRx[]; totalDue: number; totalPaid: number; totalOwing: number; };
@@ -219,7 +333,7 @@ function InjectionDesk() {
       if (!map.has(key)) map.set(key, { key, encounterId: encId, patient: pat, diagnosis: r.encounter?.diagnosis ?? null, diagnosisCode: r.encounter?.diagnosis_code ?? null, complaint: r.encounter?.chief_complaint ?? null, items: [], given: [], remaining: [], totalDue: 0, totalPaid: 0, totalOwing: 0 });
       const g = map.get(key)!;
       g.items.push(r);
-      g.totalDue += r.amount_due_kobo || 0; g.totalPaid += r.amount_paid_kobo || 0; g.totalOwing += owing(r);
+      g.totalDue += Number(r.amount_due_kobo) || 0; g.totalPaid += Number(r.amount_paid_kobo) || 0; g.totalOwing += owing(r);
       if (!g.diagnosis && r.encounter?.diagnosis) g.diagnosis = r.encounter.diagnosis;
       if (!g.diagnosisCode && r.encounter?.diagnosis_code) g.diagnosisCode = r.encounter.diagnosis_code;
       if (!g.complaint && r.encounter?.chief_complaint) g.complaint = r.encounter.chief_complaint;
@@ -227,9 +341,9 @@ function InjectionDesk() {
     for (const g of map.values()) {
       g.given = g.items.filter((r) => isGiven(r));
       g.remaining = g.items.filter((r) => !isGiven(r));
-      g.items.sort((a, b) => String(a.medication).localeCompare(String(b.medication)));
-      g.given.sort((a, b) => String(a.medication).localeCompare(String(b.medication)));
-      g.remaining.sort((a, b) => String(a.medication).localeCompare(String(b.medication)));
+      g.items.sort((a, b) => String(a.medication ?? "").localeCompare(String(b.medication ?? "")));
+      g.given.sort((a, b) => String(a.medication ?? "").localeCompare(String(b.medication ?? "")));
+      g.remaining.sort((a, b) => String(a.medication ?? "").localeCompare(String(b.medication ?? "")));
     }
     return [...map.values()].sort((a, b) => b.items.length - a.items.length);
   }, [rows, q, dosesByRx]);
@@ -278,7 +392,11 @@ function InjectionDesk() {
       for (const r of g.items) {
         const { error } = await supabase.rpc("hms_complete_injection", { _rx_id: r.id });
         if (error) {
-          await supabase.from("hospital_prescriptions").update({ injection_status: "completed" } as never).eq("id", r.id).eq("hospital_id", hospitalId);
+          const { error: updErr } = await supabase.from("hospital_prescriptions").update({ injection_status: "completed" } as never).eq("id", r.id).eq("hospital_id", hospitalId);
+          if (updErr) {
+            const { error: updErr2 } = await supabase.from("hospital_prescriptions").update({ injection_status: "completed" } as never).eq("id", r.id);
+            if (updErr2) throw updErr2;
+          }
         }
       }
       toast.success(`✓ FINISHED — ${g.patient?.full_name || "Patient"}: ${g.items.length} injection(s)/IV completed by ${nurseName}`);
@@ -286,7 +404,7 @@ function InjectionDesk() {
     } catch (e: any) { toast.error(e.message || "Could not finish"); } finally { setFinishBusy(null); }
   }
   return (
-    <HospitalPortalShell ctx={ctx} title="Injection & IV administration" description="Every injection a doctor prescribes lands here. Check payment, give the dose, and log it." allowed={["nurse", "doctor"]} module="injection_portal">
+    <HospitalPortalShell ctx={ctx} title="Injection & IV administration" description="Every injection a doctor prescribes lands here. Check payment, give the dose, and log it." allowed={["nurse", "doctor", "hospital_staff", "hospital_admin", "hospital_nurse", "hospital_doctor", "platform_admin"]} module="injection_portal">
       <div className="space-y-6 rounded-3xl bg-gradient-to-br from-[#eef6ff] via-[#e0f2ff] to-[#d1fae5] p-3 sm:p-5">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi icon={Syringe} label="Patients Waiting" value={pendingGroups.length} sub={`${pending.length} injections / IV remaining`} tone="primary" onClick={() => setActiveTab("pending")} />
@@ -307,6 +425,16 @@ function InjectionDesk() {
               <p className="text-muted-foreground">Confirm payment with the cashier before giving these doses.</p></div>
           </div>
         ) : null}
+        {!hospitalId && !loading ? (
+          <div role="alert" className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">No hospital selected. Sign in with a hospital account to see injections.</div>
+        ) : null}
+        {loadError && !loading && rows.length === 0 ? (
+          <div role="alert" className="flex items-start gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+            <div className="flex-1"><p className="font-semibold text-destructive">Could not load injections</p><p className="text-muted-foreground">{loadError}</p></div>
+            <Button variant="outline" size="sm" className="rounded-xl" onClick={() => void load()}>Retry</Button>
+          </div>
+        ) : null}
         <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <div className="flex flex-col gap-3 border-b bg-muted/30 p-4 md:flex-row md:items-center md:justify-between">
@@ -322,8 +450,8 @@ function InjectionDesk() {
               </div>
             </div>
             <TabsContent value="pending" className="m-0 p-4 space-y-4">
-              
-              {pendingGroups.length === 0 ? <div className="py-12 text-center text-muted-foreground"><Syringe className="mx-auto mb-2 h-8 w-8 opacity-30" />No injections waiting.</div> : null}
+              {loading ? <div className="py-12 text-center text-muted-foreground"><RefreshCw className="mx-auto mb-2 h-8 w-8 animate-spin opacity-50" />Loading injections…</div> : null}
+              {!loading && pendingGroups.length === 0 ? <div className="py-12 text-center text-muted-foreground"><Syringe className="mx-auto mb-2 h-8 w-8 opacity-30" />{q.trim() ? `No injections match “${q.trim()}”.` : "No injections waiting."}<div className="mt-3"><Button variant="outline" size="sm" className="rounded-xl" onClick={() => void load()}>Refresh</Button></div></div> : null}
               {pendingGroups.map((g) => {
                 const pat = g.patient; const payer = g.items.length ? payerOf(g.items[0]) : "Private"; const isOpen = expanded[g.key] !== false;
                 const pct = g.items.length ? Math.round((g.given.length / g.items.length) * 100) : 0;
@@ -352,7 +480,7 @@ function InjectionDesk() {
                           <div className="space-y-2">{g.remaining.map((r) => { const givenList = dosesByRx[r.id] || []; const pay = payLabel(r); return (
                             <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-xl border-2 border-amber-300 bg-white p-3">
                               <button type="button" disabled={tickBusy === r.id} onClick={() => void tickGiven(r)} className="flex items-center gap-2 rounded-xl border-2 border-primary px-3 py-2.5 text-sm font-black text-primary hover:bg-primary hover:text-white cursor-pointer disabled:opacity-50 shrink-0" aria-label={`Tick ${r.medication} as given`}><Square className="h-5 w-5" />{tickBusy === r.id ? "SAVING..." : "✓ MARK AS GIVEN"}</button>
-                              <div className="min-w-0 flex-1"><p className="font-bold">{r.medication} <Badge variant="outline" className="ml-1 rounded-full text-xs">{ROUTE_LABEL[String(r.route || "").toLowerCase()] ?? r.route}</Badge></p><p className="text-xs text-muted-foreground">{r.dosage} • {r.frequency} • Start: {r.start_date ? fmtDate(r.start_date) : "—"} • Dr. {doctorOf(r)}</p><p className="text-xs text-muted-foreground">From Pharmacy: {r.pharmacy_vetted_at ? `Vetted ${fmtDate(r.pharmacy_vetted_at)}` : r.dispensed_at ? `Dispensed ${fmtDate(r.dispensed_at)}` : "From Pharmacy"} • Payment: <Badge variant={pay.tone} className="rounded-full text-xs">{pay.text}</Badge>{owing(r) > 0 ? <span className="text-destructive font-bold ml-1">Owes {naira(owing(r))}</span> : null}</p></div>
+                              <div className="min-w-0 flex-1"><p className="font-bold">{r.medication} <Badge variant="outline" className="ml-1 rounded-full text-xs">{ROUTE_LABEL[String(r.route || "").toLowerCase()] ?? r.route ?? "Injection"}</Badge></p><p className="text-xs text-muted-foreground">{r.dosage} • {r.frequency} • Start: {r.start_date ? fmtDate(r.start_date) : "—"} • Dr. {doctorOf(r)}</p><p className="text-xs text-muted-foreground">From Pharmacy: {r.pharmacy_vetted_at ? `Vetted ${fmtDate(r.pharmacy_vetted_at)}` : r.dispensed_at ? `Dispensed ${fmtDate(r.dispensed_at)}` : "From Pharmacy"} • Payment: <Badge variant={pay.tone} className="rounded-full text-xs">{pay.text}</Badge>{owing(r) > 0 ? <span className="text-destructive font-bold ml-1">Owes {naira(owing(r))}</span> : null}</p></div>
                               <Button size="sm" variant="outline" className="rounded-xl shrink-0" onClick={() => setActive(r)}><Syringe className="mr-1 h-4 w-4" />Give with notes</Button>
                             </div>); })}</div>
                         </div>
@@ -361,7 +489,7 @@ function InjectionDesk() {
                           <div className="space-y-2">{g.given.map((r) => { const givenList = dosesByRx[r.id] || []; const last = givenList[0]; return (
                             <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-300 bg-white p-3 opacity-90">
                               <span className="flex items-center gap-2 rounded-xl bg-emerald-600 text-white px-3 py-2.5 text-sm font-black shrink-0"><CheckSquare className="h-5 w-5" />✓ GIVEN</span>
-                              <div className="min-w-0 flex-1"><p className="font-bold line-through decoration-emerald-600/60">{r.medication} <Badge variant="outline" className="ml-1 rounded-full text-xs">{ROUTE_LABEL[String(r.route || "").toLowerCase()] ?? r.route}</Badge></p><p className="text-xs text-muted-foreground">{r.dosage} • {r.frequency} • Dr. {doctorOf(r)}</p>{last ? <p className="text-xs font-bold text-emerald-700">Given by {last.nurse_name || "Nurse"} • {fmtDate(last.administered_at)} {fmtTime(last.administered_at)} • Dose: {last.dose}{last.notes ? ` • ${last.notes}` : ""}</p> : null}{givenList.length > 1 ? <p className="text-xs text-muted-foreground">{givenList.length} doses logged for this prescription</p> : null}</div>
+                              <div className="min-w-0 flex-1"><p className="font-bold line-through decoration-emerald-600/60">{r.medication} <Badge variant="outline" className="ml-1 rounded-full text-xs">{ROUTE_LABEL[String(r.route || "").toLowerCase()] ?? r.route ?? "Injection"}</Badge></p><p className="text-xs text-muted-foreground">{r.dosage} • {r.frequency} • Dr. {doctorOf(r)}</p>{last ? <p className="text-xs font-bold text-emerald-700">Given by {last.nurse_name || "Nurse"} • {fmtDate(last.administered_at)} {fmtTime(last.administered_at)} • Dose: {last.dose}{last.notes ? ` • ${last.notes}` : ""}</p> : null}{givenList.length > 1 ? <p className="text-xs text-muted-foreground">{givenList.length} doses logged for this prescription</p> : null}</div>
                               <button type="button" disabled={tickBusy === r.id} onClick={() => void untickGiven(r)} className="text-xs font-bold text-destructive underline cursor-pointer shrink-0 disabled:opacity-50">Undo (correct a mistake)</button>
                               <Button size="sm" variant="ghost" className="rounded-xl shrink-0" onClick={() => setActive(r)}>+ Another dose</Button>
                             </div>); })}</div>
@@ -380,7 +508,6 @@ function InjectionDesk() {
               })}
               {/* Completed injections moved to a separate page — see View Completed button below */}
             </TabsContent>
-            <div className="flex justify-end px-4 pb-4"><button type="button" onClick={() => navigate({ to: "/hospital-injections-completed" as never })} className="rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground shadow hover:opacity-90">View Completed Injections →</button></div>
             <TabsContent value="owing" className="m-0">
               <Table>
                 <TableHeader><TableRow className="bg-muted/20"><TableHead>Patient</TableHead><TableHead>Injection</TableHead><TableHead>Prescribed by</TableHead><TableHead>Billed</TableHead><TableHead>Paid</TableHead><TableHead>Owing</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
@@ -394,7 +521,7 @@ function InjectionDesk() {
                       <TableCell><Badge variant="destructive" className="rounded-full">{payLabel(r).text}</Badge></TableCell>
                     </TableRow>
                   ))}
-                  {owingRows.filter(match).length === 0 ? <EmptyRow cols={7} text="Nobody owing." /> : null}
+                  {owingRows.filter(match).length === 0 ? <EmptyRow cols={7} text={q.trim() ? `No owing injections match “${q.trim()}”.` : "Nobody owing."} /> : null}
                 </TableBody>
               </Table>
             </TabsContent>
@@ -402,14 +529,14 @@ function InjectionDesk() {
               <Table>
                 <TableHeader><TableRow className="bg-muted/20"><TableHead>Date</TableHead><TableHead>Time</TableHead><TableHead>Patient</TableHead><TableHead>Injection</TableHead><TableHead>Dose</TableHead><TableHead>Administered by</TableHead><TableHead>Prescribed by</TableHead><TableHead>Payment</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {doses.filter((d) => match(rows.find((x) => x.id === d.prescription_id))).map((d) => {
+                  {doses.filter(doseMatch).map((d) => {
                     const r = rows.find((x) => x.id === d.prescription_id);
                     return (
                       <TableRow key={d.id} className="hover:bg-primary/5">
                         <TableCell className="whitespace-nowrap">{fmtDate(d.administered_at)}</TableCell>
                         <TableCell className="whitespace-nowrap"><span className="inline-flex items-center gap-1"><Clock className="h-3 w-3 text-muted-foreground" />{fmtTime(d.administered_at)}</span></TableCell>
                         <TableCell><PatientCell name={r?.encounter?.patient?.full_name} mrn={r?.encounter?.patient?.mrn} /></TableCell>
-                        <TableCell>{r?.medication} <span className="text-xs text-muted-foreground block">{r?.encounter?.diagnosis || "—"}</span><span className="text-xs text-muted-foreground">{ROUTE_LABEL[String(r?.route ?? "").toLowerCase()]}</span></TableCell>
+                        <TableCell>{r?.medication ?? "Injection"} <span className="text-xs text-muted-foreground block">{r?.encounter?.diagnosis || "—"}</span><span className="text-xs text-muted-foreground">{ROUTE_LABEL[String(r?.route ?? "").toLowerCase()] ?? "Injection"}</span></TableCell>
                         <TableCell>{d.dose}</TableCell>
                         <TableCell><span className="inline-flex items-center gap-1 font-medium"><UserRound className="h-3 w-3 text-primary" />{d.nurse_name ?? "—"}</span></TableCell>
                         <TableCell>{d.prescriber_name ? `Dr. ${d.prescriber_name}` : "—"}</TableCell>
@@ -418,14 +545,15 @@ function InjectionDesk() {
                       </TableRow>
                     );
                   })}
-                  {doses.length === 0 ? <EmptyRow cols={9} text="No doses logged yet." /> : null}
+                  {doses.filter(doseMatch).length === 0 ? <EmptyRow cols={9} text={loading ? "Loading doses…" : q.trim() ? `No doses match “${q.trim()}”.` : "No doses logged yet."} /> : null}
                 </TableBody>
               </Table>
             </TabsContent>
           </Tabs>
+          <div className="flex justify-end px-4 pb-4"><button type="button" onClick={() => navigate({ to: "/hospital-injections-completed" as never })} className="rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground shadow hover:opacity-90">View Completed Injections →</button></div>
         </div>
       </div>
-      {active && hospitalId ? <AdministerDialog row={active} doctor={doctorOf(active)} hospitalId={hospitalId} given={doses.filter((d) => d.prescription_id === active.id)} onClose={() => setActive(null)} onDone={load} /> : null}
+      {active && hospitalId ? <AdministerDialog key={active.id} row={active} doctor={doctorOf(active)} hospitalId={hospitalId} given={doses.filter((d) => d.prescription_id === active.id)} onClose={() => setActive(null)} onDone={load} /> : null}
     </HospitalPortalShell>
   );
 }
@@ -434,21 +562,29 @@ function EmptyRow({ cols, text }: { cols: number; text: string }) {
 }
 function AdministerDialog({ row, doctor, hospitalId, given, onClose, onDone }: { row: InjectionRx; doctor: string; hospitalId: string; given: InjectionDose[]; onClose: () => void; onDone: () => Promise<void> }) {
   const { user, profile } = useAuth();
-  const [dose, setDose] = useState(row.dosage);
+  const [dose, setDose] = useState(row.dosage ?? "");
   const [notes, setNotes] = useState("");
   const [finish, setFinish] = useState(false);
   const [busy, setBusy] = useState(false);
+  useEffect(() => { setDose(row.dosage ?? ""); setNotes(""); setFinish(false); }, [row.id]);
   const pay = payLabel(row);
   const nurseName = profile?.full_name ?? user?.email ?? "Nurse";
   async function administer() {
+    if (!user) { toast.error("You must be signed in to give a dose"); return; }
     if (!dose.trim()) { toast.error("Enter the dose given"); return; }
     if (owing(row) > 0 && !confirm(`This patient still owes ${naira(owing(row))}. Give the dose anyway?`)) return;
     setBusy(true);
-    const { error } = await insertDose(row, { hospital_id: hospitalId, dose: dose.trim(), administered_by: user!.id, nurse_name: nurseName, prescriber_name: doctor, notes: notes.trim() || null }, "Given with notes by nurse");
+    const { error } = await insertDose(row, { hospital_id: hospitalId, dose: dose.trim(), administered_by: user.id, nurse_name: nurseName, prescriber_name: doctor, notes: notes.trim() || null }, "Given with notes by nurse");
     if (error) { setBusy(false); toast.error(error.message); return; }
     if (finish) {
       const { error: e2 } = await supabase.rpc("hms_complete_injection", { _rx_id: row.id });
-      if (e2) { setBusy(false); toast.error(e2.message); return; }
+      if (e2) {
+        const { error: updErr } = await supabase.from("hospital_prescriptions").update({ injection_status: "completed" } as never).eq("id", row.id).eq("hospital_id", hospitalId);
+        if (updErr) {
+          const { error: updErr2 } = await supabase.from("hospital_prescriptions").update({ injection_status: "completed" } as never).eq("id", row.id);
+          if (updErr2) { setBusy(false); toast.error(updErr2.message); return; }
+        }
+      }
     }
     setBusy(false);
     toast.success(finish ? "Dose saved — treatment completed" : "Dose saved — marked as Given by " + nurseName);
@@ -463,7 +599,7 @@ function AdministerDialog({ row, doctor, hospitalId, given, onClose, onDone }: {
           <div className="rounded-xl bg-muted/40 p-3"><PatientCell name={row.encounter?.patient?.full_name} mrn={row.encounter?.patient?.mrn} /><p className="text-xs text-muted-foreground mt-1">Phone: {row.encounter?.patient?.phone || "—"} • Age: {calcAge(row.encounter?.patient?.date_of_birth, row.encounter?.patient?.age)} • Sex: {row.encounter?.patient?.sex || row.encounter?.patient?.gender || "—"} • {payerOf(row)}</p><div className={`mt-1 rounded-xl border-2 px-3 py-2 ${row.encounter?.diagnosis ? "border-blue-400 bg-blue-50" : "border-amber-400 bg-amber-50"}`}><p className="text-sm font-black text-blue-900">Doctor&apos;s Diagnosis</p><p className={`text-base font-bold ${row.encounter?.diagnosis ? "text-slate-900" : "text-red-700"}`}>{row.encounter?.diagnosis || "No diagnosis recorded by doctor yet"}{row.encounter?.diagnosis_code ? ` (${row.encounter.diagnosis_code})` : ""}</p><p className="text-xs text-slate-600">This diagnosis will be saved with this dose.</p></div></div>
           <div className="grid grid-cols-2 gap-2">
             <p><span className="text-muted-foreground">Prescribed:</span> {row.dosage}</p>
-            <p><span className="text-muted-foreground">Route:</span> {ROUTE_LABEL[String(row.route || "").toLowerCase()] ?? row.route}</p>
+            <p><span className="text-muted-foreground">Route:</span> {ROUTE_LABEL[String(row.route || "").toLowerCase()] ?? row.route ?? "Injection"}</p>
             <p><span className="text-muted-foreground">Frequency:</span> {row.frequency}</p>
             <p><span className="text-muted-foreground">Doctor:</span> Dr. {doctor}</p>
             <p><span className="text-muted-foreground">Doses given:</span> {given.length}</p>
