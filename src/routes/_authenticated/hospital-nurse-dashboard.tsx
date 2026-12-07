@@ -30,6 +30,51 @@ export const Route = createFileRoute("/_authenticated/hospital-nurse-dashboard")
 type Any = Record<string, any>;
 const db = supabase as any;
 
+// ---- hospital_encounter_stage: UI label -> DB enum ----
+// Allowed DB values ONLY: reception, triage, doctor, diagnostics, review, pharmacy, billing, completed
+// There is NO "admission" / "admitted" in the enum. UI "Admission" = DB "reception".
+// Use everywhere you insert/update stage: stage: STAGE_MAP[uiStage] || uiStage
+// UI keeps showing "Admission" — Supabase only ever receives "reception".
+const STAGE_MAP: Record<string, string> = {
+  "Admission": "reception",
+  "Reception": "reception",
+  "Triage": "triage",
+  "Doctor": "doctor",
+  "Diagnostics": "diagnostics",
+  "Review": "review",
+  "Pharmacy": "pharmacy",
+  "Billing": "billing",
+  "Completed": "completed",
+  "Discharged": "completed",
+  // Task 2 aliases — same DB values, other UI spellings (lowercase / alternate words)
+  "admission": "reception",
+  "Admitted": "reception",
+  "admitted": "reception",
+  "reception": "reception",
+  "triage": "triage",
+  "doctor": "doctor",
+  "Consultation": "doctor",
+  "consultation": "doctor",
+  "Consult": "doctor",
+  "consult": "doctor",
+  "Lab": "diagnostics",
+  "lab": "diagnostics",
+  "Laboratory": "diagnostics",
+  "laboratory": "diagnostics",
+  "diagnostics": "diagnostics",
+  "review": "review",
+  "pharmacy": "pharmacy",
+  "billing": "billing",
+  "completed": "completed",
+  "discharged": "completed",
+  "Discharge": "completed",
+  "discharge": "completed",
+  "Checkout": "billing",
+  "checkout": "billing",
+  "Waiting": "reception",
+  "waiting": "reception",
+};
+
 function initials(name?: string | null) {
   return (name || "?").split(" ").filter(Boolean).slice(0, 2).map((s) => s[0]?.toUpperCase()).join("");
 }
@@ -127,7 +172,7 @@ function NurseDashboard() {
       const [st, tri, open, adm, wd, md, vt] = await Promise.all([
         db.from("hospital_staff").select("id, full_name, staff_code, department_id").eq("hospital_id", hospitalId).eq("user_id", user.id).maybeSingle(),
         db.from("hospital_encounters").select("id, created_at, chief_complaint, patient:hospital_patients(id, full_name, mrn, date_of_birth)")
-          .eq("hospital_id", hospitalId).eq("status", "open").eq("stage", "triage").order("created_at"),
+          .eq("hospital_id", hospitalId).eq("status", "open").eq("stage", STAGE_MAP["Triage"] || "triage").order("created_at"),
         db.from("hospital_encounters").select("id", { count: "exact", head: true }).eq("hospital_id", hospitalId).eq("status", "open"),
         db.from("hospital_admissions").select("id", { count: "exact", head: true }).eq("hospital_id", hospitalId).gte("admitted_at", today.toISOString()),
         db.from("hospital_wards").select("id, ward_name, total_beds, occupied_beds").eq("hospital_id", hospitalId).order("ward_name"),
@@ -194,7 +239,7 @@ function NurseDashboard() {
       const { error } = await db.from("hospital_vitals").insert(payload);
       if (error) throw error;
       if (sendToDoctor) {
-        const { error: e2 } = await db.from("hospital_encounters").update({ stage: "doctor", status: "open" }).eq("id", form.patient).eq("hospital_id", hospitalId);
+        const { error: e2 } = await db.from("hospital_encounters").update({ stage: STAGE_MAP["Doctor"] || "doctor", status: "open" }).eq("id", form.patient).eq("hospital_id", hospitalId);
         if (e2) throw e2;
       }
       toast.success(sendToDoctor ? "Vitals saved and patient sent to doctor" : "Vitals saved");
