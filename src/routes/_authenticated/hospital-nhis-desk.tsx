@@ -17,18 +17,35 @@ export const Route = createFileRoute("/_authenticated/hospital-nhis-desk")({
 function getPayer(r: any, pat: any) {
   const rp = String(r?.payer_type || "").toLowerCase().trim();
   if (rp === "hmo" || rp === "insurance" || rp === "claim") return "hmo";
-  if (rp === "nhis" || rp === "nhia" || rp.includes("nhis") || rp.includes("nhia")) return "nhis";
+  if (rp === "nhis" || rp === "nhia") return "nhis";
+  if (rp === "private" || rp === "cash" || rp === "self") return "private";
+  if (rp.includes("nhis") || rp.includes("nhia")) return "nhis";
+  if (rp.includes("hmo")) return "hmo";
+  const pp = String(pat?.payer_type || "").toLowerCase().trim();
+  if (pp === "hmo" || pp === "insurance" || pp === "claim") return "hmo";
+  if (pp === "nhis" || pp === "nhia" || pp.includes("nhis") || pp.includes("nhia")) return "nhis";
+  if (pp === "private" || pp === "cash" || pp === "self") return "private";
   const h = String(pat?.hmo_name || pat?.hmo_provider || "").toLowerCase();
-  if (h.includes("nhis") || h.includes("nhia") || pat?.nhis_id) return "nhis";
+  const hmoEnrollee = String(pat?.hmo_enrollee_id || "").trim();
+  if (hmoEnrollee && hmoEnrollee !== "-" && h && !h.includes("nhis") && !h.includes("nhia")) return "hmo";
+  if (h.includes("nhis") || h.includes("nhia")) return "nhis";
   if (h && h !== "private" && h !== "-" && h !== "") return "hmo";
-  if (pat?.hmo_enrollee_id) return "hmo";
+  if (hmoEnrollee) return "hmo";
+  if (pat?.nhis_id) return "nhis";
   return "private";
 }
 function isInNhisDesk(r: any, pat: any, kind: "PHARMACY" | "DIAGNOSTIC") {
+  // BUG FIX — NHIS drugs never dropped at Pharmacy:
+  // Old code returned FALSE for NHIS + PHARMACY. That meant:
+  //  • Vetting tab (pendingRx) excluded every NHIS drug,
+  //  • Patient page showed NO ✓ / ✕ buttons on NHIS drugs (gated by this fn),
+  //  • APPROVE ALL (approveBatch) silently skipped NHIS drugs — toPharmacy
+  //    stayed 0, so no alert, nothing saved, nhis_vetting_status stayed null.
+  //  • Pharmacy therefore never saw them as "NHIS approved".
+  // FIX: NHIS covers BOTH pharmacy + diagnostic, same as HMO.
   const payer = getPayer(r, pat);
   if (payer === "hmo") return true;
-  if (payer === "nhis" && kind === "DIAGNOSTIC") return true;
-  if (payer === "nhis" && kind === "PHARMACY") return false;
+  if (payer === "nhis") return true;
   return false;
 }
 function deptForDiag(d: any): "LAB" | "RADIOLOGY" {
@@ -42,8 +59,11 @@ function deptForDiag(d: any): "LAB" | "RADIOLOGY" {
 }
 const naira = (k: number) => `\u20A6${(k / 100).toLocaleString()}`;
 const cleanMed = (s: string) => String(s || "").replace(/\s{2,}/g, " ").trim();
+// Chief Complaint must stay EMPTY when Front Desk sends a patient to Vitals.
+// Old code wrote "NHIS/HMO Front Desk — Vitals (...)" into chief_complaint, and the
+// doctor then saw that routing label as the patient's complaint. Never write it.
+// cleanChiefComplaint also strips that legacy label from old encounters on display.
 const cleanChiefComplaint = (v: any) => { const s = String(v || "").trim(); if (!s) return ""; if (/NHIS\/HMO Front Desk/i.test(s)) return ""; return s; };
-function doctorNoteText(n: any) { const txt = String(n?.note || n?.notes || n?.content || n?.note_text || n?.text || n?.doctor_note || "").trim(); if (!txt) return ""; if (txt.startsWith("{") || txt.startsWith("[")) return ""; return txt; }
 function getAge(dob?: string | null): number | null {
   if (!dob) return null;
   const d = new Date(dob);
@@ -214,7 +234,7 @@ function NhisDesk() {
   // Treatments page filters - separate from Patients tab
   const [treatSearch, setTreatSearch] = useState("");
   const [treatPayer, setTreatPayer] = useState<"ALL" | "NHIS" | "HMO">("ALL");
-  const [treatCapture, setTreatCapture] = useState<"ALL" | "CAPTURED" | "UNCAPTURED">("UNCAPTURED");
+  const [treatCapture, setTreatCapture] = useState<"ALL" | "CAPTURED" | "UNCAPTURED">("ALL");
   const [treatPage, setTreatPage] = useState(1);
   const TREAT_PAGE_SIZE = 20;
   useEffect(() => { setTreatPage(1); }, [treatSearch, treatPayer, treatCapture, dateFrom, dateTo, dateFilterOn]);
@@ -245,8 +265,6 @@ function NhisDesk() {
     try { localStorage.setItem(capturedKey, JSON.stringify(next)); } catch {}
     try { (supabase as any).from("hospital_nhis_captured_bills").insert({ hospital_id: hospitalId, encounter_id: batch.encId, captured_by_name: staffName, total_kobo: batch.total, item_count: batch.count }).then(() => {}); } catch {}
     alert(`Bill CAPTURED for ${rec.patientName}`);
-    setSelectedEncounterId(null);
-    setTab("treatments");
   };
 
   const [regForm, setRegForm] = useState({ full_name: "", mrn: "", nhis_id: "", hmo_name: "", hmo_provider: "", hmo_enrollee_id: "", phone: "", gender: "Female", date_of_birth: "", payer_type: "nhis", address: "", next_of_kin_name: "", next_of_kin_phone: "", next_of_kin_relationship: "Spouse", next_of_kin_address: "" });
@@ -261,29 +279,78 @@ function NhisDesk() {
   const [vitalsBusy, setVitalsBusy] = useState<string | null>(null);
 
   const sendToVitals = async (patient: any, opts?: { silent?: boolean }) => {
-    if (!hospitalId || !patient?.id) { if (!opts?.silent) alert("Select a patient first"); return null; }
-    if (isOverAgeDependant(patient)) { if (!opts?.silent) alert(`⛔ ${patient.full_name} is ${overAgeLabel(patient)} — NHIS/NHIA CHILD dependant over 18 is NOT eligible. Spouse has no age limit.`); return null; }
+    if (!hospitalId || !patient?.id) {
+      if (!opts?.silent) alert("Select a patient first");
+      return null;
+    }
+    if (isOverAgeDependant(patient)) {
+      if (!opts?.silent) {
+        alert(`⛔ ${patient.full_name} is ${overAgeLabel(patient)} — NHIS/NHIA CHILD dependant over 18 is NOT eligible. Spouse has no age limit.`);
+      }
+      return null;
+    }
     setVitalsBusy(patient.id);
     try {
-      const { data: existing } = await supabase.from("hospital_encounters").select("id").eq("hospital_id", hospitalId).eq("hospital_patient_id", patient.id).gte("created_at", `${todayStr}T00:00:00`).in("stage", ["triage", "vitals", "waiting_vitals", "waiting_triage"]).limit(1).maybeSingle();
-      if (existing?.id) { markSentToVitals(patient.id); if (!opts?.silent) alert(`✓ ${patient.full_name} is already in Vitals queue today.`); return existing.id; }
+      const { data: existing } = await supabase
+        .from("hospital_encounters")
+        .select("id")
+        .eq("hospital_id", hospitalId)
+        .eq("hospital_patient_id", patient.id)
+        .gte("created_at", `${todayStr}T00:00:00`)
+        .in("stage", ["triage", "vitals", "waiting_vitals", "waiting_triage"])
+        .limit(1)
+        .maybeSingle();
+      if (existing?.id) {
+        markSentToVitals(patient.id);
+        if (!opts?.silent) alert(`✓ ${patient.full_name} is already in Vitals queue today.`);
+        return existing.id;
+      }
       const payer = getPayer({ payer_type: patient.payer_type }, patient);
-      const { data, error } = await supabase.from("hospital_encounters").insert({ hospital_id: hospitalId, hospital_patient_id: patient.id, stage: "triage", status: "waiting_vitals", chief_complaint: `NHIS/HMO Front Desk — Vitals (${payer.toUpperCase()})`, payer_type: payer, created_by: staffName } as any).select("id").single();
+      // chief_complaint stays null — nurse/doctor fills the real complaint.
+      // Do NOT write a Front Desk label here.
+      const { data, error } = await supabase
+        .from("hospital_encounters")
+        .insert({
+          hospital_id: hospitalId,
+          hospital_patient_id: patient.id,
+          stage: "triage",
+          status: "waiting_vitals",
+          chief_complaint: null,
+          payer_type: payer,
+          created_by: staffName,
+        } as any)
+        .select("id")
+        .single();
       if (error) throw error;
       markSentToVitals(patient.id);
       if (!opts?.silent) alert(`✓ ${patient.full_name} sent to Vitals / Triage.`);
       await load();
       return data?.id ?? null;
-    } catch (e: any) {
+    } catch (e) {
       try {
-        const { data, error } = await supabase.from("hospital_encounters").insert({ hospital_id: hospitalId, hospital_patient_id: patient.id, stage: "triage", chief_complaint: "NHIS/HMO Front Desk — Vitals" } as any).select("id").single();
+        // chief_complaint stays null — see above.
+        const { data, error } = await supabase
+          .from("hospital_encounters")
+          .insert({
+            hospital_id: hospitalId,
+            hospital_patient_id: patient.id,
+            stage: "triage",
+            chief_complaint: null,
+          } as any)
+          .select("id")
+          .single();
         if (error) throw error;
         markSentToVitals(patient.id);
         if (!opts?.silent) alert(`✓ ${patient.full_name} sent to Vitals / Triage.`);
         await load();
         return data?.id ?? null;
-      } catch (e2: any) { if (!opts?.silent) alert(`❌ Could not send to Vitals: ${e2.message || e.message}`); return null; }
-    } finally { setVitalsBusy(null); }
+      } catch (e2) {
+        if (!opts?.silent) alert(`❌ Could not send to Vitals: ${(e2 as any).message || (e as any).message}`);
+        return null;
+      }
+    } finally {
+      setVitalsBusy(null);
+    }
   };
 
   // ---- HOSPITAL NUMBER: next number preview + unified counting (NHIS + HMO + Private) ----
@@ -292,14 +359,17 @@ function NhisDesk() {
   // at the same time still get different numbers.
   // Serial next numbers: COUNT + 1. `used` is only for collision-skipping, never for MAX.
   const getNextHospitalNos = async (dependantCount: number): Promise<{ principalNo: string; dependantNos: string[] }> => {
+    // SERIAL ONLY — first-free-serial, never COUNT+1, never MAX.
+    // WHY: COUNT+1 trusts the count. If the count is stale / wrong (or the
+    // deployed bundle still uses MAX), one junk row like VH/420992 makes the
+    // next number VH/420993. First-free starts at 1 and finds the first
+    // unused serial VH/000001..VH/099999, so junk can never become the next number.
+    // Serial = VH/0xxxxx (0-99999). Junk = VH/420992, VH/649045, NHIS-... — ignored.
     const used = new Set<number>();
-    const add = (v: any) => { const n = parseHospitalNo(v); if (n !== null) used.add(n); };
+    const add = (v: any) => { const n = parseHospitalNo(v); if (n !== null && n < 100000) used.add(n); };
     Object.values(patMap || {}).forEach((p: any) => { add(hospitalNoOf(p)); add(p?.mrn); });
-    let totalCount = Object.keys(patMap || {}).length;
     if (hospitalId) {
       try {
-        const c: any = await supabase.from("hospital_patients").select("id", { count: "exact", head: true }).eq("hospital_id", hospitalId);
-        if (typeof c?.count === "number") totalCount = c.count;
         let rows: any[] | null = null;
         const first: any = await supabase.from("hospital_patients").select("mrn,hospital_file_number").eq("hospital_id", hospitalId).limit(5000);
         if (first?.error && String(first.error.message || "").toLowerCase().includes("column")) {
@@ -309,9 +379,9 @@ function NhisDesk() {
         (rows || []).forEach((r: any) => { add(r?.mrn); add(r?.hospital_file_number); add(r?.hospital_number); });
       } catch {}
     }
-    // Serial: first free number at/after COUNT+1. Junk like VH/649045 is in `used`
-    // but never becomes the next number, because we start from COUNT, not MAX.
-    let cursor = totalCount + 1;
+    // First free serial starting at 1. Junk (>=100000) is never in `used`,
+    // so it can never be returned. COUNT is never used.
+    let cursor = 1;
     const take = () => { while (used.has(cursor)) cursor += 1; const n = cursor; used.add(n); cursor += 1; return formatHospitalNo(n); };
     const principalNo = take();
     const dependantNos: string[] = [];
@@ -320,10 +390,18 @@ function NhisDesk() {
   };
 
 
+  // REGISTER — ROOT CAUSE NOTE (Nov 2026 bug: "NHIS ID and permission code are required"):
+  // There is NO validation in this file that requires NHIS ID or any code. Only Full Name is required.
+  // That alert was the DATABASE rejecting the insert (a CHECK constraint / trigger on
+  // hospital_patients that demands nhis_id + authorization_code). The old file then renamed
+  // "authorization" -> "permission" in the error, hiding the true source.
+  // THE FIX IS SQL: run fix-nhis-register-block.sql in Supabase — it drops that CHECK / trigger
+  // and makes nhis_id / hmo_enrollee_id / authorization_code nullable. After that, this same
+  // register button saves a patient with NO NHIS ID and NO code at all.
   const registerPatient = async () => {
     if (!hospitalId) { alert("No hospital selected"); return; }
     if (!regForm.full_name.trim()) { alert("Enter patient full name"); return; }
-    // NO authorization check here, ever. NO "NHIS ID and authorization code are required".
+    // NO authorization check here, ever. No combined ID + auth-code requirement.
     // The ONLY required field is Full Name. NHIS ID / HMO Enrollee ID are never required,
     // so a filled-in NHIS ID can never be "already captured" and still throw a required error.
     // If this NHIS / HMO ID is already registered, do NOT insert a duplicate and do NOT
@@ -349,8 +427,8 @@ function NhisDesk() {
     const overAgeDeps = regForm.payer_type === "nhis" ? validDeps.filter(d => isChildDependant({ relationship: d.relationship }) && (getAge(d.date_of_birth) ?? 0) > 18) : [];
     if (overAgeDeps.length > 0) { const ok = confirm(`⚠ ${overAgeDeps.map(d => `${d.full_name} (${getAge(d.date_of_birth)} yrs)`).join(", ")} is a CHILD dependant over 18. NHIS CHILD dependants over 18 will be flagged OVER AGE. Spouse dependants have NO age limit. Save anyway?`); if (!ok) return; }
     setRegBusy(true); setRegMsg("");
-    // ONE serial sequence: NHIS + HMO + Private all count together. Next = COUNT + 1.
-    // Hospital No. is fully automatic, never typed, never shown. Serial: COUNT + 1.
+    // ONE serial sequence: NHIS + HMO + Private all count together. Next = first-free serial.
+    // Hospital No. is fully automatic, never typed, never shown. Serial: first-free.
     let hospitalNos: { principalNo: string; dependantNos: string[] };
     try { hospitalNos = await getNextHospitalNos(validDeps.length); }
     catch {
@@ -366,30 +444,35 @@ function NhisDesk() {
       if (String(error.message).toLowerCase().includes("column") || String(error.message).toLowerCase().includes("schema")) {
         const { next_of_kin_name, next_of_kin_phone, next_of_kin_relationship, next_of_kin_address, is_principal, is_dependant, hospital_file_number, ...base } = payload;
         const retry = await supabase.from("hospital_patients").insert(base).select("*").single();
-        if (retry.error) { setRegBusy(false); setRegMsg(`❌ ${String(retry.error.message).replace(/authorization/gi, "permission")}`); alert(String(retry.error.message).replace(/authorization/gi, "permission")); return; }
+        if (retry.error) { setRegBusy(false); setRegMsg(`❌ ${String(retry.error.message)}`); alert(`Database blocked this registration: ${String(retry.error.message)} — Run fix-nhis-register-block.sql in Supabase to remove the database block, then try again.`); return; }
         await afterPrincipalRegistered(retry.data, validDeps, hospitalNos);
         return;
       }
-      setRegBusy(false); setRegMsg(`❌ ${String(error.message).replace(/authorization/gi, "permission")}`); alert(String(error.message).replace(/authorization/gi, "permission")); return;
+      setRegBusy(false); setRegMsg(`❌ ${String(error.message)}`); alert(`Database blocked this registration: ${String(error.message)} — Run fix-nhis-register-block.sql in Supabase to remove the database block, then try again.`); return;
     }
     await afterPrincipalRegistered(principal, validDeps, hospitalNos);
   };
   const afterPrincipalRegistered = async (principal: any, validDeps: DependantDraft[], hospitalNos?: { principalNo: string; dependantNos: string[] }) => {
     let depCount = 0; let insertedDeps: any[] = [];
     if (validDeps.length > 0 && principal?.id) {
-      const depRows = validDeps.map((d, i) => { const depId = String((d as any).id_number || "").trim(); const isNhisPayer = String(principal.payer_type || "").toLowerCase() === "nhis"; const depNhisId = isNhisPayer ? (depId || principal.nhis_id) : principal.nhis_id; const depHmoId = !isNhisPayer ? (depId || principal.hmo_enrollee_id) : principal.hmo_enrollee_id; const depNo = hospitalNos?.dependantNos?.[i] || formatHospitalNo((parseHospitalNo(principal.mrn) ?? 0) + i + 1); return { hospital_id: hospitalId, full_name: d.full_name.trim(), mrn: depNo, hospital_file_number: depNo, payer_type: principal.payer_type, nhis_id: depNhisId, hmo_name: principal.hmo_name, hmo_provider: principal.hmo_provider, hmo_enrollee_id: depHmoId, phone: d.phone.trim() || principal.phone || null, gender: d.gender || null, date_of_birth: d.date_of_birth || null, address: principal.address || null, next_of_kin_name: principal.next_of_kin_name || regForm.next_of_kin_name.trim() || null, next_of_kin_phone: principal.next_of_kin_phone || regForm.next_of_kin_phone.trim() || null, next_of_kin_relationship: principal.next_of_kin_relationship || regForm.next_of_kin_relationship || null, next_of_kin_address: principal.next_of_kin_address || regForm.next_of_kin_address.trim() || null, principal_id: principal.id, principal_patient_id: principal.id, parent_patient_id: principal.id, is_principal: false, is_dependant: true, relationship_to_principal: d.relationship, dependant_relationship: d.relationship }; });
+      const depRows = validDeps.map((d, i) => { const depId = String((d as any).id_number || "").trim(); const isNhisPayer = String(principal.payer_type || "").toLowerCase() === "nhis"; const depNhisId = isNhisPayer ? (depId || principal.nhis_id) : null; const depHmoId = !isNhisPayer ? (depId || principal.hmo_enrollee_id) : null; const depNo = hospitalNos?.dependantNos?.[i] || formatHospitalNo((parseHospitalNo(principal.mrn) ?? 0) + i + 1); return { hospital_id: hospitalId, full_name: d.full_name.trim(), mrn: depNo, hospital_file_number: depNo, payer_type: principal.payer_type, nhis_id: depNhisId, hmo_name: principal.hmo_name, hmo_provider: principal.hmo_provider, hmo_enrollee_id: depHmoId, phone: d.phone.trim() || principal.phone || null, gender: d.gender || null, date_of_birth: d.date_of_birth || null, address: principal.address || null, next_of_kin_name: principal.next_of_kin_name || regForm.next_of_kin_name.trim() || null, next_of_kin_phone: principal.next_of_kin_phone || regForm.next_of_kin_phone.trim() || null, next_of_kin_relationship: principal.next_of_kin_relationship || regForm.next_of_kin_relationship || null, next_of_kin_address: principal.next_of_kin_address || regForm.next_of_kin_address.trim() || null, principal_id: principal.id, principal_patient_id: principal.id, parent_patient_id: principal.id, is_principal: false, is_dependant: true, relationship_to_principal: d.relationship, dependant_relationship: d.relationship }; });
       const { data, error: depErr } = await supabase.from("hospital_patients").insert(depRows).select("*");
       if (depErr) {
         const baseRows = depRows.map(({ principal_id, principal_patient_id, parent_patient_id, is_principal, is_dependant, relationship_to_principal, dependant_relationship, next_of_kin_name, next_of_kin_phone, next_of_kin_relationship, next_of_kin_address, hospital_file_number, ...rest }: any) => rest);
         const retry = await supabase.from("hospital_patients").insert(baseRows).select("*");
         if (retry.error) { setRegMsg(`⚠ Principal registered, but dependants failed: ${retry.error.message}`); } else { depCount = retry.data?.length || 0; insertedDeps = retry.data || []; }
       } else { depCount = data?.length || 0; insertedDeps = data || []; }
-      const eligibleDeps = insertedDeps.filter((d: any) => !isOverAgeDependant(d));
-      if (eligibleDeps.length > 0) { const sendDeps = confirm(`✓ Principal + ${depCount} dependant(s) registered. Send dependants to Vitals as well?`); if (sendDeps) { for (const dep of eligibleDeps) await sendToVitals(dep, { silent: true }); } }
+      // NO AUTO-SEND — DO NOT SEND HERE.
+      // Registration must ONLY save patient rows. It must NEVER create an
+      // encounter or call sendToVitals() for principal or dependants.
+      // The patient stays in the Front Desk list until staff manually clicks
+      // "Send to Vitals" (success message button, or Front Desk list button).
+      // Previously this block popped confirm("Send dependants to Vitals?") and
+      // auto-sent them on OK — that is the bug being fixed. Deleted.
     }
     setRegBusy(false); setLastRegisteredId(principal?.id || null);
     const depNosText = insertedDeps.length > 0 ? ` — Dependants: ${insertedDeps.map((d: any) => `${d.full_name}`).join(", ")}` : "";
-    setRegMsg(`✓ ${principal.full_name} registered (${String(principal.payer_type || regForm.payer_type).toUpperCase()})${depCount ? ` + ${depCount} dependant(s) — Next of Kin inherited.` : ""}${depNosText} — Now send to Vitals below.`);
+    setRegMsg(`✓ ${principal.full_name} registered (${String(principal.payer_type || regForm.payer_type).toUpperCase()})${depCount ? ` + ${depCount} dependant(s) — Next of Kin inherited.` : ""}${depNosText} — NOT sent. Patient stays in Front Desk list. Send to Vitals only when you click "Send to Vitals".`);
     setDependants([]); await load();
   };
 
@@ -436,7 +519,7 @@ function NhisDesk() {
   // ---- CAPTURE TREATMENT + NOTIFY HMO ----
   const captureTreatment = async (batch: any) => {
     if (!batch) return;
-    if (isTreatmentCaptured(batch.encId)) { alert(`Already captured by ${getCapturedTreatment(batch.encId)?.capturedBy || "staff"} — see Captured Treatments.`); return; }
+    if (isTreatmentCaptured(batch.encId)) { alert(`Already captured — see Captured Treatments.`); return; }
     const hmoName = batch.pat?.hmo_name || batch.pat?.hmo_provider || (batch.payer === "nhis" ? "NHIS / NHIA" : "HMO");
     const rec: CapturedTreatment = { encId: batch.encId, capturedBy: staffName, capturedAt: new Date().toISOString(), notifiedToHmo: true, notifiedAt: new Date().toISOString(), hmoName, patientName: batch.pat?.full_name || "Patient", payer: batch.payer, mrn: batch.pat?.mrn || "—", enrolleeId: batch.payer === "nhis" ? (batch.pat?.nhis_id || "—") : (batch.pat?.hmo_enrollee_id || batch.pat?.nhis_id || "—"), total: batch.total, count: batch.count };
     const next = [rec, ...capturedTreatments];
@@ -445,9 +528,7 @@ function NhisDesk() {
     try { await (supabase as any).from("hospital_nhis_captured_treatments").insert({ hospital_id: hospitalId, encounter_id: batch.encId, patient_id: batch.pat?.id || null, patient_name: rec.patientName, mrn: rec.mrn, enrollee_id: rec.enrolleeId, payer: rec.payer, hmo_name: hmoName, captured_by_name: staffName, captured_at: rec.capturedAt, notified_to_hmo: true, notified_at: rec.notifiedAt, total_kobo: rec.total, item_count: rec.count }); } catch {}
     // Also keep old Captured Bills in sync so Claims still sees it
     try { const oldRec: Captured = { encId: batch.encId, capturedBy: staffName, capturedAt: rec.capturedAt, total: rec.total, count: rec.count, patientName: rec.patientName, payer: rec.payer, mrn: rec.mrn }; if (!isCaptured(batch.encId)) { const nl = [oldRec, ...capturedList]; setCapturedList(nl); try { localStorage.setItem(capturedKey, JSON.stringify(nl)); } catch {} } } catch {}
-    alert(`✓ Treatment CAPTURED by ${staffName} and NOTIFIED to ${hmoName} for ${rec.patientName}.`);
-    setSelectedEncounterId(null);
-    setTab("treatments");
+    alert(`✓ Treatment CAPTURED and NOTIFIED to ${hmoName} for ${rec.patientName}.`);
     await load();
   };
   const unCaptureTreatment = (encId: string) => {
@@ -476,7 +557,7 @@ function NhisDesk() {
         const res = await fetch(eligApiUrl.trim(), { method: "POST", headers: { "Content-Type": "application/json", ...(eligApiKey.trim() ? { Authorization: `Bearer ${eligApiKey.trim()}` } : {}) }, body: JSON.stringify({ hospital_id: hospitalId, patient_id: pat.id, mrn: pat.mrn, member_id: memberId, nhis_id: pat.nhis_id, hmo_enrollee_id: pat.hmo_enrollee_id, payer: eligPayer, hmo_name: payerName, checked_by: staffName }) });
         const j = await res.json().catch(() => ({}));
         if (res.ok) result = { source: "HMO/NHIS API (LIVE)", status: String(j.status || j.eligibility || j.eligible || "ELIGIBLE").toUpperCase(), apiRaw: j, memberId, payerName, checkedAt: new Date().toISOString(), checkedBy: staffName, message: j.message || j.reason || "Verified via live HMO/NHIS API." };
-      } catch (e: any) { result = { source: "HMO/NHIS API - FAILED, fallback to local check", status: "API ERROR", message: `Live API call failed: ${e.message}. Showing local check below. Connect the correct API URL / Key and try again.`, memberId, payerName, checkedAt: new Date().toISOString(), checkedBy: staffName }; }
+      } catch (e) { result = { source: "HMO/NHIS API - FAILED, fallback to local check", status: "API ERROR", message: `Live API call failed: ${(e as any).message}. Showing local check below. Connect the correct API URL / Key and try again.`, memberId, payerName, checkedAt: new Date().toISOString(), checkedBy: staffName }; }
     }
     // 2) Local check - always runs if no API or API failed
     if (!result || result.status === "API ERROR") {
@@ -511,7 +592,7 @@ function NhisDesk() {
       const itemsDiag = diag.filter((d: any) => d.encounter_id === encId).map(normDiag);
       let payer = "private";
       for (const r of [...rx, ...diag.filter((d: any) => d.encounter_id === encId)]) { const pp = getPayer(r, pat); if (pp === "hmo" || pp === "nhis") { payer = pp; break; } }
-      if (payer === "private" && pat) { const h = String(pat.hmo_name || pat.hmo_provider || "").toLowerCase(); if (h.includes("nhis") || h.includes("nhia") || pat.nhis_id) payer = "nhis"; else if (h && h !== "private") payer = "hmo"; }
+      if (payer === "private" && pat && !String(pat.payer_type || "").trim()) { const h = String(pat.hmo_name || pat.hmo_provider || "").toLowerCase(); if (h.includes("nhis") || h.includes("nhia")) payer = "nhis"; else if (h && h !== "private") payer = "hmo"; else if (pat.hmo_enrollee_id) payer = "hmo"; else if (pat.nhis_id) payer = "nhis"; }
       if (payer !== "nhis" && payer !== "hmo") return null;
       const total = itemsRx.reduce((tt: number, r: any) => tt + (Number(r.price_kobo || 0) * (Number(r.total_qty) || 1)), 0);
       const due = itemsRx.reduce((tt: number, r: any) => tt + (r.amount_due_kobo || 0), 0);
@@ -556,16 +637,15 @@ function NhisDesk() {
   const treatmentsFiltered = useMemo(() => {
     return treatmentsAll.filter((b: any) => {
       if (treatPayer !== "ALL" && b.payer.toUpperCase() !== treatPayer) return false;
-      const cap = isTreatmentCaptured(b.encId) || isCaptured(b.encId);
+      const cap = isTreatmentCaptured(b.encId);
       if (treatCapture === "CAPTURED" && !cap) return false;
       if (treatCapture === "UNCAPTURED" && cap) return false;
-      if (treatCapture === "ALL" && cap) return false;
       if (!inDateRange(b.created_at)) return false;
       if (!treatSearch) return true;
       const q = treatSearch.toLowerCase();
       return `${b.pat?.full_name || ""} ${b.pat?.mrn || ""} ${b.pat?.nhis_id || ""} ${b.pat?.hmo_enrollee_id || ""} ${b.pat?.hmo_name || ""} ${b.enc?.diagnosis || ""}`.toLowerCase().includes(q);
     });
-  }, [treatmentsAll, treatPayer, treatCapture, treatSearch, dateFrom, dateTo, dateFilterOn, capturedTreatments, capturedList]);
+  }, [treatmentsAll, treatPayer, treatCapture, treatSearch, dateFrom, dateTo, dateFilterOn, capturedTreatments]);
   const treatTotalPages = Math.max(1, Math.ceil(treatmentsFiltered.length / TREAT_PAGE_SIZE));
   const treatPageSafe = Math.min(treatPage, treatTotalPages);
   const treatPageRows = treatmentsFiltered.slice((treatPageSafe - 1) * TREAT_PAGE_SIZE, treatPageSafe * TREAT_PAGE_SIZE);
@@ -619,16 +699,24 @@ function NhisDesk() {
   async function vetRx(id: string, action: "approve" | "reject", note: string) {
     const rpcErr = await tryRpcs([{ fn: "hms_vet_prescription", params: { _prescription_id: id, _hospital_id: hospitalId, _action: action, _note: note, _reason: note } }]);
     if (rpcErr && !isMissingFn(String((rpcErr as any)?.message || ""))) return rpcErr as any;
-    if (action === "approve") return (await supabase.from("hospital_prescriptions").update({ nhis_vetting_status: "approved", vetting_note: note, vetted_at: new Date().toISOString(), status: "active", release_status: "vetted" } as never).eq("id", id)).error;
-    return (await supabase.from("hospital_prescriptions").update({ nhis_vetting_status: "rejected", vetting_note: note, vetted_at: new Date().toISOString(), status: "requires_doctor_review", release_status: "awaiting_vetting" } as never).eq("id", id)).error;
+    const row = (rx as any[]).find((x: any) => x.id === id) || null;
+    const enc = row ? (encMap as any)[row.encounter_id] : null;
+    const pat = enc?.patient || (row ? (patMap as any)[row.hospital_patient_id || enc?.hospital_patient_id] : null);
+    const payer = getPayer(row || {}, pat);
+    const isHmo = payer === "hmo";
+    if (action === "approve") { const upd: any = { nhis_vetting_status: "approved", vetting_note: note, vetted_at: new Date().toISOString(), status: "active", release_status: "vetted" }; if (isHmo) upd.hmo_approval_status = "approved"; else upd.nhis_approval_status = "approved"; return (await supabase.from("hospital_prescriptions").update(upd as never).eq("id", id)).error; }
+    const upd2: any = { nhis_vetting_status: "rejected", vetting_note: note, vetted_at: new Date().toISOString(), status: "requires_doctor_review", release_status: "awaiting_vetting" }; if (isHmo) upd2.hmo_approval_status = "rejected"; else upd2.nhis_approval_status = "rejected"; return (await supabase.from("hospital_prescriptions").update(upd2 as never).eq("id", id)).error;
   }
   async function vetDiag(id: string, action: "approve" | "reject", note: string) {
     const rpcErr = await tryRpcs([{ fn: "hms_vet_diagnostic_order", params: { _order_id: id, _hospital_id: hospitalId, _action: action, _note: note, _reason: note } }]);
     if (rpcErr && !isMissingFn(String((rpcErr as any)?.message || ""))) return rpcErr as any;
-    if (action === "approve") return (await supabase.from("hospital_diagnostic_orders").update({ nhis_vetting_status: "approved", vetting_note: note, vetted_at: new Date().toISOString(), status: "approved" } as never).eq("id", id)).error;
-    return (await supabase.from("hospital_diagnostic_orders").update({ nhis_vetting_status: "rejected", vetting_note: note, vetted_at: new Date().toISOString(), status: "rejected" } as never).eq("id", id)).error;
+    const row = (diag as any[]).find((x: any) => x.id === id) || null;
+    const pat = row ? ((patMap as any)[row.hospital_patient_id || row.patient_id] || (encMap as any)[row.encounter_id]?.patient) : null;
+    const isHmo = getPayer(row || {}, pat) === "hmo";
+    if (action === "approve") { const upd: any = { nhis_vetting_status: "approved", vetting_note: note, vetted_at: new Date().toISOString(), status: "approved" }; if (isHmo) upd.hmo_approval_status = "approved"; else upd.nhis_approval_status = "approved"; return (await supabase.from("hospital_diagnostic_orders").update(upd as never).eq("id", id)).error; }
+    const upd2: any = { nhis_vetting_status: "rejected", vetting_note: note, vetted_at: new Date().toISOString(), status: "rejected" }; if (isHmo) upd2.hmo_approval_status = "rejected"; else upd2.nhis_approval_status = "rejected"; return (await supabase.from("hospital_diagnostic_orders").update(upd2 as never).eq("id", id)).error;
   }
-  const approveRx = async (r: any) => { setBusy(r.id); const error = await vetRx(r.id, "approve", "Approved by NHIS Desk (HMO)"); if (error) alert(error.message); else { await load(); alert(`✓ Approved → PHARMACY — Sent to Pharmacy, not back to Doctor.`); } setBusy(null); };
+  const approveRx = async (r: any) => { setBusy(r.id); const error = await vetRx(r.id, "approve", "Approved by NHIS Desk"); if (error) alert(error.message); else { await load(); alert(`✓ Approved → PHARMACY — Sent to Pharmacy, not back to Doctor.`); } setBusy(null); };
   const rejectRx = async (r: any) => { const reason = prompt("Reject reason?", "Not covered by HMO"); if (!reason) return; setBusy(r.id); const error = await vetRx(r.id, "reject", reason); if (error) alert(error.message); else await load(); setBusy(null); };
   const approveDiag = async (r: any) => { const dept = deptForDiag(r); setBusy(r.id); const error = await vetDiag(r.id, "approve", "Approved by NHIS Desk"); if (error) alert(error.message); else { await load(); alert(`✓ Approved → ${dept} — Sent to ${dept === "RADIOLOGY" ? "Radiology" : "Lab"}, not back to Doctor.`); } setBusy(null); };
   const rejectDiag = async (r: any) => { const reason = prompt("Reject reason?", "Not covered"); if (!reason) return; setBusy(r.id); const error = await vetDiag(r.id, "reject", reason); if (error) alert(error.message); else await load(); setBusy(null); };
@@ -636,7 +724,7 @@ function NhisDesk() {
     if (!batch) return; setBusy(batch.encId); let toPharmacy = 0; let toLab = 0; let toRadio = 0;
     for (const r of batch.itemsRx) { if (!isInNhisDesk(r, batch.pat, "PHARMACY")) continue; if (isVetted(r)) continue; const e = await vetRx(r.id, "approve", "Approved by NHIS Desk - batch"); if (!e) toPharmacy++; }
     for (const d of batch.itemsDiag) { if (!isInNhisDesk(d, batch.pat, "DIAGNOSTIC")) continue; if (isVetted(d)) continue; const dept = deptForDiag(d); const e = await vetDiag(d.id, "approve", "Approved by NHIS Desk - batch"); if (!e) { if (dept === "RADIOLOGY") toRadio++; else toLab++; } }
-    setBusy(null); await load(); const parts: string[] = []; if (toPharmacy) parts.push(`${toPharmacy} → Pharmacy`); if (toLab) parts.push(`${toLab} → Lab`); if (toRadio) parts.push(`${toRadio} → Radiology`); if (parts.length) alert(`✓ Approved — Sent to departments, NOT back to Doctor: ${parts.join(", ")}`);
+    setBusy(null); await load(); const parts: string[] = []; if (toPharmacy) parts.push(`${toPharmacy} → Pharmacy`); if (toLab) parts.push(`${toLab} → Lab`); if (toRadio) parts.push(`${toRadio} → Radiology`); if (parts.length) alert(`✓ Approved — Sent to departments, NOT back to Doctor: ${parts.join(", ")}`); else alert("Nothing was approved — all items in this visit were already vetted, rejected, or had no pending items. Check the drug table for their status.");
   };
   const tabs = [["frontdesk", "🏥 NHIS Front Desk"], ["vetting", "🔍 Vetting"], ["dashboard", "📊 Dashboard"], ["patients", "👥 NHIS / HMO Patients"], ["treatments", "📋 Captured Treatments"], ["history", "📜 Approval History"], ["captured", "🧾 Captured Bills"], ["register", "➕ Register Patient"], ["eligibility", "✅ Eligibility"], ["claims", "📋 Claims"], ["hmo", "🏥 HMO List"], ["copay", "💳 Copay"], ["reports", "📈 Reports"]];
   const counts = { PHARMACY: pendingAll.filter((r: any) => r._dept === "PHARMACY").length, LAB: pendingAll.filter((r: any) => r._dept === "LAB").length, RADIOLOGY: pendingAll.filter((r: any) => r._dept === "RADIOLOGY").length };
@@ -684,7 +772,7 @@ function NhisDesk() {
             <div className="border rounded-xl p-3 bg-blue-50">
               <div className="font-bold">Visit</div>
               <div className="mt-1">Date: {b.created_at ? new Date(b.created_at).toLocaleString() : "—"}</div>
-              <div className="mt-1">Chief Complaint: {enc?.chief_complaint || "—"}</div>
+              <div className="mt-1">Chief Complaint: {cleanChiefComplaint(enc?.chief_complaint) || "—"}</div>
               {pat?.next_of_kin_name && <div className="mt-1">Next of Kin: <b>{pat.next_of_kin_name}</b> ({pat.next_of_kin_relationship || "—"}) • {pat.next_of_kin_phone || "—"}</div>}
             </div>
           </div>
@@ -698,7 +786,7 @@ function NhisDesk() {
             ))}
           </div>
           {b.notesForEnc && b.notesForEnc.length > 0 && (
-            <div className="mt-3"><div className="font-bold text-xs">Clinical Notes</div>{b.notesForEnc.map((n: any) => doctorNoteText(n)).filter(Boolean).map((t: string, i: number) => (<div key={i} className="text-xs border rounded-lg p-2 mt-1 bg-slate-50">{t}</div>))}</div>
+            <div className="mt-3"><div className="font-bold text-xs">Clinical Notes</div>{b.notesForEnc.map((n: any, i: number) => (<div key={i} className="text-xs border rounded-lg p-2 mt-1 bg-slate-50">{n.note || n.notes || n.content || JSON.stringify(n).slice(0, 200)}</div>))}</div>
           )}
         </div>
 
@@ -743,9 +831,9 @@ function NhisDesk() {
         <div className="bg-[#0056D2] rounded-xl p-4 mt-3 text-white">
           <div className="font-bold">📣 Notify Treatment Captured to HMO</div>
           {isTreatCaptured ? (
-            <div className="mt-2 bg-white text-slate-800 rounded-xl p-3 text-xs"><div>✓ <b>Treatment CAPTURED</b> by <b>{treatCap?.capturedBy}</b> on {new Date(treatCap?.capturedAt || "").toLocaleString()}</div><div className="mt-1">Notified to HMO: <b>{treatCap?.hmoName}</b> {treatCap?.notifiedAt ? `on ${new Date(treatCap.notifiedAt).toLocaleString()}` : ""}</div><div className="mt-1">Patient: {treatCap?.patientName} • {b.payer.toUpperCase()} ID: {treatCap?.enrolleeId}</div><div className="flex gap-2 mt-3"><button onClick={() => setTab("treatments")} className="bg-[#0056D2] text-white px-4 py-2 rounded-full font-bold">View in Captured Treatments →</button><button onClick={() => unCaptureTreatment(b.encId)} className="bg-white border px-4 py-2 rounded-full font-bold">Undo Capture</button></div></div>
+            <div className="mt-2 bg-white text-slate-800 rounded-xl p-3 text-xs"><div>✓ <b>Treatment CAPTURED</b> on {new Date(treatCap?.capturedAt || "").toLocaleString()}</div><div className="mt-1">Notified to HMO: <b>{treatCap?.hmoName}</b> {treatCap?.notifiedAt ? `on ${new Date(treatCap.notifiedAt).toLocaleString()}` : ""}</div><div className="mt-1">Patient: {treatCap?.patientName} • {b.payer.toUpperCase()} ID: {treatCap?.enrolleeId}</div><div className="flex gap-2 mt-3"><button onClick={() => setTab("treatments")} className="bg-[#0056D2] text-white px-4 py-2 rounded-full font-bold">View in Captured Treatments →</button><button onClick={() => unCaptureTreatment(b.encId)} className="bg-white border px-4 py-2 rounded-full font-bold">Undo Capture</button></div></div>
           ) : (
-            <div className="mt-2"><p className="text-xs opacity-90">Click below to mark this full treatment as captured and notify the patient HMO. Your profile name will be recorded as the capturer.</p><div className="flex flex-wrap gap-2 mt-3"><button disabled={busy === ("cap-" + b.encId)} onClick={() => captureTreatment(b)} className="bg-white text-[#0056D2] px-5 py-3 rounded-none text-xs font-black border-2 border-white shadow-[0_0_0_2px_#0056D2,0_4px_0_#002a66]">✓ NOTIFY TREATMENT CAPTURED TO {String(b.pat?.hmo_name || b.pat?.hmo_provider || b.payer).toUpperCase()} — By {staffName}</button><button onClick={() => { if (alreadyCaptured) { setTab("treatments"); return; } captureBill(b); }} className="bg-emerald-500 text-white px-5 py-3 rounded-none text-xs font-bold border-2 border-white shadow-[0_4px_0_#065f46]">{alreadyCaptured ? "✓ BILL CAPTURED — VIEW →" : "🧾 CAPTURE BILL (OLD)"}</button></div><p className="text-[11px] mt-2 opacity-80">Captured by: {staffName} • HMO to notify: {b.pat?.hmo_name || b.pat?.hmo_provider || (b.payer === "nhis" ? "NHIS / NHIA" : "HMO")}</p></div>
+            <div className="mt-2"><p className="text-xs opacity-90">Click below to mark this full treatment as captured and notify the patient HMO.</p><div className="flex flex-wrap gap-2 mt-3"><button disabled={busy === ("cap-" + b.encId)} onClick={() => captureTreatment(b)} className="bg-white text-[#0056D2] px-5 py-2.5 rounded-full text-xs font-black">✓ NOTIFY TREATMENT CAPTURED TO {String(b.pat?.hmo_name || b.pat?.hmo_provider || b.payer).toUpperCase()}</button><button onClick={() => { if (alreadyCaptured) { setTab("captured"); return; } captureBill(b); setTab("captured"); }} className="bg-emerald-500 text-white px-5 py-2.5 rounded-full text-xs font-bold">{alreadyCaptured ? "✓ BILL CAPTURED — VIEW →" : "🧾 CAPTURE BILL (OLD)"}</button></div><p className="text-[11px] mt-2 opacity-80">HMO to notify: {b.pat?.hmo_name || b.pat?.hmo_provider || (b.payer === "nhis" ? "NHIS / NHIA" : "HMO")}</p></div>
           )}
         </div>
       </div>
@@ -755,7 +843,7 @@ function NhisDesk() {
   return (
     <div className="w-full min-h-screen bg-gradient-to-br from-[#eef6ff] via-[#e0f2ff] to-[#d1fae5] p-2 sm:p-3">
       <div className="flex flex-wrap justify-between gap-2 items-center bg-gradient-to-r from-[#0056D2] via-[#00A69C] to-[#0f4c5c] text-white rounded-xl px-4 py-3 border border-white/40 shadow-lg">
-        <div><div className="font-bold">NHIS Desk</div><div className="text-[11px] text-white/85">Captured by: {staffName}</div></div>
+        <div><div className="font-bold">NHIS Desk</div></div>
         <div className="flex gap-2 flex-wrap">
           <button onClick={() => setTab("frontdesk")} className="text-xs bg-[#0056D2] text-white rounded-lg px-3 py-1.5 font-bold">🏥 Front Desk</button>
           <button onClick={() => setTab("treatments")} className="text-xs bg-emerald-600 text-white rounded-lg px-3 py-1.5 font-bold">📋 Captured Treatments ({treatmentsAll.length})</button>
@@ -845,18 +933,18 @@ function NhisDesk() {
         {tab === "treatments" && (
           <div>
             <div className="flex justify-between items-center flex-wrap gap-2"><div className="font-bold">📋 Captured Treatments — All NHIS / HMO Patients Seen by Doctor</div><span className="text-xs bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full font-bold">{treatCapturedCount} CAPTURED • {treatUncapturedCount} UNCATURED • Total {treatmentsAll.length}</span></div>
-            
+            <p className="text-xs text-gray-500 mt-1">Every NHIS/HMO patient seen by doctor drops here with full diagnosis, full drug table, procedures and pharmacy dispensed drugs. Click a patient name to open the full page. Then click Notify Treatment Captured.</p>
             {DateFilterBar}
             <div className="flex flex-wrap gap-2 mt-3">
               <input value={treatSearch} onChange={e => setTreatSearch(e.target.value)} placeholder="Filter by patient name, MRN, NHIS / HMO ID, diagnosis..." className="flex-1 min-w-[200px] border rounded-full px-4 py-2 text-xs" />
               <div className="flex gap-1">{(["ALL", "NHIS", "HMO"] as const).map(x => (<button key={x} onClick={() => setTreatPayer(x)} className={`px-3 py-2 rounded-full text-xs font-bold border ${treatPayer === x ? "bg-[#0056D2] text-white" : "bg-white"}`}>{x === "ALL" ? "Fetch All" : `Fetch ${x} Only`}</button>))}</div>
               <div className="flex gap-1">{(["ALL", "CAPTURED", "UNCAPTURED"] as const).map(x => (<button key={x} onClick={() => setTreatCapture(x)} className={`px-3 py-2 rounded-full text-xs font-bold border ${treatCapture === x ? (x === "CAPTURED" ? "bg-emerald-600 text-white" : x === "UNCAPTURED" ? "bg-amber-500 text-white" : "bg-[#0056D2] text-white") : "bg-white"}`}>{x === "ALL" ? "All" : x === "CAPTURED" ? "✓ Captured" : "● Uncaptured"}</button>))}</div>
             </div>
-            <div className="flex justify-between items-center mt-3 text-xs text-gray-500"><span>Showing <b>{treatmentsFiltered.length}</b> patient(s) • Page <b>{treatPageSafe} / {treatTotalPages}</b> • 20 per page</span><span>Captured by: {staffName}</span></div>
+            <div className="flex justify-between items-center mt-3 text-xs text-gray-500"><span>Showing <b>{treatmentsFiltered.length}</b> patient(s) • Page <b>{treatPageSafe} / {treatTotalPages}</b> • 20 per page</span></div>
             {treatPageRows.length === 0 && !loading && <p className="text-xs text-gray-500 mt-3 bg-blue-50 border rounded-xl p-3">No treatments found for this filter / date. Try Date Filter OFF or Fetch All.</p>}
             <div className="overflow-x-auto border rounded-xl mt-3">
               <table className="w-full text-xs min-w-[900px]"><thead className="bg-slate-100"><tr><th className="text-left p-2">#</th><th className="text-left p-2">Patient Name</th><th className="text-left p-2">HMO / NHIS + ID</th><th className="text-left p-2">Diagnosis</th><th className="text-left p-2">Drugs</th><th className="text-left p-2">Procedures</th><th className="text-left p-2">Dispensed</th><th className="text-left p-2">Status</th><th className="text-left p-2">Date</th><th className="text-left p-2"></th></tr></thead>
-                <tbody>{treatPageRows.map((b: any, idx: number) => { const cap = getCapturedTreatment(b.encId); const n = (treatPageSafe - 1) * TREAT_PAGE_SIZE + idx + 1; return (<tr key={b.encId} className="border-t hover:bg-blue-50"><td className="p-2">{n}</td><td className="p-2"><button onClick={() => setSelectedEncounterId(b.encId)} className="font-black text-[#0056D2] text-left hover:underline">{b.pat?.full_name || "Patient"}</button><div className="text-gray-500">MRN: {b.pat?.mrn || "—"} {b.pat?.is_dependant ? "• Dependant" : "• Principal"}</div></td><td className="p-2"><span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${b.payer === "nhis" ? "bg-emerald-100 text-emerald-800" : "bg-purple-100 text-purple-800"}`}>{b.payer.toUpperCase()}</span><div className="mt-1 font-bold">{b.payer === "nhis" ? (b.pat?.nhis_id || "—") : (b.pat?.hmo_enrollee_id || b.pat?.nhis_id || "—")}</div><div className="text-gray-500">{b.pat?.hmo_name || b.pat?.hmo_provider || "—"}</div></td><td className="p-2 max-w-[220px]">{b.enc?.diagnosis || cleanChiefComplaint(b.enc?.chief_complaint) || "—"}</td><td className="p-2">{b.itemsRx.length} drug(s)</td><td className="p-2">{b.itemsDiag.length} procedure(s)</td><td className="p-2"><span className="font-bold text-emerald-700">{b.dispensed} / {b.itemsRx.length}</span> dispensed</td><td className="p-2">{cap ? <span className="bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold text-[10px]">✓ CAPTURED by {cap.capturedBy}</span> : <span className="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold text-[10px]">● UNCATURED</span>}</td><td className="p-2">{b.created_at ? new Date(b.created_at).toLocaleDateString() : "—"}</td><td className="p-2"><div className="flex gap-1"><button onClick={() => setSelectedEncounterId(b.encId)} className="bg-[#0056D2] text-white px-3 py-2 rounded-none font-bold border-2 border-blue-700 shadow-[0_3px_0_#002a66]">Open Full →</button>{!cap && <button onClick={() => captureTreatment(b)} className="bg-emerald-600 text-white px-3 py-2 rounded-none font-bold border-2 border-emerald-700 shadow-[0_3px_0_#065f46]">✓ Capture & Notify</button>}</div></td></tr>); })}</tbody></table>
+                <tbody>{treatPageRows.map((b: any, idx: number) => { const cap = getCapturedTreatment(b.encId); const n = (treatPageSafe - 1) * TREAT_PAGE_SIZE + idx + 1; return (<tr key={b.encId} className="border-t hover:bg-blue-50"><td className="p-2">{n}</td><td className="p-2"><button onClick={() => setSelectedEncounterId(b.encId)} className="font-black text-[#0056D2] text-left hover:underline">{b.pat?.full_name || "Patient"}</button><div className="text-gray-500">MRN: {b.pat?.mrn || "—"} {b.pat?.is_dependant ? "• Dependant" : "• Principal"}</div></td><td className="p-2"><span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${b.payer === "nhis" ? "bg-emerald-100 text-emerald-800" : "bg-purple-100 text-purple-800"}`}>{b.payer.toUpperCase()}</span><div className="mt-1 font-bold">{b.payer === "nhis" ? (b.pat?.nhis_id || "—") : (b.pat?.hmo_enrollee_id || b.pat?.nhis_id || "—")}</div><div className="text-gray-500">{b.pat?.hmo_name || b.pat?.hmo_provider || "—"}</div></td><td className="p-2 max-w-[220px]">{b.enc?.diagnosis || b.enc?.chief_complaint || "—"}</td><td className="p-2">{b.itemsRx.length} drug(s)</td><td className="p-2">{b.itemsDiag.length} procedure(s)</td><td className="p-2"><span className="font-bold text-emerald-700">{b.dispensed} / {b.itemsRx.length}</span> dispensed</td><td className="p-2">{cap ? <span className="bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold text-[10px]">✓ CAPTURED</span> : <span className="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold text-[10px]">● UNCATURED</span>}</td><td className="p-2">{b.created_at ? new Date(b.created_at).toLocaleDateString() : "—"}</td><td className="p-2"><div className="flex gap-1"><button onClick={() => setSelectedEncounterId(b.encId)} className="bg-[#0056D2] text-white px-3 py-1.5 rounded-lg font-bold">Open Full →</button>{!cap && <button onClick={() => captureTreatment(b)} className="bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-bold">✓ Capture & Notify</button>}</div></td></tr>); })}</tbody></table>
             </div>
             <div className="flex justify-between items-center mt-3 flex-wrap gap-2">
               <button disabled={treatPageSafe <= 1} onClick={() => setTreatPage(treatPageSafe - 1)} className="bg-white border px-4 py-2 rounded-full text-xs font-bold disabled:opacity-50">← Prev</button>
@@ -868,13 +956,15 @@ function NhisDesk() {
         )}
         {tab === "history" && (
           <div>
-            <div className="font-bold">Approval History - Filter Only</div>
+            <div className="font-bold">📜 Approval History — Bulk Per Patient</div>
             {DateFilterBar}
-            <div className="flex flex-wrap gap-2 mt-3">
-              <input value={searchText} onChange={(e: any) => setSearchText(e.target.value)} placeholder="Filter by patient, MRN..." className="flex-1 min-w-[200px] border rounded-full px-4 py-2 text-xs" />
-              <div className="flex gap-1">{(["ALL", "NHIS", "HMO"] as const).map((p: any) => (<button key={p} onClick={() => setPayerFilter(p)} className={"px-3 py-2 rounded-full text-xs font-bold border " + (payerFilter === p ? "bg-blue-600 text-white" : "bg-white")}>{p}</button>))}</div>
+            <div className="text-xs text-gray-500 mt-2"><b>{historyGrouped.length}</b> patients • <b>{history.length}</b> services</div>
+            <div className="space-y-2 mt-3">
+              {historyGrouped.map((g: any) => {
+                const expanded = expandedHistoryId === g.encId; const captured = isCaptured(g.encId);
+                return (<div key={g.encId} className="border rounded-xl bg-white overflow-hidden"><button onClick={() => setExpandedHistoryId(expanded ? null : g.encId)} className="w-full text-left flex justify-between gap-3 p-3 text-xs items-center"><div><div className="font-black">{g.pat?.full_name || "—"} {isOverAgeDependant(g.pat) ? <span className="text-[10px] bg-red-600 text-white px-1 rounded">⛔ {overAgeLabel(g.pat)}</span> : null}</div><div className="text-gray-500">MRN: {g.pat?.mrn || "—"} • {g.payer.toUpperCase()} • {new Date(g.created_at).toLocaleDateString()}</div></div><span className="text-[10px] font-black bg-blue-100 text-blue-800 px-2 py-1 rounded-full">{g.items.length} service(s)</span></button>{expanded && (<div className="border-t bg-gray-50 p-3 text-xs space-y-2">{g.items.map((h: any) => (<div key={h.id} className="flex justify-between gap-2 bg-white border rounded-lg p-2"><span>{h.kind === "PHARMACY" ? "💊" : "🧪"} <b>{cleanMed(h.label)}</b>{h.status === "APPROVED" || h.status === "DISPENSED" ? <span className="ml-2 text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">→ {h.kind === "PHARMACY" ? "Pharmacy" : h.diag ? (deptForDiag(h.diag) === "RADIOLOGY" ? "Radiology" : "Lab") : "Lab"}</span> : null}</span><span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${h.status === "APPROVED" || h.status === "DISPENSED" ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}>{h.status}</span></div>))}<div className="flex gap-2 flex-wrap"><button onClick={() => setSelectedEncounterId(g.encId)} className="bg-white border px-3 py-2 rounded-full font-bold">Open Full Patient Page →</button>{captured ? <button onClick={() => setTab("captured")} className="bg-emerald-600 text-white px-4 py-2 rounded-full font-bold">✓ CAPTURED →</button> : <button onClick={() => { const batch = g.batch || batches.find((x: any) => x.encId === g.encId); if (batch) captureBill(batch); }} className="bg-[#0056D2] text-white px-4 py-2 rounded-full font-bold">🧾 CAPTURE BILL</button>}</div></div>)}</div>);
+              })}
             </div>
-            <button onClick={() => setTab("captured")} className="mt-3 bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold">View Captured Bills</button>
           </div>
         )}
         {tab === "captured" && (
@@ -882,7 +972,7 @@ function NhisDesk() {
             <div className="font-bold">🧾 Captured Bills</div>
             {DateFilterBar}
             <div className="text-xs text-gray-500 mt-2"><b>{capturedFiltered.length}</b> captured • Total: <b>{naira(capturedFiltered.reduce((t: number, c: any) => t + c.total, 0))}</b> • For full treatment captures, see <button onClick={() => setTab("treatments")} className="text-[#0056D2] font-bold underline">Captured Treatments →</button></div>
-            <div className="space-y-2 mt-3">{capturedFiltered.map((c: any) => (<div key={c.encId} className="flex justify-between gap-3 border-2 border-emerald-300 bg-emerald-50 rounded-xl p-3 text-xs"><div><div className="font-black">🧾 {c.patientName} <span className="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full">✓ CAPTURED</span></div><div className="text-gray-600">MRN: {c.mrn} • {c.payer.toUpperCase()} • Total {naira(c.total)}</div><div className="mt-1"><b>Captured by:</b> {c.capturedBy} • {new Date(c.capturedAt).toLocaleString()}</div></div><button onClick={() => setSelectedEncounterId(c.encId)} className="bg-[#0056D2] text-white px-3 py-2 rounded-lg font-bold h-fit">Open Patient →</button></div>))}</div>
+            <div className="space-y-2 mt-3">{capturedFiltered.map((c: any) => (<div key={c.encId} className="flex justify-between gap-3 border-2 border-emerald-300 bg-emerald-50 rounded-xl p-3 text-xs"><div><div className="font-black">🧾 {c.patientName} <span className="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full">✓ CAPTURED</span></div><div className="text-gray-600">MRN: {c.mrn} • {c.payer.toUpperCase()} • Total {naira(c.total)}</div><div className="mt-1">{new Date(c.capturedAt).toLocaleString()}</div></div><button onClick={() => setSelectedEncounterId(c.encId)} className="bg-[#0056D2] text-white px-3 py-2 rounded-lg font-bold h-fit">Open Patient →</button></div>))}</div>
           </div>
         )}
         {tab === "register" && (
@@ -898,12 +988,44 @@ function NhisDesk() {
 
         {tab === "eligibility" && (
           <div>
-            <div className="font-bold">Eligibility - Closed for now</div>
-            <p className="text-xs text-gray-500 mt-2">This page is closed pending setup. Use Front Desk eligibility above.</p>
-            <button onClick={goFrontDesk} className="mt-3 bg-blue-600 text-white px-4 py-2 rounded-lg text-xs font-bold">Back to Front Desk</button>
+            <div className="flex justify-between items-center flex-wrap gap-2"><div className="font-bold">✅ Eligibility — Verify Patient by Patient ID (Standalone Page)</div><span className={`text-xs px-3 py-1 rounded-full font-bold ${eligApiUrl.trim() ? "bg-emerald-600 text-white" : "bg-amber-100 text-amber-800"}`}>{eligApiUrl.trim() ? "● LIVE API CONNECTED" : "● API NOT CONNECTED YET — READY"}</span></div>
+            <p className="text-xs text-gray-500 mt-1">Select a patient by Patient ID (MRN / NHIS ID / HMO Enrollee ID) below, then click Check Eligibility. When you connect the HMO or NHIS API, this page will call that API automatically. Until then it uses a local check (ID on file + over-age rule) so you can work today.</p>
+            <div className="grid md:grid-cols-2 gap-3 mt-3">
+              <div className="border rounded-xl p-3 bg-gray-50">
+                <div className="font-bold text-xs">🔍 1. Select Patient by Patient ID</div>
+                <input value={eligSearch} onChange={e => { setEligSearch(e.target.value); }} placeholder="Search by Name / MRN / NHIS ID / HMO Enrollee ID / Phone..." className="w-full mt-2 border rounded-full px-4 py-2.5 text-xs bg-white" />
+                <label className="block text-xs font-bold mt-3">Or pick from list — Patient ID *<select value={eligSelectedPatId || ""} onChange={e => setEligSelectedPatId(e.target.value || null)} className="w-full mt-1 border rounded-lg px-3 py-2 bg-white text-xs"><option value="">— Select Patient ID —</option>{eligPatients.map((pp: any) => (<option key={pp.id} value={pp.id}>{pp.full_name} — MRN {pp.mrn} — {pp.nhis_id ? `NHIS ${pp.nhis_id}` : `HMO ${pp.hmo_enrollee_id || ""}`} — {pp.hmo_name || ""}</option>))}</select></label>
+                <div className="space-y-1 mt-2 max-h-[320px] overflow-y-auto">
+                  {eligPatients.map((pp: any) => { const over = isOverAgeDependant(pp); return (<button key={pp.id} onClick={() => setEligSelectedPatId(pp.id)} className={`w-full text-left border rounded-lg p-2 bg-white text-xs hover:bg-blue-50 ${eligSelectedPatId === pp.id ? "border-[#0056D2] ring-2 ring-blue-200" : ""}`}><b>{pp.full_name}</b> {pp.is_dependant ? <span className="text-[10px] bg-amber-100 px-1 rounded font-bold">DEPENDANT</span> : <span className="text-[10px] bg-blue-100 px-1 rounded font-bold">PRINCIPAL</span>} {over ? <span className="text-[10px] bg-red-600 text-white px-1 rounded font-bold">⛔ {overAgeLabel(pp)}</span> : null}<br /><span className="text-gray-500">Patient ID: MRN {pp.mrn} • NHIS {pp.nhis_id || "—"} • HMO Enrollee {pp.hmo_enrollee_id || "—"} • HMO {pp.hmo_name || pp.hmo_provider || "—"}</span></button>); })}
+                  {eligPatients.length === 0 && <p className="text-xs text-gray-500 bg-white border rounded-lg p-2">No NHIS/HMO patient found. Register the patient first.</p>}
+                </div>
+              </div>
+              <div className="border rounded-xl p-3 bg-blue-50">
+                <div className="font-bold text-xs">✅ 2. Verify — {eligSelectedPat ? eligSelectedPat.full_name : "Select a patient on the left"}</div>
+                {!eligSelectedPat && <p className="text-xs text-gray-500 mt-2 bg-white border rounded-lg p-2">Pick a patient by ID to verify. You will see their full ID, HMO/NHIS, age, and eligibility result.</p>}
+                {eligSelectedPat && (
+                  <div className="text-xs mt-2 space-y-2">
+                    <div className="bg-white border rounded-lg p-3"><div className="font-bold">👤 Patient</div><div className="mt-1"><b>{eligSelectedPat.full_name}</b> • {eligSelectedPat.is_dependant ? "Dependant" : "Principal"} • {getAge(eligSelectedPat.date_of_birth) ?? "—"} yrs • {eligSelectedPat.gender || "—"}</div><div className="text-gray-600 mt-1">MRN: <b>{eligSelectedPat.mrn}</b> • NHIS ID: <b>{eligSelectedPat.nhis_id || "—"}</b> • HMO Enrollee ID: <b>{eligSelectedPat.hmo_enrollee_id || "—"}</b></div><div className="text-gray-600">HMO: <b>{eligSelectedPat.hmo_name || eligSelectedPat.hmo_provider || "—"}</b> • Payer: <b>{getPayer({ payer_type: eligSelectedPat.payer_type }, eligSelectedPat).toUpperCase()}</b> • Phone: {eligSelectedPat.phone || "—"}</div>{isOverAgeDependant(eligSelectedPat) && <div className="mt-1 bg-red-50 border border-red-200 rounded-lg p-2 text-red-700 font-bold">⛔ {overAgeLabel(eligSelectedPat)} — NHIS CHILD dependant over 18 is NOT eligible. Spouse has no age limit.</div>}</div>
+                    <div className="bg-white border rounded-lg p-3"><div className="font-bold">⚙️ Eligibility Check Settings</div><div className="grid grid-cols-2 gap-2 mt-2"><label>Payer to check<select value={eligPayer} onChange={e => setEligPayer(e.target.value)} className="w-full mt-1 border rounded-lg px-2 py-1.5 bg-white"><option>NHIS</option><option>HMO</option></select></label></div><label className="block mt-2">HMO / NHIS API URL (paste when connected)<input value={eligApiUrl} onChange={e => setEligApiUrl(e.target.value)} placeholder="https://api.hmo.com/eligibility" className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><label className="block mt-2">API Key / Token (paste when connected)<input value={eligApiKey} onChange={e => setEligApiKey(e.target.value)} placeholder="Paste API key here - kept on this device" className="w-full mt-1 border rounded-lg px-3 py-2 bg-white" /></label><button onClick={saveEligConfig} className="mt-2 bg-white border px-4 py-2 rounded-full font-bold">💾 Save API Settings</button><p className="text-[11px] text-gray-500 mt-1">This page is READY for the live API: when URL is set, Check will POST patient_id + member_id + payer to that URL. Until then it uses local check.</p></div>
+                    <button disabled={eligChecking} onClick={checkEligibility} className="w-full bg-[#0056D2] text-white px-4 py-3 rounded-full font-bold">{eligChecking ? "CHECKING..." : "✅ CHECK ELIGIBILITY NOW"}</button>
+                    {eligResult && (
+                      <div className={`border rounded-xl p-3 ${String(eligResult.status || "").includes("NOT") ? "bg-red-50 border-red-200" : "bg-emerald-50 border-emerald-200"}`}>
+                        <div className="font-black">{eligResult.status}</div>
+                        <div className="mt-1">{eligResult.message}</div>
+                        <div className="text-gray-500 mt-1">Source: {eligResult.source} • Member ID: {eligResult.memberId} • HMO: {eligResult.payerName} • {new Date(eligResult.checkedAt).toLocaleString()}</div>
+                        {eligResult.apiReady && <div className="mt-1 bg-amber-100 text-amber-800 px-2 py-1 rounded-lg font-bold">{eligResult.apiReady}</div>}
+                        {eligResult.fallback && <div className="mt-2 bg-white border rounded-lg p-2"><div className="font-bold">Fallback — Local Check:</div><div>{eligResult.fallback.status} — {eligResult.fallback.message}</div></div>}
+                        {eligResult.apiRaw && <pre className="mt-2 bg-white border rounded-lg p-2 text-[10px] overflow-x-auto">{JSON.stringify(eligResult.apiRaw, null, 2)}</pre>}
+                        <div className="flex gap-2 mt-2"><button onClick={() => { if (eligSelectedPat) sendToVitals(eligSelectedPat); }} className="bg-teal-600 text-white px-3 py-2 rounded-full font-bold">🩺 Send to Vitals →</button><button onClick={goFrontDesk} className="bg-[#0056D2] text-white px-3 py-2 rounded-full font-bold">🏥 ← Back to Front Desk</button></div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="mt-3 border rounded-xl p-3"><div className="font-bold text-xs">🕘 Eligibility Check History ({eligHistory.length})</div>{eligHistory.length === 0 ? <p className="text-xs text-gray-500 mt-1">No checks yet. Check a patient above and it will be logged here.</p> : <div className="space-y-1 mt-2">{eligHistory.slice(0, 10).map((h: any, i: number) => (<div key={i} className="flex justify-between gap-2 border rounded-lg p-2 text-xs bg-white"><span><b>{h.patientName}</b> • MRN {h.mrn} • {h.status}</span><span className="text-gray-500">{new Date(h.checkedAt).toLocaleString()}</span></div>))}</div>}</div>
           </div>
         )}
-
         {tab === "claims" && (
           <div><div className="font-bold">📋 Claims</div><button onClick={() => setTab("captured")} className="mt-2 bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold">🧾 View Captured Bills →</button><button onClick={() => setTab("treatments")} className="mt-2 ml-2 bg-[#0056D2] text-white px-4 py-2 rounded-lg text-xs font-bold">📋 View Captured Treatments →</button></div>
         )}
