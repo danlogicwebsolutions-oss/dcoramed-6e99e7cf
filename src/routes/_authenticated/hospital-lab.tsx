@@ -20,6 +20,10 @@ import { Activity, ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Clock, Ex
 import StaffSessionBanner from "@/components/StaffSessionBanner";
 
 export const Route = createFileRoute("/_authenticated/hospital-lab")({
+  // LAB ONLY: only lab-assigned staff + hospital_admin may open this page.
+  // Doctor / nurse / reception / cashier / pharmacy etc. are NOT lab staff
+  // and must NOT open lab. PortalShell (allowed= below) + outer guard (staticData) both enforce this.
+  staticData: { allowedRoles: ["lab_scientist", "lab_technician", "lab_tech", "lab_admin", "laboratory", "lab", "pathologist", "hospital_admin"] } as any,
   head: () => ({
     meta: [
       { title: "Hospital Laboratory and Pathology - D-Coramed" },
@@ -147,7 +151,9 @@ function filterSentSections(report: string | null, allowed: string[], exclude?: 
         continue;
       }
     }
-    if (!s.body || s.body.length < 3) {
+    // FIX: never drop a short real result like "Seen", "+", "-". Only drop truly empty bodies.
+    // This protects Malaria parasite / Microfilaria rows from disappearing on save.
+    if (!s.body || !s.body.trim()) {
       continue;
     }
     kept.push(s);
@@ -544,10 +550,12 @@ function HospitalLab() {
       const safeValues = labValues.trim() ? labValues.trim() : "No values entered - see remarks.";
       const thisSection = "=== TEST: " + thisTest + " ===\n" + PARAMETER_SECTION + "\n" + safeValues + "\n\n" + REMARKS_SECTION + "\n" + pathologistRemarks.trim() + footer;
       const cleaned = filterSentSections((selectedOrder.results ?? "").trim(), selectedOrder.tests, thisTest);
+      // FIX - NEVER OVERWRITE WHOLE REPORT: old code did report = thisSection when
+      // editingCompleted && !selectedTest, wiping Malaria parasite / Microfilaria
+      // and every other test. Now: keep every other sent test, replace ONLY this test.
+      // Only the result you just entered is added / replaced. Nothing else is touched.
       let report = thisSection;
-      if (editingCompleted && !selectedTest) {
-        report = thisSection;
-      } else if (cleaned) {
+      if (cleaned) {
         report = cleaned + "\n\n" + thisSection;
       }
       const sentAfter = Array.from(new Set([...alreadySent, thisTest]));
@@ -758,21 +766,26 @@ function HospitalLab() {
   const completionPct = orders.length ? Math.round((completedOrders.length / orders.length) * 100) : 0;
 
   return (
-    <HospitalPortalShell module="private_emr" ctx={ctx} title="Laboratory and Pathology Suite" description="Manage laboratory requisitions, capture structured parameter results, attach reports, and publish findings." allowed={["lab_scientist", "hospital_admin", "doctor", "nurse"]}>
+    <HospitalPortalShell module="private_emr" ctx={ctx} title="Laboratory and Pathology Suite" description="Manage laboratory requisitions, capture structured parameter results, attach reports, and publish findings." allowed={["lab_scientist", "lab_technician", "lab_tech", "lab_admin", "laboratory", "lab", "pathologist", "hospital_admin"]}>
       <StaffSessionBanner />
-      <div className="space-y-6 bg-gradient-to-br from-[#EEF4FF] via-[#FDF4FF] to-[#E6FFFB] rounded- p-4 sm:p-6">
+      <div className="space-y-6 bg-gradient-to-br from-[#EEF4FF] via-[#FDF4FF] to-[#E6FFFB] rounded-[28px] p-4 sm:p-6">
         <div className="relative overflow-hidden rounded-3xl p-6 shadow-lg bg-gradient-to-r from-[#0056D2] via-[#6D28D9] to-[#00A69C] text-white">
           <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 bg-white/20 rounded-full px-3 py-1 text- font-black tracking-wider">
+              <div className="inline-flex items-center gap-2 bg-white/20 rounded-full px-3 py-1 text-[11px] font-black tracking-wider">
                 <Sparkles className="w-4 h-4" /> LAB - TESTS - DOCTOR REVIEW
               </div>
               <h1 className="text-2xl sm:text-3xl font-black mt-3">Laboratory and Pathology</h1>
               <p className="text-white/90 text-xs mt-1">Lab results, parameters and doctor review - all in one place. Tap a name to open only that patient.</p>
             </div>
-            <Button onClick={() => void loadLabOrders()} variant="outline" className="bg-white text-[#0056D2] border-white text-xs font-black gap-2 rounded-full shrink-0">
-              <Clock className="w-3.5 h-3.5" /> Refresh
-            </Button>
+            <div className="flex gap-2 shrink-0 flex-wrap">
+              <Button type="button" onClick={() => { if (window.history.length > 1) window.history.back(); else window.location.href = "/hospital"; }} variant="outline" className="bg-white text-slate-900 border-white text-xs font-black gap-2 rounded-full shrink-0">
+                <ArrowLeft className="w-3.5 h-3.5" /> Go Back
+              </Button>
+              <Button onClick={() => void loadLabOrders()} variant="outline" className="bg-white text-[#0056D2] border-white text-xs font-black gap-2 rounded-full shrink-0">
+                <Clock className="w-3.5 h-3.5" /> Refresh
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -823,7 +836,7 @@ function HospitalLab() {
                   {byTest.length === 0 && <p className="text-xs text-gray-500">No lab orders yet.</p>}
                   {byTest.map((d) => (
                     <div key={d.name}>
-                      <div className="flex justify-between text-xs"><span className="truncate mr-2">{d.name}</span><b>{d.count} - {d.pct}%</b></div>
+                      <div className="flex justify-between text-xs"><span className="break-words mr-2 font-bold text-slate-900">{d.name}</span><b>{d.count} - {d.pct}%</b></div>
                       <div className="h-2.5 bg-[#eef2f2] rounded-full overflow-hidden mt-1"><div className="h-full rounded-full" style={{ width: d.pct + "%", background: BLUE }} /></div>
                     </div>
                   ))}
@@ -834,20 +847,20 @@ function HospitalLab() {
 
             <Card className="rounded-3xl border-0 bg-white shadow-lg overflow-hidden">
               <div className="bg-gradient-to-r from-amber-400 to-orange-500 text-white px-5 py-4">
-                <CardTitle className="text-sm font-black text-white">Recent Pending - Tap a name to open only that patient</CardTitle>
+                <CardTitle className="text-[15px] font-black text-white">Recent Pending - Tap a name to open only that patient</CardTitle>
               </div>
               <CardContent className="space-y-2 pt-4">
-                {pendingOrders.slice(0, 5).length === 0 && <p className="text-xs text-gray-500 bg-emerald-50 border border-emerald-100 rounded-xl p-3">Nothing pending. All results sent.</p>}
+                {pendingOrders.slice(0, 5).length === 0 && <p className="text-sm font-bold text-slate-700 bg-emerald-50 border border-emerald-200 rounded-xl p-3">Nothing pending. All results sent.</p>}
                 {pendingOrders.slice(0, 5).map((o) => (
-                  <button key={o.id} onClick={() => { setPendingDetail(o); setTab("pending"); }} className="w-full text-left flex justify-between gap-2 border-2 border-indigo-100 rounded-2xl p-3 text-xs items-center bg-gradient-to-r from-white to-indigo-50 hover:border-indigo-300">
+                  <button key={o.id} onClick={() => { setPendingDetail(o); setTab("pending"); }} className="w-full text-left flex justify-between gap-3 border-2 border-indigo-300 rounded-2xl p-4 items-center bg-white hover:border-[#0056D2] hover:bg-blue-50 shadow-sm">
                     <div className="min-w-0 flex items-center gap-3">
                       <div className="h-10 w-10 rounded-full bg-gradient-to-br from-[#0056D2] to-[#6D28D9] text-white grid place-items-center font-black shrink-0">{initials(o.patient?.full_name)}</div>
                       <div className="min-w-0">
-                        <b className="truncate block underline decoration-indigo-300 underline-offset-4">{o.patient?.full_name || "Patient"} - MRN: {o.patient?.mrn || "-"}</b>
-                        <span className="text-gray-500">{o.tests.join(", ")} - {fmtDateTime(o.created_at)}</span>
+                        <b className="block text-[15px] font-black text-slate-900 leading-snug break-words underline decoration-indigo-400 underline-offset-4">{o.patient?.full_name || "Patient"} - MRN: {o.patient?.mrn || "-"}</b>
+                        <span className="block text-[13px] font-medium text-slate-600 mt-0.5 break-words">{o.tests.join(", ")} - {fmtDateTime(o.created_at)}</span>
                       </div>
                     </div>
-                    <span className="font-black text-[#0056D2] shrink-0">Open</span>
+                    <span className="font-black text-[13px] text-white bg-[#0056D2] rounded-full px-3 py-1.5 shrink-0">Open</span>
                   </button>
                 ))}
               </CardContent>
@@ -859,8 +872,8 @@ function HospitalLab() {
               <Card className="rounded-3xl border-0 bg-white shadow-lg overflow-hidden">
                 <div className="bg-gradient-to-r from-[#0056D2] to-[#6D28D9] text-white px-5 py-4 flex flex-wrap justify-between gap-3 items-center">
                   <div>
-                    <Button variant="outline" onClick={() => setPendingDetail(null)} className="rounded-full h-9 text-xs font-black gap-1 bg-white text-[#0056D2] border-white"><ArrowLeft className="w-4 h-4" /> Back to Pending Names</Button>
-                    <h3 className="text-lg font-black mt-3">{pendingDetail.patient?.full_name} - Patient Request Only</h3>
+                    <Button variant="outline" onClick={() => setPendingDetail(null)} className="rounded-full h-9 text-xs font-black gap-1 bg-white text-[#0056D2] border-white"><ArrowLeft className="w-4 h-4" /> Go Back to Pending Names</Button>
+                    <h3 className="text-lg font-black mt-3 text-white break-words">{pendingDetail.patient?.full_name} - Patient Request Only</h3>
                     <p className="text-xs text-white/85 mt-0.5">MRN: {pendingDetail.patient?.mrn || "-"} - Phone: {pendingDetail.patient?.phone || "-"} - DOB: {fmtDateOnly(pendingDetail.patient?.date_of_birth)} - Requested: {fmtDateTime(pendingDetail.created_at)}</p>
                   </div>
                   <Badge className="bg-white text-[#0056D2] font-black rounded-full">{pendingDetail.status.replaceAll("_", " ")}</Badge>
@@ -876,12 +889,12 @@ function HospitalLab() {
                     return (
                       <div key={testName} className="flex items-center justify-between gap-3 rounded-2xl border-2 border-slate-100 p-4 bg-white">
                         <div>
-                          <p className="font-black text-sm">{testName}</p>
-                          <p className="text-xs text-slate-500">{isSent ? "Already sent to doctor" : "Not sent yet - enter values for this test only"}</p>
+                          <p className="font-black text-[15px] text-slate-900 break-words">{testName}</p>
+                          <p className="text-[13px] font-medium text-slate-600">{isSent ? "Already sent to doctor - open in Completed to edit / resend" : "Not sent yet - tap to enter values, then tap SEND RESULT TO DOCTOR in the editor"}</p>
                         </div>
                         <div className="flex gap-2">
                           {isSent ? <Badge className="bg-blue-50 text-[#0056D2] font-black rounded-full">Sent</Badge> : null}
-                          <Button type="button" disabled={isSent} onClick={() => openOrder(pendingDetail, false, testName)} className="gap-2 rounded-xl font-black text-white cursor-pointer disabled:opacity-50" style={{ background: BLUE }}><Send className="h-4 w-4" />{isSent ? "Sent" : "Enter Result " + testName}</Button>
+                          <Button type="button" disabled={isSent} onClick={() => openOrder(pendingDetail, false, testName)} className="gap-2 rounded-xl font-black text-white cursor-pointer disabled:opacity-50" style={{ background: BLUE }}><Send className="h-4 w-4" />{isSent ? "Sent to Doctor" : "Enter Result + Send to Doctor"}</Button>
                         </div>
                       </div>
                     );
@@ -890,7 +903,7 @@ function HospitalLab() {
                   {pendingDetail.results ? (
                     <div>
                       <p className="text-sm font-black mb-2">Already sent result (sent only):</p>
-                      <pre className="whitespace-pre-wrap rounded-2xl border bg-slate-50 p-4 font-mono text-xs leading-relaxed text-slate-700 max-h- overflow-y-auto">{pendingSentOnly || "-"}</pre>
+                      <pre className="whitespace-pre-wrap rounded-2xl border bg-slate-50 p-4 font-mono text-xs leading-relaxed text-slate-700 max-h-[220px] overflow-y-auto">{pendingSentOnly || "-"}</pre>
                     </div>
                   ) : null}
                 </CardContent>
@@ -904,16 +917,16 @@ function HospitalLab() {
                     <Button size="sm" variant="outline" className="rounded-full cursor-pointer" disabled={pendingSafePage >= pendingTotalPages} onClick={() => setPendingPage((p) => Math.min(pendingTotalPages, p + 1))}>Next <ChevronRight className="h-4 w-4" /></Button>
                   </div>
                 </div>
-                {loading && !pendingPageItems.length ? <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">Loading lab orders…</CardContent></Card> : null}
-                {!loading && !pendingPageItems.length ? <Card><CardContent className="p-10 text-center text-sm text-muted-foreground">No pending lab orders found.</CardContent></Card> : null}
+                {loading && !pendingPageItems.length ? <Card><CardContent className="p-8 text-center text-sm font-medium text-slate-700 bg-slate-50">Loading lab orders…</CardContent></Card> : null}
+                {!loading && !pendingPageItems.length ? <Card><CardContent className="p-10 text-center text-sm font-medium text-slate-700 bg-slate-50">No pending lab orders found.</CardContent></Card> : null}
                 <div className="space-y-3">
                   {pendingPageItems.map((order) => (
-                    <button key={order.id} onClick={() => setPendingDetail(order)} className="w-full text-left flex items-center justify-between gap-4 p-4 rounded-2xl border-2 border-indigo-100 bg-white hover:border-indigo-300 shadow-sm transition">
+                    <button key={order.id} onClick={() => setPendingDetail(order)} className="w-full text-left flex items-center justify-between gap-4 p-4 rounded-2xl border-2 border-indigo-300 bg-white hover:border-[#0056D2] shadow-sm transition">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="h-11 w-11 shrink-0 rounded-full bg-gradient-to-br from-[#0056D2] to-[#6D28D9] text-white grid place-items-center font-black">{initials(order.patient?.full_name)}</div>
                         <div className="min-w-0">
-                          <p className="font-black text-sm text-slate-900 truncate underline decoration-indigo-300 underline-offset-4">{order.patient?.full_name ?? "Unknown patient"}</p>
-                          <p className="text-xs text-slate-500 truncate">MRN: {order.patient?.mrn || "-"} - {order.tests.join(", ")} - {fmtDateTime(order.created_at)}</p>
+                          <p className="font-black text-[15px] text-slate-900 leading-snug break-words underline decoration-indigo-400 underline-offset-4">{order.patient?.full_name ?? "Unknown patient"}</p>
+                          <p className="text-[13px] font-medium text-slate-600 mt-0.5 break-words">MRN: {order.patient?.mrn || "-"} - {order.tests.join(", ")} - {fmtDateTime(order.created_at)}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
@@ -932,8 +945,8 @@ function HospitalLab() {
               <Card className="rounded-3xl border-0 bg-white shadow-lg overflow-hidden">
                 <div className="bg-gradient-to-r from-emerald-500 to-teal-600 text-white px-5 py-4 flex flex-wrap justify-between gap-3 items-center">
                   <div>
-                    <Button variant="outline" onClick={() => setCompletedDetail(null)} className="rounded-full h-9 text-xs font-black gap-1 bg-white text-emerald-700 border-white"><ArrowLeft className="w-4 h-4" /> Back to Completed Names</Button>
-                    <h3 className="text-lg font-black mt-3">{completedDetail.patient?.full_name} - Completed Result Only</h3>
+                    <Button variant="outline" onClick={() => setCompletedDetail(null)} className="rounded-full h-9 text-xs font-black gap-1 bg-white text-emerald-700 border-white"><ArrowLeft className="w-4 h-4" /> Go Back to Completed Names</Button>
+                    <h3 className="text-lg font-black mt-3 text-white break-words">{completedDetail.patient?.full_name} - Completed Result Only</h3>
                     <p className="text-xs text-white/85 mt-0.5">MRN: {completedDetail.patient?.mrn || "-"} - Phone: {completedDetail.patient?.phone || "-"} - DOB: {fmtDateOnly(completedDetail.patient?.date_of_birth)} - Reported: {fmtDateTime((completedDetail as any).result_uploaded_at || completedDetail.created_at)}</p>
                   </div>
                   <Button onClick={() => printOrder(completedDetail)} className="gap-2 rounded-full font-black bg-white text-emerald-700 hover:bg-white"><Printer className="h-4 w-4" /> Print Result</Button>
@@ -953,7 +966,7 @@ function HospitalLab() {
                   ))}
                   <div>
                     <h3 className="font-black text-sm mb-2" style={{ color: BLUE }}>TEST PARAMETER VALUES - SENT RESULT ONLY</h3>
-                    <pre className="whitespace-pre-wrap rounded-2xl border bg-[#F0F7FF] p-4 font-mono text-xs leading-relaxed text-slate-700 max-h- overflow-y-auto">{completedSections.parameters || completedSentOnly || "No values recorded"}</pre>
+                    <pre className="whitespace-pre-wrap rounded-2xl border bg-[#F0F7FF] p-4 font-mono text-xs leading-relaxed text-slate-700 max-h-[300px] overflow-y-auto">{completedSections.parameters || completedSentOnly || "No values recorded"}</pre>
                   </div>
                   <div>
                     <h3 className="font-black text-sm mb-2">PATHOLOGIST REMARKS AND CLINICAL INTERPRETATION</h3>
@@ -975,7 +988,7 @@ function HospitalLab() {
                       <option value="30days">Last 30 days</option>
                       <option value="custom">Pick a date...</option>
                     </select>
-                    {completedDateFilter === "custom" ? <Input type="date" value={completedCustomDate} onChange={(e) => setCompletedCustomDate(e.target.value)} className="w- rounded-full bg-white" /> : null}
+                    {completedDateFilter === "custom" ? <Input type="date" value={completedCustomDate} onChange={(e) => setCompletedCustomDate(e.target.value)} className="w-[160px] rounded-full bg-white" /> : null}
                     <span className="text-sm font-bold ml-auto">Page {completedSafePage} of {completedTotalPages} - {completedFiltered.length} result(s)</span>
                     <div className="flex gap-1">
                       <Button size="sm" variant="outline" className="rounded-full cursor-pointer" disabled={completedSafePage <= 1} onClick={() => setCompletedPage((p) => Math.max(1, p - 1))}><ChevronLeft className="h-4 w-4" /> Prev</Button>
@@ -983,17 +996,17 @@ function HospitalLab() {
                     </div>
                   </div>
                 </Card>
-                {loading && !completedPageItems.length ? <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">Loading completed reports…</CardContent></Card> : null}
-                {!loading && !completedPageItems.length ? <Card><CardContent className="p-10 text-center text-sm text-muted-foreground">No completed reports found.</CardContent></Card> : null}
+                {loading && !completedPageItems.length ? <Card><CardContent className="p-8 text-center text-sm font-medium text-slate-700 bg-slate-50">Loading completed reports…</CardContent></Card> : null}
+                {!loading && !completedPageItems.length ? <Card><CardContent className="p-10 text-center text-sm font-medium text-slate-700 bg-slate-50">No completed reports found.</CardContent></Card> : null}
                 <div className="space-y-3">
                   {completedPageItems.map((order) => (
-                    <button key={order.id} onClick={() => setCompletedDetail(order)} className="w-full text-left flex items-center justify-between gap-4 p-4 rounded-2xl border-2 border-emerald-100 bg-white hover:border-emerald-300 shadow-sm transition">
+                    <button key={order.id} onClick={() => setCompletedDetail(order)} className="w-full text-left flex items-center justify-between gap-4 p-4 rounded-2xl border-2 border-emerald-300 bg-white hover:border-emerald-600 shadow-sm transition">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="h-11 w-11 shrink-0 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white grid place-items-center font-black">{initials(order.patient?.full_name)}</div>
                         <div className="min-w-0">
-                          <p className="font-black text-sm text-slate-900 truncate underline decoration-emerald-300 underline-offset-4">{order.patient?.full_name ?? "Unknown patient"}</p>
-                          <p className="text-xs text-slate-500 truncate">MRN: {order.patient?.mrn || "-"} - Phone: {order.patient?.phone || "-"} - {order.tests.join(", ")}</p>
-                          <p className="text-xs text-slate-500">Date: {fmtDateTime((order as any).result_uploaded_at || order.created_at)} - By: {preparerNameFor(order)}</p>
+                          <p className="font-black text-[15px] text-slate-900 leading-snug break-words underline decoration-emerald-400 underline-offset-4">{order.patient?.full_name ?? "Unknown patient"}</p>
+                          <p className="text-[13px] font-medium text-slate-600 mt-0.5 break-words">MRN: {order.patient?.mrn || "-"} - Phone: {order.patient?.phone || "-"} - {order.tests.join(", ")}</p>
+                          <p className="text-[13px] font-medium text-slate-600">Date: {fmtDateTime((order as any).result_uploaded_at || order.created_at)} - By: {preparerNameFor(order)}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
@@ -1010,7 +1023,7 @@ function HospitalLab() {
       </div>
 
       <Dialog open={Boolean(selectedOrder)} onOpenChange={(open) => { if (!open) closeEditor(); }}>
-        <DialogContent className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] max-w-5xl max-h- overflow-y-auto rounded-3xl p-0 overflow-hidden bg-gradient-to-b from-white via-[#EEF4FF] to-[#F5F0FF] border-2 border-indigo-100 flex flex-col">
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] max-w-5xl max-h-[90dvh] overflow-y-auto rounded-3xl p-0 overflow-hidden bg-white border-2 border-indigo-200 flex flex-col">
           <div className="bg-gradient-to-r from-[#0056D2] via-[#6D28D9] to-[#00A69C] text-white p-5">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-base font-extrabold text-white"><FlaskConical className="h-5 w-5" />{editingCompleted ? "Edit and Resend Completed Report" : selectedTest ? "Enter Values and Send - " + selectedTest : "Enter Lab Values and Send to Doctor"}</DialogTitle>
@@ -1019,14 +1032,19 @@ function HospitalLab() {
           </div>
           <form onSubmit={handleUploadAndSubmit} className="space-y-4 pt-2 flex flex-col min-h-0 p-5">
             {selectedOrder?.clinical_notes ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"><strong>Doctor instructions / notes:</strong> {selectedOrder.clinical_notes}</div> : null}
+            <div className="rounded-2xl border-2 border-[#0056D2] bg-blue-50 p-3">
+              <p className="text-[13px] font-black text-slate-900">After you enter the result, tap SEND RESULT TO DOCTOR.</p>
+              <p className="text-xs font-medium text-slate-600 mt-0.5">Only the test you send is saved. Other tests (e.g. Malaria parasite / Microfilaria) are NOT overwritten.</p>
+              <Button type="submit" disabled={uploading} className="mt-2 w-full gap-2 rounded-full font-black text-white px-5 py-3 text-base cursor-pointer disabled:opacity-50 shadow-lg justify-center min-h-[52px]" style={{ background: BLUE }}>{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}{uploading ? "SENDING..." : editingCompleted ? "SAVE AND RE-SEND RESULT TO DOCTOR" : selectedTest ? "SEND " + selectedTest + " RESULT TO DOCTOR" : "SEND RESULT TO DOCTOR"}</Button>
+            </div>
             <section className="space-y-3 rounded-xl border-2 border-blue-100 bg-white p-3 sm:p-4">
               <h2 className="text-sm font-black" style={{ color: BLUE }}>Test Parameters</h2>
               <div className="overflow-x-auto -mx-1 px-1">
-                <div className="min-w- sm:min-w-0">
+                <div className="min-w-[520px] sm:min-w-0">
                   {selectedOrder ? <HospitalLabResults key={selectedOrder.id + "-" + editInstance} tests={selectedTest ? [selectedTest] : selectedOrder.tests} initialReport={labValues} onChange={(report, complete) => { setLabValues(report); setParametersComplete(complete); }} /> : null}
                 </div>
               </div>
-              <p className="text-xs font-bold">{parametersComplete ? "All parameters filled - use SEND TO DOCTOR below." : "Fill what you have, then use SEND TO DOCTOR below. Parameters are not mandatory."}</p>
+              <p className="text-xs font-bold text-slate-700">{parametersComplete ? "All parameters filled - use SEND RESULT TO DOCTOR above or below." : "Fill what you have, then use SEND RESULT TO DOCTOR above or below. Parameters are not mandatory."}</p>
             </section>
             <div className="space-y-2">
               <Label htmlFor="pathologist-remarks" className="font-bold">Pathologist Remarks and Clinical Interpretation</Label>
@@ -1038,8 +1056,8 @@ function HospitalLab() {
               {reportFile ? <p className="text-xs text-slate-500">Selected: {reportFile.name}</p> : selectedOrder?.result_image_url ? <p className="text-xs text-slate-500">Current attachment will remain unless you upload a replacement.</p> : null}
             </div>
             <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sticky bottom-0 bg-white pt-3 pb-1 border-t mt-2 -mx-5 px-5">
-              <Button type="button" variant="outline" disabled={uploading} onClick={closeEditor} className="rounded-full w-full sm:w-auto">Cancel</Button>
-              <Button type="submit" disabled={uploading} className="gap-2 rounded-full font-black text-white px-5 py-3 text-sm sm:text-base cursor-pointer disabled:opacity-50 shadow-lg w-full sm:w-auto justify-center" style={{ background: BLUE }}>{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}{uploading ? "SENDING..." : editingCompleted ? "SAVE AND RE-SEND TO DOCTOR" : selectedTest ? "SEND " + selectedTest + " TO DOCTOR" : "SEND TO DOCTOR"}</Button>
+              <Button type="button" variant="outline" disabled={uploading} onClick={closeEditor} className="rounded-full w-full sm:w-auto font-black">Go Back</Button>
+              <Button type="submit" disabled={uploading} className="gap-2 rounded-full font-black text-white px-5 py-3 text-base cursor-pointer disabled:opacity-50 shadow-lg w-full sm:w-auto justify-center min-h-[52px]" style={{ background: BLUE }}>{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}{uploading ? "SENDING..." : editingCompleted ? "SAVE AND RE-SEND RESULT TO DOCTOR" : selectedTest ? "SEND " + selectedTest + " RESULT TO DOCTOR" : "SEND RESULT TO DOCTOR"}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
