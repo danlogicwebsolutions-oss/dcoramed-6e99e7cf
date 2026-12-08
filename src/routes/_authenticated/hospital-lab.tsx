@@ -16,17 +16,17 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { HospitalLabResults } from "@/components/lab/hospital-lab-results";
 import { labReportError } from "@/lib/hospital-lab-report";
 import { toast } from "sonner";
-import { Activity, ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Clock, ExternalLink, FileCheck, FlaskConical, Loader2, Pencil, Printer, Search, Send, Sparkles, TestTube2, TrendingUp } from "lucide-react";
+import { Activity, ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Clock, ExternalLink, FileCheck, FlaskConical, Loader2, Pencil, Printer, Search, Send, Sparkles, TestTube2, TrendingUp, ShieldCheck, CircleAlert } from "lucide-react";
 import StaffSessionBanner from "@/components/StaffSessionBanner";
 
 export const Route = createFileRoute("/_authenticated/hospital-lab")({
   staticData: { allowedRoles: ["lab_scientist", "lab_technician", "lab_tech", "lab_admin", "laboratory", "lab", "pathologist", "hospital_admin"] } as any,
   head: () => ({
     meta: [
-      { title: "Hospital Laboratory and Pathology - D-Coramed" },
-      { name: "description", content: "Hospital diagnostic worklist with structured laboratory results, reference metrics and pathologist interpretation." },
-      { property: "og:title", content: "Hospital Laboratory and Pathology - D-Coramed" },
-      { property: "og:description", content: "Hospital diagnostic worklist with structured laboratory results, reference metrics and pathologist interpretation." },
+      { title: "Hospital Laboratory - D-Coramed" },
+      { name: "description", content: "Hospital diagnostic worklist - paid and approved orders only." },
+      { property: "og:title", content: "Hospital Laboratory - D-Coramed" },
+      { property: "og:description", content: "Hospital diagnostic worklist - paid and approved orders only." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -55,47 +55,122 @@ type LabOrder = {
   created_at: string;
   handled_by?: string | null;
   result_uploaded_at?: string | null;
-  patient?: {
-    full_name: string;
-    mrn: string;
-    gender?: string | null;
-    date_of_birth: string | null;
-    phone: string | null;
-  };
+  patient?: any;
+  _holdReason?: string;
+  _holdLabel?: string;
 };
 
-type SendRecord = {
-  id: string;
-  order_id: string;
-  test_name: string;
-  sent_by_name: string;
-  sent_by_role: string;
-  sent_at: string;
-  remarks?: string;
-};
+type SendRecord = { id: string; order_id: string; test_name: string; sent_by_name: string; sent_by_role: string; sent_at: string; remarks?: string };
 
 const PARAMETER_SECTION = "TEST PARAMETER VALUES & METRICS";
 const REMARKS_SECTION = "PATHOLOGIST REMARKS & CLINICAL INTERPRETATION";
 const BLUE = "#0056D2";
 const TEAL = "#00A69C";
+const VIOLET = "#6D28D9";
+const AMBER = "#D97706";
+const PINK = "#DB2777";
+const EMERALD = "#059669";
+const INK = "#0F172A";
+const MUTED = "#475569";
 
-// FIXED STYLING ONLY - NO LOGIC CHANGE
-// Colorful SEND button - orange -> pink -> violet, solid, high contrast
-const SEND_GRADIENT = "bg-gradient-to-r from-[#FF6B00] via-[#EC4899] to-[#6D28D9] hover:from-[#EA580C] hover:via-[#DB2777] hover:to-[#5B21B6] text-white shadow-[0_8px_24px_rgba(236,72,153,0.35)] border-0";
-// Colorful pending list - cycles through 6 bright themes so list is NOT just blue/white
-const PENDING_COLORS = [
-  { card: "border-blue-300 bg-blue-50/80 hover:border-blue-600", avatar: "from-blue-500 to-indigo-600", underline: "decoration-blue-400", chip: "bg-blue-600", link: "text-blue-700" },
-  { card: "border-teal-300 bg-teal-50/80 hover:border-teal-600", avatar: "from-teal-500 to-emerald-600", underline: "decoration-teal-400", chip: "bg-teal-600", link: "text-teal-700" },
-  { card: "border-violet-300 bg-violet-50/80 hover:border-violet-600", avatar: "from-violet-500 to-purple-600", underline: "decoration-violet-400", chip: "bg-violet-600", link: "text-violet-700" },
-  { card: "border-amber-300 bg-amber-50/80 hover:border-amber-600", avatar: "from-amber-500 to-orange-600", underline: "decoration-amber-400", chip: "bg-amber-600", link: "text-amber-700" },
-  { card: "border-pink-300 bg-pink-50/80 hover:border-pink-600", avatar: "from-pink-500 to-rose-600", underline: "decoration-pink-400", chip: "bg-pink-600", link: "text-pink-700" },
-  { card: "border-cyan-300 bg-cyan-50/80 hover:border-cyan-600", avatar: "from-cyan-500 to-sky-600", underline: "decoration-cyan-400", chip: "bg-cyan-600", link: "text-cyan-700" },
-];
+// ---------- COLOR-SAFE FOR OLD / OUTDATED SYSTEMS ----------
+// Old phones / old browsers / old Windows / low-end devices often do NOT render:
+// - Tailwind opacity like bg-white/20, bg-blue-50/80, text-white/85
+// - Tailwind gradients alone (bg-gradient-to-r) with no fallback
+// - backdrop-blur, ring, shadow with alpha
+// FIX: Every coloured block below uses BOTH:
+//  1) solid backgroundColor (works everywhere, even IE / old Android WebView)
+//  2) backgroundImage linear-gradient on top (nice on new systems)
+//  3) solid text color, no /opacity text, no transparent white text
+// Never rely on gradient alone. Never use bg-*/50, text-*/80, bg-white/20.
+// Use these helpers everywhere.
+function solid(hex: string): any { return { backgroundColor: hex }; }
+function grad(from: string, to: string): any {
+  return { backgroundColor: from, backgroundImage: "linear-gradient(90deg," + from + ", " + to + ")", WebkitBackgroundImage: "-webkit-linear-gradient(90deg," + from + ", " + to + ")" };
+}
+function gradDiag(from: string, to: string, to2?: string): any {
+  const g = to2 ? "linear-gradient(135deg," + from + ", " + to + ", " + to2 + ")" : "linear-gradient(135deg," + from + ", " + to + ")";
+  const wg = to2 ? "-webkit-linear-gradient(135deg," + from + ", " + to + ", " + to2 + ")" : "-webkit-linear-gradient(135deg," + from + ", " + to + ")";
+  return { backgroundColor: from, backgroundImage: g, WebkitBackgroundImage: wg };
+}
+const CARD_BG: any = { backgroundColor: "#FFFFFF" };
+const PAGE_BG: any = { backgroundColor: "#EEF4FF", backgroundImage: "linear-gradient(135deg,#EEF4FF,#FDF4FF,#E6FFFB)", WebkitBackgroundImage: "-webkit-linear-gradient(135deg,#EEF4FF,#FDF4FF,#E6FFFB)" };
+
+// ---------- PAID + APPROVED GATE ----------
+// RULE (what the photo proves was broken):
+// Before: lab showed EVERY order, even unpaid. Then when lab tried to open/print,
+// another screen showed "unpaid / unvetted warning" + blank "Not performed".
+// That is backwards. Lab must NEVER receive an unpaid / unapproved order.
+// New rule: Doctor sends -> order HANGS (Held) at Cashier / Vetting.
+// It DROPS into Lab ONLY when:
+//  - Private / Cash / Self -> payment_status = PAID (or release_status = paid / released)
+//  - NHIS -> nhis_vetting_status = approved OR hmo_approval_status = approved OR release_status = released / vetted / approved
+//  - HMO / Insurance -> hmo_approval_status = approved OR release_status = released / vetted / approved
+//  - Completed orders -> always allowed (they already passed the gate, show history)
+// Held orders are shown in a separate HELD tab, read-only, with the exact reason.
+// They have NO "Enter Result" button. Lab cannot work on them.
+function norm(v: any): string { return String(v ?? "").toLowerCase().trim().replace(/[\s-]+/g, "_"); }
+function isPaidValue(v: any): boolean { const n = norm(v); return n === "paid" || n === "fully_paid" || n === "paid_in_full" || n === "complete" || n === "completed"; }
+function isReleasedValue(v: any): boolean { const n = norm(v); return n === "released" || n === "vetted" || n === "approved" || n === "paid"; }
+
+function gateFor(o: any): { allowed: boolean; reason: string; label: string } {
+  const st = norm(o?.status);
+  if (st === "completed") return { allowed: true, reason: "", label: "Completed" };
+  const payer = norm(o?.payer_type || o?.patient?.payer_type || o?.patient?.payment_type || "");
+  const pay = norm(o?.payment_status);
+  const rel = norm(o?.release_status);
+  const vet = norm(o?.nhis_vetting_status);
+  const hmoApp = norm(o?.hmo_approval_status);
+  const approved = vet === "approved" || hmoApp === "approved" || isReleasedValue(rel) || isReleasedValue(o?.status);
+  const paid = isPaidValue(pay) || isPaidValue(rel) || isPaidValue(o?.status) || rel === "paid";
+  // Rejected / pending vetting can never drop
+  if (vet === "rejected" || hmoApp === "rejected" || rel === "rejected") {
+    return { allowed: false, reason: "REJECTED by NHIS / HMO vetting. Send back to Front Desk. Lab must not work on it.", label: "Rejected" };
+  }
+  if (o?.requires_approval === true && !approved && !paid) {
+    return { allowed: false, reason: "AWAITING APPROVAL - This order requires approval. It has not been approved yet.", label: "Awaiting Approval" };
+  }
+  if (!payer || payer === "private" || payer === "cash" || payer === "self" || payer === "out_of_pocket" || payer === "out_of_pocket_payment") {
+    if (paid) return { allowed: true, reason: "", label: "PAID" };
+    return { allowed: false, reason: "NOT PAID - Private patient must pay at Cashier / Front Desk first. Lab must not start until payment is PAID.", label: "Awaiting Payment" };
+  }
+  if (payer === "nhis" || payer === "nhia") {
+    if (approved || paid) return { allowed: true, reason: "", label: "NHIS Approved" };
+    return { allowed: false, reason: "AWAITING NHIS VETTING - NHIS has not approved this request yet. It is hanging at Vetting, not in Lab.", label: "Awaiting NHIS Vetting" };
+  }
+  if (payer === "hmo" || payer === "insurance" || payer === "claim" || payer === "hmo_insurance") {
+    if (approved || paid) return { allowed: true, reason: "", label: "HMO Approved" };
+    return { allowed: false, reason: "AWAITING HMO APPROVAL - HMO has not approved this request yet. It is hanging at Vetting, not in Lab.", label: "Awaiting HMO Approval" };
+  }
+  if (paid || approved) return { allowed: true, reason: "", label: "Paid / Approved" };
+  return { allowed: false, reason: "NOT PAID OR APPROVED - Waiting for payment or approval. Do not work on it in Lab.", label: "On Hold" };
+}
+
+// ---------- PATIENT + HMO HELPERS ----------
+// Patient record may store HMO under many field names. Check all of them, never show blank.
+function hmoNameOf(patient: any, order?: any): string {
+  const p = patient || {};
+  const o = order || {};
+  return p.hmo_name || p.hmo_label || p.hmo_provider || p.hmo_company || p.hmo || o.hmo_name || o.hmo_provider || o.hmo_label || o.hmo || (norm(p.payer_type) === "nhis" || norm(p.payment_type) === "nhis" ? "NHIS" : "") || "Private";
+}
+function hmoIdOf(patient: any): string {
+  const p = patient || {};
+  return p.nhis_number || p.nhis_id || p.nhis_no || p.hmo_id || p.hmo_number || p.hmo_member_id || p.hmo_enrollee_id || p.member_id || p.enrollee_id || p.insurance_id || p.payer_id_number || p.hmo_card_number || p.nhis_card_number || p.policy_number || p.enrollee_number || p.file_number || "";
+}
+function hmoLine(patient: any, order?: any): string {
+  const name = hmoNameOf(patient, order);
+  const id = hmoIdOf(patient);
+  const isNhis = String(name).toLowerCase().includes("nhis") || norm(patient?.payer_type) === "nhis";
+  const label = isNhis ? "NHIS" : String(name).toLowerCase() === "private" ? "Private" : "HMO";
+  return label + ": " + name + " - ID: " + (id || "-");
+}
+function patientFullLine(patient: any, order?: any): string {
+  const p = patient || {};
+  return (p.full_name || "Patient") + " | MRN: " + (p.mrn || p.patient_code || "-") + " | " + (p.gender || "-") + " | DOB: " + (p.date_of_birth || "-") + " | Phone: " + (p.phone || "-") + " | " + hmoLine(p, order);
+}
 
 function reportSections(report: string | null) {
-  if (!report) {
-    return { parameters: "", remarks: "" };
-  }
+  if (!report) return { parameters: "", remarks: "" };
   const remarksIndex = report.indexOf(REMARKS_SECTION);
   if (remarksIndex >= 0) {
     const beforeRemarks = report.slice(0, remarksIndex);
@@ -114,117 +189,57 @@ function reportSections(report: string | null) {
   }
   return { parameters: report.trim(), remarks: "" };
 }
-
 function splitTestSections(report: string | null) {
-  if (!report) {
-    return [];
-  }
+  if (!report) return [];
   const text = String(report);
-  if (!text.trim()) {
-    return [];
-  }
+  if (!text.trim()) return [];
   const parts = text.split("=== TEST: ");
   const out: { testName: string; body: string }[] = [];
   for (let i = 1; i < parts.length; i++) {
     const part = parts[i] || "";
     const end = part.indexOf(" ===");
-    if (end < 0) {
-      continue;
-    }
+    if (end < 0) continue;
     const testName = part.slice(0, end).trim();
     const body = part.slice(end + 4).trim();
-    if (testName) {
-      out.push({ testName, body });
-    }
+    if (testName) out.push({ testName, body });
   }
-  if (out.length === 0 && text.trim()) {
-    out.push({ testName: "", body: text.trim() });
-  }
+  if (out.length === 0 && text.trim()) out.push({ testName: "", body: text.trim() });
   return out;
 }
-
 function filterSentSections(report: string | null, allowed: string[], exclude?: string) {
   const sections = splitTestSections(report);
   const kept: { testName: string; body: string }[] = [];
   for (const s of sections) {
-    if (exclude && s.testName === exclude) {
-      continue;
-    }
+    if (exclude && s.testName === exclude) continue;
     if (s.testName && allowed.length) {
       let ok = false;
-      for (const t of allowed) {
-        if (s.testName === t || s.testName.indexOf(t) >= 0 || t.indexOf(s.testName) >= 0) {
-          ok = true;
-        }
-      }
-      if (!ok) {
-        continue;
-      }
+      for (const t of allowed) { if (s.testName === t || s.testName.indexOf(t) >= 0 || t.indexOf(s.testName) >= 0) ok = true; }
+      if (!ok) continue;
     }
-    if (!s.body || !s.body.trim()) {
-      continue;
-    }
+    if (!s.body || !s.body.trim()) continue;
     kept.push(s);
   }
   const lines: string[] = [];
-  for (const s of kept) {
-    if (s.testName) {
-      lines.push("=== TEST: " + s.testName + " ===\n" + s.body);
-    } else {
-      lines.push(s.body);
-    }
-  }
+  for (const s of kept) { if (s.testName) lines.push("=== TEST: " + s.testName + " ===\n" + s.body); else lines.push(s.body); }
   return lines.join("\n\n");
 }
+function onlySentReport(order: LabOrder | null) { if (!order) return ""; return filterSentSections(order.results || "", order.tests || []); }
+function initials(name?: string | null) { const parts = (name || "L").split(" ").filter(Boolean); const firstTwo = parts.slice(0, 2); let out = ""; for (const p of firstTwo) { if (p[0]) out += p[0].toUpperCase(); } return out; }
+function fmtDateTime(s?: string | null) { if (!s) return "-"; try { return new Date(s).toLocaleString("en-NG", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); } catch { return "-"; } }
+function fmtDateOnly(s?: string | null) { if (!s) return "-"; try { return new Date(s).toLocaleDateString("en-NG", { day: "2-digit", month: "short", year: "numeric" }); } catch { return "-"; } }
+function escapeHtml(s: string) { return s.split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;"); }
+function breakLines(s: string) { return s.split("\n").join("<br/>"); }
 
-function onlySentReport(order: LabOrder | null) {
-  if (!order) {
-    return "";
-  }
-  return filterSentSections(order.results || "", order.tests || []);
-}
+const SEND_SOLID: any = { backgroundColor: "#EA580C", backgroundImage: "linear-gradient(90deg,#FF6B00,#EC4899,#6D28D9)", WebkitBackgroundImage: "-webkit-linear-gradient(90deg,#FF6B00,#EC4899,#6D28D9)", color: "#FFFFFF", border: "0px solid #EA580C" };
+const PENDING_COLORS = [
+  { cardBg: "#EFF6FF", cardBorder: "#93C5FD", avatarBg: "#2563EB", avatarTo: "#4F46E5", chipBg: "#2563EB", link: "#1D4ED8" },
+  { cardBg: "#F0FDFD", cardBorder: "#5EEAD4", avatarBg: "#0D9488", avatarTo: "#059669", chipBg: "#0D9488", link: "#0F766E" },
+  { cardBg: "#F5F3FF", cardBorder: "#C4B5FD", avatarBg: "#7C3AED", avatarTo: "#9333EA", chipBg: "#7C3AED", link: "#6D28D9" },
+  { cardBg: "#FFFBEB", cardBorder: "#FCD34D", avatarBg: "#D97706", avatarTo: "#EA580C", chipBg: "#D97706", link: "#92400E" },
+  { cardBg: "#FDF2F8", cardBorder: "#F9A8D4", avatarBg: "#DB2777", avatarTo: "#E11D48", chipBg: "#DB2777", link: "#BE185D" },
+  { cardBg: "#ECFEFF", cardBorder: "#67E8F9", avatarBg: "#0891B2", avatarTo: "#0284C7", chipBg: "#0891B2", link: "#0E7490" },
+];
 
-function initials(name?: string | null) {
-  const parts = (name || "L").split(" ").filter(Boolean);
-  const firstTwo = parts.slice(0, 2);
-  let out = "";
-  for (const p of firstTwo) {
-    if (p[0]) {
-      out += p[0].toUpperCase();
-    }
-  }
-  return out;
-}
-
-function fmtDateTime(s?: string | null) {
-  if (!s) {
-    return "-";
-  }
-  try {
-    return new Date(s).toLocaleString("en-NG", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-  } catch {
-    return "-";
-  }
-}
-
-function fmtDateOnly(s?: string | null) {
-  if (!s) {
-    return "-";
-  }
-  try {
-    return new Date(s).toLocaleDateString("en-NG", { day: "2-digit", month: "short", year: "numeric" });
-  } catch {
-    return "-";
-  }
-}
-
-function escapeHtml(s: string) {
-  return s.split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;");
-}
-
-function breakLines(s: string) {
-  return s.split("\n").join("<br/>");
-}
 
 function HospitalLab() {
   const ctx = useHospital();
@@ -238,6 +253,7 @@ function HospitalLab() {
   const hospitalLogo = ha?.logo_url || ha?.logo || ha?.hospital_logo_url || ha?.logoUrl || "";
 
   const [orders, setOrders] = useState<LabOrder[]>([]);
+  const [heldOrders, setHeldOrders] = useState<LabOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("dashboard");
   const [query, setQuery] = useState("");
@@ -256,6 +272,7 @@ function HospitalLab() {
   const [sendHistory, setSendHistory] = useState<Record<string, SendRecord[]>>({});
   const [pendingDetail, setPendingDetail] = useState<LabOrder | null>(null);
   const [completedDetail, setCompletedDetail] = useState<LabOrder | null>(null);
+  const [heldDetail, setHeldDetail] = useState<LabOrder | null>(null);
   const [completedDateFilter, setCompletedDateFilter] = useState("all");
   const [completedCustomDate, setCompletedCustomDate] = useState("");
   const [completedPage, setCompletedPage] = useState(1);
@@ -263,16 +280,10 @@ function HospitalLab() {
   const PAGE_SIZE = 10;
 
   function sentTestsOf(order: LabOrder | null): string[] {
-    if (!order || !order.results) {
-      return [];
-    }
+    if (!order || !order.results) return [];
     const sections = splitTestSections(order.results);
     const out: string[] = [];
-    for (const s of sections) {
-      if (s.testName) {
-        out.push(s.testName);
-      }
-    }
+    for (const s of sections) { if (s.testName) out.push(s.testName); }
     return out;
   }
 
@@ -280,82 +291,49 @@ function HospitalLab() {
   const myRole = myProfile?.role || myProfile?.job_title || myProfile?.department || "Lab Scientist";
 
   useEffect(() => {
-    if (!user?.id) {
-      return;
-    }
-    (async () => {
-      try {
-        const { data } = await supabase.from("profiles").select("id, full_name, role, job_title, department, email").eq("id", user.id).single();
-        if (data) {
-          setMyProfile(data);
-        }
-      } catch {}
-    })();
+    if (!user?.id) return;
+    (async () => { try { const { data } = await supabase.from("profiles").select("id, full_name, role, job_title, department, email").eq("id", user.id).single(); if (data) setMyProfile(data); } catch {} })();
   }, [user?.id]);
 
   const loadSendHistory = useCallback(async (list: LabOrder[]) => {
-    if (!hospitalId) {
-      return;
-    }
+    if (!hospitalId) return;
     try {
       const res: any = await supabase.from("hospital_lab_send_history").select("id, order_id, test_name, sent_by_name, sent_by_role, sent_at, remarks").eq("hospital_id", hospitalId).order("sent_at", { ascending: false }).limit(500);
       if (!res.error && res.data) {
         const map: Record<string, SendRecord[]> = {};
         for (const r of res.data as any[]) {
-          if (!map[r.order_id]) {
-            map[r.order_id] = [];
-          }
-          map[r.order_id].push({
-            id: String(r.id),
-            order_id: r.order_id,
-            test_name: r.test_name || "Result",
-            sent_by_name: r.sent_by_name || "Lab Staff",
-            sent_by_role: r.sent_by_role || "",
-            sent_at: r.sent_at,
-            remarks: r.remarks || "",
-          });
+          if (!map[r.order_id]) map[r.order_id] = [];
+          map[r.order_id].push({ id: String(r.id), order_id: r.order_id, test_name: r.test_name || "Result", sent_by_name: r.sent_by_name || "Lab Staff", sent_by_role: r.sent_by_role || "", sent_at: r.sent_at, remarks: r.remarks || "" });
         }
-        setSendHistory(map);
-        return;
+        setSendHistory(map); return;
       }
     } catch {}
     const map: Record<string, SendRecord[]> = {};
     for (const o of list) {
       const arr: SendRecord[] = [];
-      if (o.handled_by) {
-        arr.push({ id: "fallback-" + o.id, order_id: o.id, test_name: (o.tests || []).join(", ") || "Result", sent_by_name: staffNames[o.handled_by] || "Lab Staff", sent_by_role: staffRoles[o.handled_by] || "", sent_at: (o as any).result_uploaded_at || o.created_at, remarks: "" });
-      } else if (o.status === "completed" && o.results) {
-        arr.push({ id: "fallback2-" + o.id, order_id: o.id, test_name: (o.tests || []).join(", ") || "Result", sent_by_name: "Lab Staff", sent_by_role: "", sent_at: (o as any).result_uploaded_at || o.created_at, remarks: "" });
-      }
-      if (arr.length) {
-        map[o.id] = arr;
-      }
+      if (o.handled_by) arr.push({ id: "fallback-" + o.id, order_id: o.id, test_name: (o.tests || []).join(", ") || "Result", sent_by_name: staffNames[o.handled_by] || "Lab Staff", sent_by_role: staffRoles[o.handled_by] || "", sent_at: (o as any).result_uploaded_at || o.created_at, remarks: "" });
+      else if (o.status === "completed" && o.results) arr.push({ id: "fallback2-" + o.id, order_id: o.id, test_name: (o.tests || []).join(", ") || "Result", sent_by_name: "Lab Staff", sent_by_role: "", sent_at: (o as any).result_uploaded_at || o.created_at, remarks: "" });
+      if (arr.length) map[o.id] = arr;
     }
     setSendHistory(map);
   }, [hospitalId, staffNames, staffRoles]);
 
   const loadLabOrders = useCallback(async () => {
-    if (!hospitalId) {
-      setLoading(false);
-      return;
-    }
+    if (!hospitalId) { setLoading(false); return; }
     setLoading(true);
     try {
       let rows: any[] = [];
-      const attempt1 = await supabase.from("hospital_diagnostic_orders").select("id, hospital_id, encounter_id, hospital_patient_id, order_kind, tests, test_name, status, release_status, nhis_vetting_status, payer_type, hmo_approval_status, payment_status, requires_approval, clinical_notes, result_notes, result_path, result_image_url, created_at, updated_at, handled_by, result_uploaded_at, encounter:hospital_encounters(hospital_patient_id, patient:hospital_patients(full_name, mrn, date_of_birth, phone))").eq("hospital_id", hospitalId).order("created_at", { ascending: false });
-      if (!attempt1.error) {
-        rows = (attempt1.data ?? []) as any[];
-      } else {
-        const attempt2 = await supabase.from("hospital_diagnostic_orders").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false });
-        if (!attempt2.error) {
-          rows = (attempt2.data ?? []) as any[];
-        } else {
-          const attempt3 = await supabase.from("hospital_diagnostic_orders").select("id, hospital_id, encounter_id, order_kind, tests, test_name, status, clinical_notes, result_notes, created_at, updated_at").eq("hospital_id", hospitalId).order("created_at", { ascending: false });
-          if (attempt3.error) {
-            toast.error("Could not load laboratory orders: " + attempt3.error.message);
-            setOrders([]);
-            return;
-          }
+      // Try FULL patient fields first (with HMO). If a column does not exist on this hospital DB, Supabase errors -> fall back to minimal.
+      const PAT_FULL = "id, hospital_id, encounter_id, hospital_patient_id, order_kind, tests, test_name, status, release_status, nhis_vetting_status, payer_type, hmo_approval_status, payment_status, requires_approval, clinical_notes, result_notes, result_path, result_image_url, created_at, updated_at, handled_by, result_uploaded_at, encounter:hospital_encounters(hospital_patient_id, patient:hospital_patients(full_name, mrn, patient_code, gender, date_of_birth, phone, hmo_name, hmo_provider, hmo_label, hmo_company, hmo, nhis_number, nhis_id, hmo_id, hmo_member_id, nhis_no, payment_type, payer_type))";
+      const PAT_MIN = "id, hospital_id, encounter_id, hospital_patient_id, order_kind, tests, test_name, status, release_status, nhis_vetting_status, payer_type, hmo_approval_status, payment_status, requires_approval, clinical_notes, result_notes, result_path, result_image_url, created_at, updated_at, handled_by, result_uploaded_at, encounter:hospital_encounters(hospital_patient_id, patient:hospital_patients(full_name, mrn, date_of_birth, phone))";
+      const attempt1 = await supabase.from("hospital_diagnostic_orders").select(PAT_FULL).eq("hospital_id", hospitalId).order("created_at", { ascending: false });
+      if (!attempt1.error) rows = (attempt1.data ?? []) as any[];
+      else {
+        const attempt2 = await supabase.from("hospital_diagnostic_orders").select(PAT_MIN).eq("hospital_id", hospitalId).order("created_at", { ascending: false });
+        if (!attempt2.error) rows = (attempt2.data ?? []) as any[];
+        else {
+          const attempt3 = await supabase.from("hospital_diagnostic_orders").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: false });
+          if (attempt3.error) { toast.error("Could not load laboratory orders: " + attempt3.error.message); setOrders([]); setHeldOrders([]); return; }
           rows = (attempt3.data ?? []) as any[];
         }
       }
@@ -367,141 +345,100 @@ function HospitalLab() {
         const encIds = [...new Set(rows.map((o: any) => o.encounter_id).filter(Boolean))];
         if (encIds.length) {
           const { data: encs } = await supabase.from("hospital_encounters").select("id, hospital_patient_id").in("id", encIds as any);
-          (encs ?? []).forEach((e: any) => {
-            encById[e.id] = e;
-          });
+          (encs ?? []).forEach((e: any) => { encById[e.id] = e; });
           const patIds = [...new Set([...rows.map((o: any) => o.hospital_patient_id || o.patient_id).filter(Boolean), ...(encs ?? []).map((e: any) => e.hospital_patient_id).filter(Boolean)])];
           if (patIds.length) {
-            const { data: pats } = await supabase.from("hospital_patients").select("id, full_name, mrn, date_of_birth, phone").in("id", patIds as any);
-            (pats ?? []).forEach((p: any) => {
-              patById[p.id] = p;
-            });
+            // HMO fields first, fallback to minimal if columns missing
+            let pats: any = null;
+            const p1 = await supabase.from("hospital_patients").select("id, full_name, mrn, patient_code, gender, date_of_birth, phone, hmo_name, hmo_provider, hmo_label, hmo_company, hmo, nhis_number, nhis_id, hmo_id, hmo_member_id, nhis_no, payment_type, payer_type").in("id", patIds as any);
+            if (!p1.error) pats = p1.data;
+            else { const p2 = await supabase.from("hospital_patients").select("id, full_name, mrn, date_of_birth, phone").in("id", patIds as any); pats = p2.data; }
+            (pats ?? []).forEach((p: any) => { patById[p.id] = p; });
           }
         } else {
           const patIds = [...new Set(rows.map((o: any) => o.hospital_patient_id || o.patient_id).filter(Boolean))];
           if (patIds.length) {
-            const { data: pats } = await supabase.from("hospital_patients").select("id, full_name, mrn, date_of_birth, phone").in("id", patIds as any);
-            (pats ?? []).forEach((p: any) => {
-              patById[p.id] = p;
-            });
+            const p1 = await supabase.from("hospital_patients").select("id, full_name, mrn, patient_code, gender, date_of_birth, phone, hmo_name, hmo_provider, hmo_label, hmo_company, hmo, nhis_number, nhis_id, hmo_id, hmo_member_id, nhis_no, payment_type, payer_type").in("id", patIds as any);
+            let pats: any = p1.data;
+            if (p1.error) { const p2 = await supabase.from("hospital_patients").select("id, full_name, mrn, date_of_birth, phone").in("id", patIds as any); pats = p2.data; }
+            (pats ?? []).forEach((p: any) => { patById[p.id] = p; });
           }
         }
       }
 
       const isLab = (o: any) => {
         const kind = String(o.order_kind || "").toLowerCase().trim();
-        if (kind === "lab" || kind === "laboratory" || kind === "pathology" || kind === "blood" || kind === "test") {
-          return true;
-        }
-        if (kind === "radiology" || kind === "imaging" || kind === "scan" || kind === "x-ray" || kind === "xray" || kind === "ultrasound" || kind === "ct" || kind === "mri" || kind === "mammogram") {
-          return false;
-        }
+        if (kind === "lab" || kind === "laboratory" || kind === "pathology" || kind === "blood" || kind === "test") return true;
+        if (kind === "radiology" || kind === "imaging" || kind === "scan" || kind === "x-ray" || kind === "xray" || kind === "ultrasound" || kind === "ct" || kind === "mri" || kind === "mammogram") return false;
         const testsText = (Array.isArray(o.tests) ? o.tests.join(" ") : String(o.tests || "")) + " " + String(o.test_name || "") + " " + String(o.service || "");
         const lower = testsText.toLowerCase();
-        if (lower.includes("x-ray") || lower.includes("xray") || lower.includes("ultrasound") || lower.includes("scan") || lower.includes("mri") || lower.includes("mammogram") || lower.includes("radiology") || lower.includes("imaging") || lower.includes("ct scan") || lower.includes(" doppler")) {
-          return false;
-        }
+        if (lower.includes("x-ray") || lower.includes("xray") || lower.includes("ultrasound") || lower.includes("scan") || lower.includes("mri") || lower.includes("mammogram") || lower.includes("radiology") || lower.includes("imaging") || lower.includes("ct scan") || lower.includes(" doppler")) return false;
         return true;
       };
 
-      const isAllowed = (o: any) => {
-        const vet = String(o.nhis_vetting_status || "").toLowerCase();
-        const st = String(o.status || "").toLowerCase();
-        const rel = String(o.release_status || "").toLowerCase();
-        const hmoApp = String(o.hmo_approval_status || "").toLowerCase();
-        const pay = String(o.payment_status || "").toLowerCase();
-        const isInsuranceApproved = vet === "approved" || st === "approved" || hmoApp === "approved";
-        if (isInsuranceApproved) {
-          return true;
-        }
-        if (rel === "released" || rel === "vetted") {
-          return true;
-        }
-        if (vet === "rejected") {
-          return false;
-        }
-        if (o.requires_approval === true) {
-          return pay === "approved" || pay === "paid";
-        }
-        if (o.release_status) {
-          return false;
-        }
-        return true;
-      };
+      // STRICT GATE: split into DROPPED (allowed) vs HELD (hanging)
+      const labRows = rows.filter(isLab);
+      const allowedRows: any[] = [];
+      const heldRows: any[] = [];
+      for (const o of labRows) {
+        const g = gateFor(o);
+        if (g.allowed) allowedRows.push(o);
+        else heldRows.push({ ...o, _holdReason: g.reason, _holdLabel: g.label });
+      }
 
-      const filtered = rows.filter(isLab).filter(isAllowed);
-      const mapped = filtered.map((order: any) => {
+      const mapOrder = (order: any) => {
         const encPatId = order.encounter?.hospital_patient_id || encById[order.encounter_id]?.hospital_patient_id || order.hospital_patient_id || order.patient_id || null;
         const patient = order.encounter?.patient || order.patient || patById[encPatId] || patById[order.hospital_patient_id] || null;
-        return {
-          ...order,
-          hospital_patient_id: encPatId,
-          patient,
-          tests: order.tests ?? [],
-          test_name: (order.tests ?? []).join(", ") || order.test_name || "",
-          results: order.result_notes ?? order.results ?? null,
-          result_image_url: order.result_path || order.result_image_url || null,
-        };
-      }) as LabOrder[];
+        // Attach HMO from patient AND from order (order may carry hmo_name from doctor screen)
+        const mergedPatient = patient ? { ...patient, hmo_name: patient.hmo_name || order.hmo_name || order.hmo_provider || "", hmo_provider: patient.hmo_provider || order.hmo_provider || "" } : patient;
+        return { ...order, hospital_patient_id: encPatId, patient: mergedPatient, tests: order.tests ?? [], test_name: (order.tests ?? []).join(", ") || order.test_name || "", results: order.result_notes ?? order.results ?? null, result_image_url: order.result_path || order.result_image_url || null } as LabOrder;
+      };
 
+      const mapped = allowedRows.map(mapOrder);
+      const heldMapped = heldRows.map(mapOrder);
       setOrders(mapped);
+      setHeldOrders(heldMapped);
 
       const ids = [...new Set(mapped.map((o) => o.handled_by).filter(Boolean))] as string[];
       if (ids.length) {
         try {
           const { data: profs } = await supabase.from("profiles").select("id, full_name, role, job_title").in("id", ids as any);
           if (profs) {
-            const names: Record<string, string> = {};
-            const roles: Record<string, string> = {};
-            for (const p of profs as any[]) {
-              names[p.id] = p.full_name || "Lab Staff";
-              roles[p.id] = p.role || p.job_title || "";
-            }
-            setStaffNames((prev) => ({ ...prev, ...names }));
-            setStaffRoles((prev) => ({ ...prev, ...roles }));
+            const names: Record<string, string> = {}; const roles: Record<string, string> = {};
+            for (const p of profs as any[]) { names[p.id] = p.full_name || "Lab Staff"; roles[p.id] = p.role || p.job_title || ""; }
+            setStaffNames((prev) => ({ ...prev, ...names })); setStaffRoles((prev) => ({ ...prev, ...roles }));
           }
         } catch {}
       }
-
       await loadSendHistory(mapped);
-      setPendingDetail((prev) => (prev ? (mapped.find((m) => m.id === prev.id) || prev) : null));
+      setPendingDetail((prev) => (prev ? (mapped.find((m) => m.id === prev.id) || null) : null));
       setCompletedDetail((prev) => (prev ? (mapped.find((m) => m.id === prev.id) || prev) : null));
-    } catch (e: any) {
-      toast.error("Could not load laboratory orders: " + (e?.message || "Unknown error"));
-      setOrders([]);
-    } finally {
-      setLoading(false);
-    }
+      setHeldDetail((prev) => (prev ? (heldMapped.find((m) => m.id === prev.id) || prev) : null));
+    } catch (e: any) { toast.error("Could not load laboratory orders: " + (e?.message || "Unknown error")); setOrders([]); setHeldOrders([]); } finally { setLoading(false); }
   }, [hospitalId, loadSendHistory]);
 
-  useEffect(() => {
-    void loadLabOrders();
-  }, [loadLabOrders]);
+  useEffect(() => { void loadLabOrders(); }, [loadLabOrders]);
 
   useEffect(() => {
-    if (!hospitalId) {
-      return;
-    }
+    if (!hospitalId) return;
     let t: any = null;
-    const reloadSoon = () => {
-      if (t) {
-        clearTimeout(t);
-      }
-      t = setTimeout(() => void loadLabOrders(), 300);
-    };
+    const reloadSoon = () => { if (t) clearTimeout(t); t = setTimeout(() => void loadLabOrders(), 300); };
     const ch = supabase.channel("lab-live-" + hospitalId).on("postgres_changes", { event: "*", schema: "public", table: "hospital_diagnostic_orders", filter: "hospital_id=eq." + hospitalId }, reloadSoon).on("postgres_changes", { event: "*", schema: "public", table: "hospital_encounters", filter: "hospital_id=eq." + hospitalId }, reloadSoon).subscribe();
     const onFocus = () => void loadLabOrders();
     window.addEventListener("focus", onFocus);
-    return () => {
-      if (t) {
-        clearTimeout(t);
-      }
-      window.removeEventListener("focus", onFocus);
-      void supabase.removeChannel(ch);
-    };
+    return () => { if (t) clearTimeout(t); window.removeEventListener("focus", onFocus); void supabase.removeChannel(ch); };
   }, [hospitalId, loadLabOrders]);
 
   function openOrder(order: LabOrder, editCompleted: boolean, singleTest?: string) {
+    // HARD GATE: never open editor for unpaid / unapproved, even if user somehow clicks it.
+    // This is the fix for the photo: no more opening a result page that then says "not paid / not vetted".
+    const g = gateFor(order);
+    if (!g.allowed) {
+      toast.error("HELD - " + g.reason);
+      setHeldDetail(order);
+      setTab("held");
+      return;
+    }
     setSelectedTest(editCompleted && !singleTest ? null : (singleTest ?? null));
     setSelectedOrder(order);
     setEditingCompleted(editCompleted);
@@ -509,36 +446,22 @@ function HospitalLab() {
     if (editCompleted && singleTest) {
       const found = splitTestSections(order.results).find((s) => s.testName === singleTest);
       const sec = reportSections(found ? found.body : "");
-      setLabValues(sec.parameters);
-      setPathologistRemarks(sec.remarks);
+      setLabValues(sec.parameters); setPathologistRemarks(sec.remarks);
     } else if (editCompleted) {
-      const sec = reportSections(order.results);
-      setLabValues(sec.parameters);
-      setPathologistRemarks(sec.remarks);
-    } else {
-      setLabValues("");
-      setPathologistRemarks("");
-    }
-    setParametersComplete(false);
-    setReportFile(null);
+      const sec = reportSections(order.results); setLabValues(sec.parameters); setPathologistRemarks(sec.remarks);
+    } else { setLabValues(""); setPathologistRemarks(""); }
+    setParametersComplete(false); setReportFile(null);
   }
+  function closeEditor() { if (uploading) return; setSelectedOrder(null); setEditingCompleted(false); }
 
-  function closeEditor() {
-    if (uploading) {
-      return;
-    }
-    setSelectedOrder(null);
-    setEditingCompleted(false);
-  }
 
   async function handleUploadAndSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (uploading) {
-      return;
-    }
-    if (!selectedOrder || !hospitalId) {
-      return;
-    }
+    if (uploading) return;
+    if (!selectedOrder || !hospitalId) return;
+    // RE-CHECK GATE AT SEND TIME: payment / approval may have been reversed while lab was typing.
+    const g = gateFor(selectedOrder);
+    if (!g.allowed) { toast.error("Cannot send - HELD: " + g.reason); await loadLabOrders(); setSelectedOrder(null); setEditingCompleted(false); return; }
     setUploading(true);
     let uploadedUrl = selectedOrder.result_image_url;
     try {
@@ -546,9 +469,7 @@ function HospitalLab() {
         const extension = reportFile.name.split(".").pop() || "file";
         const fileName = "lab-" + hospitalId + "/" + selectedOrder.id + "-" + Date.now() + "." + extension;
         const { error: uploadError } = await supabase.storage.from("hospital-diagnostics").upload(fileName, reportFile, { upsert: true });
-        if (uploadError) {
-          throw uploadError;
-        }
+        if (uploadError) throw uploadError;
         const { data } = supabase.storage.from("hospital-diagnostics").getPublicUrl(fileName);
         uploadedUrl = data.publicUrl;
       }
@@ -559,11 +480,9 @@ function HospitalLab() {
       const thisSection = "=== TEST: " + thisTest + " ===\n" + PARAMETER_SECTION + "\n" + safeValues + "\n\n" + REMARKS_SECTION + "\n" + pathologistRemarks.trim() + footer;
       const cleaned = filterSentSections((selectedOrder.results ?? "").trim(), selectedOrder.tests, thisTest);
       let report = thisSection;
-      if (cleaned) {
-        report = cleaned + "\n\n" + thisSection;
-      }
+      if (cleaned) report = cleaned + "\n\n" + thisSection;
       const sentAfter = Array.from(new Set([...alreadySent, thisTest]));
-      const allSent = editingCompleted && !selectedTest ? true : (editingCompleted ? selectedOrder.tests.every((tt) => sentAfter.includes(tt)) : selectedOrder.tests.every((tt) => sentAfter.includes(tt)));
+      const allSent = editingCompleted && !selectedTest ? true : selectedOrder.tests.every((tt) => sentAfter.includes(tt));
       const basePayload: any = { status: allSent ? "completed" : "in_progress", result_notes: report, result_uploaded_at: new Date().toISOString(), handled_by: user?.id ?? null };
       let updateError: any = null;
       const try1 = await supabase.from("hospital_diagnostic_orders").update({ ...basePayload, result_path: uploadedUrl, result_image_url: uploadedUrl, updated_at: new Date().toISOString() }).eq("id", selectedOrder.id).eq("hospital_id", hospitalId).select("id").single();
@@ -572,112 +491,71 @@ function HospitalLab() {
         if (m.includes("column") || m.includes("result_path") || m.includes("result_image_url") || m.includes("updated_at") || m.includes("does not exist") || m.includes("could not find")) {
           const try2 = await supabase.from("hospital_diagnostic_orders").update({ ...basePayload }).eq("id", selectedOrder.id).eq("hospital_id", hospitalId).select("id").single();
           updateError = try2.error;
-        } else {
-          updateError = try1.error;
-        }
+        } else updateError = try1.error;
       }
       if (updateError) {
         const dupMsg = String((updateError as any)?.message || "").toLowerCase();
-        if (dupMsg.includes("one_open_visit_per_patient") || dupMsg.includes("duplicate key")) {
-          toast.success("Result already sent - Doctor already has this patient open. No need to send again.");
-          setSelectedOrder(null);
-          setEditingCompleted(false);
-          await loadLabOrders();
-          return;
-        }
+        if (dupMsg.includes("one_open_visit_per_patient") || dupMsg.includes("duplicate key")) { toast.success("Result already sent - Doctor already has this patient open. No need to send again."); setSelectedOrder(null); setEditingCompleted(false); await loadLabOrders(); return; }
         throw updateError;
       }
-      try {
-        await supabase.from("hospital_lab_send_history").insert({ hospital_id: hospitalId, order_id: selectedOrder.id, encounter_id: selectedOrder.encounter_id, hospital_patient_id: selectedOrder.hospital_patient_id, test_name: thisTest, sent_by_name: myName, sent_by_role: myRole, sent_by_id: user?.id ?? null, sent_at: new Date().toISOString(), remarks: pathologistRemarks.trim() || null });
-      } catch {}
+      try { await supabase.from("hospital_lab_send_history").insert({ hospital_id: hospitalId, order_id: selectedOrder.id, encounter_id: selectedOrder.encounter_id, hospital_patient_id: selectedOrder.hospital_patient_id, test_name: thisTest, sent_by_name: myName, sent_by_role: myRole, sent_by_id: user?.id ?? null, sent_at: new Date().toISOString(), remarks: pathologistRemarks.trim() || null }); } catch {}
       const rec: SendRecord = { id: "local-" + Date.now(), order_id: selectedOrder.id, test_name: thisTest, sent_by_name: myName, sent_by_role: myRole, sent_at: new Date().toISOString(), remarks: pathologistRemarks.trim() };
       setSendHistory((prev) => ({ ...prev, [selectedOrder.id]: [rec, ...(prev[selectedOrder.id] || [])] }));
       if (allSent && selectedOrder.encounter_id) {
         const { error: encError } = await supabase.from("hospital_encounters").update({ stage: "review", status: "waiting_for_review" }).eq("id", selectedOrder.encounter_id).eq("hospital_id", hospitalId);
-        if (encError) {
-          const em = String(encError.message || "").toLowerCase();
-          if (!(em.includes("one_open_visit_per_patient") || em.includes("duplicate key"))) {
-            toast.error("Result saved but encounter not moved to review: " + encError.message);
-          }
-        }
+        if (encError) { const em = String(encError.message || "").toLowerCase(); if (!(em.includes("one_open_visit_per_patient") || em.includes("duplicate key"))) toast.error("Result saved but encounter not moved to review: " + encError.message); }
       }
-      if (allSent) {
-        toast.success(editingCompleted ? "Corrected report saved and RE-SENT TO DOCTOR." : "Result SENT TO DOCTOR - order completed, doctor can now review.");
-      } else {
-        toast.success("Result for " + thisTest + " SENT TO DOCTOR (" + sentAfter.length + "/" + selectedOrder.tests.length + "). " + (selectedOrder.tests.length - sentAfter.length) + " test(s) remaining.");
-      }
-      setSelectedOrder(null);
-      setEditingCompleted(false);
-      await loadLabOrders();
+      if (allSent) toast.success(editingCompleted ? "Corrected report saved and RE-SENT TO DOCTOR." : "Result SENT TO DOCTOR - order completed, doctor can now review.");
+      else toast.success("Result for " + thisTest + " SENT TO DOCTOR (" + sentAfter.length + "/" + selectedOrder.tests.length + "). " + (selectedOrder.tests.length - sentAfter.length) + " test(s) remaining.");
+      setSelectedOrder(null); setEditingCompleted(false); await loadLabOrders();
     } catch (error) {
       const em = String((error as any)?.message || error || "").toLowerCase();
-      if (em.includes("one_open_visit_per_patient") || em.includes("duplicate key")) {
-        toast.success("Result already sent - Doctor already has this patient open.");
-        setSelectedOrder(null);
-        setEditingCompleted(false);
-        await loadLabOrders();
-      } else {
-        toast.error(labReportError(error));
-      }
-    } finally {
-      setUploading(false);
-    }
+      if (em.includes("one_open_visit_per_patient") || em.includes("duplicate key")) { toast.success("Result already sent - Doctor already has this patient open."); setSelectedOrder(null); setEditingCompleted(false); await loadLabOrders(); }
+      else toast.error(labReportError(error));
+    } finally { setUploading(false); }
   }
 
   function preparerNameFor(order: LabOrder) {
     const hist = sendHistory[order.id];
-    if (hist && hist.length) {
-      return hist[0].sent_by_name + (hist[0].sent_by_role ? " (" + hist[0].sent_by_role + ")" : "");
-    }
-    if (order.handled_by && staffNames[order.handled_by]) {
-      return staffNames[order.handled_by] + (staffRoles[order.handled_by] ? " (" + staffRoles[order.handled_by] + ")" : "");
-    }
-    if (order.handled_by === user?.id) {
-      return myName + " (" + myRole + ")";
-    }
+    if (hist && hist.length) return hist[0].sent_by_name + (hist[0].sent_by_role ? " (" + hist[0].sent_by_role + ")" : "");
+    if (order.handled_by && staffNames[order.handled_by]) return staffNames[order.handled_by] + (staffRoles[order.handled_by] ? " (" + staffRoles[order.handled_by] + ")" : "");
+    if (order.handled_by === user?.id) return myName + " (" + myRole + ")";
     return "Lab Staff";
   }
 
   function printOrder(order: LabOrder) {
+    // FIX FOR PHOTO: Never print a blank "Not performed" page for a held order.
+    // If it is not paid / approved, show the hold reason and stop. Only PAID / APPROVED print.
+    const g = gateFor(order);
+    if (!g.allowed) { toast.error("Cannot print - HELD: " + g.reason); setHeldDetail(order); setTab("held"); return; }
     const sentOnly = onlySentReport(order);
     const sections = reportSections(sentOnly);
     const hist = sendHistory[order.id] || [];
     const preparer = preparerNameFor(order);
     const logoHtml = hospitalLogo ? '<img src="' + hospitalLogo + '" style="height:64px;width:64px;object-fit:contain;border-radius:8px;" />' : '<div style="width:64px;height:64px;background:#0056D2;color:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:900;">H</div>';
     let histHtml = "";
-    if (hist.length) {
-      for (const h of hist) {
-        histHtml += "<tr><td style='padding:6px;border:1px solid #ddd;'>" + h.test_name + "</td><td style='padding:6px;border:1px solid #ddd;'>" + h.sent_by_name + (h.sent_by_role ? " (" + h.sent_by_role + ")" : "") + "</td><td style='padding:6px;border:1px solid #ddd;'>" + fmtDateTime(h.sent_at) + "</td></tr>";
-      }
-    } else {
-      histHtml = "<tr><td colspan='3' style='padding:8px;border:1px solid #ddd;'>" + preparer + " - " + fmtDateTime((order as any).result_uploaded_at || order.created_at) + "</td></tr>";
-    }
+    if (hist.length) { for (const h of hist) { histHtml += "<tr><td style='padding:6px;border:1px solid #ddd;'>" + h.test_name + "</td><td style='padding:6px;border:1px solid #ddd;'>" + h.sent_by_name + (h.sent_by_role ? " (" + h.sent_by_role + ")" : "") + "</td><td style='padding:6px;border:1px solid #ddd;'>" + fmtDateTime(h.sent_at) + "</td></tr>"; } }
+    else histHtml = "<tr><td colspan='3' style='padding:8px;border:1px solid #ddd;'>" + preparer + " - " + fmtDateTime((order as any).result_uploaded_at || order.created_at) + "</td></tr>";
     const lines: string[] = [];
     lines.push("<!DOCTYPE html><html><head><title>Lab Result - " + (order.patient?.full_name || "Patient") + "</title>");
     lines.push("<style>body{font-family:Arial,sans-serif;padding:24px;color:#111} .head{display:flex;gap:16px;align-items:center;border-bottom:4px solid #0056D2;padding-bottom:12px} .blue{color:#0056D2} table{width:100%;border-collapse:collapse;margin-top:12px} th{background:#0056D2;color:#fff;padding:8px;text-align:left} td{padding:6px;border:1px solid #ddd} .box{border:2px solid #0056D2;border-radius:12px;padding:14px;margin-top:12px} .footer{margin-top:24px;display:flex;justify-content:space-between;border-top:2px solid #0056D2;padding-top:12px} @media print{.noprint{display:none}}</style></head><body>");
     lines.push("<button class='noprint' onclick='window.print()' style='background:#0056D2;color:#fff;border:none;padding:10px 18px;border-radius:999px;font-weight:900;cursor:pointer;'>Print / Save PDF</button>");
     lines.push("<div class='head'>" + logoHtml + "<div><h1 style='margin:0;font-size:26px;'>" + hospitalName + "</h1>");
     lines.push("<p style='margin:2px 0;color:#444;'>" + hospitalAddress + (hospitalPhone ? " - Tel: " + hospitalPhone : "") + (hospitalEmail ? " - " + hospitalEmail : "") + "</p>");
-    lines.push("<p style='margin:2px 0;font-weight:900;color:#0056D2;'>LABORATORY RESULT</p></div></div>");
-    lines.push("<div class='box'><b>Patient:</b> " + (order.patient?.full_name || "-") + " | <b>MRN:</b> " + (order.patient?.mrn || "-") + " | <b>Phone:</b> " + (order.patient?.phone || "-") + " | <b>DOB:</b> " + fmtDateOnly(order.patient?.date_of_birth) + "<br/><b>Tests:</b> " + (order.tests || []).join(", ") + "<br/><b>Requested:</b> " + fmtDateTime(order.created_at) + " | <b>Reported:</b> " + fmtDateTime((order as any).result_uploaded_at || order.created_at) + "<br/><b>Clinical notes:</b> " + (order.clinical_notes || "-") + "</div>");
+    lines.push("<p style='margin:2px 0;font-weight:900;color:#0056D2;'>LABORATORY RESULT - PAID / APPROVED</p></div></div>");
+    // PATIENT + HMO ATTACHED - always on print
+    lines.push("<div class='box'><b>Patient:</b> " + (order.patient?.full_name || "-") + " | <b>MRN:</b> " + (order.patient?.mrn || order.patient?.patient_code || "-") + " | <b>Gender:</b> " + (order.patient?.gender || "-") + " | <b>Phone:</b> " + (order.patient?.phone || "-") + " | <b>DOB:</b> " + fmtDateOnly(order.patient?.date_of_birth) + "<br/><b>" + hmoLine(order.patient, order) + "</b> | <b>Payer:</b> " + (order.payer_type || order.patient?.payer_type || "-") + " | <b>Payment:</b> " + (order.payment_status || "-") + " | <b>Vetting / Approval:</b> " + (order.nhis_vetting_status || order.hmo_approval_status || order.release_status || "-") + "<br/><b>Tests:</b> " + (order.tests || []).join(", ") + "<br/><b>Requested:</b> " + fmtDateTime(order.created_at) + " | <b>Reported:</b> " + fmtDateTime((order as any).result_uploaded_at || order.created_at) + "<br/><b>Clinical notes:</b> " + (order.clinical_notes || "-") + "</div>");
     lines.push("<h3 class='blue'>TEST PARAMETER VALUES AND METRICS - SENT RESULT ONLY</h3>");
-    lines.push("<pre style='white-space:pre-wrap;background:#F0F7FF;border:1px solid #BFD9FF;border-radius:10px;padding:14px;font-size:14px;line-height:1.6;'>" + escapeHtml(sections.parameters || sentOnly || "No values recorded") + "</pre>");
+    lines.push("<pre style='white-space:pre-wrap;background:#F0F7FF;border:1px solid #BFD9FF;border-radius:10px;padding:14px;font-size:14px;line-height:1.6;'>" + escapeHtml(sections.parameters || sentOnly || "No values recorded - result not yet sent") + "</pre>");
     lines.push("<h3 class='blue'>PATHOLOGIST REMARKS AND CLINICAL INTERPRETATION</h3><div style='background:#FFFDF0;border:1px solid #F5D67A;border-radius:10px;padding:14px;'>" + breakLines(escapeHtml(sections.remarks || "No remarks")) + "</div>");
-    if (order.result_image_url) {
-      lines.push("<p><a href='" + order.result_image_url + "' target='_blank'>View attached report</a></p>");
-    }
+    if (order.result_image_url) lines.push("<p><a href='" + order.result_image_url + "' target='_blank'>View attached report</a></p>");
     lines.push("<h3 class='blue'>SEND HISTORY - WHO PREPARED / SENT THIS RESULT</h3><table><tr><th>Test</th><th>Prepared and Sent By (Staff Profile Name)</th><th>Date / Time Sent</th></tr>" + histHtml + "</table>");
     lines.push("<div class='footer'><div><b>Prepared / Worked on sample by:</b><br/><span style='font-size:18px;font-weight:900;'>" + preparer + "</span><br/><span style='color:#555;'>Lab Scientist</span><br/><br/>Signature: ___________________</div><div><b>Hospital:</b><br/>" + hospitalName + "<br/>" + hospitalAddress + "<br/>" + (hospitalPhone || "") + "</div></div>");
     lines.push("<p style='text-align:center;color:#777;font-size:12px;margin-top:16px;'>This result was generated from " + hospitalName + " Laboratory. Verify with hospital stamp.</p></body></html>");
     const html = lines.join("");
     const w = window.open("", "_blank");
-    if (!w) {
-      toast.error("Popup blocked - allow popups to print");
-      return;
-    }
-    w.document.write(html);
-    w.document.close();
-    w.focus();
+    if (!w) { toast.error("Popup blocked - allow popups to print"); return; }
+    w.document.write(html); w.document.close(); w.focus();
   }
 
   const pendingOrders = orders.filter((o) => o.status !== "completed");
@@ -689,40 +567,31 @@ function HospitalLab() {
 
   function filteredBySearch(list: LabOrder[]) {
     const term = query.trim().toLowerCase();
-    if (!term) {
-      return list;
-    }
-    return list.filter((o) => (o.patient?.full_name || "").toLowerCase().includes(term) || (o.patient?.mrn || "").toLowerCase().includes(term) || o.tests.join(" ").toLowerCase().includes(term));
+    if (!term) return list;
+    return list.filter((o) => (o.patient?.full_name || "").toLowerCase().includes(term) || (o.patient?.mrn || "").toLowerCase().includes(term) || (hmoNameOf(o.patient, o)).toLowerCase().includes(term) || (o.patient?.phone || "").toLowerCase().includes(term) || o.tests.join(" ").toLowerCase().includes(term));
+  }
+  function filteredHeld(list: LabOrder[]) {
+    const term = query.trim().toLowerCase();
+    if (!term) return list;
+    return list.filter((o) => (o.patient?.full_name || "").toLowerCase().includes(term) || (o.patient?.mrn || "").toLowerCase().includes(term) || (hmoNameOf(o.patient, o)).toLowerCase().includes(term) || o.tests.join(" ").toLowerCase().includes(term));
   }
 
   const completedFiltered = useMemo(() => {
     let list = filteredBySearch(completedOrders);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const yest = new Date(today);
-    yest.setDate(yest.getDate() - 1);
-    const d7 = new Date(today);
-    d7.setDate(d7.getDate() - 7);
-    const d30 = new Date(today);
-    d30.setDate(d30.getDate() - 30);
-    if (completedDateFilter === "today") {
-      list = list.filter((o) => new Date(o.created_at) >= today);
-    } else if (completedDateFilter === "yesterday") {
-      list = list.filter((o) => {
-        const d = new Date(o.created_at);
-        return d >= yest && d < today;
-      });
-    } else if (completedDateFilter === "7days") {
-      list = list.filter((o) => new Date(o.created_at) >= d7);
-    } else if (completedDateFilter === "30days") {
-      list = list.filter((o) => new Date(o.created_at) >= d30);
-    } else if (completedDateFilter === "custom" && completedCustomDate) {
-      list = list.filter((o) => String(o.created_at || "").slice(0, 10) === completedCustomDate);
-    }
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const yest = new Date(today); yest.setDate(yest.getDate() - 1);
+    const d7 = new Date(today); d7.setDate(d7.getDate() - 7);
+    const d30 = new Date(today); d30.setDate(d30.getDate() - 30);
+    if (completedDateFilter === "today") list = list.filter((o) => new Date(o.created_at) >= today);
+    else if (completedDateFilter === "yesterday") list = list.filter((o) => { const d = new Date(o.created_at); return d >= yest && d < today; });
+    else if (completedDateFilter === "7days") list = list.filter((o) => new Date(o.created_at) >= d7);
+    else if (completedDateFilter === "30days") list = list.filter((o) => new Date(o.created_at) >= d30);
+    else if (completedDateFilter === "custom" && completedCustomDate) list = list.filter((o) => String(o.created_at || "").slice(0, 10) === completedCustomDate);
     return list;
   }, [completedOrders, query, completedDateFilter, completedCustomDate]);
 
   const pendingFiltered = useMemo(() => filteredBySearch(pendingOrders), [pendingOrders, query]);
+  const heldFiltered = useMemo(() => filteredHeld(heldOrders), [heldOrders, query]);
   const completedTotalPages = Math.max(1, Math.ceil(completedFiltered.length / PAGE_SIZE));
   const completedSafePage = Math.min(completedPage, completedTotalPages);
   const completedPageItems = completedFiltered.slice((completedSafePage - 1) * PAGE_SIZE, completedSafePage * PAGE_SIZE);
@@ -730,13 +599,8 @@ function HospitalLab() {
   const pendingSafePage = Math.min(pendingPage, pendingTotalPages);
   const pendingPageItems = pendingFiltered.slice((pendingSafePage - 1) * PAGE_SIZE, pendingSafePage * PAGE_SIZE);
 
-  useEffect(() => {
-    setCompletedPage(1);
-  }, [query, completedDateFilter, completedCustomDate]);
-
-  useEffect(() => {
-    setPendingPage(1);
-  }, [query]);
+  useEffect(() => { setCompletedPage(1); }, [query, completedDateFilter, completedCustomDate]);
+  useEffect(() => { setPendingPage(1); }, [query]);
 
   const todayStr = new Date().toISOString().slice(0, 10);
   const todayOrders = useMemo(() => orders.filter((o) => String(o.created_at || "").slice(0, 10) === todayStr), [orders, todayStr]);
@@ -744,207 +608,218 @@ function HospitalLab() {
 
   const trend = useMemo(() => {
     const out: { label: string; total: number; completed: number }[] = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const key = d.toISOString().slice(0, 10);
-      const day = orders.filter((o) => String(o.created_at || "").slice(0, 10) === key);
-      out.push({ label: d.toLocaleDateString("en-NG", { weekday: "short" }), total: day.length, completed: day.filter((x) => x.status === "completed").length });
-    }
+    for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const key = d.toISOString().slice(0, 10); const day = orders.filter((o) => String(o.created_at || "").slice(0, 10) === key); out.push({ label: d.toLocaleDateString("en-NG", { weekday: "short" }), total: day.length, completed: day.filter((x) => x.status === "completed").length }); }
     return out;
   }, [orders]);
-
   const maxTrend = Math.max(1, ...trend.map((t) => t.total));
-
   const byTest = useMemo(() => {
     const m = new Map<string, number>();
-    for (const o of orders) {
-      for (const t of o.tests) {
-        m.set(t, (m.get(t) || 0) + 1);
-      }
-    }
+    for (const o of orders) { for (const t of o.tests) m.set(t, (m.get(t) || 0) + 1); }
     const total = Math.max(1, [...m.values()].reduce((a, b) => a + b, 0));
     return [...m.entries()].map(([name, count]) => ({ name, count, pct: Math.round((count / total) * 100) })).sort((a, b) => b.count - a.count).slice(0, 5);
   }, [orders]);
-
   const completionPct = orders.length ? Math.round((completedOrders.length / orders.length) * 100) : 0;
 
+
   return (
-    <HospitalPortalShell module="private_emr" ctx={ctx} title="Laboratory and Pathology Suite" description="Manage laboratory requisitions, capture structured parameter results, attach reports, and publish findings." allowed={["lab_scientist", "lab_technician", "lab_tech", "lab_admin", "laboratory", "lab", "pathologist", "hospital_admin"]}>
+    <HospitalPortalShell module="private_emr" ctx={ctx} title="Laboratory Suite" description="Paid and approved lab orders only. Unpaid / unapproved orders stay on hold." allowed={["lab_scientist", "lab_technician", "lab_tech", "lab_admin", "laboratory", "lab", "pathologist", "hospital_admin"]}>
       <StaffSessionBanner />
-      <div className="space-y-6 bg-gradient-to-br from-[#EEF4FF] via-[#FDF4FF] to-[#E6FFFB] rounded-[28px] p-4 sm:p-6">
-        <div className="relative overflow-hidden rounded-3xl p-6 shadow-lg bg-gradient-to-r from-[#0056D2] via-[#6D28D9] to-[#00A69C] text-white">
+      <style>{`/* COLOR-SAFE: solid fallbacks for old browsers. Gradients are decoration only. */ .lab-solid-white{background-color:#FFFFFF;color:#0F172A} .lab-solid-blue{background-color:#0056D2;color:#FFFFFF} .lab-held{background-color:#FEF3C7;border:2px solid #F59E0B;color:#92400E} .lab-paid{background-color:#D1FAE5;border:2px solid #059669;color:#065F46} input,select,textarea{color:#0F172A} `}</style>
+      <div className="space-y-6 rounded-[28px] p-4 sm:p-6" style={PAGE_BG}>
+        {/* HEADER - REMOVED old "OLD HEADER BADGE / Old Lab Title / Lab results..." text. Replaced with clear Paid-Only header. */}
+        <div className="relative overflow-hidden rounded-3xl p-6 shadow-lg text-white" style={gradDiag("#0056D2", "#6D28D9", "#00A69C")}>
           <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 bg-white/20 rounded-full px-3 py-1 text-[11px] font-black tracking-wider">
-                <Sparkles className="w-4 h-4" /> LAB - TESTS - DOCTOR REVIEW
+              <div className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-black tracking-wider" style={{ backgroundColor: "#FFFFFF", color: "#0056D2" }}>
+                <ShieldCheck className="w-4 h-4" /> PAID + APPROVED ONLY - UNPAID ORDERS DO NOT DROP HERE
               </div>
-              <h1 className="text-2xl sm:text-3xl font-black mt-3">Laboratory and Pathology</h1>
-              <p className="text-white/90 text-xs mt-1">Lab results, parameters and doctor review - all in one place. Tap a name to open only that patient.</p>
+              <h1 className="text-2xl sm:text-3xl font-black mt-3" style={{ color: "#FFFFFF" }}>Laboratory</h1>
+              <p className="text-xs mt-1 font-bold" style={{ color: "#FFFFFF" }}>Doctor sends a request - it HANGS at Cashier / Vetting. It drops into Lab only after it is PAID (Private) or APPROVED (NHIS / HMO). Held orders are in the Held tab - Lab cannot work on them.</p>
+              <p className="text-xs mt-1 font-black" style={{ color: "#FFFFFF" }}>Held now: {heldOrders.length} &nbsp;|&nbsp; Ready in Lab: {pendingOrders.length} &nbsp;|&nbsp; Completed: {completedOrders.length}</p>
             </div>
             <div className="flex gap-2 shrink-0 flex-wrap">
-              <Button type="button" onClick={() => { if (window.history.length > 1) window.history.back(); else window.location.href = "/hospital"; }} variant="outline" className="bg-white text-slate-900 border-white text-xs font-black gap-2 rounded-full shrink-0">
-                <ArrowLeft className="w-3.5 h-3.5" /> Go Back
-              </Button>
-              <Button onClick={() => void loadLabOrders()} variant="outline" className="bg-white text-[#0056D2] border-white text-xs font-black gap-2 rounded-full shrink-0">
-                <Clock className="w-3.5 h-3.5" /> Refresh
-              </Button>
+              <Button type="button" onClick={() => { if (window.history.length > 1) window.history.back(); else window.location.href = "/hospital"; }} variant="outline" className="text-xs font-black gap-2 rounded-full shrink-0" style={{ backgroundColor: "#FFFFFF", color: "#0F172A", border: "1px solid #FFFFFF" }}><ArrowLeft className="w-3.5 h-3.5" /> Go Back</Button>
+              <Button onClick={() => void loadLabOrders()} variant="outline" className="text-xs font-black gap-2 rounded-full shrink-0" style={{ backgroundColor: "#FFFFFF", color: "#0056D2", border: "1px solid #FFFFFF" }}><Clock className="w-3.5 h-3.5" /> Refresh</Button>
             </div>
           </div>
         </div>
 
-        <Tabs value={tab} onValueChange={(v) => { setTab(v); setPendingDetail(null); setCompletedDetail(null); }} className="space-y-5">
+        <Tabs value={tab} onValueChange={(v) => { setTab(v); setPendingDetail(null); setCompletedDetail(null); setHeldDetail(null); }} className="space-y-5">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <TabsList className="h-auto rounded-2xl border bg-white p-1.5 flex flex-wrap shadow-sm">
-              <TabsTrigger value="dashboard" className="rounded-xl cursor-pointer">Dashboard</TabsTrigger>
-              <TabsTrigger value="pending" className="rounded-xl cursor-pointer">Pending ({pendingOrders.length})</TabsTrigger>
-              <TabsTrigger value="completed" className="rounded-xl cursor-pointer">Completed ({completedOrders.length})</TabsTrigger>
+            <TabsList className="h-auto rounded-2xl p-1.5 flex flex-wrap shadow-sm" style={{ backgroundColor: "#FFFFFF", border: "1px solid #E2E8F0" }}>
+              <TabsTrigger value="dashboard" className="rounded-xl cursor-pointer" style={{ color: INK }}>Dashboard</TabsTrigger>
+              <TabsTrigger value="pending" className="rounded-xl cursor-pointer" style={{ color: INK }}>Pending - Paid ({pendingOrders.length})</TabsTrigger>
+              <TabsTrigger value="held" className="rounded-xl cursor-pointer" style={{ color: "#92400E" }}>Held - Not Paid / Not Approved ({heldOrders.length})</TabsTrigger>
+              <TabsTrigger value="completed" className="rounded-xl cursor-pointer" style={{ color: INK }}>Completed ({completedOrders.length})</TabsTrigger>
             </TabsList>
             <div className="relative w-full sm:max-w-sm">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search patient, MRN, or test" className="rounded-xl bg-white pl-9" />
+              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search patient, MRN, HMO, or test" className="rounded-xl pl-9" style={{ backgroundColor: "#FFFFFF", color: INK, border: "1px solid #CBD5E1" }} />
             </div>
           </div>
 
           <TabsContent value="dashboard" className="mt-0 space-y-4">
+            {/* HELD BANNER - explains photo issue: unpaid orders hang here, they do NOT drop into Pending */}
+            {heldOrders.length > 0 ? (
+              <div className="rounded-2xl p-4 flex gap-3 items-start" style={{ backgroundColor: "#FEF3C7", border: "2px solid #F59E0B", color: "#92400E" }}>
+                <CircleAlert className="w-6 h-6 shrink-0" />
+                <div><p className="font-black text-sm">⏸ {heldOrders.length} order(s) are HELD - waiting for Payment / Approval</p><p className="text-xs font-bold mt-1">They were sent by Doctor but are NOT in Lab yet. They will drop into Pending automatically after Cashier marks PAID (Private) or Vetting marks APPROVED (NHIS / HMO). Tap Held tab to see why each one is held. Do not enter results for them.</p><button onClick={() => setTab("held")} className="mt-2 px-4 py-2 rounded-full font-black text-xs" style={{ backgroundColor: "#D97706", color: "#FFFFFF" }}>View Held Orders →</button></div>
+              </div>
+            ) : null}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <MetricCard title="Samples Today" value={todayOrders.length} icon={<TestTube2 className="h-6 w-6" />} tone="blue" hint="Open pending queue" onClick={() => setTab("pending")} />
-              <MetricCard title="Pending lab tests" value={pendingOrders.length} icon={<Clock className="h-6 w-6" />} tone="amber" hint="Open pending queue" onClick={() => setTab("pending")} />
-              <MetricCard title="In Progress" value={inProgress.length} icon={<FlaskConical className="h-6 w-6" />} tone="violet" hint="Open pending queue" onClick={() => setTab("pending")} />
+              <MetricCard title="Samples Today - Paid" value={todayOrders.length} icon={<TestTube2 className="h-6 w-6" />} tone="blue" hint="Open pending queue" onClick={() => setTab("pending")} />
+              <MetricCard title="Pending - Paid" value={pendingOrders.length} icon={<Clock className="h-6 w-6" />} tone="amber" hint="Open pending queue" onClick={() => setTab("pending")} />
+              <MetricCard title="Held - Not Paid" value={heldOrders.length} icon={<CircleAlert className="h-6 w-6" />} tone="amber" hint="Open held - do not work" onClick={() => setTab("held")} />
               <MetricCard title="Completed results" value={completedOrders.length} icon={<FileCheck className="h-6 w-6" />} tone="teal" hint="Open completed" onClick={() => setTab("completed")} />
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
-              <Card className="rounded-3xl border-0 bg-white shadow-lg overflow-hidden cursor-pointer" onClick={() => setTab("pending")}>
-                <div className="bg-gradient-to-r from-[#0056D2] to-[#00A69C] text-white px-5 py-4">
-                  <CardTitle className="text-sm font-black flex gap-2 items-center text-white"><TrendingUp className="h-4 w-4" /> Throughput - Last 7 Days</CardTitle>
-                </div>
+              <Card className="rounded-3xl border-0 shadow-lg overflow-hidden cursor-pointer" style={CARD_BG} onClick={() => setTab("pending")}>
+                <div className="px-5 py-4" style={grad("#0056D2", "#00A69C")}><CardTitle className="text-sm font-black flex gap-2 items-center" style={{ color: "#FFFFFF" }}><TrendingUp className="h-4 w-4" /> Throughput - Last 7 Days</CardTitle></div>
                 <CardContent className="pt-4">
                   <div className="flex items-end gap-2">
-                    {trend.map((t) => (
-                      <div key={t.label} className="flex-1 flex flex-col items-center gap-1">
-                        <span className="font-bold">{t.completed}/{t.total}</span>
-                        <div className="w-full rounded-t-lg" style={{ height: Math.max(8, (t.total / maxTrend) * 90) + "px", background: t.completed === t.total && t.total > 0 ? TEAL : BLUE, opacity: t.total === 0 ? 0.25 : 1 }} />
-                        <span className="text-gray-500">{t.label}</span>
-                      </div>
-                    ))}
+                    {trend.map((t) => (<div key={t.label} className="flex-1 flex flex-col items-center gap-1"><span className="font-bold" style={{ color: INK }}>{t.completed}/{t.total}</span><div className="w-full rounded-t-lg" style={{ height: Math.max(8, (t.total / maxTrend) * 90) + "px", backgroundColor: t.completed === t.total && t.total > 0 ? TEAL : BLUE, opacity: t.total === 0 ? 0.25 : 1 }} /><span style={{ color: MUTED }}>{t.label}</span></div>))}
                   </div>
                 </CardContent>
               </Card>
-
-              <Card className="rounded-3xl border-0 bg-white shadow-lg overflow-hidden cursor-pointer" onClick={() => setTab("pending")}>
-                <div className="bg-gradient-to-r from-[#6D28D9] to-[#EC4899] text-white px-5 py-4">
-                  <CardTitle className="text-sm font-black text-white">Test Volume by Test</CardTitle>
-                </div>
+              <Card className="rounded-3xl border-0 shadow-lg overflow-hidden cursor-pointer" style={CARD_BG} onClick={() => setTab("pending")}>
+                <div className="px-5 py-4" style={grad("#6D28D9", "#EC4899")}><CardTitle className="text-sm font-black" style={{ color: "#FFFFFF" }}>Test Volume by Test</CardTitle></div>
                 <CardContent className="space-y-2 pt-4">
-                  {byTest.length === 0 && <p className="text-xs text-gray-500">No lab orders yet.</p>}
-                  {byTest.map((d) => (
-                    <div key={d.name}>
-                      <div className="flex justify-between text-xs"><span className="break-words mr-2 font-bold text-slate-900">{d.name}</span><b>{d.count} - {d.pct}%</b></div>
-                      <div className="h-2.5 bg-[#eef2f2] rounded-full overflow-hidden mt-1"><div className="h-full rounded-full" style={{ width: d.pct + "%", background: BLUE }} /></div>
-                    </div>
-                  ))}
-                  <div className="flex justify-between text-xs font-bold border-t pt-2"><span>Completion Rate</span><span>{completionPct}%</span></div>
+                  {byTest.length === 0 && <p className="text-xs" style={{ color: MUTED }}>No lab orders yet.</p>}
+                  {byTest.map((d) => (<div key={d.name}><div className="flex justify-between text-xs"><span className="break-words mr-2 font-bold" style={{ color: INK }}>{d.name}</span><b style={{ color: INK }}>{d.count} - {d.pct}%</b></div><div className="h-2.5 rounded-full overflow-hidden mt-1" style={{ backgroundColor: "#E2E8F0" }}><div className="h-full rounded-full" style={{ width: d.pct + "%", backgroundColor: BLUE }} /></div></div>))}
+                  <div className="flex justify-between text-xs font-bold border-t pt-2" style={{ color: INK }}><span>Completion Rate</span><span>{completionPct}%</span></div>
                 </CardContent>
               </Card>
             </div>
 
-            <Card className="rounded-3xl border-0 bg-white shadow-lg overflow-hidden">
-              <div className="bg-gradient-to-r from-amber-400 to-orange-500 text-white px-5 py-4">
-                <CardTitle className="text-[15px] font-black text-white">Recent Pending - Tap a name to open only that patient</CardTitle>
-              </div>
+            <Card className="rounded-3xl border-0 shadow-lg overflow-hidden" style={CARD_BG}>
+              <div className="px-5 py-4" style={{ backgroundColor: "#D97706", backgroundImage: "linear-gradient(90deg,#F59E0B,#EA580C)", WebkitBackgroundImage: "-webkit-linear-gradient(90deg,#F59E0B,#EA580C)" }}><CardTitle className="text-[15px] font-black" style={{ color: "#FFFFFF" }}>Recent Pending - Paid Only - Tap a name to open only that patient</CardTitle></div>
               <CardContent className="space-y-3 pt-4">
-                {pendingOrders.slice(0, 5).length === 0 && <p className="text-sm font-bold text-slate-700 bg-emerald-50 border border-emerald-200 rounded-xl p-3">Nothing pending. All results sent.</p>}
+                {pendingOrders.slice(0, 5).length === 0 && <p className="text-sm font-bold rounded-xl p-3" style={{ backgroundColor: "#ECFDF5", border: "1px solid #6EE7B7", color: "#065F46" }}>Nothing pending. All paid results sent.</p>}
                 {pendingOrders.slice(0, 5).map((o, idx) => {
                   const c = PENDING_COLORS[idx % PENDING_COLORS.length];
                   return (
-                  <button key={o.id} onClick={() => { setPendingDetail(o); setTab("pending"); }} className={"w-full text-left flex justify-between gap-3 border-2 rounded-2xl p-4 items-center shadow-sm hover:shadow-md transition " + c.card}>
+                  <button key={o.id} onClick={() => { setPendingDetail(o); setTab("pending"); }} className="w-full text-left flex justify-between gap-3 rounded-2xl p-4 items-center shadow-sm hover:shadow-md transition" style={{ backgroundColor: c.cardBg, border: "2px solid " + c.cardBorder }}>
                     <div className="min-w-0 flex items-center gap-3">
-                      <div className={"h-11 w-11 rounded-full bg-gradient-to-br text-white grid place-items-center font-black shrink-0 text-base " + c.avatar}>{initials(o.patient?.full_name)}</div>
+                      <div className="h-11 w-11 rounded-full grid place-items-center font-black shrink-0 text-base" style={{ backgroundColor: c.avatarBg, backgroundImage: "linear-gradient(135deg," + c.avatarBg + "," + c.avatarTo + ")", color: "#FFFFFF" }}>{initials(o.patient?.full_name)}</div>
                       <div className="min-w-0">
-                        <b className={"block text-[15px] font-black text-slate-900 leading-snug break-words underline underline-offset-4 " + c.underline}>{o.patient?.full_name || "Patient"} - MRN: {o.patient?.mrn || "-"}</b>
-                        <span className="block text-[13px] font-medium text-slate-700 mt-0.5 break-words">{o.tests.join(", ")} - {fmtDateTime(o.created_at)}</span>
+                        <b className="block text-[15px] font-black leading-snug break-words underline underline-offset-4" style={{ color: INK }}>{o.patient?.full_name || "Patient"} - MRN: {o.patient?.mrn || o.patient?.patient_code || "-"}</b>
+                        <span className="block text-[13px] font-medium mt-0.5 break-words" style={{ color: MUTED }}>{o.tests.join(", ")} - {fmtDateTime(o.created_at)}</span>
+                        <span className="block text-[12px] font-black mt-0.5" style={{ color: "#065F46" }}>✅ {gateFor(o).label} &nbsp;|&nbsp; {hmoLine(o.patient, o)} &nbsp;|&nbsp; Phone: {o.patient?.phone || "-"}</span>
                       </div>
                     </div>
-                    <span className={"font-black text-[13px] text-white rounded-full px-4 py-2 shrink-0 shadow " + c.chip}>Open</span>
-                  </button>
-                  );
+                    <span className="font-black text-[13px] rounded-full px-4 py-2 shrink-0 shadow" style={{ backgroundColor: c.chipBg, color: "#FFFFFF" }}>Open</span>
+                  </button>);
                 })}
               </CardContent>
             </Card>
           </TabsContent>
 
-          <TabsContent value="pending" className="mt-0">
-            {pendingDetail ? (
-              <Card className="rounded-3xl border-0 bg-white shadow-lg overflow-hidden">
-                <div className="bg-gradient-to-r from-[#0056D2] to-[#6D28D9] text-white px-5 py-4 flex flex-wrap justify-between gap-3 items-center">
-                  <div>
-                    <Button variant="outline" onClick={() => setPendingDetail(null)} className="rounded-full h-9 text-xs font-black gap-1 bg-white text-[#0056D2] border-white"><ArrowLeft className="w-4 h-4" /> Go Back to Pending Names</Button>
-                    <h3 className="text-lg font-black mt-3 text-white break-words">{pendingDetail.patient?.full_name} - Patient Request Only</h3>
-                    <p className="text-xs text-white/85 mt-0.5">MRN: {pendingDetail.patient?.mrn || "-"} - Phone: {pendingDetail.patient?.phone || "-"} - DOB: {fmtDateOnly(pendingDetail.patient?.date_of_birth)} - Requested: {fmtDateTime(pendingDetail.created_at)}</p>
+          {/* HELD TAB - hanging, NOT dropped, NO result entry */}
+          <TabsContent value="held" className="mt-0">
+            <div className="rounded-2xl p-4 mb-3" style={{ backgroundColor: "#FEF3C7", border: "2px solid #F59E0B", color: "#92400E" }}>
+              <p className="font-black text-sm">⏸ Held - {heldFiltered.length} order(s) - Waiting for Payment / Approval</p>
+              <p className="text-xs font-bold mt-1">These were sent by Doctor but have NOT dropped into Lab. Lab cannot enter results for them. Once Cashier marks PAID (Private) or Vetting marks APPROVED (NHIS / HMO), they will move to Pending automatically on Refresh.</p>
+            </div>
+            {heldDetail ? (
+              <Card className="rounded-3xl border-0 shadow-lg overflow-hidden" style={CARD_BG}>
+                <div className="px-5 py-4 flex flex-wrap justify-between gap-3 items-center" style={{ backgroundColor: "#92400E" }}>
+                  <div><Button variant="outline" onClick={() => setHeldDetail(null)} className="rounded-full h-9 text-xs font-black gap-1" style={{ backgroundColor: "#FFFFFF", color: "#92400E", border: "1px solid #FFFFFF" }}><ArrowLeft className="w-4 h-4" /> Go Back to Held List</Button>
+                  <h3 className="text-lg font-black mt-3 break-words" style={{ color: "#FFFFFF" }}>{heldDetail.patient?.full_name} - HELD, NOT IN LAB</h3>
+                  <p className="text-xs mt-0.5 font-bold" style={{ color: "#FFFFFF" }}>MRN: {heldDetail.patient?.mrn || heldDetail.patient?.patient_code || "-"} - Phone: {heldDetail.patient?.phone || "-"} - DOB: {fmtDateOnly(heldDetail.patient?.date_of_birth)}</p>
+                  <p className="text-xs mt-0.5 font-bold" style={{ color: "#FFFFFF" }}>{hmoLine(heldDetail.patient, heldDetail)} &nbsp;|&nbsp; Payer: {heldDetail.payer_type || "-"} &nbsp;|&nbsp; Payment: {heldDetail.payment_status || "-"} &nbsp;|&nbsp; Vetting: {heldDetail.nhis_vetting_status || heldDetail.hmo_approval_status || "-"} &nbsp;|&nbsp; Release: {heldDetail.release_status || "-"}</p>
                   </div>
-                  <Badge className="bg-white text-[#0056D2] font-black rounded-full">{pendingDetail.status.replaceAll("_", " ")}</Badge>
+                  <Badge className="font-black rounded-full" style={{ backgroundColor: "#FFFFFF", color: "#92400E" }}>{heldDetail._holdLabel || "Held"}</Badge>
                 </div>
                 <CardContent className="space-y-4 pt-5">
-                  <div className="rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-indigo-100 p-4">
+                  <div className="rounded-2xl p-4" style={{ backgroundColor: "#FEF2F2", border: "2px solid #FCA5A5" }}><p className="font-black text-sm" style={{ color: "#991B1B" }}>⛔ DO NOT WORK ON THIS IN LAB - {heldDetail._holdLabel || "Held"}</p><p className="text-sm font-bold mt-1" style={{ color: "#7F1D1D" }}>{heldDetail._holdReason || heldDetail._holdLabel}</p><p className="text-sm mt-2" style={{ color: INK }}><b>Tests requested:</b> {heldDetail.tests.join(", ")}</p>{heldDetail.clinical_notes ? <p className="text-sm mt-1" style={{ color: MUTED }}><b>Doctor notes:</b> {heldDetail.clinical_notes}</p> : null}<p className="text-sm font-black mt-3" style={{ color: "#92400E" }}>What to do: Send patient / file back to Cashier (if Private - pay) or to Vetting (if NHIS / HMO - approve). Lab will see it in Pending after that.</p></div>
+                </CardContent>
+              </Card>
+            ) : (
+              <>
+                {!loading && !heldFiltered.length ? <Card><CardContent className="p-10 text-center text-sm font-medium" style={{ backgroundColor: "#ECFDF5", color: "#065F46" }}>No held orders. Every request is Paid / Approved.</CardContent></Card> : null}
+                <div className="space-y-3">
+                  {heldFiltered.map((order, idx) => {
+                    const c = PENDING_COLORS[idx % PENDING_COLORS.length];
+                    return (
+                    <button key={order.id} onClick={() => setHeldDetail(order)} className="w-full text-left flex items-center justify-between gap-4 p-4 rounded-2xl shadow-sm hover:shadow-md transition" style={{ backgroundColor: "#FFFBEB", border: "2px solid #FCD34D" }}>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="h-11 w-11 shrink-0 rounded-full grid place-items-center font-black" style={{ backgroundColor: "#D97706", color: "#FFFFFF" }}>⏸</div>
+                        <div className="min-w-0">
+                          <p className="font-black text-[15px] leading-snug break-words underline underline-offset-4" style={{ color: INK }}>{order.patient?.full_name ?? "Unknown patient"}</p>
+                          <p className="text-[13px] font-medium mt-0.5 break-words" style={{ color: MUTED }}>MRN: {order.patient?.mrn || order.patient?.patient_code || "-"} - {order.tests.join(", ")} - {fmtDateTime(order.created_at)}</p>
+                          <p className="text-[12px] font-black mt-0.5" style={{ color: "#92400E" }}>{order._holdLabel || "Held"} - {order._holdReason || ""}</p>
+                          <p className="text-[12px] font-bold" style={{ color: "#065F46" }}>{hmoLine(order.patient, order)}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0"><Badge className="rounded-full font-bold" style={{ backgroundColor: "#FEF3C7", color: "#92400E", border: "1px solid #F59E0B" }}>Held</Badge><span className="hidden sm:inline-flex items-center gap-1 text-xs font-black" style={{ color: "#92400E" }}>Why Held →</span></div>
+                    </button>);
+                  })}
+                </div>
+              </>
+            )}
+          </TabsContent>
+
+
+          <TabsContent value="pending" className="mt-0">
+            {pendingDetail ? (
+              <Card className="rounded-3xl border-0 shadow-lg overflow-hidden" style={CARD_BG}>
+                <div className="px-5 py-4 flex flex-wrap justify-between gap-3 items-center" style={grad("#0056D2", "#6D28D9")}>
+                  <div>
+                    <Button variant="outline" onClick={() => setPendingDetail(null)} className="rounded-full h-9 text-xs font-black gap-1" style={{ backgroundColor: "#FFFFFF", color: "#0056D2", border: "1px solid #FFFFFF" }}><ArrowLeft className="w-4 h-4" /> Go Back to Pending Names</Button>
+                    <h3 className="text-lg font-black mt-3 break-words" style={{ color: "#FFFFFF" }}>{pendingDetail.patient?.full_name} - Patient Request Only</h3>
+                    <p className="text-xs mt-0.5 font-bold" style={{ color: "#FFFFFF" }}>MRN: {pendingDetail.patient?.mrn || pendingDetail.patient?.patient_code || "-"} - Phone: {pendingDetail.patient?.phone || "-"} - DOB: {fmtDateOnly(pendingDetail.patient?.date_of_birth)} - Gender: {pendingDetail.patient?.gender || "-"} - Requested: {fmtDateTime(pendingDetail.created_at)}</p>
+                    <p className="text-xs mt-0.5 font-black" style={{ color: "#FFFFFF" }}>✅ {gateFor(pendingDetail).label} &nbsp;|&nbsp; {hmoLine(pendingDetail.patient, pendingDetail)} &nbsp;|&nbsp; Payer: {pendingDetail.payer_type || "-"} &nbsp;|&nbsp; Payment: {pendingDetail.payment_status || "-"} &nbsp;|&nbsp; Vetting: {pendingDetail.nhis_vetting_status || pendingDetail.hmo_approval_status || pendingDetail.release_status || "-"}</p>
+                  </div>
+                  <Badge className="font-black rounded-full" style={{ backgroundColor: "#FFFFFF", color: "#0056D2" }}>{pendingDetail.status.replaceAll("_", " ")}</Badge>
+                </div>
+                <CardContent className="space-y-4 pt-5">
+                  <div className="rounded-2xl p-4" style={{ backgroundColor: "#EFF6FF", border: "1px solid #BFDBFE" }}>
                     <p className="text-sm font-black" style={{ color: BLUE }}>Tests for this patient only:</p>
-                    <p className="text-sm mt-1">{pendingDetail.tests.join(", ") || "No tests listed"}</p>
-                    {pendingDetail.clinical_notes ? <p className="text-sm text-slate-600 mt-2"><strong>Doctor notes:</strong> {pendingDetail.clinical_notes}</p> : null}
+                    <p className="text-sm mt-1" style={{ color: INK }}>{pendingDetail.tests.join(", ") || "No tests listed"}</p>
+                    {pendingDetail.clinical_notes ? <p className="text-sm mt-2" style={{ color: MUTED }}><strong>Doctor notes:</strong> {pendingDetail.clinical_notes}</p> : null}
                   </div>
                   {pendingDetail.tests.map((testName, tIdx) => {
                     const isSent = pendingSent.includes(testName);
                     const cc = PENDING_COLORS[tIdx % PENDING_COLORS.length];
                     return (
-                      <div key={testName} className={"flex items-center justify-between gap-3 rounded-2xl border-2 p-4 bg-white shadow-sm " + cc.card}>
-                        <div>
-                          <p className="font-black text-[15px] text-slate-900 break-words">{testName}</p>
-                          <p className="text-[13px] font-medium text-slate-600">{isSent ? "Already sent to doctor - open in Completed to edit / resend" : "Not sent yet - tap to enter values, then tap SEND RESULT TO DOCTOR in the editor"}</p>
-                        </div>
+                      <div key={testName} className="flex items-center justify-between gap-3 rounded-2xl p-4 shadow-sm" style={{ backgroundColor: "#FFFFFF", border: "2px solid " + cc.cardBorder }}>
+                        <div><p className="font-black text-[15px] break-words" style={{ color: INK }}>{testName}</p><p className="text-[13px] font-medium" style={{ color: MUTED }}>{isSent ? "Already sent to doctor - open in Completed to edit / resend" : "Not sent yet - tap to enter values, then tap SEND RESULT TO DOCTOR in the editor"}</p></div>
                         <div className="flex gap-2 shrink-0">
-                          {isSent ? <Badge className="bg-blue-50 text-[#0056D2] font-black rounded-full">Sent</Badge> : null}
-                          <Button type="button" disabled={isSent} onClick={() => openOrder(pendingDetail, false, testName)} className={"gap-2 rounded-xl font-black text-white cursor-pointer disabled:opacity-50 shadow " + (isSent ? "bg-slate-400" : SEND_GRADIENT)}><Send className="h-4 w-4" />{isSent ? "Sent to Doctor" : "Enter Result + Send to Doctor"}</Button>
+                          {isSent ? <Badge className="font-black rounded-full" style={{ backgroundColor: "#EFF6FF", color: BLUE }}>Sent</Badge> : null}
+                          <Button type="button" disabled={isSent} onClick={() => openOrder(pendingDetail, false, testName)} className="gap-2 rounded-xl font-black text-white cursor-pointer disabled:opacity-50 shadow" style={isSent ? { backgroundColor: "#94A3B8", color: "#FFFFFF" } : SEND_SOLID}><Send className="h-4 w-4" />{isSent ? "Sent to Doctor" : "Enter Result + Send to Doctor"}</Button>
                         </div>
-                      </div>
-                    );
+                      </div>);
                   })}
-                  <p className="text-xs text-slate-500">Only the test you send is saved. Unsent tests are not saved.</p>
-                  {pendingDetail.results ? (
-                    <div>
-                      <p className="text-sm font-black mb-2">Already sent result (sent only):</p>
-                      <pre className="whitespace-pre-wrap rounded-2xl border bg-slate-50 p-4 font-mono text-xs leading-relaxed text-slate-700 max-h-[220px] overflow-y-auto">{pendingSentOnly || "-"}</pre>
-                    </div>
-                  ) : null}
+                  <p className="text-xs" style={{ color: MUTED }}>Only the test you send is saved. Unsent tests are not saved.</p>
+                  {pendingDetail.results ? (<div><p className="text-sm font-black mb-2" style={{ color: INK }}>Already sent result (sent only):</p><pre className="whitespace-pre-wrap rounded-2xl p-4 font-mono text-xs leading-relaxed max-h-[220px] overflow-y-auto" style={{ backgroundColor: "#F8FAFC", border: "1px solid #E2E8F0", color: INK }}>{pendingSentOnly || "-"}</pre></div>) : null}
                 </CardContent>
               </Card>
             ) : (
               <>
-                <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
-                  <p className="text-sm font-bold">Pending - Page {pendingSafePage} of {pendingTotalPages} - {pendingFiltered.length} order(s)</p>
+                <div className="flex justify-between items-center mb-3 flex-wrap gap-2"><p className="text-sm font-bold" style={{ color: INK }}>Pending - Paid Only - Page {pendingSafePage} of {pendingTotalPages} - {pendingFiltered.length} order(s)</p>
                   <div className="flex gap-1">
                     <Button size="sm" variant="outline" className="rounded-full cursor-pointer" disabled={pendingSafePage <= 1} onClick={() => setPendingPage((p) => Math.max(1, p - 1))}><ChevronLeft className="h-4 w-4" /> Prev</Button>
                     <Button size="sm" variant="outline" className="rounded-full cursor-pointer" disabled={pendingSafePage >= pendingTotalPages} onClick={() => setPendingPage((p) => Math.min(pendingTotalPages, p + 1))}>Next <ChevronRight className="h-4 w-4" /></Button>
                   </div>
                 </div>
-                {loading && !pendingPageItems.length ? <Card><CardContent className="p-8 text-center text-sm font-medium text-slate-700 bg-slate-50">Loading lab orders…</CardContent></Card> : null}
-                {!loading && !pendingPageItems.length ? <Card><CardContent className="p-10 text-center text-sm font-medium text-slate-700 bg-slate-50">No pending lab orders found.</CardContent></Card> : null}
+                {loading && !pendingPageItems.length ? <Card><CardContent className="p-8 text-center text-sm font-medium" style={{ backgroundColor: "#F8FAFC", color: MUTED }}>Loading lab orders…</CardContent></Card> : null}
+                {!loading && !pendingPageItems.length ? <Card><CardContent className="p-10 text-center text-sm font-medium" style={{ backgroundColor: "#F8FAFC", color: MUTED }}>No pending paid lab orders found. Unpaid orders are in Held tab.</CardContent></Card> : null}
                 <div className="space-y-3">
                   {pendingPageItems.map((order, idx) => {
                     const c = PENDING_COLORS[idx % PENDING_COLORS.length];
                     return (
-                    <button key={order.id} onClick={() => setPendingDetail(order)} className={"w-full text-left flex items-center justify-between gap-4 p-4 rounded-2xl border-2 shadow-sm hover:shadow-md transition " + c.card}>
+                    <button key={order.id} onClick={() => setPendingDetail(order)} className="w-full text-left flex items-center justify-between gap-4 p-4 rounded-2xl shadow-sm hover:shadow-md transition" style={{ backgroundColor: c.cardBg, border: "2px solid " + c.cardBorder }}>
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className={"h-11 w-11 shrink-0 rounded-full bg-gradient-to-br text-white grid place-items-center font-black " + c.avatar}>{initials(order.patient?.full_name)}</div>
+                        <div className="h-11 w-11 shrink-0 rounded-full grid place-items-center font-black" style={{ backgroundColor: c.avatarBg, backgroundImage: "linear-gradient(135deg," + c.avatarBg + "," + c.avatarTo + ")", color: "#FFFFFF" }}>{initials(order.patient?.full_name)}</div>
                         <div className="min-w-0">
-                          <p className={"font-black text-[15px] text-slate-900 leading-snug break-words underline underline-offset-4 " + c.underline}>{order.patient?.full_name ?? "Unknown patient"}</p>
-                          <p className="text-[13px] font-medium text-slate-700 mt-0.5 break-words">MRN: {order.patient?.mrn || "-"} - {order.tests.join(", ")} - {fmtDateTime(order.created_at)}</p>
+                          <p className="font-black text-[15px] leading-snug break-words underline underline-offset-4" style={{ color: INK }}>{order.patient?.full_name ?? "Unknown patient"}</p>
+                          <p className="text-[13px] font-medium mt-0.5 break-words" style={{ color: MUTED }}>MRN: {order.patient?.mrn || order.patient?.patient_code || "-"} - {order.tests.join(", ")} - {fmtDateTime(order.created_at)}</p>
+                          <p className="text-[12px] font-black" style={{ color: "#065F46" }}>✅ {gateFor(order).label} &nbsp;|&nbsp; {hmoLine(order.patient, order)} &nbsp;|&nbsp; Phone: {order.patient?.phone || "-"}</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Badge variant="secondary" className="rounded-full font-bold bg-white/90">{order.status.replaceAll("_", " ")}</Badge>
-                        <span className={"hidden sm:inline-flex items-center gap-1 text-xs font-black " + c.link}>Open Request →</span>
-                      </div>
-                    </button>
-                    );
+                      <div className="flex items-center gap-2 shrink-0"><Badge variant="secondary" className="rounded-full font-bold" style={{ backgroundColor: "#FFFFFF", color: INK }}>{order.status.replaceAll("_", " ")}</Badge><span className="hidden sm:inline-flex items-center gap-1 text-xs font-black" style={{ color: c.link }}>Open Request →</span></div>
+                    </button>);
                   })}
                 </div>
               </>
@@ -953,77 +828,64 @@ function HospitalLab() {
 
           <TabsContent value="completed" className="mt-0">
             {completedDetail ? (
-              <Card className="rounded-3xl border-0 bg-white shadow-lg overflow-hidden">
-                <div className="bg-gradient-to-r from-emerald-500 to-teal-600 text-white px-5 py-4 flex flex-wrap justify-between gap-3 items-center">
+              <Card className="rounded-3xl border-0 shadow-lg overflow-hidden" style={CARD_BG}>
+                <div className="px-5 py-4 flex flex-wrap justify-between gap-3 items-center" style={grad("#059669", "#0D9488")}>
                   <div>
-                    <Button variant="outline" onClick={() => setCompletedDetail(null)} className="rounded-full h-9 text-xs font-black gap-1 bg-white text-emerald-700 border-white"><ArrowLeft className="w-4 h-4" /> Go Back to Completed Names</Button>
-                    <h3 className="text-lg font-black mt-3 text-white break-words">{completedDetail.patient?.full_name} - Completed Result Only</h3>
-                    <p className="text-xs text-white/85 mt-0.5">MRN: {completedDetail.patient?.mrn || "-"} - Phone: {completedDetail.patient?.phone || "-"} - DOB: {fmtDateOnly(completedDetail.patient?.date_of_birth)} - Reported: {fmtDateTime((completedDetail as any).result_uploaded_at || completedDetail.created_at)}</p>
+                    <Button variant="outline" onClick={() => setCompletedDetail(null)} className="rounded-full h-9 text-xs font-black gap-1" style={{ backgroundColor: "#FFFFFF", color: "#047857", border: "1px solid #FFFFFF" }}><ArrowLeft className="w-4 h-4" /> Go Back to Completed Names</Button>
+                    <h3 className="text-lg font-black mt-3 break-words" style={{ color: "#FFFFFF" }}>{completedDetail.patient?.full_name} - Completed Result Only</h3>
+                    <p className="text-xs mt-0.5 font-bold" style={{ color: "#FFFFFF" }}>MRN: {completedDetail.patient?.mrn || completedDetail.patient?.patient_code || "-"} - Phone: {completedDetail.patient?.phone || "-"} - DOB: {fmtDateOnly(completedDetail.patient?.date_of_birth)} - Gender: {completedDetail.patient?.gender || "-"} - Reported: {fmtDateTime((completedDetail as any).result_uploaded_at || completedDetail.created_at)}</p>
+                    <p className="text-xs mt-0.5 font-black" style={{ color: "#FFFFFF" }}>{hmoLine(completedDetail.patient, completedDetail)} &nbsp;|&nbsp; Payer: {completedDetail.payer_type || "-"} &nbsp;|&nbsp; Payment: {completedDetail.payment_status || "-"}</p>
                   </div>
-                  <Button onClick={() => printOrder(completedDetail)} className="gap-2 rounded-full font-black bg-white text-emerald-700 hover:bg-white"><Printer className="h-4 w-4" /> Print Result</Button>
+                  <Button onClick={() => printOrder(completedDetail)} className="gap-2 rounded-full font-black" style={{ backgroundColor: "#FFFFFF", color: "#047857" }}><Printer className="h-4 w-4" /> Print Result</Button>
                 </div>
                 <CardContent className="space-y-4 pt-5">
-                  <div className="rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-100 p-4">
-                    <p className="text-sm font-black text-emerald-800">Patient Information</p>
-                    <p className="text-sm mt-1">{completedDetail.patient?.full_name} - MRN: {completedDetail.patient?.mrn} - Phone: {completedDetail.patient?.phone || "-"}</p>
-                    <p className="text-sm mt-1"><b>Tests:</b> {completedDetail.tests.join(", ")}</p>
-                    <p className="text-xs text-slate-500 mt-1">Worked on by: <b style={{ color: BLUE }}>{preparerNameFor(completedDetail)}</b> - Only sent result shown.</p>
+                  <div className="rounded-2xl p-4" style={{ backgroundColor: "#ECFDF5", border: "1px solid #A7F3D0" }}>
+                    <p className="text-sm font-black" style={{ color: "#065F46" }}>Patient Information - HMO Attached</p>
+                    <p className="text-sm mt-1" style={{ color: INK }}>{completedDetail.patient?.full_name} - MRN: {completedDetail.patient?.mrn || completedDetail.patient?.patient_code} - Phone: {completedDetail.patient?.phone || "-"}</p>
+                    <p className="text-sm mt-1 font-black" style={{ color: "#065F46" }}>{hmoLine(completedDetail.patient, completedDetail)}</p>
+                    <p className="text-sm mt-1" style={{ color: INK }}><b>Tests:</b> {completedDetail.tests.join(", ")}</p>
+                    <p className="text-xs mt-1" style={{ color: MUTED }}>Worked on by: <b style={{ color: BLUE }}>{preparerNameFor(completedDetail)}</b> - Only sent result shown.</p>
                   </div>
                   {completedDetail.tests.map((t) => (
-                    <div key={t} className="flex items-center justify-between gap-3 rounded-2xl border p-3">
-                      <span className="text-sm font-bold">{t} <Badge className="bg-emerald-600 text-white ml-1 rounded-full">Sent</Badge></span>
-                      <Button type="button" variant="outline" onClick={() => openOrder(completedDetail, true, t)} className="gap-2 rounded-xl border-blue-100 text-[#0056D2] hover:bg-blue-50 cursor-pointer"><Pencil className="h-4 w-4" /> Edit and Resend {t}</Button>
+                    <div key={t} className="flex items-center justify-between gap-3 rounded-2xl border p-3" style={{ backgroundColor: "#FFFFFF", borderColor: "#E2E8F0" }}>
+                      <span className="text-sm font-bold" style={{ color: INK }}>{t} <Badge className="ml-1 rounded-full" style={{ backgroundColor: "#059669", color: "#FFFFFF" }}>Sent</Badge></span>
+                      <Button type="button" variant="outline" onClick={() => openOrder(completedDetail, true, t)} className="gap-2 rounded-xl cursor-pointer" style={{ borderColor: "#BFDBFE", color: BLUE, backgroundColor: "#FFFFFF" }}><Pencil className="h-4 w-4" /> Edit and Resend {t}</Button>
                     </div>
                   ))}
-                  <div>
-                    <h3 className="font-black text-sm mb-2" style={{ color: BLUE }}>TEST PARAMETER VALUES - SENT RESULT ONLY</h3>
-                    <pre className="whitespace-pre-wrap rounded-2xl border bg-[#F0F7FF] p-4 font-mono text-xs leading-relaxed text-slate-700 max-h-[300px] overflow-y-auto">{completedSections.parameters || completedSentOnly || "No values recorded"}</pre>
-                  </div>
-                  <div>
-                    <h3 className="font-black text-sm mb-2">PATHOLOGIST REMARKS AND CLINICAL INTERPRETATION</h3>
-                    <div className="rounded-2xl bg-[#FFFDF0] border border-amber-200 p-4 text-sm whitespace-pre-wrap">{completedSections.remarks || "No remarks"}</div>
-                  </div>
-                  {completedDetail.result_image_url ? <a href={completedDetail.result_image_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0056D2] hover:underline"><ExternalLink className="h-4 w-4" /> View attached report</a> : null}
+                  <div><h3 className="font-black text-sm mb-2" style={{ color: BLUE }}>TEST PARAMETER VALUES - SENT RESULT ONLY</h3><pre className="whitespace-pre-wrap rounded-2xl p-4 font-mono text-xs leading-relaxed max-h-[300px] overflow-y-auto" style={{ backgroundColor: "#EFF6FF", border: "1px solid #BFDBFE", color: INK }}>{completedSections.parameters || completedSentOnly || "No values recorded"}</pre></div>
+                  <div><h3 className="font-black text-sm mb-2" style={{ color: INK }}>PATHOLOGIST REMARKS AND CLINICAL INTERPRETATION</h3><div className="rounded-2xl p-4 text-sm whitespace-pre-wrap" style={{ backgroundColor: "#FFFBEB", border: "1px solid #FCD34D", color: INK }}>{completedSections.remarks || "No remarks"}</div></div>
+                  {completedDetail.result_image_url ? <a href={completedDetail.result_image_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold hover:underline" style={{ color: BLUE }}><ExternalLink className="h-4 w-4" /> View attached report</a> : null}
                 </CardContent>
               </Card>
             ) : (
               <>
-                <Card className="rounded-2xl border-2 border-blue-200 bg-blue-50/50 p-4 mb-3">
+                <Card className="rounded-2xl p-4 mb-3" style={{ backgroundColor: "#EFF6FF", border: "2px solid #BFDBFE" }}>
                   <div className="flex flex-wrap gap-2 items-center">
-                    <span className="text-sm font-black flex items-center gap-1"><CalendarDays className="h-4 w-4" style={{ color: BLUE }} /> Filter Completed by Date:</span>
-                    <select value={completedDateFilter} onChange={(e) => setCompletedDateFilter(e.target.value)} className="rounded-full border-2 px-3 py-2 bg-white font-bold text-sm cursor-pointer">
-                      <option value="all">All dates</option>
-                      <option value="today">Today</option>
-                      <option value="yesterday">Yesterday</option>
-                      <option value="7days">Last 7 days</option>
-                      <option value="30days">Last 30 days</option>
-                      <option value="custom">Pick a date...</option>
-                    </select>
-                    {completedDateFilter === "custom" ? <Input type="date" value={completedCustomDate} onChange={(e) => setCompletedCustomDate(e.target.value)} className="w-[160px] rounded-full bg-white" /> : null}
-                    <span className="text-sm font-bold ml-auto">Page {completedSafePage} of {completedTotalPages} - {completedFiltered.length} result(s)</span>
+                    <span className="text-sm font-black flex items-center gap-1" style={{ color: INK }}><CalendarDays className="h-4 w-4" style={{ color: BLUE }} /> Filter Completed by Date:</span>
+                    <select value={completedDateFilter} onChange={(e) => setCompletedDateFilter(e.target.value)} className="rounded-full px-3 py-2 font-bold text-sm cursor-pointer" style={{ backgroundColor: "#FFFFFF", border: "2px solid #BFDBFE", color: INK }}><option value="all">All dates</option><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="7days">Last 7 days</option><option value="30days">Last 30 days</option><option value="custom">Pick a date...</option></select>
+                    {completedDateFilter === "custom" ? <Input type="date" value={completedCustomDate} onChange={(e) => setCompletedCustomDate(e.target.value)} className="w-[160px] rounded-full" style={{ backgroundColor: "#FFFFFF" }} /> : null}
+                    <span className="text-sm font-bold ml-auto" style={{ color: INK }}>Page {completedSafePage} of {completedTotalPages} - {completedFiltered.length} result(s)</span>
                     <div className="flex gap-1">
                       <Button size="sm" variant="outline" className="rounded-full cursor-pointer" disabled={completedSafePage <= 1} onClick={() => setCompletedPage((p) => Math.max(1, p - 1))}><ChevronLeft className="h-4 w-4" /> Prev</Button>
                       <Button size="sm" variant="outline" className="rounded-full cursor-pointer" disabled={completedSafePage >= completedTotalPages} onClick={() => setCompletedPage((p) => Math.min(completedTotalPages, p + 1))}>Next <ChevronRight className="h-4 w-4" /></Button>
                     </div>
                   </div>
                 </Card>
-                {loading && !completedPageItems.length ? <Card><CardContent className="p-8 text-center text-sm font-medium text-slate-700 bg-slate-50">Loading completed reports…</CardContent></Card> : null}
-                {!loading && !completedPageItems.length ? <Card><CardContent className="p-10 text-center text-sm font-medium text-slate-700 bg-slate-50">No completed reports found.</CardContent></Card> : null}
+                {loading && !completedPageItems.length ? <Card><CardContent className="p-8 text-center text-sm font-medium" style={{ backgroundColor: "#F8FAFC", color: MUTED }}>Loading completed reports…</CardContent></Card> : null}
+                {!loading && !completedPageItems.length ? <Card><CardContent className="p-10 text-center text-sm font-medium" style={{ backgroundColor: "#F8FAFC", color: MUTED }}>No completed reports found.</CardContent></Card> : null}
                 <div className="space-y-3">
                   {completedPageItems.map((order) => (
-                    <button key={order.id} onClick={() => setCompletedDetail(order)} className="w-full text-left flex items-center justify-between gap-4 p-4 rounded-2xl border-2 border-emerald-300 bg-white hover:border-emerald-600 shadow-sm transition">
+                    <button key={order.id} onClick={() => setCompletedDetail(order)} className="w-full text-left flex items-center justify-between gap-4 p-4 rounded-2xl shadow-sm transition" style={{ backgroundColor: "#FFFFFF", border: "2px solid #6EE7B7" }}>
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="h-11 w-11 shrink-0 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white grid place-items-center font-black">{initials(order.patient?.full_name)}</div>
+                        <div className="h-11 w-11 shrink-0 rounded-full grid place-items-center font-black" style={{ backgroundColor: "#059669", backgroundImage: "linear-gradient(135deg,#059669,#0D9488)", color: "#FFFFFF" }}>{initials(order.patient?.full_name)}</div>
                         <div className="min-w-0">
-                          <p className="font-black text-[15px] text-slate-900 leading-snug break-words underline decoration-emerald-400 underline-offset-4">{order.patient?.full_name ?? "Unknown patient"}</p>
-                          <p className="text-[13px] font-medium text-slate-600 mt-0.5 break-words">MRN: {order.patient?.mrn || "-"} - Phone: {order.patient?.phone || "-"} - {order.tests.join(", ")}</p>
-                          <p className="text-[13px] font-medium text-slate-600">Date: {fmtDateTime((order as any).result_uploaded_at || order.created_at)} - By: {preparerNameFor(order)}</p>
+                          <p className="font-black text-[15px] leading-snug break-words underline decoration-emerald-400 underline-offset-4" style={{ color: INK }}>{order.patient?.full_name ?? "Unknown patient"}</p>
+                          <p className="text-[13px] font-medium mt-0.5 break-words" style={{ color: MUTED }}>MRN: {order.patient?.mrn || order.patient?.patient_code || "-"} - Phone: {order.patient?.phone || "-"} - {order.tests.join(", ")}</p>
+                          <p className="text-[12px] font-black" style={{ color: "#065F46" }}>{hmoLine(order.patient, order)}</p>
+                          <p className="text-[13px] font-medium" style={{ color: MUTED }}>Date: {fmtDateTime((order as any).result_uploaded_at || order.created_at)} - By: {preparerNameFor(order)}</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Badge className="bg-emerald-600 text-white font-bold rounded-full">Completed</Badge>
-                        <span className="hidden sm:inline-flex items-center gap-1 text-xs font-black text-emerald-700">View Result</span>
-                      </div>
+                      <div className="flex items-center gap-2 shrink-0"><Badge className="font-bold rounded-full" style={{ backgroundColor: "#059669", color: "#FFFFFF" }}>Completed</Badge><span className="hidden sm:inline-flex items-center gap-1 text-xs font-black" style={{ color: "#047857" }}>View Result</span></div>
                     </button>
                   ))}
                 </div>
@@ -1033,49 +895,50 @@ function HospitalLab() {
         </Tabs>
       </div>
 
+
       <Dialog open={Boolean(selectedOrder)} onOpenChange={(open) => { if (!open) closeEditor(); }}>
-        <DialogContent className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] max-w-6xl max-h-[92dvh] overflow-hidden rounded-[24px] p-0 bg-white border-2 border-violet-200 flex flex-col">
-          <div className="bg-gradient-to-r from-[#0056D2] via-[#6D28D9] to-[#00A69C] text-white px-5 py-5 sm:px-6 shrink-0">
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] max-w-6xl max-h-[92dvh] overflow-hidden rounded-[24px] p-0 flex flex-col" style={{ backgroundColor: "#FFFFFF", border: "2px solid #C4B5FD" }}>
+          <div className="px-5 py-5 sm:px-6 shrink-0" style={gradDiag("#0056D2", "#6D28D9", "#00A69C")}>
             <DialogHeader className="space-y-2">
-              <DialogTitle className="flex items-center gap-2 text-[17px] sm:text-lg font-black leading-snug text-white"><span className="grid h-9 w-9 place-items-center rounded-xl bg-white/25 shrink-0"><FlaskConical className="h-5 w-5" /></span><span>{editingCompleted ? "Edit and Resend Completed Report" : selectedTest ? "Enter Values and Send - " + selectedTest : "Enter Lab Values and Send to Doctor"}</span></DialogTitle>
-              <DialogDescription className="text-white/95 text-[13px] leading-relaxed">Patient: <strong className="text-white">{selectedOrder?.patient?.full_name ?? "Unknown patient"}</strong> ({selectedOrder?.patient?.mrn ?? "No MRN"}) - Test: <strong className="text-white">{selectedTest ?? selectedOrder?.tests.join(", ")}</strong><br />Fill what you have - parameters are not mandatory. Only the test you send will be saved.</DialogDescription>
+              <DialogTitle className="flex items-center gap-2 text-[17px] sm:text-lg font-black leading-snug" style={{ color: "#FFFFFF" }}><span className="grid h-9 w-9 place-items-center rounded-xl shrink-0" style={{ backgroundColor: "#FFFFFF", color: "#0056D2" }}><FlaskConical className="h-5 w-5" /></span><span>{editingCompleted ? "Edit and Resend Completed Report" : selectedTest ? "Enter Values and Send - " + selectedTest : "Enter Lab Values and Send to Doctor"}</span></DialogTitle>
+              <DialogDescription className="text-[13px] leading-relaxed font-bold" style={{ color: "#FFFFFF" }}>Patient: <strong>{selectedOrder?.patient?.full_name ?? "Unknown patient"}</strong> ({selectedOrder?.patient?.mrn || selectedOrder?.patient?.patient_code || "No MRN"}) - {selectedOrder ? hmoLine(selectedOrder.patient, selectedOrder) : ""} - Phone: {selectedOrder?.patient?.phone || "-"}<br />Test: <strong>{selectedTest ?? selectedOrder?.tests.join(", ")}</strong> - <span style={{ backgroundColor: "#FFFFFF", color: "#065F46", padding: "2px 8px", borderRadius: "999px" }}>✅ {selectedOrder ? gateFor(selectedOrder).label : "PAID"}</span><br />Fill what you have - parameters are not mandatory. Only the test you send will be saved.</DialogDescription>
             </DialogHeader>
           </div>
           <form onSubmit={handleUploadAndSubmit} className="flex flex-col min-h-0 flex-1">
             <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6 space-y-5">
-              {selectedOrder?.clinical_notes ? <div className="rounded-xl border-2 border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 leading-relaxed"><strong>Doctor instructions / notes:</strong> {selectedOrder.clinical_notes}</div> : null}
-              <div className="rounded-2xl border-2 border-pink-200 bg-gradient-to-br from-orange-50 via-pink-50 to-violet-50 p-4">
-                <p className="text-[14px] font-black text-slate-900">After you enter the result, tap SEND RESULT TO DOCTOR.</p>
-                <p className="text-[13px] font-medium text-slate-600 mt-1 leading-relaxed">Only the test you send is saved. Other tests (e.g. Malaria parasite / Microfilaria) are NOT overwritten.</p>
-                <Button type="submit" disabled={uploading} className={"mt-3 w-full gap-2 rounded-full font-black px-5 py-3 text-[15px] sm:text-base cursor-pointer disabled:opacity-50 justify-center min-h-[56px] " + SEND_GRADIENT}>{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}{uploading ? "SENDING..." : editingCompleted ? "SAVE AND RE-SEND RESULT TO DOCTOR" : selectedTest ? "SEND " + selectedTest + " RESULT TO DOCTOR" : "SEND RESULT TO DOCTOR"}</Button>
+              {selectedOrder?.clinical_notes ? <div className="rounded-xl p-4 text-sm leading-relaxed" style={{ backgroundColor: "#FFFBEB", border: "2px solid #FCD34D", color: "#92400E" }}><strong>Doctor instructions / notes:</strong> {selectedOrder.clinical_notes}</div> : null}
+              <div className="rounded-2xl p-4" style={{ backgroundColor: "#FFF7ED", border: "2px solid #FDBA74" }}>
+                <p className="text-[14px] font-black" style={{ color: INK }}>After you enter the result, tap SEND RESULT TO DOCTOR.</p>
+                <p className="text-[13px] font-medium mt-1 leading-relaxed" style={{ color: MUTED }}>Only the test you send is saved. Other tests (e.g. Malaria parasite / Microfilaria) are NOT overwritten.</p>
+                <Button type="submit" disabled={uploading} className="mt-3 w-full gap-2 rounded-full font-black px-5 py-3 text-[15px] sm:text-base cursor-pointer disabled:opacity-50 justify-center min-h-[56px]" style={SEND_SOLID}>{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}{uploading ? "SENDING..." : editingCompleted ? "SAVE AND RE-SEND RESULT TO DOCTOR" : selectedTest ? "SEND " + selectedTest + " RESULT TO DOCTOR" : "SEND RESULT TO DOCTOR"}</Button>
               </div>
-              <section className="rounded-2xl border-2 border-blue-100 bg-white overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5 bg-gradient-to-r from-blue-50 to-violet-50 border-b border-blue-100">
-                  <h2 className="text-[15px] font-black text-[#0056D2]">Test Parameters</h2>
-                  <span className="text-[11px] font-black bg-white border border-blue-200 text-blue-700 rounded-full px-3 py-1">Fill each row - scroll sideways if needed</span>
+              <section className="rounded-2xl overflow-hidden" style={{ backgroundColor: "#FFFFFF", border: "2px solid #BFDBFE" }}>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5" style={{ backgroundColor: "#EFF6FF", borderBottom: "1px solid #BFDBFE" }}>
+                  <h2 className="text-[15px] font-black" style={{ color: BLUE }}>Test Parameters</h2>
+                  <span className="text-[11px] font-black rounded-full px-3 py-1" style={{ backgroundColor: "#FFFFFF", border: "1px solid #BFDBFE", color: BLUE }}>Fill each row - scroll sideways if needed</span>
                 </div>
                 <div className="p-3 sm:p-4">
-                  <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                  <div className="overflow-x-auto rounded-xl" style={{ backgroundColor: "#FFFFFF", border: "1px solid #E2E8F0" }}>
                     <div className="min-w-[760px] p-3">
                       {selectedOrder ? <HospitalLabResults key={selectedOrder.id + "-" + editInstance} tests={selectedTest ? [selectedTest] : selectedOrder.tests} initialReport={labValues} onChange={(report, complete) => { setLabValues(report); setParametersComplete(complete); }} /> : null}
                     </div>
                   </div>
-                  <p className="text-[13px] font-bold text-slate-700 mt-3 leading-relaxed">{parametersComplete ? "All parameters filled - use SEND RESULT TO DOCTOR above or below." : "Fill what you have, then use SEND RESULT TO DOCTOR above or below. Parameters are not mandatory."}</p>
+                  <p className="text-[13px] font-bold mt-3 leading-relaxed" style={{ color: INK }}>{parametersComplete ? "All parameters filled - use SEND RESULT TO DOCTOR above or below." : "Fill what you have, then use SEND RESULT TO DOCTOR above or below. Parameters are not mandatory."}</p>
                 </div>
               </section>
-              <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
-                <Label htmlFor="pathologist-remarks" className="font-black text-[14px]">Pathologist Remarks and Clinical Interpretation</Label>
-                <Textarea id="pathologist-remarks" rows={4} value={pathologistRemarks} onChange={(e) => setPathologistRemarks(e.target.value)} placeholder="Add remarks (optional)" className="bg-white rounded-xl text-[14px] leading-relaxed" />
+              <div className="space-y-2 rounded-2xl p-4" style={{ backgroundColor: "#F8FAFC", border: "1px solid #E2E8F0" }}>
+                <Label htmlFor="pathologist-remarks" className="font-black text-[14px]" style={{ color: INK }}>Pathologist Remarks and Clinical Interpretation</Label>
+                <Textarea id="pathologist-remarks" rows={4} value={pathologistRemarks} onChange={(e) => setPathologistRemarks(e.target.value)} placeholder="Add remarks (optional)" className="rounded-xl text-[14px] leading-relaxed" style={{ backgroundColor: "#FFFFFF", color: INK }} />
               </div>
-              <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
-                <Label htmlFor="lab-report-file" className="font-black text-[14px]">Attach laboratory document / PDF scan (optional)</Label>
-                <Input id="lab-report-file" type="file" accept="image/*,application/pdf" onChange={(e) => setReportFile(e.target.files?.[0] ?? null)} className="rounded-xl" />
-                {reportFile ? <p className="text-xs text-slate-500">Selected: {reportFile.name}</p> : selectedOrder?.result_image_url ? <p className="text-xs text-slate-500">Current attachment will remain unless you upload a replacement.</p> : null}
+              <div className="space-y-2 rounded-2xl p-4" style={{ backgroundColor: "#FFFFFF", border: "1px solid #E2E8F0" }}>
+                <Label htmlFor="lab-report-file" className="font-black text-[14px]" style={{ color: INK }}>Attach laboratory document / PDF scan (optional)</Label>
+                <Input id="lab-report-file" type="file" accept="image/*,application/pdf" onChange={(e) => setReportFile(e.target.files?.[0] ?? null)} className="rounded-xl" style={{ backgroundColor: "#FFFFFF" }} />
+                {reportFile ? <p className="text-xs" style={{ color: MUTED }}>Selected: {reportFile.name}</p> : selectedOrder?.result_image_url ? <p className="text-xs" style={{ color: MUTED }}>Current attachment will remain unless you upload a replacement.</p> : null}
               </div>
             </div>
-            <DialogFooter className="shrink-0 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 bg-white px-5 py-4 sm:px-6 border-t border-slate-200 shadow-[0_-8px_24px_rgba(0,0,0,0.06)]">
-              <Button type="button" variant="outline" disabled={uploading} onClick={closeEditor} className="rounded-full w-full sm:w-auto font-black px-6 h-12 border-2">Go Back</Button>
-              <Button type="submit" disabled={uploading} className={"gap-2 rounded-full font-black px-6 py-3 text-[15px] sm:text-base cursor-pointer disabled:opacity-50 w-full sm:w-auto justify-center min-h-[52px] " + SEND_GRADIENT}>{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}{uploading ? "SENDING..." : editingCompleted ? "SAVE AND RE-SEND RESULT TO DOCTOR" : selectedTest ? "SEND " + selectedTest + " RESULT TO DOCTOR" : "SEND RESULT TO DOCTOR"}</Button>
+            <DialogFooter className="shrink-0 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 px-5 py-4 sm:px-6" style={{ backgroundColor: "#FFFFFF", borderTop: "1px solid #E2E8F0" }}>
+              <Button type="button" variant="outline" disabled={uploading} onClick={closeEditor} className="rounded-full w-full sm:w-auto font-black px-6 h-12" style={{ border: "2px solid #CBD5E1", color: INK, backgroundColor: "#FFFFFF" }}>Go Back</Button>
+              <Button type="submit" disabled={uploading} className="gap-2 rounded-full font-black px-6 py-3 text-[15px] sm:text-base cursor-pointer disabled:opacity-50 w-full sm:w-auto justify-center min-h-[52px]" style={SEND_SOLID}>{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}{uploading ? "SENDING..." : editingCompleted ? "SAVE AND RE-SEND RESULT TO DOCTOR" : selectedTest ? "SEND " + selectedTest + " RESULT TO DOCTOR" : "SEND RESULT TO DOCTOR"}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -1085,16 +948,14 @@ function HospitalLab() {
 }
 
 function MetricCard({ title, value, icon, tone, hint, onClick }: { title: string; value: number; icon: ReactNode; tone: "amber" | "teal" | "blue" | "violet"; hint: string; onClick: () => void }) {
-  const grad = tone === "amber" ? "from-amber-400 via-orange-400 to-rose-400" : tone === "teal" ? "from-emerald-400 via-teal-500 to-cyan-600" : tone === "violet" ? "from-violet-500 via-purple-500 to-fuchsia-500" : "from-blue-500 via-indigo-500 to-violet-600";
+  // COLOR-SAFE: solid backgroundColor + gradient on top. Old systems see solid, new systems see gradient.
+  const from = tone === "amber" ? "#F59E0B" : tone === "teal" ? "#10B981" : tone === "violet" ? "#8B5CF6" : "#3B82F6";
+  const to = tone === "amber" ? "#F43F5E" : tone === "teal" ? "#06B6D4" : tone === "violet" ? "#D946EF" : "#6366F1";
   return (
-    <Card onClick={onClick} className={"rounded-3xl border-0 shadow-lg bg-gradient-to-br " + grad + " text-white cursor-pointer hover:shadow-xl transition-shadow overflow-hidden"}>
+    <Card onClick={onClick} className="rounded-3xl border-0 shadow-lg cursor-pointer hover:shadow-xl transition-shadow overflow-hidden" style={{ backgroundColor: from, backgroundImage: "linear-gradient(135deg," + from + "," + to + ")", WebkitBackgroundImage: "-webkit-linear-gradient(135deg," + from + "," + to + ")", color: "#FFFFFF" }}>
       <CardContent className="flex items-center justify-between p-5">
-        <div>
-          <p className="text-xs font-black uppercase tracking-wide text-white/90">{title}</p>
-          <p className="mt-1 text-3xl font-black">{value}</p>
-          <p className="text-xs font-bold text-white/85 mt-1">{hint}</p>
-        </div>
-        <div className="grid h-14 w-14 place-items-center rounded-2xl bg-white/25 text-white shrink-0">{icon}</div>
+        <div><p className="text-xs font-black uppercase tracking-wide" style={{ color: "#FFFFFF" }}>{title}</p><p className="mt-1 text-3xl font-black" style={{ color: "#FFFFFF" }}>{value}</p><p className="text-xs font-bold mt-1" style={{ color: "#FFFFFF" }}>{hint}</p></div>
+        <div className="grid h-14 w-14 place-items-center rounded-2xl shrink-0" style={{ backgroundColor: "#FFFFFF", color: from }}>{icon}</div>
       </CardContent>
     </Card>
   );
