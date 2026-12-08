@@ -20,9 +20,6 @@ import { Activity, ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Clock, Ex
 import StaffSessionBanner from "@/components/StaffSessionBanner";
 
 export const Route = createFileRoute("/_authenticated/hospital-lab")({
-  // LAB ONLY: only lab-assigned staff + hospital_admin may open this page.
-  // Doctor / nurse / reception / cashier / pharmacy etc. are NOT lab staff
-  // and must NOT open lab. PortalShell (allowed= below) + outer guard (staticData) both enforce this.
   staticData: { allowedRoles: ["lab_scientist", "lab_technician", "lab_tech", "lab_admin", "laboratory", "lab", "pathologist", "hospital_admin"] } as any,
   head: () => ({
     meta: [
@@ -81,6 +78,19 @@ const PARAMETER_SECTION = "TEST PARAMETER VALUES & METRICS";
 const REMARKS_SECTION = "PATHOLOGIST REMARKS & CLINICAL INTERPRETATION";
 const BLUE = "#0056D2";
 const TEAL = "#00A69C";
+
+// FIXED STYLING ONLY - NO LOGIC CHANGE
+// Colorful SEND button - orange -> pink -> violet, solid, high contrast
+const SEND_GRADIENT = "bg-gradient-to-r from-[#FF6B00] via-[#EC4899] to-[#6D28D9] hover:from-[#EA580C] hover:via-[#DB2777] hover:to-[#5B21B6] text-white shadow-[0_8px_24px_rgba(236,72,153,0.35)] border-0";
+// Colorful pending list - cycles through 6 bright themes so list is NOT just blue/white
+const PENDING_COLORS = [
+  { card: "border-blue-300 bg-blue-50/80 hover:border-blue-600", avatar: "from-blue-500 to-indigo-600", underline: "decoration-blue-400", chip: "bg-blue-600", link: "text-blue-700" },
+  { card: "border-teal-300 bg-teal-50/80 hover:border-teal-600", avatar: "from-teal-500 to-emerald-600", underline: "decoration-teal-400", chip: "bg-teal-600", link: "text-teal-700" },
+  { card: "border-violet-300 bg-violet-50/80 hover:border-violet-600", avatar: "from-violet-500 to-purple-600", underline: "decoration-violet-400", chip: "bg-violet-600", link: "text-violet-700" },
+  { card: "border-amber-300 bg-amber-50/80 hover:border-amber-600", avatar: "from-amber-500 to-orange-600", underline: "decoration-amber-400", chip: "bg-amber-600", link: "text-amber-700" },
+  { card: "border-pink-300 bg-pink-50/80 hover:border-pink-600", avatar: "from-pink-500 to-rose-600", underline: "decoration-pink-400", chip: "bg-pink-600", link: "text-pink-700" },
+  { card: "border-cyan-300 bg-cyan-50/80 hover:border-cyan-600", avatar: "from-cyan-500 to-sky-600", underline: "decoration-cyan-400", chip: "bg-cyan-600", link: "text-cyan-700" },
+];
 
 function reportSections(report: string | null) {
   if (!report) {
@@ -151,8 +161,6 @@ function filterSentSections(report: string | null, allowed: string[], exclude?: 
         continue;
       }
     }
-    // FIX: never drop a short real result like "Seen", "+", "-". Only drop truly empty bodies.
-    // This protects Malaria parasite / Microfilaria rows from disappearing on save.
     if (!s.body || !s.body.trim()) {
       continue;
     }
@@ -550,10 +558,6 @@ function HospitalLab() {
       const safeValues = labValues.trim() ? labValues.trim() : "No values entered - see remarks.";
       const thisSection = "=== TEST: " + thisTest + " ===\n" + PARAMETER_SECTION + "\n" + safeValues + "\n\n" + REMARKS_SECTION + "\n" + pathologistRemarks.trim() + footer;
       const cleaned = filterSentSections((selectedOrder.results ?? "").trim(), selectedOrder.tests, thisTest);
-      // FIX - NEVER OVERWRITE WHOLE REPORT: old code did report = thisSection when
-      // editingCompleted && !selectedTest, wiping Malaria parasite / Microfilaria
-      // and every other test. Now: keep every other sent test, replace ONLY this test.
-      // Only the result you just entered is added / replaced. Nothing else is touched.
       let report = thisSection;
       if (cleaned) {
         report = cleaned + "\n\n" + thisSection;
@@ -849,20 +853,23 @@ function HospitalLab() {
               <div className="bg-gradient-to-r from-amber-400 to-orange-500 text-white px-5 py-4">
                 <CardTitle className="text-[15px] font-black text-white">Recent Pending - Tap a name to open only that patient</CardTitle>
               </div>
-              <CardContent className="space-y-2 pt-4">
+              <CardContent className="space-y-3 pt-4">
                 {pendingOrders.slice(0, 5).length === 0 && <p className="text-sm font-bold text-slate-700 bg-emerald-50 border border-emerald-200 rounded-xl p-3">Nothing pending. All results sent.</p>}
-                {pendingOrders.slice(0, 5).map((o) => (
-                  <button key={o.id} onClick={() => { setPendingDetail(o); setTab("pending"); }} className="w-full text-left flex justify-between gap-3 border-2 border-indigo-300 rounded-2xl p-4 items-center bg-white hover:border-[#0056D2] hover:bg-blue-50 shadow-sm">
+                {pendingOrders.slice(0, 5).map((o, idx) => {
+                  const c = PENDING_COLORS[idx % PENDING_COLORS.length];
+                  return (
+                  <button key={o.id} onClick={() => { setPendingDetail(o); setTab("pending"); }} className={"w-full text-left flex justify-between gap-3 border-2 rounded-2xl p-4 items-center shadow-sm hover:shadow-md transition " + c.card}>
                     <div className="min-w-0 flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-full bg-gradient-to-br from-[#0056D2] to-[#6D28D9] text-white grid place-items-center font-black shrink-0">{initials(o.patient?.full_name)}</div>
+                      <div className={"h-11 w-11 rounded-full bg-gradient-to-br text-white grid place-items-center font-black shrink-0 text-base " + c.avatar}>{initials(o.patient?.full_name)}</div>
                       <div className="min-w-0">
-                        <b className="block text-[15px] font-black text-slate-900 leading-snug break-words underline decoration-indigo-400 underline-offset-4">{o.patient?.full_name || "Patient"} - MRN: {o.patient?.mrn || "-"}</b>
-                        <span className="block text-[13px] font-medium text-slate-600 mt-0.5 break-words">{o.tests.join(", ")} - {fmtDateTime(o.created_at)}</span>
+                        <b className={"block text-[15px] font-black text-slate-900 leading-snug break-words underline underline-offset-4 " + c.underline}>{o.patient?.full_name || "Patient"} - MRN: {o.patient?.mrn || "-"}</b>
+                        <span className="block text-[13px] font-medium text-slate-700 mt-0.5 break-words">{o.tests.join(", ")} - {fmtDateTime(o.created_at)}</span>
                       </div>
                     </div>
-                    <span className="font-black text-[13px] text-white bg-[#0056D2] rounded-full px-3 py-1.5 shrink-0">Open</span>
+                    <span className={"font-black text-[13px] text-white rounded-full px-4 py-2 shrink-0 shadow " + c.chip}>Open</span>
                   </button>
-                ))}
+                  );
+                })}
               </CardContent>
             </Card>
           </TabsContent>
@@ -884,17 +891,18 @@ function HospitalLab() {
                     <p className="text-sm mt-1">{pendingDetail.tests.join(", ") || "No tests listed"}</p>
                     {pendingDetail.clinical_notes ? <p className="text-sm text-slate-600 mt-2"><strong>Doctor notes:</strong> {pendingDetail.clinical_notes}</p> : null}
                   </div>
-                  {pendingDetail.tests.map((testName) => {
+                  {pendingDetail.tests.map((testName, tIdx) => {
                     const isSent = pendingSent.includes(testName);
+                    const cc = PENDING_COLORS[tIdx % PENDING_COLORS.length];
                     return (
-                      <div key={testName} className="flex items-center justify-between gap-3 rounded-2xl border-2 border-slate-100 p-4 bg-white">
+                      <div key={testName} className={"flex items-center justify-between gap-3 rounded-2xl border-2 p-4 bg-white shadow-sm " + cc.card}>
                         <div>
                           <p className="font-black text-[15px] text-slate-900 break-words">{testName}</p>
                           <p className="text-[13px] font-medium text-slate-600">{isSent ? "Already sent to doctor - open in Completed to edit / resend" : "Not sent yet - tap to enter values, then tap SEND RESULT TO DOCTOR in the editor"}</p>
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex gap-2 shrink-0">
                           {isSent ? <Badge className="bg-blue-50 text-[#0056D2] font-black rounded-full">Sent</Badge> : null}
-                          <Button type="button" disabled={isSent} onClick={() => openOrder(pendingDetail, false, testName)} className="gap-2 rounded-xl font-black text-white cursor-pointer disabled:opacity-50" style={{ background: BLUE }}><Send className="h-4 w-4" />{isSent ? "Sent to Doctor" : "Enter Result + Send to Doctor"}</Button>
+                          <Button type="button" disabled={isSent} onClick={() => openOrder(pendingDetail, false, testName)} className={"gap-2 rounded-xl font-black text-white cursor-pointer disabled:opacity-50 shadow " + (isSent ? "bg-slate-400" : SEND_GRADIENT)}><Send className="h-4 w-4" />{isSent ? "Sent to Doctor" : "Enter Result + Send to Doctor"}</Button>
                         </div>
                       </div>
                     );
@@ -920,21 +928,24 @@ function HospitalLab() {
                 {loading && !pendingPageItems.length ? <Card><CardContent className="p-8 text-center text-sm font-medium text-slate-700 bg-slate-50">Loading lab orders…</CardContent></Card> : null}
                 {!loading && !pendingPageItems.length ? <Card><CardContent className="p-10 text-center text-sm font-medium text-slate-700 bg-slate-50">No pending lab orders found.</CardContent></Card> : null}
                 <div className="space-y-3">
-                  {pendingPageItems.map((order) => (
-                    <button key={order.id} onClick={() => setPendingDetail(order)} className="w-full text-left flex items-center justify-between gap-4 p-4 rounded-2xl border-2 border-indigo-300 bg-white hover:border-[#0056D2] shadow-sm transition">
+                  {pendingPageItems.map((order, idx) => {
+                    const c = PENDING_COLORS[idx % PENDING_COLORS.length];
+                    return (
+                    <button key={order.id} onClick={() => setPendingDetail(order)} className={"w-full text-left flex items-center justify-between gap-4 p-4 rounded-2xl border-2 shadow-sm hover:shadow-md transition " + c.card}>
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="h-11 w-11 shrink-0 rounded-full bg-gradient-to-br from-[#0056D2] to-[#6D28D9] text-white grid place-items-center font-black">{initials(order.patient?.full_name)}</div>
+                        <div className={"h-11 w-11 shrink-0 rounded-full bg-gradient-to-br text-white grid place-items-center font-black " + c.avatar}>{initials(order.patient?.full_name)}</div>
                         <div className="min-w-0">
-                          <p className="font-black text-[15px] text-slate-900 leading-snug break-words underline decoration-indigo-400 underline-offset-4">{order.patient?.full_name ?? "Unknown patient"}</p>
-                          <p className="text-[13px] font-medium text-slate-600 mt-0.5 break-words">MRN: {order.patient?.mrn || "-"} - {order.tests.join(", ")} - {fmtDateTime(order.created_at)}</p>
+                          <p className={"font-black text-[15px] text-slate-900 leading-snug break-words underline underline-offset-4 " + c.underline}>{order.patient?.full_name ?? "Unknown patient"}</p>
+                          <p className="text-[13px] font-medium text-slate-700 mt-0.5 break-words">MRN: {order.patient?.mrn || "-"} - {order.tests.join(", ")} - {fmtDateTime(order.created_at)}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <Badge variant="secondary" className="rounded-full font-bold">{order.status.replaceAll("_", " ")}</Badge>
-                        <span className="hidden sm:inline-flex items-center gap-1 text-xs font-black text-[#0056D2]">Open Request</span>
+                        <Badge variant="secondary" className="rounded-full font-bold bg-white/90">{order.status.replaceAll("_", " ")}</Badge>
+                        <span className={"hidden sm:inline-flex items-center gap-1 text-xs font-black " + c.link}>Open Request →</span>
                       </div>
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               </>
             )}
@@ -1023,41 +1034,48 @@ function HospitalLab() {
       </div>
 
       <Dialog open={Boolean(selectedOrder)} onOpenChange={(open) => { if (!open) closeEditor(); }}>
-        <DialogContent className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] max-w-5xl max-h-[90dvh] overflow-y-auto rounded-3xl p-0 overflow-hidden bg-white border-2 border-indigo-200 flex flex-col">
-          <div className="bg-gradient-to-r from-[#0056D2] via-[#6D28D9] to-[#00A69C] text-white p-5">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-base font-extrabold text-white"><FlaskConical className="h-5 w-5" />{editingCompleted ? "Edit and Resend Completed Report" : selectedTest ? "Enter Values and Send - " + selectedTest : "Enter Lab Values and Send to Doctor"}</DialogTitle>
-              <DialogDescription className="text-white/90 text-xs">Patient: <strong className="text-white">{selectedOrder?.patient?.full_name ?? "Unknown patient"}</strong> ({selectedOrder?.patient?.mrn ?? "No MRN"}) - Test: <strong className="text-white">{selectedTest ?? selectedOrder?.tests.join(", ")}</strong><br />Fill what you have - parameters are not mandatory. Only the test you send will be saved.</DialogDescription>
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] max-w-6xl max-h-[92dvh] overflow-hidden rounded-[24px] p-0 bg-white border-2 border-violet-200 flex flex-col">
+          <div className="bg-gradient-to-r from-[#0056D2] via-[#6D28D9] to-[#00A69C] text-white px-5 py-5 sm:px-6 shrink-0">
+            <DialogHeader className="space-y-2">
+              <DialogTitle className="flex items-center gap-2 text-[17px] sm:text-lg font-black leading-snug text-white"><span className="grid h-9 w-9 place-items-center rounded-xl bg-white/25 shrink-0"><FlaskConical className="h-5 w-5" /></span><span>{editingCompleted ? "Edit and Resend Completed Report" : selectedTest ? "Enter Values and Send - " + selectedTest : "Enter Lab Values and Send to Doctor"}</span></DialogTitle>
+              <DialogDescription className="text-white/95 text-[13px] leading-relaxed">Patient: <strong className="text-white">{selectedOrder?.patient?.full_name ?? "Unknown patient"}</strong> ({selectedOrder?.patient?.mrn ?? "No MRN"}) - Test: <strong className="text-white">{selectedTest ?? selectedOrder?.tests.join(", ")}</strong><br />Fill what you have - parameters are not mandatory. Only the test you send will be saved.</DialogDescription>
             </DialogHeader>
           </div>
-          <form onSubmit={handleUploadAndSubmit} className="space-y-4 pt-2 flex flex-col min-h-0 p-5">
-            {selectedOrder?.clinical_notes ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"><strong>Doctor instructions / notes:</strong> {selectedOrder.clinical_notes}</div> : null}
-            <div className="rounded-2xl border-2 border-[#0056D2] bg-blue-50 p-3">
-              <p className="text-[13px] font-black text-slate-900">After you enter the result, tap SEND RESULT TO DOCTOR.</p>
-              <p className="text-xs font-medium text-slate-600 mt-0.5">Only the test you send is saved. Other tests (e.g. Malaria parasite / Microfilaria) are NOT overwritten.</p>
-              <Button type="submit" disabled={uploading} className="mt-2 w-full gap-2 rounded-full font-black text-white px-5 py-3 text-base cursor-pointer disabled:opacity-50 shadow-lg justify-center min-h-[52px]" style={{ background: BLUE }}>{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}{uploading ? "SENDING..." : editingCompleted ? "SAVE AND RE-SEND RESULT TO DOCTOR" : selectedTest ? "SEND " + selectedTest + " RESULT TO DOCTOR" : "SEND RESULT TO DOCTOR"}</Button>
-            </div>
-            <section className="space-y-3 rounded-xl border-2 border-blue-100 bg-white p-3 sm:p-4">
-              <h2 className="text-sm font-black" style={{ color: BLUE }}>Test Parameters</h2>
-              <div className="overflow-x-auto -mx-1 px-1">
-                <div className="min-w-[520px] sm:min-w-0">
-                  {selectedOrder ? <HospitalLabResults key={selectedOrder.id + "-" + editInstance} tests={selectedTest ? [selectedTest] : selectedOrder.tests} initialReport={labValues} onChange={(report, complete) => { setLabValues(report); setParametersComplete(complete); }} /> : null}
-                </div>
+          <form onSubmit={handleUploadAndSubmit} className="flex flex-col min-h-0 flex-1">
+            <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6 space-y-5">
+              {selectedOrder?.clinical_notes ? <div className="rounded-xl border-2 border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 leading-relaxed"><strong>Doctor instructions / notes:</strong> {selectedOrder.clinical_notes}</div> : null}
+              <div className="rounded-2xl border-2 border-pink-200 bg-gradient-to-br from-orange-50 via-pink-50 to-violet-50 p-4">
+                <p className="text-[14px] font-black text-slate-900">After you enter the result, tap SEND RESULT TO DOCTOR.</p>
+                <p className="text-[13px] font-medium text-slate-600 mt-1 leading-relaxed">Only the test you send is saved. Other tests (e.g. Malaria parasite / Microfilaria) are NOT overwritten.</p>
+                <Button type="submit" disabled={uploading} className={"mt-3 w-full gap-2 rounded-full font-black px-5 py-3 text-[15px] sm:text-base cursor-pointer disabled:opacity-50 justify-center min-h-[56px] " + SEND_GRADIENT}>{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}{uploading ? "SENDING..." : editingCompleted ? "SAVE AND RE-SEND RESULT TO DOCTOR" : selectedTest ? "SEND " + selectedTest + " RESULT TO DOCTOR" : "SEND RESULT TO DOCTOR"}</Button>
               </div>
-              <p className="text-xs font-bold text-slate-700">{parametersComplete ? "All parameters filled - use SEND RESULT TO DOCTOR above or below." : "Fill what you have, then use SEND RESULT TO DOCTOR above or below. Parameters are not mandatory."}</p>
-            </section>
-            <div className="space-y-2">
-              <Label htmlFor="pathologist-remarks" className="font-bold">Pathologist Remarks and Clinical Interpretation</Label>
-              <Textarea id="pathologist-remarks" rows={4} value={pathologistRemarks} onChange={(e) => setPathologistRemarks(e.target.value)} placeholder="Add remarks (optional)" />
+              <section className="rounded-2xl border-2 border-blue-100 bg-white overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5 bg-gradient-to-r from-blue-50 to-violet-50 border-b border-blue-100">
+                  <h2 className="text-[15px] font-black text-[#0056D2]">Test Parameters</h2>
+                  <span className="text-[11px] font-black bg-white border border-blue-200 text-blue-700 rounded-full px-3 py-1">Fill each row - scroll sideways if needed</span>
+                </div>
+                <div className="p-3 sm:p-4">
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                    <div className="min-w-[760px] p-3">
+                      {selectedOrder ? <HospitalLabResults key={selectedOrder.id + "-" + editInstance} tests={selectedTest ? [selectedTest] : selectedOrder.tests} initialReport={labValues} onChange={(report, complete) => { setLabValues(report); setParametersComplete(complete); }} /> : null}
+                    </div>
+                  </div>
+                  <p className="text-[13px] font-bold text-slate-700 mt-3 leading-relaxed">{parametersComplete ? "All parameters filled - use SEND RESULT TO DOCTOR above or below." : "Fill what you have, then use SEND RESULT TO DOCTOR above or below. Parameters are not mandatory."}</p>
+                </div>
+              </section>
+              <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
+                <Label htmlFor="pathologist-remarks" className="font-black text-[14px]">Pathologist Remarks and Clinical Interpretation</Label>
+                <Textarea id="pathologist-remarks" rows={4} value={pathologistRemarks} onChange={(e) => setPathologistRemarks(e.target.value)} placeholder="Add remarks (optional)" className="bg-white rounded-xl text-[14px] leading-relaxed" />
+              </div>
+              <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
+                <Label htmlFor="lab-report-file" className="font-black text-[14px]">Attach laboratory document / PDF scan (optional)</Label>
+                <Input id="lab-report-file" type="file" accept="image/*,application/pdf" onChange={(e) => setReportFile(e.target.files?.[0] ?? null)} className="rounded-xl" />
+                {reportFile ? <p className="text-xs text-slate-500">Selected: {reportFile.name}</p> : selectedOrder?.result_image_url ? <p className="text-xs text-slate-500">Current attachment will remain unless you upload a replacement.</p> : null}
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="lab-report-file" className="font-bold">Attach laboratory document / PDF scan (optional)</Label>
-              <Input id="lab-report-file" type="file" accept="image/*,application/pdf" onChange={(e) => setReportFile(e.target.files?.[0] ?? null)} />
-              {reportFile ? <p className="text-xs text-slate-500">Selected: {reportFile.name}</p> : selectedOrder?.result_image_url ? <p className="text-xs text-slate-500">Current attachment will remain unless you upload a replacement.</p> : null}
-            </div>
-            <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sticky bottom-0 bg-white pt-3 pb-1 border-t mt-2 -mx-5 px-5">
-              <Button type="button" variant="outline" disabled={uploading} onClick={closeEditor} className="rounded-full w-full sm:w-auto font-black">Go Back</Button>
-              <Button type="submit" disabled={uploading} className="gap-2 rounded-full font-black text-white px-5 py-3 text-base cursor-pointer disabled:opacity-50 shadow-lg w-full sm:w-auto justify-center min-h-[52px]" style={{ background: BLUE }}>{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}{uploading ? "SENDING..." : editingCompleted ? "SAVE AND RE-SEND RESULT TO DOCTOR" : selectedTest ? "SEND " + selectedTest + " RESULT TO DOCTOR" : "SEND RESULT TO DOCTOR"}</Button>
+            <DialogFooter className="shrink-0 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 bg-white px-5 py-4 sm:px-6 border-t border-slate-200 shadow-[0_-8px_24px_rgba(0,0,0,0.06)]">
+              <Button type="button" variant="outline" disabled={uploading} onClick={closeEditor} className="rounded-full w-full sm:w-auto font-black px-6 h-12 border-2">Go Back</Button>
+              <Button type="submit" disabled={uploading} className={"gap-2 rounded-full font-black px-6 py-3 text-[15px] sm:text-base cursor-pointer disabled:opacity-50 w-full sm:w-auto justify-center min-h-[52px] " + SEND_GRADIENT}>{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}{uploading ? "SENDING..." : editingCompleted ? "SAVE AND RE-SEND RESULT TO DOCTOR" : selectedTest ? "SEND " + selectedTest + " RESULT TO DOCTOR" : "SEND RESULT TO DOCTOR"}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
