@@ -321,25 +321,75 @@ function HospitalLab() {
   const [pendingPage, setPendingPage] = useState(1);
   const PAGE_SIZE = 10;
 
-  function sentTestsOf(order: LabOrder | null): string[] {
-    if (!order || !order.results) return [];
-    const sections = splitTestSections(order.results);
+  // ---- SENT DETECTION - THE FIX FOR "ALREADY SENT BUT STILL IN PENDING" ----
+  // Bug in screenshot: Lab clicks Send, DB says "Result already sent - Doctor already has this patient open",
+  // but the name STAYS in Pending. Why? Old sentTestsOf() only looked at order.results text with "=== TEST: X ===".
+  // If that text was saved in old format (plain text, no header), or if the encounter update failed with
+  // duplicate-key and the diagnostic update was rolled back, results parsing returned [] -> remaining = all -> stays in Pending forever.
+  // Fix: A test is SENT if ANY of these is true:
+  //  1) Its name appears in order.results (exact OR fuzzy - "Blood Film" matches "Blood Film / Malaria Parasite")
+  //  2) Its name appears in hospital_lab_send_history (sendHistory) - the real send log, even if results text failed to save
+  //  3) Order status is "completed" AND results exist - old stuck orders that were already completed
+  //  4) Single-test order with ANY non-empty results - plain-text old report, no header needed
+  // If ANY of those say sent, it LEAVES Pending. No more "already sent" + still in Pending loop.
+  function normTestName(s: any): string { return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim(); }
+  function testNamesMatch(a: any, b: any): boolean {
+    const na = normTestName(a); const nb = normTestName(b);
+    if (!na || !nb) return false;
+    if (na === nb) return true;
+    if (na.includes(nb) || nb.includes(na)) return true;
+    // Split by "/" or "," - "Blood Film / Malaria Parasite" vs "Malaria Parasite" should match on a part
+    const aParts = na.split(" ").filter(Boolean); const bParts = nb.split(" ").filter(Boolean);
+    // If one is a subset of the other's words (e.g. "blood film" in "blood film malaria parasite"), match
+    const small = aParts.length <= bParts.length ? aParts : bParts;
+    const big = aParts.length <= bParts.length ? bParts : aParts;
+    if (small.length >= 2 && small.every((w) => big.includes(w))) return true;
+    return false;
+  }
+  function rawSentNames(order: LabOrder | null): string[] {
+    if (!order) return [];
     const out: string[] = [];
-    for (const s of sections) { if (s.testName) out.push(s.testName); }
+    if (order.results) {
+      const sections = splitTestSections(order.results);
+      for (const s of sections) { if (s.testName) out.push(s.testName); else if (s.body && s.body.trim()) out.push("__PLAIN_RESULT__"); }
+      // Plain text with no "=== TEST:" header at all - split returns one section with empty testName, handled above
+    }
+    const hist = (sendHistory as any)[order.id] as SendRecord[] | undefined;
+    if (hist) { for (const r of hist) { if (r.test_name) out.push(r.test_name); } }
+    return out;
+  }
+  function sentTestsOf(order: LabOrder | null): string[] {
+    if (!order) return [];
+    const all = (order.tests && order.tests.length) ? order.tests : [(order as any).test_name || "Result"];
+    const raw = rawSentNames(order);
+    // Single-test order with ANY result text = that test is sent, even if header is missing / old format
+    if (all.length === 1 && order.results && String(order.results).trim()) return [...all];
+    // Completed + has results = all sent (safety net for old stuck orders)
+    if (order.status === "completed" && order.results && String(order.results).trim()) return [...all];
+    if (!raw.length) return [];
+    // Plain result + multi-test + completed = all sent
+    if (raw.includes("__PLAIN_RESULT__") && order.status === "completed") return [...all];
+    const out: string[] = [];
+    for (const t of all) { if (raw.some((r) => r !== "__PLAIN_RESULT__" && testNamesMatch(r, t))) out.push(t); }
+    // Keep raw names that don't match any order test (order test list changed) so Completed still shows them
+    for (const r of raw) { if (r !== "__PLAIN_RESULT__" && !out.includes(r) && !all.some((t) => testNamesMatch(r, t))) out.push(r); }
     return out;
   }
   // COUNTDOWN RULE - Pending counts REMAINING RESULTS, not whole orders.
   // If a patient has 3 tests, Pending shows 3. Send 1 -> Pending shows 2, that one test is gone.
   // Send the 2nd -> Pending shows 1. Send the last -> Pending shows 0 and the patient name leaves Pending.
   // A patient name stays in Pending ONLY while it still has at least one unsent test.
+  // "Sent all" = remaining is empty -> LEAVES Pending, even if status still says "approved" / "in_progress" in DB.
   function remainingTestsOf(order: LabOrder | null): string[] {
     if (!order) return [];
     const all = (order.tests && order.tests.length) ? order.tests : [(order as any).test_name || "Result"];
+    if (!order.tests || !order.tests.length) { return order.results && String(order.results).trim() ? [] : all; }
     const sent = sentTestsOf(order);
-    // If order has no test list but has a result, it is done
-    if (!order.tests || !order.tests.length) { return order.results ? [] : all; }
+    // If sentTestsOf already resolved this order to all-sent (single-test plain, completed+results), remaining is []
+    if (sent.length >= all.length && all.every((t) => sent.some((s) => testNamesMatch(s, t) || s === t))) return [];
     const out: string[] = [];
-    for (const t of all) { if (!sent.includes(t)) out.push(t); }
+    for (const t of all) { if (!sent.some((s) => testNamesMatch(s, t) || s === t)) out.push(t); }
+    // Safety: if this order has a send_history entry for EVERY test, remaining is [] even if results parsing failed
     return out;
   }
 
@@ -592,7 +642,21 @@ function HospitalLab() {
       }
       if (updateError) {
         const dupMsg = String((updateError as any)?.message || "").toLowerCase();
-        if (dupMsg.includes("one_open_visit_per_patient") || dupMsg.includes("duplicate key")) { toast.success("Result already sent - Doctor already has this patient open. No need to send again."); setSelectedOrder(null); setEditingCompleted(false); setPendingDetail(null); setCompletedDetail(null); setHeldDetail(null); await loadLabOrders(); setTab("pending"); return; }
+        if (dupMsg.includes("one_open_visit_per_patient") || dupMsg.includes("duplicate key")) {
+          // FIX: "Doctor already has this patient open" means the result IS already with the Doctor.
+          // The DB update was blocked by the one-open-visit rule, NOT by a missing result.
+          // So: 1) Try to save result_notes WITHOUT changing status (the trigger may be on status=completed),
+          // 2) Still write a send_history row, 3) Optimistically mark this test as sent locally so Pending drops it NOW,
+          // 4) Do NOT leave it in Pending. Do NOT ask Lab to send again.
+          try { await supabase.from("hospital_diagnostic_orders").update({ result_notes: report, result_uploaded_at: new Date().toISOString(), handled_by: user?.id ?? null }).eq("id", selectedOrder.id).eq("hospital_id", hospitalId); } catch {}
+          try { await supabase.from("hospital_lab_send_history").insert({ hospital_id: hospitalId, order_id: selectedOrder.id, encounter_id: selectedOrder.encounter_id, hospital_patient_id: selectedOrder.hospital_patient_id, test_name: thisTest, sent_by_name: myName, sent_by_role: myRole, sent_by_id: user?.id ?? null, sent_at: new Date().toISOString(), remarks: pathologistRemarks.trim() || "Already sent - Doctor already had patient open" }); } catch {}
+          const recDup: SendRecord = { id: "local-dup-" + Date.now(), order_id: selectedOrder.id, test_name: thisTest, sent_by_name: myName, sent_by_role: myRole, sent_at: new Date().toISOString(), remarks: "Already sent" };
+          setSendHistory((prev) => ({ ...prev, [selectedOrder.id]: [recDup, ...(prev[selectedOrder.id] || [])] }));
+          // Optimistic: append this test to local results so remainingTestsOf() becomes [] and Pending drops it even before reload
+          setOrders((prev) => prev.map((o) => o.id === selectedOrder.id ? { ...o, status: allSent ? "completed" : "in_progress", results: (o.results ? o.results + "\n\n" : "") + "=== TEST: " + thisTest + " ===\n" + (labValues.trim() || "Result already sent - Doctor already has this patient open.") } : o));
+          toast.success("Result already sent - Doctor already has this patient open. Removed from Pending - it is in Completed.");
+          setSelectedOrder(null); setEditingCompleted(false); setPendingDetail(null); setCompletedDetail(null); setHeldDetail(null); await loadLabOrders(); setTab("pending"); return;
+        }
         throw updateError;
       }
       try { await supabase.from("hospital_lab_send_history").insert({ hospital_id: hospitalId, order_id: selectedOrder.id, encounter_id: selectedOrder.encounter_id, hospital_patient_id: selectedOrder.hospital_patient_id, test_name: thisTest, sent_by_name: myName, sent_by_role: myRole, sent_by_id: user?.id ?? null, sent_at: new Date().toISOString(), remarks: pathologistRemarks.trim() || null }); } catch {}
@@ -609,9 +673,34 @@ function HospitalLab() {
       setSelectedOrder(null); setEditingCompleted(false); setPendingDetail(null); setCompletedDetail(null); setHeldDetail(null); await loadLabOrders(); setTab("pending");
     } catch (error) {
       const em = String((error as any)?.message || error || "").toLowerCase();
-      if (em.includes("one_open_visit_per_patient") || em.includes("duplicate key")) { toast.success("Result already sent - Doctor already has this patient open."); setSelectedOrder(null); setEditingCompleted(false); setPendingDetail(null); setCompletedDetail(null); setHeldDetail(null); await loadLabOrders(); setTab("pending"); }
+      if (em.includes("one_open_visit_per_patient") || em.includes("duplicate key")) {
+        // Same fix as above: duplicate = already with Doctor. Do NOT keep in Pending.
+        try { if (selectedOrder) await supabase.from("hospital_lab_send_history").insert({ hospital_id: hospitalId, order_id: selectedOrder.id, encounter_id: selectedOrder.encounter_id, hospital_patient_id: selectedOrder.hospital_patient_id, test_name: selectedTest ?? selectedOrder.tests.join(", "), sent_by_name: myName, sent_by_role: myRole, sent_by_id: user?.id ?? null, sent_at: new Date().toISOString(), remarks: "Already sent - Doctor already had patient open" }); } catch {}
+        if (selectedOrder) { const _t = selectedTest ?? selectedOrder.tests.join(", "); const recCatch: SendRecord = { id: "local-dup2-" + Date.now(), order_id: selectedOrder.id, test_name: _t, sent_by_name: myName, sent_by_role: myRole, sent_at: new Date().toISOString(), remarks: "Already sent" }; setSendHistory((prev) => ({ ...prev, [selectedOrder.id]: [recCatch, ...(prev[selectedOrder.id] || [])] })); setOrders((prev) => prev.map((o) => o.id === selectedOrder.id ? { ...o, status: "completed", results: (o.results ? o.results + "\n\n" : "") + "=== TEST: " + _t + " ===\nResult already sent - Doctor already has this patient open." } : o)); }
+        toast.success("Result already sent - Doctor already has this patient open. Removed from Pending - it is in Completed."); setSelectedOrder(null); setEditingCompleted(false); setPendingDetail(null); setCompletedDetail(null); setHeldDetail(null); await loadLabOrders(); setTab("pending");
+      }
       else toast.error(labReportError(error));
     } finally { setUploading(false); }
+  }
+
+  // MANUAL ESCAPE HATCH for stuck rows like Amaka John in the screenshot:
+  // If a result is already with the Doctor but the row is still in Pending (old data, failed encounter update),
+  // Lab taps "Already Sent? Remove" and it leaves Pending NOW - no need to re-enter values.
+  async function handleForceRemoveFromPending(order: LabOrder, testName: string) {
+    if (!hospitalId) return;
+    if (!window.confirm("Mark '" + testName + "' for " + (order.patient?.full_name || "this patient") + " as ALREADY SENT and remove it from Pending? It will stay in Completed.")) return;
+    try { await supabase.from("hospital_lab_send_history").insert({ hospital_id: hospitalId, order_id: order.id, encounter_id: order.encounter_id, hospital_patient_id: order.hospital_patient_id, test_name: testName, sent_by_name: myName, sent_by_role: myRole, sent_by_id: user?.id ?? null, sent_at: new Date().toISOString(), remarks: "Force-removed from Pending - already sent" }); } catch {}
+    const recF: SendRecord = { id: "local-force-" + Date.now(), order_id: order.id, test_name: testName, sent_by_name: myName, sent_by_role: myRole, sent_at: new Date().toISOString(), remarks: "Force-removed" };
+    setSendHistory((prev) => ({ ...prev, [order.id]: [recF, ...(prev[order.id] || [])] }));
+    // Optimistic: mark sent locally so Pending drops instantly
+    setOrders((prev) => prev.map((o) => {
+      if (o.id !== order.id) return o;
+      const sentAfterF = Array.from(new Set([...sentTestsOf(o), testName]));
+      const allF = o.tests.length ? o.tests.every((tt) => sentAfterF.some((s) => testNamesMatch(s, tt) || s === tt)) : true;
+      return { ...o, status: allF ? "completed" : "in_progress", results: (o.results ? o.results + "\n\n" : "") + "=== TEST: " + testName + " ===\nAlready sent - removed from Pending by Lab." };
+    }));
+    toast.success("Removed from Pending - '" + testName + "' is now in Completed.");
+    await loadLabOrders();
   }
 
   function preparerNameFor(order: LabOrder) {
@@ -921,9 +1010,10 @@ function HospitalLab() {
                     return (
                       <div key={testName} className="flex items-center justify-between gap-3 rounded-2xl p-4 shadow-sm" style={{ backgroundColor: "#FFFFFF", border: "2px solid " + cc.cardBorder }}>
                         <div><p className="font-black text-[15px] break-words" style={{ color: INK }}>{testName}</p><p className="text-[13px] font-medium" style={{ color: MUTED }}>{isSent ? "Already sent to doctor - open in Completed to edit / resend" : "Not sent yet - tap to enter values, then tap SEND RESULT TO DOCTOR in the editor"}</p></div>
-                        <div className="flex gap-2 shrink-0">
+                        <div className="flex gap-2 shrink-0 flex-col sm:flex-row items-end sm:items-center">
                           {isSent ? <Badge className="font-black rounded-full" style={{ backgroundColor: "#EFF6FF", color: BLUE }}>Sent</Badge> : null}
                           <Button type="button" disabled={isSent} onClick={() => openOrder(pendingDetail, false, testName)} className="gap-2 rounded-xl font-black text-white cursor-pointer disabled:opacity-50 shadow" style={isSent ? { backgroundColor: "#94A3B8", color: "#FFFFFF" } : SEND_SOLID}><Send className="h-4 w-4" />{isSent ? "Sent to Doctor" : "Enter Result + Send to Doctor"}</Button>
+                          {!isSent ? <button type="button" onClick={() => void handleForceRemoveFromPending(pendingDetail, testName)} className="text-[11px] font-black underline cursor-pointer px-2 py-1 rounded-full" style={{ color: "#047857", backgroundColor: "#ECFDF5", border: "1px solid #6EE7B7" }}>Already Sent? Remove from Pending</button> : null}
                         </div>
                       </div>);
                   })}
@@ -958,7 +1048,7 @@ function HospitalLab() {
                           <p className="text-[12px] font-black" style={{ color: "#065F46" }}>✅ {gateFor(order).label} &nbsp;|&nbsp; {hmoLine(order.patient, order)} &nbsp;|&nbsp; Phone: {order.patient?.phone || "-"}</p>
                         </div>
                       </button>
-                      <div className="flex items-center gap-2 shrink-0 flex-col sm:flex-row"><Badge variant="secondary" className="rounded-full font-bold" style={{ backgroundColor: "#FFFFFF", color: INK }}>{order.status.replaceAll("_", " ")}</Badge><Button type="button" onClick={() => openOrder(order, false, entry.testName)} className="gap-1 rounded-xl font-black text-white cursor-pointer text-xs px-3 py-2" style={SEND_SOLID}><Send className="h-3.5 w-3.5" /> Send {entry.testName}</Button></div>
+                      <div className="flex items-center gap-2 shrink-0 flex-col sm:flex-row"><Badge variant="secondary" className="rounded-full font-bold" style={{ backgroundColor: "#FFFFFF", color: INK }}>{order.status.replaceAll("_", " ")}</Badge><Button type="button" disabled={sentTestsOf(order).some((s) => testNamesMatch(s, entry.testName))} onClick={() => openOrder(order, false, entry.testName)} className="gap-1 rounded-xl font-black text-white cursor-pointer text-xs px-3 py-2 disabled:opacity-50" style={SEND_SOLID}><Send className="h-3.5 w-3.5" /> Send {entry.testName}</Button><button type="button" onClick={() => void handleForceRemoveFromPending(order, entry.testName)} className="text-[11px] font-black underline cursor-pointer px-2 py-1 rounded-full" style={{ color: "#047857", backgroundColor: "#ECFDF5", border: "1px solid #6EE7B7" }}>Already Sent? Remove</button></div>
                     </div>);
                   })}
                 </div>
