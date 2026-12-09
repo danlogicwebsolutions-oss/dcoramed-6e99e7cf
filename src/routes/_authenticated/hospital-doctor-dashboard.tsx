@@ -1,3 +1,9 @@
+// hospital-doctor-dashboard.tsx - FIXED FINAL PASTE-BACK
+// Consolidated: payment NEVER blocks doctor + ICD-11 WHO Edge Function only (who-icd-search, no local ICD-10 fallback)
+// + Colorful vitals/services + Patients Seen Today clickable + Search patient to start consultation
+// + Antenatal in Other Services with full visit + next appointment + Continue Consultation reuses same drug/lab/scan search
+// + Work Station wording kept + Vitals Box fix
+// Build-safe: no em-dash / smart quotes, no const re-assignment. Paste as src/routes/_authenticated/hospital-doctor-dashboard.tsx
 // @ts-nocheck
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { PatientProfilePremium } from "@/components/hospital/patient-profile-premium";
