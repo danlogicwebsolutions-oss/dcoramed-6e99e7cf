@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { setTenantServerUrl } from "@/services/hospitalSync";
 import { Link, useLocation } from "@tanstack/react-router";
-import { Loader2, Building2, Wallet } from "lucide-react";
+import { Loader2, Building2, Wallet, Bell, X } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,24 @@ type Props = {
  * hospital, blocks staff whose job role does not cover this station, and
  * renders the department workspace.
  */
+// --- Department notifications: pathname -> department value used in hospital_department_notifications ---
+function getDeptFromPath(pathname: string): string | null {
+  const p = String(pathname || "").toLowerCase();
+  if (p.includes("hospital-lab")) return "lab";
+  if (p.includes("hospital-pharmacy")) return "pharmacy";
+  if (p.includes("hospital-cashier") || p.includes("hospital-billing") || p.includes("/billing")) return "billing";
+  if (p.includes("hospital-reception")) return "reception";
+  if (p.includes("hospital-doctor")) return "doctor";
+  if (p.includes("hospital-nurse")) return "nurse";
+  if (p.includes("hospital-nhis")) return "nhis";
+  if (p.includes("hospital-radiology") || p.includes("hospital-scan")) return "radiology";
+  if (p.includes("hospital-injection")) return "injections";
+  if (p.includes("hospital-antenatal") || p.includes("antenatal")) return "antenatal";
+  if (p.includes("hospital-admin")) return "admin";
+  if (p.includes("hospital-triage")) return "triage";
+  if (p.includes("hospital-staff-chat") || p.includes("staff-chat")) return "staff";
+  return null;
+}
 export function HospitalPortalShell({ ctx, title, description, allowed, module, children, referenceLayout }: Props) {
   const { loading, hospital, jobRole } = ctx;
   const { profile } = useAuth();
@@ -41,6 +59,45 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
   const conn = useServerConnection(hid);
   const location = useLocation();
   const pathname = location?.pathname ?? "";
+  // --- Department notifications (poll every 10s) ---
+  const dept = getDeptFromPath(pathname);
+  const [deptNotifs, setDeptNotifs] = useState<any[]>([]);
+  useEffect(() => {
+    if (!dept) {
+      setDeptNotifs([]);
+      return;
+    }
+    let cancelled = false;
+    const fetchNotifs = async () => {
+      try {
+        // Exact query requested: department + is_read=false + is_dismissed=false, newest first
+        // Cashier polls both "billing" and "cashier" so either naming works.
+        let q: any = supabase.from("hospital_department_notifications").select("*").eq("is_read", false).eq("is_dismissed", false).order("created_at", { ascending: false });
+        if (dept === "billing") {
+          q = q.in("department", ["billing", "cashier"]);
+        } else {
+          q = q.eq("department", dept);
+        }
+        const { data, error } = await q;
+        if (!cancelled && !error) setDeptNotifs(data || []);
+      } catch {}
+    };
+    void fetchNotifs();
+    const t = setInterval(() => {
+      void fetchNotifs();
+    }, 10000);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
+  }, [dept]);
+  const dismissDeptNotif = async (id: string) => {
+    // Optimistic: popup disappears immediately, then mark read+dismissed in DB
+    setDeptNotifs((cur: any[]) => cur.filter((n: any) => n.id !== id));
+    try {
+      await supabase.from("hospital_department_notifications").update({ is_read: true, is_dismissed: true }).eq("id", id);
+    } catch {}
+  };
   useEffect(() => {
     if (!hid) return;
     void supabase.from("hospitals").select("*").eq("id", hid).maybeSingle().then(({ data }) => {
@@ -123,6 +180,43 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
           </CardContent>
         </Card>
       )}
+      {deptNotifs.length > 0 ? (
+        <div className="fixed bottom-4 right-4 z-50 flex w-[min(92vw,380px)] flex-col gap-2">
+          {deptNotifs.map((n: any) => {
+            const nTitle = n.title || n.heading || n.subject || n.type || "New department notification";
+            const nBody = n.message || n.body || n.description || n.text || n.content || "";
+            const nTime = n.created_at ? new Date(n.created_at).toLocaleString() : "";
+            return (
+              <div key={n.id} onClick={() => void dismissDeptNotif(n.id)} className="cursor-pointer rounded-2xl border-2 p-3 shadow-2xl" style={{ background: "#FFFFFF", borderColor: "#F59E0B" }}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full" style={{ background: "#FEF3C7" }}>
+                      <Bell className="h-4 w-4" style={{ color: "#B45309" }} />
+                    </span>
+                    <p className="text-sm font-black" style={{ color: "#000000" }}>{nTitle}</p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Dismiss notification"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void dismissDeptNotif(n.id);
+                    }}
+                    className="rounded-full px-2 py-1 text-sm font-black"
+                    style={{ background: "#F3F4F6", color: "#000000" }}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                {nBody ? <p className="mt-2 text-sm font-bold" style={{ color: "#111827" }}>{nBody}</p> : null}
+                <p className="mt-2 text-[11px] font-bold" style={{ color: "#6B7280" }}>
+                  {dept ? dept.toUpperCase() : ""} {nTime ? "• " + nTime : ""} • Tap to dismiss
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }
