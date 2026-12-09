@@ -1,4 +1,4 @@
-// @ts-nocheck
+// @ts-nocheck - LAB PARAMS REQUIRED FIX 2026-12-09: fetch lab_test_parameters, block save if any required empty, save to lab_order_results. No auto-navigate after save.
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -70,6 +70,35 @@ type LabOrder = {
 type SendRecord = { id: string; order_id: string; test_name: string; sent_by_name: string; sent_by_role: string; sent_at: string; remarks?: string };
 
 const PARAMETER_SECTION = "TEST PARAMETER VALUES & METRICS";
+// --- FIX 2026-12-09: LAB PARAMS REQUIRED (lab_test_parameters) ---
+// Primary source is DB: lab_test_parameters where test_catalog_id = order test_catalog_id, ordered by display_order.
+// Fallback below is ONLY if DB returns 0 rows (so Malaria 4 / Antenatal 9 still render). DB always wins when present.
+const FALLBACK_LAB_PARAMS: Record<string, any[]> = {
+  "malaria parasite": [
+    { param_name: "Result", label: "Result", unit: "", allowed_values: ["Positive", "Negative"], is_required: true, display_order: 1 },
+    { param_name: "Species", label: "Species", unit: "", allowed_values: ["P. falciparum", "P. vivax", "P. malariae", "P. ovale", "Mixed"], is_required: true, display_order: 2 },
+    { param_name: "Parasite Count", label: "Parasite Count", unit: "parasites/uL", allowed_values: [], is_required: true, display_order: 3 },
+    { param_name: "Parasite Density", label: "Parasite Density", unit: "", allowed_values: ["+", "++", "+++"], is_required: true, display_order: 4 },
+  ],
+  "antenatal profile": [
+    { param_name: "PCV", label: "PCV", unit: "%", allowed_values: [], is_required: true, display_order: 1 },
+    { param_name: "Haemoglobin (Hb)", label: "Haemoglobin (Hb)", unit: "g/dL", allowed_values: [], is_required: true, display_order: 2 },
+    { param_name: "Blood Group", label: "Blood Group", unit: "", allowed_values: ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"], is_required: true, display_order: 3 },
+    { param_name: "Genotype", label: "Genotype", unit: "", allowed_values: ["AA", "AS", "SS", "AC", "SC"], is_required: true, display_order: 4 },
+    { param_name: "HIV", label: "HIV", unit: "", allowed_values: ["Reactive", "Non-Reactive"], is_required: true, display_order: 5 },
+    { param_name: "Hepatitis B (HBsAg)", label: "Hepatitis B (HBsAg)", unit: "", allowed_values: ["Reactive", "Non-Reactive"], is_required: true, display_order: 6 },
+    { param_name: "VDRL/Syphilis", label: "VDRL/Syphilis", unit: "", allowed_values: ["Reactive", "Non-Reactive"], is_required: true, display_order: 7 },
+    { param_name: "Urinalysis-Protein", label: "Urinalysis-Protein", unit: "", allowed_values: ["Nil", "Trace", "+", "++", "+++"], is_required: true, display_order: 8 },
+    { param_name: "Urinalysis-Glucose", label: "Urinalysis-Glucose", unit: "", allowed_values: ["Nil", "Trace", "+", "++", "+++"], is_required: true, display_order: 9 },
+  ],
+};
+function fallbackParamsForTest(testName: string): any[] {
+  const k = String(testName || "").toLowerCase().trim();
+  if (k.includes("malaria")) return FALLBACK_LAB_PARAMS["malaria parasite"];
+  if (k.includes("antenatal")) return FALLBACK_LAB_PARAMS["antenatal profile"];
+  return [];
+}
+
 const REMARKS_SECTION = "PATHOLOGIST REMARKS & CLINICAL INTERPRETATION";
 const BLUE = "#0056D2";
 const TEAL = "#00A69C";
@@ -304,9 +333,57 @@ function HospitalLab() {
   const [editInstance, setEditInstance] = useState(0);
   const [labValues, setLabValues] = useState("");
   const [parametersComplete, setParametersComplete] = useState(false);
+  const [labRequiredParams, setLabRequiredParams] = useState<any[]>([]);
+  const [labParamValues, setLabParamValues] = useState<Record<string, string>>({});
+  const [labParamsLoading, setLabParamsLoading] = useState(false);
   const [pathologistRemarks, setPathologistRemarks] = useState("");
   const [reportFile, setReportFile] = useState<File | null>(null);
   const [selectedTest, setSelectedTest] = useState<string | null>(null);
+  // FIX: Fetch ALL params for this test from lab_test_parameters. Runs when Lab opens an order / picks a test.
+  useEffect(() => {
+    let cancelled = false;
+    const loadParams = async () => {
+      if (!selectedOrder) { if (!cancelled) { setLabRequiredParams([]); setLabParamValues({}); } return; }
+      const testName = selectedTest || (selectedOrder.tests && selectedOrder.tests[0]) || "";
+      if (!testName) { if (!cancelled) { setLabRequiredParams([]); setLabParamValues({}); } return; }
+      setLabParamsLoading(true);
+      try {
+        // Resolve catalog id: prefer order's test_catalog_id if present, else lookup by test name in lab_test_catalog
+        let catalogId: string | null = (selectedOrder as any)?.test_catalog_id || (selectedOrder as any)?.lab_test_catalog_id || null;
+        if (!catalogId) {
+          try {
+            const cat: any = await supabase.from("lab_test_catalog").select("id,test_name,name").ilike("test_name", testName).maybeSingle();
+            if (cat && !cat.error && cat.data) catalogId = cat.data.id;
+          } catch {}
+          if (!catalogId) {
+            try {
+              const cat2: any = await supabase.from("lab_test_catalog").select("id,test_name,name").ilike("name", testName).maybeSingle();
+              if (cat2 && !cat2.error && cat2.data) catalogId = cat2.data.id;
+            } catch {}
+          }
+        }
+        let params: any[] = [];
+        if (catalogId) {
+          try {
+            const pr: any = await supabase.from("lab_test_parameters").select("*").eq("test_catalog_id", catalogId).order("display_order", { ascending: true });
+            if (pr && !pr.error && Array.isArray(pr.data) && pr.data.length) params = pr.data;
+          } catch {}
+        }
+        if (!params.length) params = fallbackParamsForTest(testName);
+        if (!cancelled) {
+          setLabRequiredParams(params);
+          // Keep existing values if editing same test, else reset
+          setLabParamValues((prev) => {
+            const next: Record<string, string> = {};
+            for (const p of params) { const key = p.param_name || p.name; if (key) next[key] = prev[key] || ""; }
+            return next;
+          });
+        }
+      } catch { if (!cancelled) setLabRequiredParams(fallbackParamsForTest(testName)); } finally { if (!cancelled) setLabParamsLoading(false); }
+    };
+    void loadParams();
+    return () => { cancelled = true; };
+  }, [selectedOrder, selectedTest]);
   const [uploading, setUploading] = useState(false);
   const [myProfile, setMyProfile] = useState<any | null>(null);
   const [staffNames, setStaffNames] = useState<Record<string, string>>({});
@@ -528,8 +605,10 @@ function HospitalLab() {
         return { ...order, hospital_patient_id: encPatId, patient: mergedPatient, tests: order.tests ?? [], test_name: (order.tests ?? []).join(", ") || order.test_name || "", results: order.result_notes ?? order.results ?? null, result_image_url: order.result_path || order.result_image_url || null } as LabOrder;
       };
 
-      const mapped = allowedRows.map(mapOrder);
-      const heldMapped = heldRows.map(mapOrder);
+      // FIX: Lab queue ONLY shows tests doctor selected. Antenatal order with 0 tests NEVER appears - filter out orders with no tests and no test_name.
+      const hasTest = (o: any) => (Array.isArray(o.tests) && o.tests.length > 0) || (o.test_name && String(o.test_name).trim());
+      const mapped = allowedRows.filter(hasTest).map(mapOrder);
+      const heldMapped = heldRows.filter(hasTest).map(mapOrder);
       setOrders(mapped);
       setHeldOrders(heldMapped);
 
@@ -602,6 +681,14 @@ function HospitalLab() {
     event.preventDefault();
     if (uploading) return;
     if (!selectedOrder || !hospitalId) return;
+    // FIX: BLOCK Save / Mark Complete if ANY required param is empty. Do NOT save, do NOT navigate.
+    {
+      const missing = (labRequiredParams || []).filter((p: any) => (p.is_required === true || p.is_required === 1) && !String(labParamValues[p.param_name || p.name] || "").trim());
+      if (missing.length) {
+        toast.error("Fill all parameters: " + missing.map((p: any) => p.param_name || p.name).join(", "));
+        return;
+      }
+    }
     // RE-CHECK GATE AT SEND TIME: payment / approval may have been reversed while lab was typing.
     const g = gateFor(selectedOrder);
     if (!g.allowed) { toast.error("Cannot send - HELD: " + g.reason); setSelectedOrder(null); setEditingCompleted(false); setPendingDetail(null); setCompletedDetail(null); setHeldDetail(null); await loadLabOrders(); setTab("pending"); return; }
@@ -640,6 +727,28 @@ function HospitalLab() {
           updateError = try2.error;
         } else updateError = try1.error;
       }
+
+      // FIX: Save each param to lab_order_results (lab_order_item_id, param_name, result_value, unit). Best-effort, never blocks main save.
+      try {
+        if (labRequiredParams && labRequiredParams.length) {
+          // Resolve lab_order_item_id for this test: lab_order_items for this order
+          let itemId: string | null = null;
+          try {
+            const it: any = await supabase.from("lab_order_items").select("id,test_catalog_id,test_name").eq("lab_order_id", selectedOrder.id);
+            if (it && !it.error && Array.isArray(it.data) && it.data.length) {
+              const match = it.data.find((r: any) => String(r.test_name || "").toLowerCase().trim() === String(thisTest || "").toLowerCase().trim()) || it.data[0];
+              if (match) itemId = match.id;
+            }
+          } catch {}
+          if (itemId) {
+            const rows = labRequiredParams.map((p: any) => ({ lab_order_item_id: itemId, param_name: p.param_name || p.name, result_value: String(labParamValues[p.param_name || p.name] || ""), unit: p.unit || null }));
+            // Upsert-ish: delete old rows for this item then insert fresh (avoids duplicate on re-send)
+            try { await supabase.from("lab_order_results").delete().eq("lab_order_item_id", itemId); } catch {}
+            const ins2: any = await supabase.from("lab_order_results").insert(rows);
+            if (ins2 && ins2.error) console.error("lab_order_results insert failed", ins2.error);
+          }
+        }
+      } catch (e) { console.error("lab_order_results save failed", e); }
       if (updateError) {
         const dupMsg = String((updateError as any)?.message || "").toLowerCase();
         if (dupMsg.includes("one_open_visit_per_patient") || dupMsg.includes("duplicate key")) {
@@ -1144,7 +1253,7 @@ function HospitalLab() {
           <div className="px-5 py-5 sm:px-6 shrink-0" style={gradDiag("#0056D2", "#6D28D9", "#00A69C")}>
             <DialogHeader className="space-y-2">
               <DialogTitle className="flex items-center gap-2 text-[17px] sm:text-lg font-black leading-snug" style={{ color: "#FFFFFF" }}><span className="grid h-9 w-9 place-items-center rounded-xl shrink-0" style={{ backgroundColor: "#FFFFFF", color: "#0056D2" }}><FlaskConical className="h-5 w-5" /></span><span>{editingCompleted ? "Edit and Resend Completed Report" : selectedTest ? "Enter Values and Send - " + selectedTest : "Enter Lab Values and Send to Doctor"}</span></DialogTitle>
-              <DialogDescription className="text-[13px] leading-relaxed font-bold" style={{ color: "#FFFFFF" }}>Patient: <strong>{selectedOrder?.patient?.full_name ?? "Unknown patient"}</strong> ({selectedOrder?.patient?.mrn || selectedOrder?.patient?.patient_code || "No MRN"}) - {selectedOrder ? hmoLine(selectedOrder.patient, selectedOrder) : ""} - Phone: {selectedOrder?.patient?.phone || "-"}<br />Test: <strong>{selectedTest ?? selectedOrder?.tests.join(", ")}</strong> - <span style={{ backgroundColor: "#FFFFFF", color: "#065F46", padding: "2px 8px", borderRadius: "999px" }}>✅ {selectedOrder ? gateFor(selectedOrder).label : "PAID"}</span><br />Fill what you have - parameters are not mandatory. Only the test you send will be saved.</DialogDescription>
+              <DialogDescription className="text-[13px] leading-relaxed font-bold" style={{ color: "#FFFFFF" }}>Patient: <strong>{selectedOrder?.patient?.full_name ?? "Unknown patient"}</strong> ({selectedOrder?.patient?.mrn || selectedOrder?.patient?.patient_code || "No MRN"}) - {selectedOrder ? hmoLine(selectedOrder.patient, selectedOrder) : ""} - Phone: {selectedOrder?.patient?.phone || "-"}<br />Test: <strong>{selectedTest ?? selectedOrder?.tests.join(", ")}</strong> - <span style={{ backgroundColor: "#FFFFFF", color: "#065F46", padding: "2px 8px", borderRadius: "999px" }}>✅ {selectedOrder ? gateFor(selectedOrder).label : "PAID"}</span><br />All required parameters must be filled - Save is BLOCKED until complete. Only the test you send will be saved.</DialogDescription>
             </DialogHeader>
           </div>
           <form onSubmit={handleUploadAndSubmit} className="flex flex-col min-h-0 flex-1">
@@ -1164,10 +1273,37 @@ function HospitalLab() {
                 <div className="p-3 sm:p-4">
                   <div className="overflow-x-auto rounded-xl" style={{ backgroundColor: "#FFFFFF", border: "1px solid #E2E8F0" }}>
                     <div className="min-w-[760px] p-3">
-                      {selectedOrder ? <HospitalLabResults key={selectedOrder.id + "-" + editInstance} tests={selectedTest ? [selectedTest] : selectedOrder.tests} initialReport={labValues} onChange={(report, complete) => { setLabValues(report); setParametersComplete(complete); }} /> : null}
+                      {selectedOrder ? (<div className="rounded-2xl p-4 mb-4" style={{ backgroundColor: "#FFFBEB", border: "2px solid #F59E0B" }}>
+                  <p className="text-sm font-black" style={{ color: "#92400E" }}>REQUIRED PARAMETERS - {selectedTest || (selectedOrder.tests && selectedOrder.tests[0]) || "Test"} {labParamsLoading ? "(Loading...)" : ""}</p>
+                  <p className="text-xs font-bold mt-1" style={{ color: "#78350F" }}>Fill ALL {labRequiredParams.length} field(s). Save is blocked until every required field is filled. Malaria = 4 fields. Antenatal Profile = 9 fields.</p>
+                  {labRequiredParams.length === 0 && !labParamsLoading ? <p className="text-xs font-bold mt-2" style={{ color: "#92400E" }}>No parameters found in lab_test_parameters for this test - using fallback if Malaria / Antenatal. If this is another test, fill the general result below.</p> : null}
+                  <div className="grid gap-3 mt-3 sm:grid-cols-2">
+                    {labRequiredParams.map((p: any) => {
+                      const key = p.param_name || p.name;
+                      const allowed = Array.isArray(p.allowed_values) ? p.allowed_values : (typeof p.allowed_values === "string" && p.allowed_values ? p.allowed_values.split(",").map((s: string) => s.trim()).filter(Boolean) : []);
+                      const val = labParamValues[key] || "";
+                      return (
+                        <div key={key} className="rounded-xl p-3" style={{ backgroundColor: "#FFFFFF", border: "1px solid #FCD34D" }}>
+                          <label className="block text-xs font-black" style={{ color: "#000000" }}>{p.label || key}{p.unit ? " [" + p.unit + "]" : ""}{p.is_required ? " *" : ""}</label>
+                          {allowed.length ? (
+                            <select value={val} onChange={(e) => setLabParamValues((prev) => ({ ...prev, [key]: e.target.value }))} className="mt-1 w-full h-10 rounded-xl border px-2 text-sm font-bold" style={{ backgroundColor: "#FFFFFF", color: "#000000" }}>
+                              <option value="">Select {key}...</option>
+                              {allowed.map((opt: string) => (<option key={opt} value={opt}>{opt}</option>))}
+                            </select>
+                          ) : (
+                            <input value={val} onChange={(e) => setLabParamValues((prev) => ({ ...prev, [key]: e.target.value }))} placeholder={"Enter " + key + (p.unit ? " (" + p.unit + ")" : "")} className="mt-1 w-full h-10 rounded-xl border px-2 text-sm font-bold" style={{ backgroundColor: "#FFFFFF", color: "#000000" }} />
+                          )}
+                          {!String(val || "").trim() && p.is_required ? <p className="text-[11px] font-black mt-1" style={{ color: "#DC2626" }}>Required - fill to save</p> : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {labRequiredParams.length > 0 ? (<p className="text-xs font-black mt-3" style={{ color: "#92400E" }}>Missing: {labRequiredParams.filter((p: any) => p.is_required && !String(labParamValues[p.param_name || p.name] || "").trim()).map((p: any) => p.param_name || p.name).join(", ") || "None - ready to save"}</p>) : null}
+                </div>) : null}
+                {selectedOrder ? <HospitalLabResults key={selectedOrder.id + "-" + editInstance} tests={selectedTest ? [selectedTest] : selectedOrder.tests} initialReport={labValues} onChange={(report, complete) => { setLabValues(report); setParametersComplete(complete); }} /> : null}
                     </div>
                   </div>
-                  <p className="text-[13px] font-bold mt-3 leading-relaxed" style={{ color: INK }}>{parametersComplete ? "All parameters filled - use SEND RESULT TO DOCTOR above or below." : "Fill what you have, then use SEND RESULT TO DOCTOR above or below. Parameters are not mandatory."}</p>
+                  <p className="text-[13px] font-bold mt-3 leading-relaxed" style={{ color: INK }}>{parametersComplete ? "All parameters filled - use SEND RESULT TO DOCTOR above or below." : "Fill what you have, then use SEND RESULT TO DOCTOR above or below. ALL required parameters must be filled - Save is BLOCKED until complete."}</p>
                 </div>
               </section>
               <div className="space-y-2 rounded-2xl p-4" style={{ backgroundColor: "#F8FAFC", border: "1px solid #E2E8F0" }}>
