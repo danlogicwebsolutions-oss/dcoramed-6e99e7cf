@@ -225,7 +225,7 @@ function TriageCard({ row, hospitalId, onDone }: { row: Row; hospitalId: string;
     setServiceBusy(true);
     try {
       const base: any = { hospital_id: hospitalId, hospital_patient_id: patientId, encounter_id: row.id, notes: serviceNote || null, service_details: serviceNote || null, status: "requested" };
-      const details = serviceNote || selectedService;
+      let details = serviceNote || selectedService; // FIXED: was const, but Admission branch reassigns it below (details = payload.notes) -> Rolldown ILLEGAL_REASSIGNMENT
       let table = "";
       let payload: any = null;
       if (selectedService === "Admission") {
