@@ -1,4 +1,4 @@
-// @ts-nocheck -- fixed: no Bearer token endpoint, direct Supabase create staff
+// @ts-nocheck -- STORE ADMIN-ONLY + NO AUTO-SWITCH FIX 2026-12-09: no Bearer token endpoint, direct Supabase create staff
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -33,7 +33,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 export const Route = createFileRoute("/_authenticated/hospital-admin")({
   head: () => ({
     meta: [
-      { title: "Hospital Administration — D-Coramed" },
+      { title: "Hospital Administration - D-Coramed" },
       { name: "description", content: "Hospital Admin + Broadcast + Server + AI" },
     ],
   }),
@@ -142,15 +142,37 @@ function HospitalAdmin() {
   }, [user, ctx.hospital]);
 
   const [section, setSection] = useState("overview");
-  const [hasAutoSwitched, setHasAutoSwitched] = useState(false);
+  // FIX 2026-12-09: NO auto page switch. Section changes ONLY when user clicks a tab. Removed useEffect auto-switch to dashboard/overview.
+  // --- STORE ON/OFF - ADMIN ONLY ---
+  // Table: store_settings (id=1, is_open). Function: toggle_store(p_is_open, p_reason). Shown ONLY on Admin page, only if JWT role = admin.
+  const [storeOpen, setStoreOpen] = useState<boolean | null>(null);
+  const [storeToggling, setStoreToggling] = useState(false);
+  const jwtRoleRaw = String(((user as any)?.app_metadata?.role || (user as any)?.user_metadata?.role || (user as any)?.user_metadata?.job_role || (primaryRole as any) || "") || "").toLowerCase().trim();
+  const isAdminUser = jwtRoleRaw === "admin" || jwtRoleRaw === "hospital_admin" || (Array.isArray(roles) && roles.some((r: any) => String(r).toLowerCase().includes("admin"))) || isOwner;
   useEffect(() => {
-    if (!ctx.hospital?.id) return;
-    if (isOwner && !hasAutoSwitched) { setSection("dashboard"); setHasAutoSwitched(true); }
-    if (!isOwner && section === "dashboard") setSection("overview");
-  }, [isOwner, ctx.hospital?.id, hasAutoSwitched, section]);
-  useEffect(() => {
-    if (ctx.hospital?.id && !isOwner && section === "dashboard") setSection("overview");
-  }, [isOwner, section, ctx.hospital?.id]);
+    let cancelled = false;
+    const loadStore = async () => {
+      try {
+        const r: any = await supabase.from("store_settings").select("is_open").eq("id", 1).maybeSingle();
+        if (!cancelled && r && !r.error && r.data && typeof r.data.is_open !== "undefined") setStoreOpen(!!r.data.is_open);
+        else if (!cancelled) setStoreOpen(null);
+      } catch { if (!cancelled) setStoreOpen(null); }
+    };
+    void loadStore();
+    return () => { cancelled = true; };
+  }, []);
+  const toggleStore = async () => {
+    if (storeOpen === null || storeToggling) return;
+    const next = !storeOpen;
+    setStoreToggling(true);
+    try {
+      const { error } = await supabase.rpc("toggle_store", { p_is_open: next, p_reason: "Admin toggle from Admin page" });
+      if (error) throw error;
+      setStoreOpen(next);
+      toast.success("Store is now " + (next ? "OPEN" : "CLOSED"));
+      // NO navigate / router.push / window.location - stay on same page.
+    } catch (e: any) { toast.error(e?.message || "Store toggle failed"); } finally { setStoreToggling(false); }
+  };
 
   const createStaffAccount = useServerFn(createHospitalStaffAccount);
   const resetStaffPassword = useServerFn(resetHospitalStaffPassword);
@@ -446,7 +468,7 @@ function HospitalAdmin() {
     await load();
   }
   async function deleteStaff(row: Staff) { if (!confirm(`Remove ${JOB_ROLE_LABEL[row.job_role]} role for ${row.full_name} (${row.email})? If they have other roles, those stay.`)) return; setBusy(true); const { error } = await supabase.from("hospital_staff").delete().eq("id", row.id).eq("hospital_id", hospitalId ?? ""); setBusy(false); if (error) { toast.error(error.message); return; } if ((row as any).user_id) { const stillHas = staff.some((s) => s.id !== row.id && (s as any).user_id === (row as any).user_id && jobRoleToAppRole(s.job_role) === jobRoleToAppRole(row.job_role)); if (!stillHas) await supabase.from("user_roles").delete().eq("user_id", (row as any).user_id).eq("role", jobRoleToAppRole(row.job_role)); } toast.success(`Removed ${JOB_ROLE_LABEL[row.job_role]} from ${row.full_name}`); await load(); }
-  async function sendInvite(e: React.FormEvent) { e.preventDefault(); if (!hospitalId) return; setBusy(true); try { const res = await createInvite({ data: { hospitalId, email: inviteEmail.trim().toLowerCase(), fullName: inviteName.trim() || undefined, jobRole: inviteRole, departmentId: inviteDept === "none" ? null : inviteDept } }); setInviteEmail(""); setInviteName(""); toast.success(res.emailed ? "Invitation emailed." : "Created, email failed — copy link."); await load(); } catch (err) { toast.error(err instanceof Error ? err.message : "Could not invite"); } finally { setBusy(false); } }
+  async function sendInvite(e: React.FormEvent) { e.preventDefault(); if (!hospitalId) return; setBusy(true); try { const res = await createInvite({ data: { hospitalId, email: inviteEmail.trim().toLowerCase(), fullName: inviteName.trim() || undefined, jobRole: inviteRole, departmentId: inviteDept === "none" ? null : inviteDept } }); setInviteEmail(""); setInviteName(""); toast.success(res.emailed ? "Invitation emailed." : "Created, email failed - copy link."); await load(); } catch (err) { toast.error(err instanceof Error ? err.message : "Could not invite"); } finally { setBusy(false); } }
   async function resend(id: string) { setResending(id); try { const res = await resendInvite({ data: { inviteId: id } }); setCooldown((c) => ({ ...c, [id]: Date.now() + 120_000 })); toast.success(res.remaining > 0 ? `Resent. ${res.remaining} left.` : "Resent. Last resend."); await load(); } catch (err) { toast.error(err instanceof Error ? err.message : "Could not resend"); } finally { setResending(null); } }
   async function toggleStaff(row: Staff) { if (!hospitalId) return; const { error } = await supabase.from("hospital_staff").update({ is_active: !row.is_active } as any).eq("id", row.id).eq("hospital_id", hospitalId); if (error) { toast.error(error.message); return; } toast.success(row.is_active ? "Deactivated" : "Reactivated"); await load(); }
   async function revokeInvite(id: string) { if (!hospitalId) return; const { error } = await supabase.from("hospital_staff_invites").update({ status: "revoked" }).eq("id", id).eq("hospital_id", hospitalId); if (error) { toast.error(error.message); return; } await load(); }
@@ -572,7 +594,7 @@ function HospitalAdmin() {
   const vettingPct = useMemo(() => { const total = dashRx.length + dashDiag.length; if (!total) return 100; const approved = [...dashRx, ...dashDiag].filter((x) => ["approved", "approved_nhis", "vetted"].includes(String(x.nhis_vetting_status || "").toLowerCase())).length; const pending = [...dashRx, ...dashDiag].filter((x) => String(x.nhis_vetting_status || "").toLowerCase() === "pending").length; if (pending === 0) return 100; return Math.round((approved / Math.max(1, approved + pending)) * 100); }, [dashRx, dashDiag]);
   const flow = useMemo(() => { const out: { hour: number; total: number; completed: number }[] = []; for (let h = 0; h < 24; h += 3) { const day = dashEncs.filter((e) => { const d = new Date(e.created_at); return d.getHours() >= h && d.getHours() < h + 3; }); out.push({ hour: h, total: day.length, completed: day.filter((x) => String(x.status || "").toLowerCase() === "completed").length }); } return out; }, [dashEncs]);
   const maxFlow = Math.max(1, ...flow.map((f) => f.total));
-  const critical = useMemo(() => { const list: any[] = []; for (const r of dashRx.filter((x) => String(x.nhis_vetting_status || "").toLowerCase() === "pending").slice(0, 4)) { const enc = dashEncs.find((e) => e.id === r.encounter_id); list.push({ id: `P-${String(r.id).slice(-4).toUpperCase()}`, ward: "Ward 4", type: "Pharmacy", pri: "HIGH", time: "—", status: "PENDING VETTING", med: r.medication, pat: (enc as any)?.patient?.full_name || "Patient", mrn: (enc as any)?.patient?.mrn || "" }); } for (const d of dashDiag.filter((x) => String(x.nhis_vetting_status || "").toLowerCase() === "pending").slice(0, 4)) { const enc = dashEncs.find((e) => e.id === d.encounter_id); list.push({ id: `D-${String(d.id).slice(-4).toUpperCase()}`, ward: "Ward 4", type: d.order_kind === "lab" ? "Lab" : "Radiology", pri: "HIGH", time: "—", status: "PENDING VETTING", med: Array.isArray(d.tests) ? d.tests.join(", ") : d.test_name, pat: (enc as any)?.patient?.full_name || "Patient", mrn: (enc as any)?.patient?.mrn || "" }); } for (const e of dashEncs.slice(0, 6)) { if (list.length >= 8) break; list.push({ id: `E-${String(e.id).slice(-4).toUpperCase()}`, ward: "Ward 4", type: "Visit", pri: "STAT", time: new Date(e.created_at).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" }), status: String(e.stage || e.status || "Active").toUpperCase(), med: "Visit", pat: (e as any)?.patient?.full_name || "Patient", mrn: (e as any)?.patient?.mrn || "" }); } return list.slice(0, 8); }, [dashRx, dashDiag, dashEncs]);
+  const critical = useMemo(() => { const list: any[] = []; for (const r of dashRx.filter((x) => String(x.nhis_vetting_status || "").toLowerCase() === "pending").slice(0, 4)) { const enc = dashEncs.find((e) => e.id === r.encounter_id); list.push({ id: `P-${String(r.id).slice(-4).toUpperCase()}`, ward: "Ward 4", type: "Pharmacy", pri: "HIGH", time: "-", status: "PENDING VETTING", med: r.medication, pat: (enc as any)?.patient?.full_name || "Patient", mrn: (enc as any)?.patient?.mrn || "" }); } for (const d of dashDiag.filter((x) => String(x.nhis_vetting_status || "").toLowerCase() === "pending").slice(0, 4)) { const enc = dashEncs.find((e) => e.id === d.encounter_id); list.push({ id: `D-${String(d.id).slice(-4).toUpperCase()}`, ward: "Ward 4", type: d.order_kind === "lab" ? "Lab" : "Radiology", pri: "HIGH", time: "-", status: "PENDING VETTING", med: Array.isArray(d.tests) ? d.tests.join(", ") : d.test_name, pat: (enc as any)?.patient?.full_name || "Patient", mrn: (enc as any)?.patient?.mrn || "" }); } for (const e of dashEncs.slice(0, 6)) { if (list.length >= 8) break; list.push({ id: `E-${String(e.id).slice(-4).toUpperCase()}`, ward: "Ward 4", type: "Visit", pri: "STAT", time: new Date(e.created_at).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" }), status: String(e.stage || e.status || "Active").toUpperCase(), med: "Visit", pat: (e as any)?.patient?.full_name || "Patient", mrn: (e as any)?.patient?.mrn || "" }); } return list.slice(0, 8); }, [dashRx, dashDiag, dashEncs]);
   const deptsScore = useMemo(() => { const labN = dashDiag.filter((d) => d.order_kind === "lab").length; const radN = dashDiag.filter((d) => d.order_kind !== "lab").length; const pharmN = dashRx.length; const total = Math.max(1, labN + radN + pharmN + dashEncs.length); return [ { name: "Emergency", val: dashEncs.length, pct: Math.round((dashEncs.length / total) * 100), to: "/hospital-doctor" }, { name: "Surgery", val: radN, pct: Math.round((radN / total) * 100), to: "/hospital-doctor" }, { name: "Cardiology", val: labN, pct: Math.round((labN / total) * 100), to: "/hospital-lab" }, { name: "Pediatrics", val: pharmN, pct: Math.round((pharmN / total) * 100), to: "/hospital-pharmacy" }, { name: "Oncology", val: admitted.length, pct: Math.round((admitted.length / total) * 100), to: "/hospital-doctor" }, ]; }, [dashDiag, dashRx, dashEncs, admitted]);
   const equip = useMemo(() => { const total = Math.max(1, dashDiag.length); const labPct = Math.round((dashDiag.filter((d) => d.order_kind === "lab").length / total) * 100); const radPct = Math.round((dashDiag.filter((d) => d.order_kind !== "lab").length / total) * 100); return [ { name: "MRI", pct: radPct, status: "Active" }, { name: "CT Scanner", pct: labPct, status: "Active" }, { name: "Ventilators", pct: Math.min(100, admitted.length * 5), status: admitted.length ? "In Use" : "Available" }, ]; }, [dashDiag, admitted]);
   const filteredPatients = useMemo(() => {
@@ -594,6 +616,17 @@ function HospitalAdmin() {
         <div className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-[#00A69C]/20 blur-3xl" />
         <div className="pointer-events-none absolute top-1/2 left-1/2 h-96 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/40 blur-3xl" />
         <div className="relative z-10">
+      {isAdminUser ? (
+        <div className="rounded-2xl p-4 mb-4 flex flex-wrap items-center justify-between gap-3" style={{ backgroundColor: "#FFFFFF", border: "2px solid #0056D2" }}>
+          <div>
+            <p className="text-sm font-black" style={{ color: "#000000" }}>Store: {storeOpen === null ? "Loading..." : storeOpen ? "OPEN" : "CLOSED"}</p>
+            <p className="text-xs font-bold" style={{ color: "#475569" }}>Admin only. Toggle here only. No auto-switch - you stay on this page.</p>
+          </div>
+          <button type="button" disabled={storeOpen === null || storeToggling} onClick={() => void toggleStore()} className="rounded-full px-5 py-2.5 text-sm font-black" style={{ backgroundColor: storeOpen ? "#DC2626" : "#059669", color: "#FFFFFF" }}>
+            {storeToggling ? "Saving..." : storeOpen ? "Close Store" : "Open Store"}
+          </button>
+        </div>
+      ) : null}
       <Tabs value={section} onValueChange={setSection} className="mb-6">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-white/90 backdrop-blur p-1 rounded-xl shadow-sm border border-blue-100">
           {isOwner && <TabsTrigger value="dashboard" className="bg-[#0056D2] text-white data-[state=active]:bg-[#0056D2]"><LayoutDashboard className="w-4 h-4 mr-1"/> Dashboard</TabsTrigger>}
@@ -613,7 +646,7 @@ function HospitalAdmin() {
       {isOwner && section === "dashboard" && (
         <div className="rounded-3xl overflow-hidden bg-[#0A1628] text-white border border-white/10 shadow-xl">
           <div className="px-4 py-3 flex flex-wrap justify-between gap-3 items-center border-b border-white/10">
-            <div className="flex items-center gap-2"><span className="text-xl">💠</span><div><div className="font-black text-sm">{hospitalName} <span className="font-normal text-white/60">| Overview | Hospital Grade</span></div><div className="text-[11px] text-white/50">Live — Real hospital data</div></div></div>
+            <div className="flex items-center gap-2"><span className="text-xl">💠</span><div><div className="font-black text-sm">{hospitalName} <span className="font-normal text-white/60">| Overview | Hospital Grade</span></div><div className="text-[11px] text-white/50">Live - Real hospital data</div></div></div>
             <div className="flex items-center gap-2 text-xs flex-wrap"><span>{new Date().toLocaleDateString("en-NG", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase()} {new Date().toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })} WAT</span><button type="button" onClick={() => void load()} className="bg-white/10 rounded-full px-3 py-1.5 font-bold cursor-pointer">↻ Refresh</button><button type="button" onClick={() => setSection("team")} className="bg-white text-black rounded-full px-3 py-1.5 font-bold cursor-pointer">Manage Staff →</button></div>
           </div>
           <div className="px-4 py-2 flex flex-wrap gap-2 text-xs">{[ { l: "Doctor →", to: "/hospital-doctor" }, { l: "Pharmacy →", to: "/hospital-pharmacy" }, { l: "Lab →", to: "/hospital-lab" }, { l: "Billing / Cashier →", to: "/hospital-billing" }, { l: "NHIS Vetting →", to: "/hospital-nhis-vetting" }, { l: "NHIS Desk →", to: "/hospital-nhis-desk" }, ].map((b) => (<button key={b.l} type="button" onClick={() => go(b.to)} className="bg-white/10 hover:bg-white/20 rounded-full px-3 py-1.5 font-bold cursor-pointer">{b.l}</button>))}</div>
@@ -647,7 +680,7 @@ function HospitalAdmin() {
             <StatTile color={wallet?.ready ? "bg-gradient-to-br from-cyan-100 to-sky-200 border-cyan-300 text-cyan-900" : "bg-gradient-to-br from-slate-100 to-gray-200 border-slate-300 text-slate-800"} tone="" icon={<Wallet className={`h-5 w-5 ${wallet?.ready ? "text-cyan-700" : "text-slate-600"}`} />} label="Hospital wallet" value={wallet?.ready ? "Linked" : "Not set up"} />
           </div>
           {invoiceStats.pendingKobo > 0 ? <p className="text-sm text-slate-600 bg-white/80 rounded-xl px-3 py-2">{naira(invoiceStats.pendingKobo)} outstanding across {invoiceStats.pending} bills.</p> : null}
-          <Card className="rounded-3xl border-blue-100 bg-white/95 shadow-sm"><CardHeader><CardTitle className="text-base">Your Workspace — Tap any module</CardTitle></CardHeader><CardContent><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+          <Card className="rounded-3xl border-blue-100 bg-white/95 shadow-sm"><CardHeader><CardTitle className="text-base">Your Workspace - Tap any module</CardTitle></CardHeader><CardContent><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {[
               { k: "patients", t: "Patients", d: `${patients.length} patients • Admin can edit`, c: "from-blue-600 to-[#0056D2]" },
               { k: "role_perms", t: "Role Permissions", d: `${rolePerms.length} roles • Control who sees what`, c: "from-blue-500 to-blue-700" },
@@ -681,7 +714,7 @@ function HospitalAdmin() {
               <CardHeader className="bg-gradient-to-r from-[#0056D2] to-[#00A69C] text-white">
                 <CardTitle className="flex flex-wrap items-center gap-2 text-white">
                   <Button type="button" className="h-9 rounded-xl bg-white text-[#0056D2] font-black hover:bg-blue-50" onClick={() => setEditingPatient(null)}>← Go Back</Button>
-                  <span>Edit patient — {editingPatient?.full_name || "Patient"}</span>
+                  <span>Edit patient - {editingPatient?.full_name || "Patient"}</span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="pt-5">
@@ -693,11 +726,11 @@ function HospitalAdmin() {
                     <div className="space-y-1.5"><Label>Hospital Number</Label><Input value={editForm.hospital_number} onChange={setEdit("hospital_number")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" placeholder="DCORA/001" /></div>
                     <div className="space-y-1.5"><Label>Email</Label><Input type="email" value={editForm.email} onChange={setEdit("email")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div>
                     <div className="space-y-1.5"><Label>Date of birth</Label><Input type="date" value={editForm.date_of_birth} onChange={setEdit("date_of_birth")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div>
-                    <div className="space-y-1.5"><Label>Gender</Label><select value={editForm.gender} onChange={(e) => setEditForm((s) => ({ ...s, gender: e.target.value }))} className="flex h-11 w-full rounded-2xl border-2 border-slate-100 bg-slate-50 px-3 text-sm"><option value="unspecified">— Select —</option><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></select></div>
+                    <div className="space-y-1.5"><Label>Gender</Label><select value={editForm.gender} onChange={(e) => setEditForm((s) => ({ ...s, gender: e.target.value }))} className="flex h-11 w-full rounded-2xl border-2 border-slate-100 bg-slate-50 px-3 text-sm"><option value="unspecified">- Select -</option><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></select></div>
                   </div>
                   <div className="space-y-1.5"><Label>Address</Label><Input value={editForm.address} onChange={setEdit("address")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-1.5"><Label>Payer — NHIS / HMO / Private *</Label><select value={editForm.payer_type} onChange={(e) => setEditForm((s) => ({ ...s, payer_type: e.target.value }))} className="flex h-11 w-full rounded-2xl border-2 border-slate-100 bg-slate-50 px-3 text-sm"><option value="nhis">NHIS</option><option value="hmo">HMO</option><option value="private">Private</option></select></div>
+                    <div className="space-y-1.5"><Label>Payer - NHIS / HMO / Private *</Label><select value={editForm.payer_type} onChange={(e) => setEditForm((s) => ({ ...s, payer_type: e.target.value }))} className="flex h-11 w-full rounded-2xl border-2 border-slate-100 bg-slate-50 px-3 text-sm"><option value="nhis">NHIS</option><option value="hmo">HMO</option><option value="private">Private</option></select></div>
                     {editForm.payer_type === "nhis" ? <div className="space-y-1.5"><Label>NHIS Number</Label><Input value={editForm.nhis_number} onChange={setEdit("nhis_number")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div> : null}
                     {editForm.payer_type === "hmo" ? <><div className="space-y-1.5"><Label>HMO Name</Label><Input value={editForm.hmo_name} onChange={setEdit("hmo_name")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" placeholder="e.g. Hygeia, AXA Mansard" /></div><div className="space-y-1.5"><Label>HMO ID / Enrollee ID</Label><Input value={editForm.hmo_id} onChange={setEdit("hmo_id")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div></> : null}
                   </div>
@@ -716,7 +749,7 @@ function HospitalAdmin() {
           ) : null}
 
           <Card className="rounded-3xl border-blue-100 bg-white/95 shadow-sm overflow-hidden">
-            <CardHeader className="bg-gradient-to-r from-[#0056D2] to-[#00A69C] text-white"><CardTitle className="flex flex-wrap items-center gap-2 text-white"><Users className="w-5 h-5"/> Patient List — NHIS • HMO • Private {canEditPatients ? <Badge className="bg-white text-[#0056D2]">Admin can edit</Badge> : <Badge className="bg-black/20 text-white border-white/30"><Lock className="w-3 h-3 mr-1"/> View only</Badge>}</CardTitle></CardHeader>
+            <CardHeader className="bg-gradient-to-r from-[#0056D2] to-[#00A69C] text-white"><CardTitle className="flex flex-wrap items-center gap-2 text-white"><Users className="w-5 h-5"/> Patient List - NHIS • HMO • Private {canEditPatients ? <Badge className="bg-white text-[#0056D2]">Admin can edit</Badge> : <Badge className="bg-black/20 text-white border-white/30"><Lock className="w-3 h-3 mr-1"/> View only</Badge>}</CardTitle></CardHeader>
             <CardContent className="pt-5 space-y-4">
               <div className="flex flex-wrap gap-2">
                 <div className="flex items-center gap-2 flex-1 min-w-[220px] rounded-2xl border-2 border-slate-100 px-3 bg-slate-50 focus-within:border-[#0056D2]"><Search className="w-4 h-4 text-slate-400 shrink-0"/><Input value={patientSearch} onChange={(e) => setPatientSearch(e.target.value)} placeholder="Search name, phone, hospital number..." className="border-0 shadow-none px-0 focus-visible:ring-0 h-11 bg-transparent" /></div>
@@ -724,14 +757,14 @@ function HospitalAdmin() {
                 <Button type="button" variant="outline" className="h-11 rounded-2xl" onClick={() => void loadPatientsOnly()} disabled={patientsLoading}>{patientsLoading ? <Loader2 className="h-4 w-4 animate-spin mr-1"/> : <RefreshCw className="h-4 w-4 mr-1"/>} Refresh</Button>
               </div>
               <div className="flex flex-wrap gap-2">{([["all", "All", patientCounts.all], ["nhis", "NHIS", patientCounts.nhis], ["hmo", "HMO", patientCounts.hmo], ["private", "Private", patientCounts.private]] as const).map(([k, label, n]) => (<button key={k} type="button" onClick={() => setPatientFilter(k)} className={`px-3 py-1.5 rounded-full text-xs font-black border cursor-pointer ${patientFilter === k ? "bg-[#0056D2] text-white border-[#0056D2]" : "bg-white text-slate-700 border-slate-200"}`}>{label} • {n}</button>))}</div>
-              <p className="text-xs text-slate-500 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2">{canEditPatients ? "As hospital admin, tap Edit to change phone, name, hospital number, payer (NHIS / HMO / Private), NHIS / HMO details, address, DOB and next of kin — or tap Remove to delete the patient from this hospital list." : "View only — only hospital admin can edit or remove patient info. Ask your hospital admin to make changes."}</p>
+              <p className="text-xs text-slate-500 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2">{canEditPatients ? "As hospital admin, tap Edit to change phone, name, hospital number, payer (NHIS / HMO / Private), NHIS / HMO details, address, DOB and next of kin - or tap Remove to delete the patient from this hospital list." : "View only - only hospital admin can edit or remove patient info. Ask your hospital admin to make changes."}</p>
               <div className="overflow-x-auto rounded-2xl border"><Table><TableHeader><TableRow><TableHead>Patient</TableHead><TableHead>Hospital No</TableHead><TableHead>Phone</TableHead><TableHead>Payer</TableHead><TableHead>Scheme</TableHead><TableHead>Email / DOB</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader><TableBody>
                 {filteredPatients.length === 0 ? <TableRow><TableCell colSpan={7} className="py-8 text-center text-muted-foreground">{patientsLoading ? "Loading patients..." : "No patients found. Try another search or filter."}</TableCell></TableRow> : null}
                 {filteredPatients.map((p) => {
                   const payer = patientPayerRaw(p);
                   const badgeCls = payer === "nhis" ? "bg-blue-100 text-[#0056D2] border-blue-200" : payer === "hmo" ? "bg-teal-100 text-teal-800 border-teal-200" : "bg-amber-100 text-amber-800 border-amber-200";
                   return (
-                    <TableRow key={p.id}><TableCell className="font-medium"><div>{p?.full_name || "Patient"}</div><div className="text-[11px] text-muted-foreground">{patientGender(p) ? `${patientGender(p)} • ` : ""}{p?.address ? String(p.address).slice(0, 32) : ""}</div></TableCell><TableCell className="font-mono text-xs">{patientHospitalNo(p) || "—"}</TableCell><TableCell><span className="flex items-center gap-1 text-xs"><Phone className="w-3 h-3 text-slate-400"/>{patientPhone(p) || "—"}</span></TableCell><TableCell><Badge className={`${badgeCls} border`}>{patientPayerLabel(p)}</Badge></TableCell><TableCell className="text-xs">{patientSchemeDetail(p) || "—"}</TableCell><TableCell className="text-xs"><div>{p?.email || "—"}</div><div className="text-muted-foreground">{patientDob(p) ? String(patientDob(p)).slice(0, 10) : "—"}</div></TableCell><TableCell className="text-right">{canEditPatients ? <div className="flex justify-end gap-1"><Button size="sm" className="h-8 bg-[#0056D2] hover:bg-[#0044AA] rounded-xl" onClick={() => openEditPatient(p)}><Pencil className="h-3 w-3 mr-1"/> Edit</Button><Button size="sm" variant="destructive" className="h-8 rounded-xl" disabled={removingPatientId === p.id} onClick={() => void removePatient(p)}>{removingPatientId === p.id ? <Loader2 className="h-3 w-3 animate-spin mr-1"/> : <Trash2 className="h-3 w-3 mr-1"/>} {removingPatientId === p.id ? "Removing..." : "Remove"}</Button></div> : <Badge variant="outline" className="text-[11px]"><Lock className="w-3 h-3 mr-1"/> View only</Badge>}</TableCell></TableRow>
+                    <TableRow key={p.id}><TableCell className="font-medium"><div>{p?.full_name || "Patient"}</div><div className="text-[11px] text-muted-foreground">{patientGender(p) ? `${patientGender(p)} • ` : ""}{p?.address ? String(p.address).slice(0, 32) : ""}</div></TableCell><TableCell className="font-mono text-xs">{patientHospitalNo(p) || "-"}</TableCell><TableCell><span className="flex items-center gap-1 text-xs"><Phone className="w-3 h-3 text-slate-400"/>{patientPhone(p) || "-"}</span></TableCell><TableCell><Badge className={`${badgeCls} border`}>{patientPayerLabel(p)}</Badge></TableCell><TableCell className="text-xs">{patientSchemeDetail(p) || "-"}</TableCell><TableCell className="text-xs"><div>{p?.email || "-"}</div><div className="text-muted-foreground">{patientDob(p) ? String(patientDob(p)).slice(0, 10) : "-"}</div></TableCell><TableCell className="text-right">{canEditPatients ? <div className="flex justify-end gap-1"><Button size="sm" className="h-8 bg-[#0056D2] hover:bg-[#0044AA] rounded-xl" onClick={() => openEditPatient(p)}><Pencil className="h-3 w-3 mr-1"/> Edit</Button><Button size="sm" variant="destructive" className="h-8 rounded-xl" disabled={removingPatientId === p.id} onClick={() => void removePatient(p)}>{removingPatientId === p.id ? <Loader2 className="h-3 w-3 animate-spin mr-1"/> : <Trash2 className="h-3 w-3 mr-1"/>} {removingPatientId === p.id ? "Removing..." : "Remove"}</Button></div> : <Badge variant="outline" className="text-[11px]"><Lock className="w-3 h-3 mr-1"/> View only</Badge>}</TableCell></TableRow>
                   );
                 })}
               </TableBody></Table></div>
@@ -755,7 +788,7 @@ function HospitalAdmin() {
         <Card className="bg-white/95"><CardHeader><CardTitle>Or invite by email</CardTitle></CardHeader><CardContent className="space-y-4"><form className="space-y-3" onSubmit={sendInvite}><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="i-name">Full name</Label><Input id="i-name" value={inviteName} onChange={(e) => setInviteName(e.target.value)} /></div><div className="space-y-2"><Label htmlFor="i-email">Work email</Label><Input id="i-email" type="email" required value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} /></div></div><div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label>Job role</Label><Select value={inviteRole} onValueChange={(v) => setInviteRole(v as JobRole)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{JOB_ROLES.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label>Department</Label><Select value={inviteDept} onValueChange={setInviteDept}><SelectTrigger><SelectValue placeholder="Optional" /></SelectTrigger><SelectContent><SelectItem value="none">No department</SelectItem>{depts.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent></Select></div></div><Button type="submit" disabled={busy || !inviteEmail.trim()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Send invitation</Button></form><ul className="divide-y rounded-lg border">{invites.length === 0 ? <li className="p-4 text-sm text-muted-foreground">No invitations.</li> : null}{invites.map((inv) => (<li key={inv.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"><div><p className="font-medium">{inv.email}</p><p className="text-xs text-muted-foreground">{JOB_ROLE_LABEL[inv.job_role]} · {inv.status}</p></div><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => copyLink(inv.token)}><Copy className="h-3.5 w-3.5" /> Link</Button>{inv.status === "pending" ? <><Button size="sm" variant="outline" disabled={(cooldown[inv.id] ?? 0) > Date.now() || (inv.send_count ?? 1) >= 5 || resending === inv.id} onClick={() => resend(inv.id)}>{resending === inv.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}{(() => { void tick; const waitMs = (cooldown[inv.id] ?? 0) - Date.now(); return waitMs > 0 ? `Wait ${Math.ceil(waitMs/1000)}s` : "Resend"; })()}</Button><Button size="sm" variant="ghost" onClick={() => revokeInvite(inv.id)}>Revoke</Button></> : null}</div></li>))}</ul></CardContent></Card>
       </div>
       <Card className="mt-6 bg-white/95"><CardHeader><CardTitle>Staff accounts - Login Details, Add Role & Delete</CardTitle></CardHeader><CardContent>
-        <p className="text-xs text-muted-foreground mb-3">Tip: One person can have many roles. Use <b>Add Role</b> — same email / same password, new row appears. <b>Delete</b> removes only that one role.</p>
+        <p className="text-xs text-muted-foreground mb-3">Tip: One person can have many roles. Use <b>Add Role</b> - same email / same password, new row appears. <b>Delete</b> removes only that one role.</p>
         <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Login Email</TableHead><TableHead>Password / Login</TableHead><TableHead>Current Role</TableHead><TableHead>Add Role</TableHead><TableHead>Dept</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>
         {staff.length === 0 ? <TableRow><TableCell colSpan={8} className="text-sm text-muted-foreground">No staff yet.</TableCell></TableRow> : null}
         {staff.map((s) => {
@@ -775,7 +808,7 @@ function HospitalAdmin() {
               <Button size="sm" className="h-8 bg-[#0056D2] hover:bg-[#0044AA]" disabled={!addRoleFor[s.id] || addingRoleId === s.id} onClick={() => void addRole(s)}>{addingRoleId === s.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <><Plus className="h-3 w-3" /> Add</>}</Button>
             </div>
           </TableCell>
-          <TableCell>{depts.find((d) => d.id === s.department_id)?.name ?? "—"}</TableCell><TableCell><Badge variant={s.is_active ? "secondary" : "destructive"}>{s.is_active ? "Active" : "Inactive"}</Badge></TableCell><TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1"><Button size="sm" variant="outline" onClick={() => { setResetTarget(s); setNewPassword(""); }}><KeyRound className="h-3 w-3" /> Reset</Button><Button size="sm" variant="outline" onClick={() => toggleStaff(s)}>{s.is_active ? "Deactivate" : "Activate"}</Button><Button size="sm" variant="destructive" onClick={() => deleteStaff(s)}><Trash2 className="h-3 w-3" /> Remove Role</Button></div></TableCell></TableRow>
+          <TableCell>{depts.find((d) => d.id === s.department_id)?.name ?? "-"}</TableCell><TableCell><Badge variant={s.is_active ? "secondary" : "destructive"}>{s.is_active ? "Active" : "Inactive"}</Badge></TableCell><TableCell className="text-right"><div className="flex flex-wrap justify-end gap-1"><Button size="sm" variant="outline" onClick={() => { setResetTarget(s); setNewPassword(""); }}><KeyRound className="h-3 w-3" /> Reset</Button><Button size="sm" variant="outline" onClick={() => toggleStaff(s)}>{s.is_active ? "Deactivate" : "Activate"}</Button><Button size="sm" variant="destructive" onClick={() => deleteStaff(s)}><Trash2 className="h-3 w-3" /> Remove Role</Button></div></TableCell></TableRow>
           );
         })}</TableBody></Table></div>
       </CardContent></Card></>}
