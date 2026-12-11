@@ -1,9 +1,9 @@
 // @ts-nocheck
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle, Bell, BedDouble, CheckSquare, Clock, FileText, Flag, Heart, HeartPulse, LayoutGrid, ListChecks, Loader2, Pill, Plus, RefreshCw,
-  Search, SendHorizontal, Stethoscope, Syringe, UserRound, Users, X,
+  Search, SendHorizontal, Stethoscope, Syringe, UserRound, Users, X, MessagesSquare, MoveHorizontal,
 } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { toast } from "sonner";
@@ -29,12 +29,6 @@ export const Route = createFileRoute("/_authenticated/hospital-nurse-dashboard")
 
 type Any = Record<string, any>;
 const db = supabase as any;
-
-// ---- hospital_encounter_stage: UI label -> DB enum ----
-// Allowed DB values ONLY: reception, triage, doctor, diagnostics, review, pharmacy, billing, completed
-// There is NO "admission" / "admitted" in the enum. UI "Admission" = DB "reception".
-// Use everywhere you insert/update stage: stage: STAGE_MAP[uiStage] || uiStage
-// UI keeps showing "Admission" — Supabase only ever receives "reception".
 const STAGE_MAP: Record<string, string> = {
   "Admission": "reception",
   "Reception": "reception",
@@ -46,7 +40,6 @@ const STAGE_MAP: Record<string, string> = {
   "Billing": "billing",
   "Completed": "completed",
   "Discharged": "completed",
-  // Task 2 aliases — same DB values, other UI spellings (lowercase / alternate words)
   "admission": "reception",
   "Admitted": "reception",
   "admitted": "reception",
@@ -91,7 +84,6 @@ function priority(waited: number) {
   return { label: "LOW", cls: "bg-primary text-primary-foreground" };
 }
 
-/* ---- Vitals presets: chips fill the input, datalist also allows typing ---- */
 type VitalField = { key: string; label: string; placeholder: string; unit: string; options: string[]; inputMode?: "decimal" | "numeric" | "text" };
 const VITAL_FIELDS: VitalField[] = [
   { key: "temperature_c", label: "Temperature (°C)", placeholder: "e.g. 37.2", unit: "°C", options: ["36.0", "36.5", "37.0", "37.2", "37.5", "38.0"], inputMode: "decimal" },
@@ -164,6 +156,40 @@ function NurseDashboard() {
   const [search, setSearch] = useState("");
   const [updatedAt, setUpdatedAt] = useState(new Date());
 
+  // DRAG LEFT / RIGHT - drag the dashboard to see all of it.
+  // The dashboard body is wider than a phone / small screen, so it lives inside a horizontal scroller.
+  // Dragging on empty space / cards scrolls it. Clicks still work: a drag only counts if you moved > 6px.
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef({ down: false, startX: 0, startScroll: 0, moved: false });
+  const [isDragging, setIsDragging] = useState(false);
+  const onDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const target = e.target as HTMLElement;
+    // Do not hijack typing / selecting / clicking controls - let inputs, selects, textareas, buttons' text selection work normally.
+    // We still allow drag starting on cards / empty space; buttons themselves still receive their click if the pointer did not move much.
+    if (target.closest("input, textarea, select")) return;
+    dragRef.current = { down: true, startX: e.clientX, startScroll: el.scrollLeft, moved: false };
+    setIsDragging(true);
+    try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch (err) {}
+  };
+  const onDragMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = scrollRef.current;
+    if (!el || !dragRef.current.down) return;
+    const dx = e.clientX - dragRef.current.startX;
+    if (Math.abs(dx) > 6) dragRef.current.moved = true;
+    if (dragRef.current.moved) el.scrollLeft = dragRef.current.startScroll - dx;
+  };
+  const onDragEnd = () => {
+    dragRef.current.down = false;
+    setIsDragging(false);
+    // Clear the moved flag on the next tick so a real drag does not also fire a button click.
+    setTimeout(() => { dragRef.current.moved = false; }, 0);
+  };
+  const onDragClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (dragRef.current.moved) { e.preventDefault(); e.stopPropagation(); }
+  };
+
   const load = useCallback(async () => {
     if (!hospitalId || !user) { setLoading(false); return; }
     setLoading(true);
@@ -227,7 +253,6 @@ function NurseDashboard() {
     for (const k of ["temperature_c", "pulse_bpm", "spo2_percent", "respiratory_rate", "pain_score", "weight_kg", "height_cm", "glucose_mmol", "muac_cm", "systolic_bp", "diastolic_bp"] as const) {
       const v = (form as Any)[k]; if (v !== "" && v != null && !isNaN(Number(v))) payload[k] = Number(v);
     }
-    /* Back-compat: if nurse typed BP as 120/80 in old field, split it */
     if ((!payload.systolic_bp || !payload.diastolic_bp) && form.bp) {
       const [s, d] = String(form.bp).split("/").map((x) => Number(String(x).trim()));
       if (!payload.systolic_bp && !isNaN(s)) payload.systolic_bp = s;
@@ -283,6 +308,9 @@ function NurseDashboard() {
               <Bell className="h-6 w-6" />
               {triage.length > 0 && <span className="absolute -right-2 -top-2 rounded-full bg-destructive px-1.5 text-[10px] font-bold text-destructive-foreground">{triage.length}</span>}
             </button>
+            <button onClick={() => go("/hospital-staff-chat")} className="flex items-center gap-2 rounded-full bg-white px-3 py-2 text-xs font-bold text-[#0056D2] shadow hover:bg-[#EFF6FF]" aria-label="Open Staff Chat">
+              <MessagesSquare className="h-4 w-4" /> Staff Chat
+            </button>
             <div className="text-right">
               <div className="font-semibold">{nurseName}</div>
               <div className="text-xs text-white/80">On Duty • Staff No. {staff?.staff_code || "—"}</div>
@@ -291,16 +319,23 @@ function NurseDashboard() {
           </div>
         </header>
 
-        <div className="grid gap-5 bg-gradient-to-br from-[#eef6ff] via-[#e0f2ff] to-[#d1fae5] p-4 sm:p-6 lg:grid-cols-[1fr_1.4fr_1.2fr]">
-          {/* Left: shift card + shortcuts */}
+        <div className="flex items-center gap-2 border-b border-border bg-[#EFF6FF] px-4 py-2 text-[12px] font-bold text-[#0056D2] sm:px-6">
+          <MoveHorizontal className="h-4 w-4 shrink-0" />
+          <span>Drag left / right on the dashboard below to see all of it</span>
+          <span className="ml-auto hidden rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-500 sm:inline">Tip: press and hold, then drag</span>
+        </div>
+
+        <div ref={scrollRef} onPointerDown={onDragStart} onPointerMove={onDragMove} onPointerUp={onDragEnd} onPointerLeave={onDragEnd} onClickCapture={onDragClickCapture} className={`overflow-x-auto bg-gradient-to-br from-[#eef6ff] via-[#e0f2ff] to-[#d1fae5] ${isDragging ? "cursor-grabbing select-none" : "cursor-grab"}`} style={{ touchAction: "pan-y" }}>
+        <div className="grid min-w-[1080px] gap-5 p-4 sm:p-6 lg:grid-cols-[1fr_1.4fr_1.2fr]">
           <div className="space-y-5">
             <div className={`${card} p-5`}>
               <div className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">Navigation</div>
               <div className="space-y-1">
                 {[
                   { label: "Dashboard", icon: LayoutGrid, go: () => window.scrollTo({ top: 0, behavior: "smooth" }), active: true },
-                                    { label: "Triage", icon: Flag, go: () => go("/hospital-nurse") },
+                  { label: "Triage", icon: Flag, go: () => go("/hospital-nurse") },
                   { label: "Vitals Entry", icon: HeartPulse, go: () => document.getElementById("vitals-form")?.scrollIntoView({ behavior: "smooth" }) },
+                  { label: "Staff Chat", icon: MessagesSquare, go: () => go("/hospital-staff-chat") },
                   { label: "Medications", icon: Pill, go: () => go("/hospital-injections") },
                   { label: "Ward Management", icon: BedDouble, go: () => go("/hospital-wards") },
                   { label: "Patient Monitoring", icon: Heart, go: () => go("/hospital-icu") },
@@ -330,11 +365,10 @@ function NurseDashboard() {
             </div>
           </div>
 
-          {/* Middle */}
           <div className="space-y-5">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {[
-                                { label: "Pending Vitals", value: triage.length, sub: "In triage", cls: "bg-gradient-to-br from-[#FF8A00] to-[#FF6B00] text-white", icon: HeartPulse, to: "/hospital-nurse" },
+                { label: "Pending Vitals", value: triage.length, sub: "In triage", cls: "bg-gradient-to-br from-[#FF8A00] to-[#FF6B00] text-white", icon: HeartPulse, to: "/hospital-nurse" },
                 { label: "Meds Due", value: meds.length, sub: meds[0] ? `Next: ${meds[0].medication}` : "None pending", cls: "bg-gradient-to-br from-[#7C3AED] to-[#5B21B6] text-white", icon: Syringe, to: "/hospital-injections" },
                 { label: "Critical Alerts", value: critical, sub: "High priority", cls: "bg-gradient-to-br from-[#E11D48] to-[#9F1239] text-white", icon: AlertTriangle, to: "/hospital-nurse" },
               ].map((m) => (
@@ -406,7 +440,6 @@ function NurseDashboard() {
             </div>
           </div>
 
-          {/* Right */}
           <div className={`${card} space-y-6 bg-gradient-to-br from-white to-[#e0f2ff] p-5`}>
             <section>
               <h2 className="flex items-center gap-2 text-lg font-bold"><span className="h-6 w-1.5 rounded-full bg-vivid-teal" />Ward Management</h2>
@@ -489,6 +522,7 @@ function NurseDashboard() {
               </div>
             </section>
           </div>
+        </div>
         </div>
 
         <footer className="border-t border-border bg-muted/50 py-3 text-center text-xs text-muted-foreground">
