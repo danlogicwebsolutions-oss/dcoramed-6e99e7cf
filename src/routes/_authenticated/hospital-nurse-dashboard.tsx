@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle, Bell, BedDouble, CheckSquare, Clock, FileText, Flag, Heart, HeartPulse, LayoutGrid, ListChecks, Loader2, Pill, Plus, RefreshCw,
-  Search, SendHorizontal, Stethoscope, Syringe, UserRound, Users, X, MessagesSquare, MoveHorizontal,
+  Search, SendHorizontal, Stethoscope, Syringe, UserRound, Users, X, MessagesSquare, MoveHorizontal, ChevronDown, ChevronRight,
 } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { toast } from "sonner";
@@ -30,42 +30,10 @@ export const Route = createFileRoute("/_authenticated/hospital-nurse-dashboard")
 type Any = Record<string, any>;
 const db = supabase as any;
 const STAGE_MAP: Record<string, string> = {
-  "Admission": "reception",
-  "Reception": "reception",
-  "Triage": "triage",
-  "Doctor": "doctor",
-  "Diagnostics": "diagnostics",
-  "Review": "review",
-  "Pharmacy": "pharmacy",
-  "Billing": "billing",
-  "Completed": "completed",
-  "Discharged": "completed",
-  "admission": "reception",
-  "Admitted": "reception",
-  "admitted": "reception",
-  "reception": "reception",
-  "triage": "triage",
-  "doctor": "doctor",
-  "Consultation": "doctor",
-  "consultation": "doctor",
-  "Consult": "doctor",
-  "consult": "doctor",
-  "Lab": "diagnostics",
-  "lab": "diagnostics",
-  "Laboratory": "diagnostics",
-  "laboratory": "diagnostics",
-  "diagnostics": "diagnostics",
-  "review": "review",
-  "pharmacy": "pharmacy",
-  "billing": "billing",
-  "completed": "completed",
-  "discharged": "completed",
-  "Discharge": "completed",
-  "discharge": "completed",
-  "Checkout": "billing",
-  "checkout": "billing",
-  "Waiting": "reception",
-  "waiting": "reception",
+  "Admission": "reception", "Reception": "reception", "Triage": "triage", "Doctor": "doctor", "Diagnostics": "diagnostics", "Review": "review", "Pharmacy": "pharmacy", "Billing": "billing", "Completed": "completed", "Discharged": "completed",
+  "admission": "reception", "Admitted": "reception", "admitted": "reception", "reception": "reception", "triage": "triage", "doctor": "doctor", "Consultation": "doctor", "consultation": "doctor", "Consult": "doctor", "consult": "doctor",
+  "Lab": "diagnostics", "lab": "diagnostics", "Laboratory": "diagnostics", "laboratory": "diagnostics", "diagnostics": "diagnostics", "review": "review", "pharmacy": "pharmacy", "billing": "billing",
+  "completed": "completed", "discharged": "completed", "Discharge": "completed", "discharge": "completed", "Checkout": "billing", "checkout": "billing", "Waiting": "reception", "waiting": "reception",
 };
 
 function initials(name?: string | null) {
@@ -150,15 +118,16 @@ function NurseDashboard() {
   const [admittedToday, setAdmittedToday] = useState(0);
   const [wards, setWards] = useState<Any[]>([]);
   const [meds, setMeds] = useState<Any[]>([]);
+  const [completedCount, setCompletedCount] = useState(0);
   const [vitals, setVitals] = useState<Any[]>([]);
   const [form, setForm] = useState({ ...EMPTY });
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
   const [updatedAt, setUpdatedAt] = useState(new Date());
+  const [showWaiting, setShowWaiting] = useState(false);
+  const [showInjections, setShowInjections] = useState(false);
+  const [expandedInjectionPatient, setExpandedInjectionPatient] = useState<string | null>(null);
 
-  // DRAG LEFT / RIGHT - drag the dashboard to see all of it.
-  // The dashboard body is wider than a phone / small screen, so it lives inside a horizontal scroller.
-  // Dragging on empty space / cards scrolls it. Clicks still work: a drag only counts if you moved > 6px.
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef({ down: false, startX: 0, startScroll: 0, moved: false });
   const [isDragging, setIsDragging] = useState(false);
@@ -166,8 +135,6 @@ function NurseDashboard() {
     const el = scrollRef.current;
     if (!el) return;
     const target = e.target as HTMLElement;
-    // Do not hijack typing / selecting / clicking controls - let inputs, selects, textareas, buttons' text selection work normally.
-    // We still allow drag starting on cards / empty space; buttons themselves still receive their click if the pointer did not move much.
     if (target.closest("input, textarea, select")) return;
     dragRef.current = { down: true, startX: e.clientX, startScroll: el.scrollLeft, moved: false };
     setIsDragging(true);
@@ -183,7 +150,6 @@ function NurseDashboard() {
   const onDragEnd = () => {
     dragRef.current.down = false;
     setIsDragging(false);
-    // Clear the moved flag on the next tick so a real drag does not also fire a button click.
     setTimeout(() => { dragRef.current.moved = false; }, 0);
   };
   const onDragClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -195,17 +161,18 @@ function NurseDashboard() {
     setLoading(true);
     const today = new Date(); today.setHours(0, 0, 0, 0);
     try {
-      const [st, tri, open, adm, wd, md, vt] = await Promise.all([
+      const [st, tri, open, adm, wd, md, vt, comp] = await Promise.all([
         db.from("hospital_staff").select("id, full_name, staff_code, department_id").eq("hospital_id", hospitalId).eq("user_id", user.id).maybeSingle(),
         db.from("hospital_encounters").select("id, created_at, chief_complaint, patient:hospital_patients(id, full_name, mrn, date_of_birth)")
           .eq("hospital_id", hospitalId).eq("status", "open").eq("stage", STAGE_MAP["Triage"] || "triage").order("created_at"),
         db.from("hospital_encounters").select("id", { count: "exact", head: true }).eq("hospital_id", hospitalId).eq("status", "open"),
         db.from("hospital_admissions").select("id", { count: "exact", head: true }).eq("hospital_id", hospitalId).gte("admitted_at", today.toISOString()),
         db.from("hospital_wards").select("id, ward_name, total_beds, occupied_beds").eq("hospital_id", hospitalId).order("ward_name"),
-        db.from("hospital_prescriptions").select("id, medication, dosage, route, frequency, created_at, encounter:hospital_encounters(patient:hospital_patients(full_name, mrn))")
-          .eq("hospital_id", hospitalId).eq("injection_status", "pending").order("created_at").limit(6),
+        db.from("hospital_prescriptions").select("id, medication, dosage, route, frequency, created_at, injection_status, encounter:hospital_encounters(id, chief_complaint, diagnosis, patient:hospital_patients(id, full_name, mrn))")
+          .eq("hospital_id", hospitalId).eq("injection_status", "pending").order("created_at").limit(500),
         db.from("hospital_vitals").select("id, created_at, pulse_bpm, spo2_percent, temperature_c, weight_kg, height_cm, systolic_bp, diastolic_bp, respiratory_rate, pain_score, glucose_mmol, muac_cm, notes").eq("hospital_id", hospitalId)
           .gte("created_at", new Date(Date.now() - 4 * 3600000).toISOString()).order("created_at"),
+        db.from("hospital_prescriptions").select("id", { count: "exact", head: true }).eq("hospital_id", hospitalId).in("injection_status", ["completed", "given", "administered", "done"]),
       ]);
       if (tri.error) throw tri.error;
       setStaff(st.data ?? null);
@@ -219,6 +186,7 @@ function NurseDashboard() {
       setWards(wd.data ?? []);
       setMeds(md.data ?? []);
       setVitals(vt.data ?? []);
+      setCompletedCount(comp.count ?? 0);
       setUpdatedAt(new Date());
     } catch (e: any) {
       toast.error(e.message ?? "Could not load the nurse dashboard");
@@ -244,6 +212,19 @@ function NurseDashboard() {
   const trend = vitals.filter((v) => v.pulse_bpm != null).map((v) => ({ t: hhmm(v.created_at), hr: Number(v.pulse_bpm) }));
   const critical = triage.filter((r) => waitMin(r.created_at) >= 45).length + wards.filter((w) => w.total_beds && w.occupied_beds >= w.total_beds).length;
   const visible = triage.filter((r) => !search.trim() || [r.patient?.full_name, r.patient?.mrn, r.chief_complaint].some((v) => String(v ?? "").toLowerCase().includes(search.toLowerCase())));
+
+  // Injections grouped by patient - list shows ONLY names first, click a name to see that patient's injections.
+  const medsByPatient = useMemo(() => {
+    const map = new Map<string, { key: string; name: string; mrn: string; meds: Any[] }>();
+    (meds || []).forEach((m: Any) => {
+      const name = m.encounter?.patient?.full_name || "Patient";
+      const mrn = m.encounter?.patient?.mrn || "";
+      const key = `${name}||${mrn}`;
+      if (!map.has(key)) map.set(key, { key, name, mrn, meds: [] });
+      map.get(key)!.meds.push(m);
+    });
+    return [...map.values()];
+  }, [meds]);
 
   const setField = (key: string, v: string) => setForm((f) => ({ ...f, [key]: v }));
   const submitVitals = async (sendToDoctor: boolean) => {
@@ -463,20 +444,61 @@ function NurseDashboard() {
 
             <section>
               <h2 className="flex items-center gap-2 text-lg font-bold"><span className="h-6 w-1.5 rounded-full bg-vivid-violet" />Medication Administration</h2>
-              <p className="text-xs text-muted-foreground">Upcoming &amp; Due Medications</p>
-              <div className="mt-3 space-y-3">
-                {meds.length === 0 && <p className="text-sm text-muted-foreground">No injections or IV medicines due.</p>}
-                {meds.map((m, i) => (
-                  <div key={m.id} className="flex items-center gap-3">
-                    <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    <div className="min-w-0 flex-1 text-sm">
-                      <div className="truncate font-semibold">{m.medication}{m.dosage ? ` — ${m.dosage}` : ""}</div>
-                      <div className="truncate text-xs text-muted-foreground">{m.encounter?.patient?.full_name ?? "Patient"} • {m.route || "—"} • {m.frequency || ""}</div>
-                    </div>
-                    <button onClick={() => go("/hospital-injections")} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${i === 0 ? "bg-primary text-primary-foreground" : "border border-primary text-primary"}`}>Give Injection</button>
-                  </div>
-                ))}
-              </div>
+              <p className="text-xs text-muted-foreground">Patients waiting + injections / IV still to give</p>
+
+              <button onClick={() => setShowWaiting((v) => !v)} className="mt-3 flex w-full items-center justify-between rounded-xl border-2 border-[#FF8A00] bg-[#FFF7ED] px-3 py-3 text-left">
+                <span><span className="block text-xs font-semibold text-slate-500">Patients Waiting</span><span className="block text-2xl font-extrabold text-slate-800">{triage.length}</span></span>
+                <span className="flex items-center gap-1 text-xs font-bold text-[#EA580C]">Tap to view {showWaiting ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</span>
+              </button>
+              {showWaiting && (
+                <div className="mt-2 space-y-1 rounded-xl border bg-white p-2">
+                  {visible.length === 0 && <p className="p-2 text-sm text-muted-foreground">No patients waiting.</p>}
+                  {visible.map((r) => (
+                    <button key={r.id} onClick={() => setForm((f) => ({ ...f, patient: r.id }))} className="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-sm font-semibold hover:bg-muted">
+                      <span className="truncate">{r.patient?.full_name || "Patient"}</span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <button onClick={() => setShowInjections((v) => !v)} className="mt-3 flex w-full items-center justify-between rounded-xl border-2 border-[#7C3AED] bg-[#F5F3FF] px-3 py-3 text-left">
+                <span><span className="block text-xs font-semibold text-slate-500">Injections / IV remaining</span><span className="block text-2xl font-extrabold text-slate-800">{meds.length}</span></span>
+                <span className="flex items-center gap-1 text-xs font-bold text-[#7C3AED]">Tap to view {showInjections ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</span>
+              </button>
+              {showInjections && (
+                <div className="mt-2 space-y-1 rounded-xl border bg-white p-2">
+                  {medsByPatient.length === 0 && <p className="p-2 text-sm text-muted-foreground">No injections or IV medicines due.</p>}
+                  {medsByPatient.map((g) => {
+                    const open = expandedInjectionPatient === g.key;
+                    return (
+                      <div key={g.key} className="rounded-lg border border-slate-100">
+                        <button onClick={() => setExpandedInjectionPatient(open ? null : g.key)} className="flex w-full items-center justify-between px-2 py-2 text-left text-sm font-semibold hover:bg-muted">
+                          <span className="truncate">{g.name}</span>
+                          <span className="flex shrink-0 items-center gap-2"><span className="rounded-full bg-[#7C3AED] px-2 py-0.5 text-[11px] font-bold text-white">{g.meds.length} injection{g.meds.length === 1 ? "" : "s"}</span>{open ? <ChevronDown className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />}</span>
+                        </button>
+                        {open && (
+                          <div className="space-y-2 border-t px-2 py-2">
+                            {g.meds.map((m) => (
+                              <div key={m.id} className="rounded-lg bg-[#F5F3FF] p-2">
+                                <div className="text-sm font-bold">{m.medication}{m.dosage ? ` — ${m.dosage}` : ""}</div>
+                                <div className="text-xs text-slate-600">{m.route || "—"} • {m.frequency || ""}{m.encounter?.chief_complaint ? ` • Why: ${m.encounter.chief_complaint}` : ""}{m.encounter?.diagnosis && m.encounter.diagnosis !== m.encounter.chief_complaint ? ` • Dx: ${m.encounter.diagnosis}` : ""}</div>
+                                <button onClick={() => go("/hospital-injections")} className="mt-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">Give Injection</button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <button onClick={() => go("/hospital-injections-completed")} className="mt-3 flex w-full items-center justify-between rounded-xl border border-[#00A69C] bg-[#ECFDF5] px-3 py-2.5 text-left text-sm font-bold text-[#0a5c5c] hover:bg-[#D1FAE5]">
+                <span>View completed injections{completedCount > 0 ? ` (${completedCount})` : ""}</span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <button onClick={() => go("/hospital-injections")} className="mt-2 w-full rounded-xl border border-primary px-3 py-2.5 text-sm font-semibold text-primary">Open full Injections page</button>
             </section>
 
             <section>
