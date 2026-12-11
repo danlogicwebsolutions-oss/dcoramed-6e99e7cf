@@ -1,3 +1,5 @@
+// hospital-lab - FIXED EMPTY RESULT BLOCKED - PASTE-BACK
+// FIX 2026-12-11: empty result cannot be sent, must have an input (param or typed result). Per-test send kept: sending 1 of 3 tests sends only that test, doctor sees it at once.
 // @ts-nocheck - LAB PER-TEST FORMATS 2026-12-11: each test has its OWN result format + params + values (Malaria 4, Antenatal 9, FBC 14, Urinalysis 18, Culture = Organism + Sensitivity S/I/R, etc.) + reference ranges + live preview. DB lab_test_parameters still wins when present. Block save if any required empty, save to lab_order_results. No auto-navigate after save.
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
@@ -980,6 +982,22 @@ function HospitalLab() {
         return;
       }
     }
+    // FIX 2026-12-11: EMPTY RESULT CANNOT BE SENT - there must be an input.
+    // Old hole: when a test had no params in lab_test_parameters, free-text was optional and lab could send "No values entered".
+    // Now: need at least ONE real result input - a filled param OR typed free-text result. Remarks alone do NOT count.
+    {
+      const hasParamInput = (labRequiredParams || []).some((p: any) => String(labParamValues[p.param_name || p.name] || "").trim().length > 0);
+      const hasFreeText = String(labValues || "").trim().length > 0;
+      if (!hasParamInput && !hasFreeText) {
+        toast.error("Enter a result first - empty result cannot be sent. Fill the parameters or type the result.");
+        return;
+      }
+      // If params exist, at least one param must be filled even if none is marked required.
+      if ((labRequiredParams || []).length > 0 && !hasParamInput) {
+        toast.error("Enter a result first - fill at least one parameter.");
+        return;
+      }
+    }
     // RE-CHECK GATE AT SEND TIME: payment / approval may have been reversed while lab was typing.
     const g = gateFor(selectedOrder);
     if (!g.allowed) { toast.error("Cannot send - HELD: " + g.reason); setSelectedOrder(null); setEditingCompleted(false); setPendingDetail(null); setCompletedDetail(null); setHeldDetail(null); await loadLabOrders(); setTab("pending"); return; }
@@ -1006,7 +1024,7 @@ function HospitalLab() {
         safeValues = formattedFromParams;
         if (extraNotes && !formattedFromParams.includes(extraNotes.slice(0, 30))) safeValues += "\n\nADDITIONAL NOTES:\n" + extraNotes;
       } else {
-        safeValues = extraNotes || "No values entered - see remarks.";
+        safeValues = extraNotes; // empty is already blocked above, never send a placeholder as a result
       }
       const thisSection = "=== TEST: " + thisTest + " ===\n" + PARAMETER_SECTION + "\n" + safeValues + "\n\n" + REMARKS_SECTION + "\n" + pathologistRemarks.trim() + footer;
       const cleaned = filterSentSections((selectedOrder.results ?? "").trim(), selectedOrder.tests, thisTest);
@@ -1562,7 +1580,7 @@ function HospitalLab() {
               {selectedOrder && getDiagnosisText(selectedOrder) ? <div className="rounded-xl p-4 text-sm leading-relaxed" style={{ backgroundColor: "#FFF7ED", border: "2px solid #FDBA74", color: "#7C2D12" }}><strong>🩺 Doctor Diagnosis (came with this request):</strong> {getDiagnosisText(selectedOrder)}</div> : null}
               {selectedOrder?.clinical_notes ? <div className="rounded-xl p-4 text-sm leading-relaxed" style={{ backgroundColor: "#FFFBEB", border: "2px solid #FCD34D", color: "#92400E" }}><strong>Doctor instructions / notes:</strong> {selectedOrder.clinical_notes}</div> : null}
               <div className="rounded-2xl p-4" style={{ backgroundColor: "#FFF7ED", border: "2px solid #FDBA74" }}>
-                <p className="text-[14px] font-black" style={{ color: INK }}>After you enter the result, tap SEND RESULT TO DOCTOR.</p>
+                <p className="text-[14px] font-black" style={{ color: INK }}>After you enter the result, tap SEND RESULT TO DOCTOR.</p><p className="text-[13px] font-black mt-1" style={{ color: "#DC2626" }}>Empty result cannot be sent - you must enter the result first.</p>
                 <p className="text-[13px] font-medium mt-1 leading-relaxed" style={{ color: MUTED }}>Only the test you send is saved. Other tests (e.g. Malaria parasite / Microfilaria) are NOT overwritten.</p>
                 <Button type="submit" disabled={uploading} className="mt-3 w-full gap-2 rounded-full font-black px-5 py-3 text-[15px] sm:text-base cursor-pointer disabled:opacity-50 justify-center min-h-[56px]" style={SEND_SOLID}>{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}{uploading ? "SENDING..." : editingCompleted ? "SAVE AND RE-SEND RESULT TO DOCTOR" : selectedTest ? "SEND " + selectedTest + " RESULT TO DOCTOR" : "SEND RESULT TO DOCTOR"}</Button>
               </div>
