@@ -1,8 +1,9 @@
-// hospital-lab - FIXED EMPTY RESULT BLOCKED - PASTE-BACK
+// hospital-lab - FIXED CLEAN + NEUTROPHILS + SOUND - PASTE-BACK
+// FIX 2026-12-11: Result saves ONLY parameter + value (+ Remarks). No TEST PARAMETER header, no table, no Not specified / Not flagged, no PREPARED footer. Neutrophils 50 - 70. Top banner + Structured-test-parameters component removed, clean Result box kept. Notification sound on new pending + on send.
 // FIX 2026-12-11: empty result cannot be sent, must have an input (param or typed result). Per-test send kept: sending 1 of 3 tests sends only that test, doctor sees it at once.
 // @ts-nocheck - LAB PER-TEST FORMATS 2026-12-11: each test has its OWN result format + params + values (Malaria 4, Antenatal 9, FBC 14, Urinalysis 18, Culture = Organism + Sensitivity S/I/R, etc.) + reference ranges + live preview. DB lab_test_parameters still wins when present. Block save if any required empty, save to lab_order_results. No auto-navigate after save.
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useHospital } from "@/hooks/use-hospital";
@@ -15,7 +16,6 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { HospitalLabResults } from "@/components/lab/hospital-lab-results";
 import { labReportError } from "@/lib/hospital-lab-report";
 import { toast } from "sonner";
 import { Activity, ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Clock, ExternalLink, FileCheck, FlaskConical, Loader2, Pencil, Printer, Search, Send, Sparkles, TestTube2, TrendingUp, ShieldCheck, CircleAlert } from "lucide-react";
@@ -130,7 +130,7 @@ const FALLBACK_LAB_PARAMS: Record<string, any[]> = {
     { param_name: "MCH", label: "MCH", unit: "pg", allowed_values: [], is_required: true, display_order: 6, reference_range: "27 - 33" },
     { param_name: "MCHC", label: "MCHC", unit: "g/dL", allowed_values: [], is_required: true, display_order: 7, reference_range: "32 - 36" },
     { param_name: "Platelets", label: "Platelets", unit: "x10^9/L", allowed_values: [], is_required: true, display_order: 8, reference_range: "150 - 400" },
-    { param_name: "Neutrophils", label: "Neutrophils", unit: "%", allowed_values: [], is_required: true, display_order: 9, reference_range: "40 - 75%" },
+    { param_name: "Neutrophils", label: "Neutrophils", unit: "%", allowed_values: [], is_required: true, display_order: 9, reference_range: "50 - 70%" },
     { param_name: "Lymphocytes", label: "Lymphocytes", unit: "%", allowed_values: [], is_required: true, display_order: 10, reference_range: "20 - 45%" },
     { param_name: "Monocytes", label: "Monocytes", unit: "%", allowed_values: [], is_required: true, display_order: 11, reference_range: "2 - 10%" },
     { param_name: "Eosinophils", label: "Eosinophils", unit: "%", allowed_values: [], is_required: true, display_order: 12, reference_range: "1 - 6%" },
@@ -334,27 +334,16 @@ function fallbackParamsForTest(testName: string): any[] {
   return FALLBACK_LAB_PARAMS[key] || FALLBACK_LAB_PARAMS["generic"];
 }
 function buildFormattedResult(testName: string, params: any[], values: Record<string, string>): string {
-  const fmt = formatForTest(testName);
-  const lines: string[] = [];
-  lines.push("FORMAT: " + fmt.format);
-  lines.push("METHOD: " + fmt.method);
-  lines.push("TEST: " + fmt.title);
-  lines.push("");
   const list = (params && params.length) ? params : fallbackParamsForTest(testName);
-  const sens: string[] = [];
-  const main: string[] = [];
+  const lines: string[] = [];
   for (const p of list) {
     const key = p.param_name || p.name;
     const label = p.label || key;
     const v = String((values && values[key]) || "").trim();
+    if (!v || v === "-" || v === "Not specified" || v === "Not flagged") continue;
     const unit = p.unit ? " " + p.unit : "";
-    const ref = (p.reference_range || p.ref_range || "") ? " (Ref: " + (p.reference_range || p.ref_range) + ")" : "";
-    const line = label + ": " + (v || "-") + unit + ref;
-    if (String(label).toLowerCase().includes("sensitivity")) sens.push(line);
-    else main.push(line);
+    lines.push(label + ": " + v + unit);
   }
-  for (const l of main) lines.push(l);
-  if (sens.length) { lines.push(""); lines.push("SENSITIVITY (S = Sensitive, I = Intermediate, R = Resistant):"); for (const s of sens) lines.push("  " + s); }
   return lines.join("\n");
 }
 function parseParamValuesFromReport(reportBody: string, params: any[]): Record<string, string> {
@@ -520,6 +509,50 @@ function getDiagnosisText(order: any): string {
   return "";
 }
 
+function cleanLabResultText(report: string | null): string[] {
+  if (!report) return [];
+  const out: string[] = [];
+  let remarks = "";
+  let inRemarks = false;
+  const lines = String(report).split("\n");
+  for (let raw of lines) {
+    let line = String(raw || "").trim();
+    if (!line) continue;
+    const up = line.toUpperCase();
+    if (up.indexOf("PREPARED AND SENT BY") === 0) break;
+    if (up === "TEST PARAMETER VALUES & METRICS" || up === "TEST PARAMETER VALUES AND METRICS" || up === "TEST PARAMETER VALUES - SENT RESULT ONLY" || up === "PARAMETER VALUES:" || up === "PARAMETER VALUES" || up.indexOf("SENSITIVITY (S =") === 0) continue;
+    if (up.indexOf("PATHOLOGIST REMARKS") === 0) { inRemarks = true; continue; }
+    if (up.indexOf("ADDITIONAL NOTES") === 0) { inRemarks = false; continue; }
+    if (up.indexOf("FORMAT:") === 0 || up.indexOf("METHOD:") === 0 || up.indexOf("TEST:") === 0) continue;
+    if (line.indexOf("|") === 0) {
+      const parts = line.split("|").map((s: string) => s.trim()).filter(Boolean);
+      if (!parts.length) continue;
+      if (parts[0].toLowerCase() === "parameter") continue;
+      if (parts.every((p: string) => /^[-: ]+$/.test(p))) continue;
+      const param = parts[0]; const val = parts[1] || "";
+      if (!val || val === "-" || val === "Not specified" || val === "Not flagged") continue;
+      out.push(param + ": " + val);
+      continue;
+    }
+    if (inRemarks) { remarks = remarks ? remarks + " " + line : line; continue; }
+    const ci = line.indexOf(":");
+    if (ci > 0) {
+      const label = line.slice(0, ci).trim();
+      let val = line.slice(ci + 1).trim();
+      const refIdx = val.indexOf(" (Ref:");
+      if (refIdx >= 0) val = val.slice(0, refIdx).trim();
+      if (val === "Not specified" || val === "Not flagged" || val === "-" || val === "") continue;
+      const ll = label.toLowerCase();
+      if (ll === "remarks" || ll === "remark" || ll === "notes" || ll === "additional notes") { remarks = val; continue; }
+      if (ll === "format" || ll === "method" || ll === "test") continue;
+      out.push(label + ": " + val);
+      continue;
+    }
+    out.push(line);
+  }
+  if (remarks && remarks !== "No remarks" && remarks !== "-") out.push("Remarks: " + remarks);
+  return out;
+}
 function reportSections(report: string | null) {
   if (!report) return { parameters: "", remarks: "" };
   const remarksIndex = report.indexOf(REMARKS_SECTION);
@@ -619,6 +652,8 @@ function HospitalLab() {
   const [pathologistRemarks, setPathologistRemarks] = useState("");
   const [reportFile, setReportFile] = useState<File | null>(null);
   const [selectedTest, setSelectedTest] = useState<string | null>(null);
+  const playNotificationSound = () => { try { const AC = (window as any).AudioContext || (window as any).webkitAudioContext; if (!AC) return; const ctx = new AC(); const beep = (freq: number, delay: number) => { try { const o = ctx.createOscillator(); const g = ctx.createGain(); o.connect(g); g.connect(ctx.destination); o.type = "sine"; o.frequency.value = freq; const t0 = ctx.currentTime + delay; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.55); o.start(t0); o.stop(t0 + 0.6); } catch (e) {} }; beep(880, 0); beep(1174, 0.18); } catch (e) {} };
+  const prevPendingCountRef = useRef(0);
   // FIX: Fetch ALL params for this test from lab_test_parameters. Runs when Lab opens an order / picks a test.
   useEffect(() => {
     let cancelled = false;
@@ -961,9 +996,9 @@ function HospitalLab() {
     if (editCompleted && singleTest) {
       const found = splitTestSections(order.results).find((s) => s.testName === singleTest);
       const sec = reportSections(found ? found.body : "");
-      setLabValues(sec.parameters); setPathologistRemarks(sec.remarks);
+      { const _cl = cleanLabResultText(sec.parameters); const _rm = _cl.find((l: string) => l.indexOf("Remarks:") === 0); setLabValues(_cl.filter((l: string) => l.indexOf("Remarks:") !== 0).join("\n")); setPathologistRemarks(sec.remarks || (_rm ? _rm.slice(8).trim() : "")); }
     } else if (editCompleted) {
-      const sec = reportSections(order.results); setLabValues(sec.parameters); setPathologistRemarks(sec.remarks);
+      const sec = reportSections(order.results); { const _cl = cleanLabResultText(sec.parameters); const _rm = _cl.find((l: string) => l.indexOf("Remarks:") === 0); setLabValues(_cl.filter((l: string) => l.indexOf("Remarks:") !== 0).join("\n")); setPathologistRemarks(sec.remarks || (_rm ? _rm.slice(8).trim() : "")); }
     } else { setLabValues(""); setPathologistRemarks(""); }
     setParametersComplete(false); setReportFile(null);
   }
@@ -1014,7 +1049,6 @@ function HospitalLab() {
       }
       const thisTest = selectedTest ?? selectedOrder.tests.join(", ");
       const alreadySent = editingCompleted && !selectedTest ? [] : sentTestsOf(selectedOrder);
-      const footer = "\n\nPREPARED AND SENT BY: " + myName + " (" + myRole + ") on " + new Date().toLocaleString("en-NG");
       // PER-TEST FORMAT: save in THIS test's format, not a generic blob. Build from param boxes.
       // If Lab also typed in the free-text box, append it as ADDITIONAL NOTES (only if not already in formatted text).
       const formattedFromParams = labRequiredParams && labRequiredParams.length ? buildFormattedResult(thisTest, labRequiredParams, labParamValues) : "";
@@ -1022,11 +1056,11 @@ function HospitalLab() {
       let safeValues = "";
       if (formattedFromParams) {
         safeValues = formattedFromParams;
-        if (extraNotes && !formattedFromParams.includes(extraNotes.slice(0, 30))) safeValues += "\n\nADDITIONAL NOTES:\n" + extraNotes;
+        if (extraNotes && !formattedFromParams.includes(extraNotes.slice(0, 30))) safeValues += "\n" + extraNotes;
       } else {
         safeValues = extraNotes; // empty is already blocked above, never send a placeholder as a result
       }
-      const thisSection = "=== TEST: " + thisTest + " ===\n" + PARAMETER_SECTION + "\n" + safeValues + "\n\n" + REMARKS_SECTION + "\n" + pathologistRemarks.trim() + footer;
+      const thisSection = "=== TEST: " + thisTest + " ===\n" + safeValues + (pathologistRemarks.trim() ? "\nRemarks: " + pathologistRemarks.trim() : "");
       const cleaned = filterSentSections((selectedOrder.results ?? "").trim(), selectedOrder.tests, thisTest);
       let report = thisSection;
       if (cleaned) report = cleaned + "\n\n" + thisSection;
@@ -1094,8 +1128,8 @@ function HospitalLab() {
         const { error: encError } = await supabase.from("hospital_encounters").update({ stage: "review", status: "waiting_for_review" }).eq("id", selectedOrder.encounter_id).eq("hospital_id", hospitalId);
         if (encError) { const em = String(encError.message || "").toLowerCase(); if (!(em.includes("one_open_visit_per_patient") || em.includes("duplicate key"))) toast.error("Result saved but encounter not moved to review: " + encError.message); }
       }
-      if (allSent) toast.success(editingCompleted ? "Corrected report saved and RE-SENT TO DOCTOR - saved in Completed. Back to Pending list." : "Last result SENT TO DOCTOR - patient leaves Pending, saved in Completed. Back to Pending list.");
-      else toast.success("Result for " + thisTest + " SENT TO DOCTOR - saved in Completed. " + (selectedOrder.tests.length - sentAfter.length) + " result(s) still remaining for this patient. Pending count went down by 1.");
+      if (allSent) { playNotificationSound(); toast.success(editingCompleted ? "Corrected report saved and RE-SENT TO DOCTOR - saved in Completed. Back to Pending list." : "Last result SENT TO DOCTOR - patient leaves Pending, saved in Completed. Back to Pending list."); }
+      else { playNotificationSound(); toast.success("Result for " + thisTest + " SENT TO DOCTOR - saved in Completed. " + (selectedOrder.tests.length - sentAfter.length) + " result(s) still remaining for this patient. Pending count went down by 1."); }
       // AFTER SEND: NEVER auto-go to Completed. Always go back to Pending list, with no detail open.
       // The sent order has left Pending (status=completed) and is now in Completed (hidden until you search by date).
       setSelectedOrder(null); setEditingCompleted(false); setPendingDetail(null); setCompletedDetail(null); setHeldDetail(null); await loadLabOrders(); setTab("pending");
@@ -1162,9 +1196,8 @@ function HospitalLab() {
     // PATIENT + HMO ATTACHED - always on print
     const dxPrint = getDiagnosisText(order);
     lines.push("<div class='box'><b>Patient:</b> " + (order.patient?.full_name || "-") + " | <b>MRN:</b> " + (order.patient?.mrn || order.patient?.patient_code || "-") + " | <b>Gender:</b> " + (order.patient?.gender || "-") + " | <b>Phone:</b> " + (order.patient?.phone || "-") + " | <b>DOB:</b> " + fmtDateOnly(order.patient?.date_of_birth) + "<br/><b>" + hmoLine(order.patient, order) + "</b> | <b>Payer:</b> " + (order.payer_type || order.patient?.payer_type || "-") + " | <b>Payment:</b> " + (order.payment_status || "-") + " | <b>Vetting / Approval:</b> " + (order.nhis_vetting_status || order.hmo_approval_status || order.release_status || "-") + "<br/><b>Doctor Diagnosis:</b> " + (dxPrint || "-") + "<br/><b>Tests:</b> " + (order.tests || []).join(", ") + "<br/><b>Requested:</b> " + fmtDateTime(order.created_at) + " | <b>Reported:</b> " + fmtDateTime((order as any).result_uploaded_at || order.created_at) + "<br/><b>Clinical notes:</b> " + (order.clinical_notes || "-") + "</div>");
-    lines.push("<h3 class='blue'>TEST PARAMETER VALUES AND METRICS - SENT RESULT ONLY</h3>");
-    lines.push("<pre style='white-space:pre-wrap;background:#F0F7FF;border:1px solid #BFD9FF;border-radius:10px;padding:14px;font-size:14px;line-height:1.6;'>" + escapeHtml(sections.parameters || sentOnly || "No values recorded - result not yet sent") + "</pre>");
-    lines.push("<h3 class='blue'>PATHOLOGIST REMARKS AND CLINICAL INTERPRETATION</h3><div style='background:#FFFDF0;border:1px solid #F5D67A;border-radius:10px;padding:14px;'>" + breakLines(escapeHtml(sections.remarks || "No remarks")) + "</div>");
+    lines.push("<h3 class='blue'>Result</h3>");
+    lines.push("<pre style='white-space:pre-wrap;background:#F0F7FF;border:1px solid #BFD9FF;border-radius:10px;padding:14px;font-size:14px;line-height:1.6;'>" + escapeHtml(cleanLabResultText(sentOnly).join("\n") || "No values recorded") + "</pre>");
     if (order.result_image_url) lines.push("<p><a href='" + order.result_image_url + "' target='_blank'>View attached report</a></p>");
     lines.push("<h3 class='blue'>SEND HISTORY - WHO PREPARED / SENT THIS RESULT</h3><table><tr><th>Test</th><th>Prepared and Sent By (Staff Profile Name)</th><th>Date / Time Sent</th></tr>" + histHtml + "</table>");
     lines.push("<div class='footer'><div><b>Prepared / Worked on sample by:</b><br/><span style='font-size:18px;font-weight:900;'>" + preparer + "</span><br/><span style='color:#555;'>Lab Scientist</span><br/><br/>Signature: ___________________</div><div><b>Hospital:</b><br/>" + hospitalName + "<br/>" + hospitalAddress + "<br/>" + (hospitalPhone || "") + "</div></div>");
@@ -1195,6 +1228,7 @@ function HospitalLab() {
   }, [completedOrders]);
   // Distinct patients still waiting - for the "X patient(s)" part of the label
   const pendingPatientCount = new Set(pendingTestEntries.map((e) => e.order.id)).size;
+  useEffect(() => { const n = pendingTestEntries.length; if (prevPendingCountRef.current > 0 && n > prevPendingCountRef.current) { playNotificationSound(); } prevPendingCountRef.current = n; }, [pendingTestEntries]);
   const pendingSent = pendingDetail ? sentTestsOf(pendingDetail) : [];
   const completedSentOnly = completedDetail ? onlySentReport(completedDetail) : "";
   const completedSections = reportSections(completedSentOnly);
@@ -1445,8 +1479,8 @@ function HospitalLab() {
                         </div>
                       </div>);
                   })}
-                  <p className="text-xs" style={{ color: MUTED }}>Only the test you send is saved. Unsent tests are not saved.</p>
-                  {pendingDetail.results ? (<div><p className="text-sm font-black mb-2" style={{ color: INK }}>Already sent result (sent only):</p><pre className="whitespace-pre-wrap rounded-2xl p-4 font-mono text-xs leading-relaxed max-h-[220px] overflow-y-auto" style={{ backgroundColor: "#F8FAFC", border: "1px solid #E2E8F0", color: INK }}>{pendingSentOnly || "-"}</pre></div>) : null}
+                  
+                  {pendingDetail.results && cleanLabResultText(pendingSentOnly).length ? (<div><p className="text-sm font-black mb-2" style={{ color: INK }}>Already sent:</p><div className="rounded-2xl p-4 text-sm leading-relaxed" style={{ backgroundColor: "#F8FAFC", border: "1px solid #E2E8F0", color: INK }}>{cleanLabResultText(pendingSentOnly).map((ln, li) => { const ci = String(ln).indexOf(":"); return (<p key={li} className="font-bold">{ci > 0 ? (<><span>{String(ln).slice(0, ci)}:</span> <span className="font-black">{String(ln).slice(ci + 1).trim()}</span></>) : String(ln)}</p>); })}</div></div>) : null}
                 </CardContent>
               </Card>
             ) : (
@@ -1511,8 +1545,7 @@ function HospitalLab() {
                       <Button type="button" variant="outline" onClick={() => openOrder(completedDetail, true, t)} className="gap-2 rounded-xl cursor-pointer" style={{ borderColor: "#BFDBFE", color: BLUE, backgroundColor: "#FFFFFF" }}><Pencil className="h-4 w-4" /> Edit and Resend {t}</Button>
                     </div>
                   ))}
-                  <div><h3 className="font-black text-sm mb-2" style={{ color: BLUE }}>TEST PARAMETER VALUES - SENT RESULT ONLY</h3><pre className="whitespace-pre-wrap rounded-2xl p-4 font-mono text-xs leading-relaxed max-h-[300px] overflow-y-auto" style={{ backgroundColor: "#EFF6FF", border: "1px solid #BFDBFE", color: INK }}>{completedSections.parameters || completedSentOnly || "No values recorded"}</pre></div>
-                  <div><h3 className="font-black text-sm mb-2" style={{ color: INK }}>PATHOLOGIST REMARKS AND CLINICAL INTERPRETATION</h3><div className="rounded-2xl p-4 text-sm whitespace-pre-wrap" style={{ backgroundColor: "#FFFBEB", border: "1px solid #FCD34D", color: INK }}>{completedSections.remarks || "No remarks"}</div></div>
+                  <div><h3 className="font-black text-sm mb-2" style={{ color: BLUE }}>Result</h3><div className="rounded-2xl p-4 text-sm leading-relaxed" style={{ backgroundColor: "#EFF6FF", border: "1px solid #BFDBFE", color: INK }}>{cleanLabResultText(completedSentOnly).length ? cleanLabResultText(completedSentOnly).map((ln, li) => { const ci = String(ln).indexOf(":"); return (<p key={li} className="font-bold">{ci > 0 ? (<><span>{String(ln).slice(0, ci)}:</span> <span className="font-black">{String(ln).slice(ci + 1).trim()}</span></>) : String(ln)}</p>); }) : "No values recorded"}</div></div>
                   {completedDetail.result_image_url ? <a href={completedDetail.result_image_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-semibold hover:underline" style={{ color: BLUE }}><ExternalLink className="h-4 w-4" /> View attached report</a> : null}
                 </CardContent>
               </Card>
@@ -1572,18 +1605,14 @@ function HospitalLab() {
           <div className="px-5 py-5 sm:px-6 shrink-0" style={gradDiag("#0056D2", "#6D28D9", "#00A69C")}>
             <DialogHeader className="space-y-2">
               <DialogTitle className="flex items-center gap-2 text-[17px] sm:text-lg font-black leading-snug" style={{ color: "#FFFFFF" }}><span className="grid h-9 w-9 place-items-center rounded-xl shrink-0" style={{ backgroundColor: "#FFFFFF", color: "#0056D2" }}><FlaskConical className="h-5 w-5" /></span><span>{editingCompleted ? "Edit and Resend Completed Report" : selectedTest ? "Enter Values and Send - " + selectedTest : "Enter Lab Values and Send to Doctor"}</span></DialogTitle>
-              <DialogDescription className="text-[13px] leading-relaxed font-bold" style={{ color: "#FFFFFF" }}>Patient: <strong>{selectedOrder?.patient?.full_name ?? "Unknown patient"}</strong> ({selectedOrder?.patient?.mrn || selectedOrder?.patient?.patient_code || "No MRN"}) - {selectedOrder ? hmoLine(selectedOrder.patient, selectedOrder) : ""} - Phone: {selectedOrder?.patient?.phone || "-"}<br />Test: <strong>{selectedTest ?? selectedOrder?.tests.join(", ")}</strong> - <span style={{ backgroundColor: "#FFFFFF", color: "#065F46", padding: "2px 8px", borderRadius: "999px" }}>✅ {selectedOrder ? gateFor(selectedOrder).label : "PAID"}</span><br />All required parameters must be filled - Save is BLOCKED until complete. Only the test you send will be saved.</DialogDescription>
+              <DialogDescription className="text-[13px] leading-relaxed font-bold" style={{ color: "#FFFFFF" }}>Patient: <strong>{selectedOrder?.patient?.full_name ?? "Unknown patient"}</strong> ({selectedOrder?.patient?.mrn || selectedOrder?.patient?.patient_code || "No MRN"}) - {selectedOrder ? hmoLine(selectedOrder.patient, selectedOrder) : ""} - Phone: {selectedOrder?.patient?.phone || "-"}<br />Test: <strong>{selectedTest ?? selectedOrder?.tests.join(", ")}</strong> - <span style={{ backgroundColor: "#FFFFFF", color: "#065F46", padding: "2px 8px", borderRadius: "999px" }}>✅ {selectedOrder ? gateFor(selectedOrder).label : "PAID"}</span></DialogDescription>
             </DialogHeader>
           </div>
           <form onSubmit={handleUploadAndSubmit} className="flex flex-col min-h-0 flex-1">
             <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6 space-y-5">
               {selectedOrder && getDiagnosisText(selectedOrder) ? <div className="rounded-xl p-4 text-sm leading-relaxed" style={{ backgroundColor: "#FFF7ED", border: "2px solid #FDBA74", color: "#7C2D12" }}><strong>🩺 Doctor Diagnosis (came with this request):</strong> {getDiagnosisText(selectedOrder)}</div> : null}
               {selectedOrder?.clinical_notes ? <div className="rounded-xl p-4 text-sm leading-relaxed" style={{ backgroundColor: "#FFFBEB", border: "2px solid #FCD34D", color: "#92400E" }}><strong>Doctor instructions / notes:</strong> {selectedOrder.clinical_notes}</div> : null}
-              <div className="rounded-2xl p-4" style={{ backgroundColor: "#FFF7ED", border: "2px solid #FDBA74" }}>
-                <p className="text-[14px] font-black" style={{ color: INK }}>After you enter the result, tap SEND RESULT TO DOCTOR.</p><p className="text-[13px] font-black mt-1" style={{ color: "#DC2626" }}>Empty result cannot be sent - you must enter the result first.</p>
-                <p className="text-[13px] font-medium mt-1 leading-relaxed" style={{ color: MUTED }}>Only the test you send is saved. Other tests (e.g. Malaria parasite / Microfilaria) are NOT overwritten.</p>
-                <Button type="submit" disabled={uploading} className="mt-3 w-full gap-2 rounded-full font-black px-5 py-3 text-[15px] sm:text-base cursor-pointer disabled:opacity-50 justify-center min-h-[56px]" style={SEND_SOLID}>{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}{uploading ? "SENDING..." : editingCompleted ? "SAVE AND RE-SEND RESULT TO DOCTOR" : selectedTest ? "SEND " + selectedTest + " RESULT TO DOCTOR" : "SEND RESULT TO DOCTOR"}</Button>
-              </div>
+              <Button type="submit" disabled={uploading} className="mt-3 w-full gap-2 rounded-full font-black px-5 py-3 text-[15px] sm:text-base cursor-pointer disabled:opacity-50 justify-center min-h-[56px]" style={SEND_SOLID}>{uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}{uploading ? "SENDING..." : editingCompleted ? "SAVE AND RE-SEND RESULT TO DOCTOR" : selectedTest ? "SEND " + selectedTest + " RESULT TO DOCTOR" : "SEND RESULT TO DOCTOR"}</Button>
               <section className="rounded-2xl overflow-hidden" style={{ backgroundColor: "#FFFFFF", border: "2px solid #BFDBFE" }}>
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5" style={{ backgroundColor: "#EFF6FF", borderBottom: "1px solid #BFDBFE" }}>
                   <h2 className="text-[15px] font-black" style={{ color: BLUE }}>Test Parameters</h2>
@@ -1594,10 +1623,6 @@ function HospitalLab() {
                     <div className="min-w-[760px] p-3">
                       {selectedOrder ? (<div className="rounded-2xl p-4 mb-4" style={{ backgroundColor: "#FFFBEB", border: "2px solid #F59E0B" }}>
                   <p className="text-sm font-black" style={{ color: "#92400E" }}>REQUIRED PARAMETERS - {selectedTest || (selectedOrder.tests && selectedOrder.tests[0]) || "Test"} {labParamsLoading ? "(Loading...)" : ""}</p>
-                  <p className="text-xs font-black mt-1" style={{ color: "#7C2D12" }}>FORMAT: {formatForTest(selectedTest || (selectedOrder.tests && selectedOrder.tests[0]) || "").format} | METHOD: {formatForTest(selectedTest || (selectedOrder.tests && selectedOrder.tests[0]) || "").method}</p>
-                  <p className="text-xs font-bold mt-1" style={{ color: "#78350F" }}>{formatForTest(selectedTest || (selectedOrder.tests && selectedOrder.tests[0]) || "").hint}</p>
-                  <p className="text-xs font-bold mt-1" style={{ color: "#78350F" }}>Fill ALL {labRequiredParams.length} field(s) below - each test has its OWN boxes. Save is blocked until every * required field is filled. Malaria = 4, Antenatal = 9, FBC = 14, Urinalysis = 18, Culture = Organism + Sensitivity table.</p>
-                  {labRequiredParams.length === 0 && !labParamsLoading ? <p className="text-xs font-bold mt-2" style={{ color: "#92400E" }}>No parameters found in lab_test_parameters for this test - using this test's own fallback format below. If this is a new test, ask Admin to add its parameters in lab_test_parameters.</p> : null}
                   <div className="grid gap-3 mt-3 sm:grid-cols-2">
                     {labRequiredParams.map((p: any) => {
                       const key = p.param_name || p.name;
@@ -1621,16 +1646,15 @@ function HospitalLab() {
                     })}
                   </div>
                   {labRequiredParams.length > 0 ? (<p className="text-xs font-black mt-3" style={{ color: "#92400E" }}>Missing: {labRequiredParams.filter((p: any) => p.is_required && !String(labParamValues[p.param_name || p.name] || "").trim()).map((p: any) => p.param_name || p.name).join(", ") || "None - ready to save"}</p>) : null}
-                  {labRequiredParams.length > 0 ? (<div className="rounded-xl p-3 mt-3" style={{ backgroundColor: "#FFFFFF", border: "1px solid #BFDBFE" }}><p className="text-xs font-black" style={{ color: "#0056D2" }}>LIVE PREVIEW - How this result will be saved / printed for {selectedTest || (selectedOrder.tests && selectedOrder.tests[0]) || "this test"}:</p><pre className="whitespace-pre-wrap font-mono text-[12px] leading-relaxed mt-2" style={{ color: "#0F172A" }}>{buildFormattedResult(selectedTest || (selectedOrder.tests && selectedOrder.tests[0]) || "", labRequiredParams, labParamValues)}</pre></div>) : null}
+                  {labRequiredParams.length > 0 ? (<div className="rounded-xl p-3 mt-3" style={{ backgroundColor: "#FFFFFF", border: "1px solid #BFDBFE" }}><p className="text-xs font-black" style={{ color: "#0056D2" }}>Preview: {selectedTest || (selectedOrder.tests && selectedOrder.tests[0]) || "this test"}:</p><pre className="whitespace-pre-wrap font-mono text-[12px] leading-relaxed mt-2" style={{ color: "#0F172A" }}>{buildFormattedResult(selectedTest || (selectedOrder.tests && selectedOrder.tests[0]) || "", labRequiredParams, labParamValues)}</pre></div>) : null}
                 </div>) : null}
-                {selectedOrder ? <HospitalLabResults key={selectedOrder.id + "-" + editInstance} tests={selectedTest ? [selectedTest] : selectedOrder.tests} initialReport={labValues} onChange={(report, complete) => { setLabValues(report); setParametersComplete(complete); }} /> : null}
+                {selectedOrder ? (<div className="rounded-2xl p-4 mt-3" style={{ backgroundColor: "#FFFFFF", border: "1px solid #E2E8F0" }}><Label className="font-black text-[14px]" style={{ color: INK }}>Result</Label><Textarea rows={3} value={labValues} onChange={(e) => setLabValues(e.target.value)} placeholder="Type result here" className="rounded-xl text-[14px] leading-relaxed mt-2" style={{ backgroundColor: "#FFFFFF", color: INK }} /></div>) : null}
                     </div>
                   </div>
-                  <p className="text-[13px] font-bold mt-3 leading-relaxed" style={{ color: INK }}>{parametersComplete ? "All parameters filled - use SEND RESULT TO DOCTOR above or below." : "Fill what you have, then use SEND RESULT TO DOCTOR above or below. ALL required parameters must be filled - Save is BLOCKED until complete."}</p>
                 </div>
               </section>
               <div className="space-y-2 rounded-2xl p-4" style={{ backgroundColor: "#F8FAFC", border: "1px solid #E2E8F0" }}>
-                <Label htmlFor="pathologist-remarks" className="font-black text-[14px]" style={{ color: INK }}>Pathologist Remarks and Clinical Interpretation</Label>
+                <Label htmlFor="pathologist-remarks" className="font-black text-[14px]" style={{ color: INK }}>Remarks</Label>
                 <Textarea id="pathologist-remarks" rows={4} value={pathologistRemarks} onChange={(e) => setPathologistRemarks(e.target.value)} placeholder="Add remarks (optional)" className="rounded-xl text-[14px] leading-relaxed" style={{ backgroundColor: "#FFFFFF", color: INK }} />
               </div>
               <div className="space-y-2 rounded-2xl p-4" style={{ backgroundColor: "#FFFFFF", border: "1px solid #E2E8F0" }}>
