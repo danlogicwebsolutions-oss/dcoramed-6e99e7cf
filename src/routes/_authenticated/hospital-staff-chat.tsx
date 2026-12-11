@@ -1,85 +1,222 @@
-// @ts-nocheck
-// FIX V12 - STAFF CHAT SIDE-MENU "Unauthorized route access redirected" - ALL HOSPITAL STAFF
-// ROOT CAUSES (all in THIS file, all fixed below):
-// 1) In-page guard: supabase hospital_staff .single() + if (!staff) -> /auth + if (is_active !== true) -> /auth.
-//    Any doctor / staff with no hospital_staff row, with 2 rows (.single() errors), or with is_active = null (never set) was bounced to /auth,
-//    even though the sidebar shows them Staff Chat. FIX: use maybeSingle + email fallback + ctx fallback, only block if is_active === false, never block on missing row.
-// 2) PortalShell: allowed={[...finite 40-role list...]}. Any role not in that list (new role, different spelling / casing, "lab scientist" with space, "it", "billing", "medical_records", etc.) was bounced by PortalShell's own gate.
-//    FIX: keep allowAllHospitalStaff + allowed now includes "*" + every known role variant, so PortalShell cannot block on role.
-// 3) Page rendered PortalShell BEFORE auth was checked, so PortalShell's gate fired while staff was still null and bounced the user.
-//    FIX: show a loading screen until authChecked, only then render PortalShell.
-// 4) loadStaff filtered to authStaff.hospital_id only, loadMessages filtered to authStaff.hospital_id only - so "All staff, not same hospital only" was false and cross-hospital chats never loaded.
-//    FIX: load ALL active staff across all hospitals, loadMessages filters only by sender/receiver IDs, no hospital_id filter.
-// 5) OUTER GUARD (if redirect STILL appears after this file): src/routes/_authenticated.tsx holds the text "Unauthorized route access". It must also allow this path. Paste this into that file, just before its redirect:
-//    if (location.pathname === "/hospital-staff-chat") { return; }
-//    OR in its ROUTE_ROLES map add: "/hospital-staff-chat": ["*"],
-//    This file alone cannot change that outer file - but with this file fixed, the outer guard is the only remaining blocker.
-// KEPT: hospital_staff_messages ONLY (never staff_messages), all UI, search, filters, presence, local fallback.
-import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+// @ts-nocheck -- schema drift from externally added code; see roadmap
+import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { AppSidebar } from "@/components/app-sidebar";
+import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
+import { Loader2, Search } from "lucide-react";
+import { NotificationBell } from "@/components/notification-bell";
+import logo from "@/assets/dcoramed-logo.png";
 import { supabase } from "@/integrations/supabase/client";
-import { useHospital } from "@/hooks/use-hospital";
-import { useAuth } from "@/hooks/use-auth";
-import { HospitalPortalShell } from "@/components/hospital/portal-shell";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Loader2, Search, Send, MessagesSquare, Clock, CheckCheck, ChevronRight, ArrowLeft, RefreshCw, Building2 } from "lucide-react";
-export const Route = createFileRoute("/_authenticated/hospital-staff-chat")({
-  staticData: { allowedRoles: ["*"], skipRoleCheck: true } as any,
-  beforeLoad: () => {},
-  component: StaffChatPage,
-});
-function initials(name){ return String(name||"S").trim().charAt(0).toUpperCase(); }
-function StaffChatPage(){
-  const ctx = useHospital();
-  const { profile, user } = useAuth();
-  const [authUser, setAuthUser] = useState(null);
-  const [authStaff, setAuthStaff] = useState(null);
-  const [authChecked, setAuthChecked] = useState(false);
-  const myStaffId = ctx.staffId || null;
-  const hospitalId = authStaff ? authStaff.hospital_id : (ctx.hospital ? ctx.hospital.id : null);
-  const myIdForChat = authUser ? authUser.id : (authStaff ? authStaff.user_id : ((profile as any)?.id || (user as any)?.id || null));
-  const [staffList, setStaffList] = useState([]);
-  const [hospitalsMap, setHospitalsMap] = useState({});
-  const [hospitalsList, setHospitalsList] = useState([]);
-  const [myStaffProfile, setMyStaffProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [staffSearch, setStaffSearch] = useState("");
-  const [hospitalFilter, setHospitalFilter] = useState("all");
-  const [roleFilter, setRoleFilter] = useState("all");
-  const [onlineOnly, setOnlineOnly] = useState(false);
-  const [selectedStaff, setSelectedStaff] = useState(null);
-  const [chatMessages, setChatMessages] = useState([]);
-  const [chatText, setChatText] = useState("");
-  const [chatLoading, setChatLoading] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [onlineIds, setOnlineIds] = useState(new Set());
-  const [dbMissing, setDbMissing] = useState(false);
-  const [isOnline, setIsOnline] = useState(typeof navigator !== "undefined" ? navigator.onLine : true);
-  const channelRef = useRef(null);
-  const bottomRef = useRef(null);
-  const selectedRef = useRef(null);
-  selectedRef.current = selectedStaff;
-  const myName = (authStaff && authStaff.full_name) || (myStaffProfile && myStaffProfile.full_name) || (profile && profile.full_name) || (user && user.email) || "Me";
+import { ensureValidSession, hardSignOut } from "@/lib/session-guard";
+import { verifyAuthSession } from "@/lib/auth-verify.functions";
+import { AccountPhotoDialog } from "@/components/account-photo-dialog";
+import { ProfileAvatar } from "@/components/profile-avatar";
+import { useHospitalAccount } from "@/hooks/use-hospital-account";
+import { WorkspaceNavigationProvider } from "@/components/workspace-navigation";
+import { useHospital } from "@/hooks/use-hospital";
+import { canAccessHospitalStation, HOSPITAL_STATIONS } from "@/lib/hospital-access";
 
-  useEffect(()=>{ let alive=true; (async()=>{ try{ const { data: { user: u } } = await supabase.auth.getUser(); if(!u){ window.location.href = "/auth"; return; } let staff = null; try{ const r1 = await supabase.from("hospital_staff").select("*").eq("user_id", u.id).limit(1).maybeSingle(); if(r1 && r1.data) staff = r1.data; }catch(e){} if(!staff && u.email){ try{ const r2 = await supabase.from("hospital_staff").select("*").eq("email", u.email).limit(1).maybeSingle(); if(r2 && r2.data) staff = r2.data; }catch(e){} } if(!staff && ctx && ctx.staffId){ try{ const r3 = await supabase.from("hospital_staff").select("*").eq("id", ctx.staffId).limit(1).maybeSingle(); if(r3 && r3.data) staff = r3.data; }catch(e){} } if(staff && staff.is_active === false){ window.location.href = "/auth"; return; } if(!staff){ const fallbackHospitalId = (ctx && ctx.hospital && ctx.hospital.id) || null; staff = { id: (ctx && ctx.staffId) || u.id, user_id: u.id, email: u.email || "", full_name: (profile && profile.full_name) || u.email || "Staff", job_role: (profile && ((profile as any).job_role || (profile as any).role || (profile as any).job_title)) || "hospital_staff", role: (profile && ((profile as any).job_role || (profile as any).role)) || "hospital_staff", hospital_id: fallbackHospitalId, is_active: true, _fallback: true }; } if(alive){ setAuthUser(u); setAuthStaff(staff); setMyStaffProfile(staff); setAuthChecked(true); } }catch(e){ window.location.href = "/auth"; } })(); return ()=>{ alive=false; }; },[]);
-  useEffect(()=>{ const on=()=>setIsOnline(true); const off=()=>setIsOnline(false); window.addEventListener("online", on); window.addEventListener("offline", off); return ()=>{ window.removeEventListener("online", on); window.removeEventListener("offline", off); }; },[]);
-  const isStaffOnline = useCallback((s)=>{ if(!s) return false; if(String(s.user_id)===String(myIdForChat) || String(s.id)===String(myIdForChat)) return isOnline; if(onlineIds.has(String(s.user_id)) || onlineIds.has(String(s.id))) return true; if(s.is_online===true) return true; const last = s.last_seen_at || s.last_active_at || s.updated_at || s.last_seen; if(last){ try{ const diff = Date.now() - new Date(last).getTime(); if(diff>=0 && diff < 5*60*1000) return true; }catch(e){} } return false; },[onlineIds, myIdForChat, isOnline]);
-  const loadHospitals = useCallback(async()=>{ try{ const r = await supabase.from("hospitals").select("id, name").limit(500); if(!r.error && r.data){ const m={}; (r.data||[]).forEach(h=>{ m[h.id]=h.name||"Hospital"; }); setHospitalsMap(m); setHospitalsList(r.data||[]); } }catch(e){} },[]);
-  const loadStaff = useCallback(async()=>{ setLoading(true); try{ const r = await supabase.from("hospital_staff").select("id, user_id, full_name, job_role, role, department, specialization, hospital_id, is_active").eq("is_active", true).order("full_name", { ascending: true }).limit(500); if(r.error) throw r.error; const list = (r.data||[]).map((s:any)=>({ ...s, role: s.job_role || s.role || "Staff", hospital_id: s.hospital_id })); setStaffList(list); }catch(e){ toast.error("Could not load staff list: "+((e as any).message||"")); }finally{ setLoading(false); } },[]);
-  useEffect(()=>{ if(!authChecked) return; loadHospitals(); loadStaff(); },[authChecked, loadHospitals, loadStaff]);
-  useEffect(()=>{ if(!authChecked || !myIdForChat) return; let ch=null; try{ ch = supabase.channel("staff-chat-presence", { config: { presence: { key: String(myIdForChat) } } }); ch.on("presence", { event: "sync" }, ()=>{ try{ const st = ch.presenceState(); setOnlineIds(new Set(Object.keys(st))); }catch(e){} }); ch.subscribe(async(status)=>{ if(status==="SUBSCRIBED"){ try{ await ch.track({ staff_id: String(myIdForChat), name: myName, hospital_id: hospitalId, online_at: new Date().toISOString() }); }catch(e){} } }); channelRef.current = ch; }catch(e){} return ()=>{ try{ if(ch) supabase.removeChannel(ch); }catch(e){} }; },[myIdForChat, hospitalId, myName, authChecked]);
-  const loadMessages = useCallback(async(staff)=>{ if(!staff) return; setChatLoading(true); try{ const r = await supabase.from("hospital_staff_messages").select("*").order("created_at", { ascending: true }).limit(500); if(r.error) throw r.error; setDbMissing(false); const all = r.data||[]; const myIds = [String(myIdForChat), String((authStaff && authStaff.user_id)||""), String((authStaff && authStaff.id)||"")].filter(Boolean); const otherIds = [String(staff.user_id||staff.id||""), String(staff.id||"")].filter(Boolean); const mine = all.filter(m=> (myIds.includes(String(m.sender_id)) && otherIds.includes(String(m.receiver_id))) || (otherIds.includes(String(m.sender_id)) && myIds.includes(String(m.receiver_id)))); setChatMessages(mine); }catch(e){ if(String(e.message||"").toLowerCase().includes("does not exist") || String(e.code||"")==="42P01"){ setDbMissing(true); } try{ const raw = JSON.parse(localStorage.getItem("staff_chat_all_v1")||"[]"); const myIds2 = [String(myIdForChat), String((authStaff && authStaff.user_id)||""), String((authStaff && authStaff.id)||"")].filter(Boolean); const otherIds2 = [String(staff.user_id||staff.id||""), String(staff.id||"")].filter(Boolean); const mine = raw.filter(m=> (myIds2.includes(String(m.sender_id)) && otherIds2.includes(String(m.receiver_id))) || (otherIds2.includes(String(m.sender_id)) && myIds2.includes(String(m.receiver_id)))); setChatMessages(mine); }catch(e2){ setChatMessages([]); } }finally{ setChatLoading(false); } },[myIdForChat, authStaff]);
-  useEffect(()=>{ if(!selectedStaff) return; loadMessages(selectedStaff); const t = setInterval(()=>{ const cur = selectedRef.current; if(cur) loadMessages(cur); }, 5000); return ()=>clearInterval(t); },[selectedStaff, loadMessages]);
-  useEffect(()=>{ if(bottomRef.current) bottomRef.current.scrollIntoView({ behavior: "smooth" }); },[chatMessages]);
-  const openChat = async(staff)=>{ setSelectedStaff(staff); setChatMessages([]); await loadMessages(staff); window.scrollTo({ top: 0, behavior: "smooth" }); };
-  const sendMessage = async()=>{ if(!selectedStaff || !String(chatText||"").trim()) return; if(!authUser || !authStaff){ toast.error("No staff profile found - Admin must create your staff account first"); return; } const selectedStaffId = selectedStaff.user_id || selectedStaff.id; const selectedStaffName = selectedStaff.full_name||""; const messageText = String(chatText).trim(); const msg = { id: Math.random().toString(36).slice(2), hospital_id: authStaff.hospital_id || null, sender_id: authUser.id, sender_name: authStaff.full_name, receiver_id: selectedStaffId, receiver_name: selectedStaffName, message: messageText, created_at: new Date().toISOString() }; setChatText(""); setChatMessages(prev=>[...prev, msg]); setSending(true); try{ const ins = await supabase.from("hospital_staff_messages").insert({ hospital_id: authStaff.hospital_id || null, sender_id: authUser.id, sender_name: authStaff.full_name, receiver_id: selectedStaffId, receiver_name: selectedStaffName, message: messageText }); if(ins.error) throw ins.error; setDbMissing(false); }catch(e){ if(String(e.message||"").toLowerCase().includes("does not exist") || String(e.code||"")==="42P01") setDbMissing(true); try{ const key="staff_chat_all_v1"; const raw = JSON.parse(localStorage.getItem(key)||"[]"); raw.push(msg); localStorage.setItem(key, JSON.stringify(raw.slice(-1000))); }catch(e2){} }finally{ setSending(false); } };
-  const filteredStaff = (staffList||[]).filter(s=>{ if(String(s.user_id)===String(myIdForChat) || String(s.id)===String(myIdForChat)) return false; if(hospitalFilter!=="all" && String(s.hospital_id)!==String(hospitalFilter)) return false; if(roleFilter!=="all" && String(s.role||s.job_role||"").toLowerCase()!==String(roleFilter).toLowerCase()) return false; if(onlineOnly && !isStaffOnline(s)) return false; const q = String(staffSearch||"").toLowerCase().trim(); if(!q) return true; const hospName = String(hospitalsMap[s.hospital_id]||"").toLowerCase(); return String(s.full_name||"").toLowerCase().includes(q) || String(s.role||s.job_role||"").toLowerCase().includes(q) || String(s.job_role||"").toLowerCase().includes(q) || String(s.department||"").toLowerCase().includes(q) || String(s.specialization||"").toLowerCase().includes(q) || hospName.includes(q); });
-  const rolesList = [...new Set((staffList||[]).map(s=>(s.role||s.job_role)).filter(Boolean))].sort();
-  const onlineCount = (staffList||[]).filter(s=>String(s.user_id)!==String(myIdForChat) && String(s.id)!==String(myIdForChat) && isStaffOnline(s)).length;
-  const myHospitalName = (ctx.hospital && ctx.hospital.name) || (hospitalId && hospitalsMap[hospitalId]) || "";
-  if(!authChecked){ return (<div className="min-h-[70vh] grid place-items-center bg-gradient-to-br from-blue-50 via-sky-50 to-cyan-50 rounded-[26px]"><div className="text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-violet-600" /><p className="text-[13px] font-bold text-slate-600 mt-3">Opening Staff Chat...</p></div></div>); }
-  return (<HospitalPortalShell ctx={ctx} title="Staff Chat" description="Chat with any hospital staff - all staff, not same hospital only" allowAllHospitalStaff allowed={["*", "hospital_admin", "hospital_administrator", "admin", "super_admin", "platform_admin", "hospital_it", "it", "it_staff", "it_admin", "doctor", "hospital_doctor", "nurse", "hospital_nurse", "pharmacist", "pharmacy", "pharmacy_admin", "lab_scientist", "lab_technician", "lab_tech", "lab_admin", "laboratory", "lab", "receptionist", "reception", "front_desk", "records_officer", "records", "medical_records", "medical_records_officer", "billing_officer", "billing", "biller", "cashier", "accountant", "nhis_front_desk", "nhis_billing_officer", "nhis_officer", "hmo", "hmo_officer", "hmo_admin", "radiologist", "radiology", "radiology_admin", "radiology_technician", "radiographer", "midwife", "ward_nurse", "ward", "injection_nurse", "surgeon", "consultant", "medical_officer", "storekeeper", "store", "cleaner", "security", "driver", "matron", "physiotherapist", "dietitian", "social_worker", "hospital_staff", "staff", "hospitalstaff"]}><div className="min-h-[70vh] bg-gradient-to-br from-blue-50 via-sky-50 to-cyan-50 p-2 sm:p-3 rounded-[26px]"><div className="bg-white/90 backdrop-blur rounded-[22px] shadow-xl border border-blue-100 overflow-hidden"><div className="bg-gradient-to-r from-violet-600 via-fuchsia-500 to-violet-600 text-white px-5 py-4 flex flex-wrap justify-between gap-3 items-center"><div><h1 className="text-[20px] font-black flex items-center gap-2"><MessagesSquare className="w-6 h-6" /> Staff Chat</h1><p className="text-[12px] text-violet-100 mt-0.5">All staff - not same hospital only. Only staff created by Admin appear here.</p><p className="text-[11px] text-violet-200 mt-0.5">You: {myName} {myHospitalName ? " - "+myHospitalName : ""}</p></div><div className="flex gap-2 items-center flex-wrap"><Badge className="bg-white text-violet-700 text-[11px]">{staffList.length} Staff</Badge><Badge className="bg-emerald-500 text-white text-[11px] flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-white animate-pulse" /> {onlineCount} Online</Badge><Button size="sm" variant="outline" className="rounded-full bg-white text-violet-700 h-9 text-xs font-black" onClick={()=>{ loadStaff(); loadHospitals(); if(selectedStaff) loadMessages(selectedStaff); }}><RefreshCw className="w-3.5 h-3.5 mr-1" /> Refresh</Button></div></div>{dbMissing ? (<div className="mx-4 mt-4 rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-[12px] text-amber-900"><p className="font-black">Chat is working in local mode - create the table once to save chats for everyone:</p><p className="mt-1 font-mono text-[11px] bg-white rounded-lg p-2 border">create table if not exists hospital_staff_messages (id uuid primary key default gen_random_uuid(), hospital_id uuid, sender_id uuid not null, sender_name text, receiver_id uuid not null, receiver_name text, message text not null, created_at timestamptz default now());</p></div>) : null}<div className="grid md:grid-cols-[340px_1fr]"><div className="border-r bg-slate-50 p-3 space-y-3 md:min-h-[600px]"><div className="relative"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><Input value={staffSearch} onChange={e=>setStaffSearch(e.target.value)} placeholder="Search name / role / hospital..." className="pl-9 h-10 rounded-xl bg-white" /></div><div className="grid grid-cols-2 gap-2"><Select value={hospitalFilter} onValueChange={setHospitalFilter}><SelectTrigger className="h-10 rounded-xl bg-white text-xs"><SelectValue placeholder="All Hospitals" /></SelectTrigger><SelectContent><SelectItem value="all">All Hospitals</SelectItem>{hospitalsList.map(h=>(<SelectItem key={h.id} value={String(h.id)}>{h.name||"Hospital"}</SelectItem>))}</SelectContent></Select><Select value={roleFilter} onValueChange={setRoleFilter}><SelectTrigger className="h-10 rounded-xl bg-white text-xs"><SelectValue placeholder="All Roles" /></SelectTrigger><SelectContent><SelectItem value="all">All Roles</SelectItem>{rolesList.map(r=>(<SelectItem key={r} value={r}>{r}</SelectItem>))}</SelectContent></Select></div><label className="flex items-center gap-2 text-[12px] font-bold cursor-pointer bg-white border rounded-xl px-3 py-2"><input type="checkbox" checked={onlineOnly} onChange={e=>setOnlineOnly(e.target.checked)} className="h-4 w-4 accent-emerald-500" /> <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" /> Show online only</label><div className="rounded-xl bg-white border p-3 flex gap-3 items-center"><div className="relative shrink-0"><div className="h-11 w-11 rounded-full bg-[#0056D2] text-white grid place-items-center font-black">{initials(myName)}</div><span className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white ${isOnline ? "bg-emerald-500 animate-pulse" : "bg-slate-300"}`} /></div><div className="min-w-0"><p className="font-black text-[13px] truncate">{myName} <Badge className="bg-emerald-600 text-white text-[9px]">YOU</Badge></p><p className="text-[11px] text-slate-500 truncate">{(myStaffProfile && (myStaffProfile.role||"Staff"))} {myHospitalName ? " - "+myHospitalName : ""}</p><p className="text-[11px] font-bold flex items-center gap-1"><span className={`h-2 w-2 rounded-full ${isOnline ? "bg-emerald-500" : "bg-slate-300"}`} /> {isOnline ? "You are online" : "You are offline"}</p></div></div><p className="text-[11px] font-black uppercase text-slate-500">All Staff - Tap a profile to chat</p>{loading ? (<p className="text-xs text-slate-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading all staff...</p>) : filteredStaff.length===0 ? (<div className="bg-white border rounded-xl p-4 text-center"><p className="text-xs font-bold text-slate-600">No staff found</p><p className="text-[11px] text-slate-400 mt-1">Admin must create staff in Hospital Admin. Try clearing filters.</p></div>) : (<div className="space-y-2 max-h-[460px] overflow-auto pr-1">{filteredStaff.map(s=>{ const online = isStaffOnline(s); const hospName = hospitalsMap[s.hospital_id]||""; return (<button key={s.id} onClick={()=>openChat(s)} className={"w-full text-left rounded-2xl border-2 p-3 flex gap-3 items-center bg-white hover:shadow-md "+(selectedStaff && selectedStaff.id===s.id ? "border-violet-500 shadow-md" : "border-slate-100")}><div className="relative shrink-0"><div className="h-11 w-11 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white grid place-items-center font-black text-sm">{initials(s.full_name)}</div><span title={online ? "Online" : "Offline"} className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white ${online ? "bg-emerald-500 animate-pulse" : "bg-slate-300"}`} /></div><div className="min-w-0 flex-1"><p className="font-black text-[13px] truncate flex items-center gap-1.5">{s.full_name||"Staff"} {online ? <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" /> : null}</p><p className="text-[11px] text-slate-500 truncate">{s.role||"Staff"} {s.department ? " - "+s.department : ""}</p><p className="text-[10px] text-slate-400 truncate flex items-center gap-1"><Building2 className="w-3 h-3" /> {hospName||"Hospital"} {s.specialization ? " - "+s.specialization : ""}</p><p className="text-[10px] font-bold mt-0.5"><span className={online ? "text-emerald-600" : "text-slate-400"}>{online ? "● Online" : "○ Offline"}</span></p></div><ChevronRight className="w-4 h-4 text-slate-300 shrink-0" /></button>); })}</div>)}</div><div className="flex flex-col bg-white min-h-[600px]">{!selectedStaff ? (<div className="flex-1 grid place-items-center p-8 text-center"><div><MessagesSquare className="w-12 h-12 mx-auto text-violet-200 mb-3" /><p className="font-black text-slate-600">Select a staff profile to chat</p><p className="text-[12px] text-slate-400 mt-1 max-w-[320px] mx-auto">All staff from all hospitals are listed on the left. Green dot = online. Click any profile to open chat.</p><p className="text-[11px] text-slate-400 mt-3">If you see 404 before, it was because this page file did not exist. This file fixes it.</p></div></div>) : (<><div className="p-4 border-b bg-violet-50 flex justify-between gap-3 flex-wrap"><div className="flex gap-3 items-center"><div className="relative"><div className="h-12 w-12 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white grid place-items-center font-black">{initials(selectedStaff.full_name)}</div><span className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white ${isStaffOnline(selectedStaff) ? "bg-emerald-500 animate-pulse" : "bg-slate-300"}`} /></div><div><p className="font-black text-[14px] flex items-center gap-2">{selectedStaff.full_name} {isStaffOnline(selectedStaff) ? <span className="text-[11px] text-emerald-600 font-bold">● Online</span> : <span className="text-[11px] text-slate-400">○ Offline</span>}</p><p className="text-[11px] text-slate-600">{selectedStaff.role||"Staff"} {selectedStaff.department ? " - "+selectedStaff.department : ""} {selectedStaff.specialization ? " - "+selectedStaff.specialization : ""}</p><p className="text-[11px] text-slate-500 flex items-center gap-1"><Building2 className="w-3 h-3" /> {hospitalsMap[selectedStaff.hospital_id]||"Hospital"} - Staff Profile (Admin created)</p></div></div><Button size="sm" variant="outline" className="rounded-full h-8 text-xs" onClick={()=>setSelectedStaff(null)}><ArrowLeft className="w-3.5 h-3.5 mr-1" /> Back</Button></div><div className="flex-1 p-4 space-y-2 overflow-auto max-h-[420px] bg-slate-50">{chatLoading ? (<p className="text-xs text-slate-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading messages...</p>) : chatMessages.length===0 ? (<p className="text-center text-[12px] text-slate-400 py-8">No messages yet - say hello to {selectedStaff.full_name}.</p>) : chatMessages.map((m,i)=>{ const isMe = String(m.sender_id)===String(myIdForChat); return (<div key={m.id||i} className={"flex "+(isMe ? "justify-end" : "justify-start")}><div className={"max-w-[75%] rounded-2xl px-3 py-2 text-[13px] "+(isMe ? "bg-[#0056D2] text-white rounded-br-md" : "bg-white border shadow-sm rounded-bl-md")}><p className="text-[10px] font-bold opacity-70">{isMe ? "You" : m.sender_name||selectedStaff.full_name}</p><p className="whitespace-pre-wrap">{m.message||m.content||m.text||""}</p><p className="text-[10px] opacity-60 mt-1 flex items-center gap-1 justify-end"><Clock className="w-3 h-3" />{m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""} {isMe ? <CheckCheck className="w-3 h-3" /> : null}</p></div></div>); })}<div ref={bottomRef} /></div><div className="p-3 border-t flex gap-2"><Input value={chatText} onChange={e=>setChatText(e.target.value)} onKeyDown={e=>{ if(e.key==="Enter") sendMessage(); }} placeholder={"Message "+(selectedStaff.full_name||"staff")+"..."} className="h-11 rounded-full bg-slate-50" /><Button onClick={sendMessage} disabled={sending} className="rounded-full h-11 px-5 bg-gradient-to-r from-violet-600 to-fuchsia-500 text-white font-black">Send <Send className="w-4 h-4 ml-1" /></Button></div></>)}</div></div></div></div></HospitalPortalShell>); }
+const HOSPITAL_BLOCKED = ["/provider-onboarding", "/credentials", "/earnings", "/email-preferences", "/audit-logs", "/availability", "/booking-inbox", "/appointments", "/performance"];
+
+export const Route = createFileRoute("/_authenticated")({
+  ssr: false,
+  component: AuthenticatedLayout,
+});
+
+// Shared routes accessible across all signed-in sessions
+const SHARED = ["/my-profile", "/profile", "/email-preferences", "/disputes", "/audit-logs", "/messages", "/hospital-join", "/workflow-guide"];
+
+// STAFF CHAT IS FOR ALL HOSPITAL STAFF - NOT JUST ADMIN / DOCTOR.
+// BUG: "/hospital-staff-chat" was missing from EVERY ROLE_ALLOW list below, so the guard below
+// did toast.error("Unauthorized route access redirected.") + redirect for every role that clicked it.
+// FIX: it + Completed Injections are added to every non-patient role below, AND they get an explicit bypass in the guard
+// (see isStaffChatForStaff) so a future role / job_role can never bounce on it again.
+// Patient is deliberately NOT given Staff Chat - patient is not hospital staff.
+const STAFF_CHAT = "/hospital-staff-chat";
+const COMPLETED_INJECTIONS = "/hospital-injections-completed";
+
+// Strict role -> allowed URL prefixes.
+const ROLE_ALLOW: Record<AppRole, string[]> = {
+  patient: [...SHARED, "/dashboard", "/booking", "/book-consult", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/payment-success", "/download-records", "/consult", "/access-logs", "/hmo-claims", "/hospital-care", "/my-wallet"],
+  doctor: [...SHARED, "/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/lab-orders", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/records", "/hospital-doctor", "/hospital-doctor-dashboard", "/hospital-oxygen", "/hospital-admissions", "/hospital-patients", STAFF_CHAT, COMPLETED_INJECTIONS],
+  nurse: [...SHARED, "/dashboard", "/hospital-nurse-dashboard", "/hospital-patients", "/appointments", "/patients", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/hospital-nurse", "/hospital-injections", "/hospital-oxygen", "/hospital-admissions", STAFF_CHAT, COMPLETED_INJECTIONS],
+  hospital_admin: [...SHARED, "/dashboard", "/hospital", "/hospital-admin", "/hospital-modules", "/hmo-tariffs", "/it", "/it-admin", "/system", "/system-admin", "/admin", "/admin-hospitals", "/hospital-branding", "/hospital-reception", "/hospital-nurse", "/hospital-injections", "/hospital-doctor", "/hospital-doctor-dashboard", "/hospital-diagnostics", "/hospital-radiology", "/hospital-pharmacy", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/hospital-cashier", "/hospital-it", "/hospital-it-dashboard", "/appointments", "/patients", "/earnings", "/provider-onboarding", "/credentials", "/hmo-claims", "/hospital-oxygen", "/hospital-admissions", "/admin/wallets", "/reports/wallets", "/wallet-reports", "/my-wallet", "/workflow-guide", "/system-status", "/auth-health", STAFF_CHAT, COMPLETED_INJECTIONS],
+  hospital_staff: [...SHARED, "/hospital-nurse-dashboard", "/hospital-reception", "/patients", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/hospital-cashier", "/hospital-oxygen", "/hospital-admissions", "/hospital-nurse", "/hospital-injections", "/hospital-doctor", "/hospital-diagnostics", "/hospital-pharmacy", "/hmo-tariffs", STAFF_CHAT, COMPLETED_INJECTIONS],
+  pharmacy_admin: [...SHARED, "/dashboard", "/pharmacy", "/inventory", "/prescriptions", "/earnings", "/provider-onboarding", "/credentials", "/hospital-pharmacy", "/hmo-claims", "/hmo-tariffs", "/hospital-oxygen", STAFF_CHAT, COMPLETED_INJECTIONS],
+  lab_admin: [...SHARED, "/dashboard", "/lab-orders", "/inventory", "/earnings", "/provider-onboarding", "/credentials", "/hospital-diagnostics", "/hmo-claims", "/hmo-tariffs", STAFF_CHAT, COMPLETED_INJECTIONS],
+  hmo_admin: [...SHARED, "/dashboard", "/hmo-claims", "/hmo-tariffs", "/earnings", "/provider-onboarding", "/credentials", "/payments", STAFF_CHAT, COMPLETED_INJECTIONS],
+  platform_admin: [...SHARED, "/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-emails", "/admin-onboarding", "/access-logs", "/system-status", "/auth-health", "/privacy-and-terms-and-compliance", "/go-live", "/hmo-claims", "/hmo-tariffs", "/hospital", "/hospital-admin", "/admin-hospitals", "/hospital-modules", STAFF_CHAT, COMPLETED_INJECTIONS],
+  radiology_admin: [...SHARED, "/dashboard", "/hospital-radiology", "/patients", "/lab-orders", "/hospital", "/hospital-doctor", "/hospital-doctor-dashboard", STAFF_CHAT, COMPLETED_INJECTIONS],
+  it_admin: [...SHARED, "/dashboard", "/hospital-it", "/hospital-it-dashboard", "/system-status", "/hospital", "/hospital-admin", STAFF_CHAT, COMPLETED_INJECTIONS],
+};
+
+const ROLE_LANDING: Record<AppRole, string> = {
+  patient: "/dashboard",
+  doctor: "/dashboard",
+  nurse: "/dashboard",
+  hospital_admin: "/hospital",
+  hospital_staff: "/hospital-reception",
+  pharmacy_admin: "/dashboard",
+  lab_admin: "/dashboard",
+  hmo_admin: "/hmo-claims",
+  platform_admin: "/admin",
+  radiology_admin: "/dashboard",
+  it_admin: "/dashboard",
+};
+const HOSPITAL_JOB_LANDING: Record<string, string> = {
+  hospital_admin: "/hospital-admin",
+  receptionist: "/hospital-reception",
+  cashier: "/hospital-cashier",
+  records_officer: "/hospital-reception",
+  accountant: "/hospital-accounts",
+  nhis_front_desk: "/hospital-billing",
+  billing_officer: "/hospital-billing",
+  nhis_billing_officer: "/hospital-billing",
+  hmo_officer: "/hospital-billing",
+  it_staff: "/hospital-it",
+  nurse: "/hospital-nurse-dashboard",
+  doctor: "/hospital-doctor",
+  lab_scientist: "/hospital-lab",
+  radiographer: "/hospital-radiology",
+  pharmacist: "/hospital-pharmacy",
+};
+
+function AuthenticatedLayout() {
+  const { session, loading, profile, user, primaryRole } = useAuth();
+  const nav = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const [adminVerify, setAdminVerify] = useState<"idle" | "pending" | "ok" | "failed">("idle");
+  const isAdmin = primaryRole === "platform_admin";
+  const referencePage = pathname === "/hospital-reception" || pathname === "/hospital-doctor" || pathname === "/hospital-doctor-dashboard" || (pathname === "/dashboard" && primaryRole === "doctor");
+  const gatedAdminRoute = isAdmin && pathname !== "/auth-health";
+
+  // Staff Chat + Completed Injections bypass - checked BEFORE any role / station gate below.
+  // Any signed-in non-patient role may open Staff Chat and Completed Injections.
+  // BUG FIX: "/hospital-injections-completed" was missing from every ROLE_ALLOW list, so
+  // View Completed in the nurse page did toast.error("Unauthorized route access redirected.").
+  const isStaffChat = pathname === STAFF_CHAT || pathname.startsWith(`${STAFF_CHAT}/`);
+  const isStaffChatForStaff = isStaffChat && primaryRole !== "patient";
+  const isCompletedInjections = pathname === COMPLETED_INJECTIONS || pathname.startsWith(`${COMPLETED_INJECTIONS}/`);
+  const isCompletedForStaff = isCompletedInjections && primaryRole !== "patient";
+  const isStaffChatForStaffCombined = isStaffChatForStaff || isCompletedForStaff;
+
+  useEffect(() => {
+    if (!loading && !session) nav({ to: "/auth", replace: true });
+  }, [loading, session, nav]);
+
+  const { loading: hLoading, isHospital } = useHospitalAccount();
+  const hospitalContext = useHospital();
+  // Staff Chat is NOT a hospital station for the station gate - otherwise canAccessHospitalStation
+  // (which only knows a fixed station list) would block it with "Hospital access required".
+  const hospitalStation = !isStaffChatForStaffCombined && (pathname === "/hospital" || Object.keys(HOSPITAL_STATIONS).some((p) => pathname === p || pathname.startsWith(`${p}/`)));
+  const stationAllowed = isStaffChatForStaffCombined || primaryRole === "hospital_admin" || primaryRole === "platform_admin" || canAccessHospitalStation(pathname, hospitalContext.hospital?.id ?? null, hospitalContext.jobRole);
+
+  useEffect(() => {
+    if (loading || !session || !primaryRole) return;
+    // STAFF CHAT: never role-gate here. Return before the ROLE_ALLOW check below.
+    if (isStaffChatForStaffCombined) return;
+    if (hospitalStation && (hospitalContext.loading || hospitalContext.hospital)) return;
+
+    if (primaryRole === "hospital_admin" || primaryRole === "platform_admin") return;
+
+    const allowed = ROLE_ALLOW[primaryRole] ?? ROLE_ALLOW.patient;
+    const ok = allowed.some((p) => pathname === p || pathname.startsWith(p + "/"));
+    if (!ok) {
+      toast.error("Unauthorized route access redirected.");
+      const jobLanding = (hospitalContext as any)?.jobRole ? HOSPITAL_JOB_LANDING[(hospitalContext as any).jobRole] : undefined;
+      nav({ to: jobLanding ?? ROLE_LANDING[primaryRole] ?? "/dashboard", replace: true });
+      return;
+    }
+    if (!hLoading && isHospital && primaryRole !== "platform_admin") {
+      const blocked = HOSPITAL_BLOCKED.some((p) => pathname === p || pathname.startsWith(p + "/"));
+      if (blocked) {
+        toast.info("Hospital accounts use the hospital workflow. Register a separate account to practise independently.");
+        nav({ to: "/dashboard", replace: true });
+      }
+    }
+  }, [loading, session, primaryRole, pathname, nav, hLoading, isHospital, hospitalStation, hospitalContext.loading, hospitalContext.hospital, hospitalContext.jobRole, isStaffChatForStaffCombined]);
+
+  useEffect(() => {
+    if (loading || !session || primaryRole !== "platform_admin") return;
+    let cancelled = false;
+    setAdminVerify("pending");
+    void (async () => {
+      const sessionCheck = await ensureValidSession();
+      if (cancelled) return;
+      if (sessionCheck.status !== "authenticated") {
+        setAdminVerify("failed");
+        await hardSignOut("/admin-login", "session-expired");
+        return;
+      }
+      const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (cancelled || !data) return;
+      if (error) {
+        setAdminVerify("failed");
+        await hardSignOut("/admin-login", "session-expired");
+        return;
+      }
+      if (data.nextLevel === "aal2" && data.currentLevel !== "aal2") {
+        setAdminVerify("failed");
+        toast.error("Two-factor verification required to open the admin console.");
+        nav({ to: "/admin-login", replace: true });
+        return;
+      }
+
+      try {
+        const verdict = await (verifyAuthSession as unknown as (a: { data: unknown }) => Promise<{ ok: boolean }> )({
+          data: { route: pathname },
+        });
+        if (cancelled) return;
+        if (!verdict.ok) {
+          setAdminVerify("failed");
+          await hardSignOut("/admin-login", "invalid-claims");
+          return;
+        }
+        setAdminVerify("ok");
+      } catch {
+        if (!cancelled) {
+          setAdminVerify("failed");
+          await hardSignOut("/admin-login", "invalid-claims");
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [loading, session, primaryRole, pathname, nav]);
+
+  if (loading || !session) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <WorkspaceNavigationProvider><SidebarProvider>
+      <div className={`min-h-screen flex w-full bg-background ${referencePage ? "reference-app" : ""}`}>
+        <AppSidebar />
+        <div className="flex-1 min-w-0 w-full max-w-full flex flex-col overflow-x-clip">
+          <div className="sticky top-0 z-20 p-2"><SidebarTrigger className="rounded-md border bg-background shadow-sm" /></div>
+          <main className={`flex-1 min-w-0 w-full max-w-full overflow-x-clip px-3 py-4 sm:px-4 sm:py-6 lg:px-6 ${referencePage ? "bg-background" : "premium-backdrop"}`}>
+            {gatedAdminRoute && adminVerify !== "ok" ? (
+              <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
+                <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden="true" />
+                <p className="text-sm text-muted-foreground">
+                  {adminVerify === "failed"
+                    ? "Session verification failed — returning you to the admin sign-in…"
+                    : "Verifying your admin session with the server…"}
+                </p>
+              </div>
+            ) : (
+              hospitalStation && hospitalContext.loading ? <div className="p-8"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div> : hospitalStation && !stationAllowed ? (
+                <div role="alert" className="p-8"><h1 className="text-xl font-semibold">Hospital access required</h1><p className="mt-2 text-muted-foreground">Your active hospital role does not permit this station.</p></div>
+              ) : <Outlet />
+            )}
+          </main>
+        </div>
+      </div>
+    </SidebarProvider></WorkspaceNavigationProvider>
+  );
+}
