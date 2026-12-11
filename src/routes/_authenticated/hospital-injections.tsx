@@ -233,7 +233,7 @@ function Kpi({ icon: Icon, label, value, sub, tone, onClick, to }: { icon: typeo
       <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className="mt-1 text-3xl font-bold tracking-tight text-foreground">{value}</p>
       <p className="mt-1 text-xs text-muted-foreground">{sub}</p>
-      <p className="mt-2 text- font-bold text-primary">Tap to view →</p>
+      <p className="mt-2 text-xs font-bold text-primary">Tap to view →</p>
     </>
   );
   if (to) return <Link to={to as never} className={cls}>{inner}</Link>;
@@ -268,8 +268,23 @@ async function insertDose(r: InjectionRx, fields: Record<string, any>, baseNote:
   const d = diagnosisOf(r);
   const notes = doseNotes(r, fields.notes ?? null, baseNote);
   const full: Record<string, any> = { hospital_id: fields.hospital_id, prescription_id: r.id, dose: fields.dose, administered_by: fields.administered_by, nurse_name: fields.nurse_name, prescriber_name: fields.prescriber_name, notes, diagnosis: d.diagnosis, diagnosis_code: d.diagnosis_code, encounter_id: d.encounter_id };
-  const { error } = await supabase.from("hospital_injection_doses").insert(full);
-  if (error && /column .*diagnosis|column .*encounter_id/i.test(error.message)) {
+  const first = await supabase.from("hospital_injection_doses").insert(full);
+  if (!first.error) return first;
+  const msg = String(first.error.message || "");
+  // FIX: doses table may not have hospital_id / diagnosis / encounter_id columns in older DBs.
+  // Strip the missing column and retry instead of failing the whole Give.
+  if (/column .*hospital_id/i.test(msg)) {
+    const { hospital_id, ...noHosp } = full;
+    const retry = await supabase.from("hospital_injection_doses").insert(noHosp);
+    if (!retry.error) return retry;
+    const m2 = String(retry.error.message || "");
+    if (/column .*diagnosis|column .*encounter_id/i.test(m2)) {
+      const { diagnosis, diagnosis_code, encounter_id, ...bare } = noHosp;
+      return await supabase.from("hospital_injection_doses").insert(bare);
+    }
+    return retry;
+  }
+  if (/column .*diagnosis|column .*encounter_id/i.test(msg)) {
     const { hospital_id, prescription_id, dose, administered_by, nurse_name, prescriber_name } = full;
     const fallback = await supabase.from("hospital_injection_doses").insert({ hospital_id, prescription_id, dose, administered_by, nurse_name, prescriber_name, notes });
     if (fallback.error && /column .*hospital_id/i.test(fallback.error.message)) {
@@ -277,12 +292,11 @@ async function insertDose(r: InjectionRx, fields: Record<string, any>, baseNote:
     }
     return fallback;
   }
-  if (error && /row-level security|RLS|violates row-level/i.test(error.message)) {
-    return { error: { ...error, message: "Could not save dose — permission blocked (RLS). Run fix-injections-rls-and-diagnosis.sql in Supabase SQL Editor, then try again." } };
+  if (/row-level security|RLS|violates row-level/i.test(msg)) {
+    return { error: { ...first.error, message: "Could not save dose — permission blocked (RLS). Run fix-injections-rls-and-diagnosis.sql in Supabase SQL Editor, then try again." } };
   }
-  return { error };
+  return first;
 }
-
 function InjectionDesk() {
   const ctx = useHospital();
   const navigate = useNavigate();
@@ -522,7 +536,7 @@ function InjectionDesk() {
                       <div className="px-4 pb-4 space-y-3">
                         <div className="rounded-xl border bg-amber-50/60 p-3"><p className="text-xs font-black uppercase tracking-wider text-amber-800 mb-2">⏳ Remaining — Give, then tap Mark as Given ({g.remaining.length})</p>
                           {g.remaining.length === 0 ? <p className="text-sm text-emerald-700 font-bold">✓ All given — tap FINISH below.</p> : null}
-                          <div className="space-y-2">{g.remaining.map((r) => { const givenList = dosesByRx[r.id] || []; const pay = payLabel(r); return (
+                          <div className="space-y-2">{g.remaining.map((r) => { const pay = payLabel(r); return (
                             <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-xl border-2 border-amber-300 bg-white p-3">
                               <button type="button" disabled={tickBusy === r.id} onClick={() => void tickGiven(r)} className="flex items-center gap-2 rounded-xl border-2 border-primary px-3 py-2.5 text-sm font-black text-primary hover:bg-primary hover:text-white cursor-pointer disabled:opacity-50 shrink-0" aria-label={`Tick ${r.medication} as given`}><Square className="h-5 w-5" />{tickBusy === r.id ? "SAVING..." : "✓ MARK AS GIVEN"}</button>
                               <div className="min-w-0 flex-1"><p className="font-bold">{r.medication} <Badge variant="outline" className="ml-1 rounded-full text-xs">{ROUTE_LABEL[String(r.route || "").toLowerCase()] ?? r.route ?? "Injection"}</Badge></p><p className="text-xs text-muted-foreground">{r.dosage} • {r.frequency} • Start: {r.start_date ? fmtDate(r.start_date) : "—"} • Dr. {doctorOf(r)}</p><p className="text-xs text-muted-foreground">From Pharmacy: {r.pharmacy_vetted_at ? `Vetted ${fmtDate(r.pharmacy_vetted_at)}` : r.dispensed_at ? `Dispensed ${fmtDate(r.dispensed_at)}` : "From Pharmacy"} • Payment: <Badge variant={pay.tone} className="rounded-full text-xs">{pay.text}</Badge>{owing(r) > 0 ? <span className="text-destructive font-bold ml-1">Owes {naira(owing(r))}</span> : null}</p></div>
