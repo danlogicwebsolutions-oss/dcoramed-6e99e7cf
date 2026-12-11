@@ -1,7 +1,9 @@
-// FIX V9 — DOCTOR LANDS ON DOCTOR DASHBOARD + CAC FROM SUPABASE IMAGE LIST
-// FIXES: 1) Doctor was sent to /dashboard (generic) and /hospital-doctor-dashboard was in BAD_ROUTES, so doctors never landed on their dashboard. Now doctor -> /hospital-doctor-dashboard, removed from BAD_ROUTES.
-// 2) CAC logo now reads from the SAME Supabase image-budget list as NDPC (storage buckets logos/public/images/image-budget). No hardcoded CAC text-badge fallback - removed.
-// 3) KEPT: NO AUTO-LOGIN, OAuth return handling, staff hard-redirect by role.
+// FIX V10 - HOSPITAL STAFF FIRST + CAC/NDPC SAME TIME + STAFF CHAT UNAUTHORIZED FIX
+// FIXES: 1) Hospital Staff is now the FIRST role (PORTALS[0]) and the default on load. Patients are last.
+// 2) CAC + NDPC now load from ONE shared loader in ONE effect, from the SAME Supabase image-budget list, and render in ONE component at the SAME time. Same box, same height, same fallback chain. If every image fails, a CAC / NDPC text badge shows in the same box so the box never disappears.
+// 3) REMOVED: the paragraph under "Your health, our priority."
+// 4) STAFF CHAT UNAUTHORIZED FIX: Staff chat is NOT a separate route - it lives inside each staff member's own workstation. AUTH was sending generic hospital staff (role "hospital_staff" / "staff" / unknown staff role) to /hospital-admin (admin-only) via the hospital_admin fallback, so the _authenticated guard bounced them with "Unauthorized route access". Now safeHome NEVER sends a non-admin to /hospital-admin, a non-doctor to /hospital-doctor-dashboard, or a non-lab to /hospital-lab, and generic staff fall back to /dashboard (their own workstation, where staff chat lives), not to /hospital-admin.
+// 5) KEPT: NO AUTO-LOGIN, OAuth return handling, staff hard-redirect by role, doctor -> /hospital-doctor-dashboard, admin -> /hospital-admin, lab -> /hospital-lab.
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,21 +24,22 @@ import { WORKSTATION_FOR_JOB } from "@/lib/hospital-staff.functions";
 export const Route = createFileRoute("/auth")({ head: () => ({ meta: [{ title: "Sign in — D-Coramed" }, { name: "description", content: "Sign in to your D-Coramed portal" }, { name: "robots", content: "noindex" }] }), component: AuthPage });
 type Portal = { key: "patient" | "hospital_patient" | "dcoramed_patient" | "doctor" | "nurse" | "hospital" | "hmo" | "pharmacy" | "lab" | "radiology" | "it" | "admin"; title: string; blurb: string; icon: any; tone: string; defaultRole: AppRole; };
 const PORTALS: Portal[] = [
-  { key: "hospital_patient", title: "Hospital Patient Login", blurb: "Hospital Number + Phone • Hospital Portal", icon: HeartPulse, tone: "from-blue-600 to-[#0056D2]", defaultRole: "patient" },
-  { key: "dcoramed_patient", title: "D-CoRaMed Patient Login", blurb: "Email + Password • D-CoRaMed Portal", icon: HeartPulse, tone: "from-teal-500 to-[#0056D2]", defaultRole: "patient" },
+  { key: "hospital", title: "Hospital Staff Login", blurb: "All hospital staff - reception, records, billing, nursing & departments", icon: Building2, tone: "from-blue-500 to-blue-800", defaultRole: "hospital_admin" },
   { key: "doctor", title: "Doctor Login", blurb: "Run consultations", icon: Stethoscope, tone: "from-sky-500 to-sky-700", defaultRole: "doctor" },
   { key: "nurse", title: "Nurse Login", blurb: "Take patient vitals", icon: Users, tone: "from-rose-500 to-rose-700", defaultRole: "nurse" },
-  { key: "hospital", title: "Hospital Staff Login", blurb: "Reception, records, billing", icon: Building2, tone: "from-blue-500 to-blue-800", defaultRole: "hospital_admin" },
-  { key: "hmo", title: "HMO Login", blurb: "Adjudicate claims", icon: Building2, tone: "from-blue-600 to-[#0056D2]", defaultRole: "hmo_admin" },
+  { key: "lab", title: "Laboratory Login", blurb: "Receive lab orders", icon: FlaskConical, tone: "from-indigo-500 to-indigo-700", defaultRole: "lab_admin" },
   { key: "pharmacy", title: "Pharmacy Login", blurb: "Fulfil e-prescriptions", icon: Pill, tone: "from-amber-500 to-amber-700", defaultRole: "pharmacy_admin" },
   { key: "radiology", title: "Radiology Login", blurb: "Receive radiology orders", icon: FlaskConical, tone: "from-blue-500 to-[#0056D2]", defaultRole: "radiology_admin" as AppRole },
+  { key: "hmo", title: "HMO Login", blurb: "Adjudicate claims", icon: Building2, tone: "from-blue-600 to-[#0056D2]", defaultRole: "hmo_admin" },
   { key: "it", title: "IT Support Login", blurb: "Monitor system health", icon: Building2, tone: "from-slate-600 to-slate-800", defaultRole: "it_admin" as AppRole },
-  { key: "lab", title: "Laboratory Login", blurb: "Receive lab orders", icon: FlaskConical, tone: "from-indigo-500 to-indigo-700", defaultRole: "lab_admin" },
+  { key: "hospital_patient", title: "Hospital Patient Login", blurb: "Hospital Number + Phone \u2022 Hospital Portal", icon: HeartPulse, tone: "from-blue-600 to-[#0056D2]", defaultRole: "patient" },
+  { key: "dcoramed_patient", title: "D-CoRaMed Patient Login", blurb: "Email + Password \u2022 D-CoRaMed Portal", icon: HeartPulse, tone: "from-teal-500 to-[#0056D2]", defaultRole: "patient" },
 ];
 const SAFE_WORKSTATION: Record<string, string> = {
   hospital_admin: "/hospital-admin", admin: "/hospital-admin", super_admin: "/hospital-admin", hospital_administrator: "/hospital-admin",
   doctor: "/hospital-doctor-dashboard", hospital_doctor: "/hospital-doctor-dashboard", hospitaldoctor: "/hospital-doctor-dashboard",
-  nurse: "/dashboard", front_desk: "/dashboard", receptionist: "/dashboard", records: "/dashboard", records_officer: "/dashboard", cashier: "/dashboard", billing: "/dashboard", biller: "/dashboard", billing_officer: "/dashboard", accountant: "/dashboard", nhis_front_desk: "/dashboard", nhis_billing_officer: "/dashboard", hmo_officer: "/dashboard", hmo: "/dashboard",
+  nurse: "/dashboard", front_desk: "/dashboard", receptionist: "/dashboard", reception: "/dashboard", records: "/dashboard", records_officer: "/dashboard", medical_records: "/dashboard", medical_records_officer: "/dashboard", cashier: "/dashboard", billing: "/dashboard", biller: "/dashboard", billing_officer: "/dashboard", accountant: "/dashboard", nhis_front_desk: "/dashboard", nhis_billing_officer: "/dashboard", hmo_officer: "/dashboard", hmo: "/dashboard",
+  hospital_staff: "/dashboard", staff: "/dashboard", hospitalstaff: "/dashboard", hospital_staff_login: "/dashboard", general_staff: "/dashboard", support_staff: "/dashboard", clerk: "/dashboard", admin_staff: "/dashboard", ward: "/dashboard", ward_nurse: "/dashboard", matron: "/dashboard", midwife: "/dashboard", physiotherapist: "/dashboard", dietitian: "/dashboard", social_worker: "/dashboard", cleaner: "/dashboard", security: "/dashboard", driver: "/dashboard",
   lab: "/hospital-lab", lab_scientist: "/hospital-lab", lab_admin: "/hospital-lab", lab_technician: "/hospital-lab", laboratory: "/hospital-lab", lab_tech: "/hospital-lab",
   radiographer: "/dashboard", radiology: "/dashboard", pharmacy: "/dashboard", pharmacist: "/dashboard", it: "/dashboard", it_staff: "/dashboard",
   patient: "/hospital-patients?portal=dcoramed&from=dcoramed-patient-login", hmo_admin: "/dashboard", pharmacy_admin: "/dashboard", radiology_admin: "/dashboard", it_admin: "/dashboard",
@@ -44,15 +47,30 @@ const SAFE_WORKSTATION: Record<string, string> = {
 const LAB_ROLES = new Set(["lab", "lab_scientist", "lab_admin", "lab_technician", "laboratory", "lab_tech"]);
 const ADMIN_ROLES = new Set(["hospital_admin", "admin", "super_admin", "hospital_administrator", "hospital_adminstrator"]);
 const DOCTOR_ROLES = new Set(["doctor", "hospital_doctor", "hospitaldoctor"]);
+const HOSPITAL_STAFF_ROLES = new Set(["hospital_staff", "staff", "hospitalstaff", "hospital_staff_login", "general_staff", "support_staff", "clerk", "admin_staff", "nurse", "front_desk", "receptionist", "reception", "records", "records_officer", "medical_records", "medical_records_officer", "cashier", "billing", "biller", "billing_officer", "accountant", "nhis_front_desk", "nhis_billing_officer", "hmo_officer", "hmo", "ward", "ward_nurse", "matron", "midwife", "physiotherapist", "dietitian", "social_worker", "cleaner", "security", "driver", "radiographer", "radiology", "pharmacy", "pharmacist", "it", "it_staff"]);
 const BAD_ROUTES = ["/hospital-admin-dashboard", "/hospital-nhis-dashboard", "/hospital-front-desk", "/hospital-billing", "/hospital-dashboard", "/lab-dashboard", "/pharmacy-dashboard", "/hmo-dashboard", "/hospital-reception-dashboard", "/hospital-accounts-dashboard", "/hospital-it-dashboard", "/hospital-diagnostics-dashboard", "/hospital-radiology-dashboard", "/hospital-pharmacy-dashboard", "/hospital-lab-dashboard"];
 function safeHome(role: string, fallback: string) {
-  const key = (role || "").toLowerCase();
-  if (DOCTOR_ROLES.has(key)) return "/hospital-doctor-dashboard";
-  if (ADMIN_ROLES.has(key)) return "/hospital-admin";
-  if (LAB_ROLES.has(key)) return "/hospital-lab";
+  const raw = (role || "").toLowerCase().trim();
+  const key = raw.replace(/[\s-]+/g, "_");
+  if (DOCTOR_ROLES.has(raw) || DOCTOR_ROLES.has(key)) return "/hospital-doctor-dashboard";
+  if (ADMIN_ROLES.has(raw) || ADMIN_ROLES.has(key)) return "/hospital-admin";
+  if (LAB_ROLES.has(raw) || LAB_ROLES.has(key)) return "/hospital-lab";
+  if (SAFE_WORKSTATION[raw]) return SAFE_WORKSTATION[raw];
   if (SAFE_WORKSTATION[key]) return SAFE_WORKSTATION[key];
   if (SAFE_WORKSTATION[role]) return SAFE_WORKSTATION[role];
-  try { const h = homeForRole(role as any); if (!h || BAD_ROUTES.includes(h)) return fallback; if (ADMIN_ROLES.has(key) && h === "/dashboard") return "/hospital-admin"; if (LAB_ROLES.has(key) && h === "/dashboard") return "/hospital-lab"; if (DOCTOR_ROLES.has(key) && h === "/dashboard") return "/hospital-doctor-dashboard"; return h; } catch { return fallback; }
+  if (HOSPITAL_STAFF_ROLES.has(raw) || HOSPITAL_STAFF_ROLES.has(key)) return "/dashboard";
+  if (raw.includes("staff") || raw.includes("reception") || raw.includes("record") || raw.includes("cashier") || raw.includes("billing") || raw.includes("nurse")) return "/dashboard";
+  try {
+    const h = homeForRole(role as any);
+    if (!h || BAD_ROUTES.includes(h)) return fallback;
+    if (h === "/hospital-admin" && !ADMIN_ROLES.has(raw) && !ADMIN_ROLES.has(key)) return "/dashboard";
+    if (h === "/hospital-doctor-dashboard" && !DOCTOR_ROLES.has(raw) && !DOCTOR_ROLES.has(key)) return "/dashboard";
+    if (h === "/hospital-lab" && !LAB_ROLES.has(raw) && !LAB_ROLES.has(key)) return "/dashboard";
+    if (ADMIN_ROLES.has(raw) && h === "/dashboard") return "/hospital-admin";
+    if (LAB_ROLES.has(raw) && h === "/dashboard") return "/hospital-lab";
+    if (DOCTOR_ROLES.has(raw) && h === "/dashboard") return "/hospital-doctor-dashboard";
+    return h;
+  } catch { return fallback; }
 }
 async function resolveRoleForUser(user: any, fallbackRole: string): Promise<string> {
   const meta = user?.user_metadata || user?.app_metadata || {};
@@ -74,66 +92,70 @@ async function resolveRoleForUser(user: any, fallbackRole: string): Promise<stri
   return found ? String(found) : fallbackRole;
 }
 function goToRoleHome(role: string, fallbackRole: string) {
-  const target = safeHome(role, safeHome(fallbackRole, "/dashboard"));
+  const roleKey = (role || "").toLowerCase().trim().replace(/[\s-]+/g, "_");
+  const isAdmin = ADMIN_ROLES.has(roleKey);
+  const fallbackTarget = (fallbackRole === "hospital_admin" && !isAdmin) ? "/dashboard" : safeHome(fallbackRole, "/dashboard");
+  const target = safeHome(role, fallbackTarget);
   try { sessionStorage.setItem("dcoramed_staff_just_logged_in", JSON.stringify({ role, at: Date.now() })); } catch {}
   window.location.href = target;
 }
-function RegulatorLogo({ kind }: { kind: "ndpc" | "cac" }) {
-  const [idx, setIdx] = useState(0);
-  const [budgetSrcs, setBudgetSrcs] = useState<string[]>([]);
+
+function RegulatorLogos() {
   const supa = (bucket: string, file: string) => { try { const r: any = supabase.storage.from(bucket).getPublicUrl(file); return (r && r.data && r.data.publicUrl) || ""; } catch { return ""; } };
-  const staticSrcs = useMemo(() => {
-    if (kind === "ndpc") return ["/ndpc-logo.png", "/ndpc-logo_1.png", "/ndpc-logo.jpg", "/NDPC-logo.png", supa("public", "ndpc-logo.png"), supa("public", "ndpc-logo_1.png"), supa("logos", "ndpc-logo.png"), supa("logos", "ndpc-logo_1.png"), "https://ndpc.gov.ng/wp-content/uploads/2024/02/NDPC_logo.png"].filter(Boolean);
-    return ["/cac-logo.png", "/cac-logo_1.png", "/cac-logo.jpg", "/cac-logo.jpeg", "/cac-logo.webp", "/cac-logo.svg", "/CAC-logo.png", "/CAC.png", "/cac.png", supa("public", "cac-logo.png"), supa("public", "cac-logo_1.png"), supa("public", "cac-logo.jpg"), supa("logos", "cac-logo.png"), supa("logos", "cac-logo_1.png"), "https://cac.gov.ng/wp-content/uploads/2019/11/cac-logo.png", "https://www.cac.gov.ng/wp-content/uploads/2019/11/logo.png"].filter(Boolean);
-  }, [kind]);
+  const staticCAC = useMemo(() => ["/cac-logo.png", "/cac-logo_1.png", "/cac-logo.jpg", "/cac-logo.jpeg", "/cac-logo.webp", "/cac-logo.svg", "/CAC-logo.png", "/CAC.png", "/cac.png", supa("public", "cac-logo.png"), supa("public", "cac-logo_1.png"), supa("public", "cac-logo.jpg"), supa("logos", "cac-logo.png"), supa("logos", "cac-logo_1.png"), "https://cac.gov.ng/wp-content/uploads/2019/11/cac-logo.png", "https://www.cac.gov.ng/wp-content/uploads/2019/11/logo.png"].filter(Boolean), []);
+  const staticNDPC = useMemo(() => ["/ndpc-logo.png", "/ndpc-logo_1.png", "/ndpc-logo.jpg", "/NDPC-logo.png", supa("public", "ndpc-logo.png"), supa("public", "ndpc-logo_1.png"), supa("logos", "ndpc-logo.png"), supa("logos", "ndpc-logo_1.png"), "https://ndpc.gov.ng/wp-content/uploads/2024/02/NDPC_logo.png"].filter(Boolean), []);
+  const [srcs, setSrcs] = useState<{ cac: string[]; ndpc: string[] }>({ cac: staticCAC, ndpc: staticNDPC });
+  const [idx, setIdx] = useState<{ cac: number; ndpc: number }>({ cac: 0, ndpc: 0 });
   useEffect(() => {
     let cancelled = false;
-    async function loadImageBudget() {
+    async function loadBoth() {
+      const found: { cac: string[]; ndpc: string[] } = { cac: [], ndpc: [] };
+      const push = (kind: "cac" | "ndpc", url: string) => { if (url && !found[kind].includes(url)) found[kind].push(url); };
+      const pushFromRow = (row: any) => {
+        const hay = String(`${row?.name || ""} ${row?.file_name || ""} ${row?.url || ""}`).toLowerCase();
+        const url = row?.url || row?.public_url || (row?.file_name ? supa(row?.bucket || "logos", row.file_name) : "");
+        if (hay.includes("cac")) push("cac", url);
+        if (hay.includes("ndpc")) push("ndpc", url);
+      };
+      try { const { data } = await supabase.from("image_budget").select("name, file_name, url, public_url, bucket").limit(100); (data || []).forEach(pushFromRow); } catch {}
+      try { const { data } = await supabase.from("site_images").select("name, file_name, url, public_url, bucket").limit(100); (data || []).forEach(pushFromRow); } catch {}
       const buckets = ["logos", "public", "images", "image-budget", "site-images"];
-      const found: string[] = [];
       for (const bucket of buckets) {
         try {
           const { data } = await supabase.storage.from(bucket).list("", { limit: 100 });
           (data || []).forEach((f: any) => {
             const name = String(f?.name || "").toLowerCase();
-            if (name.includes(kind)) {
-              const url = supa(bucket, f.name);
-              if (url && !found.includes(url)) found.push(url);
-            }
-          });
-        } catch {}
-        try {
-          const { data } = await supabase.from("image_budget").select("name, file_name, url, public_url, bucket").limit(100);
-          (data || []).forEach((row: any) => {
-            const hay = String(`${row?.name || ""} ${row?.file_name || ""} ${row?.url || ""}`).toLowerCase();
-            if (hay.includes(kind)) {
-              const url = row?.url || row?.public_url || (row?.file_name ? supa(row?.bucket || "logos", row.file_name) : "");
-              if (url && !found.includes(url)) found.push(url);
-            }
-          });
-        } catch {}
-        try {
-          const { data } = await supabase.from("site_images").select("name, file_name, url, public_url, bucket").limit(100);
-          (data || []).forEach((row: any) => {
-            const hay = String(`${row?.name || ""} ${row?.file_name || ""} ${row?.url || ""}`).toLowerCase();
-            if (hay.includes(kind)) {
-              const url = row?.url || row?.public_url || (row?.file_name ? supa(row?.bucket || "logos", row.file_name) : "");
-              if (url && !found.includes(url)) found.push(url);
-            }
+            const url = supa(bucket, f.name);
+            if (name.includes("cac")) push("cac", url);
+            if (name.includes("ndpc")) push("ndpc", url);
           });
         } catch {}
       }
-      if (!cancelled && found.length) setBudgetSrcs(found);
+      if (cancelled) return;
+      if (found.cac.length || found.ndpc.length) {
+        setSrcs({
+          cac: [...new Set([...found.cac, ...staticCAC])],
+          ndpc: [...new Set([...found.ndpc, ...staticNDPC])],
+        });
+      }
     }
-    loadImageBudget();
+    loadBoth();
     return () => { cancelled = true; };
-  }, [kind]);
-  const srcs = useMemo(() => {
-    const all = [...budgetSrcs, ...staticSrcs];
-    return [...new Set(all.filter(Boolean))];
-  }, [budgetSrcs, staticSrcs]);
-  if (idx >= srcs.length) return null;
-  return <img src={srcs[idx]} alt={kind === "ndpc" ? "NDPC" : "CAC"} className="h-14 sm:h-[68px] w-auto max-w-full object-contain drop-shadow-md bg-white rounded-lg px-1" onError={() => setIdx(idx + 1)} />;
+  }, [staticCAC, staticNDPC]);
+  const renderOne = (kind: "cac" | "ndpc") => {
+    const list = srcs[kind];
+    const i = idx[kind];
+    const label = kind === "cac" ? "CAC" : "NDPC";
+    if (i >= list.length) return (<span className="font-black text-[20px] sm:text-[22px] tracking-tight text-slate-800">{label}</span>);
+    return (<img src={list[i]} alt={label} loading="eager" decoding="async" className="h-14 sm:h-[68px] w-auto max-w-full object-contain drop-shadow-md bg-white rounded-lg px-1" onError={() => setIdx((prev) => ({ ...prev, [kind]: prev[kind] + 1 }))} />);
+  };
+  return (
+    <div className="flex items-stretch justify-center gap-3">
+      <div className="flex-1 flex items-center justify-center rounded-2xl border-2 border-slate-100 bg-slate-50 px-3 py-2 min-h-[84px]">{renderOne("cac")}</div>
+      <span className="w-px bg-slate-200 shrink-0" />
+      <div className="flex-1 flex items-center justify-center rounded-2xl border-2 border-[#0056D2]/30 bg-blue-50/50 px-3 py-2 min-h-[84px]">{renderOne("ndpc")}</div>
+    </div>
+  );
 }
 
 function AuthPage() {
@@ -189,7 +211,6 @@ function AuthPage() {
           <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-6 lg:p-7 z-10">
             <p className="text-[11px] sm:text-[12px] font-black tracking-[0.28em] text-teal-200">TRUSTED CARE • D-CORAMED • NIGERIA</p>
             <h1 className="text-white font-black text-[24px] sm:text-[32px] lg:text-[36px] leading-[1.05] mt-2">Your health,<br />our priority.</h1>
-            <p className="text-white/85 text-[13px] sm:text-[14px] mt-2 max-w-[460px] leading-relaxed">One beautiful login for patients, doctors, nurses, pharmacy, lab, radiology and hospital staff. Fast, secure, and built for real hospital work.</p>
             <div className="grid grid-cols-3 gap-2 mt-4 max-w-[520px]">
               <div className="bg-white/95 backdrop-blur rounded-2xl p-3 shadow-lg"><p className="text-[18px] sm:text-[20px] font-black text-[#0056D2] leading-none">10k+</p><p className="text-[11px] font-bold text-slate-600 mt-1">Patients served</p></div>
               <div className="bg-[#00A69C] rounded-2xl p-3 shadow-lg"><p className="text-[18px] sm:text-[20px] font-black text-white leading-none">50+</p><p className="text-[11px] font-bold text-white/90 mt-1">Doctors & Nurses</p></div>
@@ -201,11 +222,7 @@ function AuthPage() {
               <span className="text-[11px] font-bold bg-white/15 text-white px-2.5 py-1 rounded-full border border-white/25 backdrop-blur flex items-center gap-1"><Star className="w-3 h-3" /> Loved by patients</span>
             </div>
             <div className="mt-4 rounded-[20px] bg-white shadow-[0_12px_40px_rgba(0,0,0,0.25)] p-3">
-              <div className="flex items-stretch justify-center gap-3">
-                <div className="flex-1 flex items-center justify-center rounded-2xl border-2 border-slate-100 bg-slate-50 px-3 py-2"><RegulatorLogo kind="cac" /></div>
-                <span className="w-px bg-slate-200 shrink-0" />
-                <div className="flex-1 flex items-center justify-center rounded-2xl border-2 border-[#0056D2]/30 bg-blue-50/50 px-3 py-2"><RegulatorLogo kind="ndpc" /></div>
-              </div>
+              <RegulatorLogos />
               <p className="text-center text-[11px] font-bold text-slate-600 mt-2">NDPC • CAC — Registered &amp; compliant. Your details are safe.</p>
             </div>
           </div>
