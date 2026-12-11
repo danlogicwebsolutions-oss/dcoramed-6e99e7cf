@@ -1,4 +1,4 @@
-// @ts-nocheck - LAB PARAMS REQUIRED FIX 2026-12-09: fetch lab_test_parameters, block save if any required empty, save to lab_order_results. No auto-navigate after save.
+// @ts-nocheck - LAB PER-TEST FORMATS 2026-12-11: each test has its OWN result format + params + values (Malaria 4, Antenatal 9, FBC 14, Urinalysis 18, Culture = Organism + Sensitivity S/I/R, etc.) + reference ranges + live preview. DB lab_test_parameters still wins when present. Block save if any required empty, save to lab_order_results. No auto-navigate after save.
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -73,30 +73,308 @@ const PARAMETER_SECTION = "TEST PARAMETER VALUES & METRICS";
 // --- FIX 2026-12-09: LAB PARAMS REQUIRED (lab_test_parameters) ---
 // Primary source is DB: lab_test_parameters where test_catalog_id = order test_catalog_id, ordered by display_order.
 // Fallback below is ONLY if DB returns 0 rows (so Malaria 4 / Antenatal 9 still render). DB always wins when present.
+// --- PER-TEST RESULT FORMATS 2026-12-11: EACH TEST HAS ITS OWN FORMAT ---
+// Every test has its OWN result format: different title, method, layout, parameters, units, reference ranges,
+// and its OWN place to add values. No two tests share the same parameter list.
+// DB (lab_test_parameters) still wins when it has rows. Fallback below is used when DB has 0 rows,
+// so each test still shows its own format even if Admin has not set up parameters in DB.
+// Format is chosen by test name (fuzzy match). The saved report is built from these params,
+// so what Lab sees in the editor is exactly what Doctor sees in Completed / Print.
+const TEST_FORMATS: Record<string, { title: string; format: string; method: string; layout: string; hint: string }> = {
+  "malaria parasite": { title: "MALARIA PARASITE (MP) — MICROSCOPY", format: "Microscopy — Parasite Detection", method: "Thick / Thin Blood Film, Giemsa stain, Microscopy", layout: "microscopy", hint: "Look for parasites in blood film. Report Positive / Negative, species, count and density. Density + / ++ / +++ must match count." },
+  "microfilaria": { title: "MICROFILARIA — MICROSCOPY", format: "Microscopy — Filarial Parasite Detection", method: "Night / Day Blood Film, Giemsa stain, Microscopy", layout: "microscopy", hint: "Night blood is best for W. bancrofti. Report species and count per mL." },
+  "full blood count": { title: "FULL BLOOD COUNT (FBC / CBC) — HAEMATOLOGY TABLE", format: "Haematology Table — Cell Counts + Differentials", method: "Automated Haematology Analyser + Manual Differential", layout: "haematology_table", hint: "Fill every count. Differentials must add up to 100%. Hb and PCV must agree (PCV approx Hb x 3)." },
+  "pcv / haemoglobin": { title: "PCV / HAEMOGLOBIN — HAEMATOLOGY", format: "Haematology — Packed Cell Volume + Haemoglobin", method: "Microhaematocrit / Cyanmethaemoglobin", layout: "haematology_table", hint: "PCV and Hb together. PCV approx Hb x 3. Low PCV = anaemia." },
+  "blood group & genotype": { title: "BLOOD GROUP & GENOTYPE — SEROLOGY", format: "Serology — ABO + Rh + Genotype", method: "Tile / Tube Agglutination + Electrophoresis", layout: "serology", hint: "ABO + Rh (D) + Genotype are 3 separate results. Do not mix them." },
+  "antenatal profile": { title: "ANTENATAL PROFILE — COMBINED PANEL", format: "Combined Panel — Haematology + Serology + Urinalysis", method: "Haematology + Serology + Dipstick Urinalysis", layout: "panel", hint: "9 fields: PCV, Hb, Blood Group, Genotype, HIV, Hep B, VDRL, Urine Protein, Urine Glucose." },
+  "urinalysis": { title: "URINALYSIS — DIPSTICK + MICROSCOPY", format: "Dipstick + Urine Microscopy", method: "Dipstick + Centrifuged Urine Microscopy", layout: "dipstick", hint: "Dipstick first (pH, Protein, Glucose, Ketones, Blood...), then Microscopy (Pus cells, RBC, Casts, Crystals)." },
+  "widal test": { title: "WIDAL TEST — TITRE TABLE", format: "Titre Table — Agglutination Titres", method: "Tube / Slide Agglutination", layout: "titre_table", hint: "Report each titre as 1:20, 1:40, 1:80, 1:160, 1:320. O and H separately. Interpretation is required." },
+  "hiv screening": { title: "HIV SCREENING — SEROLOGY", format: "Serology — Rapid Screening + Confirmatory", method: "Rapid Test (Determine / Unigold) + Confirmatory", layout: "serology", hint: "Screening + Confirmatory are separate. Reactive on screening alone is NOT final." },
+  "hepatitis b": { title: "HEPATITIS B (HBsAg) — SEROLOGY", format: "Serology — HBsAg", method: "Rapid / ELISA", layout: "serology", hint: "HBsAg Reactive = Hepatitis B surface antigen present." },
+  "hepatitis c": { title: "HEPATITIS C (Anti-HCV) — SEROLOGY", format: "Serology — Anti-HCV Antibody", method: "Rapid / ELISA", layout: "serology", hint: "Anti-HCV Reactive = exposure to Hepatitis C. Confirm if needed." },
+  "vdrl / syphilis": { title: "VDRL / SYPHILIS — SEROLOGY + TITRE", format: "Serology — VDRL + TPHA", method: "VDRL Slide Test + TPHA", layout: "serology", hint: "VDRL Reactive / Non-Reactive + Titre + TPHA confirmation." },
+  "pregnancy test": { title: "PREGNANCY TEST — URINE / SERUM HCG", format: "Urine Dipstick + Serum Beta-HCG (if done)", method: "Urine hCG Dipstick / Serum Beta-hCG", layout: "serology", hint: "Urine PT Positive / Negative. If Beta-HCG done, enter value in mIU/mL." },
+  "blood sugar": { title: "BLOOD SUGAR — BIOCHEMISTRY", format: "Biochemistry — Glucose (Fasting / Random)", method: "Glucometer / Analyser — Glucose Oxidase", layout: "chemistry_panel", hint: "Say if Fasting or Random and time collected. Fasting normal 70-99 mg/dL, Random <140 mg/dL." },
+  "electrolytes & urea": { title: "ELECTROLYTES & UREA (E&U) / RENAL FUNCTION — BIOCHEMISTRY PANEL", format: "Biochemistry Panel — Electrolytes + Renal", method: "Ion Selective Electrode + Analyser", layout: "chemistry_panel", hint: "Sodium, Potassium, Chloride, Bicarbonate, Urea, Creatinine + eGFR together." },
+  "liver function test": { title: "LIVER FUNCTION TEST (LFT) — BIOCHEMISTRY PANEL", format: "Biochemistry Panel — Liver Enzymes + Proteins", method: "Automated Biochemistry Analyser", layout: "chemistry_panel", hint: "Bilirubin (Total + Direct), ALT, AST, ALP, Protein, Albumin, Globulin." },
+  "lipid profile": { title: "LIPID PROFILE — BIOCHEMISTRY PANEL", format: "Biochemistry Panel — Lipids", method: "Automated Biochemistry Analyser — Fasting Sample", layout: "chemistry_panel", hint: "Fasting sample. Total Cholesterol, Triglycerides, HDL, LDL, VLDL + Ratio." },
+  "sputum afb": { title: "SPUTUM AFB / TB — MICROSCOPY + GENEXPERT", format: "Microscopy — Acid-Fast Bacilli + GeneXpert", method: "Ziehl-Neelsen Stain + GeneXpert (if done)", layout: "microscopy", hint: "Appearance + AFB Result + Grade (Scanty / 1+ / 2+ / 3+). GeneXpert if done." },
+  "stool microscopy": { title: "STOOL MICROSCOPY — MACRO + MICRO", format: "Macroscopy + Microscopy — Ova, Cysts, Parasites", method: "Direct Wet Mount + Microscopy", layout: "microscopy", hint: "Colour, Consistency, Mucus, Blood, then Ova / Cysts / Parasites / Pus cells / RBC." },
+  "urine culture & sensitivity": { title: "URINE CULTURE & SENSITIVITY (MCS) — CULTURE TABLE", format: "Culture — Organism + Colony Count + Sensitivity Table (S/I/R)", method: "Culture on CLED / Blood Agar + Disc Sensitivity", layout: "culture", hint: "One organism per line. Sensitivity: S = Sensitive, I = Intermediate, R = Resistant. Colony count decides significance." },
+  "blood culture": { title: "BLOOD CULTURE & SENSITIVITY — CULTURE TABLE", format: "Culture — Blood Culture + Gram Stain + Sensitivity Table", method: "Blood Culture Bottle + Subculture + Disc Sensitivity", layout: "culture", hint: "Bottle + Gram Stain + Organism + Sensitivity (S/I/R) per antibiotic." },
+  "semen analysis": { title: "SEMEN ANALYSIS — MACRO + MICRO", format: "Macroscopy + Microscopy — Sperm Count + Motility + Morphology", method: "Direct Microscopy + Counting Chamber", layout: "microscopy", hint: "Volume, Liquefaction, pH, Count, Motility (Progressive / Non-progressive / Immotile), Morphology, Pus cells." },
+  "generic": { title: "LABORATORY RESULT — GENERAL", format: "General — Result + Value + Reference", method: "As per test method", layout: "generic", hint: "Enter Result, Value, Unit and Interpretation." },
+};
 const FALLBACK_LAB_PARAMS: Record<string, any[]> = {
   "malaria parasite": [
-    { param_name: "Result", label: "Result", unit: "", allowed_values: ["Positive", "Negative"], is_required: true, display_order: 1 },
-    { param_name: "Species", label: "Species", unit: "", allowed_values: ["P. falciparum", "P. vivax", "P. malariae", "P. ovale", "Mixed"], is_required: true, display_order: 2 },
-    { param_name: "Parasite Count", label: "Parasite Count", unit: "parasites/uL", allowed_values: [], is_required: true, display_order: 3 },
-    { param_name: "Parasite Density", label: "Parasite Density", unit: "", allowed_values: ["+", "++", "+++"], is_required: true, display_order: 4 },
+    { param_name: "Result", label: "Result", unit: "", allowed_values: ["Positive", "Negative"], is_required: true, display_order: 1, reference_range: "Negative" },
+    { param_name: "Species", label: "Species", unit: "", allowed_values: ["P. falciparum", "P. vivax", "P. malariae", "P. ovale", "Mixed"], is_required: true, display_order: 2, reference_range: "-" },
+    { param_name: "Parasite Count", label: "Parasite Count", unit: "parasites/uL", allowed_values: [], is_required: true, display_order: 3, reference_range: "0" },
+    { param_name: "Parasite Density", label: "Parasite Density", unit: "", allowed_values: ["+", "++", "+++"], is_required: true, display_order: 4, reference_range: "-" },
+  ],
+  "microfilaria": [
+    { param_name: "Result", label: "Result", unit: "", allowed_values: ["Positive", "Negative"], is_required: true, display_order: 1, reference_range: "Negative" },
+    { param_name: "Species", label: "Species", unit: "", allowed_values: ["W. bancrofti", "L. loa", "O. volvulus", "M. perstans", "Other"], is_required: true, display_order: 2, reference_range: "-" },
+    { param_name: "Microfilaria Count", label: "Microfilaria Count", unit: "mf/mL", allowed_values: [], is_required: true, display_order: 3, reference_range: "0" },
+    { param_name: "Sample Type", label: "Sample Type", unit: "", allowed_values: ["Night Blood", "Day Blood", "Skin Snip"], is_required: true, display_order: 4, reference_range: "-" },
+    { param_name: "Density", label: "Density", unit: "", allowed_values: ["+", "++", "+++"], is_required: false, display_order: 5, reference_range: "-" },
+  ],
+  "full blood count": [
+    { param_name: "WBC", label: "WBC (White Blood Cells)", unit: "x10^9/L", allowed_values: [], is_required: true, display_order: 1, reference_range: "4.0 - 11.0" },
+    { param_name: "RBC", label: "RBC (Red Blood Cells)", unit: "x10^12/L", allowed_values: [], is_required: true, display_order: 2, reference_range: "4.5 - 5.5 (M) / 3.8 - 4.8 (F)" },
+    { param_name: "Haemoglobin (Hb)", label: "Haemoglobin (Hb)", unit: "g/dL", allowed_values: [], is_required: true, display_order: 3, reference_range: "12 - 16 (M) / 11 - 14 (F)" },
+    { param_name: "PCV", label: "PCV / Haematocrit", unit: "%", allowed_values: [], is_required: true, display_order: 4, reference_range: "36 - 48 (M) / 33 - 42 (F)" },
+    { param_name: "MCV", label: "MCV", unit: "fL", allowed_values: [], is_required: true, display_order: 5, reference_range: "80 - 100" },
+    { param_name: "MCH", label: "MCH", unit: "pg", allowed_values: [], is_required: true, display_order: 6, reference_range: "27 - 33" },
+    { param_name: "MCHC", label: "MCHC", unit: "g/dL", allowed_values: [], is_required: true, display_order: 7, reference_range: "32 - 36" },
+    { param_name: "Platelets", label: "Platelets", unit: "x10^9/L", allowed_values: [], is_required: true, display_order: 8, reference_range: "150 - 400" },
+    { param_name: "Neutrophils", label: "Neutrophils", unit: "%", allowed_values: [], is_required: true, display_order: 9, reference_range: "40 - 75%" },
+    { param_name: "Lymphocytes", label: "Lymphocytes", unit: "%", allowed_values: [], is_required: true, display_order: 10, reference_range: "20 - 45%" },
+    { param_name: "Monocytes", label: "Monocytes", unit: "%", allowed_values: [], is_required: true, display_order: 11, reference_range: "2 - 10%" },
+    { param_name: "Eosinophils", label: "Eosinophils", unit: "%", allowed_values: [], is_required: true, display_order: 12, reference_range: "1 - 6%" },
+    { param_name: "Basophils", label: "Basophils", unit: "%", allowed_values: [], is_required: true, display_order: 13, reference_range: "0 - 1%" },
+    { param_name: "ESR", label: "ESR", unit: "mm/hr", allowed_values: [], is_required: false, display_order: 14, reference_range: "0 - 20" },
+  ],
+  "pcv / haemoglobin": [
+    { param_name: "PCV", label: "PCV", unit: "%", allowed_values: [], is_required: true, display_order: 1, reference_range: "36 - 48 (M) / 33 - 42 (F)" },
+    { param_name: "Haemoglobin (Hb)", label: "Haemoglobin (Hb)", unit: "g/dL", allowed_values: [], is_required: true, display_order: 2, reference_range: "12 - 16 (M) / 11 - 14 (F)" },
+    { param_name: "RBC", label: "RBC", unit: "x10^12/L", allowed_values: [], is_required: false, display_order: 3, reference_range: "4.5 - 5.5" },
+  ],
+  "blood group & genotype": [
+    { param_name: "ABO Blood Group", label: "ABO Blood Group", unit: "", allowed_values: ["A", "B", "O", "AB"], is_required: true, display_order: 1, reference_range: "-" },
+    { param_name: "Rh (D)", label: "Rh (D)", unit: "", allowed_values: ["Positive (+)", "Negative (-)"], is_required: true, display_order: 2, reference_range: "-" },
+    { param_name: "Full Blood Group", label: "Full Blood Group (e.g. O+)", unit: "", allowed_values: ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"], is_required: true, display_order: 3, reference_range: "-" },
+    { param_name: "Genotype", label: "Genotype", unit: "", allowed_values: ["AA", "AS", "SS", "AC", "SC"], is_required: true, display_order: 4, reference_range: "-" },
   ],
   "antenatal profile": [
-    { param_name: "PCV", label: "PCV", unit: "%", allowed_values: [], is_required: true, display_order: 1 },
-    { param_name: "Haemoglobin (Hb)", label: "Haemoglobin (Hb)", unit: "g/dL", allowed_values: [], is_required: true, display_order: 2 },
-    { param_name: "Blood Group", label: "Blood Group", unit: "", allowed_values: ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"], is_required: true, display_order: 3 },
-    { param_name: "Genotype", label: "Genotype", unit: "", allowed_values: ["AA", "AS", "SS", "AC", "SC"], is_required: true, display_order: 4 },
-    { param_name: "HIV", label: "HIV", unit: "", allowed_values: ["Reactive", "Non-Reactive"], is_required: true, display_order: 5 },
-    { param_name: "Hepatitis B (HBsAg)", label: "Hepatitis B (HBsAg)", unit: "", allowed_values: ["Reactive", "Non-Reactive"], is_required: true, display_order: 6 },
-    { param_name: "VDRL/Syphilis", label: "VDRL/Syphilis", unit: "", allowed_values: ["Reactive", "Non-Reactive"], is_required: true, display_order: 7 },
-    { param_name: "Urinalysis-Protein", label: "Urinalysis-Protein", unit: "", allowed_values: ["Nil", "Trace", "+", "++", "+++"], is_required: true, display_order: 8 },
-    { param_name: "Urinalysis-Glucose", label: "Urinalysis-Glucose", unit: "", allowed_values: ["Nil", "Trace", "+", "++", "+++"], is_required: true, display_order: 9 },
+    { param_name: "PCV", label: "PCV", unit: "%", allowed_values: [], is_required: true, display_order: 1, reference_range: "33 - 42 (Pregnancy)" },
+    { param_name: "Haemoglobin (Hb)", label: "Haemoglobin (Hb)", unit: "g/dL", allowed_values: [], is_required: true, display_order: 2, reference_range: "11 - 14" },
+    { param_name: "Blood Group", label: "Blood Group", unit: "", allowed_values: ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"], is_required: true, display_order: 3, reference_range: "-" },
+    { param_name: "Genotype", label: "Genotype", unit: "", allowed_values: ["AA", "AS", "SS", "AC", "SC"], is_required: true, display_order: 4, reference_range: "-" },
+    { param_name: "HIV", label: "HIV", unit: "", allowed_values: ["Reactive", "Non-Reactive"], is_required: true, display_order: 5, reference_range: "Non-Reactive" },
+    { param_name: "Hepatitis B (HBsAg)", label: "Hepatitis B (HBsAg)", unit: "", allowed_values: ["Reactive", "Non-Reactive"], is_required: true, display_order: 6, reference_range: "Non-Reactive" },
+    { param_name: "VDRL/Syphilis", label: "VDRL/Syphilis", unit: "", allowed_values: ["Reactive", "Non-Reactive"], is_required: true, display_order: 7, reference_range: "Non-Reactive" },
+    { param_name: "Urinalysis-Protein", label: "Urinalysis-Protein", unit: "", allowed_values: ["Nil", "Trace", "+", "++", "+++"], is_required: true, display_order: 8, reference_range: "Nil" },
+    { param_name: "Urinalysis-Glucose", label: "Urinalysis-Glucose", unit: "", allowed_values: ["Nil", "Trace", "+", "++", "+++"], is_required: true, display_order: 9, reference_range: "Nil" },
+  ],
+  "urinalysis": [
+    { param_name: "Colour", label: "Colour", unit: "", allowed_values: ["Pale Yellow", "Yellow", "Amber", "Dark Yellow", "Red / Bloody", "Brown", "Colourless"], is_required: true, display_order: 1, reference_range: "Pale Yellow" },
+    { param_name: "Appearance", label: "Appearance", unit: "", allowed_values: ["Clear", "Slightly Cloudy", "Cloudy", "Turbid"], is_required: true, display_order: 2, reference_range: "Clear" },
+    { param_name: "pH", label: "pH", unit: "", allowed_values: ["5.0", "5.5", "6.0", "6.5", "7.0", "7.5", "8.0", "8.5"], is_required: true, display_order: 3, reference_range: "4.5 - 8.0" },
+    { param_name: "Specific Gravity", label: "Specific Gravity", unit: "", allowed_values: [], is_required: true, display_order: 4, reference_range: "1.005 - 1.030" },
+    { param_name: "Protein", label: "Protein", unit: "", allowed_values: ["Nil", "Trace", "+", "++", "+++"], is_required: true, display_order: 5, reference_range: "Nil" },
+    { param_name: "Glucose", label: "Glucose", unit: "", allowed_values: ["Nil", "Trace", "+", "++", "+++"], is_required: true, display_order: 6, reference_range: "Nil" },
+    { param_name: "Ketones", label: "Ketones", unit: "", allowed_values: ["Nil", "Trace", "+", "++", "+++"], is_required: true, display_order: 7, reference_range: "Nil" },
+    { param_name: "Blood", label: "Blood", unit: "", allowed_values: ["Nil", "Trace", "+", "++", "+++"], is_required: true, display_order: 8, reference_range: "Nil" },
+    { param_name: "Bilirubin", label: "Bilirubin", unit: "", allowed_values: ["Nil", "Trace", "+", "++", "+++"], is_required: true, display_order: 9, reference_range: "Nil" },
+    { param_name: "Urobilinogen", label: "Urobilinogen", unit: "", allowed_values: ["Normal", "Increased", "Absent"], is_required: true, display_order: 10, reference_range: "Normal" },
+    { param_name: "Nitrite", label: "Nitrite", unit: "", allowed_values: ["Negative", "Positive"], is_required: true, display_order: 11, reference_range: "Negative" },
+    { param_name: "Leukocytes", label: "Leukocytes", unit: "", allowed_values: ["Negative", "Trace", "+", "++", "+++"], is_required: true, display_order: 12, reference_range: "Negative" },
+    { param_name: "Pus Cells", label: "Pus Cells (Microscopy)", unit: "/HPF", allowed_values: [], is_required: false, display_order: 13, reference_range: "0 - 5 /HPF" },
+    { param_name: "RBC (Microscopy)", label: "RBC (Microscopy)", unit: "/HPF", allowed_values: [], is_required: false, display_order: 14, reference_range: "0 - 3 /HPF" },
+    { param_name: "Epithelial Cells", label: "Epithelial Cells", unit: "", allowed_values: ["Nil", "Few", "Moderate", "Many"], is_required: false, display_order: 15, reference_range: "Few" },
+    { param_name: "Casts", label: "Casts", unit: "", allowed_values: ["Nil", "Hyaline", "Granular", "Cellular", "Waxy"], is_required: false, display_order: 16, reference_range: "Nil" },
+    { param_name: "Crystals", label: "Crystals", unit: "", allowed_values: ["Nil", "Calcium Oxalate", "Uric Acid", "Triple Phosphate", "Other"], is_required: false, display_order: 17, reference_range: "Nil" },
+    { param_name: "Bacteria", label: "Bacteria", unit: "", allowed_values: ["Nil", "Few", "Moderate", "Many"], is_required: false, display_order: 18, reference_range: "Nil" },
+  ],
+  "widal test": [
+    { param_name: "S. Typhi O", label: "S. Typhi O (Somatic)", unit: "titre", allowed_values: ["1:20", "1:40", "1:80", "1:160", "1:320", "1:640"], is_required: true, display_order: 1, reference_range: "< 1:80" },
+    { param_name: "S. Typhi H", label: "S. Typhi H (Flagellar)", unit: "titre", allowed_values: ["1:20", "1:40", "1:80", "1:160", "1:320", "1:640"], is_required: true, display_order: 2, reference_range: "< 1:80" },
+    { param_name: "S. Paratyphi A-H", label: "S. Paratyphi A-H", unit: "titre", allowed_values: ["1:20", "1:40", "1:80", "1:160", "1:320", "Negative"], is_required: true, display_order: 3, reference_range: "< 1:80" },
+    { param_name: "S. Paratyphi B-H", label: "S. Paratyphi B-H", unit: "titre", allowed_values: ["1:20", "1:40", "1:80", "1:160", "1:320", "Negative"], is_required: true, display_order: 4, reference_range: "< 1:80" },
+    { param_name: "Interpretation", label: "Interpretation", unit: "", allowed_values: ["Significant - Typhoid Fever Likely", "Not Significant", "Past Infection / Vaccination", "Inconclusive - Repeat in 7 days"], is_required: true, display_order: 5, reference_range: "-" },
+  ],
+  "hiv screening": [
+    { param_name: "Screening Result", label: "Screening Result", unit: "", allowed_values: ["Reactive", "Non-Reactive"], is_required: true, display_order: 1, reference_range: "Non-Reactive" },
+    { param_name: "Confirmatory Result", label: "Confirmatory Result", unit: "", allowed_values: ["Reactive", "Non-Reactive", "Not Done"], is_required: true, display_order: 2, reference_range: "Non-Reactive" },
+    { param_name: "Method", label: "Method / Kit", unit: "", allowed_values: ["Determine", "Unigold", "Stat-Pak", "ELISA", "Other"], is_required: true, display_order: 3, reference_range: "-" },
+  ],
+  "hepatitis b": [
+    { param_name: "HBsAg Result", label: "HBsAg Result", unit: "", allowed_values: ["Reactive", "Non-Reactive"], is_required: true, display_order: 1, reference_range: "Non-Reactive" },
+    { param_name: "Method", label: "Method", unit: "", allowed_values: ["Rapid", "ELISA"], is_required: true, display_order: 2, reference_range: "-" },
+  ],
+  "hepatitis c": [
+    { param_name: "Anti-HCV Result", label: "Anti-HCV Result", unit: "", allowed_values: ["Reactive", "Non-Reactive"], is_required: true, display_order: 1, reference_range: "Non-Reactive" },
+    { param_name: "Method", label: "Method", unit: "", allowed_values: ["Rapid", "ELISA"], is_required: true, display_order: 2, reference_range: "-" },
+  ],
+  "vdrl / syphilis": [
+    { param_name: "VDRL Result", label: "VDRL Result", unit: "", allowed_values: ["Reactive", "Non-Reactive"], is_required: true, display_order: 1, reference_range: "Non-Reactive" },
+    { param_name: "VDRL Titre", label: "VDRL Titre (if Reactive)", unit: "", allowed_values: ["1:2", "1:4", "1:8", "1:16", "1:32", "Not Applicable"], is_required: false, display_order: 2, reference_range: "-" },
+    { param_name: "TPHA", label: "TPHA (Confirmatory)", unit: "", allowed_values: ["Reactive", "Non-Reactive", "Not Done"], is_required: true, display_order: 3, reference_range: "Non-Reactive" },
+  ],
+  "pregnancy test": [
+    { param_name: "Urine PT Result", label: "Urine Pregnancy Test", unit: "", allowed_values: ["Positive", "Negative"], is_required: true, display_order: 1, reference_range: "Negative" },
+    { param_name: "Beta-HCG (if done)", label: "Beta-HCG (Serum)", unit: "mIU/mL", allowed_values: [], is_required: false, display_order: 2, reference_range: "< 5 (Non-pregnant)" },
+    { param_name: "Method", label: "Method", unit: "", allowed_values: ["Urine Dipstick", "Serum Beta-HCG", "Both"], is_required: true, display_order: 3, reference_range: "-" },
+  ],
+  "blood sugar": [
+    { param_name: "Test Type", label: "Test Type", unit: "", allowed_values: ["Fasting (FBS)", "Random (RBS)", "2hr Post-Prandial"], is_required: true, display_order: 1, reference_range: "-" },
+    { param_name: "Blood Sugar Value", label: "Blood Sugar Value", unit: "mg/dL", allowed_values: [], is_required: true, display_order: 2, reference_range: "Fasting 70 - 99 / Random < 140" },
+    { param_name: "Time Collected", label: "Time Collected", unit: "", allowed_values: [], is_required: false, display_order: 3, reference_range: "-" },
+    { param_name: "Interpretation", label: "Interpretation", unit: "", allowed_values: ["Normal", "Impaired / Pre-diabetic", "Diabetic Range", "Low (Hypoglycaemia)"], is_required: true, display_order: 4, reference_range: "-" },
+  ],
+  "electrolytes & urea": [
+    { param_name: "Sodium (Na+)", label: "Sodium (Na+)", unit: "mmol/L", allowed_values: [], is_required: true, display_order: 1, reference_range: "135 - 145" },
+    { param_name: "Potassium (K+)", label: "Potassium (K+)", unit: "mmol/L", allowed_values: [], is_required: true, display_order: 2, reference_range: "3.5 - 5.5" },
+    { param_name: "Chloride (Cl-)", label: "Chloride (Cl-)", unit: "mmol/L", allowed_values: [], is_required: true, display_order: 3, reference_range: "98 - 106" },
+    { param_name: "Bicarbonate (HCO3-)", label: "Bicarbonate (HCO3-)", unit: "mmol/L", allowed_values: [], is_required: true, display_order: 4, reference_range: "22 - 28" },
+    { param_name: "Urea", label: "Urea", unit: "mmol/L", allowed_values: [], is_required: true, display_order: 5, reference_range: "2.5 - 6.5" },
+    { param_name: "Creatinine", label: "Creatinine", unit: "umol/L", allowed_values: [], is_required: true, display_order: 6, reference_range: "62 - 106 (M) / 44 - 80 (F)" },
+    { param_name: "eGFR", label: "eGFR", unit: "mL/min/1.73m2", allowed_values: [], is_required: false, display_order: 7, reference_range: "> 90" },
+  ],
+  "liver function test": [
+    { param_name: "Total Bilirubin", label: "Total Bilirubin", unit: "umol/L", allowed_values: [], is_required: true, display_order: 1, reference_range: "3 - 21" },
+    { param_name: "Direct Bilirubin", label: "Direct (Conjugated) Bilirubin", unit: "umol/L", allowed_values: [], is_required: true, display_order: 2, reference_range: "0 - 5" },
+    { param_name: "ALT (SGPT)", label: "ALT (SGPT)", unit: "U/L", allowed_values: [], is_required: true, display_order: 3, reference_range: "7 - 40" },
+    { param_name: "AST (SGOT)", label: "AST (SGOT)", unit: "U/L", allowed_values: [], is_required: true, display_order: 4, reference_range: "10 - 40" },
+    { param_name: "ALP", label: "ALP", unit: "U/L", allowed_values: [], is_required: true, display_order: 5, reference_range: "44 - 147" },
+    { param_name: "Total Protein", label: "Total Protein", unit: "g/L", allowed_values: [], is_required: true, display_order: 6, reference_range: "60 - 80" },
+    { param_name: "Albumin", label: "Albumin", unit: "g/L", allowed_values: [], is_required: true, display_order: 7, reference_range: "35 - 50" },
+    { param_name: "Globulin", label: "Globulin", unit: "g/L", allowed_values: [], is_required: true, display_order: 8, reference_range: "20 - 35" },
+  ],
+  "lipid profile": [
+    { param_name: "Total Cholesterol", label: "Total Cholesterol", unit: "mg/dL", allowed_values: [], is_required: true, display_order: 1, reference_range: "< 200" },
+    { param_name: "Triglycerides", label: "Triglycerides", unit: "mg/dL", allowed_values: [], is_required: true, display_order: 2, reference_range: "< 150" },
+    { param_name: "HDL Cholesterol", label: "HDL Cholesterol", unit: "mg/dL", allowed_values: [], is_required: true, display_order: 3, reference_range: "> 40 (M) / > 50 (F)" },
+    { param_name: "LDL Cholesterol", label: "LDL Cholesterol", unit: "mg/dL", allowed_values: [], is_required: true, display_order: 4, reference_range: "< 100" },
+    { param_name: "VLDL", label: "VLDL", unit: "mg/dL", allowed_values: [], is_required: false, display_order: 5, reference_range: "2 - 30" },
+    { param_name: "Chol/HDL Ratio", label: "Chol / HDL Ratio", unit: "", allowed_values: [], is_required: false, display_order: 6, reference_range: "< 5" },
+  ],
+  "sputum afb": [
+    { param_name: "Appearance", label: "Appearance", unit: "", allowed_values: ["Mucoid", "Mucopurulent", "Purulent", "Bloody", "Salivary"], is_required: true, display_order: 1, reference_range: "-" },
+    { param_name: "AFB Result", label: "AFB Result", unit: "", allowed_values: ["Positive", "Negative"], is_required: true, display_order: 2, reference_range: "Negative" },
+    { param_name: "AFB Grade", label: "AFB Grade", unit: "", allowed_values: ["Scanty", "1+", "2+", "3+", "Not Applicable"], is_required: true, display_order: 3, reference_range: "-" },
+    { param_name: "GeneXpert", label: "GeneXpert (if done)", unit: "", allowed_values: ["MTB Detected", "MTB Not Detected", "Not Done"], is_required: false, display_order: 4, reference_range: "MTB Not Detected" },
+    { param_name: "Rifampicin Resistance", label: "Rifampicin Resistance", unit: "", allowed_values: ["Sensitive", "Resistant", "Not Applicable", "Not Done"], is_required: false, display_order: 5, reference_range: "-" },
+  ],
+  "stool microscopy": [
+    { param_name: "Colour", label: "Colour", unit: "", allowed_values: ["Brown", "Yellow", "Green", "Black / Tarry", "Bloody", "Pale"], is_required: true, display_order: 1, reference_range: "Brown" },
+    { param_name: "Consistency", label: "Consistency", unit: "", allowed_values: ["Formed", "Semi-Formed", "Loose", "Watery"], is_required: true, display_order: 2, reference_range: "Formed" },
+    { param_name: "Mucus", label: "Mucus", unit: "", allowed_values: ["Nil", "Present", "Excess"], is_required: true, display_order: 3, reference_range: "Nil" },
+    { param_name: "Blood", label: "Blood", unit: "", allowed_values: ["Nil", "Present", "Occult"], is_required: true, display_order: 4, reference_range: "Nil" },
+    { param_name: "Ova", label: "Ova", unit: "", allowed_values: ["Nil", "Ascaris", "Hookworm", "Trichuris", "Taenia", "Schistosoma", "Other"], is_required: true, display_order: 5, reference_range: "Nil" },
+    { param_name: "Cysts", label: "Cysts", unit: "", allowed_values: ["Nil", "Entamoeba histolytica", "Giardia lamblia", "Other"], is_required: true, display_order: 6, reference_range: "Nil" },
+    { param_name: "Parasites Seen", label: "Parasites Seen", unit: "", allowed_values: ["Nil", "Entamoeba histolytica (Trophozoites)", "Giardia", "Other"], is_required: true, display_order: 7, reference_range: "Nil" },
+    { param_name: "Pus Cells", label: "Pus Cells", unit: "/HPF", allowed_values: [], is_required: false, display_order: 8, reference_range: "0 - 5" },
+    { param_name: "RBC", label: "RBC", unit: "/HPF", allowed_values: [], is_required: false, display_order: 9, reference_range: "0 - 3" },
+  ],
+  "urine culture & sensitivity": [
+    { param_name: "Organism Isolated", label: "Organism Isolated", unit: "", allowed_values: ["No Growth", "E. coli", "Klebsiella", "Proteus", "Pseudomonas", "Staphylococcus aureus", "Enterococcus", "Candida", "Mixed Growth"], is_required: true, display_order: 1, reference_range: "No Growth" },
+    { param_name: "Colony Count", label: "Colony Count", unit: "CFU/mL", allowed_values: ["< 10,000", "10,000 - 100,000", "> 100,000", "Not Applicable"], is_required: true, display_order: 2, reference_range: "< 10,000" },
+    { param_name: "Sensitivity - Augmentin", label: "Sensitivity - Augmentin", unit: "", allowed_values: ["S", "I", "R", "Not Tested"], is_required: false, display_order: 3, reference_range: "S = Sensitive" },
+    { param_name: "Sensitivity - Ciprofloxacin", label: "Sensitivity - Ciprofloxacin", unit: "", allowed_values: ["S", "I", "R", "Not Tested"], is_required: false, display_order: 4, reference_range: "S = Sensitive" },
+    { param_name: "Sensitivity - Nitrofurantoin", label: "Sensitivity - Nitrofurantoin", unit: "", allowed_values: ["S", "I", "R", "Not Tested"], is_required: false, display_order: 5, reference_range: "S = Sensitive" },
+    { param_name: "Sensitivity - Gentamicin", label: "Sensitivity - Gentamicin", unit: "", allowed_values: ["S", "I", "R", "Not Tested"], is_required: false, display_order: 6, reference_range: "S = Sensitive" },
+    { param_name: "Sensitivity - Ceftriaxone", label: "Sensitivity - Ceftriaxone", unit: "", allowed_values: ["S", "I", "R", "Not Tested"], is_required: false, display_order: 7, reference_range: "S = Sensitive" },
+    { param_name: "Sensitivity - Ofloxacin", label: "Sensitivity - Ofloxacin", unit: "", allowed_values: ["S", "I", "R", "Not Tested"], is_required: false, display_order: 8, reference_range: "S = Sensitive" },
+    { param_name: "Interpretation", label: "Interpretation", unit: "", allowed_values: ["Significant Bacteriuria - Treat", "Contamination - Repeat", "No Significant Growth", "Mixed Growth - Repeat"], is_required: true, display_order: 9, reference_range: "-" },
+  ],
+  "blood culture": [
+    { param_name: "Bottle / Sample", label: "Bottle / Sample", unit: "", allowed_values: ["Aerobic Bottle", "Anaerobic Bottle", "Both Bottles"], is_required: true, display_order: 1, reference_range: "-" },
+    { param_name: "Gram Stain", label: "Gram Stain", unit: "", allowed_values: ["Gram Positive Cocci", "Gram Negative Rods", "Gram Positive Rods", "Yeast", "No Organism Seen"], is_required: true, display_order: 2, reference_range: "No Organism Seen" },
+    { param_name: "Organism Isolated", label: "Organism Isolated", unit: "", allowed_values: ["No Growth", "Staphylococcus aureus", "E. coli", "Klebsiella", "Salmonella Typhi", "Pseudomonas", "Enterococcus", "Candida", "Other"], is_required: true, display_order: 3, reference_range: "No Growth" },
+    { param_name: "Sensitivity - Ciprofloxacin", label: "Sensitivity - Ciprofloxacin", unit: "", allowed_values: ["S", "I", "R", "Not Tested"], is_required: false, display_order: 4, reference_range: "S = Sensitive" },
+    { param_name: "Sensitivity - Gentamicin", label: "Sensitivity - Gentamicin", unit: "", allowed_values: ["S", "I", "R", "Not Tested"], is_required: false, display_order: 5, reference_range: "S = Sensitive" },
+    { param_name: "Sensitivity - Ceftriaxone", label: "Sensitivity - Ceftriaxone", unit: "", allowed_values: ["S", "I", "R", "Not Tested"], is_required: false, display_order: 6, reference_range: "S = Sensitive" },
+    { param_name: "Sensitivity - Augmentin", label: "Sensitivity - Augmentin", unit: "", allowed_values: ["S", "I", "R", "Not Tested"], is_required: false, display_order: 7, reference_range: "S = Sensitive" },
+  ],
+  "semen analysis": [
+    { param_name: "Volume", label: "Volume", unit: "mL", allowed_values: [], is_required: true, display_order: 1, reference_range: "1.5 - 5.0" },
+    { param_name: "Colour", label: "Colour", unit: "", allowed_values: ["Whitish-Grey", "Yellowish", "Reddish / Bloody"], is_required: true, display_order: 2, reference_range: "Whitish-Grey" },
+    { param_name: "Liquefaction Time", label: "Liquefaction Time", unit: "mins", allowed_values: [], is_required: true, display_order: 3, reference_range: "< 60" },
+    { param_name: "pH", label: "pH", unit: "", allowed_values: [], is_required: true, display_order: 4, reference_range: "7.2 - 8.0" },
+    { param_name: "Sperm Count", label: "Sperm Count", unit: "million/mL", allowed_values: [], is_required: true, display_order: 5, reference_range: "> 15" },
+    { param_name: "Progressive Motility", label: "Progressive Motility", unit: "%", allowed_values: [], is_required: true, display_order: 6, reference_range: "> 32%" },
+    { param_name: "Non-Progressive Motility", label: "Non-Progressive Motility", unit: "%", allowed_values: [], is_required: false, display_order: 7, reference_range: "-" },
+    { param_name: "Immotile", label: "Immotile", unit: "%", allowed_values: [], is_required: false, display_order: 8, reference_range: "-" },
+    { param_name: "Normal Morphology", label: "Normal Morphology", unit: "%", allowed_values: [], is_required: true, display_order: 9, reference_range: "> 4%" },
+    { param_name: "Pus Cells", label: "Pus Cells", unit: "/HPF", allowed_values: [], is_required: false, display_order: 10, reference_range: "0 - 5" },
+  ],
+  "generic": [
+    { param_name: "Result", label: "Result", unit: "", allowed_values: ["Positive", "Negative", "Normal", "Abnormal"], is_required: true, display_order: 1, reference_range: "-" },
+    { param_name: "Value", label: "Value", unit: "", allowed_values: [], is_required: true, display_order: 2, reference_range: "-" },
+    { param_name: "Interpretation", label: "Interpretation", unit: "", allowed_values: ["Normal", "Abnormal - See Remarks", "Borderline"], is_required: true, display_order: 3, reference_range: "-" },
   ],
 };
-function fallbackParamsForTest(testName: string): any[] {
+function testKeyFor(testName: string): string {
   const k = String(testName || "").toLowerCase().trim();
-  if (k.includes("malaria")) return FALLBACK_LAB_PARAMS["malaria parasite"];
-  if (k.includes("antenatal")) return FALLBACK_LAB_PARAMS["antenatal profile"];
-  return [];
+  if (!k) return "generic";
+  if (k.includes("microfilaria") || k.includes("filaria") || k === "mf") return "microfilaria";
+  if (k.includes("antenatal")) return "antenatal profile";
+  if (k.includes("full blood") || k.includes("fbc") || k.includes("cbc") || k.includes("complete blood")) return "full blood count";
+  if (k.includes("blood group") || k.includes("genotype") || k.includes("blood grouping") || k.includes("abo")) return "blood group & genotype";
+  if (k.includes("urine culture") || k.includes("urine mcs") || k === "mcs" || (k.includes("culture") && k.includes("urine"))) return "urine culture & sensitivity";
+  if (k.includes("blood culture")) return "blood culture";
+  if (k.includes("urinalysis") || k.includes("urine analysis") || k.includes("urine microscopy") || k === "urine test") return "urinalysis";
+  if (k.includes("widal") || k.includes("typhoid") || k.includes("salmonella")) return "widal test";
+  if (k.includes("hiv")) return "hiv screening";
+  if (k.includes("hepatitis b") || k.includes("hbsag") || k.includes("hbv")) return "hepatitis b";
+  if (k.includes("hepatitis c") || k.includes("hcv") || k.includes("anti-hcv")) return "hepatitis c";
+  if (k.includes("vdrl") || k.includes("syphilis") || k.includes("rpr") || k.includes("tpha")) return "vdrl / syphilis";
+  if (k.includes("pregnancy") || k.includes("beta hcg") || k.includes("beta-hcg") || k.includes("hcg") || k.includes("urine pt") || k === "pt") return "pregnancy test";
+  if (k.includes("blood sugar") || k.includes("fasting") || k.includes("random blood") || k.includes("fbs") || k.includes("rbs") || k.includes("glucose")) return "blood sugar";
+  if (k.includes("electrolyte") || k.includes("renal") || k.includes("kidney") || k.includes("e&u") || k.includes("e/u") || (k.includes("urea") && !k.includes("urinalysis"))) return "electrolytes & urea";
+  if (k.includes("liver") || k.includes("lft")) return "liver function test";
+  if (k.includes("lipid") || k.includes("cholesterol")) return "lipid profile";
+  if (k.includes("sputum") || k.includes("afb") || k.includes("gene") || k.includes("tuberculosis") || k.includes(" tb")) return "sputum afb";
+  if (k.includes("stool") || k.includes("faecal") || k.includes("fecal")) return "stool microscopy";
+  if (k.includes("semen") || k.includes("seminal") || k.includes("sperm")) return "semen analysis";
+  if (k.includes("malaria") || k.includes("blood film") || k.includes("parasite") || k.includes("mp")) return "malaria parasite";
+  if (k.includes("pcv") || k.includes("haemoglobin") || k.includes("hemoglobin") || k.includes("haematocrit") || k.includes(" hb")) return "pcv / haemoglobin";
+  return "generic";
+}
+function formatForTest(testName: string): { title: string; format: string; method: string; layout: string; hint: string } {
+  const key = testKeyFor(testName);
+  return TEST_FORMATS[key] || TEST_FORMATS["generic"];
+}
+function fallbackParamsForTest(testName: string): any[] {
+  const key = testKeyFor(testName);
+  return FALLBACK_LAB_PARAMS[key] || FALLBACK_LAB_PARAMS["generic"];
+}
+function buildFormattedResult(testName: string, params: any[], values: Record<string, string>): string {
+  const fmt = formatForTest(testName);
+  const lines: string[] = [];
+  lines.push("FORMAT: " + fmt.format);
+  lines.push("METHOD: " + fmt.method);
+  lines.push("TEST: " + fmt.title);
+  lines.push("");
+  const list = (params && params.length) ? params : fallbackParamsForTest(testName);
+  const sens: string[] = [];
+  const main: string[] = [];
+  for (const p of list) {
+    const key = p.param_name || p.name;
+    const label = p.label || key;
+    const v = String((values && values[key]) || "").trim();
+    const unit = p.unit ? " " + p.unit : "";
+    const ref = (p.reference_range || p.ref_range || "") ? " (Ref: " + (p.reference_range || p.ref_range) + ")" : "";
+    const line = label + ": " + (v || "-") + unit + ref;
+    if (String(label).toLowerCase().includes("sensitivity")) sens.push(line);
+    else main.push(line);
+  }
+  for (const l of main) lines.push(l);
+  if (sens.length) { lines.push(""); lines.push("SENSITIVITY (S = Sensitive, I = Intermediate, R = Resistant):"); for (const s of sens) lines.push("  " + s); }
+  return lines.join("\n");
+}
+function parseParamValuesFromReport(reportBody: string, params: any[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!reportBody || !params || !params.length) return out;
+  const lines = String(reportBody).split("\n");
+  for (const p of params) {
+    const key = p.param_name || p.name;
+    const label = String(p.label || key).toLowerCase();
+    for (const raw of lines) {
+      const line = String(raw).trim();
+      if (!line || !line.toLowerCase().includes(label)) continue;
+      const colon = line.indexOf(":");
+      if (colon < 0) continue;
+      let val = line.slice(colon + 1).trim();
+      const refIdx = val.indexOf(" (Ref:");
+      if (refIdx >= 0) val = val.slice(0, refIdx).trim();
+      if (p.unit && val.endsWith(" " + p.unit)) val = val.slice(0, -(p.unit.length + 1)).trim();
+      if (val && val !== "-") { out[key] = val; break; }
+    }
+  }
+  return out;
 }
 
 const REMARKS_SECTION = "PATHOLOGIST REMARKS & CLINICAL INTERPRETATION";
@@ -372,10 +650,23 @@ function HospitalLab() {
         if (!params.length) params = fallbackParamsForTest(testName);
         if (!cancelled) {
           setLabRequiredParams(params);
-          // Keep existing values if editing same test, else reset
+          // PER-TEST EDIT: when editing a Completed result, refill this test's boxes from its saved report
+          // so Lab sees the old values in the right places. For a new entry, start blank (no leak from previous test).
+          let parsed: Record<string, string> = {};
+          try {
+            if (editingCompleted && selectedOrder && selectedOrder.results) {
+              const secs = splitTestSections(selectedOrder.results);
+              const found = secs.find((s: any) => s.testName === testName) || secs[0];
+              const body = found ? found.body : String(selectedOrder.results || "");
+              const sec = reportSections(body);
+              const toParse = (sec.parameters || body || "") + "\n" + (sec.remarks || "");
+              parsed = parseParamValuesFromReport(toParse, params);
+              if (!Object.keys(parsed).length) parsed = parseParamValuesFromReport(body, params);
+            }
+          } catch {}
           setLabParamValues((prev) => {
             const next: Record<string, string> = {};
-            for (const p of params) { const key = p.param_name || p.name; if (key) next[key] = prev[key] || ""; }
+            for (const p of params) { const key = p.param_name || p.name; if (key) next[key] = parsed[key] || (editingCompleted ? (prev[key] || "") : ""); }
             return next;
           });
         }
@@ -383,7 +674,7 @@ function HospitalLab() {
     };
     void loadParams();
     return () => { cancelled = true; };
-  }, [selectedOrder, selectedTest]);
+  }, [selectedOrder, selectedTest, editingCompleted]);
   const [uploading, setUploading] = useState(false);
   const [myProfile, setMyProfile] = useState<any | null>(null);
   const [staffNames, setStaffNames] = useState<Record<string, string>>({});
@@ -706,7 +997,17 @@ function HospitalLab() {
       const thisTest = selectedTest ?? selectedOrder.tests.join(", ");
       const alreadySent = editingCompleted && !selectedTest ? [] : sentTestsOf(selectedOrder);
       const footer = "\n\nPREPARED AND SENT BY: " + myName + " (" + myRole + ") on " + new Date().toLocaleString("en-NG");
-      const safeValues = labValues.trim() ? labValues.trim() : "No values entered - see remarks.";
+      // PER-TEST FORMAT: save in THIS test's format, not a generic blob. Build from param boxes.
+      // If Lab also typed in the free-text box, append it as ADDITIONAL NOTES (only if not already in formatted text).
+      const formattedFromParams = labRequiredParams && labRequiredParams.length ? buildFormattedResult(thisTest, labRequiredParams, labParamValues) : "";
+      const extraNotes = labValues.trim() ? labValues.trim() : "";
+      let safeValues = "";
+      if (formattedFromParams) {
+        safeValues = formattedFromParams;
+        if (extraNotes && !formattedFromParams.includes(extraNotes.slice(0, 30))) safeValues += "\n\nADDITIONAL NOTES:\n" + extraNotes;
+      } else {
+        safeValues = extraNotes || "No values entered - see remarks.";
+      }
       const thisSection = "=== TEST: " + thisTest + " ===\n" + PARAMETER_SECTION + "\n" + safeValues + "\n\n" + REMARKS_SECTION + "\n" + pathologistRemarks.trim() + footer;
       const cleaned = filterSentSections((selectedOrder.results ?? "").trim(), selectedOrder.tests, thisTest);
       let report = thisSection;
@@ -1275,8 +1576,10 @@ function HospitalLab() {
                     <div className="min-w-[760px] p-3">
                       {selectedOrder ? (<div className="rounded-2xl p-4 mb-4" style={{ backgroundColor: "#FFFBEB", border: "2px solid #F59E0B" }}>
                   <p className="text-sm font-black" style={{ color: "#92400E" }}>REQUIRED PARAMETERS - {selectedTest || (selectedOrder.tests && selectedOrder.tests[0]) || "Test"} {labParamsLoading ? "(Loading...)" : ""}</p>
-                  <p className="text-xs font-bold mt-1" style={{ color: "#78350F" }}>Fill ALL {labRequiredParams.length} field(s). Save is blocked until every required field is filled. Malaria = 4 fields. Antenatal Profile = 9 fields.</p>
-                  {labRequiredParams.length === 0 && !labParamsLoading ? <p className="text-xs font-bold mt-2" style={{ color: "#92400E" }}>No parameters found in lab_test_parameters for this test - using fallback if Malaria / Antenatal. If this is another test, fill the general result below.</p> : null}
+                  <p className="text-xs font-black mt-1" style={{ color: "#7C2D12" }}>FORMAT: {formatForTest(selectedTest || (selectedOrder.tests && selectedOrder.tests[0]) || "").format} | METHOD: {formatForTest(selectedTest || (selectedOrder.tests && selectedOrder.tests[0]) || "").method}</p>
+                  <p className="text-xs font-bold mt-1" style={{ color: "#78350F" }}>{formatForTest(selectedTest || (selectedOrder.tests && selectedOrder.tests[0]) || "").hint}</p>
+                  <p className="text-xs font-bold mt-1" style={{ color: "#78350F" }}>Fill ALL {labRequiredParams.length} field(s) below - each test has its OWN boxes. Save is blocked until every * required field is filled. Malaria = 4, Antenatal = 9, FBC = 14, Urinalysis = 18, Culture = Organism + Sensitivity table.</p>
+                  {labRequiredParams.length === 0 && !labParamsLoading ? <p className="text-xs font-bold mt-2" style={{ color: "#92400E" }}>No parameters found in lab_test_parameters for this test - using this test's own fallback format below. If this is a new test, ask Admin to add its parameters in lab_test_parameters.</p> : null}
                   <div className="grid gap-3 mt-3 sm:grid-cols-2">
                     {labRequiredParams.map((p: any) => {
                       const key = p.param_name || p.name;
@@ -1284,7 +1587,8 @@ function HospitalLab() {
                       const val = labParamValues[key] || "";
                       return (
                         <div key={key} className="rounded-xl p-3" style={{ backgroundColor: "#FFFFFF", border: "1px solid #FCD34D" }}>
-                          <label className="block text-xs font-black" style={{ color: "#000000" }}>{p.label || key}{p.unit ? " [" + p.unit + "]" : ""}{p.is_required ? " *" : ""}</label>
+                          <label className="block text-xs font-black" style={{ color: "#000000" }}>{p.label || key}{p.unit ? " [" + p.unit + "]" : ""}{p.is_required ? " *" : " (Optional)"}</label>
+                          {(p.reference_range || p.ref_range) ? <span className="block text-[11px] font-bold mt-0.5" style={{ color: "#475569" }}>Ref: {p.reference_range || p.ref_range}</span> : null}
                           {allowed.length ? (
                             <select value={val} onChange={(e) => setLabParamValues((prev) => ({ ...prev, [key]: e.target.value }))} className="mt-1 w-full h-10 rounded-xl border px-2 text-sm font-bold" style={{ backgroundColor: "#FFFFFF", color: "#000000" }}>
                               <option value="">Select {key}...</option>
@@ -1299,6 +1603,7 @@ function HospitalLab() {
                     })}
                   </div>
                   {labRequiredParams.length > 0 ? (<p className="text-xs font-black mt-3" style={{ color: "#92400E" }}>Missing: {labRequiredParams.filter((p: any) => p.is_required && !String(labParamValues[p.param_name || p.name] || "").trim()).map((p: any) => p.param_name || p.name).join(", ") || "None - ready to save"}</p>) : null}
+                  {labRequiredParams.length > 0 ? (<div className="rounded-xl p-3 mt-3" style={{ backgroundColor: "#FFFFFF", border: "1px solid #BFDBFE" }}><p className="text-xs font-black" style={{ color: "#0056D2" }}>LIVE PREVIEW - How this result will be saved / printed for {selectedTest || (selectedOrder.tests && selectedOrder.tests[0]) || "this test"}:</p><pre className="whitespace-pre-wrap font-mono text-[12px] leading-relaxed mt-2" style={{ color: "#0F172A" }}>{buildFormattedResult(selectedTest || (selectedOrder.tests && selectedOrder.tests[0]) || "", labRequiredParams, labParamValues)}</pre></div>) : null}
                 </div>) : null}
                 {selectedOrder ? <HospitalLabResults key={selectedOrder.id + "-" + editInstance} tests={selectedTest ? [selectedTest] : selectedOrder.tests} initialReport={labValues} onChange={(report, complete) => { setLabValues(report); setParametersComplete(complete); }} /> : null}
                     </div>
