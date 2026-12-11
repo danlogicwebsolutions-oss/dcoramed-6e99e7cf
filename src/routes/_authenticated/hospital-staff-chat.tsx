@@ -1,222 +1,370 @@
-// @ts-nocheck -- schema drift from externally added code; see roadmap
-import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { AppSidebar } from "@/components/app-sidebar";
-import { useAuth, ROLE_LABEL, type AppRole } from "@/hooks/use-auth";
-import { Loader2, Search } from "lucide-react";
-import { NotificationBell } from "@/components/notification-bell";
-import logo from "@/assets/dcoramed-logo.png";
+// @ts-nocheck
+import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { toast } from "sonner";
-import { ensureValidSession, hardSignOut } from "@/lib/session-guard";
-import { verifyAuthSession } from "@/lib/auth-verify.functions";
-import { AccountPhotoDialog } from "@/components/account-photo-dialog";
-import { ProfileAvatar } from "@/components/profile-avatar";
-import { useHospitalAccount } from "@/hooks/use-hospital-account";
-import { WorkspaceNavigationProvider } from "@/components/workspace-navigation";
+import { useAuth } from "@/hooks/use-auth";
 import { useHospital } from "@/hooks/use-hospital";
-import { canAccessHospitalStation, HOSPITAL_STATIONS } from "@/lib/hospital-access";
+import { toast } from "sonner";
+import { ArrowLeft, CheckCheck, MessagesSquare, RefreshCw, Search, Send, UserRound } from "lucide-react";
 
-const HOSPITAL_BLOCKED = ["/provider-onboarding", "/credentials", "/earnings", "/email-preferences", "/audit-logs", "/availability", "/booking-inbox", "/appointments", "/performance"];
-
-export const Route = createFileRoute("/_authenticated")({
-  ssr: false,
-  component: AuthenticatedLayout,
+export const Route = createFileRoute("/_authenticated/hospital-staff-chat")({
+  head: () => ({
+    meta: [
+      { title: "Staff Chat — D-Coramed" },
+      { name: "description", content: "Chat with hospital staff." },
+      { property: "og:title", content: "Staff Chat — D-Coramed" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: StaffChat,
 });
 
-// Shared routes accessible across all signed-in sessions
-const SHARED = ["/my-profile", "/profile", "/email-preferences", "/disputes", "/audit-logs", "/messages", "/hospital-join", "/workflow-guide"];
+type Any = Record<string, any>;
 
-// STAFF CHAT IS FOR ALL HOSPITAL STAFF - NOT JUST ADMIN / DOCTOR.
-// BUG: "/hospital-staff-chat" was missing from EVERY ROLE_ALLOW list below, so the guard below
-// did toast.error("Unauthorized route access redirected.") + redirect for every role that clicked it.
-// FIX: it + Completed Injections are added to every non-patient role below, AND they get an explicit bypass in the guard
-// (see isStaffChatForStaff) so a future role / job_role can never bounce on it again.
-// Patient is deliberately NOT given Staff Chat - patient is not hospital staff.
-const STAFF_CHAT = "/hospital-staff-chat";
-const COMPLETED_INJECTIONS = "/hospital-injections-completed";
+function initials(name?: string | null) {
+  const s = String(name || "?").trim() || "?";
+  return s.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]?.toUpperCase()).join("") || "?";
+}
+function fmtTime(iso?: string | null) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" });
+}
+function fmtDay(iso?: string | null) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const today = new Date();
+  const sameDay = d.toDateString() === today.toDateString();
+  if (sameDay) return "Today";
+  const y = new Date(today); y.setDate(today.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return "Yesterday";
+  return d.toLocaleDateString("en-NG", { day: "2-digit", month: "short", year: "numeric" });
+}
+// hospital_staff_messages schema drift: accept every column name variant.
+function msgSender(m: Any) { return m.sender_id ?? m.sender_user_id ?? m.from_user_id ?? m.sender ?? m.from_id ?? null; }
+function msgReceiver(m: Any) { return m.receiver_id ?? m.receiver_user_id ?? m.recipient_id ?? m.to_user_id ?? m.receiver ?? m.to_id ?? null; }
+function msgText(m: Any) { return String(m.message ?? m.content ?? m.body ?? m.text ?? "").trim(); }
+function msgTime(m: Any) { return m.created_at ?? m.createdAt ?? m.sent_at ?? null; }
+function staffUserId(s: Any) { return s.user_id ?? s.userId ?? s.auth_user_id ?? null; }
+function staffName(s: Any) { return s.full_name ?? s.name ?? s.display_name ?? "Staff"; }
+function staffRole(s: Any) { return s.job_role ?? s.jobRole ?? s.role ?? s.position ?? s.designation ?? ""; }
+function staffDept(s: Any) { return s.department ?? s.department_name ?? s.dept ?? ""; }
 
-// Strict role -> allowed URL prefixes.
-const ROLE_ALLOW: Record<AppRole, string[]> = {
-  patient: [...SHARED, "/dashboard", "/booking", "/book-consult", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/payment-success", "/download-records", "/consult", "/access-logs", "/hmo-claims", "/hospital-care", "/my-wallet"],
-  doctor: [...SHARED, "/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/lab-orders", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/records", "/hospital-doctor", "/hospital-doctor-dashboard", "/hospital-oxygen", "/hospital-admissions", "/hospital-patients", STAFF_CHAT, COMPLETED_INJECTIONS],
-  nurse: [...SHARED, "/dashboard", "/hospital-nurse-dashboard", "/hospital-patients", "/appointments", "/patients", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/hospital-nurse", "/hospital-injections", "/hospital-oxygen", "/hospital-admissions", STAFF_CHAT, COMPLETED_INJECTIONS],
-  hospital_admin: [...SHARED, "/dashboard", "/hospital", "/hospital-admin", "/hospital-modules", "/hmo-tariffs", "/it", "/it-admin", "/system", "/system-admin", "/admin", "/admin-hospitals", "/hospital-branding", "/hospital-reception", "/hospital-nurse", "/hospital-injections", "/hospital-doctor", "/hospital-doctor-dashboard", "/hospital-diagnostics", "/hospital-radiology", "/hospital-pharmacy", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/hospital-cashier", "/hospital-it", "/hospital-it-dashboard", "/appointments", "/patients", "/earnings", "/provider-onboarding", "/credentials", "/hmo-claims", "/hospital-oxygen", "/hospital-admissions", "/admin/wallets", "/reports/wallets", "/wallet-reports", "/my-wallet", "/workflow-guide", "/system-status", "/auth-health", STAFF_CHAT, COMPLETED_INJECTIONS],
-  hospital_staff: [...SHARED, "/hospital-nurse-dashboard", "/hospital-reception", "/patients", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/hospital-cashier", "/hospital-oxygen", "/hospital-admissions", "/hospital-nurse", "/hospital-injections", "/hospital-doctor", "/hospital-diagnostics", "/hospital-pharmacy", "/hmo-tariffs", STAFF_CHAT, COMPLETED_INJECTIONS],
-  pharmacy_admin: [...SHARED, "/dashboard", "/pharmacy", "/inventory", "/prescriptions", "/earnings", "/provider-onboarding", "/credentials", "/hospital-pharmacy", "/hmo-claims", "/hmo-tariffs", "/hospital-oxygen", STAFF_CHAT, COMPLETED_INJECTIONS],
-  lab_admin: [...SHARED, "/dashboard", "/lab-orders", "/inventory", "/earnings", "/provider-onboarding", "/credentials", "/hospital-diagnostics", "/hmo-claims", "/hmo-tariffs", STAFF_CHAT, COMPLETED_INJECTIONS],
-  hmo_admin: [...SHARED, "/dashboard", "/hmo-claims", "/hmo-tariffs", "/earnings", "/provider-onboarding", "/credentials", "/payments", STAFF_CHAT, COMPLETED_INJECTIONS],
-  platform_admin: [...SHARED, "/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-emails", "/admin-onboarding", "/access-logs", "/system-status", "/auth-health", "/privacy-and-terms-and-compliance", "/go-live", "/hmo-claims", "/hmo-tariffs", "/hospital", "/hospital-admin", "/admin-hospitals", "/hospital-modules", STAFF_CHAT, COMPLETED_INJECTIONS],
-  radiology_admin: [...SHARED, "/dashboard", "/hospital-radiology", "/patients", "/lab-orders", "/hospital", "/hospital-doctor", "/hospital-doctor-dashboard", STAFF_CHAT, COMPLETED_INJECTIONS],
-  it_admin: [...SHARED, "/dashboard", "/hospital-it", "/hospital-it-dashboard", "/system-status", "/hospital", "/hospital-admin", STAFF_CHAT, COMPLETED_INJECTIONS],
-};
+function StaffChat() {
+  const ctx = useHospital();
+  const { user } = useAuth();
+  const hospitalId = ctx.hospital?.id ?? null;
+  const [myStaff, setMyStaff] = useState<Any | null>(null);
+  const [myStaffChecked, setMyStaffChecked] = useState(false);
+  const [staffList, setStaffList] = useState<Any[]>([]);
+  const [staffLoading, setStaffLoading] = useState(false);
+  const [search, setSearch] = useState("");
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Any[]>([]);
+  const [msgLoading, setMsgLoading] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const selectedUserIdRef = useRef<string | null>(null);
+  selectedUserIdRef.current = selectedUserId;
 
-const ROLE_LANDING: Record<AppRole, string> = {
-  patient: "/dashboard",
-  doctor: "/dashboard",
-  nurse: "/dashboard",
-  hospital_admin: "/hospital",
-  hospital_staff: "/hospital-reception",
-  pharmacy_admin: "/dashboard",
-  lab_admin: "/dashboard",
-  hmo_admin: "/hmo-claims",
-  platform_admin: "/admin",
-  radiology_admin: "/dashboard",
-  it_admin: "/dashboard",
-};
-const HOSPITAL_JOB_LANDING: Record<string, string> = {
-  hospital_admin: "/hospital-admin",
-  receptionist: "/hospital-reception",
-  cashier: "/hospital-cashier",
-  records_officer: "/hospital-reception",
-  accountant: "/hospital-accounts",
-  nhis_front_desk: "/hospital-billing",
-  billing_officer: "/hospital-billing",
-  nhis_billing_officer: "/hospital-billing",
-  hmo_officer: "/hospital-billing",
-  it_staff: "/hospital-it",
-  nurse: "/hospital-nurse-dashboard",
-  doctor: "/hospital-doctor",
-  lab_scientist: "/hospital-lab",
-  radiographer: "/hospital-radiology",
-  pharmacist: "/hospital-pharmacy",
-};
+  const selectedStaff = useMemo(() => staffList.find((s) => staffUserId(s) === selectedUserId) ?? null, [staffList, selectedUserId]);
+  const effectiveHospitalId = myStaff?.hospital_id ?? hospitalId ?? null;
 
-function AuthenticatedLayout() {
-  const { session, loading, profile, user, primaryRole } = useAuth();
-  const nav = useNavigate();
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const [adminVerify, setAdminVerify] = useState<"idle" | "pending" | "ok" | "failed">("idle");
-  const isAdmin = primaryRole === "platform_admin";
-  const referencePage = pathname === "/hospital-reception" || pathname === "/hospital-doctor" || pathname === "/hospital-doctor-dashboard" || (pathname === "/dashboard" && primaryRole === "doctor");
-  const gatedAdminRoute = isAdmin && pathname !== "/auth-health";
-
-  // Staff Chat + Completed Injections bypass - checked BEFORE any role / station gate below.
-  // Any signed-in non-patient role may open Staff Chat and Completed Injections.
-  // BUG FIX: "/hospital-injections-completed" was missing from every ROLE_ALLOW list, so
-  // View Completed in the nurse page did toast.error("Unauthorized route access redirected.").
-  const isStaffChat = pathname === STAFF_CHAT || pathname.startsWith(`${STAFF_CHAT}/`);
-  const isStaffChatForStaff = isStaffChat && primaryRole !== "patient";
-  const isCompletedInjections = pathname === COMPLETED_INJECTIONS || pathname.startsWith(`${COMPLETED_INJECTIONS}/`);
-  const isCompletedForStaff = isCompletedInjections && primaryRole !== "patient";
-  const isStaffChatForStaffCombined = isStaffChatForStaff || isCompletedForStaff;
-
-  useEffect(() => {
-    if (!loading && !session) nav({ to: "/auth", replace: true });
-  }, [loading, session, nav]);
-
-  const { loading: hLoading, isHospital } = useHospitalAccount();
-  const hospitalContext = useHospital();
-  // Staff Chat is NOT a hospital station for the station gate - otherwise canAccessHospitalStation
-  // (which only knows a fixed station list) would block it with "Hospital access required".
-  const hospitalStation = !isStaffChatForStaffCombined && (pathname === "/hospital" || Object.keys(HOSPITAL_STATIONS).some((p) => pathname === p || pathname.startsWith(`${p}/`)));
-  const stationAllowed = isStaffChatForStaffCombined || primaryRole === "hospital_admin" || primaryRole === "platform_admin" || canAccessHospitalStation(pathname, hospitalContext.hospital?.id ?? null, hospitalContext.jobRole);
-
-  useEffect(() => {
-    if (loading || !session || !primaryRole) return;
-    // STAFF CHAT: never role-gate here. Return before the ROLE_ALLOW check below.
-    if (isStaffChatForStaffCombined) return;
-    if (hospitalStation && (hospitalContext.loading || hospitalContext.hospital)) return;
-
-    if (primaryRole === "hospital_admin" || primaryRole === "platform_admin") return;
-
-    const allowed = ROLE_ALLOW[primaryRole] ?? ROLE_ALLOW.patient;
-    const ok = allowed.some((p) => pathname === p || pathname.startsWith(p + "/"));
-    if (!ok) {
-      toast.error("Unauthorized route access redirected.");
-      const jobLanding = (hospitalContext as any)?.jobRole ? HOSPITAL_JOB_LANDING[(hospitalContext as any).jobRole] : undefined;
-      nav({ to: jobLanding ?? ROLE_LANDING[primaryRole] ?? "/dashboard", replace: true });
-      return;
+  const loadStaff = useCallback(async () => {
+    if (!user) return;
+    setStaffLoading(true);
+    setLoadError(null);
+    try {
+      // 1) Who am I in hospital_staff? Guard is hospital_staff.user_id + is_active ONLY. No role list.
+      let me: Any | null = null;
+      const meRes: any = await supabase.from("hospital_staff").select("*").eq("user_id", user.id).maybeSingle();
+      if (!meRes.error) me = meRes.data ?? null;
+      else {
+        // Fallback: list then find (handles RLS / maybeSingle quirks)
+        const allMe: any = await supabase.from("hospital_staff").select("*").eq("user_id", user.id).limit(5);
+        if (!allMe.error && Array.isArray(allMe.data) && allMe.data.length) me = allMe.data[0];
+        else if (meRes.error) throw meRes.error;
+      }
+      setMyStaff(me);
+      setMyStaffChecked(true);
+      if (!me) { setStaffList([]); return; }
+      // is_active === false means blocked. null / true means active.
+      if (me.is_active === false) { setStaffList([]); return; }
+      const hid = me.hospital_id ?? hospitalId ?? null;
+      // 2) Staff list: same hospital first, all hospitals fallback. Exclude current user.
+      let list: Any[] = [];
+      if (hid) {
+        const r: any = await supabase.from("hospital_staff").select("*").eq("hospital_id", hid).order("full_name", { ascending: true }).limit(500);
+        if (!r.error) list = (r.data ?? []) as Any[];
+        else {
+          const r2: any = await supabase.from("hospital_staff").select("*").order("full_name", { ascending: true }).limit(500);
+          if (!r2.error) list = ((r2.data ?? []) as Any[]).filter((s: Any) => String(s.hospital_id ?? "") === String(hid));
+          else throw r2.error;
+        }
+      }
+      if (!list.length) {
+        const rAll: any = await supabase.from("hospital_staff").select("*").order("full_name", { ascending: true }).limit(500);
+        if (!rAll.error) list = (rAll.data ?? []) as Any[];
+      }
+      const cleaned = (list ?? [])
+        .filter((s: Any) => staffUserId(s) && String(staffUserId(s)) !== String(user.id))
+        .filter((s: Any) => s.is_active !== false)
+        .sort((a: Any, b: Any) => String(staffName(a)).localeCompare(String(staffName(b))));
+      // De-dupe by user_id (staff table can have duplicate rows)
+      const seen = new Set<string>();
+      const deduped: Any[] = [];
+      for (const s of cleaned) {
+        const k = String(staffUserId(s));
+        if (seen.has(k)) continue;
+        seen.add(k);
+        deduped.push(s);
+      }
+      setStaffList(deduped);
+    } catch (e: any) {
+      setLoadError(e?.message || "Could not load staff list");
+      toast.error(e?.message || "Could not load staff list");
+    } finally {
+      setStaffLoading(false);
     }
-    if (!hLoading && isHospital && primaryRole !== "platform_admin") {
-      const blocked = HOSPITAL_BLOCKED.some((p) => pathname === p || pathname.startsWith(p + "/"));
-      if (blocked) {
-        toast.info("Hospital accounts use the hospital workflow. Register a separate account to practise independently.");
-        nav({ to: "/dashboard", replace: true });
-      }
-    }
-  }, [loading, session, primaryRole, pathname, nav, hLoading, isHospital, hospitalStation, hospitalContext.loading, hospitalContext.hospital, hospitalContext.jobRole, isStaffChatForStaffCombined]);
+  }, [user, hospitalId]);
 
-  useEffect(() => {
-    if (loading || !session || primaryRole !== "platform_admin") return;
-    let cancelled = false;
-    setAdminVerify("pending");
-    void (async () => {
-      const sessionCheck = await ensureValidSession();
-      if (cancelled) return;
-      if (sessionCheck.status !== "authenticated") {
-        setAdminVerify("failed");
-        await hardSignOut("/admin-login", "session-expired");
-        return;
+  const loadMessages = useCallback(async (otherUserId: string | null) => {
+    if (!user || !otherUserId) { setMessages([]); return; }
+    setMsgLoading(true);
+    try {
+      let data: Any[] = [];
+      // hospital_staff_messages ONLY. Never staff_messages.
+      const hid = effectiveHospitalId;
+      let res: any = null;
+      if (hid) {
+        res = await supabase.from("hospital_staff_messages").select("*").eq("hospital_id", hid).order("created_at", { ascending: true }).limit(500);
+        if (res.error && /hospital_id/i.test(String(res.error.message || ""))) {
+          res = await supabase.from("hospital_staff_messages").select("*").order("created_at", { ascending: true }).limit(500);
+        }
+      } else {
+        res = await supabase.from("hospital_staff_messages").select("*").order("created_at", { ascending: true }).limit(500);
       }
-      const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (cancelled || !data) return;
-      if (error) {
-        setAdminVerify("failed");
-        await hardSignOut("/admin-login", "session-expired");
-        return;
-      }
-      if (data.nextLevel === "aal2" && data.currentLevel !== "aal2") {
-        setAdminVerify("failed");
-        toast.error("Two-factor verification required to open the admin console.");
-        nav({ to: "/admin-login", replace: true });
-        return;
-      }
-
+      if (res?.error) throw res.error;
+      data = (res?.data ?? []) as Any[];
+      // Keep only this 1-to-1 conversation, both directions.
+      const mine = String(user.id);
+      const other = String(otherUserId);
+      const convo = data.filter((m: Any) => {
+        const s = String(msgSender(m) ?? "");
+        const r = String(msgReceiver(m) ?? "");
+        return (s === mine && r === other) || (s === other && r === mine);
+      });
+      // Sort by created_at in case DB order differs
+      convo.sort((a: Any, b: Any) => {
+        const ta = new Date(msgTime(a) || 0).getTime();
+        const tb = new Date(msgTime(b) || 0).getTime();
+        return ta - tb;
+      });
+      setMessages(convo);
+      // Mark their messages to me as read - best effort, ignore missing-column errors.
       try {
-        const verdict = await (verifyAuthSession as unknown as (a: { data: unknown }) => Promise<{ ok: boolean }> )({
-          data: { route: pathname },
-        });
-        if (cancelled) return;
-        if (!verdict.ok) {
-          setAdminVerify("failed");
-          await hardSignOut("/admin-login", "invalid-claims");
-          return;
+        const unread = convo.filter((m: Any) => String(msgReceiver(m)) === mine && m.is_read !== true);
+        if (unread.length) {
+          await supabase.from("hospital_staff_messages").update({ is_read: true } as never).eq("hospital_id", hid ?? "").eq("receiver_id", mine).eq("sender_id", other);
         }
-        setAdminVerify("ok");
-      } catch {
-        if (!cancelled) {
-          setAdminVerify("failed");
-          await hardSignOut("/admin-login", "invalid-claims");
-        }
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [loading, session, primaryRole, pathname, nav]);
+      } catch {}
+    } catch (e: any) {
+      toast.error(e?.message || "Could not load messages");
+    } finally {
+      setMsgLoading(false);
+    }
+  }, [user, effectiveHospitalId]);
 
-  if (loading || !session) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-      </div>
-    );
+  useEffect(() => { void loadStaff(); }, [loadStaff]);
+  useEffect(() => { void loadMessages(selectedUserId); }, [selectedUserId, loadMessages]);
+
+  // Realtime: reload only when a message in this conversation arrives.
+  useEffect(() => {
+    if (!effectiveHospitalId) return;
+    const ch = supabase.channel(`staff-chat-${effectiveHospitalId}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "hospital_staff_messages", filter: `hospital_id=eq.${effectiveHospitalId}` }, () => {
+        const other = selectedUserIdRef.current;
+        if (other) void loadMessages(other);
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(ch); };
+  }, [effectiveHospitalId, loadMessages]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages.length, selectedUserId]);
+
+  const visibleStaff = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return staffList;
+    return staffList.filter((s) => `${staffName(s)} ${staffRole(s)} ${staffDept(s)}`.toLowerCase().includes(q));
+  }, [staffList, search]);
+
+  async function sendMessage() {
+    const text = draft.trim();
+    if (!text) return;
+    if (!user) { toast.error("You must be signed in"); return; }
+    if (!selectedUserId) { toast.error("Choose a staff member first"); return; }
+    if (!myStaff) { toast.error("Your account is not linked as hospital staff"); return; }
+    if (!effectiveHospitalId) { toast.error("No hospital linked to your staff record"); return; }
+    setSending(true);
+    try {
+      const base = { hospital_id: effectiveHospitalId, sender_id: user.id, receiver_id: selectedUserId };
+      // Try column-name variants in order. First success wins.
+      const attempts: Any[] = [
+        { ...base, message: text },
+        { ...base, content: text },
+        { hospital_id: effectiveHospitalId, sender_user_id: user.id, receiver_user_id: selectedUserId, message: text },
+        { ...base, body: text },
+        { ...base, text },
+      ];
+      let lastErr: any = null;
+      let ok = false;
+      for (const payload of attempts) {
+        const res: any = await supabase.from("hospital_staff_messages").insert(payload as never).select("*").maybeSingle();
+        if (!res.error) { ok = true; if (res.data) setMessages((prev) => [...prev, res.data]); break; }
+        lastErr = res.error;
+        const msg = String(res.error.message || "");
+        // Only retry on missing-column errors. RLS / other errors should surface at once.
+        if (!/column .*does not exist|column .*not found|schema cache|Could not find/i.test(msg)) break;
+      }
+      if (!ok) throw lastErr || new Error("Could not send message");
+      setDraft("");
+      void loadMessages(selectedUserId);
+    } catch (e: any) {
+      toast.error(e?.message || "Could not send message");
+    } finally {
+      setSending(false);
+    }
   }
 
+  if (!myStaffChecked && !staffLoading) {
+    return <div className="flex min-h-screen items-center justify-center bg-[#EEF6FF] text-sm text-slate-500">Loading staff chat…</div>;
+  }
+
+  const notStaff = myStaffChecked && !myStaff;
+  const blocked = myStaff && myStaff.is_active === false;
+
   return (
-    <WorkspaceNavigationProvider><SidebarProvider>
-      <div className={`min-h-screen flex w-full bg-background ${referencePage ? "reference-app" : ""}`}>
-        <AppSidebar />
-        <div className="flex-1 min-w-0 w-full max-w-full flex flex-col overflow-x-clip">
-          <div className="sticky top-0 z-20 p-2"><SidebarTrigger className="rounded-md border bg-background shadow-sm" /></div>
-          <main className={`flex-1 min-w-0 w-full max-w-full overflow-x-clip px-3 py-4 sm:px-4 sm:py-6 lg:px-6 ${referencePage ? "bg-background" : "premium-backdrop"}`}>
-            {gatedAdminRoute && adminVerify !== "ok" ? (
-              <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
-                <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden="true" />
-                <p className="text-sm text-muted-foreground">
-                  {adminVerify === "failed"
-                    ? "Session verification failed — returning you to the admin sign-in…"
-                    : "Verifying your admin session with the server…"}
-                </p>
-              </div>
-            ) : (
-              hospitalStation && hospitalContext.loading ? <div className="p-8"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div> : hospitalStation && !stationAllowed ? (
-                <div role="alert" className="p-8"><h1 className="text-xl font-semibold">Hospital access required</h1><p className="mt-2 text-muted-foreground">Your active hospital role does not permit this station.</p></div>
-              ) : <Outlet />
-            )}
-          </main>
+    <div className="min-h-screen bg-[#EEF6FF] p-3 sm:p-5">
+      <div className="mx-auto max-w-[1200px] overflow-hidden rounded-3xl bg-white shadow-xl">
+        <div className="flex flex-wrap items-center gap-3 bg-[#0056D2] px-5 py-4 text-white">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/20"><MessagesSquare className="h-6 w-6" /></div>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl font-bold">Staff Chat</h1>
+            <p className="text-xs text-white/80">Chat with any hospital staff member • {myStaff ? staffName(myStaff) : "Staff"} {myStaff && staffRole(myStaff) ? `• ${staffRole(myStaff)}` : ""}</p>
+          </div>
+          <button type="button" onClick={() => { void loadStaff(); if (selectedUserId) void loadMessages(selectedUserId); }} className="flex items-center gap-1.5 rounded-full bg-white px-3 py-2 text-xs font-bold text-[#0056D2] hover:bg-[#EFF6FF]" aria-label="Refresh"><RefreshCw className="h-4 w-4" /> Refresh</button>
         </div>
+
+        {notStaff ? (
+          <div className="p-6 text-center">
+            <p className="font-bold text-slate-900">Your account is not linked as hospital staff yet.</p>
+            <p className="mt-1 text-sm text-slate-500">Ask your hospital administrator to add you in hospital_staff with your user_id. Staff Chat uses hospital_staff only — no role list.</p>
+          </div>
+        ) : blocked ? (
+          <div className="p-6 text-center">
+            <p className="font-bold text-red-700">Your staff account is inactive.</p>
+            <p className="mt-1 text-sm text-slate-500">Ask your hospital administrator to set is_active = true in hospital_staff.</p>
+          </div>
+        ) : loadError && !staffList.length ? (
+          <div className="p-6 text-center">
+            <p className="font-bold text-red-700">Could not load staff list</p>
+            <p className="mt-1 text-sm text-slate-500">{loadError}</p>
+            <button type="button" onClick={() => void loadStaff()} className="mt-3 rounded-full bg-[#0056D2] px-5 py-2 text-sm font-bold text-white">Retry</button>
+          </div>
+        ) : (
+          <div className="grid md:grid-cols-[300px_1fr]">
+            {/* LEFT: staff list */}
+            <div className={`border-r border-slate-200 ${selectedUserId ? "hidden md:block" : "block"}`}>
+              <div className="p-3">
+                <div className="relative">
+                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                  <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search staff…" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 pl-9 text-sm outline-none focus:border-[#0056D2]" />
+                </div>
+                <p className="mt-2 px-1 text-xs font-bold text-slate-500">{visibleStaff.length} staff • Tap a name to chat</p>
+              </div>
+              <div className="max-h-[70vh] overflow-y-auto pb-3">
+                {staffLoading ? <p className="p-4 text-center text-sm text-slate-500">Loading staff…</p> : null}
+                {!staffLoading && visibleStaff.length === 0 ? <p className="p-4 text-center text-sm text-slate-500">{search.trim() ? `No staff match “${search.trim()}”.` : "No other staff found."}</p> : null}
+                {visibleStaff.map((s) => {
+                  const uid = String(staffUserId(s));
+                  const isSel = uid === String(selectedUserId);
+                  return (
+                    <button key={uid} type="button" onClick={() => setSelectedUserId(uid)} className={`flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-[#EFF6FF] ${isSel ? "bg-[#EFF6FF] border-l-4 border-[#0056D2]" : ""}`}>
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0056D2] text-xs font-bold text-white">{initials(staffName(s))}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-bold text-slate-900">{staffName(s)}</span>
+                        <span className="block truncate text-xs text-slate-500">{[staffRole(s), staffDept(s)].filter(Boolean).join(" • ") || "Staff"}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* RIGHT: conversation */}
+            <div className={`flex min-h-[70vh] flex-col ${selectedUserId ? "flex" : "hidden md:flex"}`}>
+              {!selectedUserId ? (
+                <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+                  <MessagesSquare className="mb-2 h-10 w-10 text-slate-300" />
+                  <p className="font-bold text-slate-900">Choose a staff member</p>
+                  <p className="mt-1 text-sm text-slate-500">Tap any name on the left to start chatting.</p>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
+                    <button type="button" onClick={() => setSelectedUserId(null)} className="md:hidden rounded-full border border-slate-200 p-2" aria-label="Back to staff list"><ArrowLeft className="h-4 w-4" /></button>
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0056D2] text-xs font-bold text-white">{initials(selectedStaff ? staffName(selectedStaff) : "?")}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-slate-900">{selectedStaff ? staffName(selectedStaff) : "Staff"}</p>
+                      <p className="truncate text-xs text-slate-500">{selectedStaff ? [staffRole(selectedStaff), staffDept(selectedStaff)].filter(Boolean).join(" • ") : ""}</p>
+                    </div>
+                    <button type="button" onClick={() => void loadMessages(selectedUserId)} className="rounded-full border border-slate-200 p-2" aria-label="Refresh messages"><RefreshCw className="h-4 w-4" /></button>
+                  </div>
+
+                  <div className="flex-1 space-y-3 overflow-y-auto bg-[#F8FAFC] p-4">
+                    {msgLoading ? <p className="py-8 text-center text-sm text-slate-500">Loading messages…</p> : null}
+                    {!msgLoading && messages.length === 0 ? (
+                      <div className="py-10 text-center">
+                        <p className="font-bold text-slate-900">No messages yet</p>
+                        <p className="mt-1 text-sm text-slate-500">Say hello to {selectedStaff ? staffName(selectedStaff) : "this staff member"}.</p>
+                      </div>
+                    ) : null}
+                    {messages.map((m, idx) => {
+                      const mine = String(msgSender(m)) === String(user?.id);
+                      const showDay = idx === 0 || fmtDay(msgTime(messages[idx - 1])) !== fmtDay(msgTime(m));
+                      return (
+                        <div key={m.id ?? idx}>
+                          {showDay ? <p className="my-2 text-center text-[11px] font-bold text-slate-400">{fmtDay(msgTime(m))}</p> : null}
+                          <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                            <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm shadow-sm ${mine ? "bg-[#0056D2] text-white rounded-br-sm" : "bg-white text-slate-900 border border-slate-200 rounded-bl-sm"}`}>
+                              <p className="whitespace-pre-wrap break-words">{msgText(m)}</p>
+                              <p className={`mt-1 flex items-center justify-end gap-1 text-[11px] ${mine ? "text-white/70" : "text-slate-400"}`}>{fmtTime(msgTime(m))} {mine ? <CheckCheck className="h-3 w-3" /> : null}</p>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    <div ref={bottomRef} />
+                  </div>
+
+                  <form onSubmit={(e) => { e.preventDefault(); void sendMessage(); }} className="flex items-center gap-2 border-t border-slate-200 p-3">
+                    <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={`Message ${selectedStaff ? staffName(selectedStaff) : ""}…`} className="flex-1 rounded-full border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-[#0056D2]" />
+                    <button type="submit" disabled={sending || !draft.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0056D2] text-white disabled:opacity-50" aria-label="Send message"><Send className="h-4 w-4" /></button>
+                  </form>
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </div>
-    </SidebarProvider></WorkspaceNavigationProvider>
+      <p className="mx-auto mt-3 max-w-[1200px] text-center text-xs text-slate-400">Staff Chat uses hospital_staff_messages only. If messages do not appear, paste _authenticated.tsx from the last turn too — it contains the Staff Chat bypass.</p>
+    </div>
   );
 }
