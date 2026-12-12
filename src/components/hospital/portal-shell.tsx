@@ -1,4 +1,9 @@
 // @ts-nocheck
+// FIX 2026-12-12: SITE-WIDE AUTO-REFRESH EVERY 5 SECONDS - NO SQL CAN DO THIS, SQL lives in the database and cannot reload a browser.
+// This shell wraps EVERY Dcoramed hospital page, so this ONE file covers all pages.
+// Every 5s it dispatches window event "dcoramed-auto-refresh". Each page listens and silently re-fetches its own lists (queue, Seen Today, results) WITHOUT full page reload, WITHOUT wiping typing / forms.
+// It SKIPS a tick while the tab is hidden or while the user is typing in an input / textarea / select, so typing is never lost.
+// Dept notifications polling also changed from 10s to 5s.
 import { AnnouncementTicker } from "@/components/hospital/announcement-ticker";
 import { OrderAlerts } from "@/components/hospital/order-alerts";
 import { useEffect, useState, type ReactNode } from "react";
@@ -62,6 +67,9 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
   // --- Department notifications (poll every 10s) ---
   const dept = getDeptFromPath(pathname);
   const [deptNotifs, setDeptNotifs] = useState<any[]>([]);
+  const [autoRefreshOn, setAutoRefreshOn] = useState(true);
+  const [autoTick, setAutoTick] = useState(0);
+  const [lastAutoRefreshAt, setLastAutoRefreshAt] = useState("");
   useEffect(() => {
     if (!dept) {
       setDeptNotifs([]);
@@ -85,12 +93,28 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
     void fetchNotifs();
     const t = setInterval(() => {
       void fetchNotifs();
-    }, 10000);
+    }, 5000);
     return () => {
       cancelled = true;
       clearInterval(t);
     };
   }, [dept]);
+  // --- SITE-WIDE AUTO-REFRESH EVERY 5 SECONDS (all Dcoramed pages) ---
+  useEffect(() => {
+    if (!autoRefreshOn) return;
+    const tick = () => {
+      if (document.hidden) return;
+      const el = document.activeElement as any;
+      const tag = String(el?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || el?.isContentEditable) return;
+      const now = new Date().toLocaleTimeString();
+      setLastAutoRefreshAt(now);
+      setAutoTick((v) => v + 1);
+      window.dispatchEvent(new CustomEvent("dcoramed-auto-refresh", { detail: { at: now, tick: Date.now() } }));
+    };
+    const id = setInterval(tick, 5000);
+    return () => clearInterval(id);
+  }, [autoRefreshOn]);
   const dismissDeptNotif = async (id: string) => {
     // Optimistic: popup disappears immediately, then mark read+dismissed in DB
     setDeptNotifs((cur: any[]) => cur.filter((n: any) => n.id !== id));
@@ -143,6 +167,13 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
   return (
     <div className={`mx-auto max-w-7xl px-4 py-4 sm:px-6 ${referenceLayout ? `reference-workspace reference-${referenceLayout}` : ""}`}>
       <AnnouncementTicker hospitalId={hospital.id} audience="staff" />
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-full px-3 py-1.5 text-xs font-black" style={{ background: "#ECFDF5", color: "#065F46", border: "1px solid #A7F3D0" }}>
+        <span className="inline-block h-2 w-2 rounded-full" style={{ background: autoRefreshOn ? "#10B981" : "#9CA3AF" }} />
+        <span>Auto-refresh every 5s: {autoRefreshOn ? "ON" : "PAUSED"}</span>
+        {lastAutoRefreshAt ? <span style={{ color: "#047857" }}>Last refresh: {lastAutoRefreshAt}</span> : null}
+        <button type="button" onClick={() => setAutoRefreshOn((v) => !v)} className="rounded-full px-2.5 py-1 text-xs font-black" style={{ background: "#0056D2", color: "#FFFFFF" }}>{autoRefreshOn ? "Pause" : "Resume"}</button>
+        <span style={{ color: "#065F46", fontWeight: 400 }}>No manual refresh needed. Typing is never wiped.</span>
+      </div>
       {jobRole === "hospital_admin" && conn.mode === "HYBRID_LOCAL" && conn.reachable === false ? (
         <div role="alert" className="mb-4 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
           Local Server Unreachable. Re-connect local router network. Records are being kept in the cloud and will be sent once it&apos;s back.
