@@ -1,11 +1,11 @@
-// BUILD-MARKER-2026-12-13-INJECTIONS-COMPLETED-FIXED
-// NEW FILE - Paste as src/routes/_authenticated/hospital-injections-completed.tsx
-// FIX 2026-12-13: /hospital-injections-completed showed 404 Page not found because
-// this route file did not exist. The injections page already links here from the
-// Completed KPI and the "View Completed Injections" button - no change needed there.
-// This page lists completed injections: FINISHED by nurse (injection_status = completed)
-// OR every injection in the visit given (all doses logged). Read-only: search + refresh.
-// Same roles as the injections page. No auto-navigate. No data writes.
+// BUILD-MARKER-2026-12-13-INJECTIONS-COMPLETED-ORDER-FIXED
+// Paste as src/routes/_authenticated/hospital-injections-completed.tsx
+// FIX 2026-12-13 (ORDER + ALL): the old page fetched limit(800) newest-first, so older
+// completed visits were cut off and never showed. This version fetches ALL prescriptions
+// in pages of 1000 (oldest first), fetches ALL doses in chunks, then lists every
+// completed visit in chronological order, oldest first, with an S/N (1, 2, 3...) so the
+// order is visible. Inside each visit, injections are ordered by when the first dose was given.
+// Read-only: search + refresh. No auto-navigate. No data writes.
 // @ts-nocheck
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -138,21 +138,53 @@ function useCompletedInjections(hospitalId: string | null) {
     setLoadError(null);
     try {
       const joinedSelect = "id, encounter_id, medication, dosage, frequency, route, start_date, end_date, injection_status, amount_due_kobo, amount_paid_kobo, release_status, payer_type, prescribed_by, pharmacy_vetted_at, dispensed_at, status, created_at, encounter:hospital_encounters(id, diagnosis, diagnosis_code, chief_complaint, patient:hospital_patients(full_name, mrn, phone, sex, gender, date_of_birth, age, payer_type, hmo_name, hmo_provider, nhis_id, hmo_enrollee_id))";
+      // Fetch ALL rows in pages of 1000, oldest first. No 800 cap - older completed
+      // visits were being cut off and never showed.
+      const PAGE = 1000;
+      async function fetchAllJoined(withHospital: boolean) {
+        const out: any[] = [];
+        let page = 0;
+        while (page < 100) {
+          let q = supabase.from("hospital_prescriptions").select(joinedSelect).order("created_at", { ascending: true }).range(page * PAGE, page * PAGE + PAGE - 1);
+          if (withHospital) q = q.eq("hospital_id", hospitalId);
+          const res = await q;
+          if (res.error) return { data: null, error: res.error };
+          out.push(...(res.data ?? []));
+          if ((res.data ?? []).length < PAGE) break;
+          page++;
+        }
+        return { data: out, error: null };
+      }
+      async function fetchAllFlat(withHospital: boolean, star: boolean) {
+        const cols = star ? "*" : "id, encounter_id, medication, dosage, frequency, route, start_date, end_date, injection_status, amount_due_kobo, amount_paid_kobo, release_status, payer_type, prescribed_by, pharmacy_vetted_at, dispensed_at, status, created_at";
+        const out: any[] = [];
+        let page = 0;
+        while (page < 100) {
+          let q = supabase.from("hospital_prescriptions").select(cols).order("created_at", { ascending: true }).range(page * PAGE, page * PAGE + PAGE - 1);
+          if (withHospital) q = q.eq("hospital_id", hospitalId);
+          const res = await q;
+          if (res.error) return { data: null, error: res.error };
+          out.push(...(res.data ?? []));
+          if ((res.data ?? []).length < PAGE) break;
+          page++;
+        }
+        return { data: out, error: null };
+      }
       let rowsData: any[] | null = null;
-      const first = await supabase.from("hospital_prescriptions").select(joinedSelect).eq("hospital_id", hospitalId).order("created_at", { ascending: false }).limit(800);
+      const first = await fetchAllJoined(true);
       if (!first.error) {
         rowsData = first.data ?? [];
       } else {
-        const retryJoined = await supabase.from("hospital_prescriptions").select(joinedSelect).order("created_at", { ascending: false }).limit(800);
+        const retryJoined = await fetchAllJoined(false);
         if (!retryJoined.error) {
           rowsData = retryJoined.data ?? [];
         } else {
           let flatData: any[] | null = null;
           let flatError: any = null;
-          const flat = await supabase.from("hospital_prescriptions").select("id, encounter_id, medication, dosage, frequency, route, start_date, end_date, injection_status, amount_due_kobo, amount_paid_kobo, release_status, payer_type, prescribed_by, pharmacy_vetted_at, dispensed_at, status, created_at").order("created_at", { ascending: false }).limit(800);
+          const flat = await fetchAllFlat(true, false);
           flatData = flat.data; flatError = flat.error;
           if (flatError) {
-            const flatStar = await supabase.from("hospital_prescriptions").select("*").order("created_at", { ascending: false }).limit(800);
+            const flatStar = await fetchAllFlat(false, true);
             flatData = flatStar.data; flatError = flatStar.error;
           }
           if (flatError) throw flatError;
@@ -188,16 +220,25 @@ function useCompletedInjections(hospitalId: string | null) {
       setRows(filtered);
       const ids = filtered.map((r) => r.id);
       if (ids.length) {
-        let dData: any[] | null = null;
-        let dErr: any = null;
-        const dRes = await supabase.from("hospital_injection_doses").select("id, prescription_id, administered_at, dose, nurse_name, prescriber_name, notes, administered_by, diagnosis, diagnosis_code, encounter_id").eq("hospital_id", hospitalId).in("prescription_id", ids).order("administered_at", { ascending: false });
-        dData = dRes.data; dErr = dRes.error;
-        if (dErr && /hospital_id/i.test(String(dErr.message || ""))) {
-          const dRetry = await supabase.from("hospital_injection_doses").select("id, prescription_id, administered_at, dose, nurse_name, prescriber_name, notes, administered_by, diagnosis, diagnosis_code, encounter_id").in("prescription_id", ids).order("administered_at", { ascending: false });
-          dData = dRetry.data; dErr = dRetry.error;
+        // Fetch ALL doses in chunks of 200 ids, oldest first, so the full history shows.
+        const CHUNK = 200;
+        const allDoses: any[] = [];
+        let dosesOk = true;
+        for (let i = 0; i < ids.length; i += CHUNK) {
+          const chunk = ids.slice(i, i + CHUNK);
+          const dRes = await supabase.from("hospital_injection_doses").select("id, prescription_id, administered_at, dose, nurse_name, prescriber_name, notes, administered_by, diagnosis, diagnosis_code, encounter_id").eq("hospital_id", hospitalId).in("prescription_id", chunk).order("administered_at", { ascending: true });
+          if (dRes.error && /hospital_id/i.test(String(dRes.error.message || ""))) {
+            const dRetry = await supabase.from("hospital_injection_doses").select("id, prescription_id, administered_at, dose, nurse_name, prescriber_name, notes, administered_by, diagnosis, diagnosis_code, encounter_id").in("prescription_id", chunk).order("administered_at", { ascending: true });
+            if (dRetry.error) { dosesOk = false; break; }
+            allDoses.push(...(dRetry.data ?? []));
+          } else if (dRes.error) {
+            dosesOk = false;
+            break;
+          } else {
+            allDoses.push(...(dRes.data ?? []));
+          }
         }
-        if (!dErr) setDoses((dData ?? []) as InjectionDose[]);
-        else setDoses([]);
+        setDoses(dosesOk ? (allDoses as InjectionDose[]) : []);
       } else setDoses([]);
       const docIds = [...new Set(filtered.map((r) => r.prescribed_by).filter(Boolean))] as string[];
       if (docIds.length) {
@@ -268,7 +309,14 @@ function CompletedInjections() {
 
   const isGiven = (r: InjectionRx) => r.injection_status === "completed" || (dosesByRx[r.id]?.length ?? 0) > 0;
 
-  type CompletedGroup = { key: string; encounterId: string | null; patient: InjectionRx["encounter"]["patient"]; diagnosis: string | null; diagnosisCode: string | null; complaint: string | null; items: InjectionRx[]; totalDue: number; totalPaid: number; totalOwing: number; completedAt: string | null; };
+  const firstDoseTime = (r: InjectionRx) => {
+    const list = dosesByRx[r.id] || [];
+    if (!list.length) return 0;
+    const t = new Date(list[0].administered_at).getTime();
+    return Number.isNaN(t) ? 0 : t;
+  };
+
+  type CompletedGroup = { key: string; encounterId: string | null; patient: InjectionRx["encounter"]["patient"]; diagnosis: string | null; diagnosisCode: string | null; complaint: string | null; items: InjectionRx[]; totalDue: number; totalPaid: number; totalOwing: number; completedAt: string | null; firstCreated: number; };
 
   const completedGroups: CompletedGroup[] = useMemo(() => {
     const map = new Map<string, CompletedGroup>();
@@ -276,10 +324,12 @@ function CompletedInjections() {
       const encId = r.encounter_id || r.encounter?.id || r.id;
       const pat = r.encounter?.patient;
       const key = encId ? `enc-${encId}` : `pat-${pat?.mrn || pat?.full_name || r.id}`;
-      if (!map.has(key)) map.set(key, { key, encounterId: encId, patient: pat, diagnosis: r.encounter?.diagnosis ?? null, diagnosisCode: r.encounter?.diagnosis_code ?? null, complaint: r.encounter?.chief_complaint ?? null, items: [], totalDue: 0, totalPaid: 0, totalOwing: 0, completedAt: null });
+      if (!map.has(key)) map.set(key, { key, encounterId: encId, patient: pat, diagnosis: r.encounter?.diagnosis ?? null, diagnosisCode: r.encounter?.diagnosis_code ?? null, complaint: r.encounter?.chief_complaint ?? null, items: [], totalDue: 0, totalPaid: 0, totalOwing: 0, completedAt: null, firstCreated: Number.POSITIVE_INFINITY });
       const g = map.get(key)!;
       g.items.push(r);
       g.totalDue += Number(r.amount_due_kobo) || 0; g.totalPaid += Number(r.amount_paid_kobo) || 0; g.totalOwing += owing(r);
+      const ct = r.created_at ? new Date(r.created_at).getTime() : Number.POSITIVE_INFINITY;
+      if (Number.isFinite(ct) && ct < g.firstCreated) g.firstCreated = ct;
       if (!g.diagnosis && r.encounter?.diagnosis) g.diagnosis = r.encounter.diagnosis;
       if (!g.diagnosisCode && r.encounter?.diagnosis_code) g.diagnosisCode = r.encounter.diagnosis_code;
       if (!g.complaint && r.encounter?.chief_complaint) g.complaint = r.encounter.chief_complaint;
@@ -290,7 +340,13 @@ function CompletedInjections() {
       const remaining = g.items.filter((r) => !isGiven(r));
       const anyFinished = g.items.some((r) => r.injection_status === "completed");
       if (remaining.length > 0 && !anyFinished) continue;
-      g.items.sort((a, b) => String(a.medication ?? "").localeCompare(String(b.medication ?? "")));
+      // Injections inside the visit, in the order their first dose was given.
+      g.items.sort((a, b) => {
+        const ta = firstDoseTime(a);
+        const tb = firstDoseTime(b);
+        if (ta !== tb) return ta - tb;
+        return String(a.medication ?? "").localeCompare(String(b.medication ?? ""));
+      });
       let latest: string | null = null;
       for (const r of g.items) {
         for (const d of (dosesByRx[r.id] || [])) {
@@ -300,10 +356,12 @@ function CompletedInjections() {
       g.completedAt = latest;
       out.push(g);
     }
+    // ORDER: oldest completed first, so the full history reads in sequence, S/N 1, 2, 3...
     out.sort((a, b) => {
-      const ta = a.completedAt ? new Date(a.completedAt).getTime() : 0;
-      const tb = b.completedAt ? new Date(b.completedAt).getTime() : 0;
-      return tb - ta;
+      const ta = a.completedAt ? new Date(a.completedAt).getTime() : a.firstCreated;
+      const tb = b.completedAt ? new Date(b.completedAt).getTime() : b.firstCreated;
+      if (ta !== tb) return ta - tb;
+      return a.firstCreated - b.firstCreated;
     });
     return out;
   }, [rows, q, dosesByRx]);
@@ -312,12 +370,12 @@ function CompletedInjections() {
   const totalCollected = completedGroups.reduce((s, g) => s + g.totalPaid, 0);
 
   return (
-    <HospitalPortalShell ctx={ctx} title="Completed injections" description="Every injection finished by the nurse. Who gave each dose, when, and what was paid." allowed={["nurse", "doctor", "hospital_staff", "hospital_admin", "hospital_nurse", "hospital_doctor", "platform_admin"]} module="injection_portal">
+    <HospitalPortalShell ctx={ctx} title="Completed injections" description="Every injection finished by the nurse, oldest first. Who gave each dose, when, and what was paid." allowed={["nurse", "doctor", "hospital_staff", "hospital_admin", "hospital_nurse", "hospital_doctor", "platform_admin"]} module="injection_portal">
       <div className="space-y-6 rounded-3xl bg-gradient-to-br from-[#eef6ff] via-[#e0f2ff] to-[#d1fae5] p-3 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-black text-foreground">Completed Injections</h1>
-            <p className="text-sm text-muted-foreground">Signed in as {nurseName} • Finished visits only. Nothing here can be changed from this page.</p>
+            <p className="text-sm text-muted-foreground">Signed in as {nurseName} - All previous completed visits, oldest first (S/N 1 is the earliest). Nothing here can be changed from this page.</p>
           </div>
           <div className="flex gap-2">
             <Link to="/hospital-injections" className="rounded-full border bg-card px-5 py-2.5 text-sm font-bold shadow-sm hover:opacity-90">Back to Injections</Link>
@@ -329,7 +387,7 @@ function CompletedInjections() {
           <div className="rounded-2xl border bg-card p-5 shadow-sm">
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Patients completed</p>
             <p className="mt-1 text-3xl font-bold tracking-tight text-foreground">{completedGroups.length}</p>
-            <p className="mt-1 text-xs text-muted-foreground">Visits with all injections given</p>
+            <p className="mt-1 text-xs text-muted-foreground">All completed visits, oldest first</p>
           </div>
           <div className="rounded-2xl border bg-card p-5 shadow-sm">
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Injections completed</p>
@@ -346,7 +404,7 @@ function CompletedInjections() {
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="relative"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search patient, folder, drug, diagnosis" className="w-72 rounded-xl pl-9" /></div>
-          <p className="text-sm text-muted-foreground">{completedGroups.length} patient(s) • {completedInjections} injection(s)</p>
+          <p className="text-sm text-muted-foreground">{completedGroups.length} patient(s) - {completedInjections} injection(s) - in order, oldest first</p>
         </div>
 
         {!hospitalId && !loading ? (
@@ -361,7 +419,7 @@ function CompletedInjections() {
           </div>
         ) : null}
 
-        {loading ? <div className="py-12 text-center text-muted-foreground"><RefreshCw className="mx-auto mb-2 h-8 w-8 animate-spin opacity-50" />Loading completed injections…</div> : null}
+        {loading ? <div className="py-12 text-center text-muted-foreground"><RefreshCw className="mx-auto mb-2 h-8 w-8 animate-spin opacity-50" />Loading all completed injections…</div> : null}
 
         {!loading && completedGroups.length === 0 && !loadError ? (
           <div className="py-12 text-center text-muted-foreground">
@@ -372,7 +430,7 @@ function CompletedInjections() {
         ) : null}
 
         <div className="space-y-4">
-          {completedGroups.map((g) => {
+          {completedGroups.map((g, idx) => {
             const pat = g.patient;
             const payer = g.items.length ? payerOf(g.items[0]) : "Private";
             return (
@@ -381,8 +439,8 @@ function CompletedInjections() {
                   <div className="flex items-start gap-3 min-w-0 flex-1">
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-emerald-400 text-sm font-bold text-white">{initials(pat?.full_name)}</div>
                     <div className="min-w-0 flex-1">
-                      <p className="font-black text-base truncate">{pat?.full_name || "Patient"} <span className="text-xs font-normal text-muted-foreground">• MRN: {pat?.mrn || "-"}</span></p>
-                      <p className="text-xs text-muted-foreground flex flex-wrap gap-2 mt-0.5"><span className="inline-flex items-center gap-1"><Phone className="h-3 w-3" />{pat?.phone || "No phone"}</span><span>Age: {calcAge(pat?.date_of_birth, pat?.age)} • Sex: {pat?.sex || pat?.gender || "-"}</span><span className="font-bold text-primary">{payer}{pat?.nhis_id ? ` • NHIS: ${pat.nhis_id}` : ""}{pat?.hmo_name ? ` • ${pat.hmo_name}` : ""}{pat?.hmo_enrollee_id ? ` • Enrollee: ${pat.hmo_enrollee_id}` : ""}</span></p>
+                      <p className="font-black text-base truncate"><span className="mr-2 rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-black text-white">S/N {idx + 1}</span>{pat?.full_name || "Patient"} <span className="text-xs font-normal text-muted-foreground">- MRN: {pat?.mrn || "-"}</span></p>
+                      <p className="text-xs text-muted-foreground flex flex-wrap gap-2 mt-0.5"><span className="inline-flex items-center gap-1"><Phone className="h-3 w-3" />{pat?.phone || "No phone"}</span><span>Age: {calcAge(pat?.date_of_birth, pat?.age)} - Sex: {pat?.sex || pat?.gender || "-"}</span><span className="font-bold text-primary">{payer}{pat?.nhis_id ? ` - NHIS: ${pat.nhis_id}` : ""}{pat?.hmo_name ? ` - ${pat.hmo_name}` : ""}{pat?.hmo_enrollee_id ? ` - Enrollee: ${pat.hmo_enrollee_id}` : ""}</span></p>
                       <div className={`mt-3 rounded-xl border-2 px-4 py-3 ${g.diagnosis ? "border-blue-400 bg-blue-50" : "border-amber-400 bg-amber-50"}`}><p className="flex items-center gap-1.5 text-sm font-black text-blue-900"><Stethoscope className="h-4 w-4 text-primary" />Doctor&apos;s Diagnosis</p><p className={`mt-1 text-base font-bold leading-snug ${g.diagnosis ? "text-slate-900" : "text-red-700"}`}>{g.diagnosis || "No diagnosis recorded by doctor yet"}</p>{g.diagnosisCode ? <Badge variant="secondary" className="mt-1 rounded-full">{g.diagnosisCode}</Badge> : null}{g.complaint ? <p className="mt-1 text-xs text-slate-600">Complaint: {g.complaint}</p> : null}</div>
                     </div>
                   </div>
@@ -390,20 +448,21 @@ function CompletedInjections() {
                     <Badge className="rounded-full bg-emerald-600">Completed</Badge>
                     {g.completedAt ? <span className="text-xs text-muted-foreground">Finished {fmtDate(g.completedAt)} {fmtTime(g.completedAt)}</span> : null}
                     <span className="text-xs text-muted-foreground">{g.items.length} injection(s) given</span>
-                    <span className="text-xs text-muted-foreground">Due {naira(g.totalDue)} • Paid {naira(g.totalPaid)}{g.totalOwing > 0 ? ` • Owing ${naira(g.totalOwing)}` : ""}</span>
+                    <span className="text-xs text-muted-foreground">Due {naira(g.totalDue)} - Paid {naira(g.totalPaid)}{g.totalOwing > 0 ? ` - Owing ${naira(g.totalOwing)}` : ""}</span>
                   </div>
                 </div>
                 <div className="px-4 pb-4 overflow-x-auto">
                   <Table>
-                    <TableHeader><TableRow className="bg-muted/20"><TableHead>Injection</TableHead><TableHead>Doses given</TableHead><TableHead>Given by</TableHead><TableHead>Last given</TableHead><TableHead>Prescribed by</TableHead><TableHead>Payment</TableHead></TableRow></TableHeader>
+                    <TableHeader><TableRow className="bg-muted/20"><TableHead>S/N</TableHead><TableHead>Injection</TableHead><TableHead>Doses given</TableHead><TableHead>Given by</TableHead><TableHead>Last given</TableHead><TableHead>Prescribed by</TableHead><TableHead>Payment</TableHead></TableRow></TableHeader>
                     <TableBody>
-                      {g.items.map((r) => {
+                      {g.items.map((r, rIdx) => {
                         const givenList = dosesByRx[r.id] || [];
-                        const last = givenList[0];
+                        const last = givenList.length ? givenList[givenList.length - 1] : null;
                         const pay = payLabel(r);
                         return (
                           <TableRow key={r.id} className="hover:bg-emerald-50/50">
-                            <TableCell><p className="font-bold">{r.medication} <Badge variant="outline" className="ml-1 rounded-full text-xs">{ROUTE_LABEL[String(r.route || "").toLowerCase()] ?? r.route ?? "Injection"}</Badge></p><p className="text-xs text-muted-foreground">{r.dosage} • {r.frequency} • Start: {r.start_date ? fmtDate(r.start_date) : "-"}</p></TableCell>
+                            <TableCell className="font-bold">{rIdx + 1}</TableCell>
+                            <TableCell><p className="font-bold">{r.medication} <Badge variant="outline" className="ml-1 rounded-full text-xs">{ROUTE_LABEL[String(r.route || "").toLowerCase()] ?? r.route ?? "Injection"}</Badge></p><p className="text-xs text-muted-foreground">{r.dosage} - {r.frequency} - Start: {r.start_date ? fmtDate(r.start_date) : "-"}</p></TableCell>
                             <TableCell><span className="inline-flex items-center gap-1 font-bold"><CheckSquare className="h-4 w-4 text-emerald-600" />{givenList.length} dose(s)</span>{givenList.length ? <p className="text-xs text-muted-foreground">{givenList.map((d) => d.dose).join(", ")}</p> : <p className="text-xs text-muted-foreground">Marked completed by FINISH</p>}</TableCell>
                             <TableCell>{last ? <span className="inline-flex items-center gap-1 font-medium"><UserRound className="h-3 w-3 text-primary" />{last.nurse_name ?? "-"}</span> : "-"}</TableCell>
                             <TableCell>{last ? <span className="inline-flex items-center gap-1 whitespace-nowrap"><Clock className="h-3 w-3 text-muted-foreground" />{fmtDate(last.administered_at)} {fmtTime(last.administered_at)}</span> : "-"}{last?.notes ? <p className="text-xs text-muted-foreground">{last.notes}</p> : null}</TableCell>
