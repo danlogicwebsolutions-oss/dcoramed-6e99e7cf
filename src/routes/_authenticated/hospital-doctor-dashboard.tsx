@@ -1,10 +1,3 @@
-// hospital-doctor-dashboard.tsx - FIXED MISSING CATCH + CLEAN RESULTS + CONTINUE CONSULTATION + PATIENT TARIFF RPC
-// FIX 2026-12-13: build failed "Missing catch or finally clause. (128:140)" on this file.
-// That error means a try{} block reached its closing brace with no catch/finally after it - in the repo copy,
-// a try lost its catch in transit (paste/edit). This file is the latest synced version, re-verified:
-// every try{} in the file is followed by catch{} and/or finally{}, braces balance, backticks balanced.
-// Commit this WHOLE file - do not patch the repo copy line-by-line, or the lost catch comes back.
-// No logic changed: CLEAN RESULTS, Continue Consultation starts EMPTY, patient-tariff RPC first with fallback.
 // hospital-doctor-dashboard.tsx - FIXED CLEAN RESULTS + CONTINUE EMPTY - PASTE-BACK
 // FIX 2026-12-11: READY shows ONLY parameter + value (+ Remarks if typed). No TEST PARAMETER header, no table, no Not specified / Not flagged, no PREPARED footer. Continue Consultation starts empty, previous orders are NOT re-added unless doctor selects them. Notification sound when a new result arrives.
 // FIX 2026-12-11: (1) Per-test results - if 1 of 3 tests sent, doctor sees that 1 as READY WITH RESULT, others ON PROCESS / NOT READY, no waiting for all. (2) Search Patient name / View Profile opens Patient Profile full page. (3) Go to Review now clears selected so review list actually opens. (4) Patients Seen Today rows carry name + MRN + phone + gender + HMO and are clickable to full detail with per-test results.
@@ -323,13 +316,105 @@ const searchViaPatientRpc=async(kind, term)=>{
     const out=await tryRpc(fn, pid, term);
     if(!out.rpcFailed){
       const mapped=out.rows.map(r=>mapRpcRow(r, kind, tf)).filter(Boolean);
-      // RPC returned successfully - even if 0 rows, that IS the tariff answer (no tariff = no item).
-      // Return mapped (may be empty) so we do NOT fall back to a wrong tariff.
-      // Exception: if term is empty and RPC returned 0, still return [] - doctor can type to search.
-      return mapped.slice(0,60);
+      // RPC answered. Rows found -> use them.
+      // 0 rows for a TYPED term -> do NOT stop here. The RPC may be stale, or the patient id
+      // the page passed may not match, so fall through to the direct tariff-table search below.
+      // Empty term + 0 rows -> [] (doctor has not typed anything yet).
+      if(mapped.length>0 || !term) return mapped.slice(0,60);
+      return null;
     }
   }
   return null; // all RPC attempts failed -> caller uses hmo_tariffs fallback
+};
+const searchTariffTablesDirect=async(kind,term,tf)=>{
+  // DIRECT tariff-table search. Runs ONLY when the patient RPC returned 0 rows / failed.
+  // The old fallback read hmo_tariffs ONLY, so an NHIS patient whose tariff lives in
+  // nhis_tariffs / hospital_nhis_price_list saw NOTHING in all four boxes.
+  // This reads all three tables, using the payer type from getTariff() (the page already
+  // shows it as NHIS). It never uses the patient id, so a mismatched patient id cannot
+  // blank the search. Works from 3 typed letters - server filters on the first word,
+  // client keeps any row whose name/code contains any typed word.
+  const raw=String(term||"").trim(); if(!raw) return [];
+  const words=raw.toLowerCase().split(/\s+/).filter(w=>w.length>=2);
+  const firstWord=words[0]||raw.toLowerCase();
+  const norm=(s)=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  const normNhis=(s)=>{const v=norm(s); return (v.includes("NATIONALHEALTH")||v.includes("NHIS")||v.includes("NHIA"))?"NHIS":v;};
+  const wantHmo=normNhis(tf.hmo||"");
+  const hmoMatch=(hv)=>{const rh=normNhis(hv||""); return !!rh && (rh===wantHmo||rh.includes(wantHmo)||wantHmo.includes(rh));};
+  const canon=(cat,code)=>{
+    const c=String(cat||"").toLowerCase().trim();
+    if(["drug","drugs","medication","medications","medicine","medicines","pharmacy","pharmaceutical","pharmaceuticals"].includes(c)) return "drug";
+    if(["lab","labs","laboratory","laboratories","investigation","investigations","diagnostic","diagnostics","lab test","lab tests"].includes(c)) return "lab";
+    if(["scan","scans","radiology","imaging","ultrasound","xray","x-ray","ct scan","ct","mri","mammography"].includes(c)) return "scan";
+    if(["procedure","procedures","surgery","surgeries","surgical","operation","operations"].includes(c)) return "procedure";
+    const up=String(code||"").toUpperCase();
+    if(up.startsWith("DRUG")) return "drug";
+    if(up.startsWith("LAB")||up.startsWith("DIAG")) return "lab";
+    if(up.startsWith("SCAN")||up.startsWith("RADIO")||up.startsWith("IMAG")||up.startsWith("XRAY")||up.startsWith("ULTRA")||up.startsWith("CT")||up.startsWith("MRI")) return "scan";
+    if(up.startsWith("PROC")||up.startsWith("SURG")) return "procedure";
+    return "other";
+  };
+  const termOk=(name,code)=>{const hay=(String(name||"")+" "+String(code||"")).toLowerCase(); return words.length ? words.some(w=>hay.includes(w)) : hay.includes(raw.toLowerCase());};
+  const out=[]; const seen=new Set();
+  const push=(name,code,category,price,pct,source,hmoVal)=>{
+    const nm=String(name||"").trim(); if(!nm) return;
+    const key=nm.toLowerCase()+"|"+String(code||"").toUpperCase();
+    if(seen.has(key)) return; seen.add(key);
+    out.push({name:nm, code:String(code||""), category:String(category||""), price:Number(price||0), percentage:Number(pct||0), source, hmo:hmoVal});
+  };
+  try{
+    // (1) nhis_tariffs - NHIS/HMO tariff rows. Name may sit in name OR drug column.
+    let nRows=[];
+    try{
+      const r1=await supabase.from("nhis_tariffs").select("hmo_name,code,name,drug,category,price,patient_id,is_active").eq("hospital_id",hospitalId).ilike("name","%"+firstWord+"%").limit(200);
+      if(!r1.error && r1.data) nRows=r1.data;
+      if(!nRows.length){
+        const r1b=await supabase.from("nhis_tariffs").select("hmo_name,code,name,drug,category,price,patient_id,is_active").ilike("name","%"+firstWord+"%").limit(200);
+        if(!r1b.error && r1b.data) nRows=r1b.data;
+      }
+      if(!nRows.length){
+        const r1c=await supabase.from("nhis_tariffs").select("hmo_name,code,name,drug,category,price,patient_id,is_active").eq("hospital_id",hospitalId).ilike("drug","%"+firstWord+"%").limit(200);
+        if(!r1c.error && r1c.data) nRows=r1c.data;
+      }
+    }catch(e){}
+    for(const r of nRows){
+      if(r.is_active===false) continue;
+      const nm=r.name||r.drug||"";
+      if(!termOk(nm,r.code)) continue;
+      const ck=canon(r.category,r.code);
+      if(ck!=="other" && ck!==kind) continue;
+      const pidOk=!!String(r.patient_id||"") && String(r.patient_id)===String(getRpcPatientId()||"");
+      if((tf.isNhis||tf.isHmo) && !pidOk && !hmoMatch(r.hmo_name)) continue;
+      push(nm,r.code,r.category,r.price, tf.isNhis?10:0, (r.hmo_name||tf.hmo||"")+" tariff", r.hmo_name||tf.hmo||"");
+    }
+    if(out.length) return out.slice(0,60);
+    // (2) hospital_nhis_price_list - the NHIS master list. Generic rows (no hmo_name / NHIS)
+    // match ANY NHIS patient; a row with a real HMO name matches that HMO only.
+    let pRows=[];
+    try{
+      const r2=await supabase.from("hospital_nhis_price_list").select("code,service_name,category,nhis_price,private_price,hmo_name,payer_type,copay_percent,covered,is_nhis_covered").eq("hospital_id",hospitalId).ilike("service_name","%"+firstWord+"%").limit(200);
+      if(!r2.error && r2.data) pRows=r2.data;
+      if(!pRows.length){
+        const r2b=await supabase.from("hospital_nhis_price_list").select("code,service_name,category,nhis_price,private_price,hmo_name,payer_type,copay_percent,covered,is_nhis_covered").ilike("service_name","%"+firstWord+"%").limit(200);
+        if(!r2b.error && r2b.data) pRows=r2b.data;
+      }
+    }catch(e){}
+    for(const r of pRows){
+      if(r.covered===false) continue;
+      if(tf.isNhis && r.is_nhis_covered===false) continue;
+      const nm=r.service_name||"";
+      if(!termOk(nm,r.code)) continue;
+      const ck=canon(r.category,r.code);
+      if(ck!==kind) continue;
+      const genericNhis=!String(r.hmo_name||"").trim() || normNhis(r.hmo_name)==="NHIS" || normNhis(r.payer_type)==="NHIS";
+      if(tf.isNhis){ if(!genericNhis && !hmoMatch(r.hmo_name)) continue; }
+      else if(tf.isHmo){ if(!hmoMatch(r.hmo_name)) continue; }
+      else continue;
+      const price=Number(r.nhis_price||0) || Number(r.private_price||0);
+      push(nm,r.code,r.category,price, tf.isNhis ? (r.copay_percent!=null?Number(r.copay_percent):10) : 0, (tf.isNhis?"NHIS":(r.hmo_name||tf.hmo||""))+" tariff", r.hmo_name||tf.hmo||"");
+    }
+  }catch(e){ console.error("Direct tariff search failed", e); }
+  return out.slice(0,60);
 };
 const tariffSearch=async(kind,q)=>{if(!selected||!hospitalId) return []; const tf=getTariff(); const hmo=tf.hmo; const isPrivate=tf.isPrivate; const term=String(q||"").trim(); const low=term.toLowerCase(); const norm=(s)=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
   // 1) PATIENT RPC FIRST - same for Initial + Continue Consultation, for drugs / labs / scans
@@ -340,9 +425,13 @@ const tariffSearch=async(kind,q)=>{if(!selected||!hospitalId) return []; const t
     if(rpcRows!==null) return rpcRows;
   }catch(e){ console.error("Patient RPC search failed, falling back to hmo_tariffs", e); }
   // 2) FALLBACK - only if RPC does not exist / errors. Kept exactly as before.
-  if(!isPrivate && hmo){try{let rows=[]; if(term){const dn=await supabase.from("hmo_tariffs").select("id, hmo, code, name, category, price").eq("hospital_id",hospitalId).ilike("hmo","%"+hmo+"%").ilike("name","%"+term+"%").order("name").limit(60); if(!dn.error && dn.data && dn.data.length) rows=dn.data; if(!rows.length){const dc=await supabase.from("hmo_tariffs").select("id, hmo, code, name, category, price").eq("hospital_id",hospitalId).ilike("hmo","%"+hmo+"%").ilike("code","%"+term+"%").order("name").limit(60); if(!dc.error && dc.data && dc.data.length) rows=dc.data;} if(!rows.length){const dcat=await supabase.from("hmo_tariffs").select("id, hmo, code, name, category, price").eq("hospital_id",hospitalId).ilike("hmo","%"+hmo+"%").ilike("category","%"+term+"%").order("name").limit(60); if(!dcat.error && dcat.data && dcat.data.length) rows=dcat.data;} if(!rows.length){const dAll=await supabase.from("hmo_tariffs").select("id, hmo, code, name, category, price").eq("hospital_id",hospitalId).ilike("hmo","%"+hmo+"%").order("name").limit(2000); const want=norm(hmo); rows=(dAll.data||[]).filter(r=>{const rh=norm(r.hmo||""); return rh && (rh===want||rh.includes(want)||want.includes(rh));}).filter(r=>String(r.name||"").toLowerCase().includes(low)||String(r.code||"").toLowerCase().includes(low)||String(r.category||"").toLowerCase().includes(low));} if(!rows.length){const dNoHosp=await supabase.from("hmo_tariffs").select("id, hospital_id, hmo, code, name, category, price").ilike("hmo","%"+hmo+"%").ilike("name","%"+term+"%").order("name").limit(60); if(!dNoHosp.error && dNoHosp.data && dNoHosp.data.length) rows=dNoHosp.data;}} else {const d1=await supabase.from("hmo_tariffs").select("id, hmo, code, name, category, price").eq("hospital_id",hospitalId).ilike("hmo","%"+hmo+"%").order("name").limit(2000); if(!d1.error && d1.data && d1.data.length) rows=d1.data; if(!rows.length){const d2=await supabase.from("hmo_tariffs").select("id, hospital_id, hmo, code, name, category, price").order("name").limit(2000); const want=norm(hmo); rows=(d2.data||[]).filter(r=>{const rh=norm(r.hmo||""); return rh && (rh===want||rh.includes(want)||want.includes(rh));});}} if(rows.length){let filtered=rows; const codePref=kind==="drug" ? ["DRUG"] : kind==="lab" ? ["DIAG","LAB"] : kind==="scan" ? ["SCAN","RADIO","IMAG","XRAY","ULTRA"] : kind==="procedure" ? ["PROC","SURG"] : []; if(codePref.length){const byCode=rows.filter(r=>codePref.some(pr=>String(r.code||"").toUpperCase().startsWith(pr))); if(byCode.length) filtered=byCode;} return filtered.slice(0,60).map(d=>({name:d.name, code:d.code, category:d.category||"", price:Number(d.price||0), percentage:10, source:String(d.hmo||hmo)+" tariff", hmo:d.hmo||hmo}));}}catch(e){console.error(e);} return [];}
+  if(!isPrivate && hmo){try{let rows=[]; if(term){const dn=await supabase.from("hmo_tariffs").select("id, hmo, code, name, category, price").eq("hospital_id",hospitalId).ilike("hmo","%"+hmo+"%").ilike("name","%"+term+"%").order("name").limit(60); if(!dn.error && dn.data && dn.data.length) rows=dn.data; if(!rows.length){const dc=await supabase.from("hmo_tariffs").select("id, hmo, code, name, category, price").eq("hospital_id",hospitalId).ilike("hmo","%"+hmo+"%").ilike("code","%"+term+"%").order("name").limit(60); if(!dc.error && dc.data && dc.data.length) rows=dc.data;} if(!rows.length){const dcat=await supabase.from("hmo_tariffs").select("id, hmo, code, name, category, price").eq("hospital_id",hospitalId).ilike("hmo","%"+hmo+"%").ilike("category","%"+term+"%").order("name").limit(60); if(!dcat.error && dcat.data && dcat.data.length) rows=dcat.data;} if(!rows.length){const dAll=await supabase.from("hmo_tariffs").select("id, hmo, code, name, category, price").eq("hospital_id",hospitalId).ilike("hmo","%"+hmo+"%").order("name").limit(2000); const want=norm(hmo); rows=(dAll.data||[]).filter(r=>{const rh=norm(r.hmo||""); return rh && (rh===want||rh.includes(want)||want.includes(rh));}).filter(r=>String(r.name||"").toLowerCase().includes(low)||String(r.code||"").toLowerCase().includes(low)||String(r.category||"").toLowerCase().includes(low));} if(!rows.length){const dNoHosp=await supabase.from("hmo_tariffs").select("id, hospital_id, hmo, code, name, category, price").ilike("hmo","%"+hmo+"%").ilike("name","%"+term+"%").order("name").limit(60); if(!dNoHosp.error && dNoHosp.data && dNoHosp.data.length) rows=dNoHosp.data;}} else {const d1=await supabase.from("hmo_tariffs").select("id, hmo, code, name, category, price").eq("hospital_id",hospitalId).ilike("hmo","%"+hmo+"%").order("name").limit(2000); if(!d1.error && d1.data && d1.data.length) rows=d1.data; if(!rows.length){const d2=await supabase.from("hmo_tariffs").select("id, hospital_id, hmo, code, name, category, price").order("name").limit(2000); const want=norm(hmo); rows=(d2.data||[]).filter(r=>{const rh=norm(r.hmo||""); return rh && (rh===want||rh.includes(want)||want.includes(rh));});}} if(rows.length){let filtered=rows; const codePref=kind==="drug" ? ["DRUG"] : kind==="lab" ? ["DIAG","LAB"] : kind==="scan" ? ["SCAN","RADIO","IMAG","XRAY","ULTRA"] : kind==="procedure" ? ["PROC","SURG"] : []; if(codePref.length){const byCode=rows.filter(r=>codePref.some(pr=>String(r.code||"").toUpperCase().startsWith(pr))); if(byCode.length) filtered=byCode;} return filtered.slice(0,60).map(d=>({name:d.name, code:d.code, category:d.category||"", price:Number(d.price||0), percentage:10, source:String(d.hmo||hmo)+" tariff", hmo:d.hmo||hmo}));}}catch(e){console.error(e);} const direct=await searchTariffTablesDirect(kind,term,tf); if(direct.length) return direct; return [];}
   try{if(kind==="drug"){let q1=supabase.from("hospital_drugs").select("name,code,strength,form,unit_price_kobo,stock_on_hand").eq("hospital_id",hospitalId).eq("is_active",true).order("name").limit(60); if(term) q1=q1.ilike("name","%"+term+"%"); const dd=await q1; let list=(dd.data||[]).map(d=>({name:[d.name,d.strength].filter(Boolean).join(" "), code:d.code||String(d.name).substring(0,6).toUpperCase(), price:Math.round((d.unit_price_kobo||0)/100), source:"Hospital tariff"})); if(!list.length){const cc=await supabase.from("hospital_catalog_items").select("custom_name,custom_code,price,master_medical_items(name,code)").eq("hospital_id",hospitalId).eq("is_active",true).limit(100); list=(cc.data||[]).map(d=>({name:d.custom_name||(d.master_medical_items ? d.master_medical_items.name : "")||"", code:d.custom_code||(d.master_medical_items ? d.master_medical_items.code : "")||"", price:Number(d.price||0), source:"Hospital tariff"})).filter(d=>d.name && (!low || d.name.toLowerCase().includes(low)));} return list;} else {const catMap={lab:"LAB", scan:"IMAGING", procedure:"PROCEDURE"}; let out=[]; const cc2=await supabase.from("hospital_catalog_items").select("custom_name,custom_code,price,master_medical_items(name,code)").eq("hospital_id",hospitalId).eq("category",catMap[kind]).eq("is_active",true).limit(500); out=(cc2.data||[]).map(d=>({name:d.custom_name||(d.master_medical_items ? d.master_medical_items.name : "")||"", code:d.custom_code||(d.master_medical_items ? d.master_medical_items.code : "")||"", price:Number(d.price||0), source:"Hospital tariff"})).filter(d=>d.name && (!low || d.name.toLowerCase().includes(low) || String(d.code).toLowerCase().includes(low))); if(!out.length){const pl=await supabase.from("hospital_price_list").select("*").eq("hospital_id",hospitalId).eq("is_active",true).limit(1000); const wantCat=kind==="lab" ? ["lab","laboratory"] : kind==="scan" ? ["radio","scan","imaging","x-ray","ultrasound"] : ["procedure","general"]; out=(pl.data||[]).filter(p=>wantCat.some(c=>String(p.category||"").toLowerCase().includes(c))).map(p=>({name:p.name, code:p.code||"", price:Number(p.price_kobo ? p.price_kobo/100 : (p.price||0)), source:"Hospital price list"})).filter(d=>!low || d.name.toLowerCase().includes(low));} return out.sort((a,b)=>a.name.localeCompare(b.name)).slice(0,60);}}catch(e){console.error(e); return [];}};
-const searchDrugs=async(q)=>{setDrugSearch(q); setDrugResults(await tariffSearch("drug",q));}; const searchLabs=async(q)=>{setLabSearch(q); setLabResults(await tariffSearch("lab",q));}; const searchScans=async(q)=>{setScanSearch(q); setScanResults(await tariffSearch("scan",q));}; const searchProcedures=async(q)=>{setProcedureSearch(q); setProcedureResults(await tariffSearch("procedure",q));};
+const searchSeqRef=useRef({drug:0,lab:0,scan:0,procedure:0});
+const searchDrugs=async(q)=>{setDrugSearch(q); const seq=++searchSeqRef.current.drug; const res=await tariffSearch("drug",q); if(searchSeqRef.current.drug===seq) setDrugResults(res);};
+const searchLabs=async(q)=>{setLabSearch(q); const seq=++searchSeqRef.current.lab; const res=await tariffSearch("lab",q); if(searchSeqRef.current.lab===seq) setLabResults(res);};
+const searchScans=async(q)=>{setScanSearch(q); const seq=++searchSeqRef.current.scan; const res=await tariffSearch("scan",q); if(searchSeqRef.current.scan===seq) setScanResults(res);};
+const searchProcedures=async(q)=>{setProcedureSearch(q); const seq=++searchSeqRef.current.procedure; const res=await tariffSearch("procedure",q); if(searchSeqRef.current.procedure===seq) setProcedureResults(res);};
 const toggleServiceList=async(key,currentText,searchFn)=>{ if(openSearch===key){ setOpenSearch(null); return; } setOpenSearch(key); try{ await searchFn(currentText||""); }catch(e){} };
 const addPrescriptionRow=(drug)=>{if(isRxAlreadySent(drug.name)){toast.error(drug.name+" already sent - cannot send twice"); return;} const _autoType=guessDrugType(drug.name, drug.category||drug.source||""); const tmp={id:Math.random().toString(36).substring(2), drug_code:drug.code||String(drug.name).substring(0,6).toUpperCase(), drug_description:drug.name, category:drug.category||"", price:drug.price, percentage:drug.percentage!=null ? drug.percentage : 10, source:drug.source, hmo:drug.hmo||"", qty_once:"1", time_freq:"BD", freq_period:"Day", presc_period:"5", total_qty:"10", remarks:"", route:_autoType}; tmp.total_qty=calcTotal(tmp); setPrescriptionRows([...prescriptionRows,tmp]); setDrugSearch(""); setDrugResults([]); toast.success(drug.name+" added"+(isSyrup(drug.name,tmp.route) ? " - Syrup: Total Qty = 1" : ""));};
 const updateRow=(id,field,value)=>{setPrescriptionRows(rows=>rows.map(r=>{if(r.id!==id) return r; const u=Object.assign({}, r, {[field]:value}); if(field==="drug_description"){const g=guessDrugType(value, r.category||""); if(g) u.route=g;} if(field==="total_qty") return u; if(["qty_once","time_freq","presc_period","route","drug_description"].includes(field)) u.total_qty=calcTotal(u); return u;}));};
