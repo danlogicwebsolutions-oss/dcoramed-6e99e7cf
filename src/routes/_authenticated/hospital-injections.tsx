@@ -257,8 +257,8 @@ function PatientCell({ name, mrn }: { name?: string | null; mrn?: string | null 
 }
 function diagnosisOf(r: InjectionRx) {
   return {
-    diagnosis: r.diagnosis ?? (r.diagnosis ?? r.encounter?.diagnosis) ?? null,
-    diagnosis_code: r.diagnosis_code ?? (r.diagnosis_code ?? (r.diagnosis ?? r.encounter?.diagnosis)_code) ?? null,
+    diagnosis: r.diagnosis ?? r.encounter?.diagnosis ?? null,
+    diagnosis_code: r.diagnosis_code ?? (r.diagnosis_code ?? r.encounter?.diagnosis_code) ?? null,
     encounter_id: r.encounter_id ?? r.encounter?.id ?? null,
   };
 }
@@ -318,7 +318,7 @@ function InjectionDesk() {
   const match = (r?: InjectionRx) => {
     if (!q.trim()) return true;
     if (!r) return false;
-    const hay = `${r?.encounter?.patient?.full_name ?? ""} ${r?.encounter?.patient?.mrn ?? ""} ${r?.medication ?? ""} ${(r?.diagnosis ?? r?.encounter?.diagnosis) ?? ""} ${(r?.diagnosis_code ?? (r?.diagnosis ?? r?.encounter?.diagnosis)_code) ?? ""} ${r?.encounter?.chief_complaint ?? ""}`.toLowerCase();
+    const hay = `${r?.encounter?.patient?.full_name ?? ""} ${r?.encounter?.patient?.mrn ?? ""} ${r?.medication ?? ""} ${(r?.diagnosis ?? r?.encounter?.diagnosis) ?? ""} ${(r?.diagnosis_code ?? r?.encounter?.diagnosis_code) ?? ""} ${r?.encounter?.chief_complaint ?? ""}`.toLowerCase();
     return hay.includes(q.toLowerCase());
   };
   const doseMatch = (d: InjectionDose) => {
@@ -345,12 +345,12 @@ function InjectionDesk() {
       const encId = r.encounter_id || r.encounter?.id || r.id;
       const pat = r.encounter?.patient;
       const key = encId ? `enc-${encId}` : `pat-${pat?.mrn || pat?.full_name || r.id}`;
-      if (!map.has(key)) map.set(key, { key, encounterId: encId, patient: pat, diagnosis: (r.diagnosis ?? r.encounter?.diagnosis) ?? null, diagnosisCode: (r.diagnosis_code ?? (r.diagnosis ?? r.encounter?.diagnosis)_code) ?? null, complaint: r.encounter?.chief_complaint ?? null, items: [], given: [], remaining: [], totalDue: 0, totalPaid: 0, totalOwing: 0 });
+      if (!map.has(key)) map.set(key, { key, encounterId: encId, patient: pat, diagnosis: (r.diagnosis ?? r.encounter?.diagnosis) ?? null, diagnosisCode: (r.diagnosis_code ?? r.encounter?.diagnosis_code) ?? null, complaint: r.encounter?.chief_complaint ?? null, items: [], given: [], remaining: [], totalDue: 0, totalPaid: 0, totalOwing: 0 });
       const g = map.get(key)!;
       g.items.push(r);
       g.totalDue += Number(r.amount_due_kobo) || 0; g.totalPaid += Number(r.amount_paid_kobo) || 0; g.totalOwing += owing(r);
-      if (!g.diagnosis && (r.diagnosis ?? r.encounter?.diagnosis)) g.diagnosis = r.diagnosis ?? r.encounter.diagnosis;
-      if (!g.diagnosisCode && (r.diagnosis_code ?? (r.diagnosis ?? r.encounter?.diagnosis)_code)) g.diagnosisCode = r.diagnosis_code ?? r.encounter.diagnosis_code;
+      if (!g.diagnosis && (r.diagnosis ?? r.encounter?.diagnosis)) g.diagnosis = r.diagnosis ?? r.encounter?.diagnosis;
+      if (!g.diagnosisCode && (r.diagnosis_code ?? r.encounter?.diagnosis_code)) g.diagnosisCode = r.diagnosis_code ?? r.encounter?.diagnosis_code;
       if (!g.complaint && r.encounter?.chief_complaint) g.complaint = r.encounter.chief_complaint;
     }
     for (const g of map.values()) {
@@ -385,7 +385,7 @@ function InjectionDesk() {
     const patientName = patient?.full_name || "Patient";
     const mrn = patient?.mrn || "";
     const diagnosis = (items[0]?.diagnosis ?? items[0]?.encounter?.diagnosis) || null;
-    const diagnosisCode = (items[0]?.diagnosis_code ?? (items[0]?.diagnosis ?? items[0]?.encounter?.diagnosis)_code) || null;
+    const diagnosisCode = (items[0]?.diagnosis_code ?? items[0]?.encounter?.diagnosis_code) || null;
     setCashierBusy(scopeKey);
     try {
       const payload = {
@@ -604,7 +604,7 @@ function InjectionDesk() {
                           {g.items.map((r) => (
                             <TableRow key={r.id} className="hover:bg-destructive/5">
                               <TableCell><p className="font-bold">{r.medication} <Badge variant="outline" className="ml-1 rounded-full text-xs">{ROUTE_LABEL[String(r.route || "").toLowerCase()] ?? r.route ?? "Injection"}</Badge></p><p className="text-xs text-muted-foreground">{r.dosage} • {r.frequency} • Start: {r.start_date ? fmtDate(r.start_date) : "—"}</p></TableCell>
-                              <TableCell><p className="text-sm font-semibold">{(r.diagnosis ?? r.encounter?.diagnosis) || "No diagnosis recorded"}</p>{(r.diagnosis_code ?? (r.diagnosis ?? r.encounter?.diagnosis)_code) ? <Badge variant="secondary" className="mt-1 rounded-full text-xs">{r.encounter.diagnosis_code}</Badge> : null}{r.encounter?.chief_complaint ? <p className="text-xs text-muted-foreground mt-1">Complaint: {r.encounter.chief_complaint}</p> : null}</TableCell>
+                              <TableCell><p className="text-sm font-semibold">{(r.diagnosis ?? r.encounter?.diagnosis) || "No diagnosis recorded"}</p>{(r.diagnosis_code ?? r.encounter?.diagnosis_code) ? <Badge variant="secondary" className="mt-1 rounded-full text-xs">{(r.diagnosis_code ?? r.encounter?.diagnosis_code)}</Badge> : null}{r.encounter?.chief_complaint ? <p className="text-xs text-muted-foreground mt-1">Complaint: {r.encounter.chief_complaint}</p> : null}</TableCell>
                               <TableCell>Dr. {doctorOf(r)}</TableCell>
                               <TableCell>{naira(r.amount_due_kobo)}</TableCell>
                               <TableCell>{naira(r.amount_paid_kobo)}</TableCell>
@@ -691,7 +691,7 @@ function AdministerDialog({ row, doctor, hospitalId, given, onClose, onDone }: {
       <DialogContent className="max-w-lg rounded-2xl">
         <DialogHeader><DialogTitle className="flex items-center gap-2"><Syringe className="h-5 w-5 text-primary" />Administer {row.medication}</DialogTitle></DialogHeader>
         <div className="space-y-4 text-sm">
-          <div className="rounded-xl bg-muted/40 p-3"><PatientCell name={row.encounter?.patient?.full_name} mrn={row.encounter?.patient?.mrn} /><p className="text-xs text-muted-foreground mt-1">Phone: {row.encounter?.patient?.phone || "—"} • Age: {calcAge(row.encounter?.patient?.date_of_birth, row.encounter?.patient?.age)} • Sex: {row.encounter?.patient?.sex || row.encounter?.patient?.gender || "—"} • {payerOf(row)}</p><div className={`mt-1 rounded-xl border-2 px-3 py-2 ${(row.diagnosis ?? row.encounter?.diagnosis) ? "border-blue-400 bg-blue-50" : "border-amber-400 bg-amber-50"}`}><p className="text-sm font-black text-blue-900">Doctor&apos;s Diagnosis</p><p className={`text-base font-bold ${(row.diagnosis ?? row.encounter?.diagnosis) ? "text-slate-900" : "text-red-700"}`}>{(row.diagnosis ?? row.encounter?.diagnosis) || "No diagnosis recorded by doctor yet"}{(row.diagnosis_code ?? (row.diagnosis ?? row.encounter?.diagnosis)_code) ? ` (${row.encounter.diagnosis_code})` : ""}</p><p className="text-xs text-slate-600">This diagnosis will be saved with this dose.</p></div></div>
+          <div className="rounded-xl bg-muted/40 p-3"><PatientCell name={row.encounter?.patient?.full_name} mrn={row.encounter?.patient?.mrn} /><p className="text-xs text-muted-foreground mt-1">Phone: {row.encounter?.patient?.phone || "—"} • Age: {calcAge(row.encounter?.patient?.date_of_birth, row.encounter?.patient?.age)} • Sex: {row.encounter?.patient?.sex || row.encounter?.patient?.gender || "—"} • {payerOf(row)}</p><div className={`mt-1 rounded-xl border-2 px-3 py-2 ${(row.diagnosis ?? row.encounter?.diagnosis) ? "border-blue-400 bg-blue-50" : "border-amber-400 bg-amber-50"}`}><p className="text-sm font-black text-blue-900">Doctor&apos;s Diagnosis</p><p className={`text-base font-bold ${(row.diagnosis ?? row.encounter?.diagnosis) ? "text-slate-900" : "text-red-700"}`}>{(row.diagnosis ?? row.encounter?.diagnosis) || "No diagnosis recorded by doctor yet"}{(row.diagnosis_code ?? row.encounter?.diagnosis_code) ? ` (${row.diagnosis_code ?? row.encounter?.diagnosis_code})` : ""}</p><p className="text-xs text-slate-600">This diagnosis will be saved with this dose.</p></div></div>
           <div className="grid grid-cols-2 gap-2">
             <p><span className="text-muted-foreground">Prescribed:</span> {row.dosage}</p>
             <p><span className="text-muted-foreground">Route:</span> {ROUTE_LABEL[String(row.route || "").toLowerCase()] ?? row.route ?? "Injection"}</p>
