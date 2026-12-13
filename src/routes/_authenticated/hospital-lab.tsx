@@ -1,3 +1,4 @@
+// BUILD-MARKER-2026-12-13-LAB-FIXED
 // hospital-lab - FIXED CLEAN + NEUTROPHILS + SOUND - PASTE-BACK
 // FIX 2026-12-11: Result saves ONLY parameter + value (+ Remarks). No TEST PARAMETER header, no table, no Not specified / Not flagged, no PREPARED footer. Neutrophils 50 - 70. Top banner + Structured-test-parameters component removed, clean Result box kept. Notification sound on new pending + on send.
 // FIX 2026-12-11: empty result cannot be sent, must have an input (param or typed result). Per-test send kept: sending 1 of 3 tests sends only that test, doctor sees it at once.
