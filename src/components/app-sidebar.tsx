@@ -1,3 +1,8 @@
+// app-sidebar.tsx - FIXED FLAT SINGLE-GROUP MENUS + NO-DIAGNOSTICS-DROPDOWN
+// FIX 2026-12-13: Lab / Nurse / NHIS / Desk / Facility / Admin / HMO single-group menus now render flat.
+// Before, only hospital_doctor + lab were flat, so other single-group workspaces hid their links behind a collapsed dropdown header.
+// Added MENUS / ROLE_ICON fallback so an unknown key can never crash the sidebar. No links, routes, or roles changed.
+// Keep this file in src/components/ - NEVER inside src/routes/, or TanStack will try to parse it as a route file.
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
@@ -309,8 +314,12 @@ export function AppSidebar() {
   const isNhis = key === "hospital_nhis_workspace";
   const isFlatWorkspace = isPharmacy || isNhis;
   const allowedItem = () => true;
-  const groups = MENUS[key].map(group => ({ ...group, items: group.items.filter(allowedItem).map(item => ({ ...item, options: item.options?.filter(allowedItem) })) })).filter(group => group.items.length > 0);
-  const RoleIcon = ROLE_ICON[key];
+  // FIX 2026-12-13: single-group workspaces render FLAT (no dropdown header hiding the links).
+  // Generalises the earlier lab-only fix (doctor + lab) to nurse / NHIS / desk / facility / admin / hmo.
+  // Multi-group menus (patient, doctor, hospital) keep their dropdown groups.
+  const FLAT_KEYS = new Set(["hospital_doctor", "hospital_nurse", "hospital_nhis", "hospital_desk", "lab", "facility", "admin", "hmo", "nurse"]);
+  const groups = (MENUS[key] ?? MENUS.patient).map(group => ({ ...group, items: group.items.filter(allowedItem).map(item => ({ ...item, options: item.options?.filter(allowedItem) })) })).filter(group => group.items.length > 0);
+  const RoleIcon = ROLE_ICON[key] ?? ROLE_ICON.patient;
   const isActive = (item: Item) => isItemActive(item, pathname, searchTab);
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border/40">
@@ -323,7 +332,7 @@ export function AppSidebar() {
       <SidebarContent className="gap-1 py-2">
         {isFlatWorkspace ? (
           <SidebarGroup className="py-1.5"><SidebarGroupLabel className="px-3 text-[11px] font-black uppercase tracking-widest">{isNhis ? "NHIS / HMO Workspace" : "Pharmacy Workspace"}</SidebarGroupLabel><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => (<MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} searchTab={searchTab} isOnline={isOnline} />))}</SidebarMenu></SidebarGroupContent></SidebarGroup>
-        ) : (key === "hospital_doctor" || key === "lab") ? (
+        ) : FLAT_KEYS.has(key) ? (
           <SidebarGroup className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => <MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} searchTab={searchTab} isOnline={isOnline} />)}</SidebarMenu></SidebarGroupContent></SidebarGroup>
         ) : (
           groups.map((group) => <SidebarGroup key={group.label} className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2"><MenuItemWithDropdown item={{ title: group.label, to: "", icon: ROLE_ICON[key], isDropdown: true, options: group.items }} active={group.items.some((item) => isActive(item))} collapsed={collapsed} pathname={pathname} searchTab={searchTab} isOnline={isOnline} /></SidebarMenu></SidebarGroupContent></SidebarGroup>)
