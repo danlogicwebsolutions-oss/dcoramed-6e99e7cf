@@ -1,3 +1,4 @@
+// BUILD-MARKER-2026-12-13-SIDEBAR-FIXED
 // app-sidebar.tsx - FIXED FLAT SINGLE-GROUP MENUS + NO-DIAGNOSTICS-DROPDOWN
 // FIX 2026-12-13: Lab / Nurse / NHIS / Desk / Facility / Admin / HMO single-group menus now render flat.
 // Before, only hospital_doctor + lab were flat, so other single-group workspaces hid their links behind a collapsed dropdown header.
