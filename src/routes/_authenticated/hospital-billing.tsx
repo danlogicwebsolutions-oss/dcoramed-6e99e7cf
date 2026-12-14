@@ -61,8 +61,11 @@ function getPayerType(sel: any, payMode: string): "nhis" | "hmo" | "private" {
   const payer = String(sel?.payer || sel?.raw?.payer_type || "").toLowerCase();
   const hmo = String(sel?.hmo || sel?.raw?.hmo_provider || sel?.raw?.hmo_name || "").toLowerCase();
   const combined = payer + " " + hmo;
+  // Explicit HMO in the payer field wins for mixed labels like "NHIS/HMO",
+  // which is why ADUKU shows HMO 100% coverage in the UI. Pure "NHIS" still falls through to NHIS below.
+  if (payer.includes("hmo")) return "hmo";
   if (combined.includes("nhis") || combined.includes("nhia") || combined.includes("national health")) return "nhis";
-  if (payer.includes("hmo") || payer.includes("insurance") || payer.includes("claim")) return "hmo";
+  if (payer.includes("insurance") || payer.includes("claim")) return "hmo";
   if (hmo && hmo !== "-" && hmo !== "private" && hmo !== "cash" && hmo !== "none" && hmo !== "") return "hmo";
   if (payMode === "Claim") return "hmo";
   return "private";
@@ -256,6 +259,22 @@ function BillingDashboard() {
   };
 
   const processPayment = async () => {
+    // FIX: "covered is not defined" - define total / covered / patientPays
+    // from the cart AT THE TOP of the save function, before any insert.
+    // Do not rely on the display-only variables (cartTotal / coverage / copayDue).
+    const payerForSave = payerType;
+    const total = cart.reduce((s: number, c: any) => s + num(c.price ?? c.unit_price ?? 0) * num(c.qty ?? c.quantity ?? 1), 0);
+    const covered = cart.reduce((s: number, c: any) => {
+      const line = num(c.price ?? c.unit_price ?? 0) * num(c.qty ?? c.quantity ?? 1);
+      if (num(c.coverageAmount) > 0) return s + num(c.coverageAmount);
+      if (num(c.coveredAmount) > 0) return s + num(c.coveredAmount);
+      if (num(c.hmoCoverage) > 0) return s + num(c.hmoCoverage);
+      if (c.coverage_percent != null && c.coverage_percent !== "") return s + line * (num(c.coverage_percent) / 100);
+      if (payerForSave === "hmo") return s + line;
+      if (payerForSave === "nhis") return s + (isDrugCategory(c.type ?? c.category) ? Math.round(line * 0.9) : 0);
+      return s;
+    }, 0);
+    const patientPays = Math.max(0, total - covered);
     if (!cart.length) { toast.error("Cart is empty. Add a service first."); return; }
     if (blockedTotal > 0 && isNhis) {
       try {
@@ -269,8 +288,8 @@ function BillingDashboard() {
     if (!selected && !walkInName.trim()) { setWalkInOpen(true); return; }
     setSaving(true); setMsg("");
     try {
-      const totalKobo = Math.round(cartTotal * 100);
-      const paidKobo = payMode === "Claim" ? 0 : Math.round(copayDue * 100);
+      const totalKobo = Math.round(total * 100);
+      const paidKobo = payMode === "Claim" ? 0 : Math.round(patientPays * 100);
       const invNo = "INV-" + Date.now().toString().slice(-8);
       const fullPayload: Any = {
         hospital_id: hospitalId,
@@ -281,7 +300,7 @@ function BillingDashboard() {
         amount_paid_kobo: paidKobo,
         payment_method: payMode,
         payer_type: selected?.payer || (payMode === "Claim" ? payerType : "cash"),
-        nhis_covered_kobo: Math.round(coverage * 100),
+        nhis_covered_kobo: Math.round(covered * 100),
         invoice_kind: payMode === "Claim" ? "hmo_claim" : "cash",
         paid_at: payMode === "Claim" ? null : new Date().toISOString(),
       };
@@ -300,17 +319,17 @@ function BillingDashboard() {
       if (itemRes.error) console.warn("items warn:", itemRes.error.message);
       if (payMode !== "Claim" && selected?.id) {
         const ref = "TX-" + Date.now();
-        await (supabase as any).from("payments").insert({ patient_id: selected.id, amount: Math.round(copayDue), amount_ngn: copayDue, method: payMode, channel: payMode, status: "paid", paid_at: new Date().toISOString(), cashier_id: null });
+        await (supabase as any).from("payments").insert({ patient_id: selected.id, amount: Math.round(patientPays), amount_ngn: patientPays, method: payMode, channel: payMode, status: "paid", paid_at: new Date().toISOString(), cashier_id: null });
         await (supabase as any).from("hospital_payments_log").insert({ hospital_id: hospitalId, type: "payment", amount_kobo: paidKobo, status: "paid", reference: ref });
-        await (supabase as any).from("hospital_transaction_ledger").insert({ patient_id: selected.id, amount: copayDue, status: "paid", reference: ref });
+        await (supabase as any).from("hospital_transaction_ledger").insert({ patient_id: selected.id, amount: patientPays, status: "paid", reference: ref });
       }
       if (payMode === "Claim" && selected?.id) {
-        await supabase.from("hmo_claims").insert({ patient_user_id: selected?.raw?.user_id || selected?.raw?.patient_user_id || selected.id, hmo_provider: selected.hmo || "HMO", member_number: selected.hmoId || null, amount_ngn: cartTotal, status: "pending_vetting", notes: cart.map((c: any) => c.item).join(", ") + " | Invoice " + invNo + " | Payer: " + payerType.toUpperCase() + " | Patient pays: " + copayDue + " | Covered: " + coverage });
+        await supabase.from("hmo_claims").insert({ patient_user_id: selected?.raw?.user_id || selected?.raw?.patient_user_id || selected.id, hmo_provider: selected.hmo || "HMO", member_number: selected.hmoId || null, amount_ngn: total, status: "pending_vetting", notes: cart.map((c: any) => c.item).join(", ") + " | Invoice " + invNo + " | Payer: " + payerType.toUpperCase() + " | Patient pays: " + patientPays + " | Covered: " + covered });
       }
-      const doneMsg = "Saved! Invoice " + invNo + " - Total " + fmt(cartTotal) + " - Patient pays " + fmt(copayDue) + " - Covered " + fmt(coverage) + " - " + (payMode === "Claim" ? "Sent to Vetting" : "Paid");
+      const doneMsg = "Saved! Invoice " + invNo + " - Total " + fmt(total) + " - Patient pays " + fmt(patientPays) + " - Covered " + fmt(covered) + " - " + (payMode === "Claim" ? "Sent to Vetting" : "Paid");
       setMsg(doneMsg);
       toast.success(doneMsg);
-      setReceipt({ ...inv, invoice_no: invNo, patient: selected?.name || walkInName || "Walk-in / General", patient_mrn: selected?.mrn || "", total: cartTotal, patient_pays: copayDue, covered, mode: payMode, status: payMode === "Claim" ? "pending_vetting" : "paid", date: new Date().toISOString() });
+      setReceipt({ ...inv, invoice_no: invNo, patient: selected?.name || walkInName || "Walk-in / General", patient_mrn: selected?.mrn || "", total, patient_pays: patientPays, covered, mode: payMode, status: payMode === "Claim" ? "pending_vetting" : "paid", date: new Date().toISOString() });
       setReceiptItems(cart.map((c) => ({ description: c.item, category: c.type, quantity: c.qty || 1, unit_price_kobo: Math.round(num(c.price) * 100) })));
       setCart([]); await loadTxns();
     } catch (e: any) { console.error(e); toast.error("Save failed: " + (e.message || e)); setMsg("Save failed: " + (e.message || e)); }
