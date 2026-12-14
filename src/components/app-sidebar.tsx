@@ -160,6 +160,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Cashier — Collect Payments", to: "/hospital-cashier", icon: Wallet },
       { title: "Staff Chat", to: "/hospital-staff-chat", icon: MessageSquare, showOnlineDot: true },
       { title: "Patient Monitoring", to: "/hospital-icu", icon: HeartPulse },
+      { title: "CSSD Sterile", to: "/hospital-cssd", icon: Snowflake },
       { title: "Billing", to: "/hospital-billing", icon: Calculator, isDropdown: true, options: [
         { title: "Billing Dashboard", to: "/hospital-billing" },
         { title: "🏥 NHIS Front Desk", to: "/hospital-nhis-desk", search: { tab: "frontdesk" } },
@@ -205,6 +206,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "Admissions", to: "/hospital-admissions", icon: BedDouble },
       { title: "Bed Spaces", to: "/hospital-wards", icon: BedDouble },
       { title: "ICU", to: "/hospital-icu", icon: HeartPulse },
+      { title: "CSSD Sterile", to: "/hospital-cssd", icon: Snowflake },
     ]},
   ],
   hospital_nurse: [
@@ -220,6 +222,7 @@ const MENUS: Record<string, Group[]> = {
       { title: "ICU", to: "/hospital-icu", icon: HeartPulse },
       { title: "Blood Bank", to: "/hospital-blood-bank", icon: Droplets },
       { title: "Lab", to: "/hospital-lab", icon: FlaskConical },
+      { title: "CSSD Sterile", to: "/hospital-cssd", icon: Snowflake },
     ]},
   ],
   facility: [
