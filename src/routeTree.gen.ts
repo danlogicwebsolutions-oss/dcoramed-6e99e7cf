@@ -80,6 +80,7 @@ import { Route as AuthenticatedHospitalDoctorSeenTodayRouteImport } from './rout
 import { Route as AuthenticatedHospitalEquipmentRouteImport } from './routes/_authenticated/hospital-equipment'
 import { Route as AuthenticatedHospitalIcuRouteImport } from './routes/_authenticated/hospital-icu'
 import { Route as AuthenticatedHospitalInjectionsRouteImport } from './routes/_authenticated/hospital-injections'
+import { Route as AuthenticatedHospitalInjectionsCompletedRouteImport } from './routes/_authenticated/hospital-injections-completed'
 import { Route as AuthenticatedHospitalInventoryRouteImport } from './routes/_authenticated/hospital-inventory'
 import { Route as AuthenticatedHospitalItRouteImport } from './routes/_authenticated/hospital-it'
 import { Route as AuthenticatedHospitalItDashboardRouteImport } from './routes/_authenticated/hospital-it-dashboard'
@@ -534,6 +535,12 @@ const AuthenticatedHospitalInjectionsRoute =
     path: '/hospital-injections',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedHospitalInjectionsCompletedRoute =
+  AuthenticatedHospitalInjectionsCompletedRouteImport.update({
+    id: '/hospital-injections-completed',
+    path: '/hospital-injections-completed',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedHospitalInventoryRoute =
   AuthenticatedHospitalInventoryRouteImport.update({
     id: '/hospital-inventory',
@@ -970,6 +977,7 @@ export interface FileRoutesByFullPath {
   '/hospital-equipment': typeof AuthenticatedHospitalEquipmentRoute
   '/hospital-icu': typeof AuthenticatedHospitalIcuRoute
   '/hospital-injections': typeof AuthenticatedHospitalInjectionsRoute
+  '/hospital-injections-completed': typeof AuthenticatedHospitalInjectionsCompletedRoute
   '/hospital-inventory': typeof AuthenticatedHospitalInventoryRoute
   '/hospital-it': typeof AuthenticatedHospitalItRoute
   '/hospital-it-dashboard': typeof AuthenticatedHospitalItDashboardRoute
@@ -1106,6 +1114,7 @@ export interface FileRoutesByTo {
   '/hospital-equipment': typeof AuthenticatedHospitalEquipmentRoute
   '/hospital-icu': typeof AuthenticatedHospitalIcuRoute
   '/hospital-injections': typeof AuthenticatedHospitalInjectionsRoute
+  '/hospital-injections-completed': typeof AuthenticatedHospitalInjectionsCompletedRoute
   '/hospital-inventory': typeof AuthenticatedHospitalInventoryRoute
   '/hospital-it': typeof AuthenticatedHospitalItRoute
   '/hospital-it-dashboard': typeof AuthenticatedHospitalItDashboardRoute
@@ -1244,6 +1253,7 @@ export interface FileRoutesById {
   '/_authenticated/hospital-equipment': typeof AuthenticatedHospitalEquipmentRoute
   '/_authenticated/hospital-icu': typeof AuthenticatedHospitalIcuRoute
   '/_authenticated/hospital-injections': typeof AuthenticatedHospitalInjectionsRoute
+  '/_authenticated/hospital-injections-completed': typeof AuthenticatedHospitalInjectionsCompletedRoute
   '/_authenticated/hospital-inventory': typeof AuthenticatedHospitalInventoryRoute
   '/_authenticated/hospital-it': typeof AuthenticatedHospitalItRoute
   '/_authenticated/hospital-it-dashboard': typeof AuthenticatedHospitalItDashboardRoute
@@ -1382,6 +1392,7 @@ export interface FileRouteTypes {
     | '/hospital-equipment'
     | '/hospital-icu'
     | '/hospital-injections'
+    | '/hospital-injections-completed'
     | '/hospital-inventory'
     | '/hospital-it'
     | '/hospital-it-dashboard'
@@ -1518,6 +1529,7 @@ export interface FileRouteTypes {
     | '/hospital-equipment'
     | '/hospital-icu'
     | '/hospital-injections'
+    | '/hospital-injections-completed'
     | '/hospital-inventory'
     | '/hospital-it'
     | '/hospital-it-dashboard'
@@ -1655,6 +1667,7 @@ export interface FileRouteTypes {
     | '/_authenticated/hospital-equipment'
     | '/_authenticated/hospital-icu'
     | '/_authenticated/hospital-injections'
+    | '/_authenticated/hospital-injections-completed'
     | '/_authenticated/hospital-inventory'
     | '/_authenticated/hospital-it'
     | '/_authenticated/hospital-it-dashboard'
@@ -2267,6 +2280,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHospitalInjectionsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/hospital-injections-completed': {
+      id: '/_authenticated/hospital-injections-completed'
+      path: '/hospital-injections-completed'
+      fullPath: '/hospital-injections-completed'
+      preLoaderRoute: typeof AuthenticatedHospitalInjectionsCompletedRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/hospital-inventory': {
       id: '/_authenticated/hospital-inventory'
       path: '/hospital-inventory'
@@ -2810,6 +2830,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHospitalEquipmentRoute: typeof AuthenticatedHospitalEquipmentRoute
   AuthenticatedHospitalIcuRoute: typeof AuthenticatedHospitalIcuRoute
   AuthenticatedHospitalInjectionsRoute: typeof AuthenticatedHospitalInjectionsRoute
+  AuthenticatedHospitalInjectionsCompletedRoute: typeof AuthenticatedHospitalInjectionsCompletedRoute
   AuthenticatedHospitalInventoryRoute: typeof AuthenticatedHospitalInventoryRoute
   AuthenticatedHospitalItRoute: typeof AuthenticatedHospitalItRoute
   AuthenticatedHospitalItDashboardRoute: typeof AuthenticatedHospitalItDashboardRoute
@@ -2904,6 +2925,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHospitalEquipmentRoute: AuthenticatedHospitalEquipmentRoute,
   AuthenticatedHospitalIcuRoute: AuthenticatedHospitalIcuRoute,
   AuthenticatedHospitalInjectionsRoute: AuthenticatedHospitalInjectionsRoute,
+  AuthenticatedHospitalInjectionsCompletedRoute:
+    AuthenticatedHospitalInjectionsCompletedRoute,
   AuthenticatedHospitalInventoryRoute: AuthenticatedHospitalInventoryRoute,
   AuthenticatedHospitalItRoute: AuthenticatedHospitalItRoute,
   AuthenticatedHospitalItDashboardRoute: AuthenticatedHospitalItDashboardRoute,
