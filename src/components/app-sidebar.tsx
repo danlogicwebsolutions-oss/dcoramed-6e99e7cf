@@ -324,13 +324,16 @@ export function AppSidebar() {
   const FLAT_KEYS = new Set(["hospital_doctor", "hospital_nurse", "hospital_nhis", "hospital_desk", "lab", "facility", "admin", "hmo", "nurse"]);
   const groups = (MENUS[key] ?? MENUS.patient).map(group => ({ ...group, items: group.items.filter(allowedItem).map(item => ({ ...item, options: item.options?.filter(allowedItem) })) })).filter(group => group.items.length > 0);
   const RoleIcon = ROLE_ICON[key] ?? ROLE_ICON.patient;
+  const sidebarBrand = primaryRole === "platform_admin" || !isHospital
+    ? "D-Coramed"
+    : hospital.hospital?.name?.toUpperCase() || "D-Coramed";
   const isActive = (item: Item) => isItemActive(item, pathname, searchTab);
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border/40">
       <SidebarHeader className="border-b border-sidebar-border/30 pb-3">
         <Link to={isHospital && hospital.jobRole === "hospital_admin" ? "/hospital" : "/dashboard"} className="flex items-center gap-3 px-2 py-2.5">
           <div className="relative shrink-0 rounded-lg bg-sidebar-accent/60 p-1.5 backdrop-blur-sm"><img src={logo} alt="" className="relative h-7 w-7" /></div>
-          {!collapsed && (<div className="leading-tight min-w-0"><div className="font-bold text-sidebar-foreground text-sm tracking-wide truncate">{hospital.hospital?.name?.toUpperCase() || "VICAR SPECIALIST HOSPITAL"}</div><div className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-sidebar-foreground/80"><RoleIcon className="h-3 w-3" />{primaryRole ? ROLE_LABEL[primaryRole] : "Account"}</div></div>)}
+          {!collapsed && (<div className="leading-tight min-w-0"><div className="font-bold text-sidebar-foreground text-sm tracking-wide truncate">{sidebarBrand}</div><div className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-sidebar-foreground/80"><RoleIcon className="h-3 w-3" />{primaryRole ? ROLE_LABEL[primaryRole] : "Account"}</div></div>)}
         </Link>
       </SidebarHeader>
       <SidebarContent className="gap-1 py-2">
