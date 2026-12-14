@@ -37,20 +37,30 @@ const SHARED = ["/my-profile", "/profile", "/email-preferences", "/disputes", "/
 const STAFF_CHAT = "/hospital-staff-chat";
 const COMPLETED_INJECTIONS = "/hospital-injections-completed";
 const CSSD = "/hospital-cssd";
+// OXYGEN + ADMISSIONS + SURGICAL OT — same class of bug as Staff Chat / CSSD:
+// these pages do their OWN role gating inside (HospitalPortalShell allowed=[...] + per-tab
+// has("doctor") / has("nurse") / has("cashier") checks), so the route guard must NOT
+// bounce them. They get the same bypass as Staff Chat / CSSD below, AND they are
+// added to every non-patient ROLE_ALLOW list so the guard passes even if the
+// bypass is ever removed. Patient is deliberately NOT given any of them.
+const OXYGEN = "/hospital-oxygen";
+const ADMISSIONS = "/hospital-admissions";
+const SURGICAL_OT = "/hospital-surgical-ot";
+const SURGICAL_OT_ALT = "/hospital-ot";
 
 // Strict role -> allowed URL prefixes.
 const ROLE_ALLOW: Record<AppRole, string[]> = {
   patient: [...SHARED, "/dashboard", "/booking", "/book-consult", "/appointments", "/records", "/prescriptions", "/lab-orders", "/payments", "/payment-success", "/download-records", "/consult", "/access-logs", "/hmo-claims", "/hospital-care", "/my-wallet"],
-  doctor: [...SHARED, "/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/lab-orders", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/records", "/hospital-doctor", "/hospital-doctor-dashboard", "/hospital-oxygen", "/hospital-admissions", "/hospital-patients", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD],
-  nurse: [...SHARED, "/dashboard", "/hospital-nurse-dashboard", "/hospital-patients", "/appointments", "/patients", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/hospital-nurse", "/hospital-injections", "/hospital-oxygen", "/hospital-admissions", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD],
-  hospital_admin: [...SHARED, "/dashboard", "/hospital", "/hospital-admin", "/hospital-modules", "/hmo-tariffs", "/it", "/it-admin", "/system", "/system-admin", "/admin", "/admin-hospitals", "/hospital-branding", "/hospital-reception", "/hospital-nurse", "/hospital-injections", "/hospital-doctor", "/hospital-doctor-dashboard", "/hospital-diagnostics", "/hospital-radiology", "/hospital-pharmacy", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/hospital-cashier", "/hospital-it", "/hospital-it-dashboard", "/appointments", "/patients", "/earnings", "/provider-onboarding", "/credentials", "/hmo-claims", "/hospital-oxygen", "/hospital-admissions", "/admin/wallets", "/reports/wallets", "/wallet-reports", "/my-wallet", "/workflow-guide", "/system-status", "/auth-health", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD],
-  hospital_staff: [...SHARED, "/hospital-nurse-dashboard", "/hospital-reception", "/patients", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/hospital-cashier", "/hospital-oxygen", "/hospital-admissions", "/hospital-nurse", "/hospital-injections", "/hospital-doctor", "/hospital-diagnostics", "/hospital-pharmacy", "/hmo-tariffs", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD],
-  pharmacy_admin: [...SHARED, "/dashboard", "/pharmacy", "/inventory", "/prescriptions", "/earnings", "/provider-onboarding", "/credentials", "/hospital-pharmacy", "/hmo-claims", "/hmo-tariffs", "/hospital-oxygen", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD],
-  lab_admin: [...SHARED, "/dashboard", "/lab-orders", "/inventory", "/earnings", "/provider-onboarding", "/credentials", "/hospital-diagnostics", "/hmo-claims", "/hmo-tariffs", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD],
-  hmo_admin: [...SHARED, "/dashboard", "/hmo-claims", "/hmo-tariffs", "/earnings", "/provider-onboarding", "/credentials", "/payments", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD],
-  platform_admin: [...SHARED, "/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-emails", "/admin-onboarding", "/access-logs", "/system-status", "/auth-health", "/privacy-and-terms-and-compliance", "/go-live", "/hmo-claims", "/hmo-tariffs", "/hospital", "/hospital-admin", "/admin-hospitals", "/hospital-modules", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD],
-  radiology_admin: [...SHARED, "/dashboard", "/hospital-radiology", "/patients", "/lab-orders", "/hospital", "/hospital-doctor", "/hospital-doctor-dashboard", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD],
-  it_admin: [...SHARED, "/dashboard", "/hospital-it", "/hospital-it-dashboard", "/system-status", "/hospital", "/hospital-admin", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD],
+  doctor: [...SHARED, "/dashboard", "/booking-inbox", "/appointments", "/patients", "/prescriptions", "/lab-orders", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/records", "/hospital-doctor", "/hospital-doctor-dashboard", "/hospital-patients", "/hospital-lab", "/hospital-radiology", "/hospital-pharmacy", "/hospital-billing", "/hospital-cashier", "/hospital-injections", "/hospital-nurse-dashboard", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD, OXYGEN, ADMISSIONS, SURGICAL_OT, SURGICAL_OT_ALT],
+  nurse: [...SHARED, "/dashboard", "/hospital-nurse-dashboard", "/hospital-patients", "/appointments", "/patients", "/availability", "/earnings", "/performance", "/consult", "/provider-onboarding", "/credentials", "/hospital-nurse", "/hospital-injections", "/hospital-lab", "/hospital-billing", "/hospital-cashier", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD, OXYGEN, ADMISSIONS, SURGICAL_OT, SURGICAL_OT_ALT],
+  hospital_admin: [...SHARED, "/dashboard", "/hospital", "/hospital-admin", "/hospital-modules", "/hmo-tariffs", "/it", "/it-admin", "/system", "/system-admin", "/admin", "/admin-hospitals", "/hospital-branding", "/hospital-reception", "/hospital-nurse", "/hospital-injections", "/hospital-doctor", "/hospital-doctor-dashboard", "/hospital-diagnostics", "/hospital-radiology", "/hospital-pharmacy", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/hospital-cashier", "/hospital-it", "/hospital-it-dashboard", "/hospital-lab", "/hospital-patients", "/hospital-nurse-dashboard", "/appointments", "/patients", "/earnings", "/provider-onboarding", "/credentials", "/hmo-claims", "/admin/wallets", "/reports/wallets", "/wallet-reports", "/my-wallet", "/workflow-guide", "/system-status", "/auth-health", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD, OXYGEN, ADMISSIONS, SURGICAL_OT, SURGICAL_OT_ALT],
+  hospital_staff: [...SHARED, "/hospital-nurse-dashboard", "/hospital-reception", "/patients", "/hospital-inventory", "/hospital-accounts", "/hospital-billing", "/hospital-cashier", "/hospital-nurse", "/hospital-injections", "/hospital-doctor", "/hospital-diagnostics", "/hospital-pharmacy", "/hospital-lab", "/hospital-radiology", "/hospital-patients", "/hmo-tariffs", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD, OXYGEN, ADMISSIONS, SURGICAL_OT, SURGICAL_OT_ALT],
+  pharmacy_admin: [...SHARED, "/dashboard", "/pharmacy", "/inventory", "/prescriptions", "/earnings", "/provider-onboarding", "/credentials", "/hospital-pharmacy", "/hmo-claims", "/hmo-tariffs", "/hospital-patients", "/hospital-billing", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD, OXYGEN, ADMISSIONS, SURGICAL_OT, SURGICAL_OT_ALT],
+  lab_admin: [...SHARED, "/dashboard", "/lab-orders", "/inventory", "/earnings", "/provider-onboarding", "/credentials", "/hospital-diagnostics", "/hospital-lab", "/hospital-patients", "/hmo-claims", "/hmo-tariffs", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD, OXYGEN, ADMISSIONS, SURGICAL_OT, SURGICAL_OT_ALT],
+  hmo_admin: [...SHARED, "/dashboard", "/hmo-claims", "/hmo-tariffs", "/earnings", "/provider-onboarding", "/credentials", "/payments", "/hospital-billing", "/hospital-cashier", "/hospital-patients", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD, OXYGEN, ADMISSIONS, SURGICAL_OT, SURGICAL_OT_ALT],
+  platform_admin: [...SHARED, "/dashboard", "/admin", "/admin-payments", "/admin-verification", "/admin-emails", "/admin-onboarding", "/access-logs", "/system-status", "/auth-health", "/privacy-and-terms-and-compliance", "/go-live", "/hmo-claims", "/hmo-tariffs", "/hospital", "/hospital-admin", "/admin-hospitals", "/hospital-modules", "/hospital-patients", "/hospital-billing", "/hospital-cashier", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD, OXYGEN, ADMISSIONS, SURGICAL_OT, SURGICAL_OT_ALT],
+  radiology_admin: [...SHARED, "/dashboard", "/hospital-radiology", "/patients", "/lab-orders", "/hospital", "/hospital-doctor", "/hospital-doctor-dashboard", "/hospital-patients", "/hospital-lab", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD, OXYGEN, ADMISSIONS, SURGICAL_OT, SURGICAL_OT_ALT],
+  it_admin: [...SHARED, "/dashboard", "/hospital-it", "/hospital-it-dashboard", "/system-status", "/hospital", "/hospital-admin", STAFF_CHAT, COMPLETED_INJECTIONS, CSSD, OXYGEN, ADMISSIONS, SURGICAL_OT, SURGICAL_OT_ALT],
 };
 
 const ROLE_LANDING: Record<AppRole, string> = {
@@ -83,6 +93,17 @@ const HOSPITAL_JOB_LANDING: Record<string, string> = {
   radiographer: "/hospital-radiology",
   cssd_technician: "/hospital-cssd",
   pharmacist: "/hospital-pharmacy",
+  pharmacy_technician: "/hospital-pharmacy",
+  store_officer: "/hospital-inventory",
+  store_keeper: "/hospital-inventory",
+  oxygen_officer: "/hospital-oxygen",
+  oxygen_technician: "/hospital-oxygen",
+  ot_nurse: "/hospital-surgical-ot",
+  theatre_nurse: "/hospital-surgical-ot",
+  surgeon: "/hospital-surgical-ot",
+  anaesthetist: "/hospital-surgical-ot",
+  admission_officer: "/hospital-admissions",
+  front_desk: "/hospital-reception",
 };
 
 function AuthenticatedLayout() {
@@ -94,17 +115,27 @@ function AuthenticatedLayout() {
   const referencePage = pathname === "/hospital-reception" || pathname === "/hospital-doctor" || pathname === "/hospital-doctor-dashboard" || (pathname === "/dashboard" && primaryRole === "doctor");
   const gatedAdminRoute = isAdmin && pathname !== "/auth-health";
 
-  // Staff Chat + Completed Injections + CSSD bypass - checked BEFORE any role / station gate below.
-  // Any signed-in non-patient role may open Staff Chat, Completed Injections and CSSD.
+  // Staff Chat + Completed Injections + CSSD + Oxygen + Admissions + Surgical OT bypass - checked BEFORE any role / station gate below.
+  // Any signed-in non-patient role may open these. Each of these pages does its OWN
+  // role gating inside (HospitalPortalShell allowed + per-tab has() checks), so the
+  // route guard must never bounce them with "Unauthorized route access redirected."
   // BUG FIX: "/hospital-injections-completed" was missing from every ROLE_ALLOW list, so
   // View Completed in the nurse page did toast.error("Unauthorized route access redirected.").
+  // Same bug class hit "/hospital-oxygen", "/hospital-admissions" and "/hospital-surgical-ot"
+  // for roles that were not in ROLE_ALLOW (e.g. lab / pharmacy / hmo / radiology / it).
   const isStaffChat = pathname === STAFF_CHAT || pathname.startsWith(`${STAFF_CHAT}/`);
   const isStaffChatForStaff = isStaffChat && primaryRole !== "patient";
   const isCompletedInjections = pathname === COMPLETED_INJECTIONS || pathname.startsWith(`${COMPLETED_INJECTIONS}/`);
   const isCompletedForStaff = isCompletedInjections && primaryRole !== "patient";
   const isCssd = pathname === CSSD || pathname.startsWith(`${CSSD}/`);
   const isCssdForStaff = isCssd && primaryRole !== "patient";
-  const isStaffChatForStaffCombined = isStaffChatForStaff || isCompletedForStaff || isCssdForStaff;
+  const isOxygen = pathname === OXYGEN || pathname.startsWith(`${OXYGEN}/`);
+  const isOxygenForStaff = isOxygen && primaryRole !== "patient";
+  const isAdmissions = pathname === ADMISSIONS || pathname.startsWith(`${ADMISSIONS}/`);
+  const isAdmissionsForStaff = isAdmissions && primaryRole !== "patient";
+  const isSurgicalOT = pathname === SURGICAL_OT || pathname.startsWith(`${SURGICAL_OT}/`) || pathname === SURGICAL_OT_ALT || pathname.startsWith(`${SURGICAL_OT_ALT}/`);
+  const isSurgicalOTForStaff = isSurgicalOT && primaryRole !== "patient";
+  const isStaffChatForStaffCombined = isStaffChatForStaff || isCompletedForStaff || isCssdForStaff || isOxygenForStaff || isAdmissionsForStaff || isSurgicalOTForStaff;
 
   useEffect(() => {
     if (!loading && !session) nav({ to: "/auth", replace: true });
@@ -112,14 +143,14 @@ function AuthenticatedLayout() {
 
   const { loading: hLoading, isHospital } = useHospitalAccount();
   const hospitalContext = useHospital();
-  // Staff Chat is NOT a hospital station for the station gate - otherwise canAccessHospitalStation
-  // (which only knows a fixed station list) would block it with "Hospital access required".
+  // Staff Chat / Oxygen / Admissions / OT are NOT hospital stations for the station gate - otherwise canAccessHospitalStation
+  // (which only knows a fixed station list) would block them with "Hospital access required".
   const hospitalStation = !isStaffChatForStaffCombined && (pathname === "/hospital" || Object.keys(HOSPITAL_STATIONS).some((p) => pathname === p || pathname.startsWith(`${p}/`)));
   const stationAllowed = isStaffChatForStaffCombined || primaryRole === "hospital_admin" || primaryRole === "platform_admin" || canAccessHospitalStation(pathname, hospitalContext.hospital?.id ?? null, hospitalContext.jobRole);
 
   useEffect(() => {
     if (loading || !session || !primaryRole) return;
-    // STAFF CHAT: never role-gate here. Return before the ROLE_ALLOW check below.
+    // STAFF CHAT / OXYGEN / ADMISSIONS / OT / CSSD / COMPLETED: never role-gate here. Return before the ROLE_ALLOW check below.
     if (isStaffChatForStaffCombined) return;
     if (hospitalStation && (hospitalContext.loading || hospitalContext.hospital)) return;
 
