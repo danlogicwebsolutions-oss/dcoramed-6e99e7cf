@@ -173,23 +173,36 @@ function HospitalSurgicalOt() {
   const [cancelBusy, setCancelBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState("");
 
+  // FIX - 14 Dec 2026 - Could not find a relationship between
+  // hospital_surgical_ot_cases and hospital_patients in the schema cache.
+  // Cause: loadAll used an embedded patient join - PostgREST can only
+  // resolve that when a real FK exists. The OT table had none,
+  // so the whole list query failed. Fix: NO embedded join in this file.
+  // Fetch cases plain, fetch patients in a second query, join in JS.
+  // Run fix-surgical-ot-relationship.sql too so the FK exists in the DB.
   const loadAll = useCallback(async () => {
     if (!hospitalId) { setLoading(false); return; }
     setLoading(true);
     try {
       const [cRes, wRes] = await Promise.all([
-        supabase.from("hospital_surgical_ot_cases").select("*, patient:hospital_patients(mrn, full_name, phone, date_of_birth, gender, payer_type, hmo_name, nhis_id)").eq("hospital_id", hospitalId).order("scheduled_date", { ascending: true }).order("scheduled_time", { ascending: true }).limit(500),
+        supabase.from("hospital_surgical_ot_cases").select("*").eq("hospital_id", hospitalId).order("scheduled_date", { ascending: true }).order("scheduled_time", { ascending: true }).limit(500),
         supabase.from("hospital_surgical_ot_who_checks").select("*").eq("hospital_id", hospitalId).order("created_at", { ascending: true }).limit(2000),
       ]);
       if (cRes.error) throw cRes.error;
-      setCases(cRes.data || []);
+      const rawCases: Any[] = cRes.data || [];
+      const ids = Array.from(new Set(rawCases.map((c) => c.hospital_patient_id || c.patient_id).filter(Boolean)));
+      let patientById: Record<string, Any> = {};
+      if (ids.length) {
+        const pRes: any = await supabase.from("hospital_patients").select("id, mrn, full_name, phone, date_of_birth, gender, payer_type, hmo_name, nhis_id").in("id", ids);
+        if (!pRes.error && pRes.data) { (pRes.data as Any[]).forEach((p) => { patientById[p.id] = p; }); }
+      }
+      setCases(rawCases.map((c) => ({ ...c, patient: patientById[c.hospital_patient_id] || patientById[c.patient_id] || null })));
       if (!wRes.error) setChecks(wRes.data || []);
       else setChecks([]);
     } catch (e: any) {
       toast.error(e?.message || "Could not load OT cases. Run hospital-surgical-ot.sql first.");
     } finally { setLoading(false); }
   }, [hospitalId]);
-
   useEffect(() => { void loadAll(); }, [loadAll]);
 
   const q = search.trim().toLowerCase();
@@ -649,7 +662,7 @@ function HospitalSurgicalOt() {
 
       <div className="mt-4 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-        <span>If this page shows "Could not load OT cases", run hospital-surgical-ot.sql once in Supabase SQL Editor, then refresh. Add "/hospital-surgical-ot" to ROLE_ALLOW in _authenticated.tsx for the roles that should open it.</span>
+        <span>If this page shows "Could not load OT cases", run hospital-surgical-ot.sql, then fix-surgical-ot-relationship.sql, once in Supabase SQL Editor, then refresh. Add "/hospital-surgical-ot" to ROLE_ALLOW in _authenticated.tsx for the roles that should open it.</span>
       </div>
     </div>
   );
