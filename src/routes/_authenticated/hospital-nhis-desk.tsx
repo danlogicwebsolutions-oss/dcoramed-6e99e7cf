@@ -237,7 +237,7 @@ function NhisDesk() {
   const [treatCapture, setTreatCapture] = useState<"ALL" | "CAPTURED" | "UNCAPTURED">("ALL");
   const [treatPage, setTreatPage] = useState(1);
   const TREAT_PAGE_SIZE = 20;
-  useEffect(() => { setTreatPage(1); }, [treatSearch, treatPayer, treatCapture, dateFrom, dateTo, dateFilterOn]);
+  useEffect(() => { setTreatPage(1); }, [treatSearch, treatPayer, treatCapture, dateFrom, dateTo, dateFilterOn, treatHmo]);
   const [eligSearch, setEligSearch] = useState("");
   const [eligSelectedPatId, setEligSelectedPatId] = useState<string | null>(null);
   const [eligApiUrl, setEligApiUrl] = useState(() => { try { return localStorage.getItem("nhis_elig_api_url") || ""; } catch { return ""; } });
@@ -267,6 +267,7 @@ function NhisDesk() {
   const [claimsSearch, setClaimsSearch] = useState("");
   const [claimsPayer, setClaimsPayer] = useState<"ALL" | "NHIS" | "HMO">("ALL");
   const [hmoSearch, setHmoSearch] = useState("");
+  const [treatHmo, setTreatHmo] = useState<string>(""); // FIX: was used but never declared -> ReferenceError -> "This page didn't load"
   const [hmoFilter, setHmoFilter] = useState<string>("ALL");
   const [copaySearch, setCopaySearch] = useState("");
   const [reportPayer, setReportPayer] = useState<"ALL" | "NHIS" | "HMO">("ALL");
@@ -508,7 +509,7 @@ function NhisDesk() {
   }, [encMap, patMap, rx, diag, batches, diagDetail, clinicalNotes]);
   const treatmentsFiltered = useMemo(() => {
     return treatmentsAll.filter((b: any) => {
-      if (treatHmo && String(b.pat?.hmo_name || b.pat?.hmo_provider || "") !== treatHmo) return false;
+      if (treatHmo) { if (treatHmo === "NHIS / NHIA") { if (b.payer !== "nhis") return false; } else if (String(b.pat?.hmo_name || b.pat?.hmo_provider || "") !== treatHmo) return false; }
       if (treatPayer !== "ALL" && b.payer.toUpperCase() !== treatPayer) return false;
       const cap = isTreatmentCaptured(b.encId);
       if (treatCapture === "CAPTURED" && !cap) return false;
