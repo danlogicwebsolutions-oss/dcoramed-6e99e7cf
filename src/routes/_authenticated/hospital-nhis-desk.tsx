@@ -14,7 +14,7 @@
 // Original file: hospital-nhis-desk.tsx — all helpers + vetting + register kept.
 // ============================================================================
 import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, Component as ReactComponent, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useHospital } from "@/hooks/use-hospital";
 import { needsPharmacyVetting } from "@/lib/pharmacy-workflow";
@@ -25,8 +25,36 @@ export const Route = createFileRoute("/_authenticated/hospital-nhis-desk")({
     const t = typeof search.tab === "string" ? search.tab : "dashboard";
     return { tab: ["frontdesk","vetting","dashboard","patients","treatments","history","eligibility","claims","hmo","copay","reports","captured","register"].includes(t) ? t : "dashboard" };
   },
-  component: NhisDesk,
+  // BUG FIX: the old route rendered NhisDesk directly with NO error boundary,
+  // so ONE throw anywhere in render killed the whole page and TanStack showed
+  // the blank "This page didn't load" screen. The boundary below catches it and
+  // shows the desk again with a Try Again button instead of a dead page.
+  component: NhisDeskWithBoundary,
 });
+
+class NhisDeskErrorBoundary extends ReactComponent<{ children: ReactNode }, { error: any }> {
+  state = { error: null as any };
+  static getDerivedStateFromError(error: any) { return { error }; }
+  componentDidCatch() {}
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="w-full min-h-screen bg-[#F0FDF9] p-4">
+          <div className="max-w-2xl mx-auto bg-white rounded-xl border border-[#E2E8F0] p-5 mt-10 text-center">
+            <div className="font-black text-[#0F2A44] text-lg">NHIS Desk had a problem loading</div>
+            <p className="text-xs text-gray-500 mt-2">The page did not crash. Tap Try Again to reload the desk.</p>
+            <p className="text-[11px] text-[#DC2626] mt-2 break-words">{String(this.state.error?.message || this.state.error || "Unknown error")}</p>
+            <button onClick={() => { this.setState({ error: null }); window.location.reload(); }} className="bg-[#0056D2] text-white px-6 py-2.5 rounded-full text-sm font-bold mt-4">Try Again</button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+function NhisDeskWithBoundary() {
+  return (<NhisDeskErrorBoundary><NhisDesk /></NhisDeskErrorBoundary>);
+}
 
 function getPayer(r: any, pat: any) {
   const rp = String(r?.payer_type || "").toLowerCase().trim();
@@ -174,12 +202,14 @@ const C = {
 
 function NhisDesk() {
   const navigate = useNavigate();
-  const ctx = useHospital();
+  const ctx: any = useHospital() || {};
   const hospitalId = ctx.hospital?.id ?? null;
   const search = useSearch({ from: "/_authenticated/hospital-nhis-desk" });
   const urlTab = (search as NhisDeskSearch)?.tab || "dashboard";
   const [tab, setTabState] = useState(urlTab);
   useEffect(() => { setTabState(urlTab); }, [urlTab]);
+  const [selectedEncounterId, setSelectedEncounterId] = useState<string | null>(null);
+  const [regMsg, setRegMsg] = useState("");
   const setTab = (next: string) => {
     setSelectedEncounterId(null);
     setTabState(next);
@@ -199,7 +229,6 @@ function NhisDesk() {
   const [searchText, setSearchText] = useState("");
   const [payerFilter, setPayerFilter] = useState<"ALL" | "NHIS" | "HMO">("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "APPROVED" | "PENDING" | "REJECTED">("ALL");
-  const [selectedEncounterId, setSelectedEncounterId] = useState<string | null>(null);
   const [invoices, setInvoices] = useState<any[]>([]);
   const todayStr = new Date().toISOString().slice(0, 10);
   const [dateFrom, setDateFrom] = useState(todayStr);
@@ -237,15 +266,16 @@ function NhisDesk() {
   const [treatCapture, setTreatCapture] = useState<"ALL" | "CAPTURED" | "UNCAPTURED">("ALL");
   const [treatPage, setTreatPage] = useState(1);
   const TREAT_PAGE_SIZE = 20;
+  const [treatHmo, setTreatHmo] = useState<string>("");
   useEffect(() => { setTreatPage(1); }, [treatSearch, treatPayer, treatCapture, dateFrom, dateTo, dateFilterOn, treatHmo]);
   const [eligSearch, setEligSearch] = useState("");
   const [eligSelectedPatId, setEligSelectedPatId] = useState<string | null>(null);
-  const [eligApiUrl, setEligApiUrl] = useState(() => { try { return localStorage.getItem("nhis_elig_api_url") || ""; } catch { return ""; } });
-  const [eligApiKey, setEligApiKey] = useState(() => { try { return localStorage.getItem("nhis_elig_api_key") || ""; } catch { return ""; } });
+  const [eligApiUrl, setEligApiUrl] = useState(() => { try { if (typeof window === "undefined") return ""; return localStorage.getItem("nhis_elig_api_url") || ""; } catch { return ""; } });
+  const [eligApiKey, setEligApiKey] = useState(() => { try { if (typeof window === "undefined") return ""; return localStorage.getItem("nhis_elig_api_key") || ""; } catch { return ""; } });
   const [eligPayer, setEligPayer] = useState("NHIS");
   const [eligChecking, setEligChecking] = useState(false);
   const [eligResult, setEligResult] = useState<any>(null);
-  const [eligHistory, setEligHistory] = useState<any[]>(() => { try { return JSON.parse(localStorage.getItem("nhis_elig_history") || "[]"); } catch { return []; } });
+  const [eligHistory, setEligHistory] = useState<any[]>(() => { try { if (typeof window === "undefined") return []; return JSON.parse(localStorage.getItem("nhis_elig_history") || "[]"); } catch { return []; } });
   type Captured = { encId: string; capturedBy: string; capturedAt: string; total: number; count: number; patientName: string; payer: string; mrn: string };
   const [capturedList, setCapturedList] = useState<Captured[]>([]);
   const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
@@ -267,14 +297,12 @@ function NhisDesk() {
   const [claimsSearch, setClaimsSearch] = useState("");
   const [claimsPayer, setClaimsPayer] = useState<"ALL" | "NHIS" | "HMO">("ALL");
   const [hmoSearch, setHmoSearch] = useState("");
-  const [treatHmo, setTreatHmo] = useState<string>(""); // FIX: was used but never declared -> ReferenceError -> "This page didn't load"
   const [hmoFilter, setHmoFilter] = useState<string>("ALL");
   const [copaySearch, setCopaySearch] = useState("");
   const [reportPayer, setReportPayer] = useState<"ALL" | "NHIS" | "HMO">("ALL");
   const [regForm, setRegForm] = useState({ full_name: "", mrn: "", nhis_id: "", hmo_name: "", hmo_provider: "", hmo_enrollee_id: "", phone: "", gender: "Female", date_of_birth: "", payer_type: "nhis", address: "", next_of_kin_name: "", next_of_kin_phone: "", next_of_kin_relationship: "Spouse", next_of_kin_address: "" });
   const [dependants, setDependants] = useState<DependantDraft[]>([]);
   const [regBusy, setRegBusy] = useState(false);
-  const [regMsg, setRegMsg] = useState("");
   const [lastRegisteredId, setLastRegisteredId] = useState<string | null>(null);
   const resetRegForm = () => {
     setRegForm({ full_name: "", mrn: "", nhis_id: "", hmo_name: "", hmo_provider: "", hmo_enrollee_id: "", phone: "", gender: "Female", date_of_birth: "", payer_type: "nhis", address: "", next_of_kin_name: "", next_of_kin_phone: "", next_of_kin_relationship: "Spouse", next_of_kin_address: "" });
@@ -452,7 +480,7 @@ function NhisDesk() {
     setEligChecking(false);
   };
   const isVetted = (r: any) => ["approved", "rejected"].includes(String(r.nhis_vetting_status || "").toLowerCase());
-  const pendingRx = useMemo(() => rx.filter((r: any) => { const enc = encMap[r.encounter_id]; const pat = enc?.patient || patMap[enc?.hospital_patient_id]; if (!isInNhisDesk(r, pat, "PHARMACY")) return false; return !isVetted(r) && (needsPharmacyVetting(r) || r.release_status === "awaiting_vetting" || r.status === "pending_nhis_approval"); }), [rx, encMap, patMap]);
+  const pendingRx = useMemo(() => rx.filter((r: any) => { const enc = encMap[r.encounter_id]; const pat = enc?.patient || patMap[enc?.hospital_patient_id]; if (!isInNhisDesk(r, pat, "PHARMACY")) return false; let needsVet = false; try { needsVet = !!needsPharmacyVetting(r); } catch { needsVet = false; } return !isVetted(r) && (needsVet || r.release_status === "awaiting_vetting" || r.status === "pending_nhis_approval"); }), [rx, encMap, patMap]);
   const pendingDiag = useMemo(() => diag.filter((d: any) => { const pat = patMap[d.hospital_patient_id] || patMap[d.patient_id] || encMap[d.encounter_id]?.patient; if (!isInNhisDesk(d, pat, "DIAGNOSTIC")) return false; return !isVetted(d) && ["requested", "pending_vetting", "pending", "pending_nhis_approval", "awaiting_vetting"].includes(String(d.status || "").toLowerCase()); }), [diag, patMap, encMap]);
   const pendingAll = useMemo(() => [
     ...pendingRx.map((r: any) => ({ ...r, _kind: "PHARMACY", _dept: "PHARMACY", _service: r.medication || r.drug_description })),
