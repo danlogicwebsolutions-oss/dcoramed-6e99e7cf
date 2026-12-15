@@ -21,13 +21,22 @@ const MRN = (p:any)=> p?.mrn || p?.file_no || p?.hospital_no || p?.patient_no ||
 // ===== FIX: REAL DIAGNOSIS - not chief_complaint =====
 // Doctor selects diagnosis in Doctor page. It can be in:
 // - hospital_encounters.diagnosis / diagnosis_code / primary_diagnosis / assessment / clinical_diagnosis
-// - hospital_diagnoses table (one row per encounter)
+// - hospital_clinical_notes.diagnosis / diagnoses (saved by the Doctor page)
 // - fallback: chief_complaint (labelled as Complaint, not Diagnosis)
 function getDiagnosisForEncounter(enc:any, diagRowsForEnc:any[]){
   if(!enc && (!diagRowsForEnc || !diagRowsForEnc.length)) return { text: "", has: false };
   const fromEnc = enc?.diagnosis || enc?.primary_diagnosis || enc?.clinical_diagnosis || enc?.assessment || enc?.final_diagnosis || enc?.doctor_diagnosis || "";
   const code = enc?.diagnosis_code || enc?.icd_code || enc?.icd10_code || enc?.diagnosis_icd || "";
-  const fromTable = (diagRowsForEnc || []).map((d:any)=> d.diagnosis || d.diagnosis_name || d.name || d.code && `${d.code} - ${d.description||""}` || d.description || "").filter(Boolean).join("; ");
+  const savedDiagnoses = (diagRowsForEnc || []).flatMap((note:any) => {
+    const structured = Array.isArray(note?.diagnoses) ? note.diagnoses.map((d:any) => {
+      if (typeof d === "string") return d;
+      const name = d?.diagnosis || d?.diagnosis_name || d?.description || d?.name || "";
+      const code = d?.icd10_code || d?.code || "";
+      return name ? (code ? `${code} - ${name}` : name) : code;
+    }) : [];
+    return [note?.diagnosis, ...structured];
+  }).map((value:any) => String(value || "").trim()).filter(Boolean);
+  const fromTable = [...new Set(savedDiagnoses)].join("; ");
   const text = [code && fromEnc ? `${code} - ${fromEnc}` : (fromEnc || code), fromTable].filter(Boolean).join("; ");
   if(text) return { text, has: true };
   // No real diagnosis - do NOT pretend chief_complaint is diagnosis
@@ -86,8 +95,8 @@ function Page(){
     const {data:pats}=await supabase.from("hospital_patients").select("*").eq("hospital_id",hospitalId).limit(500);
     (pats||[]).forEach((p:any)=>{ if(!pm[p.id]) pm[p.id]=p; }); setPatMap(pm); setRx(pres||[]);
     const {data:d}=await supabase.from("hospital_diagnostic_orders").select("*").eq("hospital_id",hospitalId).order("created_at",{ascending:false}).limit(500); setDiag(d||[]);
-    // Diagnosis table if it exists - ignore error if table doesn't exist
-    const {data:diagT}=await supabase.from("hospital_diagnoses").select("*").eq("hospital_id",hospitalId).limit(500); setDiagRows(diagT||[]);
+    // Doctor diagnoses are stored with the encounter's clinical notes.
+    const {data:diagT}=await supabase.from("hospital_clinical_notes").select("encounter_id, diagnosis, diagnoses").eq("hospital_id",hospitalId).order("created_at",{ascending:false}).limit(500); setDiagRows(diagT||[]);
     const {data:inv}=await supabase.from("hospital_invoices").select("*").eq("hospital_id",hospitalId).order("created_at",{ascending:false}).limit(500); setInvoices(inv||[]);
     setLoading(false);
   };
@@ -100,7 +109,7 @@ function Page(){
       .on("postgres_changes",{event:"*",schema:"public",table:"hospital_prescriptions",filter:`hospital_id=eq.${hospitalId}`},reloadSoon)
       .on("postgres_changes",{event:"*",schema:"public",table:"hospital_diagnostic_orders",filter:`hospital_id=eq.${hospitalId}`},reloadSoon)
       .on("postgres_changes",{event:"*",schema:"public",table:"hospital_encounters",filter:`hospital_id=eq.${hospitalId}`},reloadSoon)
-      .on("postgres_changes",{event:"*",schema:"public",table:"hospital_diagnoses",filter:`hospital_id=eq.${hospitalId}`},reloadSoon)
+      .on("postgres_changes",{event:"*",schema:"public",table:"hospital_clinical_notes",filter:`hospital_id=eq.${hospitalId}`},reloadSoon)
       .subscribe();
     return ()=>{ if(t) clearTimeout(t); void supabase.removeChannel(ch); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
