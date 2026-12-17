@@ -3,6 +3,10 @@
 // hospital-icu.tsx — INTENSIVE CARE DEPARTMENT — PRODUCTION, COLORFUL
 // Repo path: src/routes/_authenticated/hospital-icu.tsx
 // Big-hospital ICU standard, fully integrated with D-CoRaMed:
+//  BED NUMBERS: different per unit, one range across the department -
+//  Adult ICU 1-8, HDU 9-14, PICU 15-18, NICU 19-24, CCU 25-28, Neuro 29-32,
+//  Burns 33-34, Isolation 35-36. ALL beds are listed and selectable on Admit
+//  and on Move Bed, grouped by unit, with live status beside each bed.
 //  UNITS: Adult ICU, HDU / Step-Down, PICU, NICU, Cardiac ICU (CCU),
 //         Neuro ICU, Burns ICU, Isolation ICU — live bed board per unit
 //  FLOW:  Emergency / OT / Ward / HDU / External -> Admit to ICU bed ->
@@ -65,14 +69,18 @@ function IcuWithBoundary() { return (<IcuErrorBoundary><ICUPage /></IcuErrorBoun
 
 // ---------------- Units (big-hospital standard) ----------------
 const UNITS = [
-  { id: "adult_icu", name: "Adult ICU", short: "ICU", beds: 8, color: "#DC2626", bg: "#FEF2F2", icon: "🚨", hint: "Medical + Surgical intensive care" },
-  { id: "hdu", name: "HDU / Step-Down", short: "HDU", beds: 6, color: "#EA580C", bg: "#FFF7ED", icon: "💓", hint: "High dependency, step-down from ICU" },
-  { id: "picu", name: "Paediatric ICU", short: "PICU", beds: 4, color: "#D97706", bg: "#FFFBEB", icon: "🧒", hint: "Children 1 month – 16 years" },
-  { id: "nicu", name: "Neonatal ICU", short: "NICU", beds: 6, color: "#DB2777", bg: "#FDF2F8", icon: "👶", hint: "Newborn intensive care + incubators" },
-  { id: "ccu", name: "Cardiac ICU", short: "CCU", beds: 4, color: "#7C3AED", bg: "#F5F3FF", icon: "🫀", hint: "MI, arrhythmia, post-cath / cardiac surgery" },
-  { id: "neuro", name: "Neuro ICU", short: "NICU-N", beds: 4, color: "#0056D2", bg: "#EFF6FF", icon: "🧠", hint: "Stroke, head injury, neurosurgery" },
-  { id: "burns", name: "Burns ICU", short: "BICU", beds: 2, color: "#B45309", bg: "#FEF3C7", icon: "🔥", hint: "Major burns, inhalation injury" },
-  { id: "isolation", name: "Isolation ICU", short: "ISO", beds: 2, color: "#475569", bg: "#F1F5F9", icon: "😷", hint: "Airborne / contact isolation, negative pressure" },
+  // BED NUMBERS ARE DIFFERENT PER UNIT - one continuous range across the whole
+  // department, so no two beds anywhere share a number:
+  // Adult ICU 1-8, HDU 9-14, PICU 15-18, NICU 19-24, CCU 25-28,
+  // Neuro ICU 29-32, Burns ICU 33-34, Isolation ICU 35-36.
+  { id: "adult_icu", name: "Adult ICU", short: "ICU", beds: 8, bedStart: 1, color: "#DC2626", bg: "#FEF2F2", icon: "🚨", hint: "Medical + Surgical intensive care • Beds 1–8" },
+  { id: "hdu", name: "HDU / Step-Down", short: "HDU", beds: 6, bedStart: 9, color: "#EA580C", bg: "#FFF7ED", icon: "💓", hint: "High dependency, step-down from ICU • Beds 9–14" },
+  { id: "picu", name: "Paediatric ICU", short: "PICU", beds: 4, bedStart: 15, color: "#D97706", bg: "#FFFBEB", icon: "🧒", hint: "Children 1 month – 16 years • Beds 15–18" },
+  { id: "nicu", name: "Neonatal ICU", short: "NICU", beds: 6, bedStart: 19, color: "#DB2777", bg: "#FDF2F8", icon: "👶", hint: "Newborn intensive care + incubators • Beds 19–24" },
+  { id: "ccu", name: "Cardiac ICU", short: "CCU", beds: 4, bedStart: 25, color: "#7C3AED", bg: "#F5F3FF", icon: "🫀", hint: "MI, arrhythmia, post-cath / cardiac surgery • Beds 25–28" },
+  { id: "neuro", name: "Neuro ICU", short: "NEURO", beds: 4, bedStart: 29, color: "#0056D2", bg: "#EFF6FF", icon: "🧠", hint: "Stroke, head injury, neurosurgery • Beds 29–32" },
+  { id: "burns", name: "Burns ICU", short: "BICU", beds: 2, bedStart: 33, color: "#B45309", bg: "#FEF3C7", icon: "🔥", hint: "Major burns, inhalation injury • Beds 33–34" },
+  { id: "isolation", name: "Isolation ICU", short: "ISO", beds: 2, bedStart: 35, color: "#475569", bg: "#F1F5F9", icon: "😷", hint: "Airborne / contact isolation, negative pressure • Beds 35–36" },
 ];
 const SOURCES = ["Emergency / A&E", "Theatre / OT Recovery", "General Ward", "Male Ward", "Female Ward", "Maternity Ward", "Paediatric Ward", "HDU", "External Referral", "Direct Admission"];
 const ACUITY = [
@@ -211,11 +219,12 @@ function ICUPage() {
 
   // Bed board = unit config merged with DB bed rows + active admissions
   const bedBoard = useMemo(() => UNITS.flatMap(u => Array.from({ length: u.beds }, (_, i) => {
-    const label = `${u.short}-${String(i + 1).padStart(2, "0")}`;
+    const bedNumber = u.bedStart + i;
+    const label = `${u.short}-${String(bedNumber).padStart(2, "0")}`;
     const db = bedsDb.find((x: any) => x.unit === u.id && String(x.bed_label).toUpperCase() === label.toUpperCase());
     const adm = icuAdm.find((x: any) => x.unit === u.id && String(x.bed_label || "").toUpperCase() === label.toUpperCase());
     const status = adm ? "occupied" : (db?.status || "free");
-    return { unit: u.id, unitName: u.name, short: u.short, color: u.color, bg: u.bg, icon: u.icon, label, dbId: db?.id || null, status, adm: adm || null, pat: adm ? patMap[adm.hospital_patient_id] : null, notes: db?.notes || "" };
+    return { unit: u.id, unitName: u.name, short: u.short, color: u.color, bg: u.bg, icon: u.icon, label, bedNumber, dbId: db?.id || null, status, adm: adm || null, pat: adm ? patMap[adm.hospital_patient_id] : null, notes: db?.notes || "" };
   })), [bedsDb, icuAdm, patMap]);
   const sel = useMemo(() => icuAdm.find((x: any) => x.id === selId) || null, [icuAdm, selId]);
   const selPat = sel ? patMap[sel.hospital_patient_id] : null;
@@ -224,7 +233,7 @@ function ICUPage() {
   const activeInf = (admId: string) => infusions.filter((x: any) => x.icu_admission_id === admId && x.status === "running");
   const kpi = useMemo(() => {
     const total = bedBoard.length, occ = bedBoard.filter(b => b.status === "occupied").length;
-    const free = bedBoard.filter(b => b.status === "free").length;
+    const free = bedBoard.filter(b => b.status !== "occupied").length;
     const vent = icuAdm.filter((a: any) => a.ventilated).length;
     const crit = icuAdm.filter((a: any) => a.acuity === "critical").length;
     const newsHigh = icuAdm.filter((a: any) => { const o = latestObs(a.id); return o && num(o.news2_score) >= 7; }).length;
@@ -268,10 +277,13 @@ function ICUPage() {
     const q = patSearch.trim().toLowerCase(); if (q.length < 2) return [];
     return Object.values(patMap).filter((p: any) => `${p.full_name || ""} ${p.mrn || ""} ${p.phone || ""}`.toLowerCase().includes(q)).slice(0, 12);
   }, [patSearch, patMap]);
-  const freeBeds = bedBoard.filter(b => b.unit === admit.unit && b.status === "free");
+  const freeBeds = bedBoard.filter(b => b.status !== "occupied");
+  const bedStatusText = (b: any) => b.status === "occupied" ? `Occupied — ${b.pat?.full_name || "patient"}` : b.status === "free" ? "Available" : `${b.status} — available to select`;
   async function admitToIcu() {
     if (!admit.patient_id) { toast.error("Select a patient first"); return; }
-    if (!admit.bed_label) { toast.error("Select a free ICU bed"); return; }
+    if (!admit.bed_label) { toast.error("Select a bed"); return; }
+    const chosenBed = bedBoard.find(b => b.label === admit.bed_label);
+    if (chosenBed?.status === "occupied") { toast.error(`Bed ${chosenBed.bedNumber} (${chosenBed.label}) is occupied by ${chosenBed.pat?.full_name || "another patient"} — select an available bed`); return; }
     if (icuAdm.some((a: any) => a.hospital_patient_id === admit.patient_id)) { toast.error("Patient is already in ICU"); return; }
     setBusy("admit");
     try {
@@ -305,7 +317,7 @@ function ICUPage() {
       cause_of_death: st === "dead" ? outcome.cause_of_death : null, discharged_at: new Date().toISOString(), discharged_by_name: staffName,
     }, st === "dead" ? "Death recorded in ICU mortality register" : `Patient ${st} — bed ${sel.bed_label} freed`);
     if (!ok) return;
-    try { await (supabase as any).from("hospital_icu_beds").upsert({ hospital_id: hospitalId, unit: sel.unit, bed_label: sel.bed_label, status: "cleaning", hospital_patient_id: null, icu_admission_id: null }, { onConflict: "hospital_id,unit,bed_label" }); } catch {}
+    try { await (supabase as any).from("hospital_icu_beds").upsert({ hospital_id: hospitalId, unit: sel.unit, bed_label: sel.bed_label, status: "free", hospital_patient_id: null, icu_admission_id: null }, { onConflict: "hospital_id,unit,bed_label" }); } catch {}
     if (sel.encounter_id) try {
       const stage = st === "dead" ? "deceased" : st === "discharged" ? "billing" : "admission";
       await (supabase as any).from("hospital_encounters").update({ stage }).eq("id", sel.encounter_id);
@@ -329,14 +341,18 @@ function ICUPage() {
   }
   async function moveBed(newBed: string) {
     if (!sel || !newBed) return;
-    const old = sel.bed_label;
-    if (await updateRow("hospital_icu_admissions", sel.id, { bed_label: newBed }, `Moved ${old} → ${newBed}`)) {
+    const target = bedBoard.find(b => b.label === newBed);
+    if (target?.status === "occupied") { toast.error(`Bed ${target.bedNumber} (${target.label}) is occupied by ${target.pat?.full_name || "another patient"} — select an available bed`); return; }
+    const old = sel.bed_label; const oldUnit = sel.unit; const newUnit = target ? target.unit : sel.unit;
+    if (await updateRow("hospital_icu_admissions", sel.id, { bed_label: newBed, unit: newUnit }, `Moved ${old} → ${newBed}${newUnit !== oldUnit ? " (" + unitOf(newUnit).name + ")" : ""}`)) {
       try {
-        await (supabase as any).from("hospital_icu_beds").upsert({ hospital_id: hospitalId, unit: sel.unit, bed_label: old, status: "cleaning", hospital_patient_id: null, icu_admission_id: null }, { onConflict: "hospital_id,unit,bed_label" });
-        await (supabase as any).from("hospital_icu_beds").upsert({ hospital_id: hospitalId, unit: sel.unit, bed_label: newBed, status: "occupied", hospital_patient_id: sel.hospital_patient_id, icu_admission_id: sel.id }, { onConflict: "hospital_id,unit,bed_label" });
+        await (supabase as any).from("hospital_icu_beds").upsert({ hospital_id: hospitalId, unit: oldUnit, bed_label: old, status: "free", hospital_patient_id: null, icu_admission_id: null }, { onConflict: "hospital_id,unit,bed_label" });
+        await (supabase as any).from("hospital_icu_beds").upsert({ hospital_id: hospitalId, unit: newUnit, bed_label: newBed, status: "occupied", hospital_patient_id: sel.hospital_patient_id, icu_admission_id: sel.id }, { onConflict: "hospital_id,unit,bed_label" });
+        if (sel.admission_id) await (supabase as any).from("hospital_admissions").update({ ward_name: unitOf(newUnit).name, ward_type: unitOf(newUnit).name, bed_number: newBed, bed: newBed }).eq("id", sel.admission_id);
       } catch {}
     }
   }
+
 
   // ---------------- Chart forms ----------------
   const [obsForm, setObsForm] = useState<any>({ pulse_bpm: "", systolic_bp: "", diastolic_bp: "", respiratory_rate: "", spo2_percent: "", temperature_c: "", glucose_mmol: "", pain_score: "", urine_output_ml: "", gcs_eye: 4, gcs_verbal: 5, gcs_motor: 6, pupils: "Equal + Reactive", consciousness: "Alert", on_oxygen: true, oxygen_device: "Ventilator", fio2_percent: "", notes: "" });
@@ -479,7 +495,7 @@ function ICUPage() {
                         borderColor: b.status === "occupied" ? u.color : b.status === "free" ? "#A7F3D0" : "#FDE68A",
                         background: b.status === "occupied" ? u.bg : b.status === "free" ? "#ECFDF5" : "#FFFBEB",
                       }}>
-                        <div className="flex justify-between items-center"><b className="text-[#0F2A44]">{b.label}</b>
+                        <div className="flex justify-between items-center"><b className="text-[#0F2A44]">Bed {b.bedNumber} <span className="text-gray-500 font-bold">• {b.label}</span></b>
                           <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black text-white" style={{ background: b.status === "occupied" ? u.color : b.status === "free" ? "#059669" : "#D97706" }}>{b.status.toUpperCase()}</span></div>
                         {b.adm ? (<>
                           <button onClick={() => openPatient(b.adm)} className="text-left w-full mt-1.5">
@@ -494,9 +510,9 @@ function ICUPage() {
                             <div className="text-gray-500">Day {daysSince(b.adm.admitted_at) + 1} • {b.adm.diagnosis || b.adm.indication || ""}</div>
                           </button>
                         </>) : (<>
-                          <div className="text-gray-500 mt-1.5">{b.status === "free" ? "Ready for admission" : b.status === "cleaning" ? "Being cleaned" : b.status === "maintenance" ? "Under maintenance" : "Reserved"}</div>
+                          <div className="text-gray-500 mt-1.5">{b.status === "free" ? "✅ Available — ready for admission" : b.status === "cleaning" ? "🧹 Cleaning — still selectable" : b.status === "maintenance" ? "🔧 Maintenance — still selectable" : "📌 Reserved — still selectable"}</div>
                           <div className="flex gap-1 mt-2 flex-wrap">
-                            {b.status === "free" && <button onClick={() => { setAdmit({ ...admit, unit: u.id, bed_label: b.label }); setTab("admit"); }} className="bg-[#059669] text-white px-2 py-1 rounded-full font-black text-[10px]">ADMIT HERE</button>}
+                            {<button onClick={() => { setAdmit({ ...admit, unit: u.id, bed_label: b.label }); setTab("admit"); }} className="bg-[#059669] text-white px-2 py-1 rounded-full font-black text-[10px]">ADMIT HERE</button>}
                             {b.status !== "free" && <button onClick={() => setBedStatus(b, "free")} className="bg-white border border-[#059669] text-[#059669] px-2 py-1 rounded-full font-black text-[10px]">MARK FREE</button>}
                             {b.status === "free" && <button onClick={() => setBedStatus(b, "maintenance")} className="bg-white border px-2 py-1 rounded-full font-bold text-[10px]">Maintenance</button>}
                             {b.status === "free" && <button onClick={() => setBedStatus(b, "reserved")} className="bg-white border px-2 py-1 rounded-full font-bold text-[10px]">Reserve</button>}
@@ -582,9 +598,13 @@ function ICUPage() {
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <F label="2. ICU Unit"><select value={admit.unit} onChange={e => setAdmit({ ...admit, unit: e.target.value, bed_label: "" })} className={inp}>
-                  {UNITS.map(u => <option key={u.id} value={u.id}>{u.icon} {u.name}</option>)}</select></F>
-                <F label={`3. Free Bed (${freeBeds.length} free)`}><select value={admit.bed_label} onChange={e => setAdmit({ ...admit, bed_label: e.target.value })} className={inp}>
-                  <option value="">— Select bed —</option>{freeBeds.map(b => <option key={b.label} value={b.label}>{b.label}</option>)}</select></F>
+                  {UNITS.map(u => <option key={u.id} value={u.id}>{u.icon} {u.name} — Beds {u.bedStart}–{u.bedStart + u.beds - 1}</option>)}</select></F>
+                <F label={`3. Bed — all ${bedBoard.length} beds, ${freeBeds.length} available`}><select value={admit.bed_label} onChange={e => { const b = bedBoard.find(x => x.label === e.target.value); setAdmit({ ...admit, bed_label: e.target.value, unit: b ? b.unit : admit.unit }); }} className={inp}>
+                  <option value="">— Select any bed —</option>
+                  {UNITS.map(u => (<optgroup key={u.id} label={`${u.icon} ${u.name} — Beds ${u.bedStart}–${u.bedStart + u.beds - 1}`}>
+                    {bedBoard.filter(b => b.unit === u.id).map(b => <option key={b.label} value={b.label}>Bed {b.bedNumber} • {b.label} — {bedStatusText(b)}</option>)}
+                  </optgroup>))}
+                </select></F>
                 <F label="Source / Referred From"><select value={admit.source} onChange={e => setAdmit({ ...admit, source: e.target.value })} className={inp}>
                   {SOURCES.map(s => <option key={s}>{s}</option>)}</select></F>
                 <F label="Acuity"><select value={admit.acuity} onChange={e => setAdmit({ ...admit, acuity: e.target.value })} className={inp}>
@@ -920,14 +940,18 @@ function ICUPage() {
                   <option value="dead">Death</option></select></F>
                 <F label="Destination"><select value={outcome.destination} onChange={e => setOutcome({ ...outcome, destination: e.target.value })} className={inp}>
                   {["HDU / Step-Down", "General Ward", "Male Ward", "Female Ward", "Paediatric Ward", "Maternity Ward", "Private Ward", "Home", "Another Hospital", "Mortuary"].map(s => <option key={s}>{s}</option>)}</select></F>
-                <F label="Move Within Unit (bed change)"><select defaultValue="" onChange={e => moveBed(e.target.value)} className={inp}>
-                  <option value="">— Move to free bed —</option>{bedBoard.filter(b => b.unit === sel.unit && b.status === "free").map(b => <option key={b.label} value={b.label}>{b.label}</option>)}</select></F>
+                <F label="Move to Another Bed (any unit)"><select defaultValue="" onChange={e => moveBed(e.target.value)} className={inp}>
+                  <option value="">— Select any bed —</option>
+                  {UNITS.map(u => (<optgroup key={u.id} label={`${u.icon} ${u.name} — Beds ${u.bedStart}–${u.bedStart + u.beds - 1}`}>
+                    {bedBoard.filter(b => b.unit === u.id && b.label !== sel.bed_label).map(b => <option key={b.label} value={b.label}>Bed {b.bedNumber} • {b.label} — {bedStatusText(b)}</option>)}
+                  </optgroup>))}
+                </select></F>
                 {outcome.status === "dead" && <F label="Cause of Death"><input value={outcome.cause_of_death} onChange={e => setOutcome({ ...outcome, cause_of_death: e.target.value })} placeholder="e.g. Septic shock with multi-organ failure" className={inp} /></F>}
                 <div className="md:col-span-2 xl:col-span-4"><F label="Handover / Discharge Summary"><textarea value={outcome.notes} onChange={e => setOutcome({ ...outcome, notes: e.target.value })} rows={3} placeholder="Condition on transfer, lines in situ, infusions running, pending results, follow-up plan…" className={inp} /></F></div>
               </div>
               <button onClick={dischargeFromIcu} className={`px-6 py-2.5 rounded-full font-black text-xs mt-3 text-white ${outcome.status === "dead" ? "bg-[#334155]" : "bg-[#EA580C]"}`}>
                 {outcome.status === "dead" ? "🕊 RECORD DEATH + FREE BED" : "✓ COMPLETE TRANSFER / DISCHARGE + FREE BED"}</button>
-              <p className="text-[11px] text-gray-500 mt-2">Bed goes to <b>cleaning</b>. Step-down sends the ward admission to the destination ward. Discharge home sends the encounter to <b>Billing</b>.</p>
+              <p className="text-[11px] text-gray-500 mt-2">Bed becomes <b>available</b> again immediately. Step-down sends the ward admission to the destination ward. Discharge home sends the encounter to <b>Billing</b>.</p>
             </Section>
           )}
           <Section title={`📋 ICU Outcomes Register — ${history.length} completed`} color="#334155"
