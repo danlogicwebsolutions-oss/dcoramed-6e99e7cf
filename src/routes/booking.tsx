@@ -25,6 +25,7 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { initPaystackTransaction } from "@/lib/paystack.functions";
+import { startHospitalOnlineBookingPayment } from "@/lib/hospital-wallet.functions";
 import { sendBookingReminder } from "@/lib/notifications.functions";
 import { getOrCreatePatient } from "@/lib/patient-record.functions";
 import { createGuestBooking, getProviderDaySlots, listBookableNurses, listBookableProviders } from "@/lib/guest-booking.functions";
@@ -662,6 +663,7 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
   const scrollRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const initPaystack = useServerFn(initPaystackTransaction);
+  const startHospitalOnlinePay = useServerFn(startHospitalOnlineBookingPayment);
   const notify = useServerFn(sendBookingReminder);
   const ensurePatient = useServerFn(getOrCreatePatient);
   const guestBook = useServerFn(createGuestBooking);
@@ -758,7 +760,8 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
     }
     notify({ data: { bookingId: booking.id, kind: "booking_confirmed" } }).catch(() => {});
     try {
-      const { authorizationUrl, reference } = await initPaystack({
+      const payFn = hospitalOnlineDoctorId ? startHospitalOnlinePay : initPaystack;
+      const { authorizationUrl, reference } = await payFn({
         data: {
           bookingId: booking.id,
           email: patient.email.trim(),
