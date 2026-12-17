@@ -1,3 +1,4 @@
+// COMPLETE UPDATED 2026-12-17: Local Server + Public Consultation Fee + Online Doctors added in Branding & Server. Nothing removed.
 // @ts-nocheck -- STORE ADMIN-ONLY + NO AUTO-SWITCH FIX 2026-12-09: no Bearer token endpoint, direct Supabase create staff
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -779,7 +780,7 @@ function HospitalAdmin() {
           <div className="grid gap-6">{rolePerms.map(rp => (<Card key={rp.id} className="overflow-hidden bg-white/95"><CardHeader className="bg-slate-50 border-b flex flex-row justify-between items-center"><CardTitle className="text-sm flex items-center gap-2"><LayoutDashboard className="w-4 h-4"/> {rp.role} - {rp.allowed_tools.length} tools</CardTitle><Badge variant="secondary">{rp.allowed_tools.includes("*") ? "ADMIN SEES ALL" : `${rp.allowed_tools.length} active`}</Badge></CardHeader><CardContent className="p-4"><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">{ALL_TOOLS.map(tool => { const checked = rp.allowed_tools.includes("*") || rp.allowed_tools.includes(tool.key); return (<label key={tool.key} className={`flex items-start gap-2 p-3 rounded-xl border cursor-pointer ${checked ? "bg-blue-50 border-blue-200" : "bg-white hover:bg-slate-50"}`}><Checkbox checked={checked} onCheckedChange={()=>toggleToolPermission(rp, tool.key)} className="mt-0.5" /><div className="min-w-0"><p className="text-xs font-bold leading-tight">{tool.label}</p><p className="text-[10px] text-slate-500">{tool.dept} • {tool.key}</p></div></label>); })}</div></CardContent></Card>))}<Card className="bg-white/95"><CardHeader><CardTitle className="text-sm">Create missing role</CardTitle></CardHeader><CardContent className="flex gap-2 flex-wrap">{JOB_ROLES.map(j=>!rolePerms.find(r=>r.role===j.value) && <Button key={j.value} size="sm" variant="outline" onClick={()=>createMissingRolePerm(j.value)}>+ Add {j.label}</Button>)}</CardContent></Card></div>
         </div>
       )}
-      {hospitalId && (<>{section === "tariffs" && <NhisPriceEditor hospitalId={hospitalId} />}{section === "settings" && <div className="space-y-6"><HospitalBrandingSettings ctx={ctx} /><ServerUrlSettings hospitalId={hospitalId} /></div>}{section === "broadcasts" && <BroadcastManager hospitalId={hospitalId} />}{section === "ai" && <HospitalAiCredits hospitalId={hospitalId} />}</>)}
+      {hospitalId && (<>{section === "tariffs" && <NhisPriceEditor hospitalId={hospitalId} />}{section === "settings" && <div className="space-y-6"><HospitalBrandingSettings ctx={ctx} /><ServerUrlSettings hospitalId={hospitalId} /><LocalServerPublicFeeOnlineDoctors hospitalId={hospitalId} staff={staff} /></div>}{section === "broadcasts" && <BroadcastManager hospitalId={hospitalId} />}{section === "ai" && <HospitalAiCredits hospitalId={hospitalId} />}</>)}
       {section === "requests" && <section className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Pending staff requests</h2><Button variant="outline" onClick={() => setSection("team")}><UserPlus className="h-4 w-4" />Invite staff</Button></div><Table><TableHeader><TableRow><TableHead>Email</TableHead><TableHead>Role</TableHead><TableHead>Expires</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>{pendingInvites.map((inv) => <TableRow key={inv.id}><TableCell>{inv.email}</TableCell><TableCell>{JOB_ROLE_LABEL[inv.job_role]}</TableCell><TableCell>{new Date(inv.expires_at).toLocaleDateString("en-NG")}</TableCell><TableCell><Badge variant="outline">Awaiting</Badge></TableCell><TableCell><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => copyLink(inv.token)}><Copy className="h-4 w-4" />Link</Button><Button size="sm" variant="outline" disabled={resending === inv.id || (inv.send_count ?? 1) >= 5 || (cooldown[inv.id] ?? 0) > Date.now()} onClick={() => void resend(inv.id)}><Mail className="h-4 w-4" />Resend</Button><Button size="sm" variant="ghost" onClick={() => void revokeInvite(inv.id)}>Revoke</Button></div></TableCell></TableRow>)}{!pendingInvites.length && <TableRow><TableCell colSpan={5} className="py-8 text-muted-foreground">No pending invitations.</TableCell></TableRow>}</TableBody></Table></section>}
       {section === "wallet" && (<div className="mb-6"><Card className="bg-white/95"><CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="h-5 w-5" /> Hospital wallet</CardTitle></CardHeader><CardContent className="space-y-3">{wallet?.ready ? <p className="text-sm">Settles into <span className="font-semibold">{wallet.accountName}</span> · {wallet.bankName} · ****{(wallet.accountNumber ?? "").slice(-4)}</p> : <p className="text-sm text-muted-foreground">Add bank account so payments reach hospital directly.</p>}<form className="flex flex-wrap items-end gap-3" onSubmit={saveBank}><div className="min-w-[12rem] flex-1 space-y-2"><Label>Bank</Label><Select value={bankCode} onValueChange={setBankCode} onOpenChange={(o) => { if (o) void openBankPicker(); }}><SelectTrigger><SelectValue placeholder="Select bank" /></SelectTrigger><SelectContent>{banks.map((b) => <SelectItem key={b.code} value={b.code}>{b.name}</SelectItem>)}</SelectContent></Select></div><div className="w-40 space-y-2"><Label htmlFor="nuban">Account number</Label><Input id="nuban" inputMode="numeric" maxLength={10} value={nuban} onChange={(e) => setNuban(e.target.value.replace(new RegExp("\\D", "g"), ""))} /></div><Button type="submit" disabled={busy || !bankCode || nuban.length !== 10}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Verify & link</Button></form></CardContent></Card></div>)}
       {section === "team" && <><div className="grid gap-6 lg:grid-cols-2">
@@ -818,6 +819,140 @@ function HospitalAdmin() {
       </div>
     </HospitalPortalShell>
   );
+}
+
+function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
+  const [mode,setMode]=useState("cloud");
+  const [url,setUrl]=useState("http://192.168.1.100:8000");
+  const [apiKey,setApiKey]=useState("");
+  const [syncMin,setSyncMin]=useState(15);
+  const [fee,setFee]=useState("");
+  const [feeOn,setFeeOn]=useState(true);
+  const [connected,setConnected]=useState(false);
+  const [busy2,setBusy2]=useState(false);
+  const [online,setOnline]=useState<any[]>([]);
+  const [pick,setPick]=useState("none");
+  const [spec,setSpec]=useState("General Practice");
+  const [docFee,setDocFee]=useState("");
+
+  const load2=useCallback(async()=>{
+    if(!hospitalId) return;
+    const {data}=await supabase.from("hospital_server_settings").select("*").eq("hospital_id",hospitalId).maybeSingle();
+    if(data){setMode(data.mode||"cloud");setUrl(data.local_base_url||"http://192.168.1.100:8000");setApiKey(data.api_key||"");setSyncMin(data.sync_minutes||15);setFee(data.public_consultation_fee_kobo?String(data.public_consultation_fee_kobo/100):"");setFeeOn(data.public_fee_enabled!==false);setConnected(!!data.is_connected);}
+    const {data:d}=await supabase.from("hospital_online_doctors").select("*").eq("hospital_id",hospitalId).order("created_at",{ascending:false});
+    setOnline(d||[]);
+  },[hospitalId]);
+  useEffect(()=>{void load2();},[load2]);
+
+  async function saveSettings(){
+    setBusy2(true);
+    const payload={hospital_id:hospitalId,mode,local_base_url:url.trim().replace(/\/$/,""),api_key:apiKey.trim()||null,sync_minutes:Number(syncMin)||15,public_consultation_fee_kobo:Math.round((Number(fee)||0)*100),public_fee_enabled:feeOn,is_connected:connected,updated_at:new Date().toISOString()};
+    const {error}=await supabase.from("hospital_server_settings").upsert(payload,{onConflict:"hospital_id"});
+    setBusy2(false);
+    if(error){toast.error(error.message+" - run the SQL first");return;}
+    toast.success("Saved: server + public consultation fee");
+  }
+  async function testConnection(){
+    if(mode==="cloud"){setConnected(true);toast.success("Cloud hosted (D-CORAMED) connected");return;}
+    if(!url.trim()){toast.error("Enter local server address");return;}
+    setBusy2(true);
+    const base=url.trim().replace(/\/$/,"");
+    for(const path of ["/health","/api/health"]){
+      try{
+        const r=await fetch(base+path,{headers:apiKey?{"x-api-key":apiKey,"Authorization":"Bearer "+apiKey}:{}});
+        if(r.ok){setConnected(true);await supabase.from("hospital_server_settings").upsert({hospital_id:hospitalId,mode,local_base_url:base,api_key:apiKey||null,sync_minutes:Number(syncMin)||15,is_connected:true,last_health_at:new Date().toISOString()},{onConflict:"hospital_id"});toast.success("Local server CONNECTED "+path);setBusy2(false);return;}
+      }catch(e){}
+    }
+    setConnected(false);setBusy2(false);
+    toast.error("Cannot reach local server. Check PC is ON, same WiFi/LAN, address correct. Data stays safe in cloud and will sync later.");
+  }
+  async function syncNow(){
+    setBusy2(true);
+    try{
+      const {data:rows}=await supabase.from("hospital_sync_queue").select("*").eq("hospital_id",hospitalId).eq("status","pending").limit(100);
+      if(mode!=="local"||!url){toast.success("Cloud mode: nothing to sync");setBusy2(false);return;}
+      const base=url.trim().replace(/\/$/,"");
+      let ok=0;
+      for(const row of (rows||[])){
+        const r=await fetch(base+"/api/sync/patient",{method:"POST",headers:{"Content-Type":"application/json",...(apiKey?{"x-api-key":apiKey,"Authorization":"Bearer "+apiKey}:{})},body:JSON.stringify(row)});
+        if(r.ok){await supabase.from("hospital_sync_queue").update({status:"synced",synced_at:new Date().toISOString()}).eq("id",row.id);ok++;}
+      }
+      await supabase.from("hospital_server_settings").update({last_sync_at:new Date().toISOString(),is_connected:true}).eq("hospital_id",hospitalId);
+      toast.success("Sync done: "+ok+" record(s) sent to local server");
+    }catch(e:any){toast.error("Sync failed, records kept in cloud queue: "+(e?.message||e));}
+    setBusy2(false);
+  }
+  // auto check every sync_minutes
+  useEffect(()=>{if(mode!=="local")return;const t=setInterval(()=>{void testConnection();},Math.max(1,Number(syncMin)||15)*60000);return()=>clearInterval(t);},[mode,url,syncMin]);
+
+  async function addOnlineDoctor(){
+    const s=(staff||[]).find((x:any)=>x.id===pick);
+    if(!s){toast.error("Select a doctor from Staff list");return;}
+    const {error}=await supabase.from("hospital_online_doctors").upsert({hospital_id:hospitalId,staff_id:s.id,user_id:s.user_id||null,full_name:s.full_name,specialty:spec,fee_kobo:Math.round((Number(docFee||fee)||0)*100),is_online:true,is_active:true},{onConflict:"hospital_id,staff_id"});
+    if(error){toast.error(error.message);return;}
+    toast.success(s.full_name+" added for online patients");void load2();
+  }
+  async function toggleDoc(d:any){await supabase.from("hospital_online_doctors").update({is_online:!d.is_online}).eq("id",d.id);void load2();}
+  async function removeDoc(d:any){if(!confirm("Remove "+d.full_name+" from online doctors?"))return;await supabase.from("hospital_online_doctors").delete().eq("id",d.id);void load2();}
+  const doctors=(staff||[]).filter((s:any)=>String(s.job_role).toLowerCase().includes("doctor"));
+
+  return (<div className="space-y-6">
+    <Card className="rounded-3xl overflow-hidden border-2" style={{borderColor:"#0056D2",backgroundColor:"#FFFFFF"}}>
+      <CardHeader style={{backgroundColor:"#0056D2"}}><CardTitle className="text-white">🏥 Hospital Server Connection</CardTitle></CardHeader>
+      <CardContent className="pt-5 space-y-4">
+        <div className="grid sm:grid-cols-2 gap-3">
+          <button type="button" onClick={()=>setMode("cloud")} className="rounded-2xl p-4 text-left font-black" style={{backgroundColor:mode==="cloud"?"#0056D2":"#EAF4FF",color:mode==="cloud"?"#FFFFFF":"#0A1628"}}>☁️ Cloud hosted (D-CORAMED)<div className="text-xs font-bold opacity-80">Recommended. Works anywhere.</div></button>
+          <button type="button" onClick={()=>setMode("local")} className="rounded-2xl p-4 text-left font-black" style={{backgroundColor:mode==="local"?"#00A69C":"#E6FFFA",color:mode==="local"?"#FFFFFF":"#0A1628"}}>🖥️ Local on-premises server<div className="text-xs font-bold opacity-80">Cloud as backup. Data collected to your hospital PC/server.</div></button>
+        </div>
+        {mode==="local" && <div className="grid sm:grid-cols-2 gap-3">
+          <div className="space-y-1"><Label>Local server base address</Label><Input value={url} onChange={e=>setUrl(e.target.value)} placeholder="http://192.168.1.100:8000" /></div>
+          <div className="space-y-1"><Label>API Key (from your local server)</Label><Input value={apiKey} onChange={e=>setApiKey(e.target.value)} placeholder="Paste API key" /></div>
+          <div className="space-y-1"><Label>Sync / check every (minutes)</Label><Input type="number" value={syncMin} onChange={e=>setSyncMin(Number(e.target.value))} /></div>
+          <div className="rounded-xl p-3 font-black" style={{backgroundColor:connected?"#D1FAE5":"#FEE2E2",color:connected?"#065F46":"#991B1B"}}>{connected?"🟢 CONNECTED to local server":"🔴 Not connected - records stay in cloud, sent when server returns"}</div>
+          <p className="text-xs sm:col-span-2" style={{color:"#475569"}}>Your local server must answer GET /health or /api/health, and accept POST /api/sync/patient. Example: http://192.168.1.100:8000 or https://dcoramed-api.hospital.com</p>
+        </div>}
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={saveSettings} disabled={busy2} style={{backgroundColor:"#0056D2"}}>Save</Button>
+          <Button onClick={testConnection} disabled={busy2} style={{backgroundColor:"#00A69C"}}>Test Connection</Button>
+          <Button onClick={syncNow} disabled={busy2} variant="outline">Sync Now</Button>
+        </div>
+      </CardContent>
+    </Card>
+
+    <Card className="rounded-3xl overflow-hidden border-2" style={{borderColor:"#F59E0B",backgroundColor:"#FFFFFF"}}>
+      <CardHeader style={{backgroundColor:"#F59E0B"}}><CardTitle className="text-white">💳 Public Page Consultation Fee</CardTitle></CardHeader>
+      <CardContent className="pt-5 space-y-3">
+        <p className="text-sm font-bold" style={{color:"#475569"}}>This is the fee public patients see and pay on your hospital public page before online consultation.</p>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div className="space-y-1"><Label>Consultation fee (₦)</Label><Input type="number" value={fee} onChange={e=>setFee(e.target.value)} placeholder="5000" /></div>
+          <label className="flex items-center gap-2 font-black pt-6"><Checkbox checked={feeOn} onCheckedChange={(v:any)=>setFeeOn(!!v)} /> Show fee on public page</label>
+        </div>
+        <Button onClick={saveSettings} disabled={busy2} style={{backgroundColor:"#F59E0B",color:"#000000"}}>Save Public Fee</Button>
+      </CardContent>
+    </Card>
+
+    <Card className="rounded-3xl overflow-hidden border-2" style={{borderColor:"#7C3AED",backgroundColor:"#FFFFFF"}}>
+      <CardHeader style={{backgroundColor:"#7C3AED"}}><CardTitle className="text-white">👨‍⚕️ Doctors Willing to See Online Patients ({online.length})</CardTitle></CardHeader>
+      <CardContent className="pt-5 space-y-4">
+        <div className="grid sm:grid-cols-3 gap-3">
+          <div className="space-y-1"><Label>Select doctor (from Staff)</Label>
+            <Select value={pick} onValueChange={setPick}><SelectTrigger><SelectValue placeholder="Select doctor" /></SelectTrigger><SelectContent><SelectItem value="none" disabled>Select doctor</SelectItem>{doctors.map((d:any)=><SelectItem key={d.id} value={d.id}>{d.full_name} - {d.email}</SelectItem>)}</SelectContent></Select>
+            {doctors.length===0 && <p className="text-xs font-bold" style={{color:"#DC2626"}}>No doctor in Staff yet. Add doctor in Staff tab first.</p>}
+          </div>
+          <div className="space-y-1"><Label>Specialty</Label><Input value={spec} onChange={e=>setSpec(e.target.value)} /></div>
+          <div className="space-y-1"><Label>Doctor fee ₦ (blank = public fee)</Label><Input type="number" value={docFee} onChange={e=>setDocFee(e.target.value)} /></div>
+        </div>
+        <Button onClick={addOnlineDoctor} style={{backgroundColor:"#7C3AED"}}><Plus className="h-4 w-4 mr-1"/> Add Online Doctor</Button>
+        <div className="space-y-2">{online.map((d:any)=>(
+          <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-3" style={{backgroundColor:d.is_online?"#EDE9FE":"#F1F5F9"}}>
+            <div><b>{d.full_name}</b><div className="text-xs font-bold" style={{color:"#475569"}}>{d.specialty||""} • ₦{((d.fee_kobo||0)/100).toLocaleString()} • {d.is_online?"🟢 Online":"⚪ Offline"}</div></div>
+            <div className="flex gap-2"><Button size="sm" variant="outline" onClick={()=>toggleDoc(d)}>{d.is_online?"Go Offline":"Go Online"}</Button><Button size="sm" variant="destructive" onClick={()=>removeDoc(d)}><Trash2 className="h-3 w-3"/></Button></div>
+          </div>))}
+          {online.length===0 && <p className="text-sm" style={{color:"#64748B"}}>No online doctor added yet.</p>}
+        </div>
+      </CardContent>
+    </Card>
+  </div>);
 }
 
 function StatTile({ color, tone, icon, label, value }: { color: string; tone: string; icon: React.ReactNode; label: string; value: number | string }) {
