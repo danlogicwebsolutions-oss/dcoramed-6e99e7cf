@@ -128,3 +128,76 @@ export const verifyWalletTopup = createServerFn({ method: "POST" }).middleware([
   if (error) throw new Error(error.message);
   return { paid: true, amount: amountNaira };
 });
+
+// ── Hospital online doctor booking payment ─────────────────────────────
+// Patient pays the hospital (Paystack subaccount). On confirm, booking is
+// marked paid/confirmed and the SQL trigger puts patient in doctor queue.
+export const startHospitalOnlineBookingPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ bookingId: z.string().uuid(), email: z.string().email(), callbackUrl: z.string().url() }).parse(data))
+  .handler(async ({ data }) => {
+    const secret = getPaystackSecret(); if (!secret) throw new Error("Payments are not configured yet. Please contact support.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: booking } = await supabaseAdmin.from("bookings")
+      .select("id, hospital_id, hospital_online_doctor_id, provider_id, doctor_user_id, session_fee_kobo, nurse_fee_kobo, payment_status, status")
+      .eq("id", data.bookingId).maybeSingle();
+    if (!booking) throw new Error("Booking not found.");
+    if (!booking.hospital_id || !booking.hospital_online_doctor_id) throw new Error("This is not a hospital online doctor booking.");
+    if (booking.payment_status === "paid" || booking.status === "confirmed") throw new Error("This booking is already paid.");
+    const totalKobo = Number(booking.session_fee_kobo ?? 0) + Number(booking.nurse_fee_kobo ?? 0);
+    if (!(totalKobo >= 100)) throw new Error("This booking has no valid consultation fee.");
+    const { data: hospital } = await supabaseAdmin.from("hospitals")
+      .select("name, paystack_subaccount_code, payouts_ready").eq("id", booking.hospital_id).maybeSingle();
+    if (!hospital?.paystack_subaccount_code || !hospital?.payouts_ready) {
+      throw new Error("This hospital has not added its bank account yet. Ask the hospital administrator to set up the hospital wallet in Hospital Admin.");
+    }
+    const reference = `HOSP-ONLINE-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const res = await fetch("https://api.paystack.co/transaction/initialize", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: data.email, amount: totalKobo, reference,
+        callback_url: safeCallbackUrl(data.callbackUrl),
+        subaccount: hospital.paystack_subaccount_code, bearer: "subaccount",
+        metadata: { type: "hospital_online_booking", booking_id: booking.id, hospital_id: booking.hospital_id, hospital_name: hospital.name },
+      }),
+    });
+    const json = (await res.json().catch(() => ({}))) as { status?: boolean; message?: string; data?: { authorization_url?: string } };
+    if (!res.ok || !json?.status || !json.data?.authorization_url) throw new Error(json?.message || `Could not start the payment (${res.status})`);
+    const { error: saveError } = await supabaseAdmin.from("bookings")
+      .update({ paystack_reference: reference, payment_status: "pending", status: "pending_payment" })
+      .eq("id", booking.id);
+    if (saveError) throw new Error("Could not record payment reference. Please contact support before paying.");
+    return { authorizationUrl: json.data.authorization_url, reference, totalKobo };
+  });
+
+export const confirmHospitalOnlineBookingPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ reference: z.string().min(6).max(100) }).parse(data))
+  .handler(async ({ data }) => {
+    const secret = getPaystackSecret(); if (!secret) throw new Error("Payments are not configured yet.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: booking } = await supabaseAdmin.from("bookings")
+      .select("id, hospital_id, session_fee_kobo, nurse_fee_kobo, payment_status, status, consult_room")
+      .eq("paystack_reference", data.reference).maybeSingle();
+    if (!booking) throw new Error("We could not find that payment.");
+    const consultRoom = booking.consult_room ?? `dcoramed-${booking.id}`;
+    if (booking.payment_status === "paid") return { paid: true, bookingId: booking.id, consultRoom };
+    const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(data.reference)}`, { headers: { Authorization: `Bearer ${secret}` } });
+    const json = (await res.json().catch(() => ({}))) as { status?: boolean; data?: { reference?: string; status?: string; amount?: number; currency?: string; metadata?: { booking_id?: string } } };
+    if (!json.status || json.data?.status !== "success") return { paid: false, bookingId: booking.id, consultRoom };
+    const totalKobo = Number(booking.session_fee_kobo ?? 0) + Number(booking.nurse_fee_kobo ?? 0);
+    if (json.data.currency !== "NGN" || json.data.reference !== data.reference || json.data.amount !== totalKobo) {
+      throw new Error("This payment does not match the booking amount.");
+    }
+    if (json.data.metadata?.booking_id && json.data.metadata.booking_id !== booking.id) {
+      throw new Error("This payment does not match the booking.");
+    }
+    // Marking paid/confirmed fires trg_enqueue_hospital_online_booking:
+    // patient enters hospital_online_queue as waiting for the doctor.
+    const { error } = await supabaseAdmin.from("bookings")
+      .update({ payment_status: "paid", status: "confirmed", consult_room: consultRoom })
+      .eq("id", booking.id);
+    if (error) throw new Error("Payment verified but could not be recorded; contact support with your reference.");
+    return { paid: true, bookingId: booking.id, consultRoom };
+  });
