@@ -13,7 +13,6 @@ import { pendingStaffInvites } from "@/lib/hospital-admin-settings";
 import { HospitalAiCredits } from "@/components/hospital/hospital-ai-credits";
 import { HmoSettings } from "@/components/hospital/hmo-settings";
 import { BroadcastManager } from "@/components/hospital/broadcast-manager";
-import { ServerUrlSettings } from "@/components/hospital/server-url-settings";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -780,7 +779,7 @@ function HospitalAdmin() {
           <div className="grid gap-6">{rolePerms.map(rp => (<Card key={rp.id} className="overflow-hidden bg-white/95"><CardHeader className="bg-slate-50 border-b flex flex-row justify-between items-center"><CardTitle className="text-sm flex items-center gap-2"><LayoutDashboard className="w-4 h-4"/> {rp.role} - {rp.allowed_tools.length} tools</CardTitle><Badge variant="secondary">{rp.allowed_tools.includes("*") ? "ADMIN SEES ALL" : `${rp.allowed_tools.length} active`}</Badge></CardHeader><CardContent className="p-4"><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">{ALL_TOOLS.map(tool => { const checked = rp.allowed_tools.includes("*") || rp.allowed_tools.includes(tool.key); return (<label key={tool.key} className={`flex items-start gap-2 p-3 rounded-xl border cursor-pointer ${checked ? "bg-blue-50 border-blue-200" : "bg-white hover:bg-slate-50"}`}><Checkbox checked={checked} onCheckedChange={()=>toggleToolPermission(rp, tool.key)} className="mt-0.5" /><div className="min-w-0"><p className="text-xs font-bold leading-tight">{tool.label}</p><p className="text-[10px] text-slate-500">{tool.dept} • {tool.key}</p></div></label>); })}</div></CardContent></Card>))}<Card className="bg-white/95"><CardHeader><CardTitle className="text-sm">Create missing role</CardTitle></CardHeader><CardContent className="flex gap-2 flex-wrap">{JOB_ROLES.map(j=>!rolePerms.find(r=>r.role===j.value) && <Button key={j.value} size="sm" variant="outline" onClick={()=>createMissingRolePerm(j.value)}>+ Add {j.label}</Button>)}</CardContent></Card></div>
         </div>
       )}
-      {hospitalId && (<>{section === "tariffs" && <NhisPriceEditor hospitalId={hospitalId} />}{section === "settings" && <div className="space-y-6"><HospitalBrandingSettings ctx={ctx} /><ServerUrlSettings hospitalId={hospitalId} /><LocalServerPublicFeeOnlineDoctors hospitalId={hospitalId} staff={staff} /></div>}{section === "broadcasts" && <BroadcastManager hospitalId={hospitalId} />}{section === "ai" && <HospitalAiCredits hospitalId={hospitalId} />}</>)}
+      {hospitalId && (<>{section === "tariffs" && <NhisPriceEditor hospitalId={hospitalId} />}{section === "settings" && <div className="space-y-6"><HospitalBrandingSettings ctx={ctx} /><LocalServerPublicFeeOnlineDoctors hospitalId={hospitalId} staff={staff} /></div>}{section === "broadcasts" && <BroadcastManager hospitalId={hospitalId} />}{section === "ai" && <HospitalAiCredits hospitalId={hospitalId} />}</>)}
       {section === "requests" && <section className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Pending staff requests</h2><Button variant="outline" onClick={() => setSection("team")}><UserPlus className="h-4 w-4" />Invite staff</Button></div><Table><TableHeader><TableRow><TableHead>Email</TableHead><TableHead>Role</TableHead><TableHead>Expires</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>{pendingInvites.map((inv) => <TableRow key={inv.id}><TableCell>{inv.email}</TableCell><TableCell>{JOB_ROLE_LABEL[inv.job_role]}</TableCell><TableCell>{new Date(inv.expires_at).toLocaleDateString("en-NG")}</TableCell><TableCell><Badge variant="outline">Awaiting</Badge></TableCell><TableCell><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => copyLink(inv.token)}><Copy className="h-4 w-4" />Link</Button><Button size="sm" variant="outline" disabled={resending === inv.id || (inv.send_count ?? 1) >= 5 || (cooldown[inv.id] ?? 0) > Date.now()} onClick={() => void resend(inv.id)}><Mail className="h-4 w-4" />Resend</Button><Button size="sm" variant="ghost" onClick={() => void revokeInvite(inv.id)}>Revoke</Button></div></TableCell></TableRow>)}{!pendingInvites.length && <TableRow><TableCell colSpan={5} className="py-8 text-muted-foreground">No pending invitations.</TableCell></TableRow>}</TableBody></Table></section>}
       {section === "wallet" && (<div className="mb-6"><Card className="bg-white/95"><CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="h-5 w-5" /> Hospital wallet</CardTitle></CardHeader><CardContent className="space-y-3">{wallet?.ready ? <p className="text-sm">Settles into <span className="font-semibold">{wallet.accountName}</span> · {wallet.bankName} · ****{(wallet.accountNumber ?? "").slice(-4)}</p> : <p className="text-sm text-muted-foreground">Add bank account so payments reach hospital directly.</p>}<form className="flex flex-wrap items-end gap-3" onSubmit={saveBank}><div className="min-w-[12rem] flex-1 space-y-2"><Label>Bank</Label><Select value={bankCode} onValueChange={setBankCode} onOpenChange={(o) => { if (o) void openBankPicker(); }}><SelectTrigger><SelectValue placeholder="Select bank" /></SelectTrigger><SelectContent>{banks.map((b) => <SelectItem key={b.code} value={b.code}>{b.name}</SelectItem>)}</SelectContent></Select></div><div className="w-40 space-y-2"><Label htmlFor="nuban">Account number</Label><Input id="nuban" inputMode="numeric" maxLength={10} value={nuban} onChange={(e) => setNuban(e.target.value.replace(new RegExp("\\D", "g"), ""))} /></div><Button type="submit" disabled={busy || !bankCode || nuban.length !== 10}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Verify & link</Button></form></CardContent></Card></div>)}
       {section === "team" && <><div className="grid gap-6 lg:grid-cols-2">
@@ -828,7 +827,7 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
   const [syncMin,setSyncMin]=useState(15);
   const [fee,setFee]=useState("");
   const [feeOn,setFeeOn]=useState(true);
-  const [connected,setConnected]=useState(false);
+  const [connected,setConnected]=useState(false); const [checking,setChecking]=useState(true); const [connMsg,setConnMsg]=useState("Checking connection...");
   const [busy2,setBusy2]=useState(false);
   const [online,setOnline]=useState<any[]>([]);
   const [pick,setPick]=useState("none");
@@ -838,11 +837,11 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
   const load2=useCallback(async()=>{
     if(!hospitalId) return;
     const {data}=await supabase.from("hospital_server_settings").select("*").eq("hospital_id",hospitalId).maybeSingle();
-    if(data){setMode(data.mode||"cloud");setUrl(data.local_base_url||"http://192.168.1.100:8000");setApiKey(data.api_key||"");setSyncMin(data.sync_minutes||15);setFee(data.public_consultation_fee_kobo?String(data.public_consultation_fee_kobo/100):"");setFeeOn(data.public_fee_enabled!==false);setConnected(!!data.is_connected);}
+    if(data){setMode(data.mode||"cloud");setUrl(data.local_base_url||"http://192.168.1.100:8000");setApiKey(data.api_key||"");setSyncMin(data.sync_minutes||15);setFee(data.public_consultation_fee_kobo?String(data.public_consultation_fee_kobo/100):"");setFeeOn(data.public_fee_enabled!==false);setConnected(false);}
     const {data:d}=await supabase.from("hospital_online_doctors").select("*").eq("hospital_id",hospitalId).order("created_at",{ascending:false});
     setOnline(d||[]);
   },[hospitalId]);
-  useEffect(()=>{void load2();},[load2]);
+  useEffect(()=>{void load2();},[load2]); useEffect(()=>{ if(!hospitalId) return; const t=setTimeout(()=>{void testConnection(true);},800); return()=>clearTimeout(t); },[mode,hospitalId]);
 
   async function saveSettings(){
     setBusy2(true);
@@ -852,19 +851,32 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
     if(error){toast.error(error.message+" - run the SQL first");return;}
     toast.success("Saved: server + public consultation fee");
   }
-  async function testConnection(){
-    if(mode==="cloud"){setConnected(true);toast.success("Cloud hosted (D-CORAMED) connected");return;}
-    if(!url.trim()){toast.error("Enter local server address");return;}
-    setBusy2(true);
+  async function testConnection(silent?:boolean){
+    setChecking(true); setConnMsg("Checking connection...");
+    if(mode==="cloud"){
+      try{ const {error}=await supabase.from("hospital_server_settings").select("id").eq("hospital_id",hospitalId).limit(1);
+        if(error) throw error;
+        setConnected(true); setConnMsg("Connected and working fine - Cloud hosted (D-CORAMED)"); setChecking(false);
+        if(!silent) toast.success("Connected and working fine - Cloud");
+        return true;
+      }catch(e:any){ setConnected(false); setConnMsg("Not connected - Cloud check failed"); setChecking(false); if(!silent) toast.error("Not connected"); return false; }
+    }
+    if(!url.trim()){ setConnected(false); setConnMsg("Not connected - enter local server address"); setChecking(false); if(!silent) toast.error("Enter local server address"); return false; }
     const base=url.trim().replace(/\/$/,"");
     for(const path of ["/health","/api/health"]){
       try{
-        const r=await fetch(base+path,{headers:apiKey?{"x-api-key":apiKey,"Authorization":"Bearer "+apiKey}:{}});
-        if(r.ok){setConnected(true);await supabase.from("hospital_server_settings").upsert({hospital_id:hospitalId,mode,local_base_url:base,api_key:apiKey||null,sync_minutes:Number(syncMin)||15,is_connected:true,last_health_at:new Date().toISOString()},{onConflict:"hospital_id"});toast.success("Local server CONNECTED "+path);setBusy2(false);return;}
+        const ctrl=new AbortController(); const to=setTimeout(()=>ctrl.abort(),6000);
+        const r=await fetch(base+path,{headers:apiKey?{"x-api-key":apiKey,"Authorization":"Bearer "+apiKey}:{},signal:ctrl.signal});
+        clearTimeout(to);
+        if(r.ok){ setConnected(true); setConnMsg("Connected and working fine - Local server "+base); setChecking(false);
+          await supabase.from("hospital_server_settings").upsert({hospital_id:hospitalId,mode,local_base_url:base,api_key:apiKey||null,sync_minutes:Number(syncMin)||15,is_connected:true,last_health_at:new Date().toISOString()},{onConflict:"hospital_id"});
+          if(!silent) toast.success("Connected and working fine"); return true; }
       }catch(e){}
     }
-    setConnected(false);setBusy2(false);
-    toast.error("Cannot reach local server. Check PC is ON, same WiFi/LAN, address correct. Data stays safe in cloud and will sync later.");
+    setConnected(false); setConnMsg("Not connected - local server not reachable. Records stay in cloud and will sync later."); setChecking(false);
+    await supabase.from("hospital_server_settings").upsert({hospital_id:hospitalId,mode,local_base_url:base,api_key:apiKey||null,sync_minutes:Number(syncMin)||15,is_connected:false},{onConflict:"hospital_id"});
+    if(!silent) toast.error("Not connected - check PC is ON, same WiFi/LAN, address correct");
+    return false;
   }
   async function syncNow(){
     setBusy2(true);
@@ -883,7 +895,7 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
     setBusy2(false);
   }
   // auto check every sync_minutes
-  useEffect(()=>{if(mode!=="local")return;const t=setInterval(()=>{void testConnection();},Math.max(1,Number(syncMin)||15)*60000);return()=>clearInterval(t);},[mode,url,syncMin]);
+  useEffect(()=>{if(mode!=="local")return;const t=setInterval(()=>{void testConnection(true);},Math.max(1,Number(syncMin)||15)*60000);return()=>clearInterval(t);},[mode,url,syncMin]);
 
   async function addOnlineDoctor(){
     const s=(staff||[]).find((x:any)=>x.id===pick);
@@ -900,6 +912,7 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
     <Card className="rounded-3xl overflow-hidden border-2" style={{borderColor:"#0056D2",backgroundColor:"#FFFFFF"}}>
       <CardHeader style={{backgroundColor:"#0056D2"}}><CardTitle className="text-white">🏥 Hospital Server Connection</CardTitle></CardHeader>
       <CardContent className="pt-5 space-y-4">
+        <div className="rounded-2xl p-4 font-black text-center" style={{backgroundColor:checking?"#FEF3C7":connected?"#059669":"#DC2626",color:checking?"#92400E":"#FFFFFF",border:"3px solid "+(checking?"#F59E0B":connected?"#047857":"#991B1B")}}>{checking?"🟡 CHECKING CONNECTION...":connected?"🟢 CONNECTED":"🔴 NOT CONNECTED"}<div className="text-xs font-bold mt-1">{connMsg}</div></div>
         <div className="grid sm:grid-cols-2 gap-3">
           <button type="button" onClick={()=>setMode("cloud")} className="rounded-2xl p-4 text-left font-black" style={{backgroundColor:mode==="cloud"?"#0056D2":"#EAF4FF",color:mode==="cloud"?"#FFFFFF":"#0A1628"}}>☁️ Cloud hosted (D-CORAMED)<div className="text-xs font-bold opacity-80">Recommended. Works anywhere.</div></button>
           <button type="button" onClick={()=>setMode("local")} className="rounded-2xl p-4 text-left font-black" style={{backgroundColor:mode==="local"?"#00A69C":"#E6FFFA",color:mode==="local"?"#FFFFFF":"#0A1628"}}>🖥️ Local on-premises server<div className="text-xs font-bold opacity-80">Cloud as backup. Data collected to your hospital PC/server.</div></button>
@@ -908,12 +921,12 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
           <div className="space-y-1"><Label>Local server base address</Label><Input value={url} onChange={e=>setUrl(e.target.value)} placeholder="http://192.168.1.100:8000" /></div>
           <div className="space-y-1"><Label>API Key (from your local server)</Label><Input value={apiKey} onChange={e=>setApiKey(e.target.value)} placeholder="Paste API key" /></div>
           <div className="space-y-1"><Label>Sync / check every (minutes)</Label><Input type="number" value={syncMin} onChange={e=>setSyncMin(Number(e.target.value))} /></div>
-          <div className="rounded-xl p-3 font-black" style={{backgroundColor:connected?"#D1FAE5":"#FEE2E2",color:connected?"#065F46":"#991B1B"}}>{connected?"🟢 CONNECTED to local server":"🔴 Not connected - records stay in cloud, sent when server returns"}</div>
+          
           <p className="text-xs sm:col-span-2" style={{color:"#475569"}}>Your local server must answer GET /health or /api/health, and accept POST /api/sync/patient. Example: http://192.168.1.100:8000 or https://dcoramed-api.hospital.com</p>
         </div>}
         <div className="flex flex-wrap gap-2">
           <Button onClick={saveSettings} disabled={busy2} style={{backgroundColor:"#0056D2"}}>Save</Button>
-          <Button onClick={testConnection} disabled={busy2} style={{backgroundColor:"#00A69C"}}>Test Connection</Button>
+          <Button onClick={()=>void testConnection()} disabled={busy2} style={{backgroundColor:"#00A69C"}}>Test Connection</Button>
           <Button onClick={syncNow} disabled={busy2} variant="outline">Sync Now</Button>
         </div>
       </CardContent>
