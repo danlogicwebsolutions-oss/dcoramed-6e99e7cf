@@ -63,6 +63,9 @@ type ProviderRow = {
   consultation_fee_kobo: number;
   bookable: boolean;
   hospitalId: string | null;
+  isHospitalOnlineDoctor?: boolean;
+  hospitalOnlineDoctorId?: string | null;
+  doctorUserId?: string | null;
 };
 
 type NurseRow = { id: string; fullName: string; specialty: string; feeKobo: number };
@@ -147,7 +150,16 @@ function Booking() {
       if (settings && typeof (settings as any).platform_commission_percent === "number") {
         setCommissionPct((settings as any).platform_commission_percent);
       }
-      const [provs, nrs] = await Promise.all([listBookableProviders(), listBookableNurses()]);
+      const [provs, nrs, hospDocsRes] = await Promise.all([
+        listBookableProviders(),
+        listBookableNurses(),
+        (async () => {
+          let q = supabase.from("hospital_online_doctors").select("*").eq("is_online", true).eq("is_active", true).order("full_name");
+          if (hospitalFromLink) q = q.eq("hospital_id", hospitalFromLink);
+          const r = await q;
+          return r.data ?? [];
+        })(),
+      ]);
       const mapped: ProviderRow[] = (provs ?? []).map((p: any) => ({
         id: p.id,
         full_name: p.fullName ?? p.full_name ?? "Provider",
@@ -158,13 +170,35 @@ function Booking() {
         bookable: p.bookable !== false,
         hospitalId: p.hospitalId ?? p.hospital_id ?? p.hospital ?? null,
       }));
-      setProviders(mapped);
+      // Merge Hospital Admin online doctors: they show on public page with Admin fee.
+      const merged = [...mapped];
+      for (const d of (hospDocsRes as any[])) {
+        const doctorUserId = d.user_id ?? null;
+        const feeKobo = Number(d.fee_kobo ?? d.consultation_fee_kobo ?? 0) || 0;
+        const idx = doctorUserId ? merged.findIndex((x) => x.id === doctorUserId) : -1;
+        const row: ProviderRow = {
+          id: doctorUserId ?? `hospital-doctor:${d.id}`,
+          full_name: d.full_name ?? "Hospital Doctor",
+          provider_type: "hospital_doctor",
+          account_role: "doctor",
+          specialty: d.specialty ?? "General Practice",
+          consultation_fee_kobo: feeKobo,
+          bookable: !!doctorUserId && feeKobo > 0,
+          hospitalId: d.hospital_id ?? null,
+          isHospitalOnlineDoctor: true,
+          hospitalOnlineDoctorId: d.id,
+          doctorUserId,
+        };
+        if (idx >= 0) merged[idx] = { ...merged[idx], ...row, id: merged[idx].id };
+        else merged.unshift(row);
+      }
+      setProviders(merged);
       setNurses((nrs ?? []) as NurseRow[]);
       if (hospitalFromLink && !providerFromLink) {
-        const match = mapped.find((x) => x.hospitalId === hospitalFromLink);
+        const match = merged.find((x) => x.hospitalId === hospitalFromLink && x.bookable) ?? merged.find((x) => x.hospitalId === hospitalFromLink);
         if (match) setSelectedProvider(match.id);
       }
-      if (providerFromLink && !mapped.some((x) => x.id === providerFromLink)) {
+      if (providerFromLink && !merged.some((x) => x.id === providerFromLink)) {
         setFieldErrors((e) => ({ ...e, provider: "That provider link is no longer available. Please choose another verified provider." }));
       }
     } catch (e: any) {
@@ -210,7 +244,7 @@ function Booking() {
     };
   }, [selectedProvider, date]);
 
-  const slots = useMemo(() => buildSlots(date, availability, taken), [date, availability, taken]);
+  const slots = useMemo(() => buildSlots(date, availability, taken, !!activeProvider?.isHospitalOnlineDoctor), [date, availability, taken, activeProvider?.isHospitalOnlineDoctor]);
   const slotMinutes = slots.find((s) => s.iso === slot)?.minutes ?? 30;
   const selectedSlotLabel = slots.find((s) => s.iso === slot)?.label ?? "";
 
@@ -352,6 +386,24 @@ function Booking() {
                   <Input id="provider-search" value={providerSearch} onChange={(e) => setProviderSearch(e.target.value)} placeholder="Search by name or specialty…" className="pl-9 bg-white border-[#CBD5E1] text-[#0F172A]" />
                 </div>
               </div>
+              {providers.some((p) => p.isHospitalOnlineDoctor) && (
+                <div>
+                  <Label className="text-[#334155] font-semibold">Hospital doctors online now ({providers.filter((p) => p.isHospitalOnlineDoctor).length})</Label>
+                  <div className="mt-2 grid sm:grid-cols-2 gap-2">
+                    {providers.filter((p) => p.isHospitalOnlineDoctor).map((p) => (
+                      <button key={p.hospitalOnlineDoctorId ?? p.id} type="button" disabled={!p.bookable}
+                        onClick={() => { setSelectedProvider(p.id); setMode("online"); setFieldErrors((x) => ({ ...x, provider: undefined, slot: undefined })); }}
+                        className="text-left rounded-2xl p-3 border-2 disabled:opacity-60"
+                        style={{ backgroundColor: selectedProvider === p.id ? "#7C3AED" : "#EDE9FE", borderColor: "#7C3AED", color: selectedProvider === p.id ? "#FFFFFF" : "#0F172A" }}>
+                        <div className="font-black text-sm">🟢 {p.full_name}</div>
+                        <div className="text-xs font-bold opacity-80">{p.specialty} · Online consultation</div>
+                        <div className="text-sm font-black mt-1">{NGN.format(Math.round((p.consultation_fee_kobo ?? 0) / 100))}</div>
+                        {!p.bookable && <div className="text-[11px] font-bold mt-1">Not bookable yet: doctor login or fee missing in Hospital Admin</div>}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div>
                 <Label htmlFor="provider-select" className="text-[#334155] font-semibold">Choose a verified provider *</Label>
                 <Select
@@ -367,7 +419,7 @@ function Booking() {
                   <SelectContent className="bg-white">
                     {filteredProviders.map((p) => (
                       <SelectItem key={p.id} value={p.id} disabled={p.bookable === false} className="text-[#0F172A]">
-                        {p.full_name} · {p.specialty || (p.provider_type === "independent_doctor" ? "Doctor" : "Hospital")} · {NGN.format(Math.round((p.consultation_fee_kobo ?? 1500000) / 100))}
+                        {p.isHospitalOnlineDoctor ? "🟢 " : ""}{p.full_name} · {p.specialty || (p.provider_type === "independent_doctor" ? "Doctor" : "Hospital")} · {NGN.format(Math.round((p.consultation_fee_kobo ?? 1500000) / 100))}
                         {p.bookable === false ? " · hours not published yet" : ""}
                       </SelectItem>
                     ))}
@@ -532,12 +584,18 @@ function Booking() {
         reason={reason}
         mode={mode}
         userId={user?.id ?? null}
+        hospitalId={activeProvider?.hospitalId ?? null}
+        hospitalOnlineDoctorId={activeProvider?.hospitalOnlineDoctorId ?? null}
+        doctorUserId={activeProvider?.doctorUserId ?? null}
       />
     </div>
   );
 }
 
-function buildSlots(dateStr: string, availability: any[], taken: Set<string>) {
+function buildSlots(dateStr: string, availability: any[], taken: Set<string>, hospitalOnlineDoctor = false) {
+  if (hospitalOnlineDoctor && (!availability || availability.length === 0)) {
+    availability = [0,1,2,3,4,5,6].map((d) => ({ day_of_week: d, start_time: "08:00", end_time: "20:00", slot_minutes: 30 }));
+  }
   const d = new Date(dateStr + "T00:00:00");
   if (Number.isNaN(d.getTime())) return [];
   const dow = d.getDay();
@@ -583,7 +641,7 @@ function SplitRow({ label, amount, tone }: { label: string; amount: number; tone
   );
 }
 
-function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, payout, patient, providerId, nurseProviderId, scheduledAt, durationMinutes, reason, mode, userId }: {
+function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, payout, patient, providerId, nurseProviderId, scheduledAt, durationMinutes, reason, mode, userId, hospitalId, hospitalOnlineDoctorId, doctorUserId }: {
   open: boolean; onOpenChange: (o: boolean) => void;
   fee: number; nurseFee: number; total: number; commission: number; payout: number;
   patient: { full_name: string; email: string; phone: string };
@@ -594,6 +652,9 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
   reason: string;
   mode: "online" | "physical";
   userId: string | null;
+  hospitalId?: string | null;
+  hospitalOnlineDoctorId?: string | null;
+  doctorUserId?: string | null;
 }) {
   const [scrolledToEnd, setScrolledToEnd] = useState(false);
   const [agreed, setAgreed] = useState(false);
@@ -680,6 +741,12 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
         reason: reason || null,
         consultation_mode: mode,
         status: "pending_payment",
+        hospital_id: hospitalId ?? null,
+        hospital_online_doctor_id: hospitalOnlineDoctorId ?? null,
+        doctor_user_id: doctorUserId ?? providerId,
+        patient_name: patient.full_name.trim(),
+        patient_email: patient.email.trim(),
+        patient_phone: patient.phone.trim(),
       }).select("id").single();
       if (bErr) throw bErr;
       booking = data as { id: string } | null;
