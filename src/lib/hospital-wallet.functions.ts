@@ -133,7 +133,8 @@ export const verifyWalletTopup = createServerFn({ method: "POST" }).middleware([
 // Patient pays the hospital (Paystack subaccount). On confirm, booking is
 // marked paid/confirmed and the SQL trigger puts patient in doctor queue.
 export const startHospitalOnlineBookingPayment = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  // FIX 2026-12-18: no auth middleware - guest patients book online doctors.
+  // Amount/hospital come from the booking row in DB, Paystack is verified server-side.
   .inputValidator((data) => z.object({ bookingId: z.string().uuid(), email: z.string().email(), callbackUrl: z.string().url() }).parse(data))
   .handler(async ({ data }) => {
     const secret = getPaystackSecret(); if (!secret) throw new Error("Payments are not configured yet. Please contact support.");
@@ -172,7 +173,8 @@ export const startHospitalOnlineBookingPayment = createServerFn({ method: "POST"
   });
 
 export const confirmHospitalOnlineBookingPayment = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  // FIX 2026-12-18: no auth middleware - guest patients book online doctors.
+  // Amount/hospital come from the booking row in DB, Paystack is verified server-side.
   .inputValidator((data) => z.object({ reference: z.string().min(6).max(100) }).parse(data))
   .handler(async ({ data }) => {
     const secret = getPaystackSecret(); if (!secret) throw new Error("Payments are not configured yet.");
