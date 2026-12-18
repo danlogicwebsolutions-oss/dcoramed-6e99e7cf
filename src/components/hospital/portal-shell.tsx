@@ -53,6 +53,17 @@ function getDeptFromPath(pathname: string): string | null {
   if (p.includes("hospital-admin")) return "admin";
   if (p.includes("hospital-triage")) return "triage";
   if (p.includes("hospital-staff-chat") || p.includes("staff-chat")) return "staff";
+  // ADDED 2026-12-18: Doctor Workstation + big-hospital departments. These pages
+  // had NO department mapping, so their department notifications never polled.
+  if (p.includes("hospital-diagnosis-records") || p.includes("diagnosis-records")) return "doctor";
+  if (p.includes("hospital-icu") || p.includes("/icu")) return "icu";
+  if (p.includes("hospital-admissions") || p.includes("hospital-admission")) return "admissions";
+  if (p.includes("hospital-oxygen")) return "oxygen";
+  if (p.includes("hospital-surgical-ot") || p.includes("hospital-ot") || p.includes("theatre")) return "theatre";
+  if (p.includes("hospital-cssd")) return "cssd";
+  if (p.includes("hospital-accounts") || p.includes("hospital-accountant")) return "accounts";
+  if (p.includes("hospital-inventory") || p.includes("hospital-store")) return "store";
+  if (p.includes("hospital-analytics")) return "admin";
   return null;
 }
 export function HospitalPortalShell({ ctx, title, description, allowed, module, children, referenceLayout }: Props) {
@@ -84,6 +95,20 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
         let q: any = supabase.from("hospital_department_notifications").select("*").eq("is_read", false).eq("is_dismissed", false).order("created_at", { ascending: false });
         if (dept === "billing") {
           q = q.in("department", ["billing", "cashier"]);
+        // ADDED 2026-12-18: department name aliases, same idea as billing/cashier above,
+        // so notifications inserted under either naming still reach the department.
+        } else if (dept === "doctor") {
+          q = q.in("department", ["doctor", "hospital_doctor"]);
+        } else if (dept === "nhis") {
+          q = q.in("department", ["nhis", "nhis_desk", "hmo"]);
+        } else if (dept === "admissions") {
+          q = q.in("department", ["admissions", "admission", "ward"]);
+        } else if (dept === "theatre") {
+          q = q.in("department", ["theatre", "surgical_ot", "surgical-ot", "ot"]);
+        } else if (dept === "accounts") {
+          q = q.in("department", ["accounts", "accountant", "billing"]);
+        } else if (dept === "store") {
+          q = q.in("department", ["store", "inventory"]);
         } else {
           q = q.eq("department", dept);
         }
@@ -162,8 +187,19 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
       </div>
     );
   }
-  const permitted = jobRole === "hospital_admin" || (jobRole !== null && allowed.includes(jobRole));
+  // ADDED 2026-12-18: job-role aliases. Pages list allowed roles with mixed naming
+  // ("doctor" on one page, "hospital_doctor" on another), so the same person got
+  // "This station is not part of your job role" on some pages. Same person, same
+  // job: either naming now passes. No role gains a new department.
+  const jobRoleAliases: string[] =
+    (jobRole as string) === "doctor" || (jobRole as string) === "hospital_doctor" ? ["doctor", "hospital_doctor"] :
+    (jobRole as string) === "nurse" || (jobRole as string) === "hospital_nurse" ? ["nurse", "hospital_nurse"] :
+    (jobRole as string) === "receptionist" || (jobRole as string) === "reception" ? ["receptionist", "reception"] :
+    jobRole ? [jobRole as string] : [];
+  const permitted = jobRole === "hospital_admin" || (jobRole !== null && allowed.includes(jobRole)) || (jobRole as string) === "platform_admin" || jobRoleAliases.some((r) => allowed.includes(r as JobRole));
   const canSeeCashierMenu = jobRole === "hospital_admin" || jobRole === "cashier" || jobRole === "receptionist" || (jobRole as string) === "reception";
+  // ADDED 2026-12-18: Doctor Workstation menu, same pattern as the Cashier menu below.
+  const canSeeDoctorMenu = (jobRole === "hospital_admin" || (jobRole as string) === "platform_admin" || (jobRole as string) === "doctor" || (jobRole as string) === "hospital_doctor") && pathname !== "/hospital-doctor-dashboard" && pathname !== "/hospital-doctor";
   const isOnCashier = pathname === "/hospital-cashier" || pathname.startsWith("/hospital-cashier");
   return (
     <div className={`mx-auto max-w-7xl px-4 py-4 sm:px-6 ${referenceLayout ? `reference-workspace reference-${referenceLayout}` : ""}`}>
@@ -184,6 +220,21 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
               <span className="bg-red-600 text-white text-[10px] px-1.5 py-0.5 rounded-full font-black">PAY HERE</span>
             </Link>
             <span className="text-white/90 text-[11px] font-bold hidden sm:block">NHIS pays 10% here • Private pays 100% here • Then Pharmacy</span>
+          </div>
+        </nav>
+      ) : null}
+      {/* ADDED 2026-12-18: Doctor Workstation menu - hidden on the doctor page itself, where these buttons already are. */}
+      {canSeeDoctorMenu ? (
+        <nav className="mb-6 rounded-2xl p-2 shadow-md" style={{ background: "linear-gradient(135deg, #065F46 0%, #047857 55%, #0F766E 100%)" }}>
+          <div className="flex flex-wrap gap-2 items-center">
+            <span className="text-white text-xs font-black px-2 whitespace-nowrap">🩺 DOCTOR:</span>
+            <Link to="/hospital-doctor-dashboard" className="rounded-full px-4 py-2 text-sm font-black whitespace-nowrap" style={{ background: "#FFFFFF", color: "#065F46" }}>Workstation</Link>
+            <Link to="/hospital-doctor-seen-today" className="rounded-full px-4 py-2 text-sm font-black whitespace-nowrap" style={{ background: "#F59E0B", color: "#000000" }}>Patients Seen Today</Link>
+            <Link to="/hospital-nhis-desk" className="rounded-full px-4 py-2 text-sm font-black whitespace-nowrap" style={{ background: "#0D9488", color: "#FFFFFF" }}>NHIS / HMO Desk</Link>
+            <Link to="/hospital-diagnosis-records" className="rounded-full px-4 py-2 text-sm font-black whitespace-nowrap" style={{ background: "#7C3AED", color: "#FFFFFF" }}>Diagnosis Records</Link>
+            <Link to="/hospital-admissions" className="rounded-full px-4 py-2 text-sm font-black whitespace-nowrap" style={{ background: "#2563EB", color: "#FFFFFF" }}>Admissions / Ward</Link>
+            <Link to="/hospital-icu" className="rounded-full px-4 py-2 text-sm font-black whitespace-nowrap" style={{ background: "#DC2626", color: "#FFFFFF" }}>ICU</Link>
+            <Link to="/hospital-staff-chat" className="rounded-full px-4 py-2 text-sm font-black whitespace-nowrap" style={{ background: "#111827", color: "#FFFFFF" }}>D-Coramed Team Chat</Link>
           </div>
         </nav>
       ) : null}
