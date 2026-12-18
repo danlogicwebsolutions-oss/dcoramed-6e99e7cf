@@ -693,19 +693,43 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
     }
     if (!(total > 0)) return toast.error("This booking has no valid fee. Please choose another provider.");
     setSubmitting(true);
+    // FIX 2026-12-18 v2: resolve hospital online doctor FRESH at payment time.
+    // If hospitalOnlineDoctorId arrived empty (merge/link issue), the old code
+    // fell through to createGuestBooking -> "Provider not found or no fee set".
+    let hospDocId: string | null = hospitalOnlineDoctorId ?? null;
+    let hospId: string | null = hospitalId ?? null;
+    let docUserId: string | null = doctorUserId ?? null;
+    if (!hospDocId) {
+      try {
+        const rawId = providerId.startsWith("hospital-doctor:") ? providerId.slice("hospital-doctor:".length) : providerId;
+        const { data: hd } = await supabase
+          .from("hospital_online_doctors")
+          .select("*")
+          .eq("is_online", true)
+          .eq("is_active", true)
+          .or(`user_id.eq.${rawId},id.eq.${rawId},staff_id.eq.${rawId}`)
+          .limit(1)
+          .maybeSingle();
+        if (hd) {
+          hospDocId = (hd as any).id ?? null;
+          hospId = (hd as any).hospital_id ?? hospId;
+          docUserId = (hd as any).user_id ?? docUserId;
+        }
+      } catch {}
+    }
     // FIX 2026-12-18: guest + hospital online doctor must NOT go through
     // createGuestBooking - that server function only knows independent
     // providers and throws "Provider not found" for a hospital doctor.
     // Use the same hospital booking + hospital wallet payment path as the
     // signed-in flow below. Booking id is made here so no anon SELECT on
     // bookings is needed after insert.
-    if (!userId && hospitalOnlineDoctorId) {
+    if (!userId && hospDocId) {
       try {
-        if (!doctorUserId) throw new Error("This doctor is not linked yet. Please choose another online doctor.");
+        if (!docUserId) throw new Error("This doctor is not linked yet. Please choose another online doctor.");
         const bookingId = crypto.randomUUID();
         const { error: bErr } = await supabase.from("bookings").insert({
           id: bookingId,
-          provider_id: doctorUserId,
+          provider_id: docUserId,
           nurse_provider_id: nurseProviderId,
           nurse_fee_kobo: nurseFee * 100,
           session_fee_kobo: fee * 100,
@@ -718,9 +742,9 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
           reason: reason || null,
           consultation_mode: mode,
           status: "pending_payment",
-          hospital_id: hospitalId ?? null,
-          hospital_online_doctor_id: hospitalOnlineDoctorId,
-          doctor_user_id: doctorUserId,
+          hospital_id: hospId,
+          hospital_online_doctor_id: hospDocId,
+          doctor_user_id: docUserId,
           patient_name: patient.full_name.trim(),
           patient_email: patient.email.trim(),
           patient_phone: patient.phone.trim(),
@@ -791,9 +815,9 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
         reason: reason || null,
         consultation_mode: mode,
         status: "pending_payment",
-        hospital_id: hospitalId ?? null,
-        hospital_online_doctor_id: hospitalOnlineDoctorId ?? null,
-        doctor_user_id: doctorUserId ?? providerId,
+        hospital_id: hospId,
+        hospital_online_doctor_id: hospDocId,
+        doctor_user_id: docUserId ?? providerId,
         patient_name: patient.full_name.trim(),
         patient_email: patient.email.trim(),
         patient_phone: patient.phone.trim(),
@@ -808,7 +832,7 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
     }
     notify({ data: { bookingId: booking.id, kind: "booking_confirmed" } }).catch(() => {});
     try {
-      const payFn = hospitalOnlineDoctorId ? startHospitalOnlinePay : initPaystack;
+      const payFn = hospDocId ? startHospitalOnlinePay : initPaystack;
       const { authorizationUrl, reference } = await payFn({
         data: {
           bookingId: booking.id,
@@ -882,7 +906,7 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
             <CreditCard className="h-5 w-5" />
             {submitting ? "Authorizing..." : `Authorize Secure Paystack Transaction · ${NGN.format(total)}`}
           </Button>
-          <p className="text-center text-xs text-[#64748B]">Secure via Paystack · You will be redirected to complete payment · Then to your consultation page.</p>
+          <p className="text-center text-xs text-[#64748B]">Secure via Paystack · You will be redirected to complete payment · Then to your consultation page. · v18.2</p>
         </div>
       </DialogContent>
     </Dialog>
