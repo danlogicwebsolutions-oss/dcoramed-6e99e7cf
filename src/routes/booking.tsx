@@ -693,6 +693,54 @@ function ConsentModal({ open, onOpenChange, fee, nurseFee, total, commission, pa
     }
     if (!(total > 0)) return toast.error("This booking has no valid fee. Please choose another provider.");
     setSubmitting(true);
+    // FIX 2026-12-18: guest + hospital online doctor must NOT go through
+    // createGuestBooking - that server function only knows independent
+    // providers and throws "Provider not found" for a hospital doctor.
+    // Use the same hospital booking + hospital wallet payment path as the
+    // signed-in flow below. Booking id is made here so no anon SELECT on
+    // bookings is needed after insert.
+    if (!userId && hospitalOnlineDoctorId) {
+      try {
+        if (!doctorUserId) throw new Error("This doctor is not linked yet. Please choose another online doctor.");
+        const bookingId = crypto.randomUUID();
+        const { error: bErr } = await supabase.from("bookings").insert({
+          id: bookingId,
+          provider_id: doctorUserId,
+          nurse_provider_id: nurseProviderId,
+          nurse_fee_kobo: nurseFee * 100,
+          session_fee_kobo: fee * 100,
+          platform_commission_kobo: commission * 100,
+          provider_share_kobo: payout * 100,
+          payment_status: "pending",
+          consent_agreed: true,
+          scheduled_at: scheduledAt || null,
+          duration_minutes: durationMinutes,
+          reason: reason || null,
+          consultation_mode: mode,
+          status: "pending_payment",
+          hospital_id: hospitalId ?? null,
+          hospital_online_doctor_id: hospitalOnlineDoctorId,
+          doctor_user_id: doctorUserId,
+          patient_name: patient.full_name.trim(),
+          patient_email: patient.email.trim(),
+          patient_phone: patient.phone.trim(),
+        });
+        if (bErr) throw bErr;
+        const { authorizationUrl } = await startHospitalOnlinePay({
+          data: {
+            bookingId,
+            email: patient.email.trim(),
+            callbackUrl: `${window.location.origin}/consult/${bookingId}`,
+          },
+        });
+        if (!authorizationUrl) throw new Error("Paystack did not return a checkout link.");
+        window.location.href = authorizationUrl;
+      } catch (e: any) {
+        setSubmitting(false);
+        toast.error(e?.message ?? "We couldn't start your booking. Please try again.");
+      }
+      return;
+    }
     if (!userId) {
       try {
         const res: any = await guestBook({
