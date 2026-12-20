@@ -1,4 +1,5 @@
 // COMPLETE UPDATED 2026-12-17: Local Server + Public Consultation Fee + Online Doctors added in Branding & Server. Nothing removed.
+// FIX 2026-12-20 v2 (404): Test Connection tries /health, /api/health, /auth/v1/health, /rest/v1/, /auth/v1/, / and shows EVERY result, not only the last 404. Root-only 200 = reachable, health route missing.
 // FIX 2026-12-20: Local Server labels = 1. Public Connection API Endpoint / 2. Anonymous/Client API Key (JWT). Test Connection now accepts Supabase-style endpoints (tries /health, /api/health, /auth/v1/health), sends apikey header, strips a pasted /health or /rest/v1 suffix, and shows the real reason (mixed-content / CORS / wrong key) instead of only 'check PC is ON'.
 // @ts-nocheck -- STORE ADMIN-ONLY + NO AUTO-SWITCH FIX 2026-12-09: no Bearer token endpoint, direct Supabase create staff
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -839,7 +840,7 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
   // Strip that suffix so Test Connection does not call .../health/health.
   const normalizeLocalBase=(v:string)=>{
     let b=String(v||"").trim().replace(/\/+$/,"");
-    const suffixes=["/auth/v1/health","/api/health","/rest/v1","/health"];
+    const suffixes=["/auth/v1/health","/api/health","/rest/v1","/auth/v1","/health"];
     let changed=true;
     while(changed){ changed=false; for(const sfx of suffixes){ if(b.toLowerCase().endsWith(sfx)){ b=b.slice(0,-sfx.length).replace(/\/+$/,""); changed=true; } } }
     return b;
@@ -875,19 +876,31 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
     if(!url.trim()){ setConnected(false); setConnMsg("Not connected - enter local server address"); setChecking(false); if(!silent) toast.error("Enter local server address"); return false; }
     const base=normalizeLocalBase(url);
     let lastErr="";
-    // Supabase-style local servers answer /auth/v1/health, plain servers answer /health or /api/health.
+    const tried:string[]=[];
+    let sawHttp=false;
+    // FIX 404: do not stop at /auth/v1/health and do not show only the last result.
+    // Plain servers answer /health or /api/health. Supabase/Kong answers
+    // /auth/v1/health or /rest/v1/. A custom server may only answer /.
     // Send apikey as well as Authorization: Bearer - Supabase / Kong requires the apikey header.
-    for(const path of ["/health","/api/health","/auth/v1/health"]){
+    for(const path of ["/health","/api/health","/auth/v1/health","/rest/v1/","/auth/v1/","/"]){
       try{
         const ctrl=new AbortController(); const to=setTimeout(()=>ctrl.abort(),6000);
         const r=await fetch(base+path,{headers:localHeaders(),signal:ctrl.signal});
         clearTimeout(to);
-        // 401/403 = server IS reachable, key is wrong. Do not keep trying other paths.
-        if(r.status===401||r.status===403){ lastErr="Server answered, but the JWT / anon key was rejected (401/403). Paste the Anonymous/Client key again - not the service_role key."; break; }
-        if(r.ok){ setConnected(true); setConnMsg("Connected and working fine - Local server "+base); setChecking(false);
+        sawHttp=true;
+        tried.push(path+" "+r.status);
+        // 401/403 on the API routes = server IS reachable, key is wrong.
+        // 401/403 on a health route alone is not proof, keep trying the API routes.
+        if((r.status===401||r.status===403)&&(path==="/rest/v1/"||path==="/auth/v1/")){ lastErr="Server answered, but the JWT / anon key was rejected ("+r.status+" on "+path+"). Paste the Anonymous/Client key again - not the service_role key. Tried: "+tried.join(", ")+"."; break; }
+        if(r.ok){
+          const rootOnly=path==="/";
+          setConnected(true);
+          setConnMsg(rootOnly
+            ? "Connected - server reachable at "+base+" (/ answered "+r.status+", health route missing). Add GET /health on the local server. Tried: "+tried.join(", ")+"."
+            : "Connected and working fine - Local server "+base+" ("+path+" "+r.status+")");
+          setChecking(false);
           await supabase.from("hospital_server_settings").upsert({hospital_id:hospitalId,mode,local_base_url:base,api_key:apiKey||null,sync_minutes:Number(syncMin)||15,is_connected:true,last_health_at:new Date().toISOString()},{onConflict:"hospital_id"});
-          if(!silent) toast.success("Connected and working fine"); return true; }
-        lastErr="Server answered HTTP "+r.status+" on "+path+".";
+          if(!silent) toast.success(rootOnly?"Connected - server reachable, health route missing":"Connected and working fine"); return true; }
       }catch(e:any){
         // Browser blocks http:// from an https:// page (mixed content) and blocks cross-origin calls without CORS.
         // fetch() only gives a generic TypeError in both cases, so name the most likely cause from the address itself.
@@ -896,6 +909,7 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
         else lastErr="Could not reach server - PC/server off, tunnel window closed, tunnel link changed, or CORS not allowed on the local server.";
       }
     }
+    if(sawHttp&&!lastErr) lastErr="Server reachable, but no health/API route found. Tried: "+tried.join(", ")+". Tunnel is pointing to the wrong port/app, or the local server needs a GET /health route. Check the tunnel port matches the local server port.";
     setConnected(false); setConnMsg("Not connected - "+(lastErr||"local server not reachable. Records stay in cloud and will sync later.")); setChecking(false);
     await supabase.from("hospital_server_settings").upsert({hospital_id:hospitalId,mode,local_base_url:base,api_key:apiKey||null,sync_minutes:Number(syncMin)||15,is_connected:false},{onConflict:"hospital_id"});
     if(!silent) toast.error("Not connected - "+(lastErr||"check PC is ON, same WiFi/LAN, address correct"));
