@@ -1,4 +1,5 @@
 // COMPLETE UPDATED 2026-12-17: Local Server + Public Consultation Fee + Online Doctors added in Branding & Server. Nothing removed.
+// FIX 2026-12-20: Local Server labels = 1. Public Connection API Endpoint / 2. Anonymous/Client API Key (JWT). Test Connection now accepts Supabase-style endpoints (tries /health, /api/health, /auth/v1/health), sends apikey header, strips a pasted /health or /rest/v1 suffix, and shows the real reason (mixed-content / CORS / wrong key) instead of only 'check PC is ON'.
 // @ts-nocheck -- STORE ADMIN-ONLY + NO AUTO-SWITCH FIX 2026-12-09: no Bearer token endpoint, direct Supabase create staff
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -834,18 +835,28 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
   const [spec,setSpec]=useState("General Practice");
   const [docFee,setDocFee]=useState("");
 
+  // FIX 2026-12-20: hospitals paste the full endpoint (sometimes with /health or /rest/v1 at the end).
+  // Strip that suffix so Test Connection does not call .../health/health.
+  const normalizeLocalBase=(v:string)=>{
+    let b=String(v||"").trim().replace(/\/+$/,"");
+    const suffixes=["/auth/v1/health","/api/health","/rest/v1","/health"];
+    let changed=true;
+    while(changed){ changed=false; for(const sfx of suffixes){ if(b.toLowerCase().endsWith(sfx)){ b=b.slice(0,-sfx.length).replace(/\/+$/,""); changed=true; } } }
+    return b;
+  };
+  const localHeaders=()=>apiKey?{"x-api-key":apiKey.trim(),"apikey":apiKey.trim(),"Authorization":"Bearer "+apiKey.trim()}:{};
   const load2=useCallback(async()=>{
     if(!hospitalId) return;
     const {data}=await supabase.from("hospital_server_settings").select("*").eq("hospital_id",hospitalId).maybeSingle();
-    if(data){setMode(data.mode||"cloud");setUrl(data.local_base_url||"http://192.168.1.100:8000");setApiKey(data.api_key||"");setSyncMin(data.sync_minutes||15);setFee(data.public_consultation_fee_kobo?String(data.public_consultation_fee_kobo/100):"");setFeeOn(data.public_fee_enabled!==false);setConnected(false);}
+    if(data){setMode(data.mode||"cloud");setUrl(normalizeLocalBase(data.local_base_url||"http://192.168.1.100:8000"));setApiKey(data.api_key||"");setSyncMin(data.sync_minutes||15);setFee(data.public_consultation_fee_kobo?String(data.public_consultation_fee_kobo/100):"");setFeeOn(data.public_fee_enabled!==false);setConnected(false);}
     const {data:d}=await supabase.from("hospital_online_doctors").select("*").eq("hospital_id",hospitalId).order("created_at",{ascending:false});
     setOnline(d||[]);
   },[hospitalId]);
-  useEffect(()=>{void load2();},[load2]); useEffect(()=>{ if(!hospitalId) return; const t=setTimeout(()=>{void testConnection(true);},800); return()=>clearTimeout(t); },[mode,hospitalId]);
+  useEffect(()=>{void load2();},[load2]); useEffect(()=>{ if(!hospitalId) return; const t=setTimeout(()=>{void testConnection(true);},800); return()=>clearTimeout(t); },[mode,hospitalId,url,apiKey]);
 
   async function saveSettings(){
     setBusy2(true);
-    const payload={hospital_id:hospitalId,mode,local_base_url:url.trim().replace(/\/$/,""),api_key:apiKey.trim()||null,sync_minutes:Number(syncMin)||15,public_consultation_fee_kobo:Math.round((Number(fee)||0)*100),public_fee_enabled:feeOn,is_connected:connected,updated_at:new Date().toISOString()};
+    const payload={hospital_id:hospitalId,mode,local_base_url:normalizeLocalBase(url),api_key:apiKey.trim()||null,sync_minutes:Number(syncMin)||15,public_consultation_fee_kobo:Math.round((Number(fee)||0)*100),public_fee_enabled:feeOn,is_connected:connected,updated_at:new Date().toISOString()};
     const {error}=await supabase.from("hospital_server_settings").upsert(payload,{onConflict:"hospital_id"});
     setBusy2(false);
     if(error){toast.error(error.message+" - run the SQL first");return;}
@@ -862,20 +873,32 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
       }catch(e:any){ setConnected(false); setConnMsg("Not connected - Cloud check failed"); setChecking(false); if(!silent) toast.error("Not connected"); return false; }
     }
     if(!url.trim()){ setConnected(false); setConnMsg("Not connected - enter local server address"); setChecking(false); if(!silent) toast.error("Enter local server address"); return false; }
-    const base=url.trim().replace(/\/$/,"");
-    for(const path of ["/health","/api/health"]){
+    const base=normalizeLocalBase(url);
+    let lastErr="";
+    // Supabase-style local servers answer /auth/v1/health, plain servers answer /health or /api/health.
+    // Send apikey as well as Authorization: Bearer - Supabase / Kong requires the apikey header.
+    for(const path of ["/health","/api/health","/auth/v1/health"]){
       try{
         const ctrl=new AbortController(); const to=setTimeout(()=>ctrl.abort(),6000);
-        const r=await fetch(base+path,{headers:apiKey?{"x-api-key":apiKey,"Authorization":"Bearer "+apiKey}:{},signal:ctrl.signal});
+        const r=await fetch(base+path,{headers:localHeaders(),signal:ctrl.signal});
         clearTimeout(to);
+        // 401/403 = server IS reachable, key is wrong. Do not keep trying other paths.
+        if(r.status===401||r.status===403){ lastErr="Server answered, but the JWT / anon key was rejected (401/403). Paste the Anonymous/Client key again - not the service_role key."; break; }
         if(r.ok){ setConnected(true); setConnMsg("Connected and working fine - Local server "+base); setChecking(false);
           await supabase.from("hospital_server_settings").upsert({hospital_id:hospitalId,mode,local_base_url:base,api_key:apiKey||null,sync_minutes:Number(syncMin)||15,is_connected:true,last_health_at:new Date().toISOString()},{onConflict:"hospital_id"});
           if(!silent) toast.success("Connected and working fine"); return true; }
-      }catch(e){}
+        lastErr="Server answered HTTP "+r.status+" on "+path+".";
+      }catch(e:any){
+        // Browser blocks http:// from an https:// page (mixed content) and blocks cross-origin calls without CORS.
+        // fetch() only gives a generic TypeError in both cases, so name the most likely cause from the address itself.
+        if(base.startsWith("http://")&&window.location.protocol==="https:") lastErr="Browser blocked http:// from this https:// page (mixed content). Paste the https:// tunnel link (....trycloudflare.com), not http://192.168... / localhost.";
+        else if(base.includes("192.168.")||base.includes("localhost")||base.includes("127.0.0.1")) lastErr="192.168... / localhost only works on the hospital PC itself. From this website, paste the https:// tunnel link.";
+        else lastErr="Could not reach server - PC/server off, tunnel window closed, tunnel link changed, or CORS not allowed on the local server.";
+      }
     }
-    setConnected(false); setConnMsg("Not connected - local server not reachable. Records stay in cloud and will sync later."); setChecking(false);
+    setConnected(false); setConnMsg("Not connected - "+(lastErr||"local server not reachable. Records stay in cloud and will sync later.")); setChecking(false);
     await supabase.from("hospital_server_settings").upsert({hospital_id:hospitalId,mode,local_base_url:base,api_key:apiKey||null,sync_minutes:Number(syncMin)||15,is_connected:false},{onConflict:"hospital_id"});
-    if(!silent) toast.error("Not connected - check PC is ON, same WiFi/LAN, address correct");
+    if(!silent) toast.error("Not connected - "+(lastErr||"check PC is ON, same WiFi/LAN, address correct"));
     return false;
   }
   async function syncNow(){
@@ -883,10 +906,10 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
     try{
       const {data:rows}=await supabase.from("hospital_sync_queue").select("*").eq("hospital_id",hospitalId).eq("status","pending").limit(100);
       if(mode!=="local"||!url){toast.success("Cloud mode: nothing to sync");setBusy2(false);return;}
-      const base=url.trim().replace(/\/$/,"");
+      const base=normalizeLocalBase(url);
       let ok=0;
       for(const row of (rows||[])){
-        const r=await fetch(base+"/api/sync/patient",{method:"POST",headers:{"Content-Type":"application/json",...(apiKey?{"x-api-key":apiKey,"Authorization":"Bearer "+apiKey}:{})},body:JSON.stringify(row)});
+        const r=await fetch(base+"/api/sync/patient",{method:"POST",headers:{"Content-Type":"application/json",...localHeaders()},body:JSON.stringify(row)});
         if(r.ok){await supabase.from("hospital_sync_queue").update({status:"synced",synced_at:new Date().toISOString()}).eq("id",row.id);ok++;}
       }
       await supabase.from("hospital_server_settings").update({last_sync_at:new Date().toISOString(),is_connected:true}).eq("hospital_id",hospitalId);
@@ -918,11 +941,11 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
           <button type="button" onClick={()=>setMode("local")} className="rounded-2xl p-4 text-left font-black" style={{backgroundColor:mode==="local"?"#00A69C":"#E6FFFA",color:mode==="local"?"#FFFFFF":"#0A1628"}}>🖥️ Local on-premises server<div className="text-xs font-bold opacity-80">Cloud as backup. Data collected to your hospital PC/server.</div></button>
         </div>
         {mode==="local" && <div className="grid sm:grid-cols-2 gap-3">
-          <div className="space-y-1"><Label>Local server base address</Label><Input value={url} onChange={e=>setUrl(e.target.value)} placeholder="http://192.168.1.100:8000" /></div>
-          <div className="space-y-1"><Label>API Key (from your local server)</Label><Input value={apiKey} onChange={e=>setApiKey(e.target.value)} placeholder="Paste API key" /></div>
+          <div className="space-y-1"><Label>1. Local Server Public Connection API Endpoint</Label><Input value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://xxxx-xxxx.trycloudflare.com" /></div>
+          <div className="space-y-1"><Label>2. Local Anonymous/Client API Key (JWT Key)</Label><Input value={apiKey} onChange={e=>setApiKey(e.target.value)} placeholder="Paste anon / JWT key (starts with eyJ...)" /></div>
           <div className="space-y-1"><Label>Sync / check every (minutes)</Label><Input type="number" value={syncMin} onChange={e=>setSyncMin(Number(e.target.value))} /></div>
           
-          <p className="text-xs sm:col-span-2" style={{color:"#475569"}}>Your local server must answer GET /health or /api/health, and accept POST /api/sync/patient. Example: http://192.168.1.100:8000 or https://dcoramed-api.hospital.com</p>
+          <p className="text-xs sm:col-span-2" style={{color:"#475569"}}>Paste 1 = the public tunnel link (https://....trycloudflare.com) - NOT 192.168... and NOT localhost. Paste 2 = the Anonymous / Client (anon) JWT key only - never the service_role key. Your local server must answer GET /health, /api/health or /auth/v1/health, and accept POST /api/sync/patient.</p>
         </div>}
         <div className="flex flex-wrap gap-2">
           <Button onClick={saveSettings} disabled={busy2} style={{backgroundColor:"#0056D2"}}>Save</Button>
