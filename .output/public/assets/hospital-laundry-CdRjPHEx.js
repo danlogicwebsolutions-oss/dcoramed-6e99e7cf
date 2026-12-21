@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-By8HlURe.js";var t=e();function n(){return(0,t.jsxs)(`div`,{className:`p-6`,children:[(0,t.jsx)(`h1`,{className:`text-2xl font-bold`,children:`Laundry Linen - OPEN`}),(0,t.jsx)(`p`,{children:`No more 404 - Module Active`})]})}export{n as component};

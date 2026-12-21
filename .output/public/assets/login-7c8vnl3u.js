@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-By8HlURe.js";import{sn as t}from"./index-k5BIi_jp.js";var n=e(),r=()=>(0,n.jsx)(t,{to:`/auth`,replace:!0});export{r as component};

@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { setTenantApiKey, setTenantServerUrl } from "@/services/hospitalSync";
+import { setTenantHospitalId, setTenantServerUrl } from "@/services/hospitalSync";
 
 export type ServerMode = "CLOUD" | "HYBRID_LOCAL";
 
@@ -56,14 +56,24 @@ export function useServerConnection(hospitalId: string | null | undefined) {
     let timer: ReturnType<typeof setInterval> | undefined;
     let cancelled = false;
     void (async () => {
-      const [{ data: h }, { data: cfg }] = await Promise.all([
-        supabase.from("hospitals").select("db_mode, local_server_url").eq("id", hospitalId).maybeSingle(),
-        supabase.from("hospital_server_configs").select("api_key, sync_frequency_minutes").eq("hospital_id", hospitalId).maybeSingle(),
-      ]);
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("Hospital server settings require an authenticated session");
+      const apiBase = (import.meta.env.VITE_LOCAL_API_URL as string | undefined)?.replace(/\/+$/, "") ?? "";
+      const response = await fetch(`${apiBase}/api/hospital/settings`, {
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          "x-hospital-id": hospitalId,
+        },
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({})) as { error?: string };
+        throw new Error(body.error || `Server settings request failed (${response.status})`);
+      }
+      const cfg = await response.json() as { mode?: string; base_url?: string | null; sync_interval?: number };
       if (cancelled) return;
-      const url = h?.db_mode === "local" && isValidServerUrl(h.local_server_url) ? h.local_server_url : null;
+      const url = cfg.mode === "local" && isValidServerUrl(cfg.base_url) ? cfg.base_url : null;
+      setTenantHospitalId(hospitalId);
       setTenantServerUrl(url);
-      setTenantApiKey(cfg?.api_key ?? null);
       setMode(url ? "HYBRID_LOCAL" : "CLOUD");
       if (!url) { setReachable(null); return; }
       const check = async () => {
@@ -71,7 +81,7 @@ export function useServerConnection(hospitalId: string | null | undefined) {
         if (!cancelled) setReachable(r.ok);
       };
       await check();
-      timer = setInterval(() => void check(), Math.max(1, cfg?.sync_frequency_minutes ?? 15) * 60_000);
+      timer = setInterval(() => void check(), Math.max(1, cfg.sync_interval ?? 15) * 60_000);
     })();
     return () => { cancelled = true; if (timer) clearInterval(timer); };
   }, [hospitalId]);

@@ -1,0 +1,1 @@
+function e(e,t){let n=new Map;for(let r of[...e,...t])r.is_active&&n.set(r.name.trim().toLowerCase(),r.name.trim());return[...n.values()].sort((e,t)=>e.localeCompare(t))}function t(e){return e.status===`dispensed`||[`paid`,`released`].includes(e.release_status)&&e.amount_paid_kobo>=e.amount_due_kobo}export{e as n,t};

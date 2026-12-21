@@ -1,0 +1,1 @@
+import{i as e,r as t,t as n}from"./auth-middleware-bj2SNp4Q.js";var r=t({method:`POST`}).middleware([n]).handler(e(`342c71a4ee1a72bf89a95a31b96ee1c6ca5848b6f7d900070c6504833a324654`));export{r as t};

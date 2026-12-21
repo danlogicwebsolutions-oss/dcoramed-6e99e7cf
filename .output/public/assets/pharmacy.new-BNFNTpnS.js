@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-By8HlURe.js";import{t}from"./pharmacy-queue-BIC3HWcn.js";var n=e(),r=()=>(0,n.jsx)(t,{status:`pending`,title:`New Prescriptions`,eyebrow:`Fulfilment`,description:`Freshly signed e-prescriptions awaiting your review and dispatch.`});export{r as component};

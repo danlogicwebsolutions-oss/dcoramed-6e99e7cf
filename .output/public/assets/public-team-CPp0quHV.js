@@ -1,0 +1,1 @@
+var e=`/assets/public-team-CPFN2-ad.jpg`;export{e as t};

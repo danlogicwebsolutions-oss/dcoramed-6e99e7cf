@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-By8HlURe.js";import{t}from"./admin-wallet-overview-DLYo2Mh-.js";var n=e();function r(){return(0,n.jsxs)(`div`,{className:`space-y-6 p-6`,children:[(0,n.jsx)(`h1`,{className:`text-2xl font-bold`,children:`Patient wallets`}),(0,n.jsx)(t,{})]})}var i=r;export{i as component};

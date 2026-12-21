@@ -19,9 +19,14 @@ export type SyncResult = {
 const TIMEOUT_MS = 6000;
 
 let tenantUrl = "";
+let tenantHospitalId = "";
 /** Per-hospital server URL (set from the hospital's settings); overrides the build-time default. */
 export function setTenantServerUrl(url: string | null | undefined) {
   tenantUrl = (url ?? "").trim().replace(/\/+$/, "");
+}
+
+export function setTenantHospitalId(hospitalId: string | null | undefined) {
+  tenantHospitalId = hospitalId ?? "";
 }
 
 export function localServerUrl(): string {
@@ -44,17 +49,13 @@ export async function tenantFetch(path: string, init?: RequestInit): Promise<Res
   }
 }
 
-let tenantKey = "";
-/** Hospital-specific API key sent to the local server on every request. */
-export function setTenantApiKey(key: string | null | undefined) {
-  tenantKey = (key ?? "").trim();
-}
-
 async function timedFetch(url: string, init?: RequestInit) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   const headers = new Headers(init?.headers);
-  if (tenantKey) { headers.set("x-api-key", tenantKey); headers.set("Authorization", `Bearer ${tenantKey}`); }
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session?.access_token) headers.set("Authorization", `Bearer ${session.access_token}`);
+  if (tenantHospitalId) headers.set("x-hospital-id", tenantHospitalId);
   try {
     return await fetch(url, { ...init, headers, signal: ctrl.signal });
   } finally {

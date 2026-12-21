@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.dcoramed.twa",
+    "sha256_cert_fingerprints": ["09:75:2D:53:07:53:55:FA:60:6C:CB:D1:E2:3C:67:9F:FB:88:AE:AF:83:29:B5:98:DF:E1:A4:06:53:C3:04:BB"]
+  }
+}]

@@ -1,0 +1,1 @@
+var e=`/assets/hero-consult-2-CGmq7sn4.jpg`;export{e as t};

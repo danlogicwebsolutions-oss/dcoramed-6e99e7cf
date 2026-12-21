@@ -8,7 +8,7 @@ import { Network, RefreshCw } from "lucide-react";
 import { probeServer } from "@/services/serverConnectionManager";
 
 type Node = { id: string; name: string; db_mode: string; local_server_url: string | null };
-type Cfg = { hospital_id: string; api_key: string | null; sync_frequency_minutes: number; last_status: string | null; last_latency_ms: number | null; last_checked_at: string | null };
+type Cfg = { hospital_id: string; sync_frequency_minutes: number; last_status: string | null; last_latency_ms: number | null; last_checked_at: string | null };
 
 /** Super admin: live connectivity of every cloud and local-server hospital node. */
 export function ServerTopology({ hospitals }: { hospitals: Node[] }) {
@@ -17,7 +17,9 @@ export function ServerTopology({ hospitals }: { hospitals: Node[] }) {
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
-    void supabase.from("hospital_server_configs").select("*").then(({ data }) => {
+    void supabase.from("hospital_server_configs")
+      .select("hospital_id, sync_frequency_minutes, last_status, last_latency_ms, last_checked_at")
+      .then(({ data }) => {
       setCfgs(Object.fromEntries((data ?? []).map((c) => [c.hospital_id, c as Cfg])));
     });
   }, []);
@@ -27,11 +29,11 @@ export function ServerTopology({ hospitals }: { hospitals: Node[] }) {
   const checkAll = useCallback(async () => {
     setChecking(true);
     await Promise.all(locals.map(async (h) => {
-      const r = await probeServer(h.local_server_url!, cfgs[h.id]?.api_key);
+      const r = await probeServer(h.local_server_url!);
       setLive((p) => ({ ...p, [h.id]: r.ok ? `Online · ${r.latencyMs}ms` : "Unreachable" }));
       await supabase.from("hospital_server_configs").upsert({
         hospital_id: h.id, last_status: r.ok ? "online" : "offline", last_latency_ms: r.latencyMs, last_checked_at: new Date().toISOString(),
-        sync_frequency_minutes: cfgs[h.id]?.sync_frequency_minutes ?? 15, api_key: cfgs[h.id]?.api_key ?? null,
+        sync_frequency_minutes: cfgs[h.id]?.sync_frequency_minutes ?? 15,
       });
     }));
     setChecking(false);
