@@ -1,3 +1,4 @@
+// ADD 2026-12-21: Connected option locks for the whole hospital, other options hide until Change Connection. Shared by all accounts/profiles under the hospital.
 // ADD 2026-12-21: Server IP Address option in Branding & Server - IP + Port builds the API address (http://IP:PORT) for Test Connection + Sync. Nothing else changed.
 // COMPLETE UPDATED 2026-12-17: Local Server + Public Consultation Fee + Online Doctors added in Branding & Server. Nothing removed.
 // FIX 2026-12-20 v2 (404): Test Connection tries /health, /api/health, /auth/v1/health, /rest/v1/, /auth/v1/, / and shows EVERY result, not only the last 404. Root-only 200 = reachable, health route missing.
@@ -835,6 +836,9 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
   const [fee,setFee]=useState("");
   const [feeOn,setFeeOn]=useState(true);
   const [connected,setConnected]=useState(false); const [checking,setChecking]=useState(true); const [connMsg,setConnMsg]=useState("Checking connection...");
+  const [connectionLocked,setConnectionLocked]=useState(false);
+  const [lockedConnection,setLockedConnection]=useState<string|null>(null);
+  const [serverLoaded,setServerLoaded]=useState(false);
   const [busy2,setBusy2]=useState(false);
   const [online,setOnline]=useState<any[]>([]);
   const [pick,setPick]=useState("none");
@@ -864,38 +868,56 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
   // If the IP SQL has not been run yet, retry without the new columns so Save/Test never break.
   const upsertServerSettings=async(payload:any)=>{
     let r=await supabase.from("hospital_server_settings").upsert(payload,{onConflict:"hospital_id"});
-    if(r.error&&/connection_type|server_ip|server_port|server_protocol|column/i.test(r.error.message||"")){
-      const {connection_type,server_ip,server_port,server_protocol,...rest}=payload;
+    if(r.error&&/connection_type|server_ip|server_port|server_protocol|connection_locked|locked_connection|locked_at|locked_by|last_connected_at|column/i.test(r.error.message||"")){
+      const {connection_type,server_ip,server_port,server_protocol,connection_locked,locked_connection,locked_at,locked_by,last_connected_at,...rest}=payload;
       r=await supabase.from("hospital_server_settings").upsert(rest,{onConflict:"hospital_id"});
     }
     return r;
   };
+  const currentConnectionOption=()=>mode==="cloud"?"cloud":connType;
+  const lockFields=()=>({connection_locked:true,locked_connection:currentConnectionOption(),locked_at:new Date().toISOString(),last_connected_at:new Date().toISOString(),is_connected:true});
+  const activeConnectionLabel=()=>lockedConnection==="cloud"||(!lockedConnection&&mode==="cloud")?"☁️ Cloud hosted (D-CORAMED)":lockedConnection==="ip"||(!lockedConnection&&connType==="ip")?"🖥 Server IP Address":"🌐 Public API Endpoint";
   const load2=useCallback(async()=>{
     if(!hospitalId) return;
     const {data}=await supabase.from("hospital_server_settings").select("*").eq("hospital_id",hospitalId).maybeSingle();
-    if(data){setMode(data.mode||"cloud");setUrl(normalizeLocalBase(data.local_base_url||"http://192.168.1.100:8000"));const ipMatch=String(data.local_base_url||"").match(/^(https?):\/\/(\d{1,3}(?:\.\d{1,3}){3})(?::(\d+))?/i);setConnType(data.connection_type||(ipMatch?"ip":"endpoint"));setServerIp(data.server_ip||(ipMatch?ipMatch[2]:"192.168.1.100"));setServerPort(data.server_port||(ipMatch&&ipMatch[3]?Number(ipMatch[3]):8000));setServerProtocol(data.server_protocol||(ipMatch?ipMatch[1].toLowerCase():"http"));setApiKey(data.api_key||"");setSyncMin(data.sync_minutes||15);setFee(data.public_consultation_fee_kobo?String(data.public_consultation_fee_kobo/100):"");setFeeOn(data.public_fee_enabled!==false);setConnected(false);}
+    if(data){setMode(data.mode||"cloud");setUrl(normalizeLocalBase(data.local_base_url||"http://192.168.1.100:8000"));const ipMatch=String(data.local_base_url||"").match(/^(https?):\/\/(\d{1,3}(?:\.\d{1,3}){3})(?::(\d+))?/i);setConnType(data.connection_type||(ipMatch?"ip":"endpoint"));setServerIp(data.server_ip||(ipMatch?ipMatch[2]:"192.168.1.100"));setServerPort(data.server_port||(ipMatch&&ipMatch[3]?Number(ipMatch[3]):8000));setServerProtocol(data.server_protocol||(ipMatch?ipMatch[1].toLowerCase():"http"));setApiKey(data.api_key||"");setSyncMin(data.sync_minutes||15);setFee(data.public_consultation_fee_kobo?String(data.public_consultation_fee_kobo/100):"");setFeeOn(data.public_fee_enabled!==false);const locked=!!data.connection_locked;setConnectionLocked(locked);setLockedConnection(data.locked_connection||(locked?(data.mode==="cloud"?"cloud":(data.connection_type||(ipMatch?"ip":"endpoint"))):null));setConnected(locked||!!data.is_connected);setChecking(false);setConnMsg(locked?"Connected and locked for this hospital - all accounts/profiles under this hospital use this connection. Click Change Connection to change it.":data.is_connected?"Connected - click Test Connection or Save to lock this connection and hide other options":"Not connected - choose a connection and click Test Connection");} setServerLoaded(true);
     const {data:d}=await supabase.from("hospital_online_doctors").select("*").eq("hospital_id",hospitalId).order("created_at",{ascending:false});
     setOnline(d||[]);
   },[hospitalId]);
-  useEffect(()=>{void load2();},[load2]); useEffect(()=>{ if(!hospitalId) return; const t=setTimeout(()=>{void testConnection(true);},800); return()=>clearTimeout(t); },[mode,hospitalId,url,apiKey,connType,serverIp,serverPort,serverProtocol]);
+  useEffect(()=>{void load2();},[load2]);
+  useEffect(()=>{ if(!hospitalId||!serverLoaded||connectionLocked) return; const t=setTimeout(()=>{void testConnection(true);},800); return()=>clearTimeout(t); },[mode,hospitalId,url,apiKey,connType,serverIp,serverPort,serverProtocol,serverLoaded,connectionLocked]);
+  useEffect(()=>{ if(!hospitalId) return; const ch=supabase.channel("hospital-server-settings-"+hospitalId).on("postgres_changes",{event:"*",schema:"public",table:"hospital_server_settings",filter:"hospital_id=eq."+hospitalId},()=>{void load2();}).subscribe(); return()=>{void supabase.removeChannel(ch);}; },[hospitalId,load2]);
 
   async function saveSettings(){
     setBusy2(true);
-    const payload={hospital_id:hospitalId,mode,local_base_url:effectiveLocalBase(),...serverSettingsExtra(),api_key:apiKey.trim()||null,sync_minutes:Number(syncMin)||15,public_consultation_fee_kobo:Math.round((Number(fee)||0)*100),public_fee_enabled:feeOn,is_connected:connected,updated_at:new Date().toISOString()};
+    const payload={hospital_id:hospitalId,mode,local_base_url:effectiveLocalBase(),...serverSettingsExtra(),...(connected?lockFields():{connection_locked:false,locked_connection:null,locked_at:null}),api_key:apiKey.trim()||null,sync_minutes:Number(syncMin)||15,public_consultation_fee_kobo:Math.round((Number(fee)||0)*100),public_fee_enabled:feeOn,is_connected:connected,updated_at:new Date().toISOString()};
     const {error}=await upsertServerSettings(payload);
     setBusy2(false);
     if(error){toast.error(error.message+" - run the SQL first");return;}
-    toast.success("Saved: server + public consultation fee");
+    if(connected){setConnectionLocked(true);setLockedConnection(currentConnectionOption());setConnMsg("Connected and locked for this hospital - all accounts/profiles under this hospital use this connection. Click Change Connection to change it.");toast.success("Saved and locked - other connection options hidden");}
+    else toast.success("Saved: server + public consultation fee");
+  }
+  async function changeConnection(){
+    if(!confirm("Change hospital connection? Other options will show again for this hospital.")) return;
+    setBusy2(true);
+    const {error}=await upsertServerSettings({hospital_id:hospitalId,connection_locked:false,locked_connection:null,locked_at:null,is_connected:false,updated_at:new Date().toISOString()});
+    setBusy2(false);
+    if(error){toast.error(error.message+" - run the lock SQL first");return;}
+    setConnectionLocked(false);setLockedConnection(null);setConnected(false);setChecking(false);
+    setConnMsg("Choose a connection, then click Test Connection. When it connects, it will lock and other options will hide again.");
+    toast.success("Connection unlocked - choose new connection");
   }
   async function testConnection(silent?:boolean){
+    if(silent&&connectionLocked){setConnected(true);setChecking(false);return true;}
     setChecking(true); setConnMsg("Checking connection...");
     if(mode==="cloud"){
       try{ const {error}=await supabase.from("hospital_server_settings").select("id").eq("hospital_id",hospitalId).limit(1);
         if(error) throw error;
-        setConnected(true); setConnMsg("Connected and working fine - Cloud hosted (D-CORAMED)"); setChecking(false);
-        if(!silent) toast.success("Connected and working fine - Cloud");
+        setConnected(true); setChecking(false);
+        if(!silent){ await upsertServerSettings({hospital_id:hospitalId,mode:"cloud",...lockFields(),last_health_at:new Date().toISOString()}); setConnectionLocked(true); setLockedConnection("cloud"); setConnMsg("Connected and locked - Cloud hosted (D-CORAMED). Other options hidden. All accounts/profiles under this hospital use this connection."); toast.success("Connected and locked - Cloud"); }
+        else setConnMsg("Connected and working fine - Cloud hosted (D-CORAMED)");
         return true;
-      }catch(e:any){ setConnected(false); setConnMsg("Not connected - Cloud check failed"); setChecking(false); if(!silent) toast.error("Not connected"); return false; }
+      }catch(e:any){ if(connectionLocked){setConnected(true);setConnMsg("Connected and locked - Cloud check could not confirm just now. Connection remains locked; click Change Connection only if the hospital wants to change it.");setChecking(false);if(!silent) toast.error("Cloud check failed, but locked connection remains");return false;} setConnected(false); setConnMsg("Not connected - Cloud check failed"); setChecking(false); if(!silent) toast.error("Not connected"); return false; }
     }
     if(!effectiveLocalBase()){ setConnected(false); setConnMsg(connType==="ip"?"Not connected - enter server IP address":"Not connected - enter local server address"); setChecking(false); if(!silent) toast.error("Enter local server address"); return false; }
     const base=effectiveLocalBase();
@@ -923,8 +945,8 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
             ? "Connected - server reachable at "+base+" (/ answered "+r.status+", health route missing). Add GET /health on the local server. Tried: "+tried.join(", ")+"."
             : "Connected and working fine - Local server "+base+" ("+path+" "+r.status+")");
           setChecking(false);
-          await upsertServerSettings({hospital_id:hospitalId,mode,local_base_url:base,...serverSettingsExtra(),api_key:apiKey||null,sync_minutes:Number(syncMin)||15,is_connected:true,last_health_at:new Date().toISOString()});
-          if(!silent) toast.success(rootOnly?"Connected - server reachable, health route missing":"Connected and working fine"); return true; }
+          await upsertServerSettings({hospital_id:hospitalId,mode,local_base_url:base,...serverSettingsExtra(),...(!silent?lockFields():{}),api_key:apiKey||null,sync_minutes:Number(syncMin)||15,is_connected:true,last_health_at:new Date().toISOString()});
+          if(!silent){setConnectionLocked(true);setLockedConnection(currentConnectionOption());setConnMsg((m:string)=>m+" Locked for this hospital - other options hidden. All accounts/profiles under this hospital use this connection.");toast.success(rootOnly?"Connected and locked - health route missing":"Connected and locked");} return true; }
       }catch(e:any){
         // Browser blocks http:// from an https:// page (mixed content) and blocks cross-origin calls without CORS.
         // fetch() only gives a generic TypeError in both cases, so name the most likely cause from the address itself.
@@ -934,6 +956,7 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
       }
     }
     if(sawHttp&&!lastErr) lastErr="Server reachable, but no health/API route found. Tried: "+tried.join(", ")+". Tunnel is pointing to the wrong port/app, or the local server needs a GET /health route. Check the tunnel port matches the local server port.";
+    if(connectionLocked){setConnected(true);setConnMsg("Connected and locked - last check could not reach the server ("+(lastErr||"not reachable")+"). Connection remains locked for all accounts/profiles under this hospital. Click Change Connection only if the hospital wants to change it.");setChecking(false);if(!silent) toast.error("Server check failed, but locked connection remains");return false;}
     setConnected(false); setConnMsg("Not connected - "+(lastErr||"local server not reachable. Records stay in cloud and will sync later.")); setChecking(false);
     await upsertServerSettings({hospital_id:hospitalId,mode,local_base_url:base,...serverSettingsExtra(),api_key:apiKey||null,sync_minutes:Number(syncMin)||15,is_connected:false});
     if(!silent) toast.error("Not connected - "+(lastErr||"check PC is ON, same WiFi/LAN, address correct"));
@@ -950,13 +973,15 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
         const r=await fetch(base+"/api/sync/patient",{method:"POST",headers:{"Content-Type":"application/json",...localHeaders()},body:JSON.stringify(row)});
         if(r.ok){await supabase.from("hospital_sync_queue").update({status:"synced",synced_at:new Date().toISOString()}).eq("id",row.id);ok++;}
       }
-      await supabase.from("hospital_server_settings").update({last_sync_at:new Date().toISOString(),is_connected:true}).eq("hospital_id",hospitalId);
+      const syncUpdate=await supabase.from("hospital_server_settings").update({last_sync_at:new Date().toISOString(),is_connected:true,connection_locked:true,locked_connection:connType,locked_at:new Date().toISOString(),last_connected_at:new Date().toISOString()}).eq("hospital_id",hospitalId);
+      if(syncUpdate.error) await supabase.from("hospital_server_settings").update({last_sync_at:new Date().toISOString(),is_connected:true}).eq("hospital_id",hospitalId);
+      setConnected(true);setConnectionLocked(true);setLockedConnection(connType);
       toast.success("Sync done: "+ok+" record(s) sent to local server");
     }catch(e:any){toast.error("Sync failed, records kept in cloud queue: "+(e?.message||e));}
     setBusy2(false);
   }
   // auto check every sync_minutes
-  useEffect(()=>{if(mode!=="local")return;const t=setInterval(()=>{void testConnection(true);},Math.max(1,Number(syncMin)||15)*60000);return()=>clearInterval(t);},[mode,url,syncMin,connType,serverIp,serverPort,serverProtocol]);
+  useEffect(()=>{if(mode!=="local"||connectionLocked)return;const t=setInterval(()=>{void testConnection(true);},Math.max(1,Number(syncMin)||15)*60000);return()=>clearInterval(t);},[mode,url,syncMin,connType,serverIp,serverPort,serverProtocol,connectionLocked]);
 
   async function addOnlineDoctor(){
     const s=(staff||[]).find((x:any)=>x.id===pick);
@@ -974,6 +999,16 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
       <CardHeader style={{backgroundColor:"#0056D2"}}><CardTitle className="text-white">🏥 Hospital Server Connection</CardTitle></CardHeader>
       <CardContent className="pt-5 space-y-4">
         <div className="rounded-2xl p-4 font-black text-center" style={{backgroundColor:checking?"#FEF3C7":connected?"#059669":"#DC2626",color:checking?"#92400E":"#FFFFFF",border:"3px solid "+(checking?"#F59E0B":connected?"#047857":"#991B1B")}}>{checking?"🟡 CHECKING CONNECTION...":connected?"🟢 CONNECTED":"🔴 NOT CONNECTED"}<div className="text-xs font-bold mt-1">{connMsg}</div></div>
+        {connectionLocked && <div className="rounded-2xl p-4 space-y-3" style={{backgroundColor:"#ECFDF5",border:"2px solid #059669"}}>
+          <div className="font-black text-lg" style={{color:"#065F46"}}>{activeConnectionLabel()} — Connected &amp; Locked 🔒</div>
+          <div className="text-sm font-bold" style={{color:"#334155"}}>{mode==="local" && <>API Address: <span className="font-mono">{effectiveLocalBase()}</span><br/></>}This one connection is saved for the whole hospital. Every account/profile under this hospital uses it. Other connection options are hidden.</div>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={()=>void testConnection()} disabled={busy2} style={{backgroundColor:"#00A69C"}}>Test Connection</Button>
+            {mode==="local" && <Button onClick={syncNow} disabled={busy2} variant="outline">Sync Now</Button>}
+            <Button onClick={changeConnection} disabled={busy2} style={{backgroundColor:"#DC2626"}}>Change Connection</Button>
+          </div>
+        </div>}
+        {!connectionLocked && <>
         <div className="grid sm:grid-cols-2 gap-3">
           <button type="button" onClick={()=>setMode("cloud")} className="rounded-2xl p-4 text-left font-black" style={{backgroundColor:mode==="cloud"?"#0056D2":"#EAF4FF",color:mode==="cloud"?"#FFFFFF":"#0A1628"}}>☁️ Cloud hosted (D-CORAMED)<div className="text-xs font-bold opacity-80">Recommended. Works anywhere.</div></button>
           <button type="button" onClick={()=>setMode("local")} className="rounded-2xl p-4 text-left font-black" style={{backgroundColor:mode==="local"?"#00A69C":"#E6FFFA",color:mode==="local"?"#FFFFFF":"#0A1628"}}>🖥️ Local on-premises server<div className="text-xs font-bold opacity-80">Cloud as backup. Data collected to your hospital PC/server.</div></button>
@@ -1002,6 +1037,7 @@ function LocalServerPublicFeeOnlineDoctors({ hospitalId, staff }: any) {
           <Button onClick={()=>void testConnection()} disabled={busy2} style={{backgroundColor:"#00A69C"}}>Test Connection</Button>
           <Button onClick={syncNow} disabled={busy2} variant="outline">Sync Now</Button>
         </div>
+        </>}
       </CardContent>
     </Card>
 
