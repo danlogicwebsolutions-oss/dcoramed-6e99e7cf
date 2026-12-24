@@ -38,17 +38,24 @@ const PORTALS: Portal[] = [
 const SAFE_WORKSTATION: Record<string, string> = {
   hospital_admin: "/hospital-admin", admin: "/hospital-admin", super_admin: "/hospital-admin", hospital_administrator: "/hospital-admin",
   doctor: "/hospital-doctor-dashboard", hospital_doctor: "/hospital-doctor-dashboard", hospitaldoctor: "/hospital-doctor-dashboard",
-  nurse: "/dashboard", front_desk: "/dashboard", receptionist: "/dashboard", reception: "/dashboard", records: "/dashboard", records_officer: "/dashboard", medical_records: "/dashboard", medical_records_officer: "/dashboard", cashier: "/dashboard", billing: "/dashboard", biller: "/dashboard", billing_officer: "/dashboard", accountant: "/dashboard", nhis_front_desk: "/dashboard", nhis_billing_officer: "/dashboard", hmo_officer: "/dashboard", hmo: "/dashboard",
-  hospital_staff: "/dashboard", staff: "/dashboard", hospitalstaff: "/dashboard", hospital_staff_login: "/dashboard", general_staff: "/dashboard", support_staff: "/dashboard", clerk: "/dashboard", admin_staff: "/dashboard", ward: "/dashboard", ward_nurse: "/dashboard", matron: "/dashboard", midwife: "/dashboard", physiotherapist: "/dashboard", dietitian: "/dashboard", social_worker: "/dashboard", cleaner: "/dashboard", security: "/dashboard", driver: "/dashboard",
+  nurse: "/hospital-nurse", ward_nurse: "/hospital-nurse", matron: "/hospital-nurse", midwife: "/hospital-nurse", ward: "/hospital-nurse",
+  front_desk: "/hospital-reception", receptionist: "/hospital-reception", reception: "/hospital-reception", records: "/hospital-reception", records_officer: "/hospital-reception", medical_records: "/hospital-reception", medical_records_officer: "/hospital-reception", nhis_front_desk: "/hospital-reception",
+  cashier: "/hospital-cashier",
+  billing: "/hospital-billing", biller: "/hospital-billing", billing_officer: "/hospital-billing",
+  accountant: "/hospital-accounts",
+  nhis_billing_officer: "/hospital-nhis-desk", hmo_officer: "/hospital-nhis-desk", hmo: "/hospital-nhis-desk", hmo_admin: "/hospital-nhis-desk",
   lab: "/hospital-lab", lab_scientist: "/hospital-lab", lab_admin: "/hospital-lab", lab_technician: "/hospital-lab", laboratory: "/hospital-lab", lab_tech: "/hospital-lab",
-  radiographer: "/dashboard", radiology: "/dashboard", pharmacy: "/dashboard", pharmacist: "/dashboard", it: "/dashboard", it_staff: "/dashboard",
-  patient: "/hospital-patients?portal=dcoramed&from=dcoramed-patient-login", hmo_admin: "/dashboard", pharmacy_admin: "/dashboard", radiology_admin: "/dashboard", it_admin: "/dashboard",
+  radiographer: "/hospital-radiology", radiology: "/hospital-radiology", radiology_admin: "/hospital-radiology",
+  pharmacy: "/hospital-pharmacy", pharmacist: "/hospital-pharmacy", pharmacy_admin: "/hospital-pharmacy",
+  it: "/hospital-it", it_staff: "/hospital-it", it_admin: "/hospital-it",
+  hospital_staff: "/dashboard", staff: "/dashboard", hospitalstaff: "/dashboard", hospital_staff_login: "/dashboard", general_staff: "/dashboard", support_staff: "/dashboard", clerk: "/dashboard", admin_staff: "/dashboard", physiotherapist: "/dashboard", dietitian: "/dashboard", social_worker: "/dashboard", cleaner: "/dashboard", security: "/dashboard", driver: "/dashboard",
+  patient: "/hospital-patients?portal=dcoramed&from=dcoramed-patient-login",
 };
 const LAB_ROLES = new Set(["lab", "lab_scientist", "lab_admin", "lab_technician", "laboratory", "lab_tech"]);
 const ADMIN_ROLES = new Set(["hospital_admin", "admin", "super_admin", "hospital_administrator", "hospital_adminstrator"]);
 const DOCTOR_ROLES = new Set(["doctor", "hospital_doctor", "hospitaldoctor"]);
 const HOSPITAL_STAFF_ROLES = new Set(["hospital_staff", "staff", "hospitalstaff", "hospital_staff_login", "general_staff", "support_staff", "clerk", "admin_staff", "nurse", "front_desk", "receptionist", "reception", "records", "records_officer", "medical_records", "medical_records_officer", "cashier", "billing", "biller", "billing_officer", "accountant", "nhis_front_desk", "nhis_billing_officer", "hmo_officer", "hmo", "ward", "ward_nurse", "matron", "midwife", "physiotherapist", "dietitian", "social_worker", "cleaner", "security", "driver", "radiographer", "radiology", "pharmacy", "pharmacist", "it", "it_staff"]);
-const BAD_ROUTES = ["/hospital-admin-dashboard", "/hospital-nhis-dashboard", "/hospital-front-desk", "/hospital-billing", "/hospital-dashboard", "/lab-dashboard", "/pharmacy-dashboard", "/hmo-dashboard", "/hospital-reception-dashboard", "/hospital-accounts-dashboard", "/hospital-it-dashboard", "/hospital-diagnostics-dashboard", "/hospital-radiology-dashboard", "/hospital-pharmacy-dashboard", "/hospital-lab-dashboard"];
+const BAD_ROUTES = ["/hospital-admin-dashboard", "/hospital-nhis-dashboard", "/hospital-front-desk", "/hospital-dashboard", "/lab-dashboard", "/pharmacy-dashboard", "/hmo-dashboard", "/hospital-reception-dashboard", "/hospital-accounts-dashboard", "/hospital-it-dashboard", "/hospital-diagnostics-dashboard", "/hospital-radiology-dashboard", "/hospital-pharmacy-dashboard", "/hospital-lab-dashboard"];
 function safeHome(role: string, fallback: string) {
   const raw = (role || "").toLowerCase().trim();
   const key = raw.replace(/[\s-]+/g, "_");
