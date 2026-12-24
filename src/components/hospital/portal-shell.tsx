@@ -207,7 +207,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
     ["lab", "lab_scientist", "lab_admin", "lab_technician", "laboratory", "lab_tech"],
     ["radiographer", "radiology", "radiology_admin"],
     ["pharmacy", "pharmacist", "pharmacy_admin"],
-    ["it", "it_staff", "it_admin"],
+    ["it", "it_staff", "it_admin", "hospital_it"],
     ["hospital_staff", "staff", "hospitalstaff", "hospital_staff_login", "general_staff", "support_staff", "clerk", "admin_staff"],
   ];
   const jobRoleAliases: string[] = ROLE_GROUPS.find((g) => g.includes(roleKey)) ?? (roleKey ? [roleKey] : []);
@@ -225,7 +225,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
     lab: "/hospital-lab", lab_scientist: "/hospital-lab", lab_admin: "/hospital-lab", lab_technician: "/hospital-lab", laboratory: "/hospital-lab", lab_tech: "/hospital-lab",
     radiographer: "/hospital-radiology", radiology: "/hospital-radiology", radiology_admin: "/hospital-radiology",
     pharmacy: "/hospital-pharmacy", pharmacist: "/hospital-pharmacy", pharmacy_admin: "/hospital-pharmacy",
-    it: "/hospital-it", it_staff: "/hospital-it", it_admin: "/hospital-it",
+    it: "/hospital-it", it_staff: "/hospital-it", it_admin: "/hospital-it", hospital_it: "/hospital-it",
   };
   const ownStation = OWN_WORKSTATION[roleKey];
   const onOwnStation = !!ownStation && (pathname === ownStation || pathname.startsWith(ownStation + "/") || pathname.startsWith(ownStation + "-"));
