@@ -191,13 +191,46 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
   // ("doctor" on one page, "hospital_doctor" on another), so the same person got
   // "This station is not part of your job role" on some pages. Same person, same
   // job: either naming now passes. No role gains a new department.
-  const jobRoleAliases: string[] =
-    (jobRole as string) === "doctor" || (jobRole as string) === "hospital_doctor" ? ["doctor", "hospital_doctor"] :
-    (jobRole as string) === "nurse" || (jobRole as string) === "hospital_nurse" ? ["nurse", "hospital_nurse"] :
-    (jobRole as string) === "receptionist" || (jobRole as string) === "reception" ? ["receptionist", "reception"] :
-    jobRole ? [jobRole as string] : [];
-  const permitted = jobRole === "hospital_admin" || (jobRole !== null && allowed.includes(jobRole)) || (jobRole as string) === "platform_admin" || jobRoleAliases.some((r) => allowed.includes(r as JobRole));
-  const canSeeCashierMenu = jobRole === "hospital_admin" || jobRole === "cashier" || jobRole === "receptionist" || (jobRole as string) === "reception";
+  // UPDATED 2026-12-24: aligned with auth.tsx SAFE_WORKSTATION. Every role that
+  // login sends to a workstation must pass here on that workstation, even if the
+  // page's allowed list uses a different naming for the same job.
+  const roleKey = String(jobRole || "").toLowerCase().trim().replace(/[\s-]+/g, "_");
+  const ROLE_GROUPS: string[][] = [
+    ["hospital_admin", "admin", "super_admin", "hospital_administrator"],
+    ["doctor", "hospital_doctor", "hospitaldoctor"],
+    ["nurse", "hospital_nurse", "ward_nurse", "matron", "midwife", "ward"],
+    ["front_desk", "receptionist", "reception", "records", "records_officer", "medical_records", "medical_records_officer", "nhis_front_desk"],
+    ["cashier"],
+    ["billing", "biller", "billing_officer"],
+    ["accountant", "accounts"],
+    ["nhis_billing_officer", "hmo_officer", "hmo", "hmo_admin", "nhis", "nhis_desk"],
+    ["lab", "lab_scientist", "lab_admin", "lab_technician", "laboratory", "lab_tech"],
+    ["radiographer", "radiology", "radiology_admin"],
+    ["pharmacy", "pharmacist", "pharmacy_admin"],
+    ["it", "it_staff", "it_admin"],
+    ["hospital_staff", "staff", "hospitalstaff", "hospital_staff_login", "general_staff", "support_staff", "clerk", "admin_staff"],
+  ];
+  const jobRoleAliases: string[] = ROLE_GROUPS.find((g) => g.includes(roleKey)) ?? (roleKey ? [roleKey] : []);
+  const allowedKeys = (allowed || []).map((r: any) => String(r || "").toLowerCase().trim().replace(/[\s-]+/g, "_"));
+  // Own workstation from auth.tsx mapping: never block a person on their landing page.
+  const OWN_WORKSTATION: Record<string, string> = {
+    hospital_admin: "/hospital-admin", admin: "/hospital-admin", super_admin: "/hospital-admin", hospital_administrator: "/hospital-admin",
+    doctor: "/hospital-doctor-dashboard", hospital_doctor: "/hospital-doctor-dashboard", hospitaldoctor: "/hospital-doctor-dashboard",
+    nurse: "/hospital-nurse", ward_nurse: "/hospital-nurse", matron: "/hospital-nurse", midwife: "/hospital-nurse", ward: "/hospital-nurse",
+    front_desk: "/hospital-reception", receptionist: "/hospital-reception", reception: "/hospital-reception", records: "/hospital-reception", records_officer: "/hospital-reception", medical_records: "/hospital-reception", medical_records_officer: "/hospital-reception", nhis_front_desk: "/hospital-reception",
+    cashier: "/hospital-cashier",
+    billing: "/hospital-billing", biller: "/hospital-billing", billing_officer: "/hospital-billing",
+    accountant: "/hospital-accounts",
+    nhis_billing_officer: "/hospital-nhis-desk", hmo_officer: "/hospital-nhis-desk", hmo: "/hospital-nhis-desk", hmo_admin: "/hospital-nhis-desk",
+    lab: "/hospital-lab", lab_scientist: "/hospital-lab", lab_admin: "/hospital-lab", lab_technician: "/hospital-lab", laboratory: "/hospital-lab", lab_tech: "/hospital-lab",
+    radiographer: "/hospital-radiology", radiology: "/hospital-radiology", radiology_admin: "/hospital-radiology",
+    pharmacy: "/hospital-pharmacy", pharmacist: "/hospital-pharmacy", pharmacy_admin: "/hospital-pharmacy",
+    it: "/hospital-it", it_staff: "/hospital-it", it_admin: "/hospital-it",
+  };
+  const ownStation = OWN_WORKSTATION[roleKey];
+  const onOwnStation = !!ownStation && (pathname === ownStation || pathname.startsWith(ownStation + "/") || pathname.startsWith(ownStation + "-"));
+  const permitted = roleKey === "hospital_admin" || roleKey === "platform_admin" || onOwnStation || jobRoleAliases.some((r) => allowedKeys.includes(r));
+  const canSeeCashierMenu = roleKey === "hospital_admin" || roleKey === "cashier" || ["front_desk", "receptionist", "reception", "records", "records_officer", "medical_records", "medical_records_officer", "nhis_front_desk"].includes(roleKey);
   // ADDED 2026-12-18: Doctor Workstation menu, same pattern as the Cashier menu below.
   const canSeeDoctorMenu = (jobRole === "hospital_admin" || (jobRole as string) === "platform_admin" || (jobRole as string) === "doctor" || (jobRole as string) === "hospital_doctor") && pathname !== "/hospital-doctor-dashboard" && pathname !== "/hospital-doctor";
   const isOnCashier = pathname === "/hospital-cashier" || pathname.startsWith("/hospital-cashier");
