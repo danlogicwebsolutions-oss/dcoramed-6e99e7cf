@@ -16,7 +16,21 @@ export type AppRole =
   | "radiology_admin"
   | "it_admin"
   | "hmo_admin"
-  | "platform_admin";
+  | "platform_admin"
+  // ADDED 2026-12-24: job roles stored in user_roles that were missing here.
+  // They loaded from the database but primaryRole never matched them, so
+  // those people fell through to hospital_staff / patient / null and landed
+  // on /dashboard instead of their workstation.
+  | "receptionist"
+  | "records_officer"
+  | "cashier"
+  | "billing_officer"
+  | "nhis_billing_officer"
+  | "accountant"
+  | "pharmacist"
+  | "lab_scientist"
+  | "radiographer"
+  | "it_staff";
 
 export type Profile = {
   id: string;
@@ -39,25 +53,111 @@ type Ctx = {
   refresh: () => Promise<void>;
 };
 
-// FIXED: ALL EXISTING ROUTE - /dashboard ONLY - NO 404
+// ADDED 2026-12-24: normalize every naming stored in user_roles into one
+// canonical AppRole, same mapping as use-hospital normalizeJobRole.
+const APP_ROLE_ALIASES: Record<string, AppRole> = {
+  platform_admin: "platform_admin",
+  hospital_admin: "hospital_admin",
+  admin: "hospital_admin",
+  super_admin: "hospital_admin",
+  hospital_administrator: "hospital_admin",
+  doctor: "doctor",
+  hospital_doctor: "doctor",
+  hospitaldoctor: "doctor",
+  nurse: "nurse",
+  hospital_nurse: "nurse",
+  ward_nurse: "nurse",
+  matron: "nurse",
+  midwife: "nurse",
+  ward: "nurse",
+  receptionist: "receptionist",
+  reception: "receptionist",
+  front_desk: "receptionist",
+  records: "records_officer",
+  records_officer: "records_officer",
+  medical_records: "records_officer",
+  medical_records_officer: "records_officer",
+  nhis_front_desk: "nhis_front_desk",
+  cashier: "cashier",
+  billing: "billing_officer",
+  biller: "billing_officer",
+  billing_officer: "billing_officer",
+  accountant: "accountant",
+  accounts: "accountant",
+  nhis_billing_officer: "nhis_billing_officer",
+  hmo_officer: "nhis_billing_officer",
+  hmo_admin: "hmo_admin",
+  hmo: "nhis_billing_officer",
+  nhis: "nhis_billing_officer",
+  nhis_desk: "nhis_billing_officer",
+  pharmacist: "pharmacist",
+  pharmacy: "pharmacist",
+  pharmacy_admin: "pharmacy_admin",
+  lab_scientist: "lab_scientist",
+  lab: "lab_scientist",
+  lab_technician: "lab_scientist",
+  lab_tech: "lab_scientist",
+  laboratory: "lab_scientist",
+  lab_admin: "lab_admin",
+  radiographer: "radiographer",
+  radiology: "radiographer",
+  radiology_admin: "radiology_admin",
+  it_staff: "it_staff",
+  it: "it_staff",
+  it_admin: "it_admin",
+  hospital_staff: "hospital_staff",
+  staff: "hospital_staff",
+  hospitalstaff: "hospital_staff",
+  hospital_staff_login: "hospital_staff",
+  general_staff: "hospital_staff",
+  support_staff: "hospital_staff",
+  clerk: "hospital_staff",
+  admin_staff: "hospital_staff",
+  patient: "patient",
+};
+
+export function normalizeAppRole(raw: unknown): AppRole | null {
+  const key = String(raw || "")
+    .toLowerCase()
+    .trim()
+    .replace(/[\s-]+/g, "_");
+  if (!key) return null;
+  return APP_ROLE_ALIASES[key] ?? null;
+}
+
+// UPDATED 2026-12-24: each role now homes to its own workstation, matching
+// auth.tsx SAFE_WORKSTATION. Before, every role homed to /dashboard, which
+// is why some roles never reached their dashboard/page. Generic
+// hospital_staff and patient stay on /dashboard.
 export const ROLE_HOME: Record<AppRole, string> = {
-  platform_admin: "/dashboard",
-  hospital_admin: "/dashboard", // VICAR OWNER vicarclinic@gmail.com
+  platform_admin: "/admin",
+  hospital_admin: "/hospital-admin",
+  doctor: "/hospital-doctor-dashboard",
+  nurse: "/hospital-nurse",
+  receptionist: "/hospital-reception",
+  records_officer: "/hospital-reception",
+  nhis_front_desk: "/hospital-reception",
+  cashier: "/hospital-cashier",
+  billing_officer: "/hospital-billing",
+  nhis_billing_officer: "/hospital-nhis-desk",
+  hmo_admin: "/hospital-nhis-desk",
+  accountant: "/hospital-accounts",
+  pharmacist: "/hospital-pharmacy",
+  pharmacy_admin: "/hospital-pharmacy",
+  lab_scientist: "/hospital-lab",
+  lab_admin: "/hospital-lab",
+  radiographer: "/hospital-radiology",
+  radiology_admin: "/hospital-radiology",
+  it_staff: "/hospital-it",
+  it_admin: "/hospital-it",
   hospital_staff: "/dashboard",
-  nhis_front_desk: "/dashboard", // FAITH OJO faithojoameh@icloud.com STAFF OF VICAR
-  pharmacy_admin: "/dashboard",
-  lab_admin: "/dashboard",
-  radiology_admin: "/dashboard",
-  it_admin: "/dashboard",
-  hmo_admin: "/dashboard",
-  doctor: "/dashboard",
-  nurse: "/dashboard",
   patient: "/dashboard",
 };
 
-export function homeForRole(role: AppRole | null | undefined): string {
-  if (!role) return "/dashboard";
-  return ROLE_HOME[role] ?? "/dashboard";
+export function homeForRole(role: AppRole | string | null | undefined): string {
+  const normalized = normalizeAppRole(role);
+  if (!normalized) return "/dashboard";
+  return ROLE_HOME[normalized] ?? "/dashboard";
 }
 
 const AuthCtx = createContext<Ctx | null>(null);
@@ -76,7 +176,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         supabase.from("user_roles").select("role").eq("user_id", uid),
       ]);
       setProfile((p as Profile) ?? null);
-      const userRoles = ((r ?? []) as { role: AppRole }[]).map((x) => x.role);
+      // UPDATED 2026-12-24: normalize + dedupe stored role names.
+      const userRoles = Array.from(
+        new Set(
+          ((r ?? []) as { role: string }[])
+            .map((x) => normalizeAppRole(x.role))
+            .filter((x): x is AppRole => !!x),
+        ),
+      );
       setRoles(userRoles);
     } catch {
       // Don't crash on RLS error - keep existing roles
@@ -121,19 +228,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [router]);
 
+  // UPDATED 2026-12-24: specific job roles first, generic hospital_staff
+  // near the bottom. Before, hospital_staff outranked pharmacy_admin,
+  // lab_admin, radiology_admin, it_admin and hmo_admin, so anyone holding
+  // both rows was treated as generic staff.
   const primaryRole: AppRole | null =
     ([
       "platform_admin",
       "hospital_admin",
       "doctor",
       "nurse",
+      "receptionist",
       "nhis_front_desk",
-      "hospital_staff",
-      "pharmacy_admin",
-      "lab_admin",
-      "radiology_admin",
-      "it_admin",
+      "records_officer",
+      "cashier",
+      "billing_officer",
+      "nhis_billing_officer",
       "hmo_admin",
+      "accountant",
+      "pharmacist",
+      "pharmacy_admin",
+      "lab_scientist",
+      "lab_admin",
+      "radiographer",
+      "radiology_admin",
+      "it_staff",
+      "it_admin",
+      "hospital_staff",
       "patient",
     ] as AppRole[]).find((r) => roles.includes(r)) ?? null;
 
@@ -144,7 +265,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     roles,
     loading,
     primaryRole,
-    hasRole: (r) => roles.includes(r),
+    hasRole: (r) => {
+      const normalized = normalizeAppRole(r);
+      return !!normalized && roles.includes(normalized);
+    },
     signOut: async () => {
       await supabase.auth.signOut();
       clearAuthStorage();
@@ -175,4 +299,14 @@ export const ROLE_LABEL: Record<AppRole, string> = {
   it_admin: "IT Support",
   hmo_admin: "HMO Admin",
   platform_admin: "Platform Admin",
+  receptionist: "Receptionist",
+  records_officer: "Records Officer",
+  cashier: "Cashier",
+  billing_officer: "Billing Officer",
+  nhis_billing_officer: "NHIS Billing Officer",
+  accountant: "Accountant",
+  pharmacist: "Pharmacist",
+  lab_scientist: "Lab Scientist",
+  radiographer: "Radiographer",
+  it_staff: "IT Staff",
 };
