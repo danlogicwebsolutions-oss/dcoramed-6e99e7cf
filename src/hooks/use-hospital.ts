@@ -100,6 +100,8 @@ const JOB_ROLE_ALIASES: Record<string, JobRole> = {
   it: "it_staff",
   it_staff: "it_staff",
   it_admin: "it_staff",
+  hospital_it: "it_staff",
+  hr_manager: "hospital_staff",
   hospital_staff: "hospital_staff",
   staff: "hospital_staff",
   hospitalstaff: "hospital_staff",
