@@ -8,7 +8,7 @@ if ($before -ne $after) {
   Add-Content -Path "auto-pull.log" -Value "[$date] New code found - restarting app..."
   Get-Process node -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   Start-Sleep -Seconds 2
-  npm install >> auto-pull.log 2>&1
+  npm install --legacy-peer-deps >> auto-pull.log 2>&1
   Start-Process powershell -WindowStyle Hidden -ArgumentList "-NoExit -Command npm run dev" -WorkingDirectory "C:\Users\vicar hospital\Desktop\dcoramed-source"
   Add-Content -Path "auto-pull.log" -Value "[$date] App restarted"
 } else {
