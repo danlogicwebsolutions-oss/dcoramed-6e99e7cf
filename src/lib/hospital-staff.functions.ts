@@ -87,16 +87,35 @@ async function getOrCreateDepartment(supabaseAdmin: any, hospitalId: string, req
   return requested;
 }
 
+// FIX (pharmacy landing on reception): the handle_new_user trigger can add a
+// default workstation role (e.g. front_desk) when the auth user is created.
+// The old syncRoles only deleted "patient", so that stale front_desk row
+// survived next to pharmacy_admin, and login could pick front_desk first.
+// It also ignored upsert errors, so a failed pharmacy_admin insert was silent.
+// Now: on CREATE (exclusive = true) every other workstation role is removed
+// before the correct one is added, and role insert errors throw.
+// Add-role / change-role call without exclusive, so multi-role staff keep
+// their other roles exactly as before.
+const ALL_SPECIFIC_APP_ROLES = [...new Set(Object.values(APP_ROLE_FOR_JOB))];
+
 // Helper: give user hospital_staff + specific role, remove auto patient
-async function syncRoles(supabaseAdmin: any, userId: string, jobRole: string) {
+async function syncRoles(supabaseAdmin: any, userId: string, jobRole: string, exclusive = false) {
   const appRole = APP_ROLE_FOR_JOB[jobRole] ?? "hospital_staff";
   // handle_new_user may have created patient - remove it
   await supabaseAdmin.from("user_roles").delete().eq("user_id", userId).eq("role", "patient");
+  if (exclusive) {
+    const stale = ALL_SPECIFIC_APP_ROLES.filter((r) => r !== appRole);
+    if (stale.length) {
+      await supabaseAdmin.from("user_roles").delete().eq("user_id", userId).in("role", stale as never[]);
+    }
+  }
   // Always keep generic
-  await supabaseAdmin.from("user_roles").upsert({ user_id: userId, role: "hospital_staff" as never }, { onConflict: "user_id,role" });
+  const { error: genericErr } = await supabaseAdmin.from("user_roles").upsert({ user_id: userId, role: "hospital_staff" as never }, { onConflict: "user_id,role" });
+  if (genericErr) throw new Error(genericErr.message);
   // Plus specific
   if (appRole !== "hospital_staff") {
-    await supabaseAdmin.from("user_roles").upsert({ user_id: userId, role: appRole as never }, { onConflict: "user_id,role" });
+    const { error: specificErr } = await supabaseAdmin.from("user_roles").upsert({ user_id: userId, role: appRole as never }, { onConflict: "user_id,role" });
+    if (specificErr) throw new Error(specificErr.message);
   }
 }
 
@@ -151,8 +170,8 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
     if (!userId) throw new Error("Staff login could not be created.");
 
     await supabaseAdmin.from("profiles").upsert({ id: userId, full_name: data.fullName.trim(), phone: data.phone?.trim() || null }, { onConflict: "id" });
-    // FIX: hospital_staff + specific, no patient
-    await syncRoles(supabaseAdmin, userId, data.jobRole);
+    // FIX: hospital_staff + specific, no patient, no stale trigger role (front_desk)
+    await syncRoles(supabaseAdmin, userId, data.jobRole, true);
 
     const staffRow = {
       hospital_id: data.hospitalId,
