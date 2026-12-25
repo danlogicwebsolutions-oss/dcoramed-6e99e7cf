@@ -9,7 +9,7 @@ if ($before -ne $after) {
   Get-Process node -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   Start-Sleep -Seconds 2
   npm install --legacy-peer-deps >> auto-pull.log 2>&1
-  Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoExit -Command npm run dev' -WorkingDirectory "C:\Users\vicar hospital\Desktop\dcoramed-source"
+$ws = New-Object -ComObject WScript.Shell; $ws.Run('cmd /c npm run dev', 0, $false)
   Add-Content -Path "auto-pull.log" -Value "[$date] App restarted"
 } else {
   Add-Content -Path "auto-pull.log" -Value "[$date] No change - no restart"
