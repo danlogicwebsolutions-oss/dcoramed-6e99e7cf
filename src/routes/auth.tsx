@@ -79,24 +79,72 @@ function safeHome(role: string, fallback: string) {
     return h;
   } catch { return fallback; }
 }
+// FIX: pharmacy staff were landing on /hospital-reception because the old
+// resolveRoleForUser used .limit(1) on user_roles - Postgres returned an
+// ARBITRARY row, so a pharmacy account that also carried a front_desk /
+// hospital_staff row could resolve as front_desk. It also preferred the
+// generic hospital_staff.role ("staff") over job_role ("pharmacist").
+// Now: fetch ALL roles, prefer job_role over generic role, ignore generic
+// "staff" when a real workstation role exists, and pick by priority
+// (pharmacy BEFORE front_desk).
+const ROLE_PRIORITY = [
+  "platform_admin", "hospital_admin", "admin", "super_admin",
+  "doctor", "hospital_doctor",
+  "nurse", "ward_nurse", "matron", "midwife",
+  "pharmacy_admin", "pharmacist", "pharmacy",
+  "lab_admin", "lab_scientist", "lab",
+  "radiology_admin", "radiographer", "radiology",
+  "it_admin", "it_staff", "it",
+  "cashier", "accountant", "billing_officer", "billing", "biller",
+  "nhis_billing_officer", "hmo_officer", "hmo_admin", "hmo",
+  "front_desk", "receptionist", "reception", "nhis_front_desk",
+  "records_officer", "medical_records_officer", "medical_records", "records",
+  "hospital_staff", "staff", "hospitalstaff", "general_staff",
+  "patient",
+];
+const GENERIC_ROLES = new Set(["staff", "hospital_staff", "hospitalstaff", "general_staff", "support_staff", "hospital_staff_login"]);
+function pickBestRole(roles: string[]): string | null {
+  const norm = roles
+    .map((r) => String(r || "").toLowerCase().trim().replace(/[\s-]+/g, "_"))
+    .filter(Boolean);
+  const real = norm.filter((r) => !GENERIC_ROLES.has(r) && r !== "patient");
+  const pool = real.length ? real : norm;
+  if (!pool.length) return null;
+  for (const want of ROLE_PRIORITY) if (pool.includes(want)) return want;
+  return pool[0];
+}
 async function resolveRoleForUser(user: any, fallbackRole: string): Promise<string> {
   const meta = user?.user_metadata || user?.app_metadata || {};
-  const candidates: string[] = [meta?.requested_role, meta?.role, meta?.job_role, meta?.job_title, user?.app_metadata?.role].filter(Boolean);
   const uid = user?.id;
+  const collected: string[] = [];
   if (uid) {
-    const tries: Array<() => Promise<any>> = [
-      () => supabase.from("user_roles").select("role").eq("user_id", uid).limit(1).maybeSingle(),
-      () => supabase.from("profiles").select("role, job_role, job_title").eq("id", uid).limit(1).maybeSingle(),
-      () => supabase.from("profiles").select("role, job_role, job_title").eq("user_id", uid).limit(1).maybeSingle(),
-      () => supabase.from("hospital_staff").select("role, job_role, job_title, workstation").eq("user_id", uid).limit(1).maybeSingle(),
-      () => supabase.from("hospital_staff").select("role, job_role, job_title, workstation").eq("email", user?.email || "").limit(1).maybeSingle(),
-    ];
-    for (const fn of tries) {
-      try { const { data } = await fn(); const r = (data as any)?.role || (data as any)?.job_role || (data as any)?.job_title; if (r) { candidates.unshift(String(r)); break; } } catch {}
-    }
+    try {
+      const { data } = await supabase.from("user_roles").select("role").eq("user_id", uid);
+      (data || []).forEach((r: any) => r?.role && collected.push(String(r.role)));
+    } catch {}
+    try {
+      const { data } = await supabase.from("hospital_staff").select("role, job_role, job_title, workstation").eq("user_id", uid).limit(1).maybeSingle();
+      // job_role is the source of truth (pharmacist); generic role ("staff") is ignored when job_role exists
+      const jr = (data as any)?.job_role || (data as any)?.workstation;
+      if (jr) collected.push(String(jr));
+      else if ((data as any)?.role) collected.push(String((data as any).role));
+    } catch {}
+    try {
+      const { data } = await supabase.from("hospital_staff").select("role, job_role, job_title, workstation").eq("email", user?.email || "").limit(1).maybeSingle();
+      const jr = (data as any)?.job_role || (data as any)?.workstation;
+      if (jr) collected.push(String(jr));
+      else if ((data as any)?.role) collected.push(String((data as any).role));
+    } catch {}
+    try {
+      const { data } = await supabase.from("profiles").select("role, job_role, job_title").eq("id", uid).limit(1).maybeSingle();
+      const pr = (data as any)?.job_role || (data as any)?.role || (data as any)?.job_title;
+      if (pr) collected.push(String(pr));
+    } catch {}
   }
-  const found = candidates.find(Boolean);
-  return found ? String(found) : fallbackRole;
+  const best = pickBestRole(collected);
+  if (best) return best;
+  const metaRole = meta?.requested_role || meta?.role || meta?.job_role || meta?.job_title || user?.app_metadata?.role;
+  return metaRole ? String(metaRole) : fallbackRole;
 }
 function goToRoleHome(role: string, fallbackRole: string) {
   const roleKey = (role || "").toLowerCase().trim().replace(/[\s-]+/g, "_");
