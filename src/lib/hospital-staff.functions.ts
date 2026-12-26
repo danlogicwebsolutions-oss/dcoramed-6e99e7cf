@@ -72,12 +72,11 @@ export const WORKSTATION_FOR_JOB: Record<string, string> = {
 };
 
 function temporaryPassword(): string {
-  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-  const lower = "abcdefghijkmnopqrstuvwxyz";
-  const digits = "23456789";
-  const pick = (set: string, n: number) =>
-    Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join("");
-  return `${pick(letters, 2)}${pick(lower, 5)}-${pick(digits, 4)}`;
+  // 6-digit numeric password, e.g. 482913
+  // First digit 1-9 so it never starts with 0
+  let code = String(Math.floor(1 + Math.random() * 9));
+  for (let i = 0; i < 5; i++) code += String(Math.floor(Math.random() * 10));
+  return code;
 }
 
 async function getOrCreateDepartment(supabaseAdmin: any, hospitalId: string, requestedId?: string) {
@@ -200,7 +199,7 @@ export const createHospitalStaffAccount = createServerFn({ method: "POST" })
 
 export const resetHospitalStaffPassword = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ staffId: z.string().uuid(), password: z.string().min(12).max(128).optional() }).parse(data))
+  .inputValidator((data) => z.object({ staffId: z.string().uuid(), password: z.string().min(6).max(128).optional() }).parse(data))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: staff } = await supabaseAdmin.from("hospital_staff").select("id, hospital_id, user_id, email, job_role").eq("id", data.staffId).maybeSingle();
