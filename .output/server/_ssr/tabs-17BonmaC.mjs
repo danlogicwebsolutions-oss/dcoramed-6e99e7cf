@@ -2,7 +2,7 @@ import { i as __toESM } from "../_runtime.mjs";
 import { l as require_react_dom, u as require_react } from "../_libs/@floating-ui/react-dom+[...].mjs";
 import { y as require_jsx_runtime } from "../_libs/@radix-ui/react-accordion+[...].mjs";
 import { t as cn } from "./utils-C_uf36nf.mjs";
-import { Vn as ChevronDown } from "../_libs/lucide-react.mjs";
+import { Zn as ChevronDown } from "../_libs/lucide-react.mjs";
 import { n as useWorkspaceNavigation } from "./workspace-navigation-FHjIYIC1.mjs";
 import { i as Trigger, n as List, r as Root2, t as Content } from "../_libs/radix-ui__react-tabs.mjs";
 //#region node_modules/.nitro/vite/services/ssr/assets/tabs-17BonmaC.js

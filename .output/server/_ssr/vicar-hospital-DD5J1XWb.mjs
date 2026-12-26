@@ -1,4 +1,4 @@
-import { D as Stethoscope, in as FlaskConical, kn as ClipboardList, st as Pill, tn as HeartPulse, tt as Receipt } from "../_libs/lucide-react.mjs";
+import { ft as Pill, it as Receipt, k as Stethoscope, mn as FlaskConical, un as HeartPulse, zn as ClipboardList } from "../_libs/lucide-react.mjs";
 //#region node_modules/.nitro/vite/services/ssr/assets/vicar-hospital-DD5J1XWb.js
 var SERVICES = [
 	{

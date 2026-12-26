@@ -1,0 +1,1 @@
+var e=`/assets/dcoramed-logo-ClounTB5.png`;export{e as t};

@@ -1,5 +1,5 @@
 import { y as require_jsx_runtime } from "../_libs/@radix-ui/react-accordion+[...].mjs";
-import { Ct as MessageSquare, D as Stethoscope, nr as BookOpen, qn as CalendarDays, sr as BedDouble } from "../_libs/lucide-react.mjs";
+import { Nt as MessageSquare, ar as CalendarDays, k as Stethoscope, mr as BookOpen, vr as BedDouble } from "../_libs/lucide-react.mjs";
 //#region node_modules/.nitro/vite/services/ssr/assets/guide-CcYf7vBo.js
 var import_jsx_runtime = require_jsx_runtime();
 function UserGuidePage() {

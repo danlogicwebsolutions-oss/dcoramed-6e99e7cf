@@ -1,0 +1,1 @@
+function e(e){return e===`nhis_front_desk`||e===`nhis_billing_officer`||e===`nhis_officer`||e===`hmo_officer`}function t(t,n){return!e(t)||n===`nhis`||n===`hmo`}export{e as n,t};

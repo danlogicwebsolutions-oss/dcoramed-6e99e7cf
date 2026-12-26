@@ -1,4 +1,4 @@
-import { D as crossSerializeStream, E as createStream, F as getStylesheetHref, G as createSieveCache, H as _getRenderedMatches, K as dehydrateSsrMatchId, M as createInlineCssPlaceholderAsset, N as createInlineCssStyleAsset, R as decodePath, T as createPlugin, V as waitForReason, W as invariant, X as rootRouteId, d as GLOBAL_TSR, k as isStream, u as createHydrationScripts } from "./react-router+[...].mjs";
+import { B as decodePath, D as createPlugin, F as createInlineCssStyleAsset, J as dehydrateSsrMatchId, K as invariant, L as getStylesheetHref, O as createStream, P as createInlineCssPlaceholderAsset, Q as rootRouteId, U as waitForReason, W as _getRenderedMatches, d as GLOBAL_TSR, j as isStream, k as crossSerializeStream, q as createSieveCache, u as createHydrationScripts } from "./react-router+[...].mjs";
 //#region node_modules/@tanstack/router-core/dist/esm/ssr/serializer/transformer.js
 /**
 * Create a strongly-typed serialization adapter for SSR hydration.

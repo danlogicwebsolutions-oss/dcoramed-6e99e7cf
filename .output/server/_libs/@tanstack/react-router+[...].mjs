@@ -7732,6 +7732,27 @@ function useRouterState(opts) {
 	return useSelector(router.stores.__store, useStructuralSharing(opts, router));
 }
 //#endregion
+//#region node_modules/@tanstack/react-router/dist/esm/useLocation.js
+/**
+* Read the current location from the router state with optional selection.
+* Useful for subscribing to just the pieces of location you care about.
+*
+* Options:
+* - `select`: Project the `location` object to a derived value
+* - `structuralSharing`: Enable structural sharing for stable references
+*
+* @returns The current location (or selected value).
+* @link https://tanstack.com/router/latest/docs/framework/react/api/router/useLocationHook
+*/
+function useLocation(opts) {
+	const router = useRouter();
+	{
+		const location = router.stores.location.get();
+		return opts?.select ? opts.select(location) : location;
+	}
+	return useSelector(router.stores.location, useStructuralSharing(opts, router));
+}
+//#endregion
 //#region node_modules/@tanstack/react-router/dist/esm/Asset.js
 var noopScriptHandler = () => {};
 function setScriptAttrs(script, attrs) {
@@ -17311,4 +17332,4 @@ var renderRouterToStream = async ({ request, router, responseHeaders, children }
 	}
 };
 //#endregion
-export { toCrossJSONAsync as A, isPromise as B, useNavigate as C, crossSerializeStream as D, createStream as E, getStylesheetHref as F, createSieveCache as G, _getRenderedMatches as H, resolveManifestAssetLink as I, parseRedirect as J, dehydrateSsrMatchId as K, resolveManifestCssLink as L, createInlineCssPlaceholderAsset as M, createInlineCssStyleAsset as N, fromJSON as O, getScriptPreloadAttrs as P, decodePath as R, Navigate as S, createPlugin as T, executeRewriteInput as U, waitForReason as V, invariant as W, rootRouteId as X, redirect as Y, isNotFound as Z, Outlet as _, disposeSsrResponse as a, createRootRouteWithContext as b, replaceSsrResponse as c, GLOBAL_TSR as d, Scripts as f, createRouter as g, RouterProvider as h, defineHandlerCallback as i, toCrossJSONStream as j, isStream as k, stripSsrResponseBody as l, useRouterState as m, require_server_edge as n, isSsrResponse as o, HeadContent as p, isRedirect as q, bindSsrResponseToRequest as r, normalizeSsrResponse as s, renderRouterToStream as t, createHydrationScripts as u, lazyRouteComponent as v, useRouter as w, Link as x, createFileRoute as y, isDangerousProtocol as z };
+export { isNotFound as $, fromJSON as A, decodePath as B, Navigate as C, createPlugin as D, useRouter as E, createInlineCssStyleAsset as F, executeRewriteInput as G, isPromise as H, getScriptPreloadAttrs as I, dehydrateSsrMatchId as J, invariant as K, getStylesheetHref as L, toCrossJSONAsync as M, toCrossJSONStream as N, createStream as O, createInlineCssPlaceholderAsset as P, rootRouteId as Q, resolveManifestAssetLink as R, Link as S, useSearch as T, waitForReason as U, isDangerousProtocol as V, _getRenderedMatches as W, parseRedirect as X, isRedirect as Y, redirect as Z, createRouter as _, disposeSsrResponse as a, createFileRoute as b, replaceSsrResponse as c, GLOBAL_TSR as d, Scripts as f, RouterProvider as g, useRouterState as h, defineHandlerCallback as i, isStream as j, crossSerializeStream as k, stripSsrResponseBody as l, useLocation as m, require_server_edge as n, isSsrResponse as o, HeadContent as p, createSieveCache as q, bindSsrResponseToRequest as r, normalizeSsrResponse as s, renderRouterToStream as t, createHydrationScripts as u, Outlet as v, useNavigate as w, createRootRouteWithContext as x, lazyRouteComponent as y, resolveManifestCssLink as z };

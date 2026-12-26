@@ -6,6 +6,12 @@
     "not_found_handling": "single-page-application",
     "binding": "ASSETS"
   },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "d24276fa70f448649cdd46820b4b2655"
+    }
+  ],
   "vars": {
     "SUPABASE_ANON_KEY": "sb_publishable_9_tLB44OOr1MlvWbOVfbFw_-OH_QjMn",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_9_tLB44OOr1MlvWbOVfbFw_-OH_QjMn",
