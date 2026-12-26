@@ -123,17 +123,23 @@ async function resolveRoleForUser(user: any, fallbackRole: string): Promise<stri
       (data || []).forEach((r: any) => r?.role && collected.push(String(r.role)));
     } catch {}
     try {
-      const { data } = await supabase.from("hospital_staff").select("role, job_role, job_title, workstation").eq("user_id", uid).limit(1).maybeSingle();
-      // job_role is the source of truth (pharmacist); generic role ("staff") is ignored when job_role exists
-      const jr = (data as any)?.job_role || (data as any)?.workstation;
-      if (jr) collected.push(String(jr));
-      else if ((data as any)?.role) collected.push(String((data as any).role));
+      // FIX: fetch ALL staff rows, not limit(1) - limit(1) returned an arbitrary
+      // old front_desk/reception row for staff with multiple rows, sending
+      // e.g. a pharmacist to /hospital-reception on login.
+      const { data } = await supabase.from("hospital_staff").select("role, job_role, job_title, workstation").eq("user_id", uid);
+      (data || []).forEach((row: any) => {
+        const jr = row?.job_role || row?.workstation;
+        if (jr) collected.push(String(jr));
+        else if (row?.role) collected.push(String(row.role));
+      });
     } catch {}
     try {
-      const { data } = await supabase.from("hospital_staff").select("role, job_role, job_title, workstation").eq("email", user?.email || "").limit(1).maybeSingle();
-      const jr = (data as any)?.job_role || (data as any)?.workstation;
-      if (jr) collected.push(String(jr));
-      else if ((data as any)?.role) collected.push(String((data as any).role));
+      const { data } = await supabase.from("hospital_staff").select("role, job_role, job_title, workstation").eq("email", user?.email || "");
+      (data || []).forEach((row: any) => {
+        const jr = row?.job_role || row?.workstation;
+        if (jr) collected.push(String(jr));
+        else if (row?.role) collected.push(String(row.role));
+      });
     } catch {}
     try {
       const { data } = await supabase.from("profiles").select("role, job_role, job_title").eq("id", uid).limit(1).maybeSingle();
