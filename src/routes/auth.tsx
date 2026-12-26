@@ -220,6 +220,28 @@ function RegulatorLogos() {
 }
 
 function AuthPage() {
+  const isHospitalLocal = typeof window !== "undefined" && (
+    window.location.hostname === "localhost" ||
+    window.location.hostname.startsWith("10.") ||
+    window.location.hostname.startsWith("192.168.") ||
+    window.location.hostname.startsWith("100.")
+  );
+  useEffect(() => {
+    if (!isHospitalLocal) return;
+    const hide = () => {
+      document.querySelectorAll("button, a").forEach((el) => {
+        const txt = (el.textContent || "").toLowerCase();
+        if (txt.includes("create account") || txt.includes("sign up") || txt.includes("create an account")) {
+          (el as HTMLElement).style.display = "none";
+        }
+      });
+    };
+    hide();
+    const obs = new MutationObserver(hide);
+    obs.observe(document.body, { childList: true, subtree: true });
+    return () => obs.disconnect();
+  }, [isHospitalLocal]);
+
   const nav = useNavigate();
   const [portal, setPortal] = useState<Portal>(PORTALS[0]);
   const [mode, setMode] = useState("signin");
