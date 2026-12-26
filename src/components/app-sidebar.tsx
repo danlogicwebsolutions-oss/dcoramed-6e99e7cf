@@ -327,11 +327,33 @@ export function AppSidebar() {
   const sidebarBrand = primaryRole === "platform_admin" || !isHospital
     ? "D-Coramed"
     : hospital.hospital?.name?.toUpperCase() || "D-Coramed";
+  // FIX: hospital name goes straight to staff workstation, not generic /dashboard
+  // /dashboard does not redirect hospital staff, so it landed on wrong page locally.
+  const HOSPITAL_HOME_FOR_JOB: Record<string, string> = {
+    hospital_admin: "/hospital-admin",
+    receptionist: "/hospital-reception",
+    cashier: "/hospital-billing",
+    records_officer: "/hospital-reception",
+    accountant: "/hospital-accounts",
+    nhis_front_desk: "/hospital-billing",
+    billing_officer: "/hospital-billing",
+    nhis_billing_officer: "/hospital-billing",
+    hmo_officer: "/hospital-billing",
+    it_staff: "/hospital-it",
+    nurse: "/hospital-nurse-dashboard",
+    doctor: "/hospital-doctor",
+    lab_scientist: "/hospital-lab",
+    radiographer: "/hospital-radiology",
+    pharmacist: "/hospital-pharmacy",
+  };
+  const headerHome = isHospital
+    ? (HOSPITAL_HOME_FOR_JOB[hospital.jobRole as string] ?? "/hospital-admin")
+    : "/dashboard";
   const isActive = (item: Item) => isItemActive(item, pathname, searchTab);
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border/40">
       <SidebarHeader className="border-b border-sidebar-border/30 pb-3">
-        <Link to={isHospital && hospital.jobRole === "hospital_admin" ? "/hospital" : "/dashboard"} className="flex items-center gap-3 px-2 py-2.5">
+        <Link to={headerHome} className="flex items-center gap-3 px-2 py-2.5">
           <div className="relative shrink-0 rounded-lg bg-sidebar-accent/60 p-1.5 backdrop-blur-sm"><img src={logo} alt="" className="relative h-7 w-7" /></div>
           {!collapsed && (<div className="leading-tight min-w-0"><div className="font-bold text-sidebar-foreground text-sm tracking-wide truncate">{sidebarBrand}</div><div className="flex items-center gap-1 text-[10px] uppercase tracking-widest text-sidebar-foreground/80"><RoleIcon className="h-3 w-3" />{primaryRole ? ROLE_LABEL[primaryRole] : "Account"}</div></div>)}
         </Link>
