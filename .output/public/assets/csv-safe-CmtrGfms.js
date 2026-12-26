@@ -1,1 +1,0 @@
-function e(e){let t=e==null?``:String(e);return/^[=+\-@\t\r]/u.test(t)&&(t=`'${t}`),`"${t.replace(/"/gu,`""`)}"`}export{e as t};

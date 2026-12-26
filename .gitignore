@@ -5,3 +5,5 @@ dcoramed_data
 dcoramed-vicar.zip
 dcoramed-vicar-package/
 auto-pull.log
+.output/
+node_modules/

@@ -1,1 +1,0 @@
-import{t as e}from"./jsx-runtime-By8HlURe.js";import{t}from"./pharmacy-queue-D12PxhN1.js";var n=e(),r=()=>(0,n.jsx)(t,{status:`delivered`,title:`Completed Orders`,eyebrow:`Fulfilment`,description:`Successfully delivered prescriptions with signed proof of receipt.`});export{r as component};

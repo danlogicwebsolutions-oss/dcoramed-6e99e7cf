@@ -1,1 +1,0 @@
-import{t as e}from"./jsx-runtime-By8HlURe.js";import{rn as t}from"./index-Bq8-PME6.js";var n=e(),r=()=>(0,n.jsx)(t,{to:`/auth`,replace:!0});export{r as component};

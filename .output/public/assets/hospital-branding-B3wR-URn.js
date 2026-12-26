@@ -1,1 +1,0 @@
-import{t as e}from"./jsx-runtime-By8HlURe.js";import{W as t,it as n}from"./index-Bq8-PME6.js";import{t as r}from"./hospital-branding-settings-DGv8QTbJ.js";var i=e();function a(){let e=n();return(0,i.jsx)(t,{ctx:e,title:`Portal branding`,description:`Hospital identity and contact details`,allowed:[`hospital_admin`],children:(0,i.jsx)(r,{ctx:e})})}export{a as component};

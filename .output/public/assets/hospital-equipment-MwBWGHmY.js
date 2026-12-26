@@ -1,1 +1,0 @@
-import{t as e}from"./jsx-runtime-By8HlURe.js";var t=e(),n=()=>(0,t.jsx)(`div`,{className:`p-6`,children:(0,t.jsx)(`h1`,{className:`text-2xl font-bold`,children:`Equipment - OPEN`})});export{n as component};

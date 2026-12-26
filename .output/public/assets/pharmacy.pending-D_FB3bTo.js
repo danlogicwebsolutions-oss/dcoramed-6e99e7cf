@@ -1,1 +1,0 @@
-import{t as e}from"./jsx-runtime-By8HlURe.js";import{t}from"./pharmacy-queue-D12PxhN1.js";var n=e(),r=()=>(0,n.jsx)(t,{status:`dispatched`,title:`Pending Orders`,eyebrow:`Fulfilment`,description:`Orders dispatched and en-route to the patient's verified delivery address.`});export{r as component};
