@@ -9,12 +9,12 @@ export default function EligibilityCheck({ hospitalId, patient, hmo, enrolleeId 
   hmo?: string
   enrolleeId?: string
 }) {
-  const [provider, setProvider] = useState(hmo || patient?.hmo || patient?.insurance_provider || 'NHIS')
+  const [provider, setProvider] = useState(hmo || patient?.hmo || patient?.insurance_provider || 'NHIA')
   const [id, setId] = useState(enrolleeId || patient?.enrollee_id || patient?.nhis_number || patient?.insurance_number || '')
   const [result, setResult] = useState<any>(null)
   const [checking, setChecking] = useState(false)
 
-  const HMOS = ['NHIS','AVON HMO','HYGEIA HMO','AXA MANSARD','LEADWAY HEALTH','TOTAL HEALTH TRUST (THT)','RELIANCE HMO','BASTION HEALTH','PHB HMO','REDCARE HMO']
+  const HMOS = ['NHIA','AVON HMO','HYGEIA HMO','AXA MANSARD','LEADWAY HEALTH','TOTAL HEALTH TRUST (THT)','RELIANCE HMO','BASTION HEALTH','PHB HMO','REDCARE HMO']
 
   const onCheck = async () => {
     if (!id.trim()) return alert('Enter Enrollee ID first')

@@ -410,7 +410,7 @@ const PAGE_BG: any = { backgroundColor: "#EEF4FF", backgroundImage: "linear-grad
 // New rule: Doctor sends -> order HANGS (Held) at Cashier / Vetting.
 // It DROPS into Lab ONLY when:
 //  - Private / Cash / Self -> payment_status = PAID (or release_status = paid / released)
-//  - NHIS -> nhis_vetting_status = approved OR hmo_approval_status = approved OR release_status = released / vetted / approved
+//  - NHIA -> nhis_vetting_status = approved OR hmo_approval_status = approved OR release_status = released / vetted / approved
 //  - HMO / Insurance -> hmo_approval_status = approved OR release_status = released / vetted / approved
 //  - Completed orders -> always allowed (they already passed the gate, show history)
 // Held orders are shown in a separate HELD tab, read-only, with the exact reason.
@@ -431,7 +431,7 @@ function gateFor(o: any): { allowed: boolean; reason: string; label: string } {
   const paid = isPaidValue(pay) || isPaidValue(rel) || isPaidValue(o?.status) || rel === "paid";
   // Rejected / pending vetting can never drop
   if (vet === "rejected" || hmoApp === "rejected" || rel === "rejected") {
-    return { allowed: false, reason: "REJECTED by NHIS / HMO vetting. Send back to Front Desk. Lab must not work on it.", label: "Rejected" };
+    return { allowed: false, reason: "REJECTED by NHIA / HMO vetting. Send back to Front Desk. Lab must not work on it.", label: "Rejected" };
   }
   if (o?.requires_approval === true && !approved && !paid) {
     return { allowed: false, reason: "AWAITING APPROVAL - This order requires approval. It has not been approved yet.", label: "Awaiting Approval" };
@@ -440,9 +440,9 @@ function gateFor(o: any): { allowed: boolean; reason: string; label: string } {
     if (paid) return { allowed: true, reason: "", label: "PAID" };
     return { allowed: false, reason: "NOT PAID - Private patient must pay at Cashier / Front Desk first. Lab must not start until payment is PAID.", label: "Awaiting Payment" };
   }
-  if (payer === "nhis" || payer === "nhia") {
-    if (approved || paid) return { allowed: true, reason: "", label: "NHIS Approved" };
-    return { allowed: false, reason: "AWAITING NHIS VETTING - NHIS has not approved this request yet. It is hanging at Vetting, not in Lab.", label: "Awaiting NHIS Vetting" };
+  if (payer === "nhia" || payer === "nhia") {
+    if (approved || paid) return { allowed: true, reason: "", label: "NHIA Approved" };
+    return { allowed: false, reason: "AWAITING NHIA VETTING - NHIA has not approved this request yet. It is hanging at Vetting, not in Lab.", label: "Awaiting NHIA Vetting" };
   }
   if (payer === "hmo" || payer === "insurance" || payer === "claim" || payer === "hmo_insurance") {
     if (approved || paid) return { allowed: true, reason: "", label: "HMO Approved" };
@@ -457,7 +457,7 @@ function gateFor(o: any): { allowed: boolean; reason: string; label: string } {
 function hmoNameOf(patient: any, order?: any): string {
   const p = patient || {};
   const o = order || {};
-  return p.hmo_name || p.hmo_label || p.hmo_provider || p.hmo_company || p.hmo || o.hmo_name || o.hmo_provider || o.hmo_label || o.hmo || (norm(p.payer_type) === "nhis" || norm(p.payment_type) === "nhis" ? "NHIS" : "") || "Private";
+  return p.hmo_name || p.hmo_label || p.hmo_provider || p.hmo_company || p.hmo || o.hmo_name || o.hmo_provider || o.hmo_label || o.hmo || (norm(p.payer_type) === "nhia" || norm(p.payment_type) === "nhia" ? "NHIA" : "") || "Private";
 }
 function hmoIdOf(patient: any): string {
   const p = patient || {};
@@ -466,8 +466,8 @@ function hmoIdOf(patient: any): string {
 function hmoLine(patient: any, order?: any): string {
   const name = hmoNameOf(patient, order);
   const id = hmoIdOf(patient);
-  const isNhis = String(name).toLowerCase().includes("nhis") || norm(patient?.payer_type) === "nhis";
-  const label = isNhis ? "NHIS" : String(name).toLowerCase() === "private" ? "Private" : "HMO";
+  const isNhia = String(name).toLowerCase().includes("nhia") || norm(patient?.payer_type) === "nhia";
+  const label = isNhia ? "NHIA" : String(name).toLowerCase() === "private" ? "Private" : "HMO";
   return label + ": " + name + " - ID: " + (id || "-");
 }
 function patientFullLine(patient: any, order?: any): string {
@@ -842,9 +842,9 @@ function HospitalLab() {
     try {
       let rows: any[] = [];
       // Try FULL patient fields first (with HMO). If a column does not exist on this hospital DB, Supabase errors -> fall back to minimal.
-      const PAT_FULL = "id, hospital_id, encounter_id, hospital_patient_id, order_kind, tests, test_name, status, release_status, nhis_vetting_status, payer_type, hmo_approval_status, payment_status, requires_approval, clinical_notes, diagnosis, doctor_diagnosis, chief_complaint, assessment, result_notes, result_path, result_image_url, created_at, updated_at, handled_by, result_uploaded_at, encounter:hospital_encounters(id, hospital_patient_id, diagnosis, doctor_diagnosis, chief_complaint, assessment, clinical_notes, patient:hospital_patients(full_name, mrn, patient_code, gender, date_of_birth, phone, hmo_name, hmo_provider, hmo_label, hmo_company, hmo, nhis_number, nhis_id, hmo_id, hmo_member_id, nhis_no, payment_type, payer_type))";
-      const PAT_MID = "id, hospital_id, encounter_id, hospital_patient_id, order_kind, tests, test_name, status, release_status, nhis_vetting_status, payer_type, hmo_approval_status, payment_status, requires_approval, clinical_notes, diagnosis, doctor_diagnosis, chief_complaint, result_notes, result_path, result_image_url, created_at, updated_at, handled_by, result_uploaded_at, encounter:hospital_encounters(hospital_patient_id, patient:hospital_patients(full_name, mrn, patient_code, gender, date_of_birth, phone, hmo_name, hmo_provider, hmo_label, hmo_company, hmo, nhis_number, nhis_id, hmo_id, hmo_member_id, nhis_no, payment_type, payer_type))";
-      const PAT_MIN = "id, hospital_id, encounter_id, hospital_patient_id, order_kind, tests, test_name, status, release_status, nhis_vetting_status, payer_type, hmo_approval_status, payment_status, requires_approval, clinical_notes, result_notes, result_path, result_image_url, created_at, updated_at, handled_by, result_uploaded_at, encounter:hospital_encounters(hospital_patient_id, patient:hospital_patients(full_name, mrn, date_of_birth, phone))";
+      const PAT_FULL = "id, hospital_id, encounter_id, hospital_patient_id, order_kind, tests, test_name, status, release_status, nhis_vetting_status, payer_type, hmo_approval_status, payment_status, requires_approval, clinical_notes, diagnosis, doctor_diagnosis, chief_complaint, assessment, result_notes, result_path, result_image_url, created_at, updated_at, handled_by, result_uploaded_at, encounter:hospital_encounters(id, hospital_patient_id, diagnosis, doctor_diagnosis, chief_complaint, assessment, clinical_notes, patient:hospital_patients(date_of_birth, full_name, gender, hmo, hmo_company, hmo_enrollee_id, hmo_id, hmo_label, hmo_member_id, hmo_name, hmo_provider, hospital_file_number, mrn, nhis_id, nhis_no, nhis_number, patient_code, payer_type, payment_type, phone))";
+      const PAT_MID = "id, hospital_id, encounter_id, hospital_patient_id, order_kind, tests, test_name, status, release_status, nhis_vetting_status, payer_type, hmo_approval_status, payment_status, requires_approval, clinical_notes, diagnosis, doctor_diagnosis, chief_complaint, result_notes, result_path, result_image_url, created_at, updated_at, handled_by, result_uploaded_at, encounter:hospital_encounters(hospital_patient_id, patient:hospital_patients(date_of_birth, full_name, gender, hmo, hmo_company, hmo_enrollee_id, hmo_id, hmo_label, hmo_member_id, hmo_name, hmo_provider, hospital_file_number, mrn, nhis_id, nhis_no, nhis_number, patient_code, payer_type, payment_type, phone))";
+      const PAT_MIN = "id, hospital_id, encounter_id, hospital_patient_id, order_kind, tests, test_name, status, release_status, nhis_vetting_status, payer_type, hmo_approval_status, payment_status, requires_approval, clinical_notes, result_notes, result_path, result_image_url, created_at, updated_at, handled_by, result_uploaded_at, encounter:hospital_encounters(hospital_patient_id, patient:hospital_patients(date_of_birth, full_name, hmo_enrollee_id, hmo_name, hmo_provider, hospital_file_number, mrn, nhis_id, payer_type, payment_type, phone))";
       const attempt1 = await supabase.from("hospital_diagnostic_orders").select(PAT_FULL).eq("hospital_id", hospitalId).order("created_at", { ascending: false });
       if (!attempt1.error) rows = (attempt1.data ?? []) as any[];
       else {
@@ -1347,7 +1347,7 @@ function HospitalLab() {
             {heldOrders.length > 0 ? (
               <div className="rounded-2xl p-4 flex gap-3 items-start" style={{ backgroundColor: "#FEF3C7", border: "2px solid #F59E0B", color: "#92400E" }}>
                 <CircleAlert className="w-6 h-6 shrink-0" />
-                <div><p className="font-black text-sm">⏸ {heldOrders.length} order(s) are HELD - waiting for Payment / Approval</p><p className="text-xs font-bold mt-1">They were sent by Doctor but are NOT in Lab yet. They will drop into Pending automatically after Cashier marks PAID (Private) or Vetting marks APPROVED (NHIS / HMO). Tap Held tab to see why each one is held. Do not enter results for them.</p><button onClick={() => setTab("held")} className="mt-2 px-4 py-2 rounded-full font-black text-xs" style={{ backgroundColor: "#D97706", color: "#FFFFFF" }}>View Held Orders →</button></div>
+                <div><p className="font-black text-sm">⏸ {heldOrders.length} order(s) are HELD - waiting for Payment / Approval</p><p className="text-xs font-bold mt-1">They were sent by Doctor but are NOT in Lab yet. They will drop into Pending automatically after Cashier marks PAID (Private) or Vetting marks APPROVED (NHIA / HMO). Tap Held tab to see why each one is held. Do not enter results for them.</p><button onClick={() => setTab("held")} className="mt-2 px-4 py-2 rounded-full font-black text-xs" style={{ backgroundColor: "#D97706", color: "#FFFFFF" }}>View Held Orders →</button></div>
               </div>
             ) : null}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -1405,7 +1405,7 @@ function HospitalLab() {
           <TabsContent value="held" className="mt-0">
             <div className="rounded-2xl p-4 mb-3" style={{ backgroundColor: "#FEF3C7", border: "2px solid #F59E0B", color: "#92400E" }}>
               <p className="font-black text-sm">⏸ Held - {heldFiltered.length} order(s) - Waiting for Payment / Approval</p>
-              <p className="text-xs font-bold mt-1">These were sent by Doctor but have NOT dropped into Lab. Lab cannot enter results for them. Once Cashier marks PAID (Private) or Vetting marks APPROVED (NHIS / HMO), they will move to Pending automatically on Refresh.</p>
+              <p className="text-xs font-bold mt-1">These were sent by Doctor but have NOT dropped into Lab. Lab cannot enter results for them. Once Cashier marks PAID (Private) or Vetting marks APPROVED (NHIA / HMO), they will move to Pending automatically on Refresh.</p>
             </div>
             {heldDetail ? (
               <Card className="rounded-3xl border-0 shadow-lg overflow-hidden" style={CARD_BG}>
@@ -1418,7 +1418,7 @@ function HospitalLab() {
                   <Badge className="font-black rounded-full" style={{ backgroundColor: "#FFFFFF", color: "#92400E" }}>{heldDetail._holdLabel || "Held"}</Badge>
                 </div>
                 <CardContent className="space-y-4 pt-5">
-                  <div className="rounded-2xl p-4" style={{ backgroundColor: "#FEF2F2", border: "2px solid #FCA5A5" }}><p className="font-black text-sm" style={{ color: "#991B1B" }}>⛔ DO NOT WORK ON THIS IN LAB - {heldDetail._holdLabel || "Held"}</p><p className="text-sm font-bold mt-1" style={{ color: "#7F1D1D" }}>{heldDetail._holdReason || heldDetail._holdLabel}</p><p className="text-sm mt-2" style={{ color: INK }}><b>Tests requested:</b> {heldDetail.tests.join(", ")}</p>{getDiagnosisText(heldDetail) ? <p className="text-sm mt-1 font-bold" style={{ color: "#9A3412" }}><b>Doctor Diagnosis:</b> {getDiagnosisText(heldDetail)}</p> : null}{heldDetail.clinical_notes ? <p className="text-sm mt-1" style={{ color: MUTED }}><b>Doctor notes:</b> {heldDetail.clinical_notes}</p> : null}<p className="text-sm font-black mt-3" style={{ color: "#92400E" }}>What to do: Send patient / file back to Cashier (if Private - pay) or to Vetting (if NHIS / HMO - approve). Lab will see it in Pending after that.</p></div>
+                  <div className="rounded-2xl p-4" style={{ backgroundColor: "#FEF2F2", border: "2px solid #FCA5A5" }}><p className="font-black text-sm" style={{ color: "#991B1B" }}>⛔ DO NOT WORK ON THIS IN LAB - {heldDetail._holdLabel || "Held"}</p><p className="text-sm font-bold mt-1" style={{ color: "#7F1D1D" }}>{heldDetail._holdReason || heldDetail._holdLabel}</p><p className="text-sm mt-2" style={{ color: INK }}><b>Tests requested:</b> {heldDetail.tests.join(", ")}</p>{getDiagnosisText(heldDetail) ? <p className="text-sm mt-1 font-bold" style={{ color: "#9A3412" }}><b>Doctor Diagnosis:</b> {getDiagnosisText(heldDetail)}</p> : null}{heldDetail.clinical_notes ? <p className="text-sm mt-1" style={{ color: MUTED }}><b>Doctor notes:</b> {heldDetail.clinical_notes}</p> : null}<p className="text-sm font-black mt-3" style={{ color: "#92400E" }}>What to do: Send patient / file back to Cashier (if Private - pay) or to Vetting (if NHIA / HMO - approve). Lab will see it in Pending after that.</p></div>
                 </CardContent>
               </Card>
             ) : (

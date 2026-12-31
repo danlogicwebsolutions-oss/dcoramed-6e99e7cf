@@ -66,9 +66,9 @@ const ALL_TOOLS = [
   { key: "cashier_dashboard", label: "Cashier Dashboard", dept: "Cashier" },
   { key: "billing_queue", label: "Billing Queue", dept: "Cashier" },
   { key: "payment_history", label: "Payment History", dept: "Cashier" },
-  { key: "hmo_tariffs", label: "HMO Tariffs Ultimate", dept: "NHIS" },
-  { key: "nhis_vetting_queue", label: "NHIS Vetting", dept: "NHIS" },
-  { key: "nhis_dashboard", label: "NHIS Dashboard", dept: "NHIS" },
+  { key: "hmo_tariffs", label: "HMO Tariffs Ultimate", dept: "NHIA" },
+  { key: "nhis_vetting_queue", label: "NHIA Vetting", dept: "NHIA" },
+  { key: "nhis_dashboard", label: "NHIA Dashboard", dept: "NHIA" },
   { key: "lab_dashboard", label: "Lab Dashboard", dept: "Lab" },
   { key: "lab_queue", label: "Lab Queue", dept: "Lab" },
   { key: "blood_bank", label: "Blood Bank", dept: "Lab" },
@@ -82,8 +82,8 @@ function jobRoleToAppRole(jobRole: string): string {
   const r = String(jobRole || "").toLowerCase().trim();
   const map: Record<string, string> = {
     doctor: "doctor", hospital_doctor: "doctor", nurse: "nurse", hospital_admin: "hospital_admin", hospital_it: "hospital_it", it_admin: "hospital_it",
-    receptionist: "front_desk", front_desk: "front_desk", nhis_front_desk: "nhis_front_desk", nhis_billing_officer: "nhis_billing_officer",
-    billing_officer: "billing_officer", cashier: "billing_officer", billing: "billing_officer", pharmacist: "pharmacy_admin", pharmacy: "pharmacy_admin",
+    receptionist: "reception_cashier", front_desk: "reception_cashier", nhis_front_desk: "reception_cashier", reception_cashier: "reception_cashier", cashier: "reception_cashier", nhis_billing_officer: "nhis_billing_officer",
+    billing_officer: "billing_officer", billing: "billing_officer", pharmacist: "pharmacy_admin", pharmacy: "pharmacy_admin",
     lab: "lab_admin", lab_admin: "lab_admin", lab_scientist: "lab_admin", radiology: "radiology_admin", radiology_admin: "radiology_admin",
   };
   return map[r] || r;
@@ -97,30 +97,30 @@ async function syncUserRolesForStaff(userId: string | null, jobRole: string) {
     await supabase.from("user_roles").upsert({ user_id: userId, role: appRole } as any, { onConflict: "user_id,role" });
   }
 }
-// ===== PATIENT HELPERS - works for NHIS / HMO / Private, no sex column assumed =====
+// ===== PATIENT HELPERS - works for NHIA / HMO / Private, no sex column assumed =====
 function patientPhone(p: PatientRow): string { return String(p?.phone || p?.phone_number || p?.mobile || p?.contact_phone || "") || ""; }
 function patientHospitalNo(p: PatientRow): string { return String(p?.hospital_number || p?.hospital_file_number || p?.folder || p?.folder_no || p?.mrn || "") || ""; }
 function patientDob(p: PatientRow): string { return String(p?.date_of_birth || p?.dob || "") || ""; }
 function patientGender(p: PatientRow): string { return String(p?.gender || p?.sex || "") || ""; }
 function patientPayerRaw(p: PatientRow): string {
   const v = String(p?.payer_type || p?.coverage_type || p?.patient_type || p?.insurance_type || p?.payer || "").toLowerCase().trim();
-  if (v.includes("nhis") || v.includes("national")) return "nhis";
+  if (v.includes("nhia") || v.includes("national")) return "nhia";
   if (v.includes("hmo")) return "hmo";
   if (v.includes("private") || v.includes("cash") || v.includes("self")) return "private";
-  // Fallback: if HMO name present but no payer, treat as HMO; if NHIS number present, NHIS
+  // Fallback: if HMO name present but no payer, treat as HMO; if NHIA number present, NHIA
   if (p?.hmo_name || p?.hmo_id || p?.hmo) return "hmo";
-  if (p?.nhis_number || p?.nhis_id) return "nhis";
+  if (p?.nhis_number || p?.nhis_id) return "nhia";
   return "private";
 }
 function patientPayerLabel(p: PatientRow): string {
   const k = patientPayerRaw(p);
-  if (k === "nhis") return "NHIS";
+  if (k === "nhia") return "NHIA";
   if (k === "hmo") return "HMO";
   return "Private";
 }
 function patientSchemeDetail(p: PatientRow): string {
   const k = patientPayerRaw(p);
-  if (k === "nhis") return String(p?.nhis_number || p?.nhis_id || p?.insurance_number || "") || "";
+  if (k === "nhia") return String(p?.nhis_number || p?.nhis_id || p?.insurance_number || "") || "";
   if (k === "hmo") return String(p?.hmo_name || p?.hmo || p?.hmo_id || "") || "";
   return "";
 }
@@ -226,7 +226,7 @@ function HospitalAdmin() {
   const [patients, setPatients] = useState<PatientRow[]>([]);
   const [patientsLoading, setPatientsLoading] = useState(false);
   const [patientSearch, setPatientSearch] = useState("");
-  const [patientFilter, setPatientFilter] = useState<"all" | "nhis" | "hmo" | "private">("all");
+  const [patientFilter, setPatientFilter] = useState<"all" | "nhia" | "hmo" | "private">("all");
   const [editingPatient, setEditingPatient] = useState<PatientRow | null>(null);
   const [savingPatient, setSavingPatient] = useState(false);
   const [removingPatientId, setRemovingPatientId] = useState<string | null>(null);
@@ -536,14 +536,14 @@ function HospitalAdmin() {
       }
       // Gender - column may not exist in your DB, safe-try only
       if (editForm.gender && editForm.gender !== "unspecified") { await tryUpdate({ gender: editForm.gender }).catch(() => {}); await tryUpdate({ sex: editForm.gender }).catch(() => {}); }
-      // Payer type - NHIS / HMO / Private - safe-try all common column names
+      // Payer type - NHIA / HMO / Private - safe-try all common column names
       const payer = editForm.payer_type;
       await tryUpdate({ payer_type: payer }).catch(() => {});
       await tryUpdate({ coverage_type: payer }).catch(() => {});
       await tryUpdate({ patient_type: payer }).catch(() => {});
       await tryUpdate({ insurance_type: payer }).catch(() => {});
       // Scheme details
-      if (payer === "nhis" && editForm.nhis_number.trim()) {
+      if (payer === "nhia" && editForm.nhis_number.trim()) {
         await tryUpdate({ nhis_number: editForm.nhis_number.trim() }).catch(() => {});
         await tryUpdate({ insurance_number: editForm.nhis_number.trim() }).catch(() => {});
       }
@@ -610,7 +610,7 @@ function HospitalAdmin() {
       return hay.includes(q);
     });
   }, [patients, patientSearch, patientFilter]);
-  const patientCounts = useMemo(() => ({ all: patients.length, nhis: patients.filter((p) => patientPayerRaw(p) === "nhis").length, hmo: patients.filter((p) => patientPayerRaw(p) === "hmo").length, private: patients.filter((p) => patientPayerRaw(p) === "private").length }), [patients]);
+  const patientCounts = useMemo(() => ({ all: patients.length, nhia: patients.filter((p) => patientPayerRaw(p) === "nhia").length, hmo: patients.filter((p) => patientPayerRaw(p) === "hmo").length, private: patients.filter((p) => patientPayerRaw(p) === "private").length }), [patients]);
 
   return (
     <HospitalPortalShell ctx={ctx} title="Hospital administration" description="Manage your hospital" allowed={["hospital_admin", "hospital_it"]}>
@@ -640,7 +640,7 @@ function HospitalAdmin() {
           <TabsTrigger value="team"><Users className="w-4 h-4 mr-1"/> Staff ({staff.length})</TabsTrigger>
           <TabsTrigger value="requests">Pending ({pendingInvites.length})</TabsTrigger>
           <TabsTrigger value="settings">Branding & Server</TabsTrigger>
-          <TabsTrigger value="tariffs">NHIS / HMO Tariffs</TabsTrigger>
+          <TabsTrigger value="tariffs">NHIA / HMO Tariffs</TabsTrigger>
           <TabsTrigger value="broadcasts">Broadcast</TabsTrigger>
           <TabsTrigger value="ai">AI Credits</TabsTrigger>
           <TabsTrigger value="wallet"><Wallet className="w-4 h-4 mr-1"/> Bank</TabsTrigger>
@@ -653,14 +653,14 @@ function HospitalAdmin() {
             <div className="flex items-center gap-2"><span className="text-xl">💠</span><div><div className="font-black text-sm">{hospitalName} <span className="font-normal text-white/60">| Overview | Hospital Grade</span></div><div className="text-[11px] text-white/50">Live - Real hospital data</div></div></div>
             <div className="flex items-center gap-2 text-xs flex-wrap"><span>{new Date().toLocaleDateString("en-NG", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase()} {new Date().toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })} WAT</span><button type="button" onClick={() => void load()} className="bg-white/10 rounded-full px-3 py-1.5 font-bold cursor-pointer">↻ Refresh</button><button type="button" onClick={() => setSection("team")} className="bg-white text-black rounded-full px-3 py-1.5 font-bold cursor-pointer">Manage Staff →</button></div>
           </div>
-          <div className="px-4 py-2 flex flex-wrap gap-2 text-xs">{[ { l: "Doctor →", to: "/hospital-doctor" }, { l: "Pharmacy →", to: "/hospital-pharmacy" }, { l: "Lab →", to: "/hospital-lab" }, { l: "Billing / Cashier →", to: "/hospital-billing" }, { l: "NHIS Vetting →", to: "/hospital-nhis-vetting" }, { l: "NHIS Desk →", to: "/hospital-nhis-desk" }, ].map((b) => (<button key={b.l} type="button" onClick={() => go(b.to)} className="bg-white/10 hover:bg-white/20 rounded-full px-3 py-1.5 font-bold cursor-pointer">{b.l}</button>))}</div>
+          <div className="px-4 py-2 flex flex-wrap gap-2 text-xs">{[ { l: "Doctor →", to: "/hospital-doctor" }, { l: "Pharmacy →", to: "/hospital-pharmacy" }, { l: "Lab →", to: "/hospital-lab" }, { l: "Billing / Cashier →", to: "/hospital-billing" }, { l: "NHIA Vetting →", to: "/hospital-nhis-vetting" }, { l: "NHIA Desk →", to: "/hospital-nhis-desk" }, ].map((b) => (<button key={b.l} type="button" onClick={() => go(b.to)} className="bg-white/10 hover:bg-white/20 rounded-full px-3 py-1.5 font-bold cursor-pointer">{b.l}</button>))}</div>
           <div className="px-4 pb-6 grid lg:grid-cols-12 gap-3">
             <div className="lg:col-span-4 space-y-3">
               <section className="bg-[#0F1E3A] rounded-2xl border border-white/10 p-4"><h2 className="font-black text-sm mb-3">Hospital Operations Overview</h2><div className="grid grid-cols-2 gap-3 text-center"><div className="bg-white/5 rounded-xl p-3"><div className="text-[11px] text-white/60">Total Patients Today</div><div className="font-black text-2xl">{todayEncs.length}</div><div className="text-[10px] text-white/50">{queue.length} in building</div></div><div className="bg-white/5 rounded-xl p-3"><div className="text-[11px] text-white/60">Bed Occupancy</div><div className="font-black text-2xl">{bedPct}%</div><div className="text-[10px] text-white/50">{admitted.length}/{totalBeds} beds</div></div><div className="bg-white/5 rounded-xl p-3"><div className="text-[11px] text-white/60">Avg. Length of Stay</div><div className="font-black text-2xl">{avgStayDays.toFixed(1)} days</div><div className="text-[10px] text-white/50">From encounters</div></div><div className="bg-white/5 rounded-xl p-3"><div className="text-[11px] text-white/60">ED Wait Time (Avg)</div><div className="font-black text-2xl">{edWait} mins</div><div className="text-[10px] text-white/50">Encounter → update</div></div><div className="bg-white/5 rounded-xl p-3"><div className="text-[11px] text-white/60">Staff on Duty</div><div className="font-black text-2xl">{staffOnDuty}</div><div className="text-[10px] text-white/50">Active staff</div></div><div className="bg-white/5 rounded-xl p-3"><div className="text-[11px] text-white/60">System Status</div><div className="font-black text-sm text-emerald-400 mt-1">Optimized</div><div className="text-[10px] text-white/50">All systems live</div></div></div><div className="flex gap-3 mt-3 justify-center"><div className="w-20 h-20 rounded-full border-4 border-teal-400 flex items-center justify-center"><span className="font-black">{vettingPct}%</span></div><div className="w-20 h-20 rounded-full border-4 border-blue-400 flex items-center justify-center"><span className="font-black">{dashInvs.length ? Math.round((dashInvs.filter((i) => i.status === "paid").length / Math.max(1, dashInvs.length)) * 100) : 100}%</span></div></div><div className="flex justify-center gap-6 text-[10px] text-white/50 mt-1"><span>Vetting</span><span>Paid</span></div></section>
               <section className="bg-[#0F1E3A] rounded-2xl border border-white/10 p-4"><h2 className="font-black text-sm">Patient Flow & Bed Management</h2><div className="flex gap-2 text-[10px] mt-1"><span className="text-teal-300">● Hourly patient intake</span><span className="text-amber-300">● Bed Discharge</span></div><div className="flex items-end gap-2 h-[130px] mt-3">{flow.map((f) => (<div key={f.hour} className="flex-1 flex flex-col items-center gap-1"><span className="text-[9px] font-bold">{f.total}</span><div className="w-full rounded-t-lg" style={{ height: `${Math.max(6, (f.total / maxFlow) * 90)}px`, background: f.completed === f.total && f.total > 0 ? "#00A69C" : "#0056D2" }} /><span className="text-[9px] text-white/50">{f.hour}</span></div>))}</div><div className="flex justify-between text-[10px] text-white/50 mt-1"><span>0</span><span>Hour</span><span>24</span></div></section>
               <section className="bg-[#0F1E3A] rounded-2xl border border-white/10 p-4"><h2 className="font-black text-sm mb-3">Departmental Performance Scorecard</h2><div className="grid grid-cols-5 gap-2">{deptsScore.map((d) => (<button key={d.name} type="button" onClick={() => go(d.to)} className="cursor-pointer"><div className="h-[110px] rounded-lg overflow-hidden flex flex-col justify-end"><div className="flex-1 bg-white/5" /><div className="bg-gradient-to-t from-red-500 via-amber-400 to-emerald-400" style={{ height: `${Math.max(15, d.pct)}%` }} /></div><div className="text-[10px] font-bold mt-1 text-center">{d.name}<br /><span className="text-white/50">{d.val} • {d.pct}%</span></div></button>))}</div></section>
             </div>
-            <div className="lg:col-span-4"><section className="bg-[#0F1E3A] rounded-2xl border border-white/10 p-4 h-full"><div className="flex justify-between items-center"><h2 className="font-black text-sm">Critical Cases & Vetting Queue (Last 24h)</h2><span className="text-[10px] bg-red-500/20 text-red-300 rounded-full px-2 py-0.5">{critical.length} active</span></div><div className="overflow-x-auto mt-3"><table className="w-full text-[11px] min-w-[520px]"><thead><tr className="text-left text-white/50 border-b border-white/10"><th className="py-2">Patient ID</th><th>Ward</th><th>Care Type</th><th>Priority</th><th>Status</th></tr></thead><tbody>{critical.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-white/50">✓ No critical / pending vetting cases.</td></tr>}{critical.map((c, idx) => (<tr key={idx} className="border-b border-white/5"><td className="py-2.5"><b>{c.id}</b><br /><span className="text-white/50">{c.pat} • {c.mrn}</span><br /><span className="text-[10px] text-white/40">{c.med}</span></td><td>{c.ward}</td><td>{c.type}</td><td><span className={`px-2 py-0.5 rounded-full font-bold ${c.pri === "STAT" ? "bg-red-500/20 text-red-300" : "bg-amber-500/20 text-amber-300"}`}>{c.pri}</span></td><td><span className="px-2 py-0.5 rounded-full bg-white/10 font-bold">{c.status}</span><br /><span className="text-[10px] text-white/40">{c.time}</span></td></tr>))}</tbody></table></div><div className="flex gap-2 mt-3"><button type="button" onClick={() => go("/hospital-nhis-vetting")} className="flex-1 bg-[#0056D2] rounded-full py-2 text-xs font-bold cursor-pointer">Open NHIS Vetting →</button><button type="button" onClick={() => go("/hospital-doctor")} className="flex-1 bg-white/10 rounded-full py-2 text-xs font-bold cursor-pointer">Doctor Queue →</button></div></section></div>
+            <div className="lg:col-span-4"><section className="bg-[#0F1E3A] rounded-2xl border border-white/10 p-4 h-full"><div className="flex justify-between items-center"><h2 className="font-black text-sm">Critical Cases & Vetting Queue (Last 24h)</h2><span className="text-[10px] bg-red-500/20 text-red-300 rounded-full px-2 py-0.5">{critical.length} active</span></div><div className="overflow-x-auto mt-3"><table className="w-full text-[11px] min-w-[520px]"><thead><tr className="text-left text-white/50 border-b border-white/10"><th className="py-2">Patient ID</th><th>Ward</th><th>Care Type</th><th>Priority</th><th>Status</th></tr></thead><tbody>{critical.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-white/50">✓ No critical / pending vetting cases.</td></tr>}{critical.map((c, idx) => (<tr key={idx} className="border-b border-white/5"><td className="py-2.5"><b>{c.id}</b><br /><span className="text-white/50">{c.pat} • {c.mrn}</span><br /><span className="text-[10px] text-white/40">{c.med}</span></td><td>{c.ward}</td><td>{c.type}</td><td><span className={`px-2 py-0.5 rounded-full font-bold ${c.pri === "STAT" ? "bg-red-500/20 text-red-300" : "bg-amber-500/20 text-amber-300"}`}>{c.pri}</span></td><td><span className="px-2 py-0.5 rounded-full bg-white/10 font-bold">{c.status}</span><br /><span className="text-[10px] text-white/40">{c.time}</span></td></tr>))}</tbody></table></div><div className="flex gap-2 mt-3"><button type="button" onClick={() => go("/hospital-nhis-vetting")} className="flex-1 bg-[#0056D2] rounded-full py-2 text-xs font-bold cursor-pointer">Open NHIA Vetting →</button><button type="button" onClick={() => go("/hospital-doctor")} className="flex-1 bg-white/10 rounded-full py-2 text-xs font-bold cursor-pointer">Doctor Queue →</button></div></section></div>
             <div className="lg:col-span-4 space-y-3">
               <section className="bg-[#0F1E3A] rounded-2xl border border-white/10 p-4"><h2 className="font-black text-sm mb-3">Financial Performance & Compliance</h2><div className="grid grid-cols-3 gap-2 text-center"><div className="bg-white/5 rounded-xl p-2"><div className="text-[10px] text-white/60">Revenue Today</div><div className="font-black">{naira(revenueToday * 100)}</div><div className="text-[10px] text-emerald-400">Paid: {naira(paidToday * 100)}</div></div><div className="bg-white/5 rounded-xl p-2"><div className="text-[10px] text-white/60">Budget Variance</div><div className="font-black text-emerald-400">+{revenueToday ? ((paidToday / Math.max(1, revenueToday)) * 100 - 50).toFixed(1) : "0.0"}%</div><div className="text-[10px] text-white/50">Paid / Billed</div></div><div className="bg-white/5 rounded-xl p-2"><div className="text-[10px] text-white/60">NHIA Compliance</div><div className="font-black">{vettingPct}%</div></div><div className="bg-white/5 rounded-xl p-2"><div className="text-[10px] text-white/60">Budget Variance</div><div className="font-black">{claimsRejectedPct}%</div></div><div className="bg-white/5 rounded-xl p-2"><div className="text-[10px] text-white/60">Claims Rejected</div><div className="font-black">{claimsRejectedPct}%</div><div className="text-[10px] text-white/50">{rejectedCount} rejected</div></div><div className="bg-white/5 rounded-xl p-2"><div className="text-[10px] text-white/60">Accreditations</div><div className="font-black">0</div><div className="text-[10px] text-white/50">Pending review</div></div></div><button type="button" onClick={() => go("/hospital-billing")} className="w-full mt-3 bg-white text-black rounded-full py-2 text-xs font-bold cursor-pointer">Open Billing / Cashier →</button></section>
               <section className="bg-[#0F1E3A] rounded-2xl border border-white/10 p-4"><h2 className="font-black text-sm mb-2">Equipment Utilization & Maintenance Map</h2><div className="bg-white/5 rounded-xl p-3 flex gap-3 items-center"><div className="flex-1 text-center"><div className="text-[10px] text-white/60">Hospital Map</div><div className="text-4xl my-2">🏥</div><div className="text-[10px] text-white/50">Wards • Lab • Radiology • Pharmacy</div></div><div className="space-y-1.5 text-[11px]">{equip.map((e) => (<div key={e.name} className="flex justify-between gap-3"><span>● {e.name}</span><b>{e.pct}% • {e.status}</b></div>))}<div className="flex gap-2 mt-2"><div className="w-10 h-10 rounded-full border-4 border-teal-400 flex items-center justify-center text-[10px] font-black">{equip[0]?.pct || 0}%</div><div className="w-10 h-10 rounded-full border-4 border-pink-500 flex items-center justify-center text-[10px] font-black">{equip[1]?.pct || 0}%</div></div></div></div></section>
@@ -691,7 +691,7 @@ function HospitalAdmin() {
               { k: "team", t: "Staff", d: `${staff.length} accounts • Create / Reset / Delete`, c: "from-teal-500 to-teal-700" },
               { k: "requests", t: "Pending", d: `${pendingInvites.length} invites waiting`, c: "from-amber-500 to-amber-700" },
               { k: "settings", t: "Branding & Server", d: "Logo, name, server URL", c: "from-indigo-500 to-indigo-700" },
-              { k: "tariffs", t: "NHIS / HMO Tariffs", d: "NHIS / HMO price lists", c: "from-rose-500 to-rose-700" },
+              { k: "tariffs", t: "NHIA / HMO Tariffs", d: "NHIA / HMO price lists", c: "from-rose-500 to-rose-700" },
               { k: "broadcasts", t: "Broadcast", d: "Send announcements", c: "from-sky-500 to-sky-700" },
               { k: "ai", t: "AI Credits", d: "AI usage & credits", c: "from-fuchsia-500 to-fuchsia-700" },
               { k: "wallet", t: "Bank", d: wallet?.ready ? `Linked: ${wallet.bankName}` : "Link hospital bank", c: "from-cyan-500 to-cyan-700" },
@@ -723,7 +723,7 @@ function HospitalAdmin() {
               </CardHeader>
               <CardContent className="pt-5">
                 <form className="space-y-4" onSubmit={savePatient}>
-                  <div className="rounded-xl bg-blue-50 border border-blue-100 px-3 py-2 text-xs text-[#0056D2] font-bold">Only hospital admin can edit. Changes save to this hospital only. NHIS / HMO / Private all editable here.</div>
+                  <div className="rounded-xl bg-blue-50 border border-blue-100 px-3 py-2 text-xs text-[#0056D2] font-bold">Only hospital admin can edit. Changes save to this hospital only. NHIA / HMO / Private all editable here.</div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5"><Label>Full name *</Label><Input required value={editForm.full_name} onChange={setEdit("full_name")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div>
                     <div className="space-y-1.5"><Label>Phone number *</Label><Input required value={editForm.phone} onChange={setEdit("phone")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" placeholder="0803 123 4567" /></div>
@@ -734,8 +734,8 @@ function HospitalAdmin() {
                   </div>
                   <div className="space-y-1.5"><Label>Address</Label><Input value={editForm.address} onChange={setEdit("address")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-1.5"><Label>Payer - NHIS / HMO / Private *</Label><select value={editForm.payer_type} onChange={(e) => setEditForm((s) => ({ ...s, payer_type: e.target.value }))} className="flex h-11 w-full rounded-2xl border-2 border-slate-100 bg-slate-50 px-3 text-sm"><option value="nhis">NHIS</option><option value="hmo">HMO</option><option value="private">Private</option></select></div>
-                    {editForm.payer_type === "nhis" ? <div className="space-y-1.5"><Label>NHIS Number</Label><Input value={editForm.nhis_number} onChange={setEdit("nhis_number")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div> : null}
+                    <div className="space-y-1.5"><Label>Payer - NHIA / HMO / Private *</Label><select value={editForm.payer_type} onChange={(e) => setEditForm((s) => ({ ...s, payer_type: e.target.value }))} className="flex h-11 w-full rounded-2xl border-2 border-slate-100 bg-slate-50 px-3 text-sm"><option value="nhia">NHIA</option><option value="hmo">HMO</option><option value="private">Private</option></select></div>
+                    {editForm.payer_type === "nhia" ? <div className="space-y-1.5"><Label>NHIA Number</Label><Input value={editForm.nhis_number} onChange={setEdit("nhis_number")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div> : null}
                     {editForm.payer_type === "hmo" ? <><div className="space-y-1.5"><Label>HMO Name</Label><Input value={editForm.hmo_name} onChange={setEdit("hmo_name")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" placeholder="e.g. Hygeia, AXA Mansard" /></div><div className="space-y-1.5"><Label>HMO ID / Enrollee ID</Label><Input value={editForm.hmo_id} onChange={setEdit("hmo_id")} className="h-11 rounded-2xl border-2 border-slate-100 bg-slate-50" /></div></> : null}
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -753,20 +753,20 @@ function HospitalAdmin() {
           ) : null}
 
           <Card className="rounded-3xl border-blue-100 bg-white/95 shadow-sm overflow-hidden">
-            <CardHeader className="bg-gradient-to-r from-[#0056D2] to-[#00A69C] text-white"><CardTitle className="flex flex-wrap items-center gap-2 text-white"><Users className="w-5 h-5"/> Patient List - NHIS • HMO • Private {canEditPatients ? <Badge className="bg-white text-[#0056D2]">Admin can edit</Badge> : <Badge className="bg-black/20 text-white border-white/30"><Lock className="w-3 h-3 mr-1"/> View only</Badge>}</CardTitle></CardHeader>
+            <CardHeader className="bg-gradient-to-r from-[#0056D2] to-[#00A69C] text-white"><CardTitle className="flex flex-wrap items-center gap-2 text-white"><Users className="w-5 h-5"/> Patient List - NHIA • HMO • Private {canEditPatients ? <Badge className="bg-white text-[#0056D2]">Admin can edit</Badge> : <Badge className="bg-black/20 text-white border-white/30"><Lock className="w-3 h-3 mr-1"/> View only</Badge>}</CardTitle></CardHeader>
             <CardContent className="pt-5 space-y-4">
               <div className="flex flex-wrap gap-2">
                 <div className="flex items-center gap-2 flex-1 min-w-[220px] rounded-2xl border-2 border-slate-100 px-3 bg-slate-50 focus-within:border-[#0056D2]"><Search className="w-4 h-4 text-slate-400 shrink-0"/><Input value={patientSearch} onChange={(e) => setPatientSearch(e.target.value)} placeholder="Search name, phone, hospital number..." className="border-0 shadow-none px-0 focus-visible:ring-0 h-11 bg-transparent" /></div>
-                <Select value={patientFilter} onValueChange={(v) => setPatientFilter(v as any)}><SelectTrigger className="h-11 w-[160px] rounded-2xl border-2 border-slate-100 bg-slate-50"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All ({patientCounts.all})</SelectItem><SelectItem value="nhis">NHIS ({patientCounts.nhis})</SelectItem><SelectItem value="hmo">HMO ({patientCounts.hmo})</SelectItem><SelectItem value="private">Private ({patientCounts.private})</SelectItem></SelectContent></Select>
+                <Select value={patientFilter} onValueChange={(v) => setPatientFilter(v as any)}><SelectTrigger className="h-11 w-[160px] rounded-2xl border-2 border-slate-100 bg-slate-50"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All ({patientCounts.all})</SelectItem><SelectItem value="nhia">NHIA ({patientCounts.nhia})</SelectItem><SelectItem value="hmo">HMO ({patientCounts.hmo})</SelectItem><SelectItem value="private">Private ({patientCounts.private})</SelectItem></SelectContent></Select>
                 <Button type="button" variant="outline" className="h-11 rounded-2xl" onClick={() => void loadPatientsOnly()} disabled={patientsLoading}>{patientsLoading ? <Loader2 className="h-4 w-4 animate-spin mr-1"/> : <RefreshCw className="h-4 w-4 mr-1"/>} Refresh</Button>
               </div>
-              <div className="flex flex-wrap gap-2">{([["all", "All", patientCounts.all], ["nhis", "NHIS", patientCounts.nhis], ["hmo", "HMO", patientCounts.hmo], ["private", "Private", patientCounts.private]] as const).map(([k, label, n]) => (<button key={k} type="button" onClick={() => setPatientFilter(k)} className={`px-3 py-1.5 rounded-full text-xs font-black border cursor-pointer ${patientFilter === k ? "bg-[#0056D2] text-white border-[#0056D2]" : "bg-white text-slate-700 border-slate-200"}`}>{label} • {n}</button>))}</div>
-              <p className="text-xs text-slate-500 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2">{canEditPatients ? "As hospital admin, tap Edit to change phone, name, hospital number, payer (NHIS / HMO / Private), NHIS / HMO details, address, DOB and next of kin - or tap Remove to delete the patient from this hospital list." : "View only - only hospital admin can edit or remove patient info. Ask your hospital admin to make changes."}</p>
+              <div className="flex flex-wrap gap-2">{([["all", "All", patientCounts.all], ["nhia", "NHIA", patientCounts.nhia], ["hmo", "HMO", patientCounts.hmo], ["private", "Private", patientCounts.private]] as const).map(([k, label, n]) => (<button key={k} type="button" onClick={() => setPatientFilter(k)} className={`px-3 py-1.5 rounded-full text-xs font-black border cursor-pointer ${patientFilter === k ? "bg-[#0056D2] text-white border-[#0056D2]" : "bg-white text-slate-700 border-slate-200"}`}>{label} • {n}</button>))}</div>
+              <p className="text-xs text-slate-500 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2">{canEditPatients ? "As hospital admin, tap Edit to change phone, name, hospital number, payer (NHIA / HMO / Private), NHIA / HMO details, address, DOB and next of kin - or tap Remove to delete the patient from this hospital list." : "View only - only hospital admin can edit or remove patient info. Ask your hospital admin to make changes."}</p>
               <div className="overflow-x-auto rounded-2xl border"><Table><TableHeader><TableRow><TableHead>Patient</TableHead><TableHead>Hospital No</TableHead><TableHead>Phone</TableHead><TableHead>Payer</TableHead><TableHead>Scheme</TableHead><TableHead>Email / DOB</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader><TableBody>
                 {filteredPatients.length === 0 ? <TableRow><TableCell colSpan={7} className="py-8 text-center text-muted-foreground">{patientsLoading ? "Loading patients..." : "No patients found. Try another search or filter."}</TableCell></TableRow> : null}
                 {filteredPatients.map((p) => {
                   const payer = patientPayerRaw(p);
-                  const badgeCls = payer === "nhis" ? "bg-blue-100 text-[#0056D2] border-blue-200" : payer === "hmo" ? "bg-teal-100 text-teal-800 border-teal-200" : "bg-amber-100 text-amber-800 border-amber-200";
+                  const badgeCls = payer === "nhia" ? "bg-blue-100 text-[#0056D2] border-blue-200" : payer === "hmo" ? "bg-teal-100 text-teal-800 border-teal-200" : "bg-amber-100 text-amber-800 border-amber-200";
                   return (
                     <TableRow key={p.id}><TableCell className="font-medium"><div>{p?.full_name || "Patient"}</div><div className="text-[11px] text-muted-foreground">{patientGender(p) ? `${patientGender(p)} • ` : ""}{p?.address ? String(p.address).slice(0, 32) : ""}</div></TableCell><TableCell className="font-mono text-xs">{patientHospitalNo(p) || "-"}</TableCell><TableCell><span className="flex items-center gap-1 text-xs"><Phone className="w-3 h-3 text-slate-400"/>{patientPhone(p) || "-"}</span></TableCell><TableCell><Badge className={`${badgeCls} border`}>{patientPayerLabel(p)}</Badge></TableCell><TableCell className="text-xs">{patientSchemeDetail(p) || "-"}</TableCell><TableCell className="text-xs"><div>{p?.email || "-"}</div><div className="text-muted-foreground">{patientDob(p) ? String(patientDob(p)).slice(0, 10) : "-"}</div></TableCell><TableCell className="text-right">{canEditPatients ? <div className="flex justify-end gap-1"><Button size="sm" className="h-8 bg-[#0056D2] hover:bg-[#0044AA] rounded-xl" onClick={() => openEditPatient(p)}><Pencil className="h-3 w-3 mr-1"/> Edit</Button><Button size="sm" variant="destructive" className="h-8 rounded-xl" disabled={removingPatientId === p.id} onClick={() => void removePatient(p)}>{removingPatientId === p.id ? <Loader2 className="h-3 w-3 animate-spin mr-1"/> : <Trash2 className="h-3 w-3 mr-1"/>} {removingPatientId === p.id ? "Removing..." : "Remove"}</Button></div> : <Badge variant="outline" className="text-[11px]"><Lock className="w-3 h-3 mr-1"/> View only</Badge>}</TableCell></TableRow>
                   );

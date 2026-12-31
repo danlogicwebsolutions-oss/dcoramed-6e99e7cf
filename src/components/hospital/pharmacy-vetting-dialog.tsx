@@ -20,26 +20,26 @@ function isServiceName(name: string) {
 }
 
 // ROUTING RULE - DO NOT CHANGE:
-// NHIS -> Cashier (10% co-pay) -> Dispense after paid
+// NHIA -> Cashier (10% co-pay) -> Dispense after paid
 // PRIVATE -> Cashier (100% full) -> Dispense after paid
-// HMO -> NHIS Desk (vetting) -> Dispense after approved, NO cashier
-function getRoute(payer: string): 'CASHIER_10' | 'CASHIER_100' | 'NHIS_DESK' {
+// HMO -> NHIA Desk (vetting) -> Dispense after approved, NO cashier
+function getRoute(payer: string): 'CASHIER_10' | 'CASHIER_100' | 'NHIA_DESK' {
   const p = payer.toLowerCase();
-  if (p === 'nhis' || p === 'nhia') return 'CASHIER_10';
-  if (p === 'hmo') return 'NHIS_DESK';
+  if (p === 'nhia' || p === 'nhia') return 'CASHIER_10';
+  if (p === 'hmo') return 'NHIA_DESK';
   return 'CASHIER_100';
 }
 
-// FIX 1: Never trust payer_type alone. NHIS ID + HMO name proves NHIS even if payer_type = "private"
+// FIX 1: Never trust payer_type alone. NHIA ID + HMO name proves NHIA even if payer_type = "private"
 function resolvePayer(patient: any, items: VettingRx[]): string {
   const raw = String(items[0]?.payer_type || patient?.payer_type || "").toLowerCase();
   const hmo = String(patient?.hmo_name || patient?.hmo_provider || "").toLowerCase();
   const nhisId = String(patient?.nhis_id || patient?.hmo_enrollee_id || "").trim();
-  // Strongest signal: has NHIS ID
-  if (nhisId && nhisId !== "-" && nhisId.length >= 3) return "nhis";
-  // Second: HMO name contains NHIS / Police (Police HMO = NHIS in this hospital)
-  if (hmo.includes("nhis") || hmo.includes("nhia") || hmo.includes("police")) return "nhis";
-  if (raw === "nhis" || raw === "nhia") return "nhis";
+  // Strongest signal: has NHIA ID
+  if (nhisId && nhisId !== "-" && nhisId.length >= 3) return "nhia";
+  // Second: HMO name contains NHIA / Police (Police HMO = NHIA in this hospital)
+  if (hmo.includes("nhia") || hmo.includes("nhia") || hmo.includes("police")) return "nhia";
+  if (raw === "nhia" || raw === "nhia") return "nhia";
   if (raw === "hmo") return "hmo";
   if (hmo && hmo !== "private" && hmo !== "-") return "hmo";
   return "private";
@@ -69,8 +69,8 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
   const payer = resolvePayer(patient, items);
   const payerRaw = payer;
   const route = getRoute(payer);
-  const isHmo = route === 'NHIS_DESK';
-  const isNhis = route === 'CASHIER_10';
+  const isHmo = route === 'NHIA_DESK';
+  const isNhia = route === 'CASHIER_10';
 
   async function load() {
     setError(false);
@@ -89,7 +89,7 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
       for (const r of (sp.data ?? []) as any[]) pushSvc(r.name, Number(r.amount_kobo) || 0, "hospital_service_prices", "Service");
       const hnp = await supabase.from("hospital_nhis_price_list").select("service_name, nhis_price, private_price, category").eq("hospital_id", hospitalId);
       for (const r of (hnp.data ?? []) as any[]) {
-        const naira = payer === "nhis" ? (r.nhis_price ?? r.private_price) : (r.private_price ?? r.nhis_price);
+        const naira = payer === "nhia" ? (r.nhis_price ?? r.private_price) : (r.private_price ?? r.nhis_price);
         pushSvc(r.service_name, Math.round(Number(naira || 0) * 100), "hospital_nhis_price_list", r.category || "Service");
       }
       const hmo = await supabase.from("hmo_tariffs").select("name, price, category").eq("hospital_id", hospitalId);
@@ -138,8 +138,8 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
       const backToDoctor = values.length - sent;
 
       if (isHmo) {
-        toast.success(`Pharmacy check done. ${sent} sent to NHIS Desk for HMO vetting, ${backToDoctor} back to Doctor. No payment needed - HMO covers.`);
-      } else if (isNhis) {
+        toast.success(`Pharmacy check done. ${sent} sent to NHIA Desk for HMO vetting, ${backToDoctor} back to Doctor. No payment needed - HMO covers.`);
+      } else if (isNhia) {
         const fullKobo = values.filter(v => ["available","low_stock"].includes(v.stock_status)).reduce((sum, v) => sum + v.quantity * v.unit_price_kobo, 0);
         const copayKobo = Math.round(fullKobo * 0.10);
         // FIX 3: Check insert error, fallback to minimal insert, verify Cashier can read it. Never lie.
@@ -148,7 +148,7 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
         const res1 = await supabase.from("hospital_invoices").insert({
           hospital_id: hospitalId, encounter_id: encounterId,
           total_kobo: copayKobo, amount_paid_kobo: 0, status: "unpaid",
-          payer_type: "nhis",
+          payer_type: "nhia",
         }).select("id").single();
         invErr = res1.error; invId = res1.data?.id ?? null;
         if (invErr) {
@@ -208,17 +208,17 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
   }
 
   const fullTotal = items.reduce((t, rx) => ["available", "low_stock"].includes(edits[rx.id]?.stock_status) ? t + Number(edits[rx.id]?.quantity || 0) * Number(edits[rx.id]?.unit || 0) : t, 0);
-  const patientPays = isNhis ? fullTotal * 0.10 : isHmo ? 0 : fullTotal;
-  const title = isHmo ? "Pharmacy Check — Send to NHIS Desk (HMO Vetting)" : isNhis ? "Pharmacy Check — Send to Cashier (NHIS 10% Co-pay)" : "Pharmacy Check — Send to Cashier (Private Full Payment)";
-  const buttonLabel = isHmo ? "CHECK STORE & SEND TO NHIS DESK →" : isNhis ? "VET & SEND TO CASHIER — 10% CO-PAY →" : "VET & SEND TO CASHIER — FULL PAYMENT →";
+  const patientPays = isNhia ? fullTotal * 0.10 : isHmo ? 0 : fullTotal;
+  const title = isHmo ? "Pharmacy Check — Send to NHIA Desk (HMO Vetting)" : isNhia ? "Pharmacy Check — Send to Cashier (NHIA 10% Co-pay)" : "Pharmacy Check — Send to Cashier (Private Full Payment)";
+  const buttonLabel = isHmo ? "CHECK STORE & SEND TO NHIA DESK →" : isNhia ? "VET & SEND TO CASHIER — 10% CO-PAY →" : "VET & SEND TO CASHIER — FULL PAYMENT →";
 
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}><DialogContent className="max-w-5xl max-h-[85vh] overflow-y-auto" onOpenAutoFocus={() => { void load(); }}>
     <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{patient?.full_name} · {patient?.mrn} · {batch}</DialogDescription></DialogHeader>
-    <div className="flex flex-wrap gap-3 text-sm"><Badge variant="secondary">{payerRaw.toUpperCase()}</Badge><span>NHIS ID: {patient?.nhis_id || "—"}</span><span>HMO: {patient?.hmo_name || patient?.hmo_provider || "—"}</span></div>
-    <div className={`rounded-xl p-3 text-xs font-bold ${isHmo ? 'bg-purple-50 border border-purple-200 text-purple-800' : isNhis ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-blue-50 border border-blue-200 text-blue-800'}`}>
-      {isHmo && <>🟣 HMO ROUTE: Pharmacy → NHIS Desk for vetting → Dispense. NO cashier, NO payment from patient.</>}
-      {isNhis && <>🟢 NHIS ROUTE: Pharmacy → Cashier (patient pays 10% co-pay) → Dispense after paid. NHIS covers 90%.</>}
-      {!isHmo && !isNhis && <>🔵 PRIVATE ROUTE: Pharmacy → Cashier (patient pays 100% in full) → Dispense after paid.</>}
+    <div className="flex flex-wrap gap-3 text-sm"><Badge variant="secondary">{payerRaw.toUpperCase()}</Badge><span>NHIA ID: {patient?.nhis_id || "—"}</span><span>HMO: {patient?.hmo_name || patient?.hmo_provider || "—"}</span></div>
+    <div className={`rounded-xl p-3 text-xs font-bold ${isHmo ? 'bg-purple-50 border border-purple-200 text-purple-800' : isNhia ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-blue-50 border border-blue-200 text-blue-800'}`}>
+      {isHmo && <>🟣 HMO ROUTE: Pharmacy → NHIA Desk for vetting → Dispense. NO cashier, NO payment from patient.</>}
+      {isNhia && <>🟢 NHIA ROUTE: Pharmacy → Cashier (patient pays 10% co-pay) → Dispense after paid. NHIA covers 90%.</>}
+      {!isHmo && !isNhia && <>🔵 PRIVATE ROUTE: Pharmacy → Cashier (patient pays 100% in full) → Dispense after paid.</>}
     </div>
     {error ? <Button variant="outline" onClick={load}>Retry stock check</Button> : !drugs ? <p>Loading drug stock…</p> : <Table><TableHeader><TableRow>{["Drug / Service", "Frequency / duration", "Ordered", "Stock / Price List", "Quantity", "Availability", "Unit ₦"].map((v) => <TableHead key={v}>{v}</TableHead>)}</TableRow></TableHeader><TableBody>{items.map((rx) => {
       const key = rx.medication.trim().toLowerCase();
@@ -233,9 +233,9 @@ export function PharmacyVettingDialog({ hospitalId, encounterId, batch, patient,
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="text-sm">
         <div>Full total: <strong>₦{fullTotal.toLocaleString()}</strong></div>
-        {isNhis && <div>Patient pays (10% co-pay): <strong className="text-emerald-700">₦{patientPays.toLocaleString()}</strong> <span className="text-slate-500">• NHIS covers ₦{(fullTotal - patientPays).toLocaleString()}</span></div>}
-        {isHmo && <div>Patient pays: <strong>₦0</strong> <span className="text-slate-500">• HMO covers full after NHIS Desk vetting</span></div>}
-        {!isHmo && !isNhis && <div>Patient pays (100%): <strong>₦{patientPays.toLocaleString()}</strong></div>}
+        {isNhia && <div>Patient pays (10% co-pay): <strong className="text-emerald-700">₦{patientPays.toLocaleString()}</strong> <span className="text-slate-500">• NHIA covers ₦{(fullTotal - patientPays).toLocaleString()}</span></div>}
+        {isHmo && <div>Patient pays: <strong>₦0</strong> <span className="text-slate-500">• HMO covers full after NHIA Desk vetting</span></div>}
+        {!isHmo && !isNhia && <div>Patient pays (100%): <strong>₦{patientPays.toLocaleString()}</strong></div>}
       </div>
       <Button disabled={!drugs || busy} onClick={save}>{buttonLabel}</Button>
     </div>

@@ -35,9 +35,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "D-Coramed — Hospital EHR & Online Care in Nigeria" },
-      { name: "description", content: "D-Coramed connects hospital records, NHIS/HMO billing and online doctor consultations. Vicar Hospital, Abuja is a client of the D-Coramed platform." },
+      { name: "description", content: "D-Coramed connects hospital records, NHIA/HMO billing and online doctor consultations. Vicar Hospital, Abuja is a client of the D-Coramed platform." },
       { property: "og:title", content: "D-Coramed — Hospital EHR & Online Care in Nigeria" },
-      { property: "og:description", content: "Hospital records, NHIS/HMO billing and verified online care in one platform. Client: Vicar Hospital, Abuja." },
+      { property: "og:description", content: "Hospital records, NHIA/HMO billing and verified online care in one platform. Client: Vicar Hospital, Abuja." },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://www.dcoramed.com/" },
       { property: "og:site_name", content: "D-Coramed" },
@@ -46,7 +46,7 @@ export const Route = createFileRoute("/")({
       { property: "fb:pages", content: "100092007801454" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "D-Coramed — Hospital EHR & Online Care in Nigeria" },
-      { name: "twitter:description", content: "Hospital records, NHIS/HMO billing and online care. Client: Vicar Hospital, Abuja." },
+      { name: "twitter:description", content: "Hospital records, NHIA/HMO billing and online care. Client: Vicar Hospital, Abuja." },
     ],
     links: [
       { rel: "canonical", href: "https://www.dcoramed.com/" },
@@ -128,7 +128,7 @@ function Hero() {
             D-Coramed — Hospital EHR for Nigeria
           </h1>
           <p className="mt-5 text-base sm:text-lg text-muted-foreground max-w-[52ch]">
-            Hospital teams, patient records, NHIS/HMO billing and online care in one platform.
+            Hospital teams, patient records, NHIA/HMO billing and online care in one platform.
             Connect with verified Nigerian doctors and nurses, at home or through your hospital.
           </p>
           <p className="mt-3 text-sm font-medium text-primary">Powering Vicar Hospital and 50+ hospitals.</p>
@@ -202,7 +202,7 @@ const HOSPITAL_FEATURES = [
   { i: Microscope, t: "Laboratory & radiology", d: "Worklists with structured results for labs, scans and X-rays." },
   { i: Wind, t: "Oxygen management", d: "Prescribe, administer, refill and bill oxygen accurately." },
   { i: Boxes, t: "Pharmacy & drug store", d: "Inventory, stock movement and one-click patient drug billing." },
-  { i: Receipt, t: "Billing & NHIS/HMO", d: "One bill per patient, vetting, co-pay and claims tracking." },
+  { i: Receipt, t: "Billing & NHIA/HMO", d: "One bill per patient, vetting, co-pay and claims tracking." },
   { i: Calculator, t: "Accounting", d: "Collections, expenses, P&L and receivables with export." },
   { i: Baby, t: "Antenatal & services", d: "Antenatal registration, specialist consults and custom fees." },
   { i: Megaphone, t: "Notices & SMS", d: "Staff notice tickers, birthday wishes and patient follow-up SMS." },
@@ -297,7 +297,7 @@ function ProviderJoin({ onDemo }: { onDemo: () => void }) {
           <Building2 className="h-8 w-8 text-primary" />
           <h3 className="mt-3 text-2xl font-bold text-primary">Hospitals & Clinics</h3>
           <ul className="mt-4 space-y-2 text-sm">
-            {["Full hospital management system", "Unlimited staff roles & workstations", "NHIS/HMO billing & claims", "Pharmacy, lab & accounting", "Hybrid local server option"].map((x) => (
+            {["Full hospital management system", "Unlimited staff roles & workstations", "NHIA/HMO billing & claims", "Pharmacy, lab & accounting", "Hybrid local server option"].map((x) => (
               <li key={x} className="flex gap-2"><BadgeCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" />{x}</li>
             ))}
           </ul>

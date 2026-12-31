@@ -340,7 +340,7 @@ function HospitalRadiology() {
     setLoading(true);
     try {
       let rows: any[] = [];
-      const attempt1 = await supabase.from("hospital_diagnostic_orders").select("id, hospital_id, encounter_id, hospital_patient_id, order_kind, tests, test_name, status, release_status, nhis_vetting_status, payer_type, hmo_approval_status, payment_status, requires_approval, clinical_notes, result_notes, result_path, result_image_url, created_at, updated_at, handled_by, result_uploaded_at, encounter:hospital_encounters(hospital_patient_id, patient:hospital_patients(full_name, mrn, date_of_birth, phone))").eq("hospital_id", hospitalId).order("created_at", { ascending: false });
+      const attempt1 = await supabase.from("hospital_diagnostic_orders").select("id, hospital_id, encounter_id, hospital_patient_id, order_kind, tests, test_name, status, release_status, nhis_vetting_status, payer_type, hmo_approval_status, payment_status, requires_approval, clinical_notes, result_notes, result_path, result_image_url, created_at, updated_at, handled_by, result_uploaded_at, encounter:hospital_encounters(hospital_patient_id, patient:hospital_patients(full_name, mrn, hospital_file_number, date_of_birth, phone, hmo_name, hmo_provider, payer_type, payment_type, nhis_id, hmo_enrollee_id))").eq("hospital_id", hospitalId).order("created_at", { ascending: false });
       if (!attempt1.error) {
         rows = (attempt1.data ?? []) as any[];
       } else {

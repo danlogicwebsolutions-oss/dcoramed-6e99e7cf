@@ -230,7 +230,7 @@ export function PatientChart({ patient, onClose }: { patient: ChartPatient; onCl
       <>
       <AllergyBanner allergies={patient.allergies} />
 
-      {ctx.hospital ? <DoctorQuickActions hospitalPatientId={patient.id} patientName={patient.full_name} nhisLabel={payer.payer_type === "hmo" ? (payer.hmo_provider || "HMO") : payer.payer_type === "private" ? "Private payer" : "NHIS"} /> : null}
+      {ctx.hospital ? <DoctorQuickActions hospitalPatientId={patient.id} patientName={patient.full_name} nhisLabel={payer.payer_type === "hmo" ? (payer.hmo_provider || "HMO") : payer.payer_type === "private" ? "Private payer" : "NHIA"} /> : null}
 
       {ctx.hospital ? <div id={"admit-" + patient.id}><AdmissionPanel hospitalId={ctx.hospital.id} patientId={patient.id} /></div> : null}
 

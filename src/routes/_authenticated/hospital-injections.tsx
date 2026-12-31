@@ -110,13 +110,13 @@ function calcAge(dob: string | null | undefined, ageNum: number | null | undefin
 }
 function payerOf(r: InjectionRx) {
   const p = String(r.payer_type || r.encounter?.patient?.payer_type || "").toLowerCase();
-  if (p.includes("nhis") || p.includes("nhia")) return "NHIS";
+  if (p.includes("nhia") || p.includes("nhia")) return "NHIA";
   if (p.includes("hmo") || p.includes("insurance")) return "HMO";
   if (p) return p.toUpperCase();
   const hmo = String(r.encounter?.patient?.hmo_name || r.encounter?.patient?.hmo_provider || "");
-  if (hmo.toLowerCase().includes("nhis")) return "NHIS";
+  if (hmo.toLowerCase().includes("nhia")) return "NHIA";
   if (hmo) return "HMO";
-  if (r.encounter?.patient?.nhis_id) return "NHIS";
+  if (r.encounter?.patient?.nhis_id) return "NHIA";
   return "Private";
 }
 function useInjections(hospitalId: string | null) {
@@ -525,7 +525,7 @@ function InjectionDesk() {
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary/70 text-sm font-bold text-primary-foreground">{initials(pat?.full_name)}</div>
                         <div className="min-w-0 flex-1">
                           <p className="font-black text-base truncate">{pat?.full_name || "Patient"} <span className="text-xs font-normal text-muted-foreground">• MRN: {pat?.mrn || "—"}</span></p>
-                          <p className="text-xs text-muted-foreground flex flex-wrap gap-2 mt-0.5"><span className="inline-flex items-center gap-1"><Phone className="h-3 w-3" />{pat?.phone || "No phone"}</span><span>Age: {calcAge(pat?.date_of_birth, pat?.age)} • Sex: {pat?.sex || pat?.gender || "—"}</span><span className="font-bold text-primary">{payer}{pat?.nhis_id ? ` • NHIS: ${pat.nhis_id}` : ""}{pat?.hmo_name ? ` • ${pat.hmo_name}` : ""}{pat?.hmo_enrollee_id ? ` • Enrollee: ${pat.hmo_enrollee_id}` : ""}</span></p>
+                          <p className="text-xs text-muted-foreground flex flex-wrap gap-2 mt-0.5"><span className="inline-flex items-center gap-1"><Phone className="h-3 w-3" />{pat?.phone || "No phone"}</span><span>Age: {calcAge(pat?.date_of_birth, pat?.age)} • Sex: {pat?.sex || pat?.gender || "—"}</span><span className="font-bold text-primary">{payer}{pat?.nhis_id ? ` • NHIA: ${pat.nhis_id}` : ""}{pat?.hmo_name ? ` • ${pat.hmo_name}` : ""}{pat?.hmo_enrollee_id ? ` • Enrollee: ${pat.hmo_enrollee_id}` : ""}</span></p>
                           <div className={`mt-3 rounded-xl border-2 px-4 py-3 ${g.diagnosis ? "border-blue-400 bg-blue-50" : "border-amber-400 bg-amber-50"}`}><p className="flex items-center gap-1.5 text-sm font-black text-blue-900"><Stethoscope className="h-4 w-4 text-primary" />Doctor&apos;s Diagnosis</p><p className={`mt-1 text-base font-bold leading-snug ${g.diagnosis ? "text-slate-900" : "text-red-700"}`}>{g.diagnosis || "No diagnosis recorded by doctor yet"}</p>{g.diagnosisCode ? <Badge variant="secondary" className="mt-1 rounded-full">{g.diagnosisCode}</Badge> : null}{g.complaint ? <p className="mt-1 text-xs text-slate-600">Complaint: {g.complaint}</p> : null}</div>
                         </div>
                       </div>
@@ -583,7 +583,7 @@ function InjectionDesk() {
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary/70 text-sm font-bold text-primary-foreground">{initials(pat?.full_name)}</div>
                         <div className="min-w-0 flex-1">
                           <p className="font-black text-base truncate">{pat?.full_name || "Patient"} <span className="text-xs font-normal text-muted-foreground">• MRN: {pat?.mrn || "—"}</span></p>
-                          <p className="text-xs text-muted-foreground flex flex-wrap gap-2 mt-0.5"><span className="inline-flex items-center gap-1"><Phone className="h-3 w-3" />{pat?.phone || "No phone"}</span><span>Age: {calcAge(pat?.date_of_birth, pat?.age)} • Sex: {pat?.sex || pat?.gender || "—"}</span><span className="font-bold text-primary">{payer}{pat?.nhis_id ? ` • NHIS: ${pat.nhis_id}` : ""}{pat?.hmo_name ? ` • ${pat.hmo_name}` : ""}{pat?.hmo_enrollee_id ? ` • Enrollee: ${pat.hmo_enrollee_id}` : ""}</span></p>
+                          <p className="text-xs text-muted-foreground flex flex-wrap gap-2 mt-0.5"><span className="inline-flex items-center gap-1"><Phone className="h-3 w-3" />{pat?.phone || "No phone"}</span><span>Age: {calcAge(pat?.date_of_birth, pat?.age)} • Sex: {pat?.sex || pat?.gender || "—"}</span><span className="font-bold text-primary">{payer}{pat?.nhis_id ? ` • NHIA: ${pat.nhis_id}` : ""}{pat?.hmo_name ? ` • ${pat.hmo_name}` : ""}{pat?.hmo_enrollee_id ? ` • Enrollee: ${pat.hmo_enrollee_id}` : ""}</span></p>
                           <p className="text-xs text-muted-foreground mt-1">Payer: {payer} • DOB: {pat?.date_of_birth ? fmtDate(pat.date_of_birth) : "—"}</p>
                         </div>
                       </div>

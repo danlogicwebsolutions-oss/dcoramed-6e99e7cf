@@ -24,6 +24,7 @@ export type AppRole =
   | "receptionist"
   | "records_officer"
   | "cashier"
+  | "reception_cashier"
   | "billing_officer"
   | "nhis_billing_officer"
   | "accountant"
@@ -78,7 +79,8 @@ const APP_ROLE_ALIASES: Record<string, AppRole> = {
   medical_records: "records_officer",
   medical_records_officer: "records_officer",
   nhis_front_desk: "nhis_front_desk",
-  cashier: "cashier",
+  cashier: "reception_cashier",
+  reception_cashier: "reception_cashier",
   billing: "billing_officer",
   biller: "billing_officer",
   billing_officer: "billing_officer",
@@ -88,7 +90,7 @@ const APP_ROLE_ALIASES: Record<string, AppRole> = {
   hmo_officer: "nhis_billing_officer",
   hmo_admin: "hmo_admin",
   hmo: "nhis_billing_officer",
-  nhis: "nhis_billing_officer",
+  nhia: "nhis_billing_officer",
   nhis_desk: "nhis_billing_officer",
   pharmacist: "pharmacist",
   pharmacy: "pharmacist",
@@ -243,7 +245,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       "receptionist",
       "nhis_front_desk",
       "records_officer",
-      "cashier",
+      "cashier", "reception_cashier",
       "billing_officer",
       "nhis_billing_officer",
       "hmo_admin",
@@ -294,7 +296,7 @@ export const ROLE_LABEL: Record<AppRole, string> = {
   nurse: "Nurse",
   hospital_admin: "Hospital Admin (VICAR OWNER - vicarclinic@gmail.com)",
   hospital_staff: "Hospital Staff",
-  nhis_front_desk: "NHIS Front Desk (VICAR Staff - Faith Ojo)",
+  nhis_front_desk: "NHIA Front Desk (VICAR Staff - Faith Ojo)",
   pharmacy_admin: "Pharmacy Admin",
   lab_admin: "Lab Admin",
   radiology_admin: "Radiology",
@@ -305,7 +307,7 @@ export const ROLE_LABEL: Record<AppRole, string> = {
   records_officer: "Records Officer",
   cashier: "Cashier",
   billing_officer: "Billing Officer",
-  nhis_billing_officer: "NHIS Billing Officer",
+  nhis_billing_officer: "NHIA Billing Officer",
   accountant: "Accountant",
   pharmacist: "Pharmacist",
   lab_scientist: "Lab Scientist",

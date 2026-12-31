@@ -41,7 +41,7 @@ function HospitalAnalytics() {
       ctx={ctx}
       title="Reporting"
       description="Financial + operational reports."
-      allowed={["hospital_admin", "platform_admin", "cashier", "billing_officer", "accountant", "receptionist", "front_desk", "hospital_staff", "nhis_officer", "nhis_billing_officer", "hospital_it", "doctor", "nurse"]}
+      allowed={["hospital_admin", "platform_admin", "cashier", "reception_cashier", "billing_officer", "accountant", "receptionist", "front_desk", "hospital_staff", "nhis_officer", "nhis_billing_officer", "hospital_it", "doctor", "nurse"]}
     >
       <div className="space-y-6">
         <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -65,7 +65,7 @@ function HospitalAnalytics() {
 
         <Card className="rounded-2xl border-slate-200 shadow-sm"><CardContent className="p-6">
           <div className="flex justify-between items-center pb-3 border-b border-slate-100"><p className="font-extrabold text-sm">Reports Overview</p><Badge variant="outline" className="bg-blue-50 text-[#0056D2] border-blue-100">Live Data</Badge></div>
-          <p className="p-8 text-center text-xs text-slate-400 font-medium">Full charts — daily revenue, HMO vs Private, NHIS claims — come next.<br/>Counts above are already live from your hospital tables.</p>
+          <p className="p-8 text-center text-xs text-slate-400 font-medium">Full charts — daily revenue, HMO vs Private, NHIA claims — come next.<br/>Counts above are already live from your hospital tables.</p>
         </CardContent></Card>
       </div>
     </HospitalPortalShell>

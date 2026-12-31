@@ -46,7 +46,7 @@ function getDeptFromPath(pathname: string): string | null {
   if (p.includes("hospital-reception")) return "reception";
   if (p.includes("hospital-doctor")) return "doctor";
   if (p.includes("hospital-nurse")) return "nurse";
-  if (p.includes("hospital-nhis")) return "nhis";
+  if (p.includes("hospital-nhia")) return "nhia";
   if (p.includes("hospital-radiology") || p.includes("hospital-scan")) return "radiology";
   if (p.includes("hospital-injection")) return "injections";
   if (p.includes("hospital-antenatal") || p.includes("antenatal")) return "antenatal";
@@ -91,16 +91,16 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
     const fetchNotifs = async () => {
       try {
         // Exact query requested: department + is_read=false + is_dismissed=false, newest first
-        // Cashier polls both "billing" and "cashier" so either naming works.
+        // Cashier polls both "billing" and "cashier", "reception_cashier" so either naming works.
         let q: any = supabase.from("hospital_department_notifications").select("*").eq("is_read", false).eq("is_dismissed", false).order("created_at", { ascending: false });
         if (dept === "billing") {
-          q = q.in("department", ["billing", "cashier"]);
+          q = q.in("department", ["billing", "cashier", "reception_cashier"]);
         // ADDED 2026-12-18: department name aliases, same idea as billing/cashier above,
         // so notifications inserted under either naming still reach the department.
         } else if (dept === "doctor") {
           q = q.in("department", ["doctor", "hospital_doctor"]);
-        } else if (dept === "nhis") {
-          q = q.in("department", ["nhis", "nhis_desk", "hmo"]);
+        } else if (dept === "nhia") {
+          q = q.in("department", ["nhia", "nhis_desk", "hmo"]);
         } else if (dept === "admissions") {
           q = q.in("department", ["admissions", "admission", "ward"]);
         } else if (dept === "theatre") {
@@ -200,10 +200,10 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
     ["doctor", "hospital_doctor", "hospitaldoctor"],
     ["nurse", "hospital_nurse", "ward_nurse", "matron", "midwife", "ward"],
     ["front_desk", "receptionist", "reception", "records", "records_officer", "medical_records", "medical_records_officer", "nhis_front_desk"],
-    ["cashier"],
+    ["cashier", "reception_cashier"],
     ["billing", "biller", "billing_officer"],
     ["accountant", "accounts"],
-    ["nhis_billing_officer", "hmo_officer", "hmo", "hmo_admin", "nhis", "nhis_desk"],
+    ["nhis_billing_officer", "hmo_officer", "hmo", "hmo_admin", "nhia", "nhis_desk"],
     ["lab", "lab_scientist", "lab_admin", "lab_technician", "laboratory", "lab_tech"],
     ["radiographer", "radiology", "radiology_admin"],
     ["pharmacy", "pharmacist", "pharmacy_admin"],
@@ -230,7 +230,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
   const ownStation = OWN_WORKSTATION[roleKey];
   const onOwnStation = !!ownStation && (pathname === ownStation || pathname.startsWith(ownStation + "/") || pathname.startsWith(ownStation + "-"));
   const permitted = roleKey === "hospital_admin" || roleKey === "platform_admin" || onOwnStation || jobRoleAliases.some((r) => allowedKeys.includes(r));
-  const canSeeCashierMenu = roleKey === "hospital_admin" || roleKey === "cashier" || ["front_desk", "receptionist", "reception", "records", "records_officer", "medical_records", "medical_records_officer", "nhis_front_desk"].includes(roleKey);
+  const canSeeCashierMenu = roleKey === "hospital_admin" || ["cashier", "reception_cashier"].includes(roleKey) || ["front_desk", "receptionist", "reception", "records", "records_officer", "medical_records", "medical_records_officer", "nhis_front_desk"].includes(roleKey);
   // ADDED 2026-12-18: Doctor Workstation menu, same pattern as the Cashier menu below.
   const canSeeDoctorMenu = (jobRole === "hospital_admin" || (jobRole as string) === "platform_admin" || (jobRole as string) === "doctor" || (jobRole as string) === "hospital_doctor") && pathname !== "/hospital-doctor-dashboard" && pathname !== "/hospital-doctor";
   const isOnCashier = pathname === "/hospital-cashier" || pathname.startsWith("/hospital-cashier");
@@ -252,7 +252,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
               <Wallet className="h-4 w-4" /> 💰 Cashier
               <span className="bg-red-600 text-white text-[10px] px-1.5 py-0.5 rounded-full font-black">PAY HERE</span>
             </Link>
-            <span className="text-white/90 text-[11px] font-bold hidden sm:block">NHIS pays 10% here • Private pays 100% here • Then Pharmacy</span>
+            <span className="text-white/90 text-[11px] font-bold hidden sm:block">NHIA pays 10% here • Private pays 100% here • Then Pharmacy</span>
           </div>
         </nav>
       ) : null}
@@ -263,7 +263,7 @@ export function HospitalPortalShell({ ctx, title, description, allowed, module, 
             <span className="text-white text-xs font-black px-2 whitespace-nowrap">🩺 DOCTOR:</span>
             <Link to="/hospital-doctor-dashboard" className="rounded-full px-4 py-2 text-sm font-black whitespace-nowrap" style={{ background: "#FFFFFF", color: "#065F46" }}>Workstation</Link>
             <Link to="/hospital-doctor-seen-today" className="rounded-full px-4 py-2 text-sm font-black whitespace-nowrap" style={{ background: "#F59E0B", color: "#000000" }}>Patients Seen Today</Link>
-            <Link to="/hospital-nhis-desk" className="rounded-full px-4 py-2 text-sm font-black whitespace-nowrap" style={{ background: "#0D9488", color: "#FFFFFF" }}>NHIS / HMO Desk</Link>
+            <Link to="/hospital-nhis-desk" className="rounded-full px-4 py-2 text-sm font-black whitespace-nowrap" style={{ background: "#0D9488", color: "#FFFFFF" }}>NHIA / HMO Desk</Link>
             <Link to="/hospital-diagnosis-records" className="rounded-full px-4 py-2 text-sm font-black whitespace-nowrap" style={{ background: "#7C3AED", color: "#FFFFFF" }}>Diagnosis Records</Link>
             <Link to="/hospital-admissions" className="rounded-full px-4 py-2 text-sm font-black whitespace-nowrap" style={{ background: "#2563EB", color: "#FFFFFF" }}>Admissions / Ward</Link>
             <Link to="/hospital-icu" className="rounded-full px-4 py-2 text-sm font-black whitespace-nowrap" style={{ background: "#DC2626", color: "#FFFFFF" }}>ICU</Link>

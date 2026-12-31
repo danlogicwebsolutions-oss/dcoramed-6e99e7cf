@@ -2,15 +2,15 @@
 // hospital-billing.tsx - Billing, Copay, Claims and Vetting - COMPLETE + COLORFUL + PRODUCTION READY
 // Repo path: src/routes/_authenticated/hospital-billing.tsx
 // WHAT IT DOES: patient search, service cart from tariff, payer-aware copay,
-// invoice + payment + ledger writes, HMO / NHIS claim submission, NHIS vetting
+// invoice + payment + ledger writes, HMO / NHIA claim submission, NHIA vetting
 // queue for non-drug services, recent transactions, and printable receipts.
 // BILLING RULES (kept exactly):
-//   NHIS: Drugs 10% copay, 90% covered. Non-drugs = 0 now, needs vetting / approval first.
+//   NHIA: Drugs 10% copay, 90% covered. Non-drugs = 0 now, needs vetting / approval first.
 //   HMO:  Drugs 0% + Non-drugs 0% - HMO covers 100%. Patient pays 0.
 //   Private: Patient pays 100% of everything.
-// PAYER DETECTION (kept exactly): NHIS = payer or HMO name contains nhis / nhia /
+// PAYER DETECTION (kept exactly): NHIA = payer or HMO name contains nhia / nhia /
 // national health. HMO = payer contains hmo / insurance / claim, or a real
-// HMO provider name that is not nhis / private. Claim without payer info = HMO.
+// HMO provider name that is not nhia / private. Claim without payer info = HMO.
 // Tables: hospital_invoices, hospital_invoice_items, payments,
 // hospital_payments_log, hospital_transaction_ledger, hmo_claims,
 // hmo_approval_requests. Run hospital-billing.sql once if any table is missing.
@@ -40,7 +40,7 @@ export const Route = createFileRoute("/_authenticated/hospital-billing")({
   head: () => ({
     meta: [
       { title: "Billing - D-Coramed" },
-      { name: "description", content: "Billing: patient search, service cart, NHIS / HMO copay, invoices, claims and vetting." },
+      { name: "description", content: "Billing: patient search, service cart, NHIA / HMO copay, invoices, claims and vetting." },
       { property: "og:title", content: "Billing - D-Coramed" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -57,14 +57,14 @@ function fmtDay(iso?: string | null) { if (!iso) return "-"; const d = new Date(
 function fmtTime(iso?: string | null) { if (!iso) return ""; try { return new Date(iso).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } }
 function isDrugCategory(c: any) { const s = String(c || "").toLowerCase().trim(); return ["drug", "drugs", "medication", "medications", "pharmacy", "medicine", "medicines"].includes(s); }
 
-function getPayerType(sel: any, payMode: string): "nhis" | "hmo" | "private" {
+function getPayerType(sel: any, payMode: string): "nhia" | "hmo" | "private" {
   const payer = String(sel?.payer || sel?.raw?.payer_type || "").toLowerCase();
   const hmo = String(sel?.hmo || sel?.raw?.hmo_provider || sel?.raw?.hmo_name || "").toLowerCase();
   const combined = payer + " " + hmo;
-  // Explicit HMO in the payer field wins for mixed labels like "NHIS/HMO",
-  // which is why ADUKU shows HMO 100% coverage in the UI. Pure "NHIS" still falls through to NHIS below.
+  // Explicit HMO in the payer field wins for mixed labels like "NHIA/HMO",
+  // which is why ADUKU shows HMO 100% coverage in the UI. Pure "NHIA" still falls through to NHIA below.
   if (payer.includes("hmo")) return "hmo";
-  if (combined.includes("nhis") || combined.includes("nhia") || combined.includes("national health")) return "nhis";
+  if (combined.includes("nhia") || combined.includes("nhia") || combined.includes("national health")) return "nhia";
   if (payer.includes("insurance") || payer.includes("claim")) return "hmo";
   if (hmo && hmo !== "-" && hmo !== "private" && hmo !== "cash" && hmo !== "none" && hmo !== "") return "hmo";
   if (payMode === "Claim") return "hmo";
@@ -190,16 +190,16 @@ function BillingDashboard() {
   };
 
   const payerType = getPayerType(selected, payMode);
-  const isNhis = payerType === "nhis";
+  const isNhia = payerType === "nhia";
   const isHmo = payerType === "hmo";
-  const isInsured = isNhis || isHmo;
+  const isInsured = isNhia || isHmo;
 
   const cartTotal = cart.reduce((s, c) => s + num(c.amount), 0);
   const drugTotal = cart.filter((c: any) => isDrugCategory(c.type)).reduce((s, c) => s + num(c.amount), 0);
   const nonDrugTotal = cart.filter((c: any) => !isDrugCategory(c.type)).reduce((s, c) => s + num(c.amount), 0);
-  const coverage = isNhis ? Math.round(drugTotal * 0.9) : isHmo ? cartTotal : 0;
-  const copayDue = isNhis ? Math.round(drugTotal * 0.10) : isHmo ? 0 : cartTotal;
-  const blockedTotal = isNhis ? nonDrugTotal : 0;
+  const coverage = isNhia ? Math.round(drugTotal * 0.9) : isHmo ? cartTotal : 0;
+  const copayDue = isNhia ? Math.round(drugTotal * 0.10) : isHmo ? 0 : cartTotal;
+  const blockedTotal = isNhia ? nonDrugTotal : 0;
 
   const stats = useMemo(() => {
     const paid = txns.filter((t) => String(t.status).toLowerCase() === "paid").reduce((s, t) => s + num(t.total), 0);
@@ -229,7 +229,7 @@ function BillingDashboard() {
       const nRes: any = await supabase.from("hospital_nhis_price_list").select("code, service_name, nhis_price, private_price").eq("hospital_id", hospitalId).ilike("service_name", "%" + first + "%").limit(20);
       if (!nRes.error && (nRes.data || []).length) {
         const hit = (nRes.data || []).find((r: Any) => String(r.service_name || "").toLowerCase().includes(term.toLowerCase())) || nRes.data[0];
-        price = Number(isNhis ? hit.nhis_price || hit.private_price || 0 : hit.private_price || hit.nhis_price || 0);
+        price = Number(isNhia ? hit.nhis_price || hit.private_price || 0 : hit.private_price || hit.nhis_price || 0);
         code = hit.code || "";
       }
       if (!price) {
@@ -249,8 +249,8 @@ function BillingDashboard() {
     if (!name) { toast.error("Enter the service name."); return; }
     if (price <= 0) { toast.error("Enter a price above 0."); return; }
     const payerNow = getPayerType(selected, payMode);
-    const copayPct = (payerNow === "nhis" && isDrugCategory(addForm.type)) ? 10 : 0;
-    if (payerNow === "nhis" && !isDrugCategory(addForm.type)) toast.info("NHIS: this " + addForm.type + " needs approval first. Added as PENDING APPROVAL - patient pays 0 now.");
+    const copayPct = (payerNow === "nhia" && isDrugCategory(addForm.type)) ? 10 : 0;
+    if (payerNow === "nhia" && !isDrugCategory(addForm.type)) toast.info("NHIA: this " + addForm.type + " needs approval first. Added as PENDING APPROVAL - patient pays 0 now.");
     if (payerNow === "hmo") toast.info("HMO: " + addForm.type + " is covered 100%. Patient pays 0.");
     const lineAmount = price * qty;
     setCart((prev) => [...prev, { item: name, sub: selected?.name || walkInName || "General", type: addForm.type, price, qty, hmo: copayPct, paid: 0, amount: lineAmount }]);
@@ -271,17 +271,17 @@ function BillingDashboard() {
       if (num(c.hmoCoverage) > 0) return s + num(c.hmoCoverage);
       if (c.coverage_percent != null && c.coverage_percent !== "") return s + line * (num(c.coverage_percent) / 100);
       if (payerForSave === "hmo") return s + line;
-      if (payerForSave === "nhis") return s + (isDrugCategory(c.type ?? c.category) ? Math.round(line * 0.9) : 0);
+      if (payerForSave === "nhia") return s + (isDrugCategory(c.type ?? c.category) ? Math.round(line * 0.9) : 0);
       return s;
     }, 0);
     const patientPays = Math.max(0, total - covered);
     if (!cart.length) { toast.error("Cart is empty. Add a service first."); return; }
-    if (blockedTotal > 0 && isNhis) {
+    if (blockedTotal > 0 && isNhia) {
       try {
-        const reqs = cart.filter((c: any) => !isDrugCategory(c.type)).map((c: any) => ({ hospital_id: hospitalId, patient_id: selected?.id || null, patient_name: selected?.name || walkInName || "", hmo_id: selected?.hmo || "", hmo_name: selected?.hmo || "", service_name: c.item, category: c.type, total_price: num(c.amount), patient_to_pay: 0, status: "pending", reason: "NHIS non-drug service requires pre-authorization" }));
+        const reqs = cart.filter((c: any) => !isDrugCategory(c.type)).map((c: any) => ({ hospital_id: hospitalId, patient_id: selected?.id || null, patient_name: selected?.name || walkInName || "", hmo_id: selected?.hmo || "", hmo_name: selected?.hmo || "", service_name: c.item, category: c.type, total_price: num(c.amount), patient_to_pay: 0, status: "pending", reason: "NHIA non-drug service requires pre-authorization" }));
         if (reqs.length) await (supabase as any).from("hmo_approval_requests").insert(reqs as any);
       } catch (e) { console.warn("approval req warn", e); }
-      toast.error("STOP: " + fmt(blockedTotal) + " in non-drug services needs NHIS approval first. Approval request sent. Only drugs can be paid now.");
+      toast.error("STOP: " + fmt(blockedTotal) + " in non-drug services needs NHIA approval first. Approval request sent. Only drugs can be paid now.");
       setTab("vetting");
       return;
     }
@@ -377,7 +377,7 @@ function BillingDashboard() {
     } catch (e: any) { toast.error(e?.message || "Could not update."); }
   };
 
-  const payerBadge = payerType === "nhis" ? "bg-blue-600 text-white" : payerType === "hmo" ? "bg-emerald-600 text-white" : "bg-slate-600 text-white";
+  const payerBadge = payerType === "nhia" ? "bg-blue-600 text-white" : payerType === "hmo" ? "bg-emerald-600 text-white" : "bg-slate-600 text-white";
 
   return (
     <div className="min-h-screen bg-slate-100 p-3 md:p-5">
@@ -385,7 +385,7 @@ function BillingDashboard() {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-blue-700 p-4 text-white">
           <div>
             <h1 className="text-2xl font-black">DCoramed | Healthcare Services Billing</h1>
-            <p className="text-sm text-blue-100">{hospitalName} - Invoices, copay, claims and vetting. NHIS drugs 10%, HMO 0%, Private 100%.</p>
+            <p className="text-sm text-blue-100">{hospitalName} - Invoices, copay, claims and vetting. NHIA drugs 10%, HMO 0%, Private 100%.</p>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" className="bg-white text-blue-700 hover:bg-blue-50" onClick={() => { void loadTxns(); void loadPatients(); }}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
@@ -419,7 +419,7 @@ function BillingDashboard() {
                       <div className="flex flex-wrap items-center gap-2 text-sm font-bold">Patient Selected <span className={"rounded-full px-2 py-0.5 text-[11px] font-black " + payerBadge}>PAYER: {selected ? payerType.toUpperCase() : "-"}</span></div>
                       <div className="text-xs text-slate-600">{selected ? selected.name + " | MRN: " + selected.mrn + " | HMO: " + (selected.hmo || "-") + " | Enrollee: " + (selected.hmoId || "-") + " | Payer: " + (selected.payer || "-") : walkInName ? "Walk-in: " + walkInName + " (Private)" : "Search and select a real patient above, or use Walk-in."}</div>
                       {selected && payerType === "hmo" ? <div className="mt-1 text-[11px] font-bold text-emerald-700">HMO - Patient pays 0. HMO covers 100%.</div> : null}
-                      {selected && payerType === "nhis" ? <div className="mt-1 text-[11px] font-bold text-blue-700">NHIS - Patient pays 10% of DRUGS only. Labs / Scans need approval.</div> : null}
+                      {selected && payerType === "nhia" ? <div className="mt-1 text-[11px] font-bold text-blue-700">NHIA - Patient pays 10% of DRUGS only. Labs / Scans need approval.</div> : null}
                       {(!selected || payerType === "private") && (selected || walkInName) ? <div className="mt-1 text-[11px] font-bold text-slate-700">Private - Patient pays 100%.</div> : null}
                     </div>
                     {selected ? <Button size="sm" variant="outline" className="ml-auto shrink-0" onClick={() => { setSelected(null); setQ(""); setPickedEncounterId(null); }}>Clear</Button> : null}
@@ -436,9 +436,9 @@ function BillingDashboard() {
                   <div className="mt-3 space-y-1 rounded-lg bg-slate-50 p-3 text-xs">
                     <div className="flex justify-between"><span>Cart Total</span><b>{fmt(cartTotal)}</b></div>
                     <div className="flex justify-between"><span>Drugs Total</span><b>{fmt(drugTotal)}</b></div>
-                    <div className="flex justify-between"><span>Non-Drug (NHIS Needs Approval)</span><b className={blockedTotal > 0 ? "text-red-600" : ""}>{fmt(blockedTotal)}</b></div>
-                    <div className="flex justify-between text-blue-700"><span>{payerType === "hmo" ? "HMO Coverage (100%)" : payerType === "nhis" ? "NHIS Coverage (90% drugs)" : "Coverage"}</span><b>{fmt(coverage)}</b></div>
-                    <div className="flex justify-between text-base font-black"><span>{payerType === "hmo" ? "Patient Pays (HMO = 0)" : payerType === "nhis" ? "Copay Due (NHIS Drugs 10% Only)" : "Patient Pays (Private 100%)"}</span><b>{fmt(copayDue)}</b></div>
+                    <div className="flex justify-between"><span>Non-Drug (NHIA Needs Approval)</span><b className={blockedTotal > 0 ? "text-red-600" : ""}>{fmt(blockedTotal)}</b></div>
+                    <div className="flex justify-between text-blue-700"><span>{payerType === "hmo" ? "HMO Coverage (100%)" : payerType === "nhia" ? "NHIA Coverage (90% drugs)" : "Coverage"}</span><b>{fmt(coverage)}</b></div>
+                    <div className="flex justify-between text-base font-black"><span>{payerType === "hmo" ? "Patient Pays (HMO = 0)" : payerType === "nhia" ? "Copay Due (NHIA Drugs 10% Only)" : "Patient Pays (Private 100%)"}</span><b>{fmt(copayDue)}</b></div>
                   </div>
                 </CardContent></Card>
 
@@ -456,7 +456,7 @@ function BillingDashboard() {
                   <div className="grid grid-cols-2 gap-2"><Button onClick={() => setAddOpen(true)} className="bg-blue-700 hover:bg-blue-800">ADD SERVICE</Button><Button onClick={() => setCopayOpen(true)} disabled={!cart.length} className="bg-amber-500 hover:bg-amber-600">APPLY CO-PAY</Button><Button onClick={() => void submitClaim()} disabled={saving || !cart.length} className="bg-violet-600 hover:bg-violet-700">CLAIM SUBMISSION</Button><Button variant="outline" onClick={() => setTab("transactions")}>ALL BILLING</Button></div>
                   <div><Label>Payment mode</Label><div className="mt-1 grid grid-cols-4 gap-1">{PAY_MODES.map((m) => <Button key={m} size="sm" variant={payMode === m ? "default" : "outline"} className={payMode === m ? "bg-blue-700 hover:bg-blue-800" : ""} onClick={() => setPayMode(m)}>{m === "Cash" ? <Banknote className="mr-1 h-3 w-3" /> : m === "Mobile" ? <Smartphone className="mr-1 h-3 w-3" /> : m === "Card" ? <CreditCard className="mr-1 h-3 w-3" /> : <ShieldCheck className="mr-1 h-3 w-3" />}{m}</Button>)}</div></div>
                   <Button onClick={() => void processPayment()} disabled={saving || !cart.length} className="w-full bg-emerald-600 py-3 hover:bg-emerald-700">{saving ? "Saving..." : "Process Payment - " + fmt(copayDue)}</Button>
-                  <p className="rounded-lg bg-blue-50 p-2 text-[11px] text-blue-800">NHIS: Drugs 10% copay, Non-drugs need approval. HMO: Patient pays 0, HMO covers 100%. Private: Pays 100%. Cash / Mobile / Card = Paid and saved. Claim = pending vetting and saved to claims.</p>
+                  <p className="rounded-lg bg-blue-50 p-2 text-[11px] text-blue-800">NHIA: Drugs 10% copay, Non-drugs need approval. HMO: Patient pays 0, HMO covers 100%. Private: Pays 100%. Cash / Mobile / Card = Paid and saved. Claim = pending vetting and saved to claims.</p>
                 </CardContent></Card>
 
                 <Card className="border-t-4 border-rose-600"><CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-rose-600" />Vetting Required</CardTitle></CardHeader><CardContent>
@@ -464,7 +464,7 @@ function BillingDashboard() {
                   <div className="mt-3 flex gap-2"><Button size="sm" className="flex-1 bg-rose-600 hover:bg-rose-700" onClick={() => setTab("vetting")}>Open Vetting</Button><Button size="sm" variant="outline" className="flex-1" onClick={() => navigate({ to: "/hospital-analytics" })}>Reporting</Button></div>
                 </CardContent></Card>
 
-                <Card className="bg-slate-900 text-white"><CardContent className="p-4"><div className="font-black">How copay works</div><ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-200"><li><b className="text-blue-300">NHIS:</b> 10% of drugs only. Labs, scans, consultation need approval.</li><li><b className="text-emerald-300">HMO:</b> 0%. HMO covers everything.</li><li><b className="text-white">Private:</b> 100% of everything.</li></ul></CardContent></Card>
+                <Card className="bg-slate-900 text-white"><CardContent className="p-4"><div className="font-black">How copay works</div><ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-200"><li><b className="text-blue-300">NHIA:</b> 10% of drugs only. Labs, scans, consultation need approval.</li><li><b className="text-emerald-300">HMO:</b> 0%. HMO covers everything.</li><li><b className="text-white">Private:</b> 100% of everything.</li></ul></CardContent></Card>
               </div>
             </div>
           </TabsContent>
@@ -482,14 +482,14 @@ function BillingDashboard() {
 
           <TabsContent value="vetting">
             <div className="space-y-3">
-              <Card className="border-t-4 border-amber-500"><CardHeader><CardTitle>NHIS Approval Requests - Non-drug services waiting for approval</CardTitle></CardHeader><CardContent>
+              <Card className="border-t-4 border-amber-500"><CardHeader><CardTitle>NHIA Approval Requests - Non-drug services waiting for approval</CardTitle></CardHeader><CardContent>
                 {approvals.length === 0 ? <p className="text-sm text-slate-500">No approval requests yet.</p> : (
                   <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Patient</TableHead><TableHead>Service</TableHead><TableHead>Category</TableHead><TableHead>Price</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>
                     {approvals.map((a) => <TableRow key={a.id}><TableCell>{a.patient_name || "-"}<div className="text-xs text-slate-500">{a.hmo_name || a.hmo_id || ""}</div></TableCell><TableCell>{a.service_name}</TableCell><TableCell>{a.category}</TableCell><TableCell>{fmt(a.total_price)}</TableCell><TableCell><Badge>{a.status}</Badge></TableCell><TableCell><div className="flex gap-1">{/pending/i.test(String(a.status || "")) ? <><Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => void updateApproval(a, "hmo_approval_requests", "approved")}><CheckCircle2 className="mr-1 h-3 w-3" />Approve</Button><Button size="sm" variant="outline" className="text-red-600" onClick={() => void updateApproval(a, "hmo_approval_requests", "rejected")}>Reject</Button></> : <span className="text-xs text-slate-500">Done</span>}</div></TableCell></TableRow>)}
                   </TableBody></Table></div>
                 )}
               </CardContent></Card>
-              <Card className="border-t-4 border-violet-600"><CardHeader><CardTitle>HMO / NHIS Claims</CardTitle></CardHeader><CardContent>
+              <Card className="border-t-4 border-violet-600"><CardHeader><CardTitle>HMO / NHIA Claims</CardTitle></CardHeader><CardContent>
                 {claims.length === 0 ? <p className="text-sm text-slate-500">No claims yet.</p> : (
                   <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Reference</TableHead><TableHead>Provider</TableHead><TableHead>Member</TableHead><TableHead>Amount</TableHead><TableHead>Status</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody>
                     {claims.map((c) => <TableRow key={c.id}><TableCell className="font-bold">{c.hmo_reference || String(c.id).slice(0, 8)}</TableCell><TableCell>{c.hmo_provider}</TableCell><TableCell>{c.member_number || "-"}</TableCell><TableCell>{fmt(c.amount_ngn)}</TableCell><TableCell><Badge>{c.status}</Badge></TableCell><TableCell>{/vetting|pending/i.test(String(c.status || "")) ? <div className="flex gap-1"><Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => void updateApproval(c, "hmo_claims", "approved")}>Approve</Button><Button size="sm" variant="outline" className="text-red-600" onClick={() => void updateApproval(c, "hmo_claims", "rejected")}>Reject</Button></div> : <span className="text-xs text-slate-500">Done</span>}</TableCell></TableRow>)}
@@ -505,10 +505,10 @@ function BillingDashboard() {
         <DialogContent className="max-w-md"><DialogHeader><DialogTitle>Add Service</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <div><Label>Service name</Label><Input value={addForm.name} onChange={(e) => setAddForm({ ...addForm, name: e.target.value })} placeholder="e.g. Full Blood Count" list="billing-services" /><datalist id="billing-services">{SERVICE_SUGGESTIONS.map((s) => <option key={s} value={s} />)}</datalist></div>
-            <div><Label>Category</Label><select value={addForm.type} onChange={(e) => setAddForm({ ...addForm, type: e.target.value })} className="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-sm">{CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}</select><p className="mt-1 text-xs text-slate-500">Only Drug counts as a drug for NHIS 10% copay. Everything else is non-drug.</p></div>
+            <div><Label>Category</Label><select value={addForm.type} onChange={(e) => setAddForm({ ...addForm, type: e.target.value })} className="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-sm">{CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}</select><p className="mt-1 text-xs text-slate-500">Only Drug counts as a drug for NHIA 10% copay. Everything else is non-drug.</p></div>
             <div className="grid grid-cols-2 gap-3"><div><Label>Unit price (N)</Label><Input type="number" value={addForm.price} onChange={(e) => setAddForm({ ...addForm, price: e.target.value })} placeholder="5000" /></div><div><Label>Quantity</Label><Input type="number" min="1" value={addForm.qty} onChange={(e) => setAddForm({ ...addForm, qty: e.target.value })} /></div></div>
             <Button type="button" variant="outline" className="w-full" disabled={priceSearching} onClick={() => void lookupPrice()}>{priceSearching ? "Finding..." : "Find tariff price"}</Button>
-            {addForm.name && addForm.price ? <div className="rounded bg-slate-50 p-2 text-xs">Line total: <b>{fmt(num(addForm.price) * Math.max(1, Math.floor(num(addForm.qty) || 1)))}</b> - {payerType === "nhis" && isDrugCategory(addForm.type) ? "NHIS copay 10% = " + fmt(Math.round(num(addForm.price) * Math.max(1, Math.floor(num(addForm.qty) || 1)) * 0.10)) : payerType === "hmo" ? "HMO covers 100% - patient pays 0" : payerType === "nhis" ? "NHIS non-drug - needs approval, patient pays 0 now" : "Private - patient pays full"}</div> : null}
+            {addForm.name && addForm.price ? <div className="rounded bg-slate-50 p-2 text-xs">Line total: <b>{fmt(num(addForm.price) * Math.max(1, Math.floor(num(addForm.qty) || 1)))}</b> - {payerType === "nhia" && isDrugCategory(addForm.type) ? "NHIA copay 10% = " + fmt(Math.round(num(addForm.price) * Math.max(1, Math.floor(num(addForm.qty) || 1)) * 0.10)) : payerType === "hmo" ? "HMO covers 100% - patient pays 0" : payerType === "nhia" ? "NHIA non-drug - needs approval, patient pays 0 now" : "Private - patient pays full"}</div> : null}
           </div>
           <DialogFooter><Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button><Button onClick={addToCart} className="bg-blue-700 hover:bg-blue-800">Add to Cart</Button></DialogFooter>
         </DialogContent>
@@ -522,7 +522,7 @@ function BillingDashboard() {
             <div className="flex justify-between"><span>Non-drug total</span><b>{fmt(nonDrugTotal)}</b></div>
             <div className="flex justify-between text-blue-700"><span>Covered by {payerType.toUpperCase()}</span><b>{fmt(coverage)}</b></div>
             <div className="flex justify-between text-base font-black"><span>Patient pays now</span><b>{fmt(copayDue)}</b></div>
-            {blockedTotal > 0 && isNhis ? <div className="rounded bg-red-50 p-2 text-xs font-bold text-red-700">BLOCKED: {fmt(blockedTotal)} in non-drug services needs NHIS approval first. Only drugs can be paid now.</div> : null}
+            {blockedTotal > 0 && isNhia ? <div className="rounded bg-red-50 p-2 text-xs font-bold text-red-700">BLOCKED: {fmt(blockedTotal)} in non-drug services needs NHIA approval first. Only drugs can be paid now.</div> : null}
             {isHmo ? <div className="rounded bg-emerald-50 p-2 text-xs font-bold text-emerald-700">HMO - Patient pays 0. HMO covers {fmt(coverage)} (100%).</div> : null}
           </div>
           <DialogFooter><Button variant="outline" onClick={() => setCopayOpen(false)}>Close</Button><Button onClick={() => { setCopayOpen(false); void processPayment(); }} disabled={!cart.length} className="bg-emerald-600 hover:bg-emerald-700">Process Payment</Button></DialogFooter>
@@ -531,7 +531,7 @@ function BillingDashboard() {
 
       <Dialog open={walkInOpen} onOpenChange={setWalkInOpen}>
         <DialogContent className="max-w-md"><DialogHeader><DialogTitle>Walk-in Billing</DialogTitle></DialogHeader>
-          <div><Label>Walk-in name</Label><Input value={walkInName} onChange={(e) => setWalkInName(e.target.value)} placeholder="Full name of walk-in patient" /><p className="mt-1 text-xs text-slate-500">Walk-in bills as Private (100%). Pick a registered patient for NHIS / HMO billing.</p></div>
+          <div><Label>Walk-in name</Label><Input value={walkInName} onChange={(e) => setWalkInName(e.target.value)} placeholder="Full name of walk-in patient" /><p className="mt-1 text-xs text-slate-500">Walk-in bills as Private (100%). Pick a registered patient for NHIA / HMO billing.</p></div>
           <DialogFooter><Button variant="outline" onClick={() => setWalkInOpen(false)}>Cancel</Button><Button onClick={() => { if (!walkInName.trim()) { toast.error("Enter the walk-in name."); return; } setSelected(null); setWalkInOpen(false); }} className="bg-blue-700 hover:bg-blue-800">Use Walk-in</Button></DialogFooter>
         </DialogContent>
       </Dialog>

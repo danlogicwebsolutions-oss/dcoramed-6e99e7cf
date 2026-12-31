@@ -10,7 +10,7 @@
 // "/hospital-surgical-ot" to ROLE_ALLOW in _authenticated.tsx for the roles that
 // should open it, same as /hospital-admissions and /hospital-cssd.
 // No backend changes needed beyond running hospital-surgical-ot.sql once.
-// Billing rule kept: Private pays 100 percent, HMO needs vetting, NHIS copay
+// Billing rule kept: Private pays 100 percent, HMO needs vetting, NHIA copay
 // defaults to 10 percent. Payment never blocks the OT team from working.
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -50,7 +50,7 @@ type Any = Record<string, any>;
 const OT_ROOMS = ["OT 1", "OT 2", "OT 3", "Minor OT", "Labour Theatre"];
 const URGENCIES = ["Elective", "Urgent", "Emergency"];
 const ANAESTHESIA_TYPES = ["General", "Spinal", "Local", "Sedation", "Epidural", "Regional", "None"];
-const PAYER_TYPES = ["Private", "HMO", "NHIS"];
+const PAYER_TYPES = ["Private", "HMO", "NHIA"];
 const PROCEDURE_SUGGESTIONS = [
   "Appendectomy", "Herniorrhaphy (Hernia Repair)", "Caesarean Section", "Myomectomy",
   "Hysterectomy", "Exploratory Laparotomy", "Wound Debridement and Suturing",
@@ -116,7 +116,7 @@ function fmtDay(iso?: string | null) { if (!iso) return "-"; const d = new Date(
 function fmtTime(iso?: string | null) { if (!iso) return ""; try { return new Date(iso).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } }
 function fmtMoney(n: any) { const v = Number(n || 0); return "N" + v.toLocaleString("en-NG"); }
 function calcAge(dob?: string | null) { if (!dob) return "-"; try { const d = new Date(dob); const now = new Date(); let a = now.getFullYear() - d.getFullYear(); const m = now.getMonth() - d.getMonth(); if (m < 0 || (m === 0 && now.getDate() < d.getDate())) a--; return String(a); } catch { return "-"; } }
-function payerOf(r: Any) { const p = String(r?.payer_type || r?.patient?.payer_type || "").toLowerCase(); if (p.includes("nhis")) return "NHIS"; if (p.includes("hmo")) return "HMO"; if (p) return p.toUpperCase(); if (r?.patient?.hmo_name) return "HMO"; if (r?.patient?.nhis_id) return "NHIS"; return "Private"; }
+function payerOf(r: Any) { const p = String(r?.payer_type || r?.patient?.payer_type || "").toLowerCase(); if (p.includes("nhia")) return "NHIA"; if (p.includes("hmo")) return "HMO"; if (p) return p.toUpperCase(); if (r?.patient?.hmo_name) return "HMO"; if (r?.patient?.nhis_id) return "NHIA"; return "Private"; }
 function nameOf(r: Any) { return r?.patient_name || r?.patient?.full_name || "-"; }
 function mrnOf(r: Any) { return r?.mrn || r?.patient?.mrn || "-"; }
 function whoProgress(checks: Any[], caseId: string, phase?: string) {
@@ -245,7 +245,7 @@ function HospitalSurgicalOt() {
     setPickedPatient(p);
     setPatientResults([]);
     setPatientSearch(p.full_name + " (" + p.mrn + ")");
-    const payer = String(p.payer_type || "").toLowerCase().includes("nhis") ? "NHIS" : String(p.payer_type || "").toLowerCase().includes("hmo") ? "HMO" : "Private";
+    const payer = String(p.payer_type || "").toLowerCase().includes("nhia") ? "NHIA" : String(p.payer_type || "").toLowerCase().includes("hmo") ? "HMO" : "Private";
     setBookForm((f) => ({ ...f, payer_type: payer, hmo_name: p.hmo_name || "" }));
     try {
       const enc: any = await supabase.from("hospital_encounters").select("id, diagnosis, diagnosis_code, chief_complaint").eq("hospital_id", hospitalId).eq("hospital_patient_id", p.id).eq("status", "open").order("created_at", { ascending: false }).limit(1).maybeSingle();
@@ -266,7 +266,7 @@ function HospitalSurgicalOt() {
       const nRes: any = await supabase.from("hospital_nhis_price_list").select("code, service_name, nhis_price, private_price").eq("hospital_id", hospitalId).ilike("service_name", "%" + first + "%").limit(20);
       if (!nRes.error && (nRes.data || []).length) {
         const hit = (nRes.data || []).find((r: Any) => String(r.service_name || "").toLowerCase().includes(term.toLowerCase())) || nRes.data[0];
-        price = Number(bookForm.payer_type === "NHIS" ? hit.nhis_price || hit.private_price || 0 : hit.private_price || hit.nhis_price || 0);
+        price = Number(bookForm.payer_type === "NHIA" ? hit.nhis_price || hit.private_price || 0 : hit.private_price || hit.nhis_price || 0);
         code = hit.code || "";
       }
       if (!price) {
@@ -293,7 +293,7 @@ function HospitalSurgicalOt() {
     setBookBusy(true);
     try {
       const price = Number(bookForm.price || 0);
-      const copayPct = bookForm.payer_type === "NHIS" ? 10 : bookForm.payer_type === "HMO" ? 0 : 100;
+      const copayPct = bookForm.payer_type === "NHIA" ? 10 : bookForm.payer_type === "HMO" ? 0 : 100;
       const otNo = nextOtNo();
       const payload: Any = {
         hospital_id: hospitalId, ot_no: otNo,
@@ -494,7 +494,7 @@ function HospitalSurgicalOt() {
                             <TableRow key={r.id}>
                               <TableCell className="font-black">{r.ot_no}<div className="text-xs font-normal text-slate-500">{r.urgency}</div></TableCell>
                               <TableCell><div className="font-bold">{nameOf(r)}</div><div className="text-xs text-slate-500">{mrnOf(r)} - Age {calcAge(r.date_of_birth || r.patient?.date_of_birth)}</div><div className="text-xs text-slate-500">{r.phone || r.patient?.phone || ""}</div></TableCell>
-                              <TableCell><div className="font-semibold">{r.procedure_name}</div><div className="text-xs text-slate-500">{r.diagnosis || ""}</div><div className="text-xs font-bold">{fmtMoney(r.price)} {r.payer_type === "NHIS" ? "(Copay " + fmtMoney(r.copay_amount) + ")" : ""}</div></TableCell>
+                              <TableCell><div className="font-semibold">{r.procedure_name}</div><div className="text-xs text-slate-500">{r.diagnosis || ""}</div><div className="text-xs font-bold">{fmtMoney(r.price)} {r.payer_type === "NHIA" ? "(Copay " + fmtMoney(r.copay_amount) + ")" : ""}</div></TableCell>
                               <TableCell><div>{fmtDay(r.scheduled_date)} {String(r.scheduled_time || "").slice(0, 5)}</div><div className="text-xs text-slate-500">{r.ot_room} - {r.estimated_duration_min || 60} min</div></TableCell>
                               <TableCell><div className="text-sm">{r.surgeon_name}</div><div className="text-xs text-slate-500">Anaes: {r.anaesthetist_name || "-"}</div></TableCell>
                               <TableCell><Badge>{payerOf(r)}</Badge><div className="mt-1 text-xs text-slate-500">{r.nhis_vetting_status || ""}</div></TableCell>
@@ -602,9 +602,9 @@ function HospitalSurgicalOt() {
               <div><Label>Scheduled date</Label><Input type="date" value={bookForm.scheduled_date} onChange={(e) => setBookForm({ ...bookForm, scheduled_date: e.target.value })} /></div>
               <div><Label>Scheduled time</Label><Input type="time" value={bookForm.scheduled_time} onChange={(e) => setBookForm({ ...bookForm, scheduled_time: e.target.value })} /></div>
               <div><Label>Est. duration (min)</Label><Input type="number" value={bookForm.estimated_duration_min} onChange={(e) => setBookForm({ ...bookForm, estimated_duration_min: e.target.value })} /></div>
-              <div><Label>HMO name (if HMO / NHIS)</Label><Input value={bookForm.hmo_name} onChange={(e) => setBookForm({ ...bookForm, hmo_name: e.target.value })} placeholder="e.g. NHIS, AXA Mansard" /></div>
+              <div><Label>HMO name (if HMO / NHIA)</Label><Input value={bookForm.hmo_name} onChange={(e) => setBookForm({ ...bookForm, hmo_name: e.target.value })} placeholder="e.g. NHIA, AXA Mansard" /></div>
             </div>
-            <div><Label>Price (N)</Label><div className="flex gap-2"><Input type="number" value={bookForm.price} onChange={(e) => setBookForm({ ...bookForm, price: e.target.value })} placeholder="0" /><Button type="button" variant="outline" disabled={priceSearching} onClick={() => void lookupPrice()}>{priceSearching ? "Finding..." : "Find tariff price"}</Button></div><p className="text-xs text-slate-500">NHIS copay defaults to 10 percent. HMO needs vetting. Private pays full price.</p></div>
+            <div><Label>Price (N)</Label><div className="flex gap-2"><Input type="number" value={bookForm.price} onChange={(e) => setBookForm({ ...bookForm, price: e.target.value })} placeholder="0" /><Button type="button" variant="outline" disabled={priceSearching} onClick={() => void lookupPrice()}>{priceSearching ? "Finding..." : "Find tariff price"}</Button></div><p className="text-xs text-slate-500">NHIA copay defaults to 10 percent. HMO needs vetting. Private pays full price.</p></div>
             <div><Label>Notes</Label><Textarea value={bookForm.notes} onChange={(e) => setBookForm({ ...bookForm, notes: e.target.value })} placeholder="Pre-op notes, allergies, special instructions..." /></div>
           </div>
           <DialogFooter><Button variant="outline" onClick={() => setBookOpen(false)}>Close</Button><Button disabled={bookBusy} onClick={() => void createCase()} className="bg-blue-700 hover:bg-blue-800">{bookBusy ? "Booking..." : "Book Surgery"}</Button></DialogFooter>
@@ -616,7 +616,7 @@ function HospitalSurgicalOt() {
           <DialogHeader><DialogTitle>{detail?.ot_no} - {detail ? nameOf(detail) : ""}</DialogTitle></DialogHeader>
           {detail ? (
             <div className="space-y-3 text-sm">
-              <div className="grid grid-cols-2 gap-2"><div><b>Patient:</b> {nameOf(detail)} ({mrnOf(detail)})</div><div><b>Age / Gender:</b> {calcAge(detail.date_of_birth || detail.patient?.date_of_birth)} / {detail.gender || detail.patient?.gender || "-"}</div><div><b>Phone:</b> {detail.phone || detail.patient?.phone || "-"}</div><div><b>Payer:</b> {payerOf(detail)} {detail.hmo_name ? "(" + detail.hmo_name + ")" : ""}</div><div><b>Procedure:</b> {detail.procedure_name} {detail.procedure_code ? "(" + detail.procedure_code + ")" : ""}</div><div><b>Diagnosis:</b> {detail.diagnosis || "-"}</div><div><b>Date / Room:</b> {fmtDay(detail.scheduled_date)} {String(detail.scheduled_time || "").slice(0, 5)} - {detail.ot_room}</div><div><b>Urgency:</b> {detail.urgency}</div><div><b>Surgeon:</b> {detail.surgeon_name}</div><div><b>Anaesthetist:</b> {detail.anaesthetist_name || "-"}</div><div><b>Anaesthesia:</b> {detail.anaesthesia_type}</div><div><b>Team:</b> Asst {detail.assistant_surgeon || "-"} / Scrub {detail.scrub_nurse || "-"} / Circulating {detail.circulating_nurse || "-"}</div><div><b>Price:</b> {fmtMoney(detail.price)} {detail.payer_type === "NHIS" ? "- Copay " + fmtMoney(detail.copay_amount) : ""}</div><div><b>Payment:</b> {detail.payment_status || "-"}</div><div><b>Vetting:</b> {detail.nhis_vetting_status || "-"}</div><div><b>Status:</b> {String(detail.status || "").replace(/_/g, " ")}</div></div>
+              <div className="grid grid-cols-2 gap-2"><div><b>Patient:</b> {nameOf(detail)} ({mrnOf(detail)})</div><div><b>Age / Gender:</b> {calcAge(detail.date_of_birth || detail.patient?.date_of_birth)} / {detail.gender || detail.patient?.gender || "-"}</div><div><b>Phone:</b> {detail.phone || detail.patient?.phone || "-"}</div><div><b>Payer:</b> {payerOf(detail)} {detail.hmo_name ? "(" + detail.hmo_name + ")" : ""}</div><div><b>Procedure:</b> {detail.procedure_name} {detail.procedure_code ? "(" + detail.procedure_code + ")" : ""}</div><div><b>Diagnosis:</b> {detail.diagnosis || "-"}</div><div><b>Date / Room:</b> {fmtDay(detail.scheduled_date)} {String(detail.scheduled_time || "").slice(0, 5)} - {detail.ot_room}</div><div><b>Urgency:</b> {detail.urgency}</div><div><b>Surgeon:</b> {detail.surgeon_name}</div><div><b>Anaesthetist:</b> {detail.anaesthetist_name || "-"}</div><div><b>Anaesthesia:</b> {detail.anaesthesia_type}</div><div><b>Team:</b> Asst {detail.assistant_surgeon || "-"} / Scrub {detail.scrub_nurse || "-"} / Circulating {detail.circulating_nurse || "-"}</div><div><b>Price:</b> {fmtMoney(detail.price)} {detail.payer_type === "NHIA" ? "- Copay " + fmtMoney(detail.copay_amount) : ""}</div><div><b>Payment:</b> {detail.payment_status || "-"}</div><div><b>Vetting:</b> {detail.nhis_vetting_status || "-"}</div><div><b>Status:</b> {String(detail.status || "").replace(/_/g, " ")}</div></div>
               <div><b>WHO:</b> SIGN IN {whoProgress(checks, detail.id, "sign_in").done}/{whoProgress(checks, detail.id, "sign_in").total} - TIME OUT {whoProgress(checks, detail.id, "time_out").done}/{whoProgress(checks, detail.id, "time_out").total} - SIGN OUT {whoProgress(checks, detail.id, "sign_out").done}/{whoProgress(checks, detail.id, "sign_out").total}</div>
               <div><b>Timeline:</b> Anaesthesia {detail.anaesthesia_started_at ? fmtDay(detail.anaesthesia_started_at) + " " + fmtTime(detail.anaesthesia_started_at) : "-"} / Surgery {detail.surgery_started_at ? fmtTime(detail.surgery_started_at) : "-"} to {detail.surgery_ended_at ? fmtTime(detail.surgery_ended_at) : "-"}</div>
               <div><b>Operation notes:</b> {detail.operation_notes || "-"}</div>

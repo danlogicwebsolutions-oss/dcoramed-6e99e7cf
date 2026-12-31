@@ -1,6 +1,6 @@
 // BUILD-MARKER-2026-12-13-SIDEBAR-FIXED
 // app-sidebar.tsx - FIXED FLAT SINGLE-GROUP MENUS + NO-DIAGNOSTICS-DROPDOWN
-// FIX 2026-12-13: Lab / Nurse / NHIS / Desk / Facility / Admin / HMO single-group menus now render flat.
+// FIX 2026-12-13: Lab / Nurse / NHIA / Desk / Facility / Admin / HMO single-group menus now render flat.
 // Before, only hospital_doctor + lab were flat, so other single-group workspaces hid their links behind a collapsed dropdown header.
 // Added MENUS / ROLE_ICON fallback so an unknown key can never crash the sidebar. No links, routes, or roles changed.
 // Keep this file in src/components/ - NEVER inside src/routes/, or TanStack will try to parse it as a route file.
@@ -75,14 +75,14 @@ const MENUS: Record<string, Group[]> = {
       { title: "📜 Dispense History", to: "/hospital-pharmacy", search: { tab: "history" }, icon: ScrollText },
     ]},
   ],
-  // ===== NHIS WORKSPACE — Front Desk + Billing + Patients + Captured + Register ALL TOGETHER =====
+  // ===== NHIA WORKSPACE — Front Desk + Billing + Patients + Captured + Register ALL TOGETHER =====
   hospital_nhis_workspace: [
-    { label: "NHIS / HMO Workspace", items: [
-      { title: "🏥 NHIS Front Desk", to: "/hospital-nhis-desk", search: { tab: "frontdesk" }, icon: ClipboardList },
+    { label: "NHIA / HMO Workspace", items: [
+      { title: "🏥 NHIA Front Desk", to: "/hospital-nhis-desk", search: { tab: "frontdesk" }, icon: ClipboardList },
       { title: "📊 Dashboard", to: "/hospital-nhis-desk", search: { tab: "dashboard" }, icon: LayoutDashboard },
       { title: "Staff Chat", to: "/hospital-staff-chat", icon: MessageSquare, showOnlineDot: true },
       { title: "🔍 Vetting (Real Queue)", to: "/hospital-nhis-desk", search: { tab: "vetting" }, icon: ShieldCheck },
-      { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" }, icon: Users },
+      { title: "👥 NHIA / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" }, icon: Users },
       { title: "💉 Treatments", to: "/hospital-nhis-desk", search: { tab: "treatments" }, icon: ClipboardList },
       { title: "📜 Approval History", to: "/hospital-nhis-desk", search: { tab: "history" }, icon: ScrollText },
       { title: "🧾 Captured Bills", to: "/hospital-nhis-desk", search: { tab: "captured" }, icon: Receipt },
@@ -135,14 +135,14 @@ const MENUS: Record<string, Group[]> = {
       { title: "Payroll PAYE", to: "/hospital-payroll", icon: Wallet },
       { title: "Analytics BI", to: "/hospital-analytics", icon: BarChart3 },
       { title: "Wholesale Emzor", to: "/hospital-wholesale", icon: Package },
-      { title: "Billing HMO/NHIS", to: "/hospital-billing-hmo", icon: Receipt },
+      { title: "Billing HMO/NHIA", to: "/hospital-billing-hmo", icon: Receipt },
       { title: "Billing Bulk HMO", to: "/hospital-billing-bulk", icon: Receipt },
       { title: "Drug Store", to: "/hospital-inventory", icon: Boxes },
       { title: "Accounts & Finance", to: "/hospital-accounts", icon: Calculator },
       { title: "Billing Dashboard", to: "/hospital-billing", icon: LayoutDashboard },
-      { title: "🏥 NHIS Front Desk", to: "/hospital-nhis-desk", search: { tab: "frontdesk" }, icon: ClipboardList },
-      { title: "NHIS Desk", to: "/hospital-nhis-desk", icon: LayoutDashboard },
-      { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" }, icon: Users },
+      { title: "🏥 NHIA Front Desk", to: "/hospital-nhis-desk", search: { tab: "frontdesk" }, icon: ClipboardList },
+      { title: "NHIA Desk", to: "/hospital-nhis-desk", icon: LayoutDashboard },
+      { title: "👥 NHIA / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" }, icon: Users },
       { title: "📜 Approval History", to: "/hospital-nhis-desk", search: { tab: "history" }, icon: ScrollText },
       { title: "🧾 Captured Bills", to: "/hospital-nhis-desk", search: { tab: "captured" }, icon: Receipt },
       { title: "💉 Treatments", to: "/hospital-nhis-desk", search: { tab: "treatments" }, icon: ClipboardList },
@@ -163,9 +163,9 @@ const MENUS: Record<string, Group[]> = {
       { title: "CSSD Sterile", to: "/hospital-cssd", icon: Snowflake },
       { title: "Billing", to: "/hospital-billing", icon: Calculator, isDropdown: true, options: [
         { title: "Billing Dashboard", to: "/hospital-billing" },
-        { title: "🏥 NHIS Front Desk", to: "/hospital-nhis-desk", search: { tab: "frontdesk" } },
-        { title: "NHIS & HMO Vetting", to: "/hospital-nhis-vetting" },
-        { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" } },
+        { title: "🏥 NHIA Front Desk", to: "/hospital-nhis-desk", search: { tab: "frontdesk" } },
+        { title: "NHIA & HMO Vetting", to: "/hospital-nhis-vetting" },
+        { title: "👥 NHIA / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" } },
         { title: "💉 Treatments", to: "/hospital-nhis-desk", search: { tab: "treatments" } },
         { title: "📜 Approval History", to: "/hospital-nhis-desk", search: { tab: "history" } },
         { title: "🧾 Captured Bills", to: "/hospital-nhis-desk", search: { tab: "captured" } },
@@ -181,18 +181,18 @@ const MENUS: Record<string, Group[]> = {
     ]},
   ],
   hospital_nhis: [
-    { label: "NHIS / HMO", items: [
-      { title: "🏥 NHIS Front Desk", to: "/hospital-nhis-desk", search: { tab: "frontdesk" }, icon: ClipboardList },
+    { label: "NHIA / HMO", items: [
+      { title: "🏥 NHIA Front Desk", to: "/hospital-nhis-desk", search: { tab: "frontdesk" }, icon: ClipboardList },
       { title: "Staff Chat", to: "/hospital-staff-chat", icon: MessageSquare, showOnlineDot: true },
-      { title: "📊 NHIS Desk Dashboard", to: "/hospital-nhis-desk", search: { tab: "dashboard" }, icon: LayoutDashboard },
+      { title: "📊 NHIA Desk Dashboard", to: "/hospital-nhis-desk", search: { tab: "dashboard" }, icon: LayoutDashboard },
       { title: "🔍 Vetting (Real Queue)", to: "/hospital-nhis-desk", search: { tab: "vetting" }, icon: ShieldCheck },
-      { title: "👥 NHIS / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" }, icon: Users },
+      { title: "👥 NHIA / HMO Patients", to: "/hospital-nhis-desk", search: { tab: "patients" }, icon: Users },
       { title: "💉 Treatments", to: "/hospital-nhis-desk", search: { tab: "treatments" }, icon: ClipboardList },
       { title: "📜 Approval History", to: "/hospital-nhis-desk", search: { tab: "history" }, icon: ScrollText },
       { title: "🧾 Captured Bills", to: "/hospital-nhis-desk", search: { tab: "captured" }, icon: Receipt },
       { title: "➕ Register Patient", to: "/hospital-nhis-desk", search: { tab: "register" }, icon: Users },
-      { title: "NHIS Front Desk (Reception)", to: "/hospital-reception", icon: ClipboardList },
-      { title: "NHIS & HMO Vetting", to: "/hospital-nhis-vetting", icon: Calculator },
+      { title: "NHIA Front Desk (Reception)", to: "/hospital-reception", icon: ClipboardList },
+      { title: "NHIA & HMO Vetting", to: "/hospital-nhis-vetting", icon: Calculator },
       { title: "Pending Vetting", to: "/hospital-nhis-vetting", icon: Receipt },
       { title: "HMO Tariffs Ultimate", to: "/hmo-tariffs", icon: Wallet },
     ]},
@@ -315,11 +315,11 @@ export function AppSidebar() {
   if (pathname === "/hospital-pharmacy" || pathname.startsWith("/hospital-pharmacy")) key = "hospital_pharmacy";
   if (pathname === "/hospital-nhis-desk" || pathname.startsWith("/hospital-nhis-desk")) key = "hospital_nhis_workspace";
   const isPharmacy = key === "hospital_pharmacy";
-  const isNhis = key === "hospital_nhis_workspace";
-  const isFlatWorkspace = isPharmacy || isNhis;
+  const isNhia = key === "hospital_nhis_workspace";
+  const isFlatWorkspace = isPharmacy || isNhia;
   const allowedItem = () => true;
   // FIX 2026-12-13: single-group workspaces render FLAT (no dropdown header hiding the links).
-  // Generalises the earlier lab-only fix (doctor + lab) to nurse / NHIS / desk / facility / admin / hmo.
+  // Generalises the earlier lab-only fix (doctor + lab) to nurse / NHIA / desk / facility / admin / hmo.
   // Multi-group menus (patient, doctor, hospital) keep their dropdown groups.
   const FLAT_KEYS = new Set(["hospital_doctor", "hospital_nurse", "hospital_nhis", "hospital_desk", "lab", "facility", "admin", "hmo", "nurse"]);
   const groups = (MENUS[key] ?? MENUS.patient).map(group => ({ ...group, items: group.items.filter(allowedItem).map(item => ({ ...item, options: item.options?.filter(allowedItem) })) })).filter(group => group.items.length > 0);
@@ -360,7 +360,7 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent className="gap-1 py-2">
         {isFlatWorkspace ? (
-          <SidebarGroup className="py-1.5"><SidebarGroupLabel className="px-3 text-[11px] font-black uppercase tracking-widest">{isNhis ? "NHIS / HMO Workspace" : "Pharmacy Workspace"}</SidebarGroupLabel><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => (<MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} searchTab={searchTab} isOnline={isOnline} />))}</SidebarMenu></SidebarGroupContent></SidebarGroup>
+          <SidebarGroup className="py-1.5"><SidebarGroupLabel className="px-3 text-[11px] font-black uppercase tracking-widest">{isNhia ? "NHIA / HMO Workspace" : "Pharmacy Workspace"}</SidebarGroupLabel><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => (<MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} searchTab={searchTab} isOnline={isOnline} />))}</SidebarMenu></SidebarGroupContent></SidebarGroup>
         ) : FLAT_KEYS.has(key) ? (
           <SidebarGroup className="py-1.5"><SidebarGroupContent><SidebarMenu className="gap-1 px-2">{groups.flatMap((g) => g.items).map((item) => <MenuItemWithDropdown key={item.title} item={item} active={isActive(item)} collapsed={collapsed} pathname={pathname} searchTab={searchTab} isOnline={isOnline} />)}</SidebarMenu></SidebarGroupContent></SidebarGroup>
         ) : (

@@ -12,7 +12,7 @@ function ApiIntegrationsPage() {
   const [logs, setLogs] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [testId, setTestId] = useState('')
-  const [testProvider, setTestProvider] = useState('NHIS')
+  const [testProvider, setTestProvider] = useState('NHIA')
   const [testResult, setTestResult] = useState('')
 
   const load = async () => {
@@ -58,7 +58,7 @@ function ApiIntegrationsPage() {
           <select value={testProvider} onChange={e => setTestProvider(e.target.value)} className="border rounded px-3 py-2 text-sm">
             {rows.map(r => <option key={r.id} value={r.provider}>{r.provider}</option>)}
           </select>
-          <input value={testId} onChange={e => setTestId(e.target.value)} placeholder="Enrollee ID e.g. NHIS12345" className="border rounded px-3 py-2 text-sm flex-1" />
+          <input value={testId} onChange={e => setTestId(e.target.value)} placeholder="Enrollee ID e.g. NHIA12345" className="border rounded px-3 py-2 text-sm flex-1" />
           <button onClick={testEligibility} className="bg-blue-600 text-white px-4 py-2 rounded text-sm font-bold">Check Eligibility</button>
         </div>
         {testResult && <pre className="bg-slate-900 text-green-300 p-3 rounded text-xs overflow-auto">{testResult}</pre>}

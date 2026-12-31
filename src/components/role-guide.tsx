@@ -61,7 +61,7 @@ export const GUIDES: Record<string, Guide> = {
   ] },
   // Hospital desk job roles
   receptionist: { title: "Reception guide", steps: [
-    "Search for a returning patient by name or file number, or register a new one (Private or NHIS/HMO).",
+    "Search for a returning patient by name or file number, or register a new one (Private or NHIA/HMO).",
     "Raise the registration/consultation bill and record payment (Cash, Transfer or POS).",
     "Once paid (HMO patients skip this), click 'Send to triage'.",
   ] },
@@ -72,15 +72,15 @@ export const GUIDES: Record<string, Guide> = {
   doctor_desk: { title: "Doctor workstation guide", steps: [
     "Open the next patient in your queue and review vitals and history.",
     "Add coded diagnoses, order lab tests or scans, prescribe medicines, injections or oxygen.",
-    "Orders go to the cashier or NHIS desk first, then to the right department automatically.",
+    "Orders go to the cashier or NHIA desk first, then to the right department automatically.",
   ] },
   lab_scientist: { title: "Lab guide", steps: ["Your worklist only shows paid or HMO-approved lab tests.", "Open a test, choose the results from the options and save — the doctor sees them at once."] },
   radiographer: { title: "Radiology guide", steps: ["Your worklist only shows paid or approved scans.", "Open a scan request, enter the findings/impression and save."] },
   pharmacist: { title: "Pharmacy desk guide", steps: ["Click 'Prepare bill' on a prescription (price comes from the drug store).", "Dispense once the cashier marks it paid — stock is deducted automatically.", "Manage drugs and cylinders in Drug Store and Oxygen Therapy."] },
-  cashier: { title: "Cashier guide", steps: ["Cashier & NHIS Vetting → Payments lists everything waiting to be paid.", "Record full or part payment; the order is released to its department.", "Oxygen bills are paid under Oxygen Therapy → Billing."] },
+  cashier: { title: "Cashier guide", steps: ["Cashier & NHIA Vetting → Payments lists everything waiting to be paid.", "Record full or part payment; the order is released to its department.", "Oxygen bills are paid under Oxygen Therapy → Billing."] },
   billing_officer: { title: "Billing officer guide", steps: ["Take payments on the Cashier desk and view HMO claims on the accounts page."] },
-  nhis_billing_officer: { title: "NHIS billing guide", steps: ["Approvals tab: enter the pre-authorization code and co-pay %, then 'Approve & route'.", "Oxygen bills for HMO patients are vetted under Oxygen Therapy → Billing.", "Record HMO claims and payments in Accounts → HMO receivables."] },
-  nhis_front_desk: { title: "NHIS front desk guide", steps: ["Register NHIS/HMO patients with HMO, enrollee ID and plan.", "HMO patients go to triage without a bill."] },
+  nhis_billing_officer: { title: "NHIA billing guide", steps: ["Approvals tab: enter the pre-authorization code and co-pay %, then 'Approve & route'.", "Oxygen bills for HMO patients are vetted under Oxygen Therapy → Billing.", "Record HMO claims and payments in Accounts → HMO receivables."] },
+  nhis_front_desk: { title: "NHIA front desk guide", steps: ["Register NHIA/HMO patients with HMO, enrollee ID and plan.", "HMO patients go to triage without a bill."] },
   accountant: { title: "Accountant guide", steps: ["Accounts → Profit & loss: pick dates to see income, expenses and net profit.", "Record every expense with type, department and vendor.", "Export CSVs for your books."] },
   records_officer: { title: "Records guide", steps: ["Find patients by name or file number and keep their details up to date."] },
 };

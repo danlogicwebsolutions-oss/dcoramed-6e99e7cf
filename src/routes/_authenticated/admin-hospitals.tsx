@@ -49,7 +49,7 @@ export interface Provider {
 }
 
 const MODULES = [
-  ["has_private_emr", "Private EMR"], ["has_hmo_emr", "HMO / NHIS"], ["has_telemedicine", "Telemedicine"],
+  ["has_private_emr", "Private EMR"], ["has_hmo_emr", "HMO / NHIA"], ["has_telemedicine", "Telemedicine"],
   ["has_oxygen_management", "Oxygen"], ["has_injection_portal", "Injection & IV"], ["has_accounting_suite", "Accounting"],
 ] as const;
 

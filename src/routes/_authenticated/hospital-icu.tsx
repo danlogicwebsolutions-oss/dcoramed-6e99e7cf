@@ -421,7 +421,7 @@ function ICUPage() {
 
   return (
     <HospitalPortalShell ctx={ctx} title="Intensive Care Unit" description="Critical care — ICU, HDU, PICU, NICU, CCU, Neuro, Burns and Isolation units."
-      allowed={["hospital_admin", "platform_admin", "doctor", "nurse", "icu_nurse", "cashier", "billing_officer", "receptionist", "front_desk", "hospital_staff", "nhis_officer", "hospital_it"]}>
+      allowed={["hospital_admin", "platform_admin", "doctor", "nurse", "icu_nurse", "cashier", "reception_cashier", "billing_officer", "receptionist", "front_desk", "hospital_staff", "nhis_officer", "hospital_it"]}>
       <div className="w-full bg-[#FFF7F7] rounded-2xl p-2 sm:p-3">
         {/* Header */}
         <div className="bg-[#7F1D1D] rounded-2xl px-4 py-4 text-white">
@@ -579,7 +579,7 @@ function ICUPage() {
                       <b>{p.full_name}</b> • {p.mrn || "—"} • {ageOf(p.date_of_birth)} • {p.gender || "—"}<br />
                       <span className="text-gray-500">{p.phone || ""} • {p.payer_type || "private"} {p.hmo_name || p.hmo_provider || ""}</span>
                     </button>))}
-                  {patSearch.trim().length >= 2 && patResults.length === 0 && <p className="text-xs text-gray-500">No patient found. Register the patient first at Reception / NHIS Desk, then come back here.</p>}
+                  {patSearch.trim().length >= 2 && patResults.length === 0 && <p className="text-xs text-gray-500">No patient found. Register the patient first at Reception / NHIA Desk, then come back here.</p>}
                 </div>
                 <div className="mt-4">
                   <div className="text-xs font-black text-[#7C3AED]">Or pick from Ward / Admissions waiting list ({waiting.length})</div>

@@ -124,13 +124,13 @@ function calcAge(dob: string | null | undefined, ageNum: number | null | undefin
 
 function payerOf(r: InjectionRx) {
   const p = String(r.payer_type || r.encounter?.patient?.payer_type || "").toLowerCase();
-  if (p.includes("nhis") || p.includes("nhia")) return "NHIS";
+  if (p.includes("nhia") || p.includes("nhia")) return "NHIA";
   if (p.includes("hmo") || p.includes("insurance")) return "HMO";
   if (p) return p.toUpperCase();
   const hmo = String(r.encounter?.patient?.hmo_name || r.encounter?.patient?.hmo_provider || "");
-  if (hmo.toLowerCase().includes("nhis")) return "NHIS";
+  if (hmo.toLowerCase().includes("nhia")) return "NHIA";
   if (hmo) return "HMO";
-  if (r.encounter?.patient?.nhis_id) return "NHIS";
+  if (r.encounter?.patient?.nhis_id) return "NHIA";
   return "Private";
 }
 
@@ -516,7 +516,7 @@ function CompletedTreatmentDialog({ group, doctorOf, dosesByRx, onClose }: { gro
         <div className="space-y-4 text-sm">
           <div className="rounded-xl bg-muted/40 p-3">
             <PatientCell name={pat?.full_name} mrn={pat?.mrn} />
-            <p className="text-xs text-muted-foreground mt-1">Phone: {pat?.phone || "-"} - Age: {calcAge(pat?.date_of_birth, pat?.age)} - Sex: {pat?.sex || pat?.gender || "-"} - {payer}{pat?.nhis_id ? ` - NHIS: ${pat.nhis_id}` : ""}{pat?.hmo_name ? ` - ${pat.hmo_name}` : ""}{pat?.hmo_enrollee_id ? ` - Enrollee: ${pat.hmo_enrollee_id}` : ""}</p>
+            <p className="text-xs text-muted-foreground mt-1">Phone: {pat?.phone || "-"} - Age: {calcAge(pat?.date_of_birth, pat?.age)} - Sex: {pat?.sex || pat?.gender || "-"} - {payer}{pat?.nhis_id ? ` - NHIA: ${pat.nhis_id}` : ""}{pat?.hmo_name ? ` - ${pat.hmo_name}` : ""}{pat?.hmo_enrollee_id ? ` - Enrollee: ${pat.hmo_enrollee_id}` : ""}</p>
             <p className="text-xs text-muted-foreground mt-1">Finished: {group.completedAt ? `${fmtDate(group.completedAt)} ${fmtTime(group.completedAt)}` : "-"}</p>
           </div>
           <div className={`rounded-xl border-2 px-4 py-3 ${group.diagnosis ? "border-blue-400 bg-blue-50" : "border-amber-400 bg-amber-50"}`}>

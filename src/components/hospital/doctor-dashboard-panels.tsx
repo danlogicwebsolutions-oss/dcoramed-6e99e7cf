@@ -117,9 +117,9 @@ async function loadTariffItems(hospitalId: string, hmoName: string, payerType: s
     const want = normalizeHmo(hmoName);
     rows = (all ?? []).filter((r: any) => normalizeHmo(r.hmo) === want || normalizeHmo(r.hmo).includes(want) || want.includes(normalizeHmo(r.hmo)));
   }
-  if (!rows.length && (payerType ?? "").toLowerCase().includes("nhis")) {
-    const { data: nhis } = await db.from("hmo_tariffs").select("id, hmo, code, name, category, price").eq("hospital_id", hospitalId).eq("hmo", "NHIS").in("category", categories);
-    rows = nhis ?? [];
+  if (!rows.length && (payerType ?? "").toLowerCase().includes("nhia")) {
+    const { data: nhia } = await db.from("hmo_tariffs").select("id, hmo, code, name, category, price").eq("hospital_id", hospitalId).eq("hmo", "NHIA").in("category", categories);
+    rows = nhia ?? [];
   }
   return rows.map((r: any) => ({
     id: String(r.id), name: r.name, price: Number(r.price) || 0,
@@ -128,7 +128,7 @@ async function loadTariffItems(hospitalId: string, hmoName: string, payerType: s
   }));
 }
 
-/** Quick lab/scan request. DOCTOR SEES NO PRICES. Uses ONLY hmo_tariffs for HMO/NHIS. */
+/** Quick lab/scan request. DOCTOR SEES NO PRICES. Uses ONLY hmo_tariffs for HMO/NHIA. */
 export function QuickLabRequest({ hospitalId, encounterId, userId, payer, onSent }: { hospitalId: string | null; encounterId: string | null; userId: string | null; payer?: string | null; onSent?: () => void }) {
   const { patientHmo, payerType } = usePatientHmo(encounterId, payer);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
@@ -173,7 +173,7 @@ export function QuickLabRequest({ hospitalId, encounterId, userId, payer, onSent
     setSending(false);
     if (error) return toast.error(error.message);
     const vetting = (data ?? []).some((r: any) => r.release_status === "awaiting_vetting");
-    toast.success(vetting ? "Request sent to NHIS/HMO for vetting before the lab" : "Request sent to the cashier for payment before the lab");
+    toast.success(vetting ? "Request sent to NHIA/HMO for vetting before the lab" : "Request sent to the cashier for payment before the lab");
     setPicked([]); setNotes(""); onSent?.();
   };
 
@@ -216,12 +216,12 @@ export function QuickLabRequest({ hospitalId, encounterId, userId, payer, onSent
       <button disabled={sending || !picked.length} onClick={() => void send()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-primary py-2 font-semibold text-primary-foreground hover:bg-primary-bright disabled:opacity-50">
         {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Send Request
       </button>
-      <p className="mt-2 text-[11px] text-muted-foreground">Private patients go to the cashier first; NHIS/HMO patients go to vetting. The lab only sees it after that.</p>
+      <p className="mt-2 text-[11px] text-muted-foreground">Private patients go to the cashier first; NHIA/HMO patients go to vetting. The lab only sees it after that.</p>
     </section>
   );
 }
 
-/** Drug / Prescription request. DOCTOR SEES NO PRICES. Uses ONLY hmo_tariffs DRUGS for HMO/NHIS. No seeded drugs. */
+/** Drug / Prescription request. DOCTOR SEES NO PRICES. Uses ONLY hmo_tariffs DRUGS for HMO/NHIA. No seeded drugs. */
 export function QuickDrugRequest({ hospitalId, encounterId, userId, payer, onSent }: { hospitalId: string | null; encounterId: string | null; userId: string | null; payer?: string | null; onSent?: () => void }) {
   const { patientHmo, payerType } = usePatientHmo(encounterId, payer);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);

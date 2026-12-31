@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 export function CreateStaffFixed({ hospitalId, onCreated }: { hospitalId: string; onCreated?: () => void }) {
   const [departments, setDepartments] = useState<{name:string; code:string}[]>([]);
   const [loading, setLoading] = useState(true);
-  const [form, setForm] = useState({ name: "", email: "", password: "", department: "NHIS Desk", role: "nhis_desk" });
+  const [form, setForm] = useState({ name: "", email: "", password: "", department: "NHIA Desk", role: "nhis_desk" });
   const [msg, setMsg] = useState("");
   const [createdStaff, setCreatedStaff] = useState<{ name: string; email: string; password: string; department: string; role: string } | null>(null);
 
@@ -15,7 +15,7 @@ export function CreateStaffFixed({ hospitalId, onCreated }: { hospitalId: string
       .then(({ data }) => {
         setDepartments(data || []);
         setLoading(false);
-        if (data?.length) setForm(f => ({ ...f, department: data.find(d=>d.name==='NHIS Desk')?.name || data[0].name }));
+        if (data?.length) setForm(f => ({ ...f, department: data.find(d=>d.name==='NHIA Desk')?.name || data[0].name }));
       });
   }, [hospitalId]);
 
@@ -80,7 +80,7 @@ export function CreateStaffFixed({ hospitalId, onCreated }: { hospitalId: string
 
       <label className="block text-sm font-medium">Role</label>
       <select className="w-full border p-2 rounded" value={form.role} onChange={e=>setForm({...form, role:e.target.value})}>
-        <option value="nhis_desk">NHIS Desk</option>
+        <option value="nhis_desk">NHIA Desk</option>
         <option value="front_desk">Front Desk</option>
         <option value="doctor">Doctor</option>
         <option value="nurse">Nurse</option>

@@ -78,7 +78,7 @@ export function DoctorQuickActions({ hospitalPatientId, patientName, nhisLabel }
     <Card className="border border-slate-200 rounded-2xl shadow-sm bg-white">
       <CardHeader className="flex flex-row items-center justify-between py-3 border-b bg-slate-50/50 rounded-t-2xl">
         <CardTitle className="text-[12px] font-bold tracking-widest flex items-center gap-2 text-slate-800"><Stethoscope className="w-4 h-4 text-[#0e7490]"/> PATIENT SERVICES</CardTitle>
-        <Badge className="bg-blue-600 text-white text-[10px] px-2 py-0">{nhisLabel || "NHIS / HMO"}</Badge>
+        <Badge className="bg-blue-600 text-white text-[10px] px-2 py-0">{nhisLabel || "NHIA / HMO"}</Badge>
       </CardHeader>
       <CardContent className="space-y-4 pt-4">
         {/* PROFESSIONAL DIAGNOSIS - NO DEBUG TEXT */}

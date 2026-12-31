@@ -57,10 +57,10 @@ function Dashboard() {
           <h1 className="text-2xl font-semibold text-primary">Welcome, {name}</h1>
           <p className="text-sm text-muted-foreground">
             {primaryRole === 'hospital_admin' ? 'VICAR SPECIALIST HOSPITAL - Owner: vicarclinic@gmail.com' : 
-             primaryRole === 'nhis_front_desk' ? 'VICAR SPECIALIST HOSPITAL - Staff: Faith Ojo (NHIS Desk)' :
+             primaryRole === 'reception_cashier' || primaryRole === 'nhis_front_desk' ? 'VICAR SPECIALIST HOSPITAL - Staff: Faith Ojo (NHIA Desk)' :
              'Your role-tailored workspace - 39 Modules Linked to Admin.'}
           </p>
-          {primaryRole === 'nhis_front_desk' && <Badge className="mt-2 bg-blue-600">STAFF OF VICAR - efbdcd21-ff60-4364-ac4f-2a38b2e49ada</Badge>}
+          {primaryRole === 'reception_cashier' || primaryRole === 'nhis_front_desk' && <Badge className="mt-2 bg-blue-600">STAFF OF VICAR - efbdcd21-ff60-4364-ac4f-2a38b2e49ada</Badge>}
           {primaryRole === 'hospital_admin' && <Badge className="mt-2 bg-amber-500">OWNER - vicarclinic@gmail.com</Badge>}
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -132,8 +132,8 @@ function HospitalCards({ role }: { role: AppRole | null }) {
       staffCards = allModules.filter(m => ["/hospital-doctor", "/hospital-wards", "/hospital-lab"].includes(m.to));
     } else if (role === "nurse") {
       staffCards = allModules.filter(m => ["/hospital-nurse", "/hospital-wards", "/hospital-care"].includes(m.to));
-    } else if (role === "nhis_front_desk" || (role as string) === "receptionist" || (role as string) === "front_desk") {
-      // FAITH OJO - NHIS Staff of VICAR
+    } else if (role === "reception_cashier" || role === "nhis_front_desk" || (role as string) === "receptionist" || (role as string) === "front_desk") {
+      // FAITH OJO - NHIA Staff of VICAR
       staffCards = allModules.filter(m => ["/hospital-reception", "/hospital-billing", "/hospital-analytics", "/hospital-admissions"].includes(m.to));
     } else {
       // Generic staff - billing, reception, etc
@@ -144,7 +144,7 @@ function HospitalCards({ role }: { role: AppRole | null }) {
       <div className="space-y-4">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-bold text-primary uppercase tracking-wider">
-            {role === 'nhis_front_desk' ? 'NHIS Desk - VICAR Staff Dashboard' : `${role} Dashboard`}
+            {role === 'reception_cashier' || role === 'nhis_front_desk' ? 'NHIA Desk - VICAR Staff Dashboard' : `${role} Dashboard`}
           </h2>
           <Badge variant="secondary">{staffCards.length} Modules</Badge>
         </div>
@@ -251,7 +251,8 @@ function getCardsForRole(role: AppRole | null) {
   switch (role) {
     case "platform_admin": return [{ title: "Vetting queue", desc: "Approve credentials.", to: "/admin", cta: "Open queue", icon: ShieldCheck }];
     case "hospital_admin": return [{ title: "Hospital workflow hub - VICAR OWNER", desc: "All 39 modules - vicarclinic@gmail.com", to: "/hospital", cta: "Open hub", icon: Building2 }];
-    case "nhis_front_desk" as any: return [{ title: "NHIS Front Desk - VICAR Staff", desc: "Faith Ojo - Staff of vicarclinic@gmail.com", to: "/hospital-reception", cta: "Open front desk", icon: ClipboardList }];
+    case "reception_cashier" as any:
+    case "nhis_front_desk" as any: return [{ title: "NHIA Front Desk - VICAR Staff", desc: "Faith Ojo - Staff of vicarclinic@gmail.com", to: "/hospital-reception", cta: "Open front desk", icon: ClipboardList }];
     default: return [{ title: "Book a consult", desc: "Speak to provider.", to: "/booking", cta: "Book now", icon: CalendarDays }];
   }
 }

@@ -82,7 +82,7 @@ export function HmoSettings({ hospitalId }: { hospitalId: string }) {
         </div>
 
         <div className="space-y-2">
-          <p className="text-sm font-medium">HMO / NHIS providers</p>
+          <p className="text-sm font-medium">HMO / NHIA providers</p>
           {directory.length === 0 ? <p className="text-xs text-muted-foreground">No providers loaded.</p> : null}
           <ul className="space-y-2">
             {directory.map((name) => {

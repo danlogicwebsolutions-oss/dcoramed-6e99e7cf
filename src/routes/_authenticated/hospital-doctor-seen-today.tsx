@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/hospital-doctor-seen-today
 function cleanChiefComplaint(v: any) {
   const s = String(v || "").trim();
   if (!s) return "";
-  if (/NHIS\/HMO Front Desk/i.test(s)) return "";
+  if (/NHIA\/HMO Front Desk/i.test(s)) return "";
   return s;
 }
 

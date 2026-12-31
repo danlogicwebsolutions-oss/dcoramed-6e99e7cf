@@ -118,10 +118,10 @@ function HospitalHRMSPremium() {
       const ROLE_MAP: Record<string, string> = {
         Doctor: "doctor", Nurse: "nurse", Pharmacist: "pharmacist",
         "Lab Scientist": "lab_scientist", Radiographer: "radiographer",
-        Receptionist: "receptionist", Cashier: "cashier",
+        Receptionist: "receptionist", Cashier: "reception_cashier", "Reception Cashier": "reception_cashier",
         "Records Officer": "records_officer", Accountant: "accountant",
-        "NHIS Front Desk": "nhis_front_desk", "Billing Officer": "billing_officer",
-        "NHIS Billing Officer": "nhis_billing_officer", "IT Staff": "it_staff",
+        "NHIA Front Desk": "nhis_front_desk", "Billing Officer": "billing_officer",
+        "NHIA Billing Officer": "nhis_billing_officer", "IT Staff": "it_staff",
         "HMO Officer": "hmo_officer", Consultant: "doctor",
       };
       const jobRole = (ROLE_MAP[sForm.role] ?? "receptionist") as any;
@@ -175,9 +175,9 @@ function HospitalHRMSPremium() {
   const addPay = async () => { 
     if (!hospitalId) return;
     const pension = Math.round(pForm.basic_salary * 0.08); 
-    const nhis = Math.round(pForm.basic_salary * 0.05); 
+    const nhia = Math.round(pForm.basic_salary * 0.05); 
     const paye = calcPAYE(pForm.basic_salary + pForm.allowances); 
-    const totalDed = pension + nhis + paye + Number(pForm.deductions); 
+    const totalDed = pension + nhia + paye + Number(pForm.deductions); 
     const net_pay = pForm.basic_salary + pForm.allowances - totalDed; 
     const rec = { ...pForm, hospital_id: hospitalId, deductions: totalDed, net_pay }; 
     const { data, error } = await supabase.from("hr_payroll").insert(rec).select().single(); 
@@ -212,8 +212,8 @@ function HospitalHRMSPremium() {
       <div style="padding:16px 28px 8px;font-weight:700;font-size:11px;letter-spacing:0.1em;color:#64748b;background:#f8fafc">STATUTORY DEDUCTIONS</div>
       <div class="row"><span>PAYE Tax (LIRS)</span><b style="color:#dc2626">-₦${Number(p.paye || 0).toLocaleString()}</b></div>
       <div class="row"><span>Pension 8% (PenCom)</span><b style="color:#dc2626">-₦${Number(p.pension || 0).toLocaleString()}</b></div>
-      <div class="row"><span>NHIS 5% (HMO)</span><b style="color:#dc2626">-₦${Number(p.nhis || 0).toLocaleString()}</b></div>
-      <div class="row"><span>Other Deductions</span><b style="color:#dc2626">-₦${Number((p.deductions || 0) - (p.pension || 0) - (p.nhis || 0) - (p.paye || 0)).toLocaleString()}</b></div>
+      <div class="row"><span>NHIA 5% (HMO)</span><b style="color:#dc2626">-₦${Number(p.nhia || 0).toLocaleString()}</b></div>
+      <div class="row"><span>Other Deductions</span><b style="color:#dc2626">-₦${Number((p.deductions || 0) - (p.pension || 0) - (p.nhia || 0) - (p.paye || 0)).toLocaleString()}</b></div>
       <div class="net"><span>NET PAYABLE</span><span>₦${Number(p.net_pay || 0).toLocaleString()}</span></div>
       <div style="padding:20px 28px;font-size:11px;color:#64748b;background:#f8fafc">Computer generated document for ${hospitalName}. Validated by HRMS Engine.</div>
       <div class="no-print" style="padding:20px 28px;display:flex;gap:12px;background:#fff"><button onclick="window.print()" style="flex:1;background:#0056D2;color:white;border:0;padding:12px;border-radius:12px;font-weight:700;cursor:pointer">Download PDF / Print</button><button onclick="window.close()" style="padding:12px 24px;border:1px solid #cbd5e1;background:#fff;border-radius:12px;font-weight:600;cursor:pointer">Close</button></div>
@@ -240,7 +240,7 @@ function HospitalHRMSPremium() {
             <Shield className="w-4 h-4" /> {hospitalName} • Human Resources & Payroll
           </div>
           <h1 className="text-2xl font-bold tracking-tight">Hospital HRMS Ultimate</h1>
-          <p className="text-blue-50 text-xs mt-1">Managing all personnel records, automated statutory deductions (PAYE, Pension, NHIS) for {hospitalName}.</p>
+          <p className="text-blue-50 text-xs mt-1">Managing all personnel records, automated statutory deductions (PAYE, Pension, NHIA) for {hospitalName}.</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <button onClick={() => setShowStaff(true)} className="bg-[#0056D2] hover:bg-[#0056D2] text-white px-3.5 py-2 rounded-xl font-medium text-xs flex items-center gap-1.5 transition border border-blue-600">
@@ -326,7 +326,7 @@ function HospitalHRMSPremium() {
                       <td className="p-4 font-black text-slate-900">₦{Number(p.net_pay || 0).toLocaleString()}</td>
                       <td className="p-4 text-center"><button onClick={() => payslipPDF(p, sInfo)} className="bg-slate-900 text-white text-[11px] px-3 py-1.5 rounded-xl font-medium shadow-sm">📄 Download PDF</button></td>
                       <td className="p-4 text-center"><button onClick={() => { 
-                        const msg = `*${hospitalName.toUpperCase()} PAYSLIP*%0A%0AStaff: ${p.staff_name}%0AMonth: ${p.month}%0AGross: ₦${Number((p.basic_salary || 0) + (p.allowances || 0)).toLocaleString()}%0APAYE: ₦${p.paye}%0APension: ₦${p.pension}%0ANHIS: ₦${p.nhis}%0A*NET: ₦${Number(p.net_pay).toLocaleString()}*%0A%0A_Generated via ${hospitalName}_`; 
+                        const msg = `*${hospitalName.toUpperCase()} PAYSLIP*%0A%0AStaff: ${p.staff_name}%0AMonth: ${p.month}%0AGross: ₦${Number((p.basic_salary || 0) + (p.allowances || 0)).toLocaleString()}%0APAYE: ₦${p.paye}%0APension: ₦${p.pension}%0ANHIA: ₦${p.nhia}%0A*NET: ₦${Number(p.net_pay).toLocaleString()}*%0A%0A_Generated via ${hospitalName}_`; 
                         const phone = sInfo?.phone?.replace(/\D/g, '') || ''; 
                         window.open(`https://wa.me/${phone ? `234${phone.slice(-10)}` : ''}?text=${msg}`, '_blank'); 
                       }} className="bg-blue-600 text-white text-[11px] px-3 py-1.5 rounded-xl font-medium shadow-sm">WhatsApp</button></td>

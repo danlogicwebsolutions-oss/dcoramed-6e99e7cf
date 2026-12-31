@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/hospital-oxygen")({
   head: () => ({
     meta: [
       { title: "Oxygen Therapy & Cylinders — D-Coramed" },
-      { name: "description", content: "Prescribe oxygen, run the nurse oxygen queue, track cylinders and refills, and bill oxygen to the cashier or NHIS desk." },
+      { name: "description", content: "Prescribe oxygen, run the nurse oxygen queue, track cylinders and refills, and bill oxygen to the cashier or NHIA desk." },
       { property: "og:title", content: "Oxygen Therapy & Cylinders — D-Coramed" },
       { property: "og:description", content: "End-to-end medical oxygen management for hospitals." },
       { property: "og:type", content: "website" },
@@ -69,7 +69,7 @@ const payerLabel = (p?: Pat) => {
   if (!p) return "Private";
   const t = String(p.payer_type || "private").toLowerCase();
   if (t === "private" || t === "") return "Private";
-  if (t.includes("nhis") || t.includes("nhia")) return `NHIS ${p.hmo_provider || ""}`.trim();
+  if (t.includes("nhia") || t.includes("nhia")) return `NHIA ${p.hmo_provider || ""}`.trim();
   if (t.includes("hmo")) return `HMO ${p.hmo_provider || ""}`.trim();
   return `${p.payer_type}${p.hmo_provider ? ` ${p.hmo_provider}` : ""}`;
 };
@@ -121,7 +121,7 @@ function OxygenDesk() {
     return () => { clearInterval(t); clearInterval(r); };
   }, [load]);
 
-  const defaultTab = has("doctor") && role === "doctor" ? "prescribe" : has("cashier", "billing_officer", "nhis_billing_officer", "receptionist") && role !== "hospital_admin" ? "billing" : role === "pharmacist" ? "stock" : "queue";
+  const defaultTab = has("doctor") && role === "doctor" ? "prescribe" : has("cashier", "reception_cashier", "billing_officer", "nhis_billing_officer", "receptionist") && role !== "hospital_admin" ? "billing" : role === "pharmacist" ? "stock" : "queue";
   useEffect(() => { setTab(defaultTab); }, [role]);
 
   const stats = useMemo(() => {
@@ -147,7 +147,7 @@ function OxygenDesk() {
   }, [orders, pats, q]);
 
   return (
-    <HospitalPortalShell ctx={ctx} title="Oxygen therapy & cylinders" description="Doctors prescribe oxygen, nurses start, adjust and stop it, the store tracks cylinders, and billing collects payment." allowed={["doctor", "nurse", "pharmacist", "cashier", "billing_officer", "nhis_billing_officer", "receptionist", "accountant"]} module="oxygen_management">
+    <HospitalPortalShell ctx={ctx} title="Oxygen therapy & cylinders" description="Doctors prescribe oxygen, nurses start, adjust and stop it, the store tracks cylinders, and billing collects payment." allowed={["doctor", "nurse", "pharmacist", "cashier", "reception_cashier", "billing_officer", "nhis_billing_officer", "receptionist", "accountant"]} module="oxygen_management">
       {!hid ? (
         <Card><CardContent className="p-6 text-sm" style={{ color: "#475569" }}>No hospital selected. Open this page from inside a hospital (login as hospital team first).</CardContent></Card>
       ) : (
@@ -156,7 +156,7 @@ function OxygenDesk() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <Card className="overflow-hidden" style={{ borderLeft: "4px solid #0056D2" }}><CardContent className="p-4"><p className="text-[11px] font-black" style={{ color: "#64748B" }}>💨 ON OXYGEN NOW</p><p className="text-[24px] font-black">{stats.active} <span className="text-[12px] font-normal" style={{ color: "#64748B" }}>active • {stats.running} running</span></p><p className="text-[11px]" style={{ color: "#991B1B" }}>{stats.stat ? `⚠️ ${stats.stat} STAT waiting` : "No STAT waiting"}</p></CardContent></Card>
             <Card className="overflow-hidden" style={{ borderLeft: "4px solid #00A69C" }}><CardContent className="p-4"><p className="text-[11px] font-black" style={{ color: "#64748B" }}>🛢️ CYLINDERS</p><p className="text-[24px] font-black">{stats.available} <span className="text-[12px] font-normal" style={{ color: "#64748B" }}>available / {stats.totalCyl}</span></p><p className="text-[11px]" style={{ color: stats.empty ? "#991B1B" : "#166534" }}>{stats.empty ? `⚠️ ${stats.empty} empty — refill now` : "Stock OK"}</p></CardContent></Card>
-            <Card className="overflow-hidden" style={{ borderLeft: "4px solid #7C3AED" }}><CardContent className="p-4"><p className="text-[11px] font-black" style={{ color: "#64748B" }}>🛡️ HMO / NHIS VETTING</p><p className="text-[24px] font-black">{stats.awaitingVet}</p><p className="text-[11px]" style={{ color: "#64748B" }}>Awaiting NHIS / HMO approval</p></CardContent></Card>
+            <Card className="overflow-hidden" style={{ borderLeft: "4px solid #7C3AED" }}><CardContent className="p-4"><p className="text-[11px] font-black" style={{ color: "#64748B" }}>🛡️ HMO / NHIA VETTING</p><p className="text-[24px] font-black">{stats.awaitingVet}</p><p className="text-[11px]" style={{ color: "#64748B" }}>Awaiting NHIA / HMO approval</p></CardContent></Card>
             <Card className="overflow-hidden" style={{ borderLeft: "4px solid #059669" }}><CardContent className="p-4"><p className="text-[11px] font-black" style={{ color: "#64748B" }}>💳 TO COLLECT + TODAY</p><p className="text-[20px] font-black">{naira(stats.dueNow)}</p><p className="text-[11px]" style={{ color: "#64748B" }}>Billed today: {naira(stats.billedToday)} • Awaiting pay: {stats.awaitingPay}</p></CardContent></Card>
           </div>
 
@@ -181,7 +181,7 @@ function OxygenDesk() {
             <TabsContent value="queue"><Queue orders={filteredOrders} pats={pats} cyls={cyls} canAct={has("nurse", "doctor")} onDone={() => load(true)} now={now} loading={loading} /></TabsContent>
             <TabsContent value="prescribe"><Prescribe hid={hid} rates={rates} onDone={() => { void load(true); setTab("queue"); }} /></TabsContent>
             <TabsContent value="stock"><Stock hid={hid} cyls={cyls} refills={refills} orders={orders} canEdit={has("pharmacist", "nurse")} canRefill={has("pharmacist", "accountant")} onDone={() => load(true)} /></TabsContent>
-            <TabsContent value="billing"><Billing orders={filteredOrders} pats={pats} canPay={has("cashier", "billing_officer", "nhis_billing_officer", "receptionist")} canVet={has("nhis_billing_officer")} onDone={() => load(true)} /></TabsContent>
+            <TabsContent value="billing"><Billing orders={filteredOrders} pats={pats} canPay={has("cashier", "reception_cashier", "billing_officer", "nhis_billing_officer", "receptionist")} canVet={has("nhis_billing_officer")} onDone={() => load(true)} /></TabsContent>
             <TabsContent value="history"><History orders={orders} pats={pats} /></TabsContent>
             <TabsContent value="settings"><Rates hid={hid} rates={rates} onSaved={() => load(true)} /></TabsContent>
           </Tabs>
@@ -321,7 +321,7 @@ function Prescribe({ hid, rates, onDone }: { hid: string; rates: Rates; onDone: 
         <Input placeholder="Notes (e.g. target SpO₂ ≥ 94%, keep head up 30°)" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} className="rounded-xl" />
         {estKobo > 0 && <div className="rounded-2xl p-3 text-[13px] font-bold" style={{ background: "#ECFDF5", border: "1px solid #BBF7D0", color: "#065F46" }}>Estimated bill for this order: {naira(estKobo)} — final bill is calculated when nurse stops oxygen (actual hours used).</div>}
         <Button disabled={saving} onClick={submit} className="rounded-full text-white h-11 px-6 font-black" style={{ background: "#0056D2" }}>{saving ? "Saving…" : "Send to oxygen queue →"}</Button>
-        <p className="text-[11px]" style={{ color: "#64748B" }}>Nurse will pick a cylinder / wall point and start it. HMO / NHIS orders go to vetting after stopping. Private orders go straight to cashier.</p>
+        <p className="text-[11px]" style={{ color: "#64748B" }}>Nurse will pick a cylinder / wall point and start it. HMO / NHIA orders go to vetting after stopping. Private orders go straight to cashier.</p>
       </CardContent>
     </Card>
   );
@@ -423,7 +423,7 @@ function Billing({ orders, pats, canPay, canVet, onDone }: { orders: Order[]; pa
   const payTotal = pay.reduce((s, x) => s + Number(x.amount_due_kobo || 0), 0);
   return (
     <div className="space-y-4">
-      <Card className="overflow-hidden" style={{ borderTop: "4px solid #7C3AED" }}><CardHeader><CardTitle className="text-base">🛡️ HMO / NHIS — awaiting vetting ({vet.length}) • {naira(vetTotal)}</CardTitle><p className="text-[12px] font-normal" style={{ color: "#64748B" }}>NHIS / HMO desk: enter pre-auth code + co-pay %. Patient pays only the co-pay.</p></CardHeader>
+      <Card className="overflow-hidden" style={{ borderTop: "4px solid #7C3AED" }}><CardHeader><CardTitle className="text-base">🛡️ HMO / NHIA — awaiting vetting ({vet.length}) • {naira(vetTotal)}</CardTitle><p className="text-[12px] font-normal" style={{ color: "#64748B" }}>NHIA / HMO desk: enter pre-auth code + co-pay %. Patient pays only the co-pay.</p></CardHeader>
         <CardContent className="space-y-2 text-sm">{vet.length ? vet.map((o) => <VetRow key={o.id} o={o} p={pats[o.hospital_patient_id]} usage={usage(o)} canVet={canVet} onDone={onDone} />) : <p style={{ color: "#64748B" }}>Nothing to vet. 🎉</p>}</CardContent></Card>
       <Card className="overflow-hidden" style={{ borderTop: "4px solid #059669" }}><CardHeader><CardTitle className="text-base">💳 Awaiting payment at cashier ({pay.length}) • {naira(payTotal)} to collect</CardTitle></CardHeader>
         <CardContent className="space-y-2 text-sm">{pay.length ? pay.map((o) => <PayRow key={o.id} o={o} p={pats[o.hospital_patient_id]} usage={usage(o)} canPay={canPay} onDone={onDone} />) : <p style={{ color: "#64748B" }}>No oxygen bills waiting.</p>}</CardContent></Card>
@@ -438,7 +438,7 @@ function VetRow({ o, p, usage, canVet, onDone }: { o: Order; p?: Pat; usage: str
   async function go() {
     const n = Number(cp);
     if (!(n >= 0 && n <= 100)) { toast.error("Co-pay % must be 0–100"); return; }
-    if (!pre.trim()) { toast.error("Enter pre-auth code from HMO / NHIS"); return; }
+    if (!pre.trim()) { toast.error("Enter pre-auth code from HMO / NHIA"); return; }
     if (!confirm(`Approve ${p?.full_name} for ${naira(o.total_kobo)}? Patient will pay ${n}% = ${naira(Math.round(Number(o.total_kobo) * n / 100))}.`)) return;
     const { error } = await supabase.rpc("hms_oxygen_vet", { _order_id: o.id, _preauth: pre.trim(), _copay_percent: n });
     if (error) toast.error(error.message); else { toast.success(n === 0 ? "Vetted — fully covered, marked paid" : "Vetted — sent to cashier for co-pay"); await onDone(); }
@@ -446,7 +446,7 @@ function VetRow({ o, p, usage, canVet, onDone }: { o: Order; p?: Pat; usage: str
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3" style={{ background: "#F8FAFC" }}>
       <span><b>{p?.full_name}</b> · {payerLabel(p)} • {usage} • tariff <b>{naira(o.total_kobo)}</b></span>
-      {canVet ? <span className="flex gap-2 flex-wrap"><Input className="w-36 rounded-lg" placeholder="Pre-auth code *" value={pre} onChange={(e) => setPre(e.target.value)} /><label className="flex items-center gap-1 text-[12px] font-bold">Co-pay % <Input className="w-20 rounded-lg" aria-label="Co-pay %" inputMode="decimal" value={cp} onChange={(e) => setCp(e.target.value)} /></label><Button size="sm" className="rounded-full text-white" style={{ background: "#7C3AED" }} onClick={go}>Approve</Button></span> : <span className="text-[12px]" style={{ color: "#64748B" }}>NHIS / HMO desk only</span>}
+      {canVet ? <span className="flex gap-2 flex-wrap"><Input className="w-36 rounded-lg" placeholder="Pre-auth code *" value={pre} onChange={(e) => setPre(e.target.value)} /><label className="flex items-center gap-1 text-[12px] font-bold">Co-pay % <Input className="w-20 rounded-lg" aria-label="Co-pay %" inputMode="decimal" value={cp} onChange={(e) => setCp(e.target.value)} /></label><Button size="sm" className="rounded-full text-white" style={{ background: "#7C3AED" }} onClick={go}>Approve</Button></span> : <span className="text-[12px]" style={{ color: "#64748B" }}>NHIA / HMO desk only</span>}
     </div>
   );
 }
@@ -461,7 +461,7 @@ function PayRow({ o, p, usage, canPay, onDone }: { o: Order; p?: Pat; usage: str
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3" style={{ background: "#F8FAFC" }}>
       <span><b>{p?.full_name}</b> · {usage} · <strong>{naira(o.amount_due_kobo)}</strong> due {o.preauth_code ? `• Pre-auth: ${o.preauth_code}` : ""}</span>
-      {canPay ? <span className="flex gap-2"><select aria-label="Method" className={sel} style={selStyle} value={m} onChange={(e) => setM(e.target.value)}><option value="cash">Cash</option><option value="transfer">Transfer</option><option value="pos">POS</option><option value="hmo">HMO / NHIS</option></select><Button size="sm" className="rounded-full text-white" style={{ background: "#059669" }} onClick={go}>Mark paid</Button></span> : <span className="text-[12px]" style={{ color: "#64748B" }}>Cashier only</span>}
+      {canPay ? <span className="flex gap-2"><select aria-label="Method" className={sel} style={selStyle} value={m} onChange={(e) => setM(e.target.value)}><option value="cash">Cash</option><option value="transfer">Transfer</option><option value="pos">POS</option><option value="hmo">HMO / NHIA</option></select><Button size="sm" className="rounded-full text-white" style={{ background: "#059669" }} onClick={go}>Mark paid</Button></span> : <span className="text-[12px]" style={{ color: "#64748B" }}>Cashier only</span>}
     </div>
   );
 }

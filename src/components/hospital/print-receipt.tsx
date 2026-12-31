@@ -105,8 +105,8 @@ export function PrintReceipt({ data, onClose }: { data: ReceiptData; onClose: ()
     }
     L.push("-".repeat(lineWidth) + "\n");
     L.push(row("Full Total:", nairaPlain(data.fullTotalKobo)) + "\n");
-    if (data.payer === "NHIS") {
-      L.push(row("NHIS Covers (90%):", nairaPlain(data.nhisCoversKobo)) + "\n");
+    if (data.payer === "NHIA") {
+      L.push(row("NHIA Covers (90%):", nairaPlain(data.nhisCoversKobo)) + "\n");
       L.push(row("Patient Co-pay (10%):", nairaPlain(data.patientPaysKobo)) + "\n");
     }
     if (data.payer === "PRIVATE") L.push(row("Patient Pays (100%):", nairaPlain(data.patientPaysKobo)) + "\n");
@@ -177,7 +177,7 @@ export function PrintReceipt({ data, onClose }: { data: ReceiptData; onClose: ()
       <table style="width:100%; font-size:12px"><tr style="border-bottom:1px dashed #000"><th style="text-align:left">Item</th><th>Qty</th><th style="text-align:right">Amt</th></tr>
       ${data.items.map(it => `<tr><td>${it.name}<br/><span style="font-size:10px">${naira(it.unit_kobo)} each</span></td><td style="text-align:center">${it.qty}</td><td style="text-align:right">${naira(it.total_kobo)}</td></tr>`).join("")}</table>
       <div class="dash"><div class="row"><span>Full Total:</span><b>${naira(data.fullTotalKobo)}</b></div>
-      ${data.payer === "NHIS" ? `<div class="row"><span>NHIS Covers (90%):</span><span>${naira(data.nhisCoversKobo)}</span></div><div class="row"><span>Patient Co-pay (10%):</span><b>${naira(data.patientPaysKobo)}</b></div>` : ""}
+      ${data.payer === "NHIA" ? `<div class="row"><span>NHIA Covers (90%):</span><span>${naira(data.nhisCoversKobo)}</span></div><div class="row"><span>Patient Co-pay (10%):</span><b>${naira(data.patientPaysKobo)}</b></div>` : ""}
       ${data.payer === "PRIVATE" ? `<div class="row"><span>Patient Pays (100%):</span><b>${naira(data.patientPaysKobo)}</b></div>` : ""}
       <div class="row" style="font-size:14px; font-weight:900; margin-top:4px"><span>AMOUNT PAID:</span><span>${naira(data.amountPaidKobo)}</span></div>
       <div class="row"><span>Balance:</span><span>${naira(Math.max(0, data.patientPaysKobo - data.amountPaidKobo))}</span></div></div>
@@ -250,9 +250,9 @@ export function PrintReceipt({ data, onClose }: { data: ReceiptData; onClose: ()
             </table>
             <div style={{ padding: "8px 0", borderBottom: "1px dashed #000", fontSize: "12px" }}>
               <div style={{ display: "flex", justifyContent: "space-between" }}><span>Full Total:</span><b>{naira(data.fullTotalKobo)}</b></div>
-              {data.payer === "NHIS" && (
+              {data.payer === "NHIA" && (
                 <>
-                  <div style={{ display: "flex", justifyContent: "space-between" }}><span>NHIS Covers (90%):</span><span>{naira(data.nhisCoversKobo)}</span></div>
+                  <div style={{ display: "flex", justifyContent: "space-between" }}><span>NHIA Covers (90%):</span><span>{naira(data.nhisCoversKobo)}</span></div>
                   <div style={{ display: "flex", justifyContent: "space-between" }}><span>Patient Co-pay (10%):</span><b>{naira(data.patientPaysKobo)}</b></div>
                 </>
               )}

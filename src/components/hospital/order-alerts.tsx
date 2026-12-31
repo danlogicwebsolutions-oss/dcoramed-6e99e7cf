@@ -8,17 +8,17 @@ type Rule = { table: string; roles: JobRole[]; title: (r: Record<string, unknown
 const RULES: Rule[] = [
   {
     table: "hospital_diagnostic_orders",
-    roles: ["lab_scientist", "radiographer", "cashier", "billing_officer", "nhis_billing_officer", "hospital_admin"],
+    roles: ["lab_scientist", "radiographer", "cashier", "reception_cashier", "billing_officer", "nhis_billing_officer", "hospital_admin"],
     title: (r) => `New ${r.order_kind === "radiology" ? "scan" : "lab"} request: ${Array.isArray(r.tests) ? (r.tests as string[]).join(", ") : ""}`,
   },
   {
     table: "hospital_prescriptions",
-    roles: ["pharmacist", "nurse", "cashier", "billing_officer", "nhis_billing_officer", "hospital_admin"],
+    roles: ["pharmacist", "nurse", "cashier", "reception_cashier", "billing_officer", "nhis_billing_officer", "hospital_admin"],
     title: (r) => `New ${["iv", "im", "sc", "infusion"].includes(String(r.route)) ? "injection" : "prescription"}: ${r.medication ?? ""}`,
   },
   {
     table: "hospital_oxygen_orders",
-    roles: ["nurse", "pharmacist", "cashier", "billing_officer", "nhis_billing_officer", "hospital_admin"],
+    roles: ["nurse", "pharmacist", "cashier", "reception_cashier", "billing_officer", "nhis_billing_officer", "hospital_admin"],
     title: () => "New oxygen therapy request",
   },
 ];

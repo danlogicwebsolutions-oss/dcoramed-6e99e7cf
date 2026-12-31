@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const METRICS = [
-  "24/7 care access", "MDCN-verified doctors", "NHIS / HMO vetting built in", "Oxygen & injection tracking",
+  "24/7 care access", "MDCN-verified doctors", "NHIA / HMO vetting built in", "Oxygen & injection tracking",
   "Lab · Radiology · Pharmacy routing", "NDPA-compliant · NDPC/DCP/12884", "Real-time debt tracking", "36 states covered",
 ];
 
@@ -30,7 +30,7 @@ export function MetricsTicker() {
 
 const FEATURES = [
   { i: Stethoscope, t: "Multi-tenant private EMR", d: "Consultations, specialist clinics, antenatal (ANC), vitals and doctor workstations for every hospital." },
-  { i: ShieldCheck, t: "NHIS / HMO insurance engine", d: "Tariff vetting, co-pay split billing and pre-authorisation tracking for every HMO patient." },
+  { i: ShieldCheck, t: "NHIA / HMO insurance engine", d: "Tariff vetting, co-pay split billing and pre-authorisation tracking for every HMO patient." },
   { i: Video, t: "Telemedicine portal", d: "Video consultations, e-prescriptions and remote patient management with verified doctors." },
   { i: Syringe, t: "Nurse injection & IV desk", d: "A dedicated queue, dosing schedules, owing alerts and completion history." },
   { i: Wind, t: "Medical oxygen management", d: "Cylinder stock, flow-rate administration and automatic hourly or volume billing." },
@@ -67,7 +67,7 @@ export function FeatureGrid() {
 
 const PLANS = [
   { n: "Basic EMR", d: "For clinics going digital", f: ["Reception, vitals & doctor desks", "Patient records & visits", "Pharmacy & drug store", "News bar"] },
-  { n: "HMO Pro", d: "For NHIS / HMO hospitals", f: ["Everything in Basic EMR", "HMO registration & vetting", "Tariffs & co-pay billing", "HMO receivables"] },
+  { n: "HMO Pro", d: "For NHIA / HMO hospitals", f: ["Everything in Basic EMR", "HMO registration & vetting", "Tariffs & co-pay billing", "HMO receivables"] },
   { n: "Telehealth Add-on", d: "Add to any plan", f: ["Video consultations", "E-prescriptions", "Online booking & queue numbers", "Patient app logins"] },
   { n: "Full Enterprise Suite", d: "Every module, one hospital", f: ["All modules switched on", "Injection & oxygen desks", "Accounting & profit/loss", "Own local server option"], hot: true },
 ];
